@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../data/models/tag_models.dart';
 import '../../../../data/services/tag_dictionary_service.dart';
@@ -54,50 +53,58 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
       SmoothWheelScrollController();
   final SmoothWheelScrollController _searchScrollController =
       SmoothWheelScrollController();
-  Timer? _searchDebounce;
+  int _searchSeq = 0;
   List<TagSuggestion> _searchResults = [];
   bool _isSearching = false;
+  bool _isSearchPending = false;
   int _activeCategoryIndex = 0;
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
     _presetScrollController.dispose();
     _searchScrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged(String query) {
-    _searchDebounce?.cancel();
+  Future<void> _onSearchChanged(String query) async {
     final q = query.trim();
+    final seq = ++_searchSeq;
 
     if (q.isEmpty) {
       setState(() {
         _isSearching = false;
+        _isSearchPending = false;
         _searchResults = const [];
       });
       return;
     }
 
-    // 防抖后搜索，并在写回前校验查询词未过期 (防止慢请求覆盖新结果)
-    _searchDebounce = Timer(const Duration(milliseconds: 120), () async {
-      final results = await TagDictionaryService.instance.search(q, limit: 30);
-      if (!mounted || _searchController.text.trim() != q) return;
-      setState(() => _searchResults = results);
-    });
+    if (!_isSearching || !_isSearchPending) {
+      setState(() {
+        _isSearching = true;
+        _isSearchPending = true;
+      });
+    }
 
-    if (!_isSearching) setState(() => _isSearching = true);
+    // AppSearchField 已自带 120ms 防抖，这里直接检索并用递增序号防过期结果覆盖
+    final results = await TagDictionaryService.instance.search(q, limit: 30);
+    if (!mounted || seq != _searchSeq) return;
+    setState(() {
+      _searchResults = results;
+      _isSearchPending = false;
+    });
   }
 
-  void _addTag(String tag, [String? zh]) {
+  void _addTag(String tag, [String? zh, String? displayTag]) {
     widget.onTagSelected(tag);
+    final shownTag = displayTag ?? tag;
     final l10n = context.l10n;
     showAppToast(
       context,
       message: zh == null
-          ? l10n.tagBrowserAddedTag(tag)
-          : l10n.tagBrowserAddedTagWithZh(tag, zh),
+          ? l10n.tagBrowserAddedTag(shownTag)
+          : l10n.tagBrowserAddedTagWithZh(shownTag, zh),
       tone: AppToastTone.success,
       duration: const Duration(milliseconds: 1200),
     );
@@ -151,6 +158,15 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
     final colors = context.colors;
     final l10n = context.l10n;
     if (_searchResults.isEmpty) {
+      if (_isSearchPending) {
+        return const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      }
       return AppEmptyState(
         icon: Icons.search_off_outlined,
         title: l10n.tagBrowserNoMatchingTitle,
@@ -167,14 +183,22 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
       itemBuilder: (context, index) {
         final item = _searchResults[index];
         return InkWell(
-          onTap: () => _addTag(item.tag),
+          onTap: () => _addTag(
+            item.insertText ?? item.tag,
+            item.isPromptCombo ? null : item.translation,
+            item.tag,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           hoverColor: colors.primaryTint.withValues(alpha: 0.5),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             child: Row(
               children: [
-                TagCategoryPill(category: item.category, fontSize: 11),
+                TagCategoryPill(
+                  category: item.category,
+                  customLabel: item.customCategoryLabel,
+                  fontSize: 11,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

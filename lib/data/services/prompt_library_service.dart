@@ -145,29 +145,37 @@ class PromptLibraryService {
   /// 搜索词库中的所有词组合条目 (含角色与非角色) 并转换为自动补全建议 (TagSuggestion)
   /// 角色分类同样只提取主提示词作为 insertText，使用同等标准打分参与公平排序
   List<TagSuggestion> searchAsSuggestions(String query, {int limit = 5}) {
-    final q = query.trim().toLowerCase();
+    final q = query.trim().toLowerCase().replaceAll('_', ' ');
     if (q.isEmpty) return const [];
     final entries = cachedEntries;
     if (entries.isEmpty) return const [];
 
+    final isCjk = q.runes.any((r) => r >= 0x4E00 && r <= 0x9FFF);
+    final minFuzzyLen = isCjk ? 2 : 3;
     final results = <TagSuggestion>[];
 
     for (final entry in entries) {
-      final titleLower = entry.title.toLowerCase();
+      final titleLower = entry.title.toLowerCase().replaceAll('_', ' ');
       final categoryLower = entry.category.toLowerCase();
+      final tagsLower = entry.tags
+          .map((t) => t.toLowerCase().replaceAll('_', ' '))
+          .toList(growable: false);
 
       double score = 0.0;
       if (titleLower == q) {
         score = 1500.0; // 完全精确匹配 (与 Danbooru 精确匹配同分)
       } else if (titleLower.startsWith(q)) {
         score = 1000.0; // 名称前缀匹配
-      } else if (entry.tags.any((t) => t.toLowerCase() == q)) {
+      } else if (tagsLower.any((t) => t == q)) {
         score = 900.0; // 标签完全匹配
-      } else if (entry.tags.any((t) => t.toLowerCase().startsWith(q)) &&
-          q.length >= 3) {
+      } else if (tagsLower.any((t) => t.startsWith(q)) &&
+          q.length >= minFuzzyLen) {
         score = 600.0; // 标签前缀匹配
       } else if (titleLower.contains(q) && q.length >= 2) {
         score = 450.0; // 名称包含匹配
+      } else if (tagsLower.any((t) => t.contains(q)) &&
+          q.length >= minFuzzyLen) {
+        score = 420.0; // 标签包含匹配
       } else if (categoryLower.startsWith(q) && q.length >= 2) {
         score = 400.0; // 分类前缀匹配
       }

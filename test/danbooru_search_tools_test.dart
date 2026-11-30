@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
 
 DanbooruSearchService _svc({
@@ -172,8 +173,104 @@ void main() {
 
     test('空标签列表返回错误', () async {
       final tool = DanbooruRecommendArtistsTool(service: _svc());
-      final r = await tool.execute('t1', {'tags': 'not-a-list'});
+      final r = await tool.execute('t1', {'tags': '   '});
       expect(r.isError, isTrue);
+      expect(r.content, contains('不能为空'));
+    });
+  });
+
+  group('DanbooruTagsTool', () {
+    test('local 离线词典查询与字符串形式 tags 兼容', () async {
+      final tool = DanbooruTagsTool(
+        service: _svc(
+          routes: {
+            'POST /api/related': jsonEncode({
+              'results': [
+                {
+                  'tag': 'fox_tail',
+                  'cn_name': '狐尾',
+                  'category': 'General',
+                  'sources': ['fox_ears'],
+                  'wiki': '',
+                },
+              ],
+            }),
+          },
+        ),
+        localTagSearcher: (query, {limit = 15, category}) async {
+          if (query == '狐娘') {
+            return const [
+              TagSuggestion(
+                tag: 'fox girl',
+                category: DanbooruTagCategory.general,
+                postCount: 85000,
+                translation: '狐娘',
+              ),
+              TagSuggestion(
+                tag: 'fox ears',
+                category: DanbooruTagCategory.general,
+                postCount: 240000,
+                translation: '狐耳',
+              ),
+            ];
+          }
+          return const [];
+        },
+      );
+
+      final localRes = await tool.execute('l1', {
+        'action': 'local',
+        'query': '狐娘',
+      });
+      expect(localRes.isError, isFalse);
+      expect(localRes.content, contains('fox girl (狐娘)'));
+      expect(localRes.content, contains('fox ears (狐耳)'));
+
+      // 逗号分隔字符串 tags 不再误报空列表
+      final relRes = await tool.execute('l2', {
+        'action': 'related',
+        'tags': 'fox_ears, kitsune',
+      });
+      expect(relRes.isError, isFalse);
+      expect(relRes.content, contains('fox tail'));
+    });
+
+    test('search 透传 category 到 target_categories', () async {
+      var captured = <String, dynamic>{};
+      final tool = DanbooruTagsTool(
+        service: DanbooruSearchService.forTesting(
+          baseUrl: 'http://test/api',
+          client: MockClient((request) async {
+            captured = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'results': [
+                    {
+                      'tag': 'wlop',
+                      'cn_name': '画师WLOP',
+                      'category': 'Artist',
+                      'count': 12000,
+                      'final_score': 0.9,
+                      'wiki': '',
+                    },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }),
+        ),
+      );
+
+      final res = await tool.execute('s_cat', {
+        'action': 'search',
+        'query': '厚涂光影画师',
+        'category': 'Artist',
+      });
+      expect(res.isError, isFalse);
+      expect(captured['target_categories'], ['Artist']);
+      expect(res.content, contains('wlop'));
     });
   });
 }

@@ -68,13 +68,30 @@ class DanbooruSearchService {
     int limit = 20,
     int topK = 5,
     bool useSegmentation = true,
+    List<DanbooruTagCategory>? categories,
   }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
 
-    final cacheKey = 'search|$q|$limit|$topK|$useSegmentation';
+    final catKey = categories == null || categories.isEmpty
+        ? ''
+        : categories.map((c) => c.code).join(',');
+    final cacheKey = 'search|$q|$limit|$topK|$useSegmentation|$catKey';
     final hit = _cache[cacheKey];
     if (hit is List<DanbooruSearchResult>) return hit;
+
+    final targetCategories = (categories != null && categories.isNotEmpty)
+        ? [
+            for (final c in categories)
+              switch (c) {
+                DanbooruTagCategory.artist => 'Artist',
+                DanbooruTagCategory.copyright => 'Copyright',
+                DanbooruTagCategory.character => 'Character',
+                DanbooruTagCategory.meta => 'Meta',
+                _ => 'General',
+              },
+          ]
+        : const ['General', 'Character', 'Copyright'];
 
     final body = <String, dynamic>{
       'query': q,
@@ -84,7 +101,7 @@ class DanbooruSearchService {
       'show_nsfw': true,
       'use_segmentation': useSegmentation,
       'target_layers': const ['英文', '中文扩展词', '释义', '中文核心词'],
-      'target_categories': const ['General', 'Character', 'Copyright'],
+      'target_categories': targetCategories,
     };
 
     final data = await _postJson('/search', body, _searchTimeout);

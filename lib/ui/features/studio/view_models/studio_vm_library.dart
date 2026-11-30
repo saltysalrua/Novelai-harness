@@ -566,11 +566,11 @@ mixin _StudioLibraryMixin on _StudioCore {
       ..writeln('你的职责是将「词库待整理区」中用户收集的图片和提示词（含主提示词与多角色提示词）拆解、提炼、去重后归档到正式词库。')
       ..writeln('工作流程与规范：')
       ..writeln('1. 调用 prompt_library(action: "list_inbox") 查看待整理清单，再用 read_inbox 逐条读取完整主提示词、角色提示词和图片。')
-      ..writeln('2. 调用 prompt_library(action: "search") 检查正式词库中是否已有同名或同类条目，避免重复建条，已有角色/套装可优先 update 补充。')
+      ..writeln('2. 【严格查重协议】拆解归档前，先不带 query 按分类盘点正式词库目录（例如 prompt_library(action: "search", category: "角色", limit: 50, include_prompt_preview: true)），再按需用核心特征词检索核对。严禁只凭猜测的单一英文 tag（如 fox girl）搜一次未命中就断定词库里没有——已有角色可能用 fox ears / kitsune 或中文名记录。已有角色/套装应优先复用或用 update 补充设定；若 add 触发疑似重复拦截，必须先 search(id) 核对再决定 update 还是传 allow_duplicate: true。')
       ..writeln(
         excludedSet.isEmpty
-            ? '3. 将有复用价值的元素拆分为独立条目（分类：角色 / 风格 / 服装 / 构图 / 环境 / 特效 / 其他），去掉杂乱质量词、无意义临时词，保留精炼有效的 Danbooru 标签；必要时可在同一条目保留主提示词 + character_prompts。'
-            : '3. 【严格分类限制】用户仅允许拆分以下分类：${allowedCategories.join(' / ')}；严禁为【${excludedSet.join(' / ')}】创建词条，忽略这些维度的标签不要拆出单独条目！其余维度按需去杂提炼，保留精炼有效的 Danbooru 标签。',
+            ? '3. 将有复用价值的元素拆分为独立条目（分类：角色 / 风格 / 服装 / 构图 / 环境 / 特效 / 其他），去掉杂乱质量词、无意义临时词，保留精炼有效的 Danbooru 标签；必要时可在同一条目保留主提示词 + character_prompts。新增或更新条目时，务必在 tags 中补充中英文双语检索词与常见同义别名（例如狐娘角色补充 ["狐娘", "fox girl", "fox ears", "白发"] 等），提升后续检索命中率。'
+            : '3. 【严格分类限制】用户仅允许拆分以下分类：${allowedCategories.join(' / ')}；严禁为【${excludedSet.join(' / ')}】创建词条，忽略这些维度的标签不要拆出单独条目！其余维度按需去杂提炼，保留精炼有效的 Danbooru 标签，并在 tags 中补充中英文双语检索词与常见同义别名。',
       )
       ..writeln('4. 重要关联规范：关联为单向引用——如果某条「服装」「配饰」或专属构图属于某个角色，请先创建或查找到该角色条目，再仅在该服装/构图条目中通过 linked_entry_titles: ["角色标题"] 或 linked_entry_ids 单向指向对应角色（不要在角色条目上反向堆叠大量服装链接）。')
       ..writeln('5. 新增条目时可传 preview_inbox_id 复用原待整理图作初始预览图。')

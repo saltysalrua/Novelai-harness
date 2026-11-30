@@ -4,6 +4,7 @@ import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/services/prompt_image_probe.dart';
 import '../../../../data/services/prompt_library_mention.dart';
+import '../../../../data/services/prompt_library_search.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -128,41 +129,18 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     if (entriesChanged ||
         _cachedCategoryFilter != _selectedCategory ||
         _cachedQueryFilter != _searchQuery) {
-      final q = _searchQuery.toLowerCase();
+      final q = _searchQuery.trim();
       final filterByCategory = _selectedCategory != '全部';
       final filterByQuery = q.isNotEmpty;
 
       if (!filterByCategory && !filterByQuery) {
         _cachedFilteredEntries = entries;
       } else {
-        _cachedFilteredEntries = entries
-            .where((e) {
-              if (filterByCategory && e.category.trim() != _selectedCategory) {
-                return false;
-              }
-              if (filterByQuery) {
-                final matchTitle = e.title.toLowerCase().contains(q);
-                final matchPrompt = e.prompt.toLowerCase().contains(q);
-                final matchPrefix = e.prefixPrompt.toLowerCase().contains(q);
-                final matchSuffix = e.suffixPrompt.toLowerCase().contains(q);
-                final matchNegative = e.negativePrompt.toLowerCase().contains(
-                  q,
-                );
-                final matchCategory = e.category.toLowerCase().contains(q);
-                final matchTags = e.tags.any((t) => t.toLowerCase().contains(q));
-                if (!matchTitle &&
-                    !matchPrompt &&
-                    !matchPrefix &&
-                    !matchSuffix &&
-                    !matchNegative &&
-                    !matchCategory &&
-                    !matchTags) {
-                  return false;
-                }
-              }
-              return true;
-            })
-            .toList(growable: false);
+        _cachedFilteredEntries = PromptLibrarySearchService.searchEntries(
+          entries,
+          query: q,
+          category: filterByCategory ? _selectedCategory : '',
+        ).map((hit) => hit.entry).toList(growable: false);
       }
 
       _cachedSourceEntries = entries;

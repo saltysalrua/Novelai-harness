@@ -2,8 +2,47 @@ import 'dart:async';
 
 import '../../../data/models/tag_models.dart';
 import '../../../data/services/danbooru_search_service.dart';
+import '../../../data/services/tag_dictionary_service.dart';
 import '../types.dart';
 import 'agent_tool.dart';
+
+/// 解析 tags 参数（同时兼容字符串数组与逗号/顿号分隔字符串）
+List<String> _parseSeedTags(dynamic rawTags) {
+  if (rawTags is List) {
+    return rawTags
+        .map((e) => e.toString().trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+  }
+  if (rawTags is String && rawTags.trim().isNotEmpty) {
+    return rawTags
+        .split(RegExp(r'[,，、\n]+'))
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+  }
+  return const [];
+}
+
+/// 解析 Danbooru 标签分类参数
+DanbooruTagCategory? _parseTagCategory(String? raw) {
+  return switch (raw?.trim().toLowerCase()) {
+    'general' || '通用' => DanbooruTagCategory.general,
+    'character' || '角色' => DanbooruTagCategory.character,
+    'copyright' || '作品' => DanbooruTagCategory.copyright,
+    'artist' || '画师' => DanbooruTagCategory.artist,
+    'meta' || '元数据' => DanbooruTagCategory.meta,
+    _ => null,
+  };
+}
+
+/// 本地离线标签词典检索回调签名
+typedef LocalTagSearcher =
+    Future<List<TagSuggestion>> Function(
+      String query, {
+      int limit,
+      DanbooruTagCategory? category,
+    });
 
 /// 工具执行超时兜底 (服务层已各自设了 60~120s 超时，这里再垫一层)
 Future<T> _withToolTimeout<T>(Future<T> future, Duration timeout) async {
@@ -42,6 +81,11 @@ class DanbooruSearchTagsTool extends AgentTool {
               'description': '返回简短简介，默认 false',
             },
             'limit': {'type': 'integer', 'description': '返回条数上限（默认 8，最大 30）'},
+            'category': {
+              'type': 'string',
+              'enum': ['General', 'Character', 'Copyright', 'Artist', 'Meta'],
+              'description': '可选：仅返回指定类别的标签（默认检索 General/Character/Copyright）',
+            },
             'use_segmentation': {
               'type': 'boolean',
               'description':
@@ -69,17 +113,23 @@ class DanbooruSearchTagsTool extends AgentTool {
 
     final limit = ((args['limit'] as num?)?.toInt() ?? 8).clamp(1, 30);
     final seg = args['use_segmentation'] as bool? ?? true;
+    final category = _parseTagCategory(args['category'] as String?);
 
     try {
       final results = await _withToolTimeout(
-        _service.searchTags(query, limit: limit, useSegmentation: seg),
+        _service.searchTags(
+          query,
+          limit: limit,
+          useSegmentation: seg,
+          categories: category != null ? [category] : null,
+        ),
         const Duration(seconds: 100),
       );
 
       if (results.isEmpty) {
         return ToolResult(
           toolCallId: toolCallId,
-          content: '未找到与 "$query" 匹配的标签，可尝试更具体的描述。',
+          content: '未找到与 "$query" 匹配的标签，可尝试更具体的描述或改用 action: "local" 查离线词典。',
         );
       }
 
@@ -158,13 +208,7 @@ class DanbooruRelatedTagsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final rawTags = args['tags'];
-    final tags = rawTags is List
-        ? rawTags
-              .map((e) => e.toString().trim())
-              .where((t) => t.isNotEmpty)
-              .toList()
-        : <String>[];
+    final tags = _parseSeedTags(args['tags']);
     if (tags.isEmpty) {
       return ToolResult(
         toolCallId: toolCallId,
@@ -174,13 +218,7 @@ class DanbooruRelatedTagsTool extends AgentTool {
     }
 
     final limit = ((args['limit'] as num?)?.toInt() ?? 8).clamp(1, 30);
-    final category = switch (args['category'] as String?) {
-      'Character' => DanbooruTagCategory.character,
-      'Copyright' => DanbooruTagCategory.copyright,
-      'Artist' => DanbooruTagCategory.artist,
-      'Meta' => DanbooruTagCategory.meta,
-      _ => null,
-    };
+    final category = _parseTagCategory(args['category'] as String?);
 
     try {
       final corrections = <String, String>{};
@@ -281,13 +319,7 @@ class DanbooruRecommendArtistsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final rawTags = args['tags'];
-    final tags = rawTags is List
-        ? rawTags
-              .map((e) => e.toString().trim())
-              .where((t) => t.isNotEmpty)
-              .toList()
-        : <String>[];
+    final tags = _parseSeedTags(args['tags']);
     if (tags.isEmpty) {
       return ToolResult(
         toolCallId: toolCallId,
@@ -357,46 +389,76 @@ class DanbooruRecommendArtistsTool extends AgentTool {
   }
 }
 
-/// 统一 Danbooru 与 NovelAI 标签检索工具（合并 search / related / artists / suggest）
+/// 统一 Danbooru 与 NovelAI 标签检索工具（合并 local / search / related / artists / suggest）
 class DanbooruTagsTool extends AgentTool {
   final DanbooruSearchTagsTool _searchTool;
   final DanbooruRelatedTagsTool _relatedTool;
   final DanbooruRecommendArtistsTool _artistsTool;
   final AgentTool? suggestTool;
+  final LocalTagSearcher _localSearcher;
 
   DanbooruTagsTool({
     DanbooruSearchService? service,
     this.suggestTool,
+    LocalTagSearcher? localTagSearcher,
   }) : _searchTool = DanbooruSearchTagsTool(service: service),
        _relatedTool = DanbooruRelatedTagsTool(service: service),
        _artistsTool = DanbooruRecommendArtistsTool(service: service),
+       _localSearcher = localTagSearcher ?? _defaultLocalSearch,
        super(
          name: 'danbooru_tags',
          label: 'Danbooru 搜词与画师推荐',
          description:
-             '统一执行 Danbooru 语义搜词、共现关联推荐、画师推荐与 NovelAI 官方标签联想。通过 action 选择：\n'
-             '- search: 中英文语义检索标准 Danbooru 标签（query）；\n'
-             '- related: 基于已有标签推荐高频共现标签（tags）；\n'
-             '- artists: 基于题材/画风标签推荐擅长画师（tags）；\n'
+             '统一执行本地离线词典查词、Danbooru 语义搜词、共现关联推荐、画师推荐与 NovelAI 官方标签联想。通过 action 选择：\n'
+             '- local: 毫秒级查询本地离线 Danbooru + NovelAI 官方标签词典（query，支持中英文、别名与 category 过滤，零网络耗时，查常规标签首选）；\n'
+             '- search: 在线中英文语义向量检索标准 Danbooru 标签（query，适合复杂画面描述，耗时约 10~30 秒）；\n'
+             '- related: 基于已有标签推荐高频共现标签（tags，支持数组或逗号分隔字符串）；\n'
+             '- artists: 基于题材/画风标签推荐擅长画师（tags，支持数组或逗号分隔字符串）；\n'
              '- suggest: NovelAI 官方前缀标签联想（query）。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
-               'enum': ['search', 'related', 'artists', 'suggest'],
-               'description': '操作类型：search / related / artists / suggest',
+               'enum': ['local', 'search', 'related', 'artists', 'suggest'],
+               'description':
+                   '操作类型：local (离线秒查，推荐) / search / related / artists / suggest',
              },
-             'query': {'type': 'string', 'description': '检索关键词或前缀 (search / suggest)'},
+             'query': {
+               'type': 'string',
+               'description': '检索关键词或前缀 (local / search / suggest)',
+             },
              'tags': {
                'description': '参考标签列表或逗号分隔字符串 (related / artists)',
              },
-             'category': {'type': 'string', 'description': '可选标签分类过滤 (search / related)'},
+             'category': {
+               'type': 'string',
+               'description': '可选标签分类过滤 (local / search / related，如 General/Character/Copyright/Artist/Meta)',
+             },
+             'include_wiki': {
+               'type': 'boolean',
+               'description': '是否返回简短中文简介，默认 false (search / related)',
+             },
+             'use_segmentation': {
+               'type': 'boolean',
+               'description': '语义搜词是否自动拆分长句（查询单一概念时设为 false 更精准），默认 true (search)',
+             },
              'limit': {'type': 'integer', 'description': '返回数量上限'},
            },
            'required': ['action'],
          },
        );
+
+  static Future<List<TagSuggestion>> _defaultLocalSearch(
+    String query, {
+    int limit = 15,
+    DanbooruTagCategory? category,
+  }) => TagDictionaryService.instance.search(
+    query,
+    limit: limit,
+    category: category,
+    includePromptCombos: false,
+  );
 
   @override
   Future<ToolResult> execute(
@@ -405,6 +467,7 @@ class DanbooruTagsTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
+      'local' || 'dict' || 'offline' => _executeLocalSearch(toolCallId, args),
       'search' => _searchTool.execute(toolCallId, args),
       'related' => _relatedTool.execute(toolCallId, args),
       'artists' => _artistsTool.execute(toolCallId, args),
@@ -412,14 +475,70 @@ class DanbooruTagsTool extends AgentTool {
           ? suggestTool!.execute(toolCallId, args)
           : ToolResult(
               toolCallId: toolCallId,
-              content: '当前运行时未启用 NovelAI 官方标签联想，请改用 action: "search"。',
+              content: '当前运行时未启用 NovelAI 官方标签联想，请改用 action: "local" 或 "search"。',
               isError: true,
             ),
       _ => ToolResult(
         toolCallId: toolCallId,
-        content: '错误：danbooru_tags 的 action 必须是 search / related / artists / suggest。',
+        content:
+            '错误：danbooru_tags 的 action 必须是 local / search / related / artists / suggest。',
         isError: true,
       ),
     };
+  }
+
+  Future<ToolResult> _executeLocalSearch(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    final query = (args['query'] as String? ?? '').trim();
+    if (query.isEmpty) {
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: '错误：查询词不能为空。',
+        isError: true,
+      );
+    }
+    final limit = ((args['limit'] as num?)?.toInt() ?? 15).clamp(1, 30);
+    final category = _parseTagCategory(args['category'] as String?);
+    try {
+      final results = await _localSearcher(
+        query,
+        limit: limit,
+        category: category,
+      );
+      if (results.isEmpty) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '本地离线词典未找到与 "$query" 匹配的标签，可尝试换词或改用 action: "search" 语义搜词。',
+        );
+      }
+      final buffer = StringBuffer('本地词典检索 "$query" 结果：\n');
+      for (final r in results.take(limit)) {
+        final zh = r.translation?.trim();
+        final catLabel = r.customCategoryLabel ??
+            (r.category != DanbooruTagCategory.general ? r.category.label : null);
+        final metaParts = <String>[
+          if (r.postCount > 0) '热度: ${formatTagCount(r.postCount)}',
+          ?catLabel,
+          if (r.matchedAlias != null && r.matchedAlias!.isNotEmpty)
+            '别名: ${r.matchedAlias}',
+        ];
+        buffer.writeln(
+          '- ${r.tag}${zh != null && zh.isNotEmpty ? ' ($zh)' : ''}'
+          '${metaParts.isNotEmpty ? ' [${metaParts.join(' / ')}]' : ''}',
+        );
+      }
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: buffer.toString().trim(),
+      );
+    } catch (e) {
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: '本地词典查词失败: $e',
+        isError: true,
+      );
+    }
   }
 }

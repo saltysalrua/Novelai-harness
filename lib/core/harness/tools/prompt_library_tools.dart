@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import '../../../data/models/novelai_models.dart';
 import '../../../data/models/prompt_library_models.dart';
+import '../../../data/services/prompt_library_search.dart';
 import '../types.dart';
 import 'agent_tool.dart';
 import 'vision_image_codec.dart';
@@ -133,22 +134,25 @@ String formatPromptComboEntry(
 /// 词库条目检索/阅读工具 (无参数时列出全部条目)
 class SearchPromptLibraryTool extends AgentTool {
   final PromptLibraryEntriesGetter getEntries;
+  final PromptTagTranslator? translateTag;
 
-  SearchPromptLibraryTool({required this.getEntries})
+  SearchPromptLibraryTool({required this.getEntries, this.translateTag})
     : super(
         name: 'search_prompt_library',
         label: '搜索词库',
         description:
-            '检索本地词组合预设库 (词库)。传入 query 可按标题、提示词内容或标签模糊搜索；'
+            '检索本地词组合预设库 (词库)。传入 query 可按标题、提示词（含多角色提示词）、标签及中英文同义/词典释义模糊搜索'
+            '（自动兼容下划线/空格、多词拆分与常见同义表达，如搜 fox girl 可命中含 fox ears / kitsune / 狐娘 的条目）；'
             '传入 category 可按分类过滤 (角色/风格/服装/构图/环境/特效/其他)；'
-            '传入 id 可精确读取单条条目的完整内容。默认分页返回 ID、标题与分类；用 id 读取完整提示词。'
-            '返回的条目 id 可用于 add/update/delete 工具的精确引用。',
+            '传入 id 可精确读取单条条目的完整内容。默认分页返回 ID、标题、分类与标签；'
+            '传 include_prompt_preview: true 可在列表页一并查看每条的核心提示词摘要；用 id 读取完整全文。'
+            '查重或新建条目之前，建议不带 query 按 category 浏览目录或结合核心特征词检索，避免漏检重复建条。',
         parameters: const {
           'type': 'object',
           'properties': {
             'query': {
               'type': 'string',
-              'description': '搜索关键词 (匹配标题、提示词与标签，不区分大小写)',
+              'description': '搜索关键词 (支持多词、下划线/空格归一化、中英文同义及离线词典释义匹配)',
             },
             'category': {
               'type': 'string',
@@ -156,6 +160,10 @@ class SearchPromptLibraryTool extends AgentTool {
               'description': '按分类过滤',
             },
             'id': {'type': 'string', 'description': '精确条目 ID，传入时直接返回该条目的完整内容'},
+            'include_prompt_preview': {
+              'type': 'boolean',
+              'description': '列表结果是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false',
+            },
             'offset': {
               'type': 'integer',
               'minimum': 0,
@@ -195,62 +203,104 @@ class SearchPromptLibraryTool extends AgentTool {
       );
     }
 
-    // 2. 关键词 + 分类过滤
-    final query = (args['query'] as String?)?.trim().toLowerCase() ?? '';
+    // 2. 多维关键词 + 分类过滤
+    final rawQuery = (args['query'] as String?)?.trim() ?? '';
     final category = (args['category'] as String?)?.trim() ?? '';
+    final includePreview = args['include_prompt_preview'] == true;
 
-    final filtered = entries.where((entry) {
-      if (category.isNotEmpty && entry.category != category) return false;
-      if (query.isEmpty) return true;
-      return entry.title.toLowerCase().contains(query) ||
-          entry.prompt.toLowerCase().contains(query) ||
-          entry.prefixPrompt.toLowerCase().contains(query) ||
-          entry.suffixPrompt.toLowerCase().contains(query) ||
-          entry.negativePrompt.toLowerCase().contains(query) ||
-          entry.tags.any((t) => t.toLowerCase().contains(query)) ||
-          entry.category.toLowerCase().contains(query);
-    }).toList();
+    final hits = PromptLibrarySearchService.searchEntries(
+      entries,
+      query: rawQuery,
+      category: category,
+      translateTag: translateTag,
+    );
 
-    if (filtered.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: entries.isEmpty
-            ? '词库当前为空。可调用 add_prompt_library_entry 新增条目。'
-            : '没有匹配的词库条目 (关键词: "${args['query'] ?? ''}", 分类: "$category")。',
+    if (hits.isEmpty) {
+      if (entries.isEmpty) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '词库当前为空。可调用 prompt_library(action: "add") 新增条目。',
+        );
+      }
+
+      // 关键词未命中时，直接附上同分类(或全库)现有条目速览，防止 Agent 误判不存在而重复新建
+      final fallbackPool = category.isNotEmpty
+          ? entries
+                .where((e) => e.category.trim() == category)
+                .toList(growable: false)
+          : entries;
+      final buf = StringBuffer(
+        '没有匹配的词库条目 (关键词: "${args['query'] ?? ''}", 分类: "$category")。',
       );
+      if (rawQuery.isNotEmpty && fallbackPool.isNotEmpty) {
+        const fallbackPreviewCap = 20;
+        final previewList = fallbackPool
+            .take(fallbackPreviewCap)
+            .toList(growable: false);
+        final scopeLabel = category.isNotEmpty ? '「$category」分类' : '词库';
+        buf.writeln(
+          '\n提示：$scopeLabel现有 ${fallbackPool.length} 条记录（已有条目可能使用不同英文 tag 或中文别名），新建前请先核对以下已有条目（可传 id 读取详情，或不带 query 分页浏览）：',
+        );
+        for (final entry in previewList) {
+          buf.writeln(_formatSearchSummaryLine(entry, includePreview: true));
+        }
+        if (fallbackPool.length > fallbackPreviewCap) {
+          buf.write(
+            '…其余 ${fallbackPool.length - fallbackPreviewCap} 条可不带 query 调用 search 查看。',
+          );
+        }
+      }
+      return ToolResult(toolCallId: toolCallId, content: buf.toString().trim());
     }
 
-    final header = StringBuffer('词库条目 (共 ${filtered.length} 条');
-    if (query.isNotEmpty) header.write(', 关键词 "$query"');
+    final header = StringBuffer('词库条目 (共 ${hits.length} 条');
+    if (rawQuery.isNotEmpty) header.write(', 关键词 "$rawQuery"');
     if (category.isNotEmpty) header.write(', 分类 "$category"');
     header.writeln(')：');
     final offset = ((args['offset'] as num?)?.toInt() ?? 0).clamp(
       0,
-      filtered.length,
+      hits.length,
     );
     final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
-    final page = filtered.skip(offset).take(limit).toList();
+    final page = hits.skip(offset).take(limit).toList();
     header.write(
       page
-          .map((entry) {
-            final title = entry.title.length > 120
-                ? '${entry.title.substring(0, 120)}…'
-                : entry.title;
-            final refTags = <String>[
-              if (entry.preciseReferences.isNotEmpty)
-                '精准参考×${entry.preciseReferences.length}',
-              if (entry.vibeReferences.isNotEmpty)
-                'Vibe×${entry.vibeReferences.length}',
-            ];
-            final refSuffix = refTags.isNotEmpty ? ' [${refTags.join(', ')}]' : '';
-            return '• [${entry.id}] $title (${entry.category})$refSuffix';
-          })
+          .map(
+            (hit) => _formatSearchSummaryLine(
+              hit.entry,
+              matchedTerms: rawQuery.isNotEmpty ? hit.matchedTerms : const [],
+              includePreview: includePreview,
+            ),
+          )
           .join('\n'),
     );
     final next = offset + page.length;
     header.writeln('\n本页 ${page.length} 条；用 id 读取全文。');
-    if (next < filtered.length) header.writeln('下一页 offset: $next');
+    if (next < hits.length) header.writeln('下一页 offset: $next');
     return ToolResult(toolCallId: toolCallId, content: header.toString());
+  }
+
+  static String _formatSearchSummaryLine(
+    PromptComboEntry entry, {
+    List<String> matchedTerms = const [],
+    bool includePreview = false,
+  }) {
+    final title = entry.title.length > 120
+        ? '${entry.title.substring(0, 120)}…'
+        : entry.title;
+    final metaTags = <String>[
+      if (entry.preciseReferences.isNotEmpty)
+        '精准参考×${entry.preciseReferences.length}',
+      if (entry.vibeReferences.isNotEmpty) 'Vibe×${entry.vibeReferences.length}',
+      if (entry.tags.isNotEmpty) '标签: ${entry.tags.take(6).join(', ')}',
+      if (matchedTerms.isNotEmpty) '命中: ${matchedTerms.join(', ')}',
+    ];
+    final suffix = metaTags.isNotEmpty ? ' [${metaTags.join(' | ')}]' : '';
+    final line = '• [${entry.id}] $title (${entry.category})$suffix';
+    if (!includePreview) return line;
+    final preview = PromptLibrarySearchService.buildBriefPromptPreview(entry);
+    if (preview.isEmpty) return line;
+    return '$line\n  摘要: $preview';
   }
 }
 
@@ -335,9 +385,13 @@ class AddPromptLibraryEntryTool extends AgentTool {
             'tags': {
               'type': 'array',
               'items': {'type': 'string'},
-              'description': '检索用标签列表',
+              'description': '检索用标签列表（建议同时填写中英文核心特征与常见别名，如 ["狐娘", "fox girl", "fox ears", "白发"]）',
             },
             'favorite': {'type': 'boolean', 'description': '是否收藏'},
+            'allow_duplicate': {
+              'type': 'boolean',
+              'description': '若与现有同分类条目高度相似，默认会拦截提醒防重；仅在核对后确认是独立新条目时设为 true',
+            },
             'preview_inbox_id': {
               'type': 'string',
               'description': '可选：复用指定待整理区条目 (inbox_id) 的图片作为本条目的预览图',
@@ -360,6 +414,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
                     'items': {'type': 'string'},
                   },
                   'favorite': {'type': 'boolean'},
+                  'allow_duplicate': {'type': 'boolean'},
                   'preview_inbox_id': {'type': 'string'},
                 },
                 'required': ['title'],
@@ -398,8 +453,11 @@ class AddPromptLibraryEntryTool extends AgentTool {
       specs.add(args);
     }
 
-    // 先整体校验，避免批量新增到一半才发现重名或字段缺失
+    // 先整体校验，避免批量新增到一半才发现重名、重复建条或字段缺失
+    final existingEntries = getEntries();
+    final batchPreviewEntries = <PromptComboEntry>[];
     final seen = <String>{};
+    final topAllowDuplicate = args['allow_duplicate'] == true;
     for (final spec in specs) {
       final title = (spec['title'] as String?)?.trim() ?? '';
       final category = (spec['category'] as String?)?.trim().isNotEmpty == true
@@ -452,13 +510,45 @@ class AddPromptLibraryEntryTool extends AgentTool {
           isError: true,
         );
       }
-      if (getEntries().any((e) => e.title == title) || !seen.add(title)) {
+      if (existingEntries.any((e) => e.title == title) || !seen.add(title)) {
         return ToolResult(
           toolCallId: toolCallId,
           content:
               '已存在同名条目「$title」。如需覆盖请先用 prompt_library(action: "search") 查到 ID 后调用更新。',
           isError: true,
         );
+      }
+      final allowDup = topAllowDuplicate || spec['allow_duplicate'] == true;
+      if (!allowDup) {
+        final duplicates = PromptLibrarySearchService.findPotentialDuplicates(
+          title: title,
+          category: category,
+          prompt: prompt,
+          prefixPrompt: isStyle ? prefix : '',
+          suffixPrompt: isStyle ? suffix : '',
+          characterPrompts: chars,
+          existingEntries: [...existingEntries, ...batchPreviewEntries],
+        );
+        if (duplicates.isNotEmpty) {
+          final lines = <String>[
+            '检测到待新增的「$title」($category) 与已有词库条目高度相似，已暂停新建以防重复建条：',
+            for (final dup in duplicates) ...[
+              '• [${dup.entry.id}] ${dup.entry.title} (${dup.entry.category}) — ${dup.reason} (相似度 ${(dup.similarity * 100).round()}%)'
+                  '${dup.sharedTags.isNotEmpty ? ' | 重合特征: ${dup.sharedTags.take(8).join(', ')}' : ''}',
+              if (PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)
+                  .isNotEmpty)
+                '  现有摘要: ${PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)}',
+            ],
+            '请先调用 prompt_library(action: "search", id: "${duplicates.first.entry.id}") 核对内容：'
+                '若为同一角色/条目，请直接复用或改用 action: "update" 补充标签与设定；'
+                '若核对后确认是独立新条目，请传 allow_duplicate: true 重新调用 add。',
+          ];
+          return ToolResult(
+            toolCallId: toolCallId,
+            content: lines.join('\n'),
+            isError: true,
+          );
+        }
       }
       final previewInboxId =
           (spec['preview_inbox_id'] as String?)?.trim() ?? '';
@@ -472,6 +562,21 @@ class AddPromptLibraryEntryTool extends AgentTool {
           );
         }
       }
+      final placeholderNow = DateTime.now();
+      batchPreviewEntries.add(
+        PromptComboEntry(
+          id: 'pending_$title',
+          title: title,
+          category: category,
+          prompt: prompt,
+          prefixPrompt: isStyle ? prefix : '',
+          suffixPrompt: isStyle ? suffix : '',
+          characterPrompts: chars,
+          createdAt: placeholderNow,
+          updatedAt: placeholderNow,
+          tags: _parseTags(spec['tags']),
+        ),
+      );
     }
 
     final inboxById = <String, PromptInboxItem>{
@@ -1439,9 +1544,13 @@ class PromptLibraryTool extends AgentTool {
     PromptLibraryWorkspacePreciseSnapshot? snapshotWorkspacePrecise,
     PromptLibraryWorkspaceVibeSnapshot? snapshotWorkspaceVibe,
     this.applyEntry,
+    PromptTagTranslator? translateTag,
   }) : _getEntries = getEntries,
        _getInboxItems = getInboxItems,
-       _searchTool = SearchPromptLibraryTool(getEntries: getEntries),
+       _searchTool = SearchPromptLibraryTool(
+         getEntries: getEntries,
+         translateTag: translateTag,
+       ),
        _addTool = AddPromptLibraryEntryTool(
          getEntries: getEntries,
          addEntry: addEntry,
@@ -1472,8 +1581,8 @@ class PromptLibraryTool extends AgentTool {
          label: '本地词库管理',
          description:
              '统一检索、管理与应用本地词组合预设库（画风/角色/光影/构图/服装/关联精准参考与 Vibe）及词库待整理区。通过 action 选择操作：\n'
-             '- search: 按关键词/分类检索正式词库条目，或按 id 读取详情（含已关联参考图与 Vibe）；\n'
-             '- add: 新增单个或批量词库条目（可传 preview_inbox_id 复用待整理区图片作预览图，或传 attach_workspace_references / attach_workspace_vibes 一并保存当前工作台参考图）；\n'
+             '- search: 按关键词/分类检索正式词库条目（支持多词拆分、下划线/空格兼容、中英文同义及离线词典释义匹配；传 include_prompt_preview: true 可一并查看核心提示词摘要，或按 id 读取详情）；\n'
+             '- add: 新增单个或批量词库条目（内置同分类特征重合防重拦截，确认独立新条目可传 allow_duplicate: true；可传 preview_inbox_id 复用待整理区图片作预览图，或传 attach_workspace_references / attach_workspace_vibes 一并保存当前工作台参考图）；\n'
              '- update: 按 id 或 updates 数组修改正式词库条目；\n'
              '- delete: 按 id 或 ids 数组删除正式词库条目；\n'
              '- set_preview: 为词库条目设置/替换预览图（来自画板历史图 image_index、待整理区 inbox_id 或本地路径 image_path）；\n'
@@ -1500,8 +1609,19 @@ class PromptLibraryTool extends AgentTool {
                'description':
                    '操作类型：search / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox',
              },
-             'query': {'type': 'string', 'description': '搜索关键词 (search)'},
+             'query': {
+               'type': 'string',
+               'description': '搜索关键词，支持中英文、多特征词及常见同义词匹配 (search)',
+             },
              'category': {'type': 'string', 'description': '条目分类 (search / add / update)'},
+             'include_prompt_preview': {
+               'type': 'boolean',
+               'description': 'search 列表是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false (search)',
+             },
+             'allow_duplicate': {
+               'type': 'boolean',
+               'description': 'add 检测到与已有同分类条目高度相似时默认拦截；确认独立新条目时传 true 放行 (add)',
+             },
              'offset': {'type': 'integer', 'description': '分页偏移，默认 0 (search / list_inbox)'},
              'limit': {'type': 'integer', 'description': '返回数量上限 (search / list_inbox)'},
              'id': {'type': 'string', 'description': '条目 ID (search / update / delete / set_preview / apply)'},

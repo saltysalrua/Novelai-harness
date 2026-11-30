@@ -58,11 +58,14 @@ List<_DictEntry> _parseDanbooruTsv(String raw) {
     if (count < 10) continue;
 
     String? zh;
+    String zhSearchLower = '';
     if (f.length > 2 && f[2].trim().isNotEmpty) {
       final rawZh = f[2].trim();
-      // 社区词库多释义取首个
+      zhSearchLower = rawZh.toLowerCase();
+      // 社区词库逗号/分号多释义取首段展示 (保留 '/' 以免截断 Fate/Grand Order、乱马1/2、束缚带/背带)；
+      // 完整原始多释义全部保留在 zhSearchLower 参与检索，防止次要释义搜索不到。
       var cut = rawZh.length;
-      for (final sep in const [',', '，', '、', '/', ';', '；', '|']) {
+      for (final sep in const [',', '，', '、', ';', '；', '|']) {
         final idx = rawZh.indexOf(sep);
         if (idx >= 0 && idx < cut) cut = idx;
       }
@@ -103,7 +106,7 @@ List<_DictEntry> _parseDanbooruTsv(String raw) {
         count: count,
         popularityBoost: popularityBoost,
         zh: zh,
-        zhLower: zh?.toLowerCase() ?? '',
+        zhLower: zhSearchLower,
         aliases: aliases,
         category: cat,
       ),
@@ -359,11 +362,76 @@ void _topKHeapReplaceRoot(List<_ScoredMatch> heap, _ScoredMatch item) {
   }
 }
 
+bool _isZhSegmentBoundary(int codeUnit) =>
+    codeUnit == 0x2C || // ,
+    codeUnit == 0xFF0C || // ，
+    codeUnit == 0x3001 || // 、
+    codeUnit == 0x2F || // /
+    codeUnit == 0x3B || // ;
+    codeUnit == 0xFF1B || // ；
+    codeUnit == 0x7C || // |
+    codeUnit == 0x20; // space
+
+/// 匹配完整中文多释义串 (兼容逗号/斜杠/空格分隔的任意次要释义段)
+double _scoreZhMatch(String zh, String query) {
+  if (zh.isEmpty || query.isEmpty) return 0.0;
+  if (zh == query) return 1500.0;
+  var searchFrom = 0;
+  var best = 0.0;
+  while (true) {
+    final idx = zh.indexOf(query, searchFrom);
+    if (idx == -1) break;
+    final atStart = idx == 0 || _isZhSegmentBoundary(zh.codeUnitAt(idx - 1));
+    final end = idx + query.length;
+    final atEnd = end == zh.length || _isZhSegmentBoundary(zh.codeUnitAt(end));
+    if (atStart && atEnd) return 1450.0;
+    if (atStart) {
+      if (1000.0 > best) best = 1000.0;
+    } else if (600.0 > best) {
+      best = 600.0;
+    }
+    searchFrom = idx + 1;
+  }
+  return best;
+}
+
+bool _matchesAllTokens(
+  _DictEntry e,
+  List<String> tokens,
+) {
+  for (final token in tokens) {
+    final matched =
+        e.tagSpaced.contains(token) ||
+        e.tagLower.contains(token) ||
+        e.zhLower.contains(token) ||
+        _aliasContains(e.aliases, token);
+    if (!matched) return false;
+  }
+  return true;
+}
+
+bool _aliasContains(List<String> aliases, String token) {
+  if (aliases.isEmpty) return false;
+  final tokenUnder = token.contains(' ') ? token.replaceAll(' ', '_') : token;
+  for (final a in aliases) {
+    final aLower = a.toLowerCase();
+    if (aLower.contains(token) || aLower.contains(tokenUnder)) {
+      return true;
+    }
+    if (aLower.contains('_') &&
+        aLower.replaceAll('_', ' ').contains(token)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 ({double score, String? matchedAlias}) _scoreDictEntry(
   _DictEntry e,
   String rawQ,
   String qUnderscore,
   String qSpace,
+  List<String> queryTokens,
   bool isCjk, {
   required bool isSpecial,
 }) {
@@ -372,8 +440,15 @@ void _topKHeapReplaceRoot(List<_ScoredMatch> heap, _ScoredMatch item) {
   final zh = e.zhLower;
 
   if (isCjk) {
-    if (zh.startsWith(rawQ)) return (score: 1000.0, matchedAlias: null);
-    if (zh.contains(rawQ)) return (score: 600.0, matchedAlias: null);
+    final zhScore = _scoreZhMatch(zh, rawQ);
+    if (zhScore > 0) return (score: zhScore, matchedAlias: null);
+    final aliasHit = _matchAlias(e.aliases, rawQ, qUnderscore, qSpace);
+    if (aliasHit != null) {
+      return (score: aliasHit.$2, matchedAlias: aliasHit.$1);
+    }
+    if (queryTokens.length >= 2 && _matchesAllTokens(e, queryTokens)) {
+      return const (score: 480.0, matchedAlias: null);
+    }
     return const (score: 0.0, matchedAlias: null);
   }
 
@@ -387,19 +462,26 @@ void _topKHeapReplaceRoot(List<_ScoredMatch> heap, _ScoredMatch item) {
     return const (score: 400.0, matchedAlias: null);
   }
   if (isSpecial) {
-    final aliasHit = _matchAlias(e.aliases, rawQ, qUnderscore);
+    final aliasHit = _matchAlias(e.aliases, rawQ, qUnderscore, qSpace);
     final zhHit = zh.contains(rawQ) ? 300.0 : 0.0;
     if (aliasHit != null && aliasHit.$2 >= zhHit) {
       return (score: aliasHit.$2, matchedAlias: aliasHit.$1);
     }
-    return (score: zhHit, matchedAlias: null);
+    if (zhHit > 0) return (score: zhHit, matchedAlias: null);
+    if (queryTokens.length >= 2 && _matchesAllTokens(e, queryTokens)) {
+      return const (score: 320.0, matchedAlias: null);
+    }
+    return const (score: 0.0, matchedAlias: null);
   }
-  if (zh.contains(rawQ)) {
-    return const (score: 300.0, matchedAlias: null);
-  }
-  final aliasHit = _matchAlias(e.aliases, rawQ, qUnderscore);
+  final aliasHit = _matchAlias(e.aliases, rawQ, qUnderscore, qSpace);
   if (aliasHit != null) {
     return (score: aliasHit.$2, matchedAlias: aliasHit.$1);
+  }
+  if (zh.contains(rawQ) || zh.contains(qSpace)) {
+    return const (score: 300.0, matchedAlias: null);
+  }
+  if (queryTokens.length >= 2 && _matchesAllTokens(e, queryTokens)) {
+    return const (score: 320.0, matchedAlias: null);
   }
   return const (score: 0.0, matchedAlias: null);
 }
@@ -415,6 +497,10 @@ List<TagSuggestion> _scanEntries(
 
   final qUnderscore = rawQ.replaceAll(' ', '_');
   final qSpace = rawQ.replaceAll('_', ' ');
+  final queryTokens = qSpace
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList(growable: false);
   final isCjk = rawQ.runes.any((r) => r >= 0x4E00 && r <= 0x9FFF);
 
   // 先扫描少量 NovelAI 官方专属词条，记录需要与 Danbooru 同名合并的标签集合
@@ -427,6 +513,7 @@ List<TagSuggestion> _scanEntries(
       rawQ,
       qUnderscore,
       qSpace,
+      queryTokens,
       isCjk,
       isSpecial: true,
     );
@@ -459,6 +546,7 @@ List<TagSuggestion> _scanEntries(
       rawQ,
       qUnderscore,
       qSpace,
+      queryTokens,
       isCjk,
       isSpecial: false,
     );
@@ -507,21 +595,32 @@ List<TagSuggestion> _scanEntries(
   return results.take(limit).toList();
 }
 
-/// 别名匹配：返回命中别名与其档位分数 (前缀命中 800 / 包含命中 250)
+/// 别名匹配：返回命中别名与其档位分数 (精确命中 1100 / 前缀命中 800 / 包含命中 250)，兼容下划线与空格互转
 (String, double)? _matchAlias(
   List<String> aliases,
   String rawQ,
   String qUnderscore,
+  String qSpace,
 ) {
+  if (aliases.isEmpty) return null;
+  (String, double)? best;
   for (final a in aliases) {
     final aLower = a.toLowerCase();
-    if (aLower.startsWith(rawQ) || aLower.startsWith(qUnderscore)) {
-      return (a, 800.0);
-    } else if (aLower.contains(rawQ)) {
-      return (a, 250.0);
+    final aSpaced = aLower.contains('_') ? aLower.replaceAll('_', ' ') : aLower;
+    if (aLower == rawQ || aLower == qUnderscore || aSpaced == qSpace) {
+      return (a, 1100.0);
+    }
+    if (aLower.startsWith(rawQ) ||
+        aLower.startsWith(qUnderscore) ||
+        aSpaced.startsWith(qSpace)) {
+      if (best == null || best.$2 < 800.0) best = (a, 800.0);
+    } else if (aLower.contains(rawQ) ||
+        aLower.contains(qUnderscore) ||
+        aSpaced.contains(qSpace)) {
+      best ??= (a, 250.0);
     }
   }
-  return null;
+  return best;
 }
 
 /// 同名词条去重 (Danbooru 词库 / NovelAI 专属清单 / 年代合成 / 词组合)

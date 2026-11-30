@@ -197,5 +197,62 @@ weird_tag_name\t500\t怪东西\t\t
       expect(results.isNotEmpty, isTrue);
       expect(results.first.category, DanbooruTagCategory.copyright);
     });
+
+    test('保留斜杠与逗号多释义参与检索，且支持别名空格兼容与多词乱序/中英混合', () async {
+      const richTsv = '''
+fate/grand_order\t304726\tFate/Grand Order\tfgo\t3
+fate/kaleid_liner_prisma_illya\t12135\tFate/kaleid liner 魔法少女伊莉雅\t\t3
+harness\t25202\t束缚带/背带\t\t0
+fox_girl\t146313\t狐狸女孩,狐娘,妖狐\tkitsune_girl\t0
+blue_eyes\t1762765\t蓝瞳\tlight_blue_eyes\t0
+hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
+''';
+      await TagDictionaryService.instance.replaceWithContent(richTsv);
+      TagDictionaryService.instance.clearQueryCache();
+
+      // 1. 斜杠不再截断专有名词与双释义
+      expect(
+        TagDictionaryService.instance.translationOf('fate/grand order'),
+        'Fate/Grand Order',
+      );
+      final illya = await TagDictionaryService.instance.search('伊莉雅', limit: 3);
+      expect(illya.any((r) => r.tag == 'fate/kaleid liner prisma illya'), isTrue);
+
+      final suspender = await TagDictionaryService.instance.search('背带', limit: 3);
+      expect(suspender.any((r) => r.tag == 'harness'), isTrue);
+
+      // 2. 逗号次要释义“狐娘”仍可命中，且展示保持简洁首段
+      final fox = await TagDictionaryService.instance.search('狐娘', limit: 3);
+      expect(fox, isNotEmpty);
+      expect(fox.first.tag, 'fox girl');
+      expect(fox.first.translation, '狐狸女孩');
+
+      // 3. 别名空格/下划线双向兼容
+      final aliasSpace = await TagDictionaryService.instance.search(
+        'miku hatsune',
+        limit: 3,
+      );
+      expect(aliasSpace, isNotEmpty);
+      expect(aliasSpace.first.tag, 'hatsune miku');
+
+      final aliasContains = await TagDictionaryService.instance.search(
+        'light blue',
+        limit: 3,
+      );
+      expect(aliasContains.any((r) => r.tag == 'blue eyes'), isTrue);
+
+      // 4. 英文多词乱序 & 中英混合检索
+      final reordered = await TagDictionaryService.instance.search(
+        'eyes blue',
+        limit: 3,
+      );
+      expect(reordered.any((r) => r.tag == 'blue eyes'), isTrue);
+
+      final mixed = await TagDictionaryService.instance.search(
+        '初音 miku',
+        limit: 3,
+      );
+      expect(mixed.any((r) => r.tag == 'hatsune miku'), isTrue);
+    });
   });
 }

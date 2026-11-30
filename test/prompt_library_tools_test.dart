@@ -1065,5 +1065,139 @@ void main() {
       expect(allowedRes.isError, isFalse);
       expect(entries.any((e) => e.title == '允许的新服装'), isTrue);
     });
+
+    test('智能检索: 搜索 fox girl / 狐娘 / kitsune 可命中未写 fox girl 的狐娘角色且不误召回普通 1girl', () async {
+      final now = DateTime(2026, 11, 30);
+      await addEntry(
+        PromptComboEntry(
+          id: 'e_fox',
+          title: '铃兰',
+          category: PromptComboCategories.character,
+          prompt: '1girl, white hair, long hair, fox ears, fox tail, golden eyes',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await addEntry(
+        PromptComboEntry(
+          id: 'e_jk',
+          title: '学院日常',
+          category: PromptComboCategories.attire,
+          prompt: 'serafuku, pleated skirt, neckerchief',
+          characterPrompts: const [
+            PromptInboxCharacter(
+              name: '黑发学妹',
+              prompt: '1girl, black hair, ahoge',
+            ),
+          ],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final tool = SearchPromptLibraryTool(
+        getEntries: () => entries,
+        translateTag: (tag) => switch (tag) {
+          'serafuku' => '水手服',
+          'fox girl' => '狐娘',
+          _ => null,
+        },
+      );
+
+      // 1. 搜 "fox girl" / "fox_girl" / "狐娘" / "kitsune" 均命中「铃兰」，且不误召回仅含 1girl 的「初音未来」
+      for (final q in const ['fox girl', 'fox_girl', '狐娘', 'kitsune', '白毛 狐娘']) {
+        final res = await tool.execute('q_$q', {
+          'query': q,
+          'category': '角色',
+        });
+        expect(res.isError, isFalse, reason: 'query=$q');
+        expect(res.content, contains('[e_fox] 铃兰'), reason: 'query=$q');
+        expect(res.content, isNot(contains('[e2] 初音未来')), reason: 'query=$q');
+      }
+
+      // 2. 通过词典释义桥接，用中文“水手服”命中仅含英文 serafuku 的条目
+      final dictRes = await tool.execute('q_dict', {'query': '水手服'});
+      expect(dictRes.isError, isFalse);
+      expect(dictRes.content, contains('[e_jk] 学院日常'));
+
+      // 3. 可检索多角色 characterPrompts 内的名称与提示词
+      final charRes = await tool.execute('q_char', {'query': 'ahoge'});
+      expect(charRes.isError, isFalse);
+      expect(charRes.content, contains('[e_jk] 学院日常'));
+
+      // 4. 列表模式传 include_prompt_preview: true 可直接看到核心摘要
+      final previewRes = await tool.execute('q_preview', {
+        'category': '角色',
+        'include_prompt_preview': true,
+      });
+      expect(previewRes.isError, isFalse);
+      expect(previewRes.content, contains('fox ears, fox tail'));
+
+      // 5. 关键词未命中时，附带同分类现有条目速览防漏检新建
+      final missRes = await tool.execute('q_miss', {
+        'query': '龙娘',
+        'category': '角色',
+      });
+      expect(missRes.isError, isFalse);
+      expect(missRes.content, contains('没有匹配'));
+      expect(missRes.content, contains('[e_fox] 铃兰'));
+      expect(missRes.content, contains('fox ears, fox tail'));
+    });
+
+    test('防重拦截: 新增高度重合特征的同分类角色时拦截提醒，allow_duplicate 可显式放行', () async {
+      final now = DateTime(2026, 11, 30);
+      await addEntry(
+        PromptComboEntry(
+          id: 'e_fox_orig',
+          title: '铃兰',
+          category: PromptComboCategories.character,
+          prompt: '1girl, white hair, long hair, fox ears, fox tail, golden eyes',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final tool = PromptLibraryTool(
+        getEntries: () => entries,
+        addEntry: addEntry,
+        updateEntry: updateEntry,
+        deleteEntry: deleteEntry,
+        getHistory: () => const [],
+        loadImageBytes: (_) async => null,
+      );
+
+      // 1. 改换标题但核心特征高度重合 -> 自动拦截并指出原条目 ID
+      final blocked = await tool.execute('dup_1', {
+        'action': 'add',
+        'title': '白发狐娘少女',
+        'category': '角色',
+        'prompt': '1girl, fox girl, white hair, fox ears, fox tail, golden eyes',
+      });
+      expect(blocked.isError, isTrue);
+      expect(blocked.content, contains('[e_fox_orig] 铃兰'));
+      expect(blocked.content, contains('allow_duplicate'));
+      expect(entries.any((e) => e.title == '白发狐娘少女'), isFalse);
+
+      // 2. 特征完全不同的新角色 -> 正常放行
+      final distinct = await tool.execute('dup_2', {
+        'action': 'add',
+        'title': '红发精灵',
+        'category': '角色',
+        'prompt': '1girl, red hair, braided hair, pointy ears, emerald eyes',
+      });
+      expect(distinct.isError, isFalse);
+      expect(entries.any((e) => e.title == '红发精灵'), isTrue);
+
+      // 3. 核对后确需独立建变体，传 allow_duplicate: true -> 显式放行
+      final forced = await tool.execute('dup_3', {
+        'action': 'add',
+        'title': '白发狐娘（幼年态）',
+        'category': '角色',
+        'prompt': '1girl, fox girl, white hair, fox ears, fox tail, golden eyes, loli',
+        'allow_duplicate': true,
+      });
+      expect(forced.isError, isFalse);
+      expect(entries.any((e) => e.title == '白发狐娘（幼年态）'), isTrue);
+    });
   });
 }

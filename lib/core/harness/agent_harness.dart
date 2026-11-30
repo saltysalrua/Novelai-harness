@@ -285,8 +285,15 @@ class AgentHarness {
     if (enabledTools.any((t) => t.name == 'prompt_library')) {
       buffer.writeln(
         '若用户消息末尾附带 <library_characters>，表示系统已自动关联本地词库角色，'
-        '请直接采用其提示词设定，无需让用户提醒去查词库；若提及未自动关联的自定义角色名，'
-        '可主动调用 prompt_library(action: "search", category: "角色") 查询。',
+        '请直接采用其提示词设定，无需让用户提醒去查词库；若提及未自动关联的角色或整理归档词库，'
+        '可调用 prompt_library(action: "search", category: "角色", include_prompt_preview: true) '
+        '盘点现有条目或用核心特征词检索，不要因单一猜测词未命中就重复新建，新增条目时建议补充中英文检索 tags。',
+      );
+    }
+    if (enabledTools.any((t) => t.name == 'danbooru_tags')) {
+      buffer.writeln(
+        '需要查询常规 Danbooru / NovelAI 标签时，优先调用 danbooru_tags(action: "local") 离线秒查；'
+        '复杂自然语言语义搜词、共现关联或画师推荐再调用 search / related / artists。',
       );
     }
     return buffer.toString();
