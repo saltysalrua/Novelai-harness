@@ -209,7 +209,12 @@ void main() {
     expect(find.byKey(const Key('canvas_expand_sidebar_button')), findsNothing);
 
     // 切换到词库页后收起左侧栏，顶栏显示展开入口，点击恢复
-    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(StudioSidebar),
+        matching: find.byIcon(Icons.collections_bookmark_outlined),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sidebar_collapse_button')));
     await tester.pumpAndSettle();
