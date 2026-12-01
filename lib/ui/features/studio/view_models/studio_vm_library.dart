@@ -10,6 +10,17 @@ mixin _StudioLibraryMixin on _StudioCore {
   @override
   List<PromptInboxItem> get promptInboxItems => _promptInboxItems;
 
+  /// 当前词库画廊排序模式
+  PromptLibrarySortMode get promptLibrarySortMode => _promptLibrarySortMode;
+
+  /// 切换词库排序模式并持久化
+  Future<void> setPromptLibrarySortMode(PromptLibrarySortMode mode) async {
+    if (_promptLibrarySortMode == mode) return;
+    _promptLibrarySortMode = mode;
+    promptLibraryNotifier.value++;
+    await _configService.savePromptLibrarySortMode(mode.id);
+  }
+
   /// 云同步状态与配置
   bool get isSyncingPromptLibrary => _isSyncingPromptLibrary;
   String? get promptSyncStage => _promptSyncStage;
@@ -38,9 +49,11 @@ mixin _StudioLibraryMixin on _StudioCore {
       final entries = await _promptLibraryService.loadEntries();
       final inboxItems = await _promptLibraryService.loadInboxItems();
       final syncState = await _promptLibraryService.loadSyncState();
+      final savedSortId = await _configService.loadPromptLibrarySortMode();
       _promptLibraryEntries = List.unmodifiable(entries);
       _promptInboxItems = List.unmodifiable(inboxItems);
       _lastPromptSyncAt = syncState.lastSyncAt;
+      _promptLibrarySortMode = PromptLibrarySortMode.fromId(savedSortId);
       promptLibraryNotifier.value++;
       notifyListeners();
     } catch (_) {}
@@ -596,22 +609,26 @@ mixin _StudioLibraryMixin on _StudioCore {
     final systemPrompt = StringBuffer()
       ..writeln('你是 NovelAI Harness 的后台词库整理助手，运行在独立后台任务中。')
       ..writeln('你的职责是将「词库待整理区」中用户收集的图片和提示词（含主提示词与多角色提示词）拆解、提炼、去重后归档到正式词库。')
-      ..writeln('工作流程与规范：')
+      ..writeln('工作流程与默认规范（除非用户在下方自定义指令中明确覆盖，否则必须严格遵守）：')
       ..writeln('1. 调用 prompt_library(action: "list_inbox") 查看待整理清单，再用 read_inbox 逐条读取完整主提示词、角色提示词和图片。')
-      ..writeln('2. 【严格查重协议】拆解归档前，先不带 query 按分类盘点正式词库目录（例如 prompt_library(action: "search", category: "角色", limit: 50, include_prompt_preview: true)），再按需用核心特征词检索核对。严禁只凭猜测的单一英文 tag（如 fox girl）搜一次未命中就断定词库里没有——已有角色可能用 fox ears / kitsune 或中文名记录。已有角色/套装应优先复用或用 update 补充设定；若 add 触发疑似重复拦截，必须先 search(id) 核对再决定 update 还是传 allow_duplicate: true。')
+      ..writeln('2. 【严格查重与宁缺毋滥协议】拆解归档前，先不带 query 按分类盘点正式词库目录（例如 prompt_library(action: "search", category: "角色", limit: 50, include_prompt_preview: true)），一并看清已有条目与现有系列名，再按需用核心特征词检索核对。严禁只凭猜测的单一英文 tag（如 fox girl）搜一次未命中就断定词库里没有——已有角色可能用 fox ears / kitsune 或中文名记录。')
+      ..writeln('   - 严禁凑数拆条与重复建条：泛泛的常见基础词（如普通蓝天/室内/站姿/微笑/日常纯色上衣）缺乏复用价值，不要单独建条；如果待整理项中的角色、服装、画风或构图在词库中已有同类条目（即使姿势、表情、光影或措辞略有差异），应直接复用或仅用 update 增量补充标签与细节，绝不重复新建。')
+      ..writeln('   - 严禁滥用 allow_duplicate：若 add 触发疑似重复拦截，必须先 get/search(id) 核对原条目，默认选择复用或 update；严禁为了强行入库而套新标题/新系列名并传 allow_duplicate: true。只有确认是同一角色截然不同的独立形态（如完全不同的发型、服饰设定或年龄阶段，且词库中尚无该形态）时，才允许传 allow_duplicate: true。')
       ..writeln(
         excludedSet.isEmpty
-            ? '3. 将有复用价值的元素拆分为独立条目（分类：角色 / 风格 / 服装 / 构图 / 环境 / 特效 / 其他），去掉杂乱质量词、无意义临时词，保留精炼有效的 Danbooru 标签；必要时可在同一条目保留主提示词 + character_prompts。新增或更新条目时，务必在 tags 中补充中英文双语检索词与常见同义别名（例如狐娘角色补充 ["狐娘", "fox girl", "fox ears", "白发"] 等），提升后续检索命中率。'
-            : '3. 【严格分类限制】用户仅允许拆分以下分类：${allowedCategories.join(' / ')}；严禁为【${excludedSet.join(' / ')}】创建词条，忽略这些维度的标签不要拆出单独条目！其余维度按需去杂提炼，保留精炼有效的 Danbooru 标签，并在 tags 中补充中英文双语检索词与常见同义别名。',
+            ? '3. 仅将真正有独立复用价值且词库中尚无重复的元素拆分为条目（分类：角色 / 风格 / 服装 / 构图 / 环境 / 特效 / 其他），去掉杂乱质量词、无意义临时词，保留精炼有效的 Danbooru 标签；必要时可在同一条目保留主提示词 + character_prompts。新增或更新条目时，务必在 tags 中补充中英文双语检索词与常见同义别名（例如狐娘角色补充 ["狐娘", "fox girl", "fox ears", "白发"] 等），提升后续检索命中率。若整张待整理图拆不出任何新的高价值条目，可直接说明已与现有词库重复并清理待整理项，无需硬建新条。'
+            : '3. 【严格分类限制】用户仅允许拆分以下分类：${allowedCategories.join(' / ')}；严禁为【${excludedSet.join(' / ')}】创建词条，忽略这些维度的标签不要拆出单独条目！仅对允许分类中真正有独立复用价值且无重复的元素去杂提炼，并在 tags 中补充中英文双语检索词与常见同义别名；若拆不出新的高价值条目可直接跳过新建。',
       )
-      ..writeln('4. 重要关联与系列规范：若多条词条属于同一角色的不同发型/服装形态，或同主题成套设定，请为它们填写相同的 series（系列名）归入同一系列；同时跨维度显式关联保持单向引用——如果某条「服装」「配饰」或专属构图属于某个角色，请先创建或查找到该角色条目，再仅在该服装/构图条目中通过 linked_entry_titles: ["角色标题"] 或 linked_entry_ids 单向指向对应角色（不要在角色条目上反向堆叠大量服装链接）。')
+      ..writeln('4. 【克制使用系列（series）与关联（linked_entry），默认留空】：')
+      ..writeln('   - 系列（series）默认留空：严禁把同一张原图拆出的「角色 + 服装 + 构图 + 环境」硬打包成系列，也严禁给孤立的单条词条随手发明系列名！仅当满足以下条件之一时才填写 series：① 正式词库中已存在该系列且新条目明确属于它；② 同一角色确有 2 个及以上显著不同的独立形态/设定（如常服形态、礼服形态、不同发型形态）需要归组。')
+      ..writeln('   - 关联（linked_entry_ids / linked_entry_titles）默认留空：严禁仅因为来自同一张图就把通用服装（如普通卫衣、水手服、连衣裙）、通用构图、通用环境或通用画风强行关联到角色！仅当某套服装/配饰/专属构图与特定角色存在明确专属绑定时，才保持单向引用，从该服装/构图条目指向对应角色（绝不在角色条目上反向堆叠链接）。')
       ..writeln('5. 新增条目时可传 preview_inbox_id 复用原待整理图作初始预览图。')
       ..writeln(
         autoRerun
             ? '6. 【已开启分离后自动重跑预览图】当同一张原图被拆分成多个不同维度的条目（如角色、服装、构图、环境）时，请为拆出的独立条目依次调用 generate_library_preview 生成各自专属的清晰预览图（服装预览可结合其关联角色穿该服装，构图/环境预览用简洁主体或纯景展示），避免所有条目共用同一张杂乱原图。'
             : '6. 当前未开启自动重跑预览图，直接用 preview_inbox_id 复用原图作为预览图即可。',
       )
-      ..writeln('7. 确认入库成功后，调用 prompt_library(action: "delete_inbox") 清理已整理完毕的待整理项，最后用简明中文汇报整理结果（新增/更新了哪些条目、建立了哪些关联、是否重跑了预览图）。');
+      ..writeln('7. 确认处理完毕后，调用 prompt_library(action: "delete_inbox") 清理已整理完毕的待整理项，最后用简明中文汇报整理结果（新增/更新/跳过了哪些条目、为何跳重、是否重跑了预览图）。');
 
     if (selectedPreset != null && selectedPreset.systemPrompt.trim().isNotEmpty) {
       systemPrompt
@@ -665,8 +682,8 @@ mixin _StudioLibraryMixin on _StudioCore {
     _inboxOrganizerHarness = harness;
 
     final taskPrompt = inboxItemId != null
-        ? '请整理词库待整理区中 ID 为 "$inboxItemId" 的条目：调用 read_inbox 读取完整内容与图片，查重并拆解归档到正式词库，建立服装与角色等关联，${autoRerun ? '为拆分出的条目调用 generate_library_preview 重跑各自专属预览图，' : ''}最后删除该待整理项并汇报结果。'
-        : '请整理词库待整理区中的全部条目：先调用 list_inbox 获取清单，逐条 read_inbox 查看提示词与图片，查重并拆解归档到正式词库，建立服装与角色等关联，${autoRerun ? '为拆分出的条目调用 generate_library_preview 重跑各自专属预览图，' : ''}最后删除已整理的待整理项并汇总汇报。';
+        ? '请整理词库待整理区中 ID 为 "$inboxItemId" 的条目：调用 read_inbox 读取完整内容与图片，先盘点现有词库严格查重去重，仅将真正值得复用的新元素拆解归档（非必要不建系列、不强行关联，已有同类优先复用/更新而非重复新建），${autoRerun ? '为新拆分出的条目调用 generate_library_preview 重跑各自专属预览图，' : ''}最后删除该待整理项并汇报结果。'
+        : '请整理词库待整理区中的全部条目：先调用 list_inbox 获取清单，逐条 read_inbox 查看提示词与图片，先盘点现有词库严格查重去重，仅将真正值得复用的新元素拆解归档（非必要不建系列、不强行关联，已有同类优先复用/更新而非重复新建），${autoRerun ? '为新拆分出的条目调用 generate_library_preview 重跑各自专属预览图，' : ''}最后删除已整理的待整理项并汇总汇报。';
 
     final completer = Completer<void>();
     var hadError = false;

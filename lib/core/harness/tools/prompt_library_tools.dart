@@ -619,9 +619,9 @@ class AddPromptLibraryEntryTool extends AgentTool {
                   .isNotEmpty)
                 '  现有摘要: ${PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)}',
             ],
-            '请先调用 prompt_library(action: "search", id: "${duplicates.first.entry.id}") 核对内容：'
-                '若为同一条目，请直接复用或改用 action: "update" 补充标签与设定；'
-                '若为同一角色的不同发型/服装形态，可为它们设置相同的 series（系列名）并传 allow_duplicate: true 重新调用 add。',
+            '请先调用 prompt_library(action: "get", id: "${duplicates.first.entry.id}") 核对内容：'
+                '默认应直接复用或改用 action: "update" 合并补充标签与设定，严禁仅为微调姿势/表情/场景而传 allow_duplicate: true 重复建条；'
+                '仅当确属同一角色截然不同的发型/造型形态且必须独立保存时，才传 allow_duplicate: true 重新调用 add（此时可设相同 series）。',
           ];
           return ToolResult(
             toolCallId: toolCallId,
@@ -1706,7 +1706,8 @@ class PromptLibraryTool extends AgentTool {
              'category': {'type': 'string', 'description': '条目分类 (search / add / update)'},
              'series': {
                'type': 'string',
-               'description': '所属系列名（将同一角色不同发型/服装形态或主题相关词条收纳为同一系列；传空字符串可移出）(search / add / update)',
+               'description':
+                   '所属系列名（默认留空；仅在已有对应系列或同一角色确有多个不同形态需归组时填写，切勿将单张图拆出的跨分类条目硬打包成系列；传空字符串可移出）(search / add / update)',
              },
              'include_prompt_preview': {
                'type': 'boolean',
@@ -1757,12 +1758,14 @@ class PromptLibraryTool extends AgentTool {
              'linked_entry_ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '关联的其他词库条目 ID 列表，例如服装关联所属角色 (add / update)',
+               'description':
+                   '关联的其他词库条目 ID 列表（默认留空；仅在存在专属强绑定时单向关联，如角色专属服装指向角色，通用服装/环境/构图勿乱关联）(add / update)',
              },
              'linked_entry_titles': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '按标题关联词库条目（支持引用同一批 entries 中先创建的角色标题）(add / update)',
+               'description':
+                   '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
              },
              'tags': {'description': '标签数组或逗号分隔字符串 (add / update)'},
              'favorite': {'type': 'boolean', 'description': '是否收藏 (add / update)'},

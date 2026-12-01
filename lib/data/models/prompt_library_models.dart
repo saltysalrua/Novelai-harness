@@ -24,6 +24,41 @@ class PromptComboCategories {
   ];
 }
 
+/// 词库画廊排序模式
+enum PromptLibrarySortMode {
+  /// 最新创建 (createdAt 降序，默认)
+  newest('newest'),
+
+  /// 最早创建 (createdAt 升序)
+  oldest('oldest'),
+
+  /// 最近更新 (updatedAt 降序)
+  recentlyUpdated('recently_updated'),
+
+  /// 收藏优先 (收藏置顶，同组按 createdAt 降序)
+  favoriteFirst('favorite_first'),
+
+  /// 名称升序 (A → Z)
+  titleAsc('title_asc'),
+
+  /// 名称降序 (Z → A)
+  titleDesc('title_desc'),
+
+  /// 按分类分组 (标准分类顺序，同分类按 createdAt 降序)
+  category('category');
+
+  final String id;
+  const PromptLibrarySortMode(this.id);
+
+  static PromptLibrarySortMode fromId(String? raw) {
+    final norm = raw?.trim().toLowerCase() ?? '';
+    for (final mode in PromptLibrarySortMode.values) {
+      if (mode.id == norm) return mode;
+    }
+    return PromptLibrarySortMode.newest;
+  }
+}
+
 /// 词库条目内保存的单张精准参考图配置
 class PromptLibraryPreciseRef {
   final String id;

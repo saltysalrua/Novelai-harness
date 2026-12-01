@@ -5565,4 +5565,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatLibraryMentionBackToAll => 'Back';
+
+  @override
+  String get librarySortTooltip => 'Sort by';
+
+  @override
+  String get librarySortNewest => 'Newest created';
+
+  @override
+  String get librarySortOldest => 'Oldest created';
+
+  @override
+  String get librarySortRecentlyUpdated => 'Recently updated';
+
+  @override
+  String get librarySortFavoriteFirst => 'Favorites first';
+
+  @override
+  String get librarySortTitleAsc => 'Name A→Z';
+
+  @override
+  String get librarySortTitleDesc => 'Name Z→A';
+
+  @override
+  String get librarySortCategory => 'By category';
 }

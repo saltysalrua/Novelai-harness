@@ -129,6 +129,9 @@ mixin _StudioCore on ChangeNotifier {
   /// 本地词组合库条目列表
   List<PromptComboEntry> _promptLibraryEntries = const [];
 
+  /// 词库画廊当前排序模式
+  PromptLibrarySortMode _promptLibrarySortMode = PromptLibrarySortMode.newest;
+
   /// 词库待整理区条目列表
   List<PromptInboxItem> _promptInboxItems = const [];
 

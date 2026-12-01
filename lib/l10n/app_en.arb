@@ -2351,5 +2351,13 @@
   "chatLibraryAutoLinkDismissTooltip": "Dismiss for this message",
   "chatLibraryMentionRemoveTooltip": "Remove link",
   "chatLibraryMentionExpandSeries": "View forms",
-  "chatLibraryMentionBackToAll": "Back"
+  "chatLibraryMentionBackToAll": "Back",
+  "librarySortTooltip": "Sort by",
+  "librarySortNewest": "Newest created",
+  "librarySortOldest": "Oldest created",
+  "librarySortRecentlyUpdated": "Recently updated",
+  "librarySortFavoriteFirst": "Favorites first",
+  "librarySortTitleAsc": "Name A→Z",
+  "librarySortTitleDesc": "Name Z→A",
+  "librarySortCategory": "By category"
 }

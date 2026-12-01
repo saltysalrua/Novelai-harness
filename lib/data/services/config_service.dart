@@ -757,6 +757,8 @@ class ConfigService {
       'novelai_layout_canvas_history_open';
   static const String _keyLeftSidebarCollapsed =
       'novelai_layout_left_sidebar_collapsed';
+  static const String _keyPromptLibrarySortMode =
+      'novelai_prompt_library_sort_mode';
   static const String _keyAndroidStoragePermissionPrompted =
       'novelai_android_storage_permission_prompted';
 
@@ -1682,6 +1684,21 @@ class ConfigService {
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_keyLeftSidebarCollapsed, isCollapsed);
+      });
+
+  /// 加载词库排序模式
+  Future<String> loadPromptLibrarySortMode({
+    String defaultMode = 'newest',
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyPromptLibrarySortMode) ?? defaultMode;
+  }
+
+  /// 保存词库排序模式
+  Future<void> savePromptLibrarySortMode(String modeId) =>
+      _enqueueWrite(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_keyPromptLibrarySortMode, modeId);
       });
 
   /// 加载提示词输入框高度

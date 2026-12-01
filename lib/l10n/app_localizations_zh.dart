@@ -5216,4 +5216,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatLibraryMentionBackToAll => '返回';
+
+  @override
+  String get librarySortTooltip => '排序方式';
+
+  @override
+  String get librarySortNewest => '最新创建';
+
+  @override
+  String get librarySortOldest => '最早创建';
+
+  @override
+  String get librarySortRecentlyUpdated => '最近更新';
+
+  @override
+  String get librarySortFavoriteFirst => '收藏优先';
+
+  @override
+  String get librarySortTitleAsc => '名称 A→Z';
+
+  @override
+  String get librarySortTitleDesc => '名称 Z→A';
+
+  @override
+  String get librarySortCategory => '按分类';
 }

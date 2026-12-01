@@ -332,6 +332,81 @@ class PromptLibrarySearchService {
     return hits.map((e) => e.$1).toList(growable: false);
   }
 
+  /// 标准分类排序权重（未收录的自定义分类排在标准分类之后）
+  static int categorySortRank(String category) {
+    final trimmed = category.trim();
+    final idx = PromptComboCategories.defaults.indexOf(trimmed);
+    return idx >= 0 ? idx : PromptComboCategories.defaults.length;
+  }
+
+  /// 按指定排序模式对词库条目进行稳定排序，返回新列表
+  static List<PromptComboEntry> sortEntries(
+    List<PromptComboEntry> entries,
+    PromptLibrarySortMode mode,
+  ) {
+    if (entries.length <= 1) return List<PromptComboEntry>.of(entries);
+    final sorted = List<PromptComboEntry>.of(entries);
+
+    int compareNewest(PromptComboEntry a, PromptComboEntry b) {
+      final c = b.createdAt.compareTo(a.createdAt);
+      if (c != 0) return c;
+      final u = b.updatedAt.compareTo(a.updatedAt);
+      if (u != 0) return u;
+      return a.title.trim().toLowerCase().compareTo(
+        b.title.trim().toLowerCase(),
+      );
+    }
+
+    sorted.sort((a, b) {
+      return switch (mode) {
+        PromptLibrarySortMode.newest => compareNewest(a, b),
+        PromptLibrarySortMode.oldest => () {
+          final c = a.createdAt.compareTo(b.createdAt);
+          if (c != 0) return c;
+          final u = a.updatedAt.compareTo(b.updatedAt);
+          if (u != 0) return u;
+          return a.title.trim().toLowerCase().compareTo(
+            b.title.trim().toLowerCase(),
+          );
+        }(),
+        PromptLibrarySortMode.recentlyUpdated => () {
+          final u = b.updatedAt.compareTo(a.updatedAt);
+          if (u != 0) return u;
+          return compareNewest(a, b);
+        }(),
+        PromptLibrarySortMode.favoriteFirst => () {
+          if (a.isFavorite != b.isFavorite) {
+            return a.isFavorite ? -1 : 1;
+          }
+          return compareNewest(a, b);
+        }(),
+        PromptLibrarySortMode.titleAsc => () {
+          final t = a.title.trim().toLowerCase().compareTo(
+            b.title.trim().toLowerCase(),
+          );
+          return t != 0 ? t : compareNewest(a, b);
+        }(),
+        PromptLibrarySortMode.titleDesc => () {
+          final t = b.title.trim().toLowerCase().compareTo(
+            a.title.trim().toLowerCase(),
+          );
+          return t != 0 ? t : compareNewest(a, b);
+        }(),
+        PromptLibrarySortMode.category => () {
+          final ra = categorySortRank(a.category);
+          final rb = categorySortRank(b.category);
+          if (ra != rb) return ra.compareTo(rb);
+          final catCmp = a.category.trim().toLowerCase().compareTo(
+            b.category.trim().toLowerCase(),
+          );
+          if (catCmp != 0) return catCmp;
+          return compareNewest(a, b);
+        }(),
+      };
+    });
+    return sorted;
+  }
+
   /// 生成条目的精简核心提示词预览 (用于目录速览，避免全文撑爆上下文)
   static String buildBriefPromptPreview(
     PromptComboEntry entry, {

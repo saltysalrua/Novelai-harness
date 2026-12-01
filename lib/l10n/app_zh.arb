@@ -2351,5 +2351,13 @@
   "chatLibraryAutoLinkDismissTooltip": "本次不关联",
   "chatLibraryMentionRemoveTooltip": "移除关联",
   "chatLibraryMentionExpandSeries": "查看形态",
-  "chatLibraryMentionBackToAll": "返回"
+  "chatLibraryMentionBackToAll": "返回",
+  "librarySortTooltip": "排序方式",
+  "librarySortNewest": "最新创建",
+  "librarySortOldest": "最早创建",
+  "librarySortRecentlyUpdated": "最近更新",
+  "librarySortFavoriteFirst": "收藏优先",
+  "librarySortTitleAsc": "名称 A→Z",
+  "librarySortTitleDesc": "名称 Z→A",
+  "librarySortCategory": "按分类"
 }

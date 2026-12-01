@@ -9560,6 +9560,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'返回'**
   String get chatLibraryMentionBackToAll;
+
+  /// No description provided for @librarySortTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'排序方式'**
+  String get librarySortTooltip;
+
+  /// No description provided for @librarySortNewest.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新创建'**
+  String get librarySortNewest;
+
+  /// No description provided for @librarySortOldest.
+  ///
+  /// In zh, this message translates to:
+  /// **'最早创建'**
+  String get librarySortOldest;
+
+  /// No description provided for @librarySortRecentlyUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近更新'**
+  String get librarySortRecentlyUpdated;
+
+  /// No description provided for @librarySortFavoriteFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏优先'**
+  String get librarySortFavoriteFirst;
+
+  /// No description provided for @librarySortTitleAsc.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称 A→Z'**
+  String get librarySortTitleAsc;
+
+  /// No description provided for @librarySortTitleDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称 Z→A'**
+  String get librarySortTitleDesc;
+
+  /// No description provided for @librarySortCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'按分类'**
+  String get librarySortCategory;
 }
 
 class _AppLocalizationsDelegate

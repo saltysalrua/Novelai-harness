@@ -12,6 +12,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
+import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
@@ -77,6 +78,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   String? _cachedCategoryFilter;
   String? _cachedQueryFilter;
   String? _cachedSeriesFilter;
+  PromptLibrarySortMode? _cachedSortMode;
   List<String> _cachedCategories = const [];
   Map<String, int> _cachedCategoryCounts = const {};
   List<PromptComboEntry> _cachedFilteredEntries = const [];
@@ -130,20 +132,23 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       _cachedCategoryCounts = counts;
     }
 
+    final sortMode = widget.viewModel.promptLibrarySortMode;
     if (entriesChanged ||
         _cachedCategoryFilter != _selectedCategory ||
         _cachedQueryFilter != _searchQuery ||
-        _cachedSeriesFilter != _activeSeriesFilter) {
+        _cachedSeriesFilter != _activeSeriesFilter ||
+        _cachedSortMode != sortMode) {
       final q = _searchQuery.trim();
       final filterByCategory = _selectedCategory != '全部';
       final filterByQuery = q.isNotEmpty;
       final filterBySeries =
           _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
 
+      List<PromptComboEntry> filtered;
       if (!filterByCategory && !filterByQuery && !filterBySeries) {
-        _cachedFilteredEntries = entries;
+        filtered = entries;
       } else {
-        _cachedFilteredEntries = PromptLibrarySearchService.searchEntries(
+        filtered = PromptLibrarySearchService.searchEntries(
           entries,
           query: q,
           category: filterByCategory ? _selectedCategory : '',
@@ -151,10 +156,18 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         ).map((hit) => hit.entry).toList(growable: false);
       }
 
+      // 搜索词非空且处于默认排序时保留相关性排位；其余情况按用户选定排序方式重排
+      final keepSearchRelevance =
+          filterByQuery && sortMode == PromptLibrarySortMode.newest;
+      _cachedFilteredEntries = keepSearchRelevance
+          ? filtered
+          : PromptLibrarySearchService.sortEntries(filtered, sortMode);
+
       _cachedSourceEntries = entries;
       _cachedCategoryFilter = _selectedCategory;
       _cachedQueryFilter = _searchQuery;
       _cachedSeriesFilter = _activeSeriesFilter;
+      _cachedSortMode = sortMode;
     }
   }
 
@@ -909,6 +922,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 ],
                 Expanded(child: SizedBox(height: 34, child: searchField)),
                 const SizedBox(width: 6),
+                _buildSortControl(context, compact: true),
                 _buildGroupSeriesToggleButton(context, compact: true),
                 _buildOrganizerLogToggleButton(context, compact: true),
                 _buildSyncButton(context, compact: true),
@@ -930,6 +944,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 Row(
                   children: [
                     Expanded(child: title),
+                    _buildSortControl(context, compact: true),
                     _buildGroupSeriesToggleButton(context, compact: true),
                     _buildOrganizerLogToggleButton(context, compact: true),
                     _buildSyncButton(context, compact: true),
@@ -959,6 +974,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 ),
               ),
               const SizedBox(width: 10),
+              _buildSortControl(context, compact: false),
               _buildGroupSeriesToggleButton(context, compact: false),
               _buildOrganizerLogToggleButton(context, compact: false),
               _buildSyncButton(context, compact: false),
@@ -1162,6 +1178,114 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           ),
         );
       },
+    );
+  }
+
+  String _sortModeLabel(BuildContext context, PromptLibrarySortMode mode) {
+    final l10n = context.l10n;
+    return switch (mode) {
+      PromptLibrarySortMode.newest => l10n.librarySortNewest,
+      PromptLibrarySortMode.oldest => l10n.librarySortOldest,
+      PromptLibrarySortMode.recentlyUpdated => l10n.librarySortRecentlyUpdated,
+      PromptLibrarySortMode.favoriteFirst => l10n.librarySortFavoriteFirst,
+      PromptLibrarySortMode.titleAsc => l10n.librarySortTitleAsc,
+      PromptLibrarySortMode.titleDesc => l10n.librarySortTitleDesc,
+      PromptLibrarySortMode.category => l10n.librarySortCategory,
+    };
+  }
+
+  IconData _sortModeIcon(PromptLibrarySortMode mode) {
+    return switch (mode) {
+      PromptLibrarySortMode.newest => Icons.schedule_rounded,
+      PromptLibrarySortMode.oldest => Icons.history_rounded,
+      PromptLibrarySortMode.recentlyUpdated => Icons.update_rounded,
+      PromptLibrarySortMode.favoriteFirst => Icons.star_outline_rounded,
+      PromptLibrarySortMode.titleAsc => Icons.sort_by_alpha_rounded,
+      PromptLibrarySortMode.titleDesc => Icons.sort_by_alpha_rounded,
+      PromptLibrarySortMode.category => Icons.category_outlined,
+    };
+  }
+
+  void _selectSortMode(PromptLibrarySortMode mode) {
+    widget.viewModel.setPromptLibrarySortMode(mode);
+    if (_gridScrollController.hasClients) {
+      _gridScrollController.jumpTo(0);
+    }
+  }
+
+  /// 词库排序选择器（宽屏下拉选择器，窄屏紧凑图标按钮弹出菜单）
+  Widget _buildSortControl(BuildContext context, {required bool compact}) {
+    if (_isInboxSelected) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final current = widget.viewModel.promptLibrarySortMode;
+
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: Builder(
+          builder: (btnContext) {
+            return AppIconButton(
+              key: const Key('library_sort_button'),
+              icon: Icons.swap_vert_rounded,
+              size: 34,
+              iconSize: 18,
+              variant: current != PromptLibrarySortMode.newest
+                  ? AppIconButtonVariant.primary
+                  : AppIconButtonVariant.outlined,
+              tooltip:
+                  '${l10n.librarySortTooltip}：${_sortModeLabel(context, current)}',
+              onPressed: () {
+                final renderObj = btnContext.findRenderObject();
+                if (renderObj is! RenderBox) return;
+                final pos = renderObj.localToGlobal(
+                  Offset(0, renderObj.size.height + 6),
+                );
+                showStudioContextMenu(
+                  btnContext,
+                  position: pos,
+                  actions: [
+                    for (final mode in PromptLibrarySortMode.values)
+                      ContextMenuItem(
+                        icon: mode == current
+                            ? Icons.check_rounded
+                            : _sortModeIcon(mode),
+                        label: _sortModeLabel(context, mode),
+                        onTap: () => _selectSortMode(mode),
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tooltip(
+        message: l10n.librarySortTooltip,
+        child: SizedBox(
+          height: 34,
+          child: AppDropdown<PromptLibrarySortMode>(
+            key: const Key('library_sort_dropdown'),
+            value: current,
+            variant: AppDropdownVariant.compact,
+            isExpanded: false,
+            searchable: false,
+            menuWidth: 168,
+            items: [
+              for (final mode in PromptLibrarySortMode.values)
+                AppDropdownItem<PromptLibrarySortMode>(
+                  value: mode,
+                  icon: _sortModeIcon(mode),
+                  label: _sortModeLabel(context, mode),
+                ),
+            ],
+            onChanged: _selectSortMode,
+          ),
+        ),
+      ),
     );
   }
 
@@ -1685,6 +1809,63 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       } else {
         items.add(_GalleryCardItem.entry(e));
       }
+    }
+
+    final sortMode = widget.viewModel.promptLibrarySortMode;
+    final keepSearchRelevance =
+        _searchQuery.trim().isNotEmpty &&
+        sortMode == PromptLibrarySortMode.newest;
+    if (!keepSearchRelevance && items.length > 1) {
+      DateTime maxCreated(_GalleryCardItem item) => item.isSeries
+          ? item.series!.entries
+                .map((e) => e.createdAt)
+                .reduce((a, b) => a.isAfter(b) ? a : b)
+          : item.entry!.createdAt;
+      DateTime minCreated(_GalleryCardItem item) => item.isSeries
+          ? item.series!.entries
+                .map((e) => e.createdAt)
+                .reduce((a, b) => a.isBefore(b) ? a : b)
+          : item.entry!.createdAt;
+      DateTime maxUpdated(_GalleryCardItem item) => item.isSeries
+          ? item.series!.entries
+                .map((e) => e.updatedAt)
+                .reduce((a, b) => a.isAfter(b) ? a : b)
+          : item.entry!.updatedAt;
+      bool hasFav(_GalleryCardItem item) => item.isSeries
+          ? item.series!.entries.any((e) => e.isFavorite)
+          : item.entry!.isFavorite;
+      String sortName(_GalleryCardItem item) =>
+          (item.isSeries ? item.series!.name : item.entry!.title)
+              .trim()
+              .toLowerCase();
+      int catRank(_GalleryCardItem item) => item.isSeries
+          ? item.series!.entries
+                .map((e) => PromptLibrarySearchService.categorySortRank(e.category))
+                .reduce((a, b) => a < b ? a : b)
+          : PromptLibrarySearchService.categorySortRank(item.entry!.category);
+
+      items.sort((a, b) {
+        return switch (sortMode) {
+          PromptLibrarySortMode.newest => maxCreated(b).compareTo(maxCreated(a)),
+          PromptLibrarySortMode.oldest => minCreated(a).compareTo(minCreated(b)),
+          PromptLibrarySortMode.recentlyUpdated =>
+            maxUpdated(b).compareTo(maxUpdated(a)),
+          PromptLibrarySortMode.favoriteFirst => () {
+            final fa = hasFav(a);
+            final fb = hasFav(b);
+            if (fa != fb) return fa ? -1 : 1;
+            return maxCreated(b).compareTo(maxCreated(a));
+          }(),
+          PromptLibrarySortMode.titleAsc => sortName(a).compareTo(sortName(b)),
+          PromptLibrarySortMode.titleDesc => sortName(b).compareTo(sortName(a)),
+          PromptLibrarySortMode.category => () {
+            final ra = catRank(a);
+            final rb = catRank(b);
+            if (ra != rb) return ra.compareTo(rb);
+            return maxCreated(b).compareTo(maxCreated(a));
+          }(),
+        };
+      });
     }
     return items;
   }
