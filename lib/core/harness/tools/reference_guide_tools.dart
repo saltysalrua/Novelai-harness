@@ -316,7 +316,7 @@ class ReferenceGuidesTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
-      'list' => ToolResult(
+      'list' || 'get' || 'view' || 'read' => ToolResult(
         toolCallId: toolCallId,
         content: buildReferenceGuidesReport(getCurrentParams()),
       ),

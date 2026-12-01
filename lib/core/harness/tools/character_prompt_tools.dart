@@ -646,7 +646,7 @@ class CharacterPromptsTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
-      'list' => _listTool.execute(toolCallId, args),
+      'list' || 'get' || 'view' || 'read' => _listTool.execute(toolCallId, args),
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
       'remove' || 'delete' => _removeTool.execute(toolCallId, args),

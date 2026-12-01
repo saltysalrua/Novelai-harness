@@ -1227,5 +1227,73 @@ void main() {
       expect(forced.isError, isFalse);
       expect(entries.any((e) => e.title == '白发狐娘（幼年态）'), isTrue);
     });
+
+    test('action 容错与 get 动作: get / read 等同 search 且支持单 id、entry_id、批量 ids 与按 title 精确读取', () async {
+      final tool = PromptLibraryTool(
+        getEntries: () => entries,
+        addEntry: addEntry,
+        updateEntry: updateEntry,
+        deleteEntry: deleteEntry,
+        getHistory: () => const [],
+        loadImageBytes: (_) async => null,
+      );
+
+      // schema enum 显式包含 get，防止严格 schema 校验拦截
+      final props = tool.parameters['properties'] as Map<String, dynamic>;
+      final actionProp = props['action'] as Map<String, dynamic>;
+      expect(actionProp['enum'], containsAll(['search', 'get']));
+
+      // 1. action: "get" + id
+      final byId = await tool.execute('get_1', {
+        'action': 'get',
+        'id': 'e2',
+      });
+      expect(byId.isError, isFalse);
+      expect(byId.content, contains('词库条目详情'));
+      expect(byId.content, contains('初音未来'));
+
+      // 2. action: "get" + entry_id 别名
+      final byEntryId = await tool.execute('get_2', {
+        'action': 'get',
+        'entry_id': 'e1',
+      });
+      expect(byEntryId.isError, isFalse);
+      expect(byEntryId.content, contains('水彩风'));
+
+      // 3. action: "get" + ids 批量读取（含不存在 ID 时返回命中项并提示缺失）
+      final byIds = await tool.execute('get_3', {
+        'action': 'get',
+        'ids': ['e1', 'e2', 'missing_id'],
+      });
+      expect(byIds.isError, isFalse);
+      expect(byIds.content, contains('共 2 条'));
+      expect(byIds.content, contains('水彩风'));
+      expect(byIds.content, contains('初音未来'));
+      expect(byIds.content, contains('未找到 ID：missing_id'));
+
+      // 4. action: "get" + title 精确读取详情
+      final byTitle = await tool.execute('get_4', {
+        'action': 'get',
+        'title': '初音未来',
+      });
+      expect(byTitle.isError, isFalse);
+      expect(byTitle.content, contains('词库条目详情'));
+      expect(byTitle.content, contains('hatsune miku'));
+
+      // 5. action: "get" + query / action: "read" 退化为检索，与 search 一致
+      final byQuery = await tool.execute('get_5', {
+        'action': 'get',
+        'query': '水彩',
+      });
+      expect(byQuery.isError, isFalse);
+      expect(byQuery.content, contains('[e1] 水彩风'));
+
+      final byRead = await tool.execute('get_6', {
+        'action': 'read',
+        'id': 'e2',
+      });
+      expect(byRead.isError, isFalse);
+      expect(byRead.content, contains('初音未来'));
+    });
   });
 }

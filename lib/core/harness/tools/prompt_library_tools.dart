@@ -203,25 +203,79 @@ class SearchPromptLibraryTool extends AgentTool {
   ) async {
     final entries = getEntries();
 
-    // 1. 按 ID 精确读取
-    final id = args['id'] as String?;
-    if (id != null && id.trim().isNotEmpty) {
-      final match = entries.where((e) => e.id == id.trim()).toList();
-      if (match.isEmpty) {
+    // 1. 按单个 id / entry_id 或批量 ids 精确读取全文
+    final requestedIds = <String>[];
+    final seenRequested = <String>{};
+    final singleId =
+        ((args['id'] as String?) ?? (args['entry_id'] as String?))?.trim() ??
+        '';
+    if (singleId.isNotEmpty && seenRequested.add(singleId)) {
+      requestedIds.add(singleId);
+    }
+    final rawIds = args['ids'];
+    if (rawIds is List) {
+      for (final item in rawIds) {
+        final v = '$item'.trim();
+        if (v.isNotEmpty && seenRequested.add(v)) {
+          requestedIds.add(v);
+        }
+      }
+    }
+    if (requestedIds.isNotEmpty) {
+      final byId = <String, PromptComboEntry>{
+        for (final e in entries) e.id: e,
+      };
+      final found = <PromptComboEntry>[];
+      final missing = <String>[];
+      for (final targetId in requestedIds) {
+        final match = byId[targetId];
+        if (match != null) {
+          found.add(match);
+        } else {
+          missing.add(targetId);
+        }
+      }
+      if (found.isEmpty) {
         return ToolResult(
           toolCallId: toolCallId,
-          content: '未找到 ID 为 "$id" 的词库条目。可先不带参数搜索查看全部条目及其 ID。',
+          content:
+              '未找到 ID 为 ${missing.map((e) => '"$e"').join('、')} 的词库条目。可先不带参数搜索查看全部条目及其 ID。',
           isError: true,
         );
       }
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '词库条目详情：\n${formatPromptComboEntry(match.first, allEntries: entries)}',
+      final buf = StringBuffer(
+        found.length == 1
+            ? '词库条目详情：\n${formatPromptComboEntry(found.first, allEntries: entries)}'
+            : '词库条目详情 (共 ${found.length} 条)：\n'
+                  '${found.map((e) => formatPromptComboEntry(e, allEntries: entries)).join('\n\n')}',
       );
+      if (missing.isNotEmpty) {
+        buf.write('\n未找到 ID：${missing.join('、')}。');
+      }
+      return ToolResult(toolCallId: toolCallId, content: buf.toString());
+    }
+
+    // 1.5 若模型调用 get/search 时传了 title 且未传 query，优先按精确标题返回全文，未精确命中则回退关键词搜索
+    final rawTitle = (args['title'] as String?)?.trim() ?? '';
+    final explicitQuery = (args['query'] as String?)?.trim() ?? '';
+    if (explicitQuery.isEmpty && rawTitle.isNotEmpty) {
+      final lowerTitle = rawTitle.toLowerCase();
+      final exactByTitle = entries
+          .where((e) => e.title.trim().toLowerCase() == lowerTitle)
+          .toList(growable: false);
+      if (exactByTitle.isNotEmpty) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: exactByTitle.length == 1
+              ? '词库条目详情：\n${formatPromptComboEntry(exactByTitle.first, allEntries: entries)}'
+              : '词库条目详情 (共 ${exactByTitle.length} 条)：\n'
+                    '${exactByTitle.map((e) => formatPromptComboEntry(e, allEntries: entries)).join('\n\n')}',
+        );
+      }
     }
 
     // 2. 多维关键词 + 分类 + 系列过滤
-    final rawQuery = (args['query'] as String?)?.trim() ?? '';
+    final rawQuery = explicitQuery.isNotEmpty ? explicitQuery : rawTitle;
     final category = (args['category'] as String?)?.trim() ?? '';
     final series = (args['series'] as String?)?.trim() ?? '';
     final includePreview = args['include_prompt_preview'] == true;
@@ -249,7 +303,7 @@ class SearchPromptLibraryTool extends AgentTool {
                 .toList(growable: false)
           : entries;
       final buf = StringBuffer(
-        '没有匹配的词库条目 (关键词: "${args['query'] ?? ''}", 分类: "$category"${series.isNotEmpty ? ', 系列: "$series"' : ''})。',
+        '没有匹配的词库条目 (关键词: "$rawQuery", 分类: "$category"${series.isNotEmpty ? ', 系列: "$series"' : ''})。',
       );
       if (rawQuery.isNotEmpty && fallbackPool.isNotEmpty) {
         const fallbackPreviewCap = 20;
@@ -1616,7 +1670,7 @@ class PromptLibraryTool extends AgentTool {
          label: '本地词库管理',
          description:
              '统一检索、管理与应用本地词组合预设库（画风/角色/光影/构图/服装/关联精准参考与 Vibe）及词库待整理区。通过 action 选择操作：\n'
-             '- search: 按关键词/分类检索正式词库条目（支持多词拆分、下划线/空格兼容、中英文同义及离线词典释义匹配；传 include_prompt_preview: true 可一并查看核心提示词摘要，或按 id 读取详情）；\n'
+             '- search / get: 按关键词/分类/系列检索正式词库条目，或按 id / ids / title 精确读取完整条目详情（支持多词拆分、下划线/空格兼容、中英文同义及离线词典释义匹配；传 include_prompt_preview: true 可一并查看核心提示词摘要）；\n'
              '- add: 新增单个或批量词库条目（内置同分类特征重合防重拦截，确认独立新条目可传 allow_duplicate: true；可传 preview_inbox_id 复用待整理区图片作预览图，或传 attach_workspace_references / attach_workspace_vibes 一并保存当前工作台参考图）；\n'
              '- update: 按 id 或 updates 数组修改正式词库条目；\n'
              '- delete: 按 id 或 ids 数组删除正式词库条目；\n'
@@ -1632,6 +1686,7 @@ class PromptLibraryTool extends AgentTool {
                'type': 'string',
                'enum': [
                  'search',
+                 'get',
                  'add',
                  'update',
                  'delete',
@@ -1642,7 +1697,7 @@ class PromptLibraryTool extends AgentTool {
                  'delete_inbox',
                ],
                'description':
-                   '操作类型：search / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox',
+                   '操作类型：search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox',
              },
              'query': {
                'type': 'string',
@@ -1663,11 +1718,11 @@ class PromptLibraryTool extends AgentTool {
              },
              'offset': {'type': 'integer', 'description': '分页偏移，默认 0 (search / list_inbox)'},
              'limit': {'type': 'integer', 'description': '返回数量上限 (search / list_inbox)'},
-             'id': {'type': 'string', 'description': '条目 ID (search / update / delete / set_preview / apply)'},
+             'id': {'type': 'string', 'description': '条目 ID (search / get / update / delete / set_preview / apply)'},
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量删除的条目 ID 列表 (delete / delete_inbox)',
+               'description': '批量读取或删除的条目 ID 列表 (get / search / delete / delete_inbox)',
              },
              'inbox_id': {
                'type': 'string',
@@ -1686,7 +1741,10 @@ class PromptLibraryTool extends AgentTool {
                'type': 'string',
                'description': '新增条目时复用指定待整理区条目的图片作预览图 (add)',
              },
-             'title': {'type': 'string', 'description': '条目标题 (add / update)'},
+             'title': {
+               'type': 'string',
+               'description': '条目标题 (get / search / add / update)',
+             },
              'prompt': {'type': 'string', 'description': '正向提示词 (add / update)'},
              'prefix_prompt': {'type': 'string', 'description': '前置词，仅风格分类生效 (add / update)'},
              'suffix_prompt': {'type': 'string', 'description': '后置词，仅风格分类生效 (add / update)'},
@@ -1778,19 +1836,29 @@ class PromptLibraryTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
-      'search' || 'list' => _searchTool.execute(toolCallId, args),
+      'search' ||
+      'get' ||
+      'list' ||
+      'read' ||
+      'view' ||
+      'detail' ||
+      'details' ||
+      'find' ||
+      'query' ||
+      'fetch' => _searchTool.execute(toolCallId, args),
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
       'delete' || 'remove' => _deleteTool.execute(toolCallId, args),
       'set_preview' || 'preview' => _previewTool.execute(toolCallId, args),
       'apply' => _executeApply(toolCallId, args),
       'list_inbox' || 'inbox' => _executeListInbox(toolCallId, args),
-      'read_inbox' || 'inspect_inbox' => _executeReadInbox(toolCallId, args),
+      'read_inbox' || 'inspect_inbox' || 'get_inbox' =>
+        _executeReadInbox(toolCallId, args),
       'delete_inbox' || 'remove_inbox' => _executeDeleteInbox(toolCallId, args),
       _ => ToolResult(
         toolCallId: toolCallId,
         content:
-            '错误：prompt_library 的 action 必须是 search / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox。',
+            '错误：prompt_library 的 action 必须是 search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox。',
         isError: true,
       ),
     };
