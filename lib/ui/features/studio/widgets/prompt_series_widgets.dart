@@ -16,6 +16,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
+import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/context_menu.dart';
 import '../../settings/widgets/settings_shared.dart';
@@ -645,29 +646,28 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                 ],
               ),
               const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final cat in categories) ...[
-                      AppToolChip(
-                        label: cat == '全部'
-                            ? l10n.chatLibraryPickerAll
-                            : comboCategoryLabelOf(l10n, cat),
-                        isSelected: _categoryFilter == cat,
-                        variant: AppToolChipVariant.tinted,
-                        unselectedBackgroundColor: colors.elevatedBackground,
-                        fontSize: 11,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        onTap: () => setState(() => _categoryFilter = cat),
-                      ),
-                      const SizedBox(width: 5),
-                    ],
-                  ],
+              AppSegmentedPillBar<String>(
+                scrollable: true,
+                variant: AppPillVariant.soft,
+                spacing: 4,
+                itemPadding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
                 ),
+                selectedValue: _categoryFilter,
+                onValueChanged: (cat) => setState(() => _categoryFilter = cat),
+                items: [
+                  for (final cat in categories)
+                    AppSegmentedItem<String>(
+                      value: cat,
+                      label: cat == '全部'
+                          ? l10n.chatLibraryPickerAll
+                          : comboCategoryLabelOf(l10n, cat),
+                      activeColor: PromptComboEntry.isCharacterCategory(cat)
+                          ? colors.error
+                          : null,
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
               Flexible(

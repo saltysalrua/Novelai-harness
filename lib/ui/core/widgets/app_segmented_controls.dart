@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
@@ -357,10 +358,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     );
 
     if (widget.scrollable) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: stack,
-      );
+      return _DesktopHorizontalScroller(child: stack);
     }
 
     return stack;
@@ -824,10 +822,7 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     );
 
     if (widget.scrollable && !widget.expand) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: stack,
-      );
+      return _DesktopHorizontalScroller(child: stack);
     }
     return stack;
   }
@@ -1218,6 +1213,77 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 跨平台横向滚动包装：在桌面端同时支持鼠标左键拖拽与垂直滚轮横向滑动，
+/// 在移动端保留原生触控惯性滚动，解决水平胶囊条超出宽度后桌面端无法拖动的问题。
+class _DesktopHorizontalScroller extends StatefulWidget {
+  final Widget child;
+
+  const _DesktopHorizontalScroller({required this.child});
+
+  @override
+  State<_DesktopHorizontalScroller> createState() =>
+      _DesktopHorizontalScrollerState();
+}
+
+class _DesktopHorizontalScrollerState
+    extends State<_DesktopHorizontalScroller> {
+  static const Set<PointerDeviceKind> _allDragDevices = {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.unknown,
+  };
+
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!_controller.hasClients) return;
+    final pos = _controller.position;
+    if (pos.maxScrollExtent <= 0) return;
+
+    final delta = event.scrollDelta.dx != 0
+        ? event.scrollDelta.dx
+        : event.scrollDelta.dy;
+    if (delta == 0) return;
+
+    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    if ((target - pos.pixels).abs() < 0.5) return;
+
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (!_controller.hasClients) return;
+      _controller.jumpTo(target);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context).copyWith(
+      scrollbars: false,
+      dragDevices: _allDragDevices,
+    );
+    return Listener(
+      onPointerSignal: _handlePointerSignal,
+      child: ScrollConfiguration(
+        behavior: behavior,
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          child: widget.child,
         ),
       ),
     );

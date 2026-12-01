@@ -71,6 +71,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
   final LayerLink _layerLink = LayerLink();
+  final Object _composerTapRegionGroupId = Object();
   final OverlayPortalController _overlayController = OverlayPortalController();
 
   /// 待发送图片附件 (粘贴/选择文件后暂存)
@@ -993,8 +994,20 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     _scheduleRevealCaret();
   }
 
-  /// 应用 `@` 词库条目或系列补全: 将 `@查询` 替换为行内原子卡片并附带空格
+  /// 应用 `@` 词库条目或系列补全:
+  /// - 若在顶层列表点击/回车选中一个系列行，直接钻入该系列查看全部形态（首项为「引用整个系列」）；
+  /// - 否则将 `@查询` 替换为行内原子卡片并附带空格。
   void _applyMentionItem(MentionSuggestionItem item) {
+    if (item.isSeries && _expandedMentionSeries == null) {
+      setState(() {
+        _expandedMentionSeries = item.series;
+        _selectedIndex = 0;
+      });
+      _updateComposerSuggestions();
+      _inputFocusNode.requestFocus();
+      return;
+    }
+
     final text = _inputController.text;
     final cursor = _inputController.selection.isValid
         ? _inputController.selection.baseOffset
@@ -1050,6 +1063,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             availableCategories: categories,
             hasSeries: hasSeries,
             expandedSeries: _expandedMentionSeries,
+            referencedTokens: _inputController.referencedNormalizedTokens(),
             onFilterChanged: (filter) {
               setState(() {
                 _mentionCategoryFilter = filter;
@@ -1085,10 +1099,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         showWhenUnlinked: false,
         child: SizedBox(
           width: _fieldWidth,
-          child: SlashCommandOverlayShell(
-            visible: _suggestionsVisible,
-            onDismissComplete: _handleSlashOverlayDismissed,
-            child: panel,
+          child: TapRegion(
+            groupId: _composerTapRegionGroupId,
+            child: SlashCommandOverlayShell(
+              visible: _suggestionsVisible,
+              onDismissComplete: _handleSlashOverlayDismissed,
+              child: panel,
+            ),
           ),
         ),
       ),
@@ -1251,6 +1268,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             controller: _inputScrollController,
             child: TextField(
               key: _inputFieldKey,
+              groupId: _composerTapRegionGroupId,
               controller: _inputController,
               focusNode: _inputFocusNode,
               scrollController: _inputScrollController,
