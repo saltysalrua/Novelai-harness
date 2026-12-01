@@ -95,8 +95,20 @@ String formatPromptComboEntry(
     linkedSummary.addAll(entry.linkedEntryIds);
   }
 
+  final seriesSiblings = <String>[];
+  if (entry.hasSeries && allEntries != null && allEntries.isNotEmpty) {
+    final sKey = entry.series.trim().toLowerCase();
+    for (final other in allEntries) {
+      if (other.id == entry.id) continue;
+      if (other.series.trim().toLowerCase() == sKey) {
+        seriesSiblings.add('[${other.id}] ${other.title} (${other.category})');
+      }
+    }
+  }
+
   final lines = <String>[
     '• [${entry.id}] ${entry.title} (${entry.category})'
+        '${entry.hasSeries ? ' [系列: ${entry.series.trim()}]' : ''}'
         '${entry.isFavorite ? ' [收藏]' : ''}${entry.isBuiltin ? ' [内置]' : ''}',
     if (entry.isStyle && entry.prefixPrompt.trim().isNotEmpty)
       '  前置词: ${entry.prefixPrompt}',
@@ -118,6 +130,7 @@ String formatPromptComboEntry(
           '      负面词: ${entry.characterPrompts[i].negativePrompt.trim()}',
       ],
     ],
+    if (seriesSiblings.isNotEmpty) '  同系列其他条目: ${seriesSiblings.join('、')}',
     if (linkedSummary.isNotEmpty) '  关联条目: ${linkedSummary.join('、')}',
     if (entry.previewImagePath != null) '  预览图: 已设置',
     if (entry.preciseReferences.isNotEmpty)
@@ -158,6 +171,10 @@ class SearchPromptLibraryTool extends AgentTool {
               'type': 'string',
               'enum': ['角色', '风格', '服装', '构图', '环境', '特效', '其他'],
               'description': '按分类过滤',
+            },
+            'series': {
+              'type': 'string',
+              'description': '按所属系列名过滤（如同一角色的不同发型/服装形态或主题系列）',
             },
             'id': {'type': 'string', 'description': '精确条目 ID，传入时直接返回该条目的完整内容'},
             'include_prompt_preview': {
@@ -203,15 +220,17 @@ class SearchPromptLibraryTool extends AgentTool {
       );
     }
 
-    // 2. 多维关键词 + 分类过滤
+    // 2. 多维关键词 + 分类 + 系列过滤
     final rawQuery = (args['query'] as String?)?.trim() ?? '';
     final category = (args['category'] as String?)?.trim() ?? '';
+    final series = (args['series'] as String?)?.trim() ?? '';
     final includePreview = args['include_prompt_preview'] == true;
 
     final hits = PromptLibrarySearchService.searchEntries(
       entries,
       query: rawQuery,
       category: category,
+      series: series,
       translateTag: translateTag,
     );
 
@@ -230,7 +249,7 @@ class SearchPromptLibraryTool extends AgentTool {
                 .toList(growable: false)
           : entries;
       final buf = StringBuffer(
-        '没有匹配的词库条目 (关键词: "${args['query'] ?? ''}", 分类: "$category")。',
+        '没有匹配的词库条目 (关键词: "${args['query'] ?? ''}", 分类: "$category"${series.isNotEmpty ? ', 系列: "$series"' : ''})。',
       );
       if (rawQuery.isNotEmpty && fallbackPool.isNotEmpty) {
         const fallbackPreviewCap = 20;
@@ -256,6 +275,7 @@ class SearchPromptLibraryTool extends AgentTool {
     final header = StringBuffer('词库条目 (共 ${hits.length} 条');
     if (rawQuery.isNotEmpty) header.write(', 关键词 "$rawQuery"');
     if (category.isNotEmpty) header.write(', 分类 "$category"');
+    if (series.isNotEmpty) header.write(', 系列 "$series"');
     header.writeln(')：');
     final offset = ((args['offset'] as num?)?.toInt() ?? 0).clamp(
       0,
@@ -289,6 +309,7 @@ class SearchPromptLibraryTool extends AgentTool {
         ? '${entry.title.substring(0, 120)}…'
         : entry.title;
     final metaTags = <String>[
+      if (entry.hasSeries) '系列: ${entry.series.trim()}',
       if (entry.preciseReferences.isNotEmpty)
         '精准参考×${entry.preciseReferences.length}',
       if (entry.vibeReferences.isNotEmpty) 'Vibe×${entry.vibeReferences.length}',
@@ -370,6 +391,10 @@ class AddPromptLibraryEntryTool extends AgentTool {
               'enum': ['角色', '风格', '服装', '构图', '环境', '特效', '其他'],
               'description': '分类 (默认 其他)',
             },
+            'series': {
+              'type': 'string',
+              'description': '可选：所属系列名，用于将同一角色的不同发型/服装形态或主题相关词条收纳到同一系列',
+            },
             'prefix_prompt': {
               'type': 'string',
               'description': '前置词 (仅风格分类生效，对应工作台固定前置词缀)',
@@ -406,6 +431,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
                   'title': {'type': 'string'},
                   'prompt': {'type': 'string'},
                   'category': {'type': 'string'},
+                  'series': {'type': 'string'},
                   'prefix_prompt': {'type': 'string'},
                   'suffix_prompt': {'type': 'string'},
                   'negative_prompt': {'type': 'string'},
@@ -540,8 +566,8 @@ class AddPromptLibraryEntryTool extends AgentTool {
                 '  现有摘要: ${PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)}',
             ],
             '请先调用 prompt_library(action: "search", id: "${duplicates.first.entry.id}") 核对内容：'
-                '若为同一角色/条目，请直接复用或改用 action: "update" 补充标签与设定；'
-                '若核对后确认是独立新条目，请传 allow_duplicate: true 重新调用 add。',
+                '若为同一条目，请直接复用或改用 action: "update" 补充标签与设定；'
+                '若为同一角色的不同发型/服装形态，可为它们设置相同的 series（系列名）并传 allow_duplicate: true 重新调用 add。',
           ];
           return ToolResult(
             toolCallId: toolCallId,
@@ -656,6 +682,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
           id: newId,
           title: entryTitle,
           category: category,
+          series: (spec['series'] as String?)?.trim() ?? '',
           prompt: promptText,
           negativePrompt: negativeText,
           prefixPrompt: prefixText,
@@ -1072,6 +1099,10 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
                'enum': ['角色', '风格', '服装', '构图', '环境', '特效', '其他'],
                'description': '新分类',
              },
+             'series': {
+               'type': 'string',
+               'description': '新所属系列名（传入空字符串可移出系列）',
+             },
              'prefix_prompt': {
                'type': 'string',
                'description': '新前置词 (仅风格分类保留，传入空字符串可清除)',
@@ -1101,6 +1132,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
                    'title': {'type': 'string'},
                    'prompt': {'type': 'string'},
                    'category': {'type': 'string'},
+                   'series': {'type': 'string'},
                    'prefix_prompt': {'type': 'string'},
                    'suffix_prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
@@ -1201,6 +1233,9 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
             : null,
         category: (spec['category'] as String?)?.trim().isNotEmpty == true
             ? (spec['category'] as String).trim()
+            : null,
+        series: spec.containsKey('series')
+            ? ((spec['series'] as String?)?.trim() ?? '')
             : null,
         prefixPrompt: spec.containsKey('prefix_prompt')
             ? ((spec['prefix_prompt'] as String?)?.trim() ?? '')
@@ -1614,6 +1649,10 @@ class PromptLibraryTool extends AgentTool {
                'description': '搜索关键词，支持中英文、多特征词及常见同义词匹配 (search)',
              },
              'category': {'type': 'string', 'description': '条目分类 (search / add / update)'},
+             'series': {
+               'type': 'string',
+               'description': '所属系列名（将同一角色不同发型/服装形态或主题相关词条收纳为同一系列；传空字符串可移出）(search / add / update)',
+             },
              'include_prompt_preview': {
                'type': 'boolean',
                'description': 'search 列表是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false (search)',

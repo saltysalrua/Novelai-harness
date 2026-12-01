@@ -369,6 +369,7 @@ function mapRowToEntry(row) {
     id: row.id,
     title: row.title,
     category: row.category,
+    series: typeof row.series === 'string' ? row.series : '',
     prompt: row.prompt,
     negativePrompt: row.negative_prompt ?? '',
     prefixPrompt: row.prefix_prompt ?? '',
@@ -440,6 +441,12 @@ async function ensureEntrySchemaColumns(db) {
     await addColumnIfMissing(
       db,
       "ALTER TABLE sync_entries ADD COLUMN linked_ids_json TEXT NOT NULL DEFAULT '[]'",
+    );
+  }
+  if (!cols.has('series')) {
+    await addColumnIfMissing(
+      db,
+      "ALTER TABLE sync_entries ADD COLUMN series TEXT NOT NULL DEFAULT ''",
     );
   }
   migratedEntryColumnDbs.add(db);
@@ -560,6 +567,7 @@ function validatePushEntry(raw, fallbackIso) {
 
   const title = typeof raw.title === 'string' ? raw.title : '';
   const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : '其他';
+  const series = deletedAt === null && typeof raw.series === 'string' ? raw.series.trim().slice(0, 120) : '';
   const prompt = typeof raw.prompt === 'string' ? raw.prompt : '';
 
   const catLower = category.trim().toLowerCase();
@@ -604,6 +612,7 @@ function validatePushEntry(raw, fallbackIso) {
       id,
       title,
       category,
+      series,
       prompt,
       negativePrompt,
       prefixPrompt,
@@ -628,13 +637,14 @@ function prepareUpsertEntry(db, namespace, e, nextRevision) {
   return db
     .prepare(
       `INSERT INTO sync_entries (
-         namespace, id, title, category, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
+         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
          is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
          created_at, updated_at, deleted_at, revision
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(namespace, id) DO UPDATE SET
          title = excluded.title,
          category = excluded.category,
+         series = excluded.series,
          prompt = excluded.prompt,
          negative_prompt = excluded.negative_prompt,
          prefix_prompt = excluded.prefix_prompt,
@@ -658,6 +668,7 @@ function prepareUpsertEntry(db, namespace, e, nextRevision) {
       e.id,
       e.title,
       e.category,
+      e.series,
       e.prompt,
       e.negativePrompt,
       e.prefixPrompt,

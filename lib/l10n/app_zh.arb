@@ -2283,5 +2283,73 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "librarySeriesLabel": "系列",
+  "libraryEditFieldSeries": "所属系列",
+  "libraryEditSeriesHint": "输入或选择系列名（如角色不同形态）",
+  "libraryEditSeriesSiblings": "同系列条目",
+  "libraryGroupBySeriesTooltip": "按系列收纳",
+  "libraryMenuAssignSeries": "收录到系列…",
+  "libraryMenuCreateSeries": "新建 / 收录系列…",
+  "libraryMenuOpenSeries": "查看系列",
+  "libraryMenuRenameSeries": "重命名系列",
+  "libraryMenuDissolveSeries": "解散系列",
+  "librarySeriesCountBadge": "{count} 项",
+  "@librarySeriesCountBadge": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "librarySeriesManageTitle": "收录到系列",
+  "librarySeriesNameLabel": "系列名称",
+  "librarySeriesNameHint": "如：初音未来 / 赛博套装",
+  "librarySeriesSelectEntries": "选择词条",
+  "librarySeriesRemoveFromSeries": "移出系列",
+  "librarySeriesUpdatedToast": "已更新系列「{name}」",
+  "@librarySeriesUpdatedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesRemovedToast": "已移出系列",
+  "librarySeriesDissolvedToast": "已解散系列「{name}」",
+  "@librarySeriesDissolvedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesDissolveConfirmTitle": "解散系列",
+  "librarySeriesDissolveConfirmMessage": "确定解散系列「{name}」？词条本身不会被删除。",
+  "@librarySeriesDissolveConfirmMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesAllBack": "全部",
+  "librarySeriesAddMembers": "收录词条",
+  "librarySentSeriesToAgent": "已将系列「{name}」发送到助手输入框",
+  "@librarySentSeriesToAgent": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "chatLibraryPickerTooltip": "关联词库 (@)",
+  "chatLibraryPickerSearchHint": "搜索词条或系列…",
+  "chatLibraryPickerAll": "全部",
+  "chatLibraryPickerSeriesTab": "系列",
+  "chatLibraryPickerEmpty": "暂无词库条目",
+  "chatLibraryPickerInsertSeries": "引用整组",
+  "chatLibraryMentionSwitchForm": "切换同系列形态",
+  "chatLibraryMentionWholeSeries": "引用整个系列（{count} 项）",
+  "@chatLibraryMentionWholeSeries": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chatLibraryMentionLinkedEntries": "关联词条",
+  "chatLibraryAutoLinkedLabel": "自动关联",
+  "chatLibraryAutoLinkDismissTooltip": "本次不关联",
+  "chatLibraryMentionRemoveTooltip": "移除关联",
+  "chatLibraryMentionExpandSeries": "查看形态",
+  "chatLibraryMentionBackToAll": "返回"
 }

@@ -156,6 +156,7 @@ class PromptLibraryService {
 
     for (final entry in entries) {
       final titleLower = entry.title.toLowerCase().replaceAll('_', ' ');
+      final seriesLower = entry.series.trim().toLowerCase().replaceAll('_', ' ');
       final categoryLower = entry.category.toLowerCase();
       final tagsLower = entry.tags
           .map((t) => t.toLowerCase().replaceAll('_', ' '))
@@ -166,13 +167,23 @@ class PromptLibraryService {
         score = 1500.0; // 完全精确匹配 (与 Danbooru 精确匹配同分)
       } else if (titleLower.startsWith(q)) {
         score = 1000.0; // 名称前缀匹配
+      } else if (seriesLower.isNotEmpty && seriesLower == q) {
+        score = 950.0; // 系列名精确匹配
       } else if (tagsLower.any((t) => t == q)) {
         score = 900.0; // 标签完全匹配
+      } else if (seriesLower.isNotEmpty &&
+          seriesLower.startsWith(q) &&
+          q.length >= 2) {
+        score = 650.0; // 系列名前缀匹配
       } else if (tagsLower.any((t) => t.startsWith(q)) &&
           q.length >= minFuzzyLen) {
         score = 600.0; // 标签前缀匹配
       } else if (titleLower.contains(q) && q.length >= 2) {
         score = 450.0; // 名称包含匹配
+      } else if (seriesLower.isNotEmpty &&
+          seriesLower.contains(q) &&
+          q.length >= 2) {
+        score = 430.0; // 系列名包含匹配
       } else if (tagsLower.any((t) => t.contains(q)) &&
           q.length >= minFuzzyLen) {
         score = 420.0; // 标签包含匹配
@@ -348,6 +359,56 @@ class PromptLibraryService {
         }
       }
     }
+  }
+
+  /// 批量更新词组合条目的所属系列（单次落盘，返回实际变更条数）
+  Future<int> assignEntriesToSeries(
+    Iterable<String> entryIds,
+    String seriesName,
+  ) async {
+    final targetIds = entryIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    if (targetIds.isEmpty) return 0;
+    final cleanSeries = seriesName.trim();
+    final list = await loadEntries();
+    final now = DateTime.now();
+    var changed = 0;
+    for (var i = 0; i < list.length; i++) {
+      final entry = list[i];
+      if (!targetIds.contains(entry.id)) continue;
+      if (entry.series.trim() == cleanSeries) continue;
+      list[i] = entry.copyWith(series: cleanSeries, updatedAt: now);
+      changed++;
+    }
+    if (changed > 0) {
+      await saveEntries(list);
+      await _clearTombstonesForIds(targetIds);
+    }
+    return changed;
+  }
+
+  /// 重命名或解散指定系列（[newSeriesName] 为空字符串时解散该系列，仅清空系列标记不删除词条）
+  Future<int> renameSeries(String oldSeriesName, String newSeriesName) async {
+    final oldKey = oldSeriesName.trim().toLowerCase();
+    if (oldKey.isEmpty) return 0;
+    final cleanNext = newSeriesName.trim();
+    final list = await loadEntries();
+    final now = DateTime.now();
+    final updatedIds = <String>[];
+    for (var i = 0; i < list.length; i++) {
+      final entry = list[i];
+      if (entry.series.trim().toLowerCase() != oldKey) continue;
+      if (entry.series.trim() == cleanNext) continue;
+      list[i] = entry.copyWith(series: cleanNext, updatedAt: now);
+      updatedIds.add(entry.id);
+    }
+    if (updatedIds.isNotEmpty) {
+      await saveEntries(list);
+      await _clearTombstonesForIds(updatedIds);
+    }
+    return updatedIds.length;
   }
 
   /// 删除词组合条目 (同时记录删除墓碑，供多端云同步感知删除)

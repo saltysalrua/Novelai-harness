@@ -2283,5 +2283,73 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "librarySeriesLabel": "Series",
+  "libraryEditFieldSeries": "Series",
+  "libraryEditSeriesHint": "Enter or pick a series name (e.g. character variants)",
+  "libraryEditSeriesSiblings": "In Same Series",
+  "libraryGroupBySeriesTooltip": "Group by Series",
+  "libraryMenuAssignSeries": "Assign to Series…",
+  "libraryMenuCreateSeries": "Create / Group Series…",
+  "libraryMenuOpenSeries": "Open Series",
+  "libraryMenuRenameSeries": "Rename Series",
+  "libraryMenuDissolveSeries": "Dissolve Series",
+  "librarySeriesCountBadge": "{count} items",
+  "@librarySeriesCountBadge": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "librarySeriesManageTitle": "Assign to Series",
+  "librarySeriesNameLabel": "Series Name",
+  "librarySeriesNameHint": "e.g. Hatsune Miku / Cyber Set",
+  "librarySeriesSelectEntries": "Select Entries",
+  "librarySeriesRemoveFromSeries": "Remove from Series",
+  "librarySeriesUpdatedToast": "Updated series \"{name}\"",
+  "@librarySeriesUpdatedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesRemovedToast": "Removed from series",
+  "librarySeriesDissolvedToast": "Dissolved series \"{name}\"",
+  "@librarySeriesDissolvedToast": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesDissolveConfirmTitle": "Dissolve Series",
+  "librarySeriesDissolveConfirmMessage": "Dissolve series \"{name}\"? Entries will not be deleted.",
+  "@librarySeriesDissolveConfirmMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "librarySeriesAllBack": "All",
+  "librarySeriesAddMembers": "Add Entries",
+  "librarySentSeriesToAgent": "Sent series \"{name}\" to Agent input",
+  "@librarySentSeriesToAgent": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "chatLibraryPickerTooltip": "Link Library (@)",
+  "chatLibraryPickerSearchHint": "Search entries or series…",
+  "chatLibraryPickerAll": "All",
+  "chatLibraryPickerSeriesTab": "Series",
+  "chatLibraryPickerEmpty": "No library entries",
+  "chatLibraryPickerInsertSeries": "Link Series",
+  "chatLibraryMentionSwitchForm": "Switch Series Form",
+  "chatLibraryMentionWholeSeries": "Link entire series ({count})",
+  "@chatLibraryMentionWholeSeries": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chatLibraryMentionLinkedEntries": "Linked Entries",
+  "chatLibraryAutoLinkedLabel": "Auto-linked",
+  "chatLibraryAutoLinkDismissTooltip": "Dismiss for this message",
+  "chatLibraryMentionRemoveTooltip": "Remove link",
+  "chatLibraryMentionExpandSeries": "View forms",
+  "chatLibraryMentionBackToAll": "Back"
 }

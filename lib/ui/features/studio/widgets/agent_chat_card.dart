@@ -1042,6 +1042,7 @@ class AgentChatCardState extends State<AgentChatCard> {
         final pairedResults =
             pairing.pairedByAssistant[index] ?? const <AgentMessage?>[];
         final isMerged = pairing.mergedToolIndices.contains(index);
+        final libraryEntries = widget.viewModel.promptLibraryEntries;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
@@ -1049,6 +1050,9 @@ class AgentChatCardState extends State<AgentChatCard> {
             cached.thinkingExpanded == thinkingExpanded &&
             cached.isMergedToolResult == isMerged &&
             cached.isActiveTool == isActiveTool &&
+            (message.role != AgentRole.user ||
+                !message.content.contains('@[') ||
+                identical(cached.libraryEntries, libraryEntries)) &&
             _sameToolResults(cached.pairedToolResults, pairedResults)) {
           return cached;
         }
@@ -1062,6 +1066,7 @@ class AgentChatCardState extends State<AgentChatCard> {
           isMergedToolResult: isMerged,
           animateEntry: newMessageIds.contains(message.id),
           isActiveTool: isActiveTool,
+          libraryEntries: libraryEntries,
           onRewind: _handleRewindMessage,
         );
         if (_messageWidgetCache.length >= _maxCachedMessages &&

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS sync_entries (
   id TEXT NOT NULL,
   title TEXT NOT NULL,
   category TEXT NOT NULL,
+  series TEXT NOT NULL DEFAULT '',
   prompt TEXT NOT NULL,
   negative_prompt TEXT NOT NULL DEFAULT '',
   prefix_prompt TEXT NOT NULL DEFAULT '',

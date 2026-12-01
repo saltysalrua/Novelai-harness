@@ -5090,4 +5090,130 @@ class AppLocalizationsZh extends AppLocalizations {
   String settingsProviderCacheAllSynced(int count) {
     return '已同步至全部 $count 个模型';
   }
+
+  @override
+  String get librarySeriesLabel => '系列';
+
+  @override
+  String get libraryEditFieldSeries => '所属系列';
+
+  @override
+  String get libraryEditSeriesHint => '输入或选择系列名（如角色不同形态）';
+
+  @override
+  String get libraryEditSeriesSiblings => '同系列条目';
+
+  @override
+  String get libraryGroupBySeriesTooltip => '按系列收纳';
+
+  @override
+  String get libraryMenuAssignSeries => '收录到系列…';
+
+  @override
+  String get libraryMenuCreateSeries => '新建 / 收录系列…';
+
+  @override
+  String get libraryMenuOpenSeries => '查看系列';
+
+  @override
+  String get libraryMenuRenameSeries => '重命名系列';
+
+  @override
+  String get libraryMenuDissolveSeries => '解散系列';
+
+  @override
+  String librarySeriesCountBadge(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String get librarySeriesManageTitle => '收录到系列';
+
+  @override
+  String get librarySeriesNameLabel => '系列名称';
+
+  @override
+  String get librarySeriesNameHint => '如：初音未来 / 赛博套装';
+
+  @override
+  String get librarySeriesSelectEntries => '选择词条';
+
+  @override
+  String get librarySeriesRemoveFromSeries => '移出系列';
+
+  @override
+  String librarySeriesUpdatedToast(String name) {
+    return '已更新系列「$name」';
+  }
+
+  @override
+  String get librarySeriesRemovedToast => '已移出系列';
+
+  @override
+  String librarySeriesDissolvedToast(String name) {
+    return '已解散系列「$name」';
+  }
+
+  @override
+  String get librarySeriesDissolveConfirmTitle => '解散系列';
+
+  @override
+  String librarySeriesDissolveConfirmMessage(String name) {
+    return '确定解散系列「$name」？词条本身不会被删除。';
+  }
+
+  @override
+  String get librarySeriesAllBack => '全部';
+
+  @override
+  String get librarySeriesAddMembers => '收录词条';
+
+  @override
+  String librarySentSeriesToAgent(String name) {
+    return '已将系列「$name」发送到助手输入框';
+  }
+
+  @override
+  String get chatLibraryPickerTooltip => '关联词库 (@)';
+
+  @override
+  String get chatLibraryPickerSearchHint => '搜索词条或系列…';
+
+  @override
+  String get chatLibraryPickerAll => '全部';
+
+  @override
+  String get chatLibraryPickerSeriesTab => '系列';
+
+  @override
+  String get chatLibraryPickerEmpty => '暂无词库条目';
+
+  @override
+  String get chatLibraryPickerInsertSeries => '引用整组';
+
+  @override
+  String get chatLibraryMentionSwitchForm => '切换同系列形态';
+
+  @override
+  String chatLibraryMentionWholeSeries(int count) {
+    return '引用整个系列（$count 项）';
+  }
+
+  @override
+  String get chatLibraryMentionLinkedEntries => '关联词条';
+
+  @override
+  String get chatLibraryAutoLinkedLabel => '自动关联';
+
+  @override
+  String get chatLibraryAutoLinkDismissTooltip => '本次不关联';
+
+  @override
+  String get chatLibraryMentionRemoveTooltip => '移除关联';
+
+  @override
+  String get chatLibraryMentionExpandSeries => '查看形态';
+
+  @override
+  String get chatLibraryMentionBackToAll => '返回';
 }

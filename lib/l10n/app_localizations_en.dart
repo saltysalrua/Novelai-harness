@@ -5438,4 +5438,131 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsProviderCacheAllSynced(int count) {
     return 'Synced to all $count models';
   }
+
+  @override
+  String get librarySeriesLabel => 'Series';
+
+  @override
+  String get libraryEditFieldSeries => 'Series';
+
+  @override
+  String get libraryEditSeriesHint =>
+      'Enter or pick a series name (e.g. character variants)';
+
+  @override
+  String get libraryEditSeriesSiblings => 'In Same Series';
+
+  @override
+  String get libraryGroupBySeriesTooltip => 'Group by Series';
+
+  @override
+  String get libraryMenuAssignSeries => 'Assign to Series…';
+
+  @override
+  String get libraryMenuCreateSeries => 'Create / Group Series…';
+
+  @override
+  String get libraryMenuOpenSeries => 'Open Series';
+
+  @override
+  String get libraryMenuRenameSeries => 'Rename Series';
+
+  @override
+  String get libraryMenuDissolveSeries => 'Dissolve Series';
+
+  @override
+  String librarySeriesCountBadge(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get librarySeriesManageTitle => 'Assign to Series';
+
+  @override
+  String get librarySeriesNameLabel => 'Series Name';
+
+  @override
+  String get librarySeriesNameHint => 'e.g. Hatsune Miku / Cyber Set';
+
+  @override
+  String get librarySeriesSelectEntries => 'Select Entries';
+
+  @override
+  String get librarySeriesRemoveFromSeries => 'Remove from Series';
+
+  @override
+  String librarySeriesUpdatedToast(String name) {
+    return 'Updated series \"$name\"';
+  }
+
+  @override
+  String get librarySeriesRemovedToast => 'Removed from series';
+
+  @override
+  String librarySeriesDissolvedToast(String name) {
+    return 'Dissolved series \"$name\"';
+  }
+
+  @override
+  String get librarySeriesDissolveConfirmTitle => 'Dissolve Series';
+
+  @override
+  String librarySeriesDissolveConfirmMessage(String name) {
+    return 'Dissolve series \"$name\"? Entries will not be deleted.';
+  }
+
+  @override
+  String get librarySeriesAllBack => 'All';
+
+  @override
+  String get librarySeriesAddMembers => 'Add Entries';
+
+  @override
+  String librarySentSeriesToAgent(String name) {
+    return 'Sent series \"$name\" to Agent input';
+  }
+
+  @override
+  String get chatLibraryPickerTooltip => 'Link Library (@)';
+
+  @override
+  String get chatLibraryPickerSearchHint => 'Search entries or series…';
+
+  @override
+  String get chatLibraryPickerAll => 'All';
+
+  @override
+  String get chatLibraryPickerSeriesTab => 'Series';
+
+  @override
+  String get chatLibraryPickerEmpty => 'No library entries';
+
+  @override
+  String get chatLibraryPickerInsertSeries => 'Link Series';
+
+  @override
+  String get chatLibraryMentionSwitchForm => 'Switch Series Form';
+
+  @override
+  String chatLibraryMentionWholeSeries(int count) {
+    return 'Link entire series ($count)';
+  }
+
+  @override
+  String get chatLibraryMentionLinkedEntries => 'Linked Entries';
+
+  @override
+  String get chatLibraryAutoLinkedLabel => 'Auto-linked';
+
+  @override
+  String get chatLibraryAutoLinkDismissTooltip => 'Dismiss for this message';
+
+  @override
+  String get chatLibraryMentionRemoveTooltip => 'Remove link';
+
+  @override
+  String get chatLibraryMentionExpandSeries => 'View forms';
+
+  @override
+  String get chatLibraryMentionBackToAll => 'Back';
 }

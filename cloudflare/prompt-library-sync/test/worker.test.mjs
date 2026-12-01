@@ -475,11 +475,12 @@ test('syncs preciseReferences & vibeReferences (incl. reference-only entries), m
   assert.equal((await handleRequest(authedRequest(`/api/images/${orphanHash}`), env)).status, 404);
 });
 
-test('syncs characterPrompts and linkedEntryIds and auto-migrates legacy D1 schema', async () => {
-  // Legacy D1 schema without characters_json / linked_ids_json
+test('syncs characterPrompts, linkedEntryIds, and series and auto-migrates legacy D1 schema', async () => {
+  // Legacy D1 schema without characters_json / linked_ids_json / series
   const legacySql = schemaSql
     .replace("  characters_json TEXT NOT NULL DEFAULT '[]',\n", '')
-    .replace("  linked_ids_json TEXT NOT NULL DEFAULT '[]',\n", '');
+    .replace("  linked_ids_json TEXT NOT NULL DEFAULT '[]',\n", '')
+    .replace("  series TEXT NOT NULL DEFAULT '',\n", '');
   const db = createD1Mock(legacySql);
   const env = makeEnv(db);
 
@@ -495,6 +496,7 @@ test('syncs characterPrompts and linkedEntryIds and auto-migrates legacy D1 sche
             id: 'scene_char_link',
             title: '窗边联动构图',
             category: '构图',
+            series: '祈酱系列',
             prompt: '2girls, sunlit window',
             characterPrompts: [
               { name: '祈酱', prompt: 'black hair, white stockings', negativePrompt: 'bad hands' },
@@ -513,6 +515,7 @@ test('syncs characterPrompts and linkedEntryIds and auto-migrates legacy D1 sche
   const syncJson = await (await handleRequest(authedRequest('/api/sync'), env)).json();
   assert.equal(syncJson.entries.length, 1);
   const synced = syncJson.entries[0];
+  assert.equal(synced.series, '祈酱系列');
   assert.equal(synced.characterPrompts.length, 1);
   assert.equal(synced.characterPrompts[0].name, '祈酱');
   assert.equal(synced.characterPrompts[0].prompt, 'black hair, white stockings');

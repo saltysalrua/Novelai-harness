@@ -91,6 +91,38 @@ mixin _StudioLibraryMixin on _StudioCore {
     _scheduleAutoPromptSync();
   }
 
+  /// 批量将多个词条收录到指定系列（传空字符串可移出系列）
+  Future<int> assignPromptCombosToSeries(
+    Iterable<String> entryIds,
+    String seriesName,
+  ) async {
+    final changed = await _promptLibraryService.assignEntriesToSeries(
+      entryIds,
+      seriesName,
+    );
+    if (changed > 0) {
+      await _reloadPromptLibrary();
+      _scheduleAutoPromptSync();
+    }
+    return changed;
+  }
+
+  /// 重命名或解散指定系列（[newSeriesName] 为空时仅移出系列，不删除词条）
+  Future<int> renamePromptLibrarySeries(
+    String oldSeriesName,
+    String newSeriesName,
+  ) async {
+    final changed = await _promptLibraryService.renameSeries(
+      oldSeriesName,
+      newSeriesName,
+    );
+    if (changed > 0) {
+      await _reloadPromptLibrary();
+      _scheduleAutoPromptSync();
+    }
+    return changed;
+  }
+
   // ------------------------- 待整理区 (Inbox) -------------------------
 
   /// 将画板/历史图片及其提示词（含主提示词与角色提示词，不含固定词缀）保存到词库待整理区
@@ -572,7 +604,7 @@ mixin _StudioLibraryMixin on _StudioCore {
             ? '3. 将有复用价值的元素拆分为独立条目（分类：角色 / 风格 / 服装 / 构图 / 环境 / 特效 / 其他），去掉杂乱质量词、无意义临时词，保留精炼有效的 Danbooru 标签；必要时可在同一条目保留主提示词 + character_prompts。新增或更新条目时，务必在 tags 中补充中英文双语检索词与常见同义别名（例如狐娘角色补充 ["狐娘", "fox girl", "fox ears", "白发"] 等），提升后续检索命中率。'
             : '3. 【严格分类限制】用户仅允许拆分以下分类：${allowedCategories.join(' / ')}；严禁为【${excludedSet.join(' / ')}】创建词条，忽略这些维度的标签不要拆出单独条目！其余维度按需去杂提炼，保留精炼有效的 Danbooru 标签，并在 tags 中补充中英文双语检索词与常见同义别名。',
       )
-      ..writeln('4. 重要关联规范：关联为单向引用——如果某条「服装」「配饰」或专属构图属于某个角色，请先创建或查找到该角色条目，再仅在该服装/构图条目中通过 linked_entry_titles: ["角色标题"] 或 linked_entry_ids 单向指向对应角色（不要在角色条目上反向堆叠大量服装链接）。')
+      ..writeln('4. 重要关联与系列规范：若多条词条属于同一角色的不同发型/服装形态，或同主题成套设定，请为它们填写相同的 series（系列名）归入同一系列；同时跨维度显式关联保持单向引用——如果某条「服装」「配饰」或专属构图属于某个角色，请先创建或查找到该角色条目，再仅在该服装/构图条目中通过 linked_entry_titles: ["角色标题"] 或 linked_entry_ids 单向指向对应角色（不要在角色条目上反向堆叠大量服装链接）。')
       ..writeln('5. 新增条目时可传 preview_inbox_id 复用原待整理图作初始预览图。')
       ..writeln(
         autoRerun

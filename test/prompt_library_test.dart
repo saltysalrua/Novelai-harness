@@ -960,5 +960,108 @@ void main() {
         );
       },
     );
+
+    test(
+      'series grouping, batch assignment/rename, @[系列:名称] mention resolution, controller swap, and implicit suppression',
+      () async {
+        final now = DateTime(2026, 12, 1, 21, 0);
+        final formA = PromptComboEntry(
+          id: 'inori_daily',
+          title: '小祈 - 白丝常服',
+          category: PromptComboCategories.character,
+          series: '小祈',
+          prompt: 'black hair, side ponytail, white cardigan, white thighhighs',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final formB = PromptComboEntry(
+          id: 'inori_twintail',
+          title: '小祈 - 双马尾女仆',
+          category: PromptComboCategories.character,
+          series: '小祈',
+          prompt: 'black hair, twintails, maid dress, white thighhighs',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final outfit = PromptComboEntry(
+          id: 'inori_swim',
+          title: '白色荷叶边泳装',
+          category: PromptComboCategories.attire,
+          series: '小祈',
+          prompt: 'white frilled swimsuit',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final all = [formA, formB, outfit];
+
+        // 1. Series grouping & sibling resolution (cross-category)
+        final groups = groupEntriesBySeries(all);
+        expect(groups.length, 1);
+        expect(groups.single.name, '小祈');
+        expect(groups.single.count, 3);
+        expect(
+          resolveSeriesSiblings(formA, all).map((e) => e.id),
+          ['inori_twintail', 'inori_swim'],
+        );
+
+        // 2. Explicit @[系列:小祈] injects all forms in the series
+        final seriesCtx = resolveLibraryCharactersForMessage(
+          '帮我画 ${formatSeriesMention('小祈')} 在海边',
+          all,
+        );
+        expect(seriesCtx, isNotNull);
+        expect(seriesCtx!, contains('小祈 - 白丝常服'));
+        expect(seriesCtx, contains('小祈 - 双马尾女仆'));
+        expect(seriesCtx, contains('白色荷叶边泳装'));
+
+        // 3. Explicit single form mentions siblings in same series
+        final singleCtx = resolveLibraryCharactersForMessage(
+          '帮我画 ${formatCharacterMention(formA.title)}',
+          all,
+        );
+        expect(singleCtx, isNotNull);
+        expect(singleCtx!, contains('[系列: 小祈]'));
+        expect(singleCtx, contains('同系列其他形态/条目'));
+        expect(singleCtx, contains('小祈 - 双马尾女仆'));
+
+        // 4. Implicit preview matches series name & respects suppressedKeys
+        final implicit = previewImplicitLibraryMatches('帮我画小祈在教室', all);
+        expect(implicit.length, 1);
+        expect(implicit.single.isSeries, isTrue);
+        expect(implicit.single.series!.name, '小祈');
+
+        final suppressedCtx = resolveLibraryCharactersForMessage(
+          '帮我画小祈在教室',
+          all,
+          suppressedImplicitKeys: {implicit.single.key},
+        );
+        expect(suppressedCtx, isNull);
+
+        // 5. ChatMentionTextController encodes @[系列:小祈] and swaps token in-place
+        final controller = ChatMentionTextController(
+          entriesProvider: () => all,
+        );
+        addTearDown(controller.dispose);
+        controller.setSerializedText('画 ${formatSeriesMention('小祈')} 喝茶');
+        expect(controller.toSerializedText(), '画 @[系列:小祈] 喝茶');
+        controller.replaceTokenAt(2, formB.title);
+        expect(controller.toSerializedText(), '画 @[小祈 - 双马尾女仆] 喝茶');
+
+        // 6. Service batch assignEntriesToSeries & renameSeries
+        await service.saveEntries(all);
+        final renamed = await service.renameSeries('小祈', '祈酱');
+        expect(renamed, 3);
+        final afterRename = await service.loadEntries();
+        expect(afterRename.every((e) => e.series == '祈酱'), isTrue);
+
+        final removed = await service.assignEntriesToSeries(['inori_swim'], '');
+        expect(removed, 1);
+        final afterRemove = await service.loadEntries();
+        expect(
+          afterRemove.firstWhere((e) => e.id == 'inori_swim').series,
+          isEmpty,
+        );
+      },
+    );
   });
 }

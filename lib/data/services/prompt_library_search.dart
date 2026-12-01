@@ -281,22 +281,29 @@ class PromptLibrarySearchService {
     List<PromptComboEntry> entries, {
     String query = '',
     String category = '',
+    String series = '',
     PromptTagTranslator? translateTag,
   }) {
     final trimmedCategory = category.trim();
-    final categoryFiltered = trimmedCategory.isEmpty
+    final trimmedSeries = series.trim().toLowerCase();
+    var pool = trimmedCategory.isEmpty
         ? entries
         : entries
               .where((e) => e.category.trim() == trimmedCategory)
               .toList(growable: false);
+    if (trimmedSeries.isNotEmpty) {
+      pool = pool
+          .where((e) => e.series.trim().toLowerCase() == trimmedSeries)
+          .toList(growable: false);
+    }
 
     final normalizedQuery = normalizeText(query);
     if (normalizedQuery.isEmpty) {
       return [
-        for (var i = 0; i < categoryFiltered.length; i++)
+        for (var i = 0; i < pool.length; i++)
           PromptLibrarySearchHit(
-            entry: categoryFiltered[i],
-            score: (categoryFiltered.length - i).toDouble(),
+            entry: pool[i],
+            score: (pool.length - i).toDouble(),
           ),
       ];
     }
@@ -305,8 +312,8 @@ class PromptLibrarySearchService {
     final parsed = _parseQuery(normalizedQuery, translator);
     final hits = <(PromptLibrarySearchHit hit, int order)>[];
 
-    for (var i = 0; i < categoryFiltered.length; i++) {
-      final entry = categoryFiltered[i];
+    for (var i = 0; i < pool.length; i++) {
+      final entry = pool[i];
       final scored = _scoreEntry(entry, parsed, translator);
       if (scored != null) {
         hits.add((scored, i));
@@ -593,6 +600,7 @@ class PromptLibrarySearchService {
     PromptTagTranslator translator,
   ) {
     final titleNorm = normalizeText(entry.title);
+    final seriesNorm = normalizeText(entry.series);
     final categoryNorm = normalizeText(entry.category);
     final tagsNorm = entry.tags.map(normalizeText).where((t) => t.isNotEmpty).toList(growable: false);
     final promptNorm = normalizeText(entry.prompt);
@@ -629,6 +637,7 @@ class PromptLibrarySearchService {
 
     final index = _EntrySearchIndex(
       title: titleNorm,
+      series: seriesNorm,
       category: categoryNorm,
       tags: tagsNorm,
       prompt: promptNorm,
@@ -737,6 +746,16 @@ class PromptLibrarySearchService {
     }
     if (_containsTerm(index.title, term, strictShortAscii: !isPrimary)) {
       return (score: 900.0, evidence: term);
+    }
+
+    // 所属系列名匹配
+    if (index.series.isNotEmpty) {
+      if (index.series == term) {
+        return (score: 950.0, evidence: '系列:${index.series}');
+      }
+      if (_containsTerm(index.series, term, strictShortAscii: !isPrimary)) {
+        return (score: 780.0, evidence: '系列:${index.series}');
+      }
     }
 
     // 显式标签匹配
@@ -860,6 +879,7 @@ class _ParsedQuery {
 
 class _EntrySearchIndex {
   final String title;
+  final String series;
   final String category;
   final List<String> tags;
   final String prompt;
@@ -872,6 +892,7 @@ class _EntrySearchIndex {
 
   const _EntrySearchIndex({
     required this.title,
+    required this.series,
     required this.category,
     required this.tags,
     required this.prompt,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/services/prompt_image_probe.dart';
+import '../../../../data/services/prompt_library_mention.dart';
 import '../../../../data/services/vibe_transfer_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
@@ -29,6 +30,7 @@ class PromptComboEditDialog extends StatefulWidget {
   final StudioViewModel viewModel;
   final PromptComboEntry? initialEntry;
   final String? initialCategory;
+  final String? initialSeries;
   final List<PromptLibraryPreciseRef>? initialPreciseReferences;
   final List<PromptLibraryVibeRef>? initialVibeReferences;
   final Uint8List? initialPreviewBytes;
@@ -38,6 +40,7 @@ class PromptComboEditDialog extends StatefulWidget {
     required this.viewModel,
     this.initialEntry,
     this.initialCategory,
+    this.initialSeries,
     this.initialPreciseReferences,
     this.initialVibeReferences,
     this.initialPreviewBytes,
@@ -48,6 +51,7 @@ class PromptComboEditDialog extends StatefulWidget {
     required StudioViewModel viewModel,
     PromptComboEntry? initialEntry,
     String? initialCategory,
+    String? initialSeries,
     List<PromptLibraryPreciseRef>? initialPreciseReferences,
     List<PromptLibraryVibeRef>? initialVibeReferences,
     Uint8List? initialPreviewBytes,
@@ -60,6 +64,7 @@ class PromptComboEditDialog extends StatefulWidget {
         viewModel: viewModel,
         initialEntry: initialEntry,
         initialCategory: initialCategory,
+        initialSeries: initialSeries,
         initialPreciseReferences: initialPreciseReferences,
         initialVibeReferences: initialVibeReferences,
         initialPreviewBytes: initialPreviewBytes,
@@ -235,6 +240,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   static const String _customCategorySentinel = '自定义...';
 
   late final TextEditingController _titleController;
+  late final TextEditingController _seriesController;
   late final TextEditingController _customCategoryController;
   late final TextEditingController _promptController;
   late final TextEditingController _prefixPromptController;
@@ -276,6 +282,14 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     super.initState();
     final entry = widget.initialEntry;
     _titleController = TextEditingController(text: entry?.title ?? '');
+    _seriesController = TextEditingController(
+      text: entry?.series.trim().isNotEmpty == true
+          ? entry!.series.trim()
+          : (widget.initialSeries?.trim() ?? ''),
+    );
+    _seriesController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _promptController = TextEditingController(text: entry?.prompt ?? '');
 
     final initialPrefix = entry != null && entry.isStyle
@@ -357,6 +371,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   @override
   void dispose() {
     _titleController.dispose();
+    _seriesController.dispose();
     _customCategoryController.dispose();
     _promptController.dispose();
     _prefixPromptController.dispose();
@@ -676,11 +691,13 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           .toSet()
           .toList(growable: false);
 
+      final cleanSeries = _seriesController.text.trim();
       final now = DateTime.now();
       if (_isEdit) {
         final updated = widget.initialEntry!.copyWith(
           title: title,
           category: finalCategory,
+          series: cleanSeries,
           prompt: prompt,
           negativePrompt: negativePrompt,
           prefixPrompt: prefixPrompt,
@@ -700,6 +717,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           id: 'combo_${DateTime.now().millisecondsSinceEpoch}',
           title: title,
           category: finalCategory,
+          series: cleanSeries,
           prompt: prompt,
           negativePrompt: negativePrompt,
           prefixPrompt: prefixPrompt,
@@ -1343,6 +1361,10 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       ),
       const SizedBox(height: 16),
 
+      // 5.2 所属系列 (同一角色多形态或主题合集)
+      _buildSeriesSection(context),
+      const SizedBox(height: 16),
+
       // 5.5 关联条目 (如服装关联所属角色)
       _buildLinkedEntriesSection(context),
       const SizedBox(height: 16),
@@ -1538,6 +1560,132 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     );
   }
 
+  Widget _buildSeriesSection(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final currentId = widget.initialEntry?.id;
+    final allEntries = widget.viewModel.promptLibraryEntries;
+    final existingSeries = listLibrarySeriesNames(allEntries);
+    final currentSeries = _seriesController.text.trim();
+    final currentSeriesLower = currentSeries.toLowerCase();
+    final siblings = currentSeries.isEmpty
+        ? const <PromptComboEntry>[]
+        : allEntries
+              .where(
+                (e) =>
+                    e.id != currentId &&
+                    e.series.trim().toLowerCase() == currentSeriesLower,
+              )
+              .toList(growable: false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FieldLabel(text: l10n.libraryEditFieldSeries),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _seriesController,
+          style: TextStyle(fontSize: 13, color: colors.textPrimary),
+          decoration: _softFieldDecoration(
+            context,
+            hintText: l10n.libraryEditSeriesHint,
+          ).copyWith(
+            prefixIcon: Icon(
+              Icons.layers_outlined,
+              size: 16,
+              color: currentSeries.isNotEmpty
+                  ? colors.primary
+                  : colors.textMuted,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 36,
+            ),
+            suffixIcon: currentSeries.isEmpty
+                ? null
+                : IconButton(
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 15,
+                      color: colors.textMuted,
+                    ),
+                    tooltip: l10n.clear,
+                    onPressed: () => _seriesController.clear(),
+                  ),
+          ),
+        ),
+        if (existingSeries.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final name in existingSeries.take(12))
+                AppToolChip(
+                  icon: Icons.layers_outlined,
+                  label: name,
+                  isSelected: name.toLowerCase() == currentSeriesLower,
+                  variant: AppToolChipVariant.tinted,
+                  unselectedBackgroundColor: colors.elevatedBackground,
+                  fontSize: 11.5,
+                  iconSize: 12.5,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  onTap: () {
+                    if (name.toLowerCase() == currentSeriesLower) {
+                      _seriesController.clear();
+                    } else {
+                      _seriesController.text = name;
+                    }
+                  },
+                ),
+            ],
+          ),
+        ],
+        if (siblings.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${l10n.libraryEditSeriesSiblings} (${siblings.length})',
+                style: TextStyle(fontSize: 11, color: colors.textMuted),
+              ),
+              for (final sibling in siblings.take(8))
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.elevatedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Text(
+                    '${sibling.title} (${comboCategoryLabelOf(l10n, sibling.category)})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              if (siblings.length > 8)
+                Text(
+                  '+${siblings.length - 8}',
+                  style: TextStyle(fontSize: 11, color: colors.textMuted),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildLinkedEntriesSection(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
@@ -1582,7 +1730,9 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
                   if (id.isEmpty) return '+ ${l10n.libraryEditAddLinkedEntry}';
                   final e = byId[id];
                   if (e == null) return id;
-                  return '[${comboCategoryLabelOf(l10n, e.category)}] ${e.title}';
+                  final catText = comboCategoryLabelOf(l10n, e.category);
+                  final seriesPart = e.hasSeries ? ' · ${e.series.trim()}' : '';
+                  return '[$catText$seriesPart] ${e.title}';
                 },
                 variant: AppDropdownVariant.compact,
                 width: 220,

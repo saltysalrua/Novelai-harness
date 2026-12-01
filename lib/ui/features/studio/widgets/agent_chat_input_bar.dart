@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
 import '../../../../core/harness/types.dart';
 import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../../data/services/usage_ledger_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -80,15 +79,22 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   /// 图片归一化进行中 (缩略图栏显示处理指示)
   bool _processingImage = false;
 
-  /// 当前展示的斜杠指令或 `@` 角色补全建议与面板开关态（支持关闭退场动效）
+  /// 当前展示的斜杠指令或 `@` 词库补全建议与面板开关态（支持关闭退场动效）
   List<SlashSuggestion> _suggestions = const [];
-  List<PromptComboEntry> _mentionSuggestions = const [];
+  List<MentionSuggestionItem> _mentionSuggestions = const [];
   ActiveCharacterMention? _activeMention;
+  String? _mentionCategoryFilter;
+  PromptLibrarySeriesGroup? _expandedMentionSeries;
   bool _suggestionsVisible = false;
   int _selectedIndex = 0;
 
-  /// 模型与思考档位浮层是否打开（用于驱动触发器箭头翻转）
+  /// 模型与思考档位浮层 / 词库关联浮层是否打开
   bool _pickerOpen = false;
+  bool _libraryPickerOpen = false;
+
+  /// 正文隐式自动关联到的词库项（实时透明展示）及本轮手动排除集合
+  List<ImplicitLibraryMatch> _implicitMatches = const [];
+  final Set<String> _suppressedImplicitKeys = {};
 
   /// 按 Esc 后记录当前输入，避免同类补全立即重新弹出
   String _dismissedToken = '';
@@ -116,6 +122,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       onChipRemoved: () {
         if (mounted) _inputFocusNode.requestFocus();
       },
+      onChipTap: _handleMentionChipTap,
     );
     final restore = widget.viewModel.composerRestore;
     if (restore != null) {
@@ -141,6 +148,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     _inputController.addListener(_updateComposerSuggestions);
     _inputFocusNode.addListener(_handleInputFocusChanged);
     widget.viewModel.promptLibraryNotifier.addListener(_onPromptLibraryChanged);
+    _refreshImplicitMatches(notify: false);
     // 焦点节点自身拦截 Ctrl+V / Ctrl+C / Ctrl+X：
     // 粘贴支持文本角色解码与图片附件，复制/剪切将行内卡片占位符还原为 @[标题]。
     _inputFocusNode.onKeyEvent = _handleInputNodeKeyEvent;
@@ -211,6 +219,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     if (!mounted) return;
     _inputController.upgradeRawMentions();
     _updateComposerSuggestions();
+    _refreshImplicitMatches();
   }
 
   void _applyComposerRestore(ComposerRestore restore) {
@@ -257,6 +266,95 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
   void _handleDraftChanged() {
     widget.viewModel.updateChatDraft(_inputController.toSerializedText());
+    _refreshImplicitMatches();
+  }
+
+  void _refreshImplicitMatches({bool notify = true}) {
+    final serialized = _inputController.toSerializedText();
+    final next = previewImplicitLibraryMatches(
+      serialized,
+      widget.viewModel.promptLibraryEntries,
+      suppressedKeys: _suppressedImplicitKeys,
+    );
+    final changed =
+        next.length != _implicitMatches.length ||
+        [
+          for (var i = 0; i < next.length; i++)
+            next[i].key != _implicitMatches[i].key,
+        ].any((diff) => diff);
+    if (!changed) return;
+    if (notify && mounted) {
+      setState(() => _implicitMatches = next);
+    } else {
+      _implicitMatches = next;
+    }
+  }
+
+  Future<void> _handleMentionChipTap(
+    int tokenIndex,
+    String rawToken,
+    BuildContext chipContext,
+  ) async {
+    if (!mounted) return;
+    await showAnchoredPopover<void>(
+      context: chipContext,
+      preferAbove: true,
+      maxWidth: 320,
+      maxHeight: 380,
+      builder: (_) => MentionChipPopoverSheet(
+        rawToken: rawToken,
+        allEntries: widget.viewModel.promptLibraryEntries,
+        onSwapToken: (nextToken) {
+          _inputController.replaceTokenAt(tokenIndex, nextToken);
+          _inputFocusNode.requestFocus();
+          _scheduleRevealCaret();
+        },
+        onAppendToken: (token) {
+          _inputController.appendMentionAtCursor(token);
+          _inputFocusNode.requestFocus();
+          _scheduleRevealCaret();
+        },
+        onRemove: () {
+          _inputController.removeTokenAt(tokenIndex);
+          _inputFocusNode.requestFocus();
+        },
+      ),
+    );
+  }
+
+  Future<void> _openLibraryMentionPicker(BuildContext anchorContext) async {
+    if (!mounted) return;
+    setState(() => _libraryPickerOpen = true);
+    try {
+      await showAnchoredPopover<void>(
+        context: anchorContext,
+        preferAbove: true,
+        maxWidth: 360,
+        maxHeight: 440,
+        builder: (_) => ListenableBuilder(
+          listenable: widget.viewModel.promptLibraryNotifier,
+          builder: (context, _) => LibraryMentionPickerSheet(
+            entries: widget.viewModel.promptLibraryEntries,
+            referencedTokensProvider: () =>
+                _inputController.referencedNormalizedTokens(),
+            onToggleToken: (token) {
+              final ref = _inputController.referencedNormalizedTokens();
+              if (ref.contains(token.trim().toLowerCase())) {
+                _inputController.removeMentionByToken(token);
+              } else {
+                _inputController.appendMentionAtCursor(token);
+              }
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _libraryPickerOpen = false);
+        _inputFocusNode.requestFocus();
+        _scheduleRevealCaret();
+      }
+    }
   }
 
   /// 失焦时收起补全面板，重新聚焦时按当前文本重算
@@ -312,14 +410,20 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       return;
     }
 
+    final suppressed = Set<String>.from(_suppressedImplicitKeys);
     _inputController.clearAll();
     widget.viewModel.updateChatDraft('');
-    setState(() => _pendingAttachments.clear());
+    setState(() {
+      _pendingAttachments.clear();
+      _suppressedImplicitKeys.clear();
+      _implicitMatches = const [];
+    });
     widget.viewModel.sendChatMessage(
       text,
       images: attachments.isEmpty
           ? null
           : [for (final a in attachments) a.image],
+      suppressedImplicitLibraryKeys: suppressed,
     );
     widget.onSent?.call();
   }
@@ -476,6 +580,123 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
   }
 
+  /// 输入框顶部轻量自动关联提示条（仅在正文隐式命中角色或系列时显示，支持一键移除或展开选形态）
+  Widget _buildImplicitAutoLinksPreview() {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    return AppPanelReveal(
+      visible: _implicitMatches.isNotEmpty,
+      openDuration: AppMotionDurations.fast,
+      closeDuration: AppMotionDurations.quick,
+      slideOffset: AppMotionDistances.base,
+      enableBlur: false,
+      animateSize: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 0),
+        child: SizedBox(
+          height: 26,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 12,
+                      color: colors.textMuted,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.chatLibraryAutoLinkedLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+              for (final match in _implicitMatches)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Center(
+                    child: Builder(
+                      builder: (chipCtx) => CharacterMentionChip(
+                        title: match.displayTitle,
+                        category: match.entry?.category,
+                        previewImagePath:
+                            match.series?.coverImagePath ??
+                            match.entry?.previewImagePath,
+                        isSeries: match.isSeries,
+                        seriesCount: match.series?.count,
+                        hasVariants:
+                            match.isSeries ||
+                            (match.entry != null &&
+                                match.entry!.hasSeries &&
+                                resolveSeriesSiblings(
+                                  match.entry!,
+                                  widget.viewModel.promptLibraryEntries,
+                                ).isNotEmpty),
+                        tooltip: buildLibraryMentionTooltip(
+                          context,
+                          entry: match.entry,
+                          series: match.series,
+                        ),
+                        removeTooltip: l10n.chatLibraryAutoLinkDismissTooltip,
+                        onTap: () {
+                          final token = match.isSeries
+                              ? formatSeriesMentionToken(match.series!.name)
+                              : match.entry!.title;
+                          showAnchoredPopover<void>(
+                            context: chipCtx,
+                            preferAbove: true,
+                            maxWidth: 320,
+                            maxHeight: 380,
+                            builder: (_) => MentionChipPopoverSheet(
+                              rawToken: token,
+                              allEntries: widget.viewModel.promptLibraryEntries,
+                              onSwapToken: (selectedToken) {
+                                _inputController.appendMentionAtCursor(
+                                  selectedToken,
+                                );
+                                _inputFocusNode.requestFocus();
+                              },
+                              onAppendToken: (extraToken) {
+                                _inputController.appendMentionAtCursor(
+                                  extraToken,
+                                );
+                                _inputFocusNode.requestFocus();
+                              },
+                              onRemove: () {
+                                setState(() {
+                                  _suppressedImplicitKeys.add(match.key);
+                                });
+                                _refreshImplicitMatches();
+                              },
+                            ),
+                          );
+                        },
+                        onRemove: () {
+                          setState(() {
+                            _suppressedImplicitKeys.add(match.key);
+                          });
+                          _refreshImplicitMatches();
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// 待发送附件缩略图栏 (输入框内部顶部，有附件或处理中时平滑展开)
   Widget _buildAttachmentPreview() {
     final colors = context.colors;
@@ -573,16 +794,50 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       }
     }
 
-    // 2. `@` 词库角色补全
+    // 2. `@` 词库条目与系列补全
     if (cursor >= 1) {
       final mention = extractActiveCharacterMention(text, cursor);
       if (mention != null) {
-        final matched = matchCharacterMentionSuggestions(
-          mention.query,
-          widget.viewModel.promptLibraryEntries,
-          charactersOnly: false,
-        );
-        if (matched.isNotEmpty) {
+        final entries = widget.viewModel.promptLibraryEntries;
+        final List<MentionSuggestionItem> matched;
+        if (_expandedMentionSeries != null) {
+          final freshMembers = resolveSeriesEntries(
+            _expandedMentionSeries!.name,
+            entries,
+          );
+          if (freshMembers.isEmpty) {
+            _expandedMentionSeries = null;
+            matched = matchMentionSuggestions(
+              mention.query,
+              entries,
+              categoryFilter: _mentionCategoryFilter,
+            );
+          } else {
+            final freshGroup = PromptLibrarySeriesGroup(
+              name: _expandedMentionSeries!.name,
+              entries: freshMembers,
+            );
+            _expandedMentionSeries = freshGroup;
+            final q = mention.query.trim().toLowerCase();
+            matched = [
+              MentionSuggestionItem.series(freshGroup),
+              for (final member in freshMembers)
+                if (q.isEmpty ||
+                    member.title.toLowerCase().contains(q) ||
+                    member.tags.any((t) => t.toLowerCase().contains(q)) ||
+                    freshGroup.name.toLowerCase().contains(q))
+                  MentionSuggestionItem.entry(member),
+            ];
+          }
+        } else {
+          matched = matchMentionSuggestions(
+            mention.query,
+            entries,
+            categoryFilter: _mentionCategoryFilter,
+          );
+        }
+
+        if (matched.isNotEmpty || _mentionCategoryFilter != null) {
           final width = _inputFieldKey.currentContext?.size?.width;
           setState(() {
             _suggestions = const [];
@@ -627,6 +882,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           _suggestions = const [];
           _mentionSuggestions = const [];
           _activeMention = null;
+          _mentionCategoryFilter = null;
+          _expandedMentionSeries = null;
           _suggestionsVisible = false;
           _selectedIndex = 0;
         });
@@ -639,11 +896,16 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   void _handleSlashOverlayDismissed() {
     if (!mounted || _suggestionsVisible) return;
     if (_overlayController.isShowing) _overlayController.hide();
-    if (_suggestions.isNotEmpty || _mentionSuggestions.isNotEmpty) {
+    if (_suggestions.isNotEmpty ||
+        _mentionSuggestions.isNotEmpty ||
+        _mentionCategoryFilter != null ||
+        _expandedMentionSeries != null) {
       setState(() {
         _suggestions = const [];
         _mentionSuggestions = const [];
         _activeMention = null;
+        _mentionCategoryFilter = null;
+        _expandedMentionSeries = null;
         _selectedIndex = 0;
       });
     }
@@ -677,11 +939,32 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       });
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.arrowRight &&
+        _mentionSuggestions.isNotEmpty &&
+        _expandedMentionSeries == null) {
+      final current = _mentionSuggestions[_selectedIndex];
+      if (current.isSeries) {
+        setState(() {
+          _expandedMentionSeries = current.series;
+          _selectedIndex = 0;
+        });
+        _updateComposerSuggestions();
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.arrowLeft && _expandedMentionSeries != null) {
+      setState(() {
+        _expandedMentionSeries = null;
+        _selectedIndex = 0;
+      });
+      _updateComposerSuggestions();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.tab || key == LogicalKeyboardKey.enter) {
       if (_suggestions.isNotEmpty) {
         _applySuggestion(_suggestions[_selectedIndex]);
       } else if (_mentionSuggestions.isNotEmpty) {
-        _applyCharacterMention(_mentionSuggestions[_selectedIndex]);
+        _applyMentionItem(_mentionSuggestions[_selectedIndex]);
       }
       return KeyEventResult.handled;
     }
@@ -710,8 +993,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     _scheduleRevealCaret();
   }
 
-  /// 应用 `@` 词库角色补全: 将 `@查询` 替换为行内角色卡片并附带空格
-  void _applyCharacterMention(PromptComboEntry entry) {
+  /// 应用 `@` 词库条目或系列补全: 将 `@查询` 替换为行内原子卡片并附带空格
+  void _applyMentionItem(MentionSuggestionItem item) {
     final text = _inputController.text;
     final cursor = _inputController.selection.isValid
         ? _inputController.selection.baseOffset
@@ -721,11 +1004,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     if (mention == null) return;
 
     _inputController.insertMention(
-      entry.title,
+      item.mentionToken,
       replaceStart: mention.atIndex,
       replaceEnd: mention.cursorOffset,
     );
     _dismissedToken = '';
+    _expandedMentionSeries = null;
+    _mentionCategoryFilter = null;
     _hideSuggestions();
     _inputFocusNode.requestFocus();
     _scheduleRevealCaret();
@@ -733,9 +1018,20 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
   /// 悬浮于输入框上方的补全面板 (Overlay + Follower 锚定)
   Widget _buildSlashOverlay(BuildContext overlayContext) {
-    if (_suggestions.isEmpty && _mentionSuggestions.isEmpty) {
+    if (_suggestions.isEmpty &&
+        _mentionSuggestions.isEmpty &&
+        _mentionCategoryFilter == null) {
       return const SizedBox.shrink();
     }
+    final allEntries = widget.viewModel.promptLibraryEntries;
+    final categories = <String>[];
+    final seenCats = <String>{};
+    for (final e in allEntries) {
+      final cat = e.category.trim();
+      if (cat.isNotEmpty && seenCats.add(cat)) categories.add(cat);
+    }
+    final hasSeries = groupEntriesBySeries(allEntries).any((g) => g.count >= 2);
+
     final Widget panel = _suggestions.isNotEmpty
         ? SlashSuggestionPanel(
             suggestions: _suggestions,
@@ -748,10 +1044,30 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             },
           )
         : CharacterMentionPanel(
-            entries: _mentionSuggestions,
+            items: _mentionSuggestions,
             selectedIndex: _selectedIndex,
-            onSelected: (index) =>
-                _applyCharacterMention(_mentionSuggestions[index]),
+            activeFilter: _mentionCategoryFilter,
+            availableCategories: categories,
+            hasSeries: hasSeries,
+            expandedSeries: _expandedMentionSeries,
+            onFilterChanged: (filter) {
+              setState(() {
+                _mentionCategoryFilter = filter;
+                _expandedMentionSeries = null;
+                _selectedIndex = 0;
+              });
+              _updateComposerSuggestions();
+              _inputFocusNode.requestFocus();
+            },
+            onExpandSeries: (series) {
+              setState(() {
+                _expandedMentionSeries = series;
+                _selectedIndex = 0;
+              });
+              _updateComposerSuggestions();
+              _inputFocusNode.requestFocus();
+            },
+            onSelected: (index) => _applyMentionItem(_mentionSuggestions[index]),
             onHovered: (index) {
               if (index != _selectedIndex) {
                 setState(() => _selectedIndex = index);
@@ -834,6 +1150,19 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       variant: AppIconButtonVariant.ghost,
       onPressed: _pickImageFiles,
     );
+    final libraryPicker = Builder(
+      builder: (btnCtx) => AppIconButton(
+        key: const ValueKey('chat_library_picker_button'),
+        icon: Icons.collections_bookmark_outlined,
+        size: 28,
+        iconSize: 15.5,
+        tooltip: l10n.chatLibraryPickerTooltip,
+        variant: _libraryPickerOpen
+            ? AppIconButtonVariant.primary
+            : AppIconButtonVariant.ghost,
+        onPressed: () => _openLibraryMentionPicker(btnCtx),
+      ),
+    );
     // 生成中发送键原位变成停止键；仅保留单个激活按钮实例并在状态切换时形变弹入。
     final Widget send = _ComposerActionMorph(
       isStreaming: widget.viewModel.isChatStreaming,
@@ -877,6 +1206,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildImplicitAutoLinksPreview(),
           _buildAttachmentPreview(),
           field,
           Padding(
@@ -884,6 +1214,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             child: Row(
               children: [
                 attachment,
+                const SizedBox(width: 2),
+                libraryPicker,
                 const SizedBox(width: 4),
                 Expanded(
                   child: Align(

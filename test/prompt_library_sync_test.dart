@@ -1090,6 +1090,7 @@ void main() {
             id: 'scene_multi',
             title: '多角色联动场景',
             category: PromptComboCategories.composition,
+            series: '祈酱日常',
             prompt: '2girls, cafe window, warm lighting',
             characterPrompts: const [
               PromptInboxCharacter(
@@ -1114,6 +1115,7 @@ void main() {
 
         final pulled = (await PromptLibraryService.instance.loadEntries()).single;
         expect(pulled.id, 'scene_multi');
+        expect(pulled.series, '祈酱日常');
         expect(pulled.characterPrompts.length, 1);
         expect(pulled.characterPrompts.first.name, '祈酱');
         expect(

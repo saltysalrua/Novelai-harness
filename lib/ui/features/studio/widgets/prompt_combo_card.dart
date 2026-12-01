@@ -25,6 +25,8 @@ class PromptComboCard extends StatelessWidget {
   final PromptComboEntry combo;
   final List<PromptComboEntry> linkedEntries;
   final ValueChanged<PromptComboEntry>? onTapLinkedEntry;
+  final VoidCallback? onTapSeries;
+  final VoidCallback? onAssignSeries;
   final void Function(bool replace, bool asCharacter) onApply;
   final void Function(bool replace)? onApplyStyle;
   final VoidCallback? onSelectiveApply;
@@ -46,6 +48,8 @@ class PromptComboCard extends StatelessWidget {
     required this.combo,
     this.linkedEntries = const [],
     this.onTapLinkedEntry,
+    this.onTapSeries,
+    this.onAssignSeries,
     required this.onApply,
     this.onApplyStyle,
     this.onSelectiveApply,
@@ -155,6 +159,12 @@ class PromptComboCard extends StatelessWidget {
             icon: Icons.chat_bubble_outline_rounded,
             label: l10n.libraryMenuSendToAgent,
             onTap: onSendToAgent!,
+          ),
+        if (onAssignSeries != null)
+          ContextMenuItem(
+            icon: Icons.layers_outlined,
+            label: l10n.libraryMenuAssignSeries,
+            onTap: onAssignSeries!,
           ),
         const ContextMenuDivider(),
         ContextMenuItem(
@@ -342,6 +352,22 @@ class PromptComboCard extends StatelessWidget {
       spacing: 4,
       runSpacing: 4,
       children: [
+        if (combo.hasSeries)
+          GestureDetector(
+            onTap: onTapSeries,
+            child: MouseRegion(
+              cursor: onTapSeries != null
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+              child: _QuietRefBadge(
+                icon: Icons.layers_outlined,
+                label: combo.series.trim(),
+                backgroundColor: colors.primaryTint,
+                foregroundColor: colors.primary,
+                compact: compact,
+              ),
+            ),
+          ),
         if (combo.hasCharacterPrompts)
           _QuietRefBadge(
             icon: Icons.people_outline_rounded,
@@ -494,7 +520,8 @@ class PromptComboCard extends StatelessWidget {
 
                 // 提示词摘要 (两行更清晰，悬停看完整)
                 _buildPromptSnippet(context, hasNegative: hasNegative),
-                if (combo.hasReferenceGuides ||
+                if (combo.hasSeries ||
+                    combo.hasReferenceGuides ||
                     combo.hasCharacterPrompts ||
                     linkedEntries.isNotEmpty) ...[
                   SizedBox(height: compact ? 4 : 6),

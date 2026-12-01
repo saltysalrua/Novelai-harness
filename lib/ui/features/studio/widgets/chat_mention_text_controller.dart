@@ -1,23 +1,53 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../../data/models/prompt_library_models.dart';
+import '../../../../data/services/prompt_image_probe.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/l10n/model_label_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 
-/// 行内词库角色提及小卡片（输入框与已发送用户消息气泡共用）
+/// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
+IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
+  if (isSeries) return Icons.layers_outlined;
+  return switch ((category ?? '').trim().toLowerCase()) {
+    '角色' || 'character' => Icons.person_outline_rounded,
+    '风格' || '画风' || 'style' => Icons.palette_outlined,
+    '服装' || 'attire' || 'clothing' => Icons.checkroom_outlined,
+    '构图' || 'composition' => Icons.crop_free_outlined,
+    '环境' || 'environment' || 'background' => Icons.landscape_outlined,
+    '特效' || 'effect' || 'effects' => Icons.auto_awesome_outlined,
+    _ => Icons.bookmark_outline_rounded,
+  };
+}
+
+/// 行内词库关联小卡片（输入框与已发送用户消息气泡共用；支持单条目与整个系列）
 class CharacterMentionChip extends StatelessWidget {
   final String title;
+  final String? category;
+  final String? previewImagePath;
+  final bool isSeries;
+  final int? seriesCount;
+  final bool hasVariants;
   final String? tooltip;
   final String? removeTooltip;
+  final VoidCallback? onTap;
   final VoidCallback? onRemove;
 
   const CharacterMentionChip({
     super.key,
     required this.title,
+    this.category,
+    this.previewImagePath,
+    this.isSeries = false,
+    this.seriesCount,
+    this.hasVariants = false,
     this.tooltip,
     this.removeTooltip,
+    this.onTap,
     this.onRemove,
   });
 
@@ -25,70 +55,151 @@ class CharacterMentionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final hasRemove = onRemove != null;
+    final isChar =
+        !isSeries &&
+        category != null &&
+        PromptComboEntry.isCharacterCategory(category!);
+    final fgColor = isChar ? colors.error : colors.primary;
+    final bgColor = isChar ? colors.errorSurface : colors.primaryTint;
+    final rawPath = previewImagePath?.trim();
+    final hasValidPreview =
+        rawPath != null &&
+        rawPath.isNotEmpty &&
+        !PromptImageProbe.isKnownMissing(rawPath);
 
-    Widget chip = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 1.5),
-      padding: hasRemove
-          ? const EdgeInsets.fromLTRB(5, 2.5, 3, 2.5)
-          : const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: colors.primaryTint,
-        borderRadius: BorderRadius.circular(AppRadius.sm + 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.person_outline_rounded,
-            size: 12,
-            color: colors.primary,
+    Widget leading;
+    if (hasValidPreview) {
+      leading = ClipRRect(
+        borderRadius: BorderRadius.circular(3.5),
+        child: SizedBox(
+          width: 15,
+          height: 15,
+          child: Image(
+            image: ResizeImage(
+              FileImage(File(rawPath)),
+              width: 40,
+              height: 40,
+              policy: ResizeImagePolicy.fit,
+            ),
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => Icon(
+              libraryCategoryIcon(category, isSeries: isSeries),
+              size: 12,
+              color: fgColor,
+            ),
           ),
-          const SizedBox(width: 2.5),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
+        ),
+      );
+    } else {
+      leading = Icon(
+        libraryCategoryIcon(category, isSeries: isSeries),
+        size: 12,
+        color: fgColor,
+      );
+    }
+
+    Widget content = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        leading,
+        const SizedBox(width: 3.5),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 168),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            strutStyle: const StrutStyle(
+              fontSize: 12,
+              height: 1.05,
+              forceStrutHeight: true,
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.05,
+              fontWeight: FontWeight.w500,
+              color: fgColor,
+            ),
+          ),
+        ),
+        if (isSeries && seriesCount != null && seriesCount! > 0) ...[
+          const SizedBox(width: 3),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 0.5),
+            decoration: BoxDecoration(
+              color: fgColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
             child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              strutStyle: const StrutStyle(
-                fontSize: 12,
-                height: 1.05,
-                forceStrutHeight: true,
-                leadingDistribution: TextLeadingDistribution.even,
-              ),
+              '×$seriesCount',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 9.5,
                 height: 1.05,
-                fontWeight: FontWeight.w500,
-                color: colors.primary,
+                fontWeight: FontWeight.w700,
+                color: fgColor,
               ),
             ),
           ),
-          if (hasRemove) ...[
-            const SizedBox(width: 2),
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onRemove,
-                child: Tooltip(
-                  message: removeTooltip ?? '',
-                  child: Padding(
-                    padding: const EdgeInsets.all(0.5),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 12,
-                      color: colors.primary.withValues(alpha: 0.72),
-                    ),
+        ] else if (hasVariants && onTap != null) ...[
+          const SizedBox(width: 1.5),
+          Icon(
+            Icons.unfold_more_rounded,
+            size: 11,
+            color: fgColor.withValues(alpha: 0.72),
+          ),
+        ],
+        if (hasRemove) ...[
+          const SizedBox(width: 2.5),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRemove,
+              child: Tooltip(
+                message: removeTooltip ?? '',
+                child: Padding(
+                  padding: const EdgeInsets.all(0.5),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 12,
+                    color: fgColor.withValues(alpha: 0.72),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
+
+    Widget chip = Container(
+      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+      padding: hasRemove
+          ? const EdgeInsets.fromLTRB(4.5, 2.5, 3, 2.5)
+          : const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(AppRadius.sm + 1),
+        border: isSeries
+            ? Border.all(color: fgColor.withValues(alpha: 0.28), width: 0.8)
+            : null,
+      ),
+      child: content,
+    );
+
+    if (onTap != null) {
+      chip = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: chip,
+        ),
+      );
+    }
 
     final tip = tooltip?.trim();
     if (tip != null && tip.isNotEmpty) {
@@ -98,13 +209,44 @@ class CharacterMentionChip extends StatelessWidget {
   }
 }
 
-/// 支持行内原子 `@[角色]` 卡片的对话输入控制器。
+/// 构造单个词条或系列在悬停提示中的简洁摘要
+String buildLibraryMentionTooltip(
+  BuildContext context, {
+  PromptComboEntry? entry,
+  PromptLibrarySeriesGroup? series,
+}) {
+  final l10n = context.maybeL10n;
+  if (series != null) {
+    final names = series.entries
+        .take(6)
+        .map((e) => '• ${e.title}')
+        .join('\n');
+    final more = series.count > 6 ? '\n… (+${series.count - 6})' : '';
+    final label = l10n?.librarySeriesLabel ?? '系列';
+    return '$label：${series.name} (${series.count})\n$names$more';
+  }
+  if (entry == null) return '';
+  final catText = l10n != null
+      ? comboCategoryLabelOf(l10n, entry.category)
+      : entry.category;
+  final header = entry.hasSeries
+      ? '${entry.title} · $catText · ${entry.series.trim()}'
+      : '${entry.title} · $catText';
+  final summary = entry.displayPromptSummary.trim();
+  if (summary.isEmpty) return header;
+  final clipped = summary.length > 180
+      ? '${summary.substring(0, 180)}…'
+      : summary;
+  return '$header\n$clipped';
+}
+
+/// 支持行内原子 `@[标题]` 与 `@[系列:名称]` 卡片的对话输入控制器。
 ///
 /// 内部使用 Unicode 私有区单码位 (`0xE000..0xF8FF`) 映射每个插入实例，
 /// 使 `WidgetSpan` 与 `TextEditingValue.text` 保持严格 1:1 长度同构：
 /// - Backspace / 方向键天然按整张卡片原子移动与删除；
-/// - 唯一码位映射在 Undo / Redo 时依然可无损找回对应角色；
-/// - 对外序列化/反序列化完全兼容既有 `@[标题]` 纯文本协议。
+/// - 唯一码位映射在 Undo / Redo 时依然可无损找回对应词条/系列；
+/// - 对外序列化/反序列化完全兼容既有 `@[标题]` 与 `@[系列:名称]` 纯文本协议。
 class ChatMentionTextController extends TextEditingController {
   static const int _puaStart = 0xE000;
   static const int _puaEnd = 0xF8FF;
@@ -114,12 +256,17 @@ class ChatMentionTextController extends TextEditingController {
   /// 点击行内卡片移除按钮后的可选回调（用于保持焦点等）
   final VoidCallback? onChipRemoved;
 
+  /// 点击行内卡片主体时的可选回调（用于弹出同系列形态切换或详情浮层）
+  final void Function(int tokenIndex, String rawToken, BuildContext chipContext)?
+  onChipTap;
+
   final Map<int, String> _tokenTitles = {};
   int _nextCodeUnit = _puaStart;
 
   ChatMentionTextController({
     required this.entriesProvider,
     this.onChipRemoved,
+    this.onChipTap,
     String? initialSerializedText,
   }) {
     if (initialSerializedText != null && initialSerializedText.isNotEmpty) {
@@ -131,10 +278,10 @@ class ChatMentionTextController extends TextEditingController {
     }
   }
 
-  /// 判断码位是否属于本控制器分配的角色占位符
+  /// 判断码位是否属于本控制器分配的占位符
   bool isMentionCodeUnit(int codeUnit) => _tokenTitles.containsKey(codeUnit);
 
-  /// 选区范围内是否包含任意行内角色卡片占位符
+  /// 选区范围内是否包含任意行内卡片占位符
   bool containsMentionInRange(int start, int end) {
     final raw = text;
     final clampedStart = start.clamp(0, raw.length);
@@ -145,7 +292,21 @@ class ChatMentionTextController extends TextEditingController {
     return false;
   }
 
-  /// 分配一个单字符 PUA 占位符并绑定角色标题
+  /// 返回当前输入文本中已插入的所有提及令牌集合（小写归一化，供选择器显示勾选态）
+  Set<String> referencedNormalizedTokens() {
+    final raw = text;
+    if (raw.isEmpty || _tokenTitles.isEmpty) return const {};
+    final out = <String>{};
+    for (var i = 0; i < raw.length; i++) {
+      final token = _tokenTitles[raw.codeUnitAt(i)];
+      if (token != null) {
+        out.add(token.trim().toLowerCase());
+      }
+    }
+    return out;
+  }
+
+  /// 分配一个单字符 PUA 占位符并绑定提及令牌（词条标题或 `系列:名称`）
   String _allocateToken(String title) {
     final safeTitle = title.trim().replaceAll('[', '(').replaceAll(']', ')');
     if (_nextCodeUnit > _puaEnd) {
@@ -173,7 +334,23 @@ class ChatMentionTextController extends TextEditingController {
     return String.fromCharCode(unit);
   }
 
-  /// 将文本中的已知词库角色 `@[标题]` 编码为单字符内联占位符
+  /// 解析一个 `@[...]` 括号内的令牌是否命中已知系列或词库条目，返回规范令牌
+  String? _resolveCanonicalToken(
+    String rawToken,
+    List<PromptComboEntry> entries,
+  ) {
+    final seriesGroup = findSeriesGroupByMentionToken(rawToken, entries);
+    if (seriesGroup != null) {
+      return formatSeriesMentionToken(seriesGroup.name);
+    }
+    final matched = findCharacterByMentionToken(rawToken, entries);
+    if (matched != null) {
+      return matched.title;
+    }
+    return null;
+  }
+
+  /// 将文本中的已知词库条目 `@[标题]` 与系列 `@[系列:名称]` 编码为单字符内联占位符
   String encodeSerializedText(String serialized) {
     if (serialized.isEmpty || !serialized.contains('@[')) return serialized;
     final entries = entriesProvider();
@@ -181,13 +358,13 @@ class ChatMentionTextController extends TextEditingController {
     return serialized.replaceAllMapped(bracketMentionRegex, (match) {
       final rawToken = match.group(1);
       if (rawToken == null) return match.group(0)!;
-      final matched = findCharacterByMentionToken(rawToken, entries);
-      if (matched == null) return match.group(0)!;
-      return _allocateToken(matched.title);
+      final canonical = _resolveCanonicalToken(rawToken, entries);
+      if (canonical == null) return match.group(0)!;
+      return _allocateToken(canonical);
     });
   }
 
-  /// 将包含占位符的编辑文本无损还原为标准 `@[标题]` 协议文本
+  /// 将包含占位符的编辑文本无损还原为标准 `@[标题]` / `@[系列:名称]` 协议文本
   String toSerializedText([String? source]) {
     final raw = source ?? text;
     if (_tokenTitles.isEmpty || raw.isEmpty) return raw;
@@ -236,7 +413,7 @@ class ChatMentionTextController extends TextEditingController {
     clear();
   }
 
-  /// 在指定区间插入一个行内角色卡片，并在末尾可选追加空格
+  /// 在指定区间插入一个行内关联卡片，并在末尾可选追加空格
   void insertMention(
     String title, {
     required int replaceStart,
@@ -255,7 +432,57 @@ class ChatMentionTextController extends TextEditingController {
     );
   }
 
-  /// 删除位于 [index] 的行内角色卡片，并顺手清理紧随其后的冗余空格
+  /// 原地替换位于 [index] 的行内关联卡片（用于同系列形态一键切换）
+  void replaceTokenAt(int index, String newTitle) {
+    final raw = text;
+    if (index < 0 || index >= raw.length) return;
+    if (!_tokenTitles.containsKey(raw.codeUnitAt(index))) return;
+    final newToken = _allocateToken(newTitle);
+    final nextText = raw.replaceRange(index, index + 1, newToken);
+    final prevSel = selection;
+    value = TextEditingValue(
+      text: nextText,
+      selection: prevSel.isValid
+          ? TextSelection(
+              baseOffset: prevSel.baseOffset.clamp(0, nextText.length),
+              extentOffset: prevSel.extentOffset.clamp(0, nextText.length),
+            )
+          : TextSelection.collapsed(offset: nextText.length),
+    );
+  }
+
+  /// 在光标处或文本末尾追加一个关联卡片（避免与前文粘连）
+  void appendMentionAtCursor(String title) {
+    final raw = text;
+    final sel = selection;
+    final start = sel.isValid ? sel.start.clamp(0, raw.length) : raw.length;
+    final end = sel.isValid ? sel.end.clamp(start, raw.length) : raw.length;
+    final needsLeadingSpace =
+        start > 0 && !RegExp(r'\s').hasMatch(raw[start - 1]);
+    final token = _allocateToken(title);
+    final inserted = needsLeadingSpace ? ' $token ' : '$token ';
+    final nextText = raw.replaceRange(start, end, inserted);
+    value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: start + inserted.length),
+    );
+  }
+
+  /// 按令牌名称移除首个匹配的行内关联卡片（供选择器二次点击取消关联）
+  bool removeMentionByToken(String targetToken) {
+    final raw = text;
+    final key = targetToken.trim().toLowerCase();
+    for (var i = 0; i < raw.length; i++) {
+      final token = _tokenTitles[raw.codeUnitAt(i)];
+      if (token != null && token.trim().toLowerCase() == key) {
+        removeTokenAt(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 删除位于 [index] 的行内关联卡片，并顺手清理紧随其后的冗余空格
   void removeTokenAt(int index) {
     final raw = text;
     if (index < 0 || index >= raw.length) return;
@@ -275,7 +502,7 @@ class ChatMentionTextController extends TextEditingController {
     onChipRemoved?.call();
   }
 
-  /// 词库异步加载完成或更新后，将正文中已存在的裸 `@[标题]` 升级为行内卡片
+  /// 词库异步加载完成或更新后，将正文中已存在的裸 `@[标题]` / `@[系列:名称]` 升级为行内卡片
   void upgradeRawMentions() {
     final raw = text;
     if (raw.isEmpty || !raw.contains('@[')) return;
@@ -296,15 +523,15 @@ class ChatMentionTextController extends TextEditingController {
 
     for (final match in matches) {
       final tokenText = match.group(1);
-      final matched = tokenText == null
+      final canonical = tokenText == null
           ? null
-          : findCharacterByMentionToken(tokenText, entries);
-      if (matched == null) continue;
+          : _resolveCanonicalToken(tokenText, entries);
+      if (canonical == null) continue;
 
       if (match.start > lastEnd) {
         buffer.write(raw.substring(lastEnd, match.start));
       }
-      final placeholder = _allocateToken(matched.title);
+      final placeholder = _allocateToken(canonical);
       buffer.write(placeholder);
       lastEnd = match.end;
       changed = true;
@@ -354,7 +581,7 @@ class ChatMentionTextController extends TextEditingController {
 
     final raw = text;
     final entries = entriesProvider();
-    final removeTooltip = context.maybeL10n?.chatLinkedCharacterRemoveTooltip;
+    final removeTooltip = context.maybeL10n?.chatLibraryMentionRemoveTooltip;
     final composing = withComposing && value.isComposingRangeValid
         ? value.composing
         : TextRange.empty;
@@ -393,19 +620,52 @@ class ChatMentionTextController extends TextEditingController {
     }
 
     for (var i = 0; i < raw.length; i++) {
-      final title = _tokenTitles[raw.codeUnitAt(i)];
-      if (title == null) continue;
+      final token = _tokenTitles[raw.codeUnitAt(i)];
+      if (token == null) continue;
       appendPlainSegment(segmentStart, i);
-      final matched = findCharacterByMentionToken(title, entries);
+
       final tokenIndex = i;
+      final seriesGroup = findSeriesGroupByMentionToken(token, entries);
+      final matched = seriesGroup == null
+          ? findCharacterByMentionToken(token, entries)
+          : null;
+      final seriesNameFallback = extractSeriesNameFromMentionToken(token);
+      final isSeries = seriesGroup != null || seriesNameFallback != null;
+      final hasVariants =
+          isSeries ||
+          (matched != null &&
+              matched.hasSeries &&
+              resolveSeriesSiblings(matched, entries).isNotEmpty);
+
+      final chipTitle = seriesGroup?.name ??
+          seriesNameFallback ??
+          matched?.title ??
+          token;
+      final tip = buildLibraryMentionTooltip(
+        context,
+        entry: matched,
+        series: seriesGroup,
+      );
+
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: CharacterMentionChip(
-            title: matched?.title ?? title,
-            tooltip: matched?.prompt,
-            removeTooltip: removeTooltip,
-            onRemove: () => removeTokenAt(tokenIndex),
+          child: Builder(
+            builder: (chipCtx) => CharacterMentionChip(
+              title: chipTitle,
+              category: matched?.category,
+              previewImagePath:
+                  seriesGroup?.coverImagePath ?? matched?.previewImagePath,
+              isSeries: isSeries,
+              seriesCount: seriesGroup?.count,
+              hasVariants: hasVariants,
+              tooltip: tip.isNotEmpty ? tip : null,
+              removeTooltip: removeTooltip,
+              onTap: onChipTap != null
+                  ? () => onChipTap!(tokenIndex, token, chipCtx)
+                  : null,
+              onRemove: () => removeTokenAt(tokenIndex),
+            ),
           ),
         ),
       );

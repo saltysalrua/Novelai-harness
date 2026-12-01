@@ -442,6 +442,7 @@ class RemotePromptEntryRecord {
   final String id;
   final String title;
   final String category;
+  final String series;
   final String prompt;
   final String negativePrompt;
   final String prefixPrompt;
@@ -464,6 +465,7 @@ class RemotePromptEntryRecord {
     required this.id,
     required this.title,
     required this.category,
+    this.series = '',
     required this.prompt,
     this.negativePrompt = '',
     this.prefixPrompt = '',
@@ -573,6 +575,7 @@ class RemotePromptEntryRecord {
       id: entry.id,
       title: entry.title,
       category: entry.category,
+      series: entry.series.trim(),
       prompt: entry.prompt,
       negativePrompt: entry.supportsNegative ? entry.negativePrompt : '',
       prefixPrompt: entry.isStyle ? entry.prefixPrompt : '',
@@ -624,6 +627,7 @@ class RemotePromptEntryRecord {
       id: id,
       title: title,
       category: category,
+      series: series.trim(),
       prompt: prompt,
       negativePrompt: PromptComboEntry.supportsNegativePrompt(category)
           ? negativePrompt
@@ -651,6 +655,7 @@ class RemotePromptEntryRecord {
     'id': id,
     'title': title,
     'category': category,
+    if (series.trim().isNotEmpty) 'series': series.trim(),
     'prompt': prompt,
     'negativePrompt': PromptComboEntry.supportsNegativePrompt(category)
         ? negativePrompt
@@ -749,6 +754,7 @@ class RemotePromptEntryRecord {
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       category: cat,
+      series: (json['series'] as String?)?.trim() ?? '',
       prompt: json['prompt'] as String? ?? '',
       negativePrompt: allowNeg ? (json['negativePrompt'] as String? ?? '') : '',
       prefixPrompt: allowStyle ? (json['prefixPrompt'] as String? ?? '') : '',

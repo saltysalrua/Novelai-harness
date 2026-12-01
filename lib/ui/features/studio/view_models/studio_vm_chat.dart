@@ -87,6 +87,25 @@ mixin _StudioChatMixin on _StudioCore {
     notifyListeners();
   }
 
+  /// 将整个词库系列引用 `@[系列:名称] ` 插入到 Agent 输入框草稿并请求聚焦。
+  void insertSeriesToChatInput(String seriesName) {
+    final trimmed = seriesName.trim();
+    if (trimmed.isEmpty) return;
+    final mention = '${formatSeriesMention(trimmed)} ';
+    final current = _chatDraft;
+    final needsSpace =
+        current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
+    final inserted = needsSpace ? ' $mention' : mention;
+    updateChatDraft('$current$inserted');
+    _composerInsertionEpoch++;
+    _composerInsertion = ComposerInsertion(
+      epoch: _composerInsertionEpoch,
+      text: inserted,
+      focus: true,
+    );
+    notifyListeners();
+  }
+
   /// 兼容旧名：将词库角色引用 `@[标题] ` 插入到 Agent 输入框草稿。
   void insertCharacterToChatInput(PromptComboEntry combo) =>
       insertComboToChatInput(combo);
@@ -107,6 +126,7 @@ mixin _StudioChatMixin on _StudioCore {
   Future<void> sendChatMessage(
     String text, {
     List<AgentMessageImage>? images,
+    Set<String> suppressedImplicitLibraryKeys = const {},
   }) async {
     final trimmed = text.trim();
     final hasImages = images != null && images.isNotEmpty;
@@ -154,6 +174,7 @@ mixin _StudioChatMixin on _StudioCore {
         trimmed,
         _promptLibraryEntries,
         sanitizeText: _params.textForAgent,
+        suppressedImplicitKeys: suppressedImplicitLibraryKeys,
       );
       final stream = _harness.send(
         trimmed,

@@ -9332,6 +9332,234 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已同步至全部 {count} 个模型'**
   String settingsProviderCacheAllSynced(int count);
+
+  /// No description provided for @librarySeriesLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'系列'**
+  String get librarySeriesLabel;
+
+  /// No description provided for @libraryEditFieldSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'所属系列'**
+  String get libraryEditFieldSeries;
+
+  /// No description provided for @libraryEditSeriesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入或选择系列名（如角色不同形态）'**
+  String get libraryEditSeriesHint;
+
+  /// No description provided for @libraryEditSeriesSiblings.
+  ///
+  /// In zh, this message translates to:
+  /// **'同系列条目'**
+  String get libraryEditSeriesSiblings;
+
+  /// No description provided for @libraryGroupBySeriesTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'按系列收纳'**
+  String get libraryGroupBySeriesTooltip;
+
+  /// No description provided for @libraryMenuAssignSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'收录到系列…'**
+  String get libraryMenuAssignSeries;
+
+  /// No description provided for @libraryMenuCreateSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建 / 收录系列…'**
+  String get libraryMenuCreateSeries;
+
+  /// No description provided for @libraryMenuOpenSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看系列'**
+  String get libraryMenuOpenSeries;
+
+  /// No description provided for @libraryMenuRenameSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名系列'**
+  String get libraryMenuRenameSeries;
+
+  /// No description provided for @libraryMenuDissolveSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'解散系列'**
+  String get libraryMenuDissolveSeries;
+
+  /// No description provided for @librarySeriesCountBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项'**
+  String librarySeriesCountBadge(int count);
+
+  /// No description provided for @librarySeriesManageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收录到系列'**
+  String get librarySeriesManageTitle;
+
+  /// No description provided for @librarySeriesNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'系列名称'**
+  String get librarySeriesNameLabel;
+
+  /// No description provided for @librarySeriesNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如：初音未来 / 赛博套装'**
+  String get librarySeriesNameHint;
+
+  /// No description provided for @librarySeriesSelectEntries.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择词条'**
+  String get librarySeriesSelectEntries;
+
+  /// No description provided for @librarySeriesRemoveFromSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出系列'**
+  String get librarySeriesRemoveFromSeries;
+
+  /// No description provided for @librarySeriesUpdatedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新系列「{name}」'**
+  String librarySeriesUpdatedToast(String name);
+
+  /// No description provided for @librarySeriesRemovedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移出系列'**
+  String get librarySeriesRemovedToast;
+
+  /// No description provided for @librarySeriesDissolvedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解散系列「{name}」'**
+  String librarySeriesDissolvedToast(String name);
+
+  /// No description provided for @librarySeriesDissolveConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'解散系列'**
+  String get librarySeriesDissolveConfirmTitle;
+
+  /// No description provided for @librarySeriesDissolveConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定解散系列「{name}」？词条本身不会被删除。'**
+  String librarySeriesDissolveConfirmMessage(String name);
+
+  /// No description provided for @librarySeriesAllBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get librarySeriesAllBack;
+
+  /// No description provided for @librarySeriesAddMembers.
+  ///
+  /// In zh, this message translates to:
+  /// **'收录词条'**
+  String get librarySeriesAddMembers;
+
+  /// No description provided for @librarySentSeriesToAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已将系列「{name}」发送到助手输入框'**
+  String librarySentSeriesToAgent(String name);
+
+  /// No description provided for @chatLibraryPickerTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联词库 (@)'**
+  String get chatLibraryPickerTooltip;
+
+  /// No description provided for @chatLibraryPickerSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索词条或系列…'**
+  String get chatLibraryPickerSearchHint;
+
+  /// No description provided for @chatLibraryPickerAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get chatLibraryPickerAll;
+
+  /// No description provided for @chatLibraryPickerSeriesTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'系列'**
+  String get chatLibraryPickerSeriesTab;
+
+  /// No description provided for @chatLibraryPickerEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无词库条目'**
+  String get chatLibraryPickerEmpty;
+
+  /// No description provided for @chatLibraryPickerInsertSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用整组'**
+  String get chatLibraryPickerInsertSeries;
+
+  /// No description provided for @chatLibraryMentionSwitchForm.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换同系列形态'**
+  String get chatLibraryMentionSwitchForm;
+
+  /// No description provided for @chatLibraryMentionWholeSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用整个系列（{count} 项）'**
+  String chatLibraryMentionWholeSeries(int count);
+
+  /// No description provided for @chatLibraryMentionLinkedEntries.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联词条'**
+  String get chatLibraryMentionLinkedEntries;
+
+  /// No description provided for @chatLibraryAutoLinkedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动关联'**
+  String get chatLibraryAutoLinkedLabel;
+
+  /// No description provided for @chatLibraryAutoLinkDismissTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次不关联'**
+  String get chatLibraryAutoLinkDismissTooltip;
+
+  /// No description provided for @chatLibraryMentionRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除关联'**
+  String get chatLibraryMentionRemoveTooltip;
+
+  /// No description provided for @chatLibraryMentionExpandSeries.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看形态'**
+  String get chatLibraryMentionExpandSeries;
+
+  /// No description provided for @chatLibraryMentionBackToAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get chatLibraryMentionBackToAll;
 }
 
 class _AppLocalizationsDelegate

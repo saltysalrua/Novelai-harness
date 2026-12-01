@@ -28,6 +28,7 @@ import 'prompt_inbox_card.dart';
 import 'prompt_inbox_detail_dialog.dart';
 import 'prompt_inbox_organizer_panel.dart';
 import 'prompt_library_sync_dialog.dart';
+import 'prompt_series_widgets.dart';
 import 'studio_shared.dart';
 
 /// 词库全屏沉浸式管理器视图：
@@ -66,6 +67,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   String _selectedCategory = '全部';
   String _searchQuery = '';
   bool _showOrganizerLogs = false;
+  bool _groupBySeries = true;
+  String? _activeSeriesFilter;
 
   bool get _isInboxSelected => _selectedCategory == _inboxCategorySentinel;
 
@@ -73,6 +76,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   List<PromptComboEntry>? _cachedSourceEntries;
   String? _cachedCategoryFilter;
   String? _cachedQueryFilter;
+  String? _cachedSeriesFilter;
   List<String> _cachedCategories = const [];
   Map<String, int> _cachedCategoryCounts = const {};
   List<PromptComboEntry> _cachedFilteredEntries = const [];
@@ -128,24 +132,29 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
     if (entriesChanged ||
         _cachedCategoryFilter != _selectedCategory ||
-        _cachedQueryFilter != _searchQuery) {
+        _cachedQueryFilter != _searchQuery ||
+        _cachedSeriesFilter != _activeSeriesFilter) {
       final q = _searchQuery.trim();
       final filterByCategory = _selectedCategory != '全部';
       final filterByQuery = q.isNotEmpty;
+      final filterBySeries =
+          _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
 
-      if (!filterByCategory && !filterByQuery) {
+      if (!filterByCategory && !filterByQuery && !filterBySeries) {
         _cachedFilteredEntries = entries;
       } else {
         _cachedFilteredEntries = PromptLibrarySearchService.searchEntries(
           entries,
           query: q,
           category: filterByCategory ? _selectedCategory : '',
+          series: filterBySeries ? _activeSeriesFilter! : '',
         ).map((hit) => hit.entry).toList(growable: false);
       }
 
       _cachedSourceEntries = entries;
       _cachedCategoryFilter = _selectedCategory;
       _cachedQueryFilter = _searchQuery;
+      _cachedSeriesFilter = _activeSeriesFilter;
     }
   }
 
@@ -408,6 +417,183 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     (widget.onSentToChat ?? widget.onClose)?.call();
   }
 
+  void _sendSeriesToAgent(String seriesName) {
+    final clean = seriesName.trim();
+    if (clean.isEmpty) return;
+    final l10n = context.l10n;
+    widget.viewModel.insertSeriesToChatInput(clean);
+    showAppToast(
+      context,
+      message: l10n.librarySentSeriesToAgent(clean),
+      tone: AppToastTone.success,
+      duration: const Duration(milliseconds: 1400),
+    );
+    (widget.onSentToChat ?? widget.onClose)?.call();
+  }
+
+  void _openSeries(String seriesName) {
+    final clean = seriesName.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _activeSeriesFilter = clean;
+      if (_isInboxSelected) _selectedCategory = '全部';
+    });
+    if (_gridScrollController.hasClients) {
+      _gridScrollController.jumpTo(0);
+    }
+  }
+
+  Future<void> _assignSingleEntryToSeries(PromptComboEntry combo) async {
+    final l10n = context.l10n;
+    final result = await PromptSeriesAssignDialog.show(
+      context,
+      allEntries: widget.viewModel.promptLibraryEntries,
+      initialSeriesName: combo.series,
+      initialSelectedIds: {combo.id},
+      singleEntryMode: true,
+    );
+    if (result == null || !mounted) return;
+    if (result.seriesName.isEmpty) {
+      await widget.viewModel.assignPromptCombosToSeries([combo.id], '');
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: l10n.librarySeriesRemovedToast,
+        tone: AppToastTone.info,
+        duration: const Duration(milliseconds: 1400),
+      );
+      return;
+    }
+    await widget.viewModel.assignPromptCombosToSeries([combo.id], result.seriesName);
+    if (!mounted) return;
+    showAppToast(
+      context,
+      message: l10n.librarySeriesUpdatedToast(result.seriesName),
+      tone: AppToastTone.success,
+      duration: const Duration(milliseconds: 1400),
+    );
+  }
+
+  Future<void> _manageSeriesMembers({String initialSeriesName = ''}) async {
+    final l10n = context.l10n;
+    final allEntries = widget.viewModel.promptLibraryEntries;
+    final trimmed = initialSeriesName.trim();
+    final initialSelected = trimmed.isEmpty
+        ? const <String>{}
+        : resolveSeriesEntries(trimmed, allEntries).map((e) => e.id).toSet();
+    final result = await PromptSeriesAssignDialog.show(
+      context,
+      allEntries: allEntries,
+      initialSeriesName: trimmed,
+      initialSelectedIds: initialSelected,
+      singleEntryMode: false,
+    );
+    if (result == null || !mounted) return;
+    if (result.removedIds.isNotEmpty) {
+      await widget.viewModel.assignPromptCombosToSeries(result.removedIds, '');
+    }
+    if (result.selectedIds.isNotEmpty && result.seriesName.isNotEmpty) {
+      await widget.viewModel.assignPromptCombosToSeries(
+        result.selectedIds,
+        result.seriesName,
+      );
+    }
+    if (!mounted) return;
+    if (_activeSeriesFilter != null &&
+        _activeSeriesFilter!.toLowerCase() == trimmed.toLowerCase() &&
+        result.seriesName.isNotEmpty) {
+      setState(() => _activeSeriesFilter = result.seriesName);
+    }
+    showAppToast(
+      context,
+      message: l10n.librarySeriesUpdatedToast(result.seriesName),
+      tone: AppToastTone.success,
+      duration: const Duration(milliseconds: 1400),
+    );
+  }
+
+  Future<void> _renameSeries(String oldName) async {
+    final l10n = context.l10n;
+    final controller = TextEditingController(text: oldName);
+    try {
+      final confirmed = await AppDialogScaffold.show<bool>(
+        context: context,
+        builder: (ctx) => AppDialogScaffold(
+          title: l10n.libraryMenuRenameSeries,
+          width: 400,
+          minimalChrome: true,
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              style: TextStyle(fontSize: 13, color: ctx.colors.textPrimary),
+              decoration: settingsSoftInputDecoration(
+                ctx,
+                hintText: l10n.librarySeriesNameHint,
+              ),
+              onSubmitted: (_) => Navigator.of(ctx).pop(true),
+            ),
+          ),
+          actions: [
+            AppActionButton(
+              label: l10n.cancel,
+              variant: AppActionButtonVariant.ghost,
+              onPressed: () => Navigator.of(ctx).pop(false),
+            ),
+            const SizedBox(width: 8),
+            AppActionButton(
+              label: l10n.save,
+              variant: AppActionButtonVariant.primary,
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+        ),
+      );
+      final nextName = controller.text.trim();
+      if (confirmed == true && nextName.isNotEmpty && nextName != oldName) {
+        await widget.viewModel.renamePromptLibrarySeries(oldName, nextName);
+        if (!mounted) return;
+        if (_activeSeriesFilter?.toLowerCase() == oldName.toLowerCase()) {
+          setState(() => _activeSeriesFilter = nextName);
+        }
+        showAppToast(
+          context,
+          message: l10n.librarySeriesUpdatedToast(nextName),
+          tone: AppToastTone.success,
+          duration: const Duration(milliseconds: 1400),
+        );
+      }
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _confirmDissolveSeries(String seriesName) async {
+    final l10n = context.l10n;
+    final ok = await showAppConfirmDialog(
+      context,
+      title: l10n.librarySeriesDissolveConfirmTitle,
+      message: l10n.librarySeriesDissolveConfirmMessage(seriesName),
+      confirmLabel: l10n.libraryMenuDissolveSeries,
+      cancelLabel: l10n.cancel,
+      isDestructive: true,
+    );
+    if (ok == true) {
+      await widget.viewModel.renamePromptLibrarySeries(seriesName, '');
+      if (!mounted) return;
+      if (_activeSeriesFilter?.toLowerCase() == seriesName.toLowerCase()) {
+        setState(() => _activeSeriesFilter = null);
+      }
+      showAppToast(
+        context,
+        message: l10n.librarySeriesDissolvedToast(seriesName),
+        tone: AppToastTone.info,
+        duration: const Duration(milliseconds: 1400),
+      );
+    }
+  }
+
   Future<void> _handleSync(PromptLibrarySyncMode mode) async {
     final vm = widget.viewModel;
     if (!vm.promptLibrarySyncConfig.isConfigured) {
@@ -600,6 +786,12 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 counts,
                 inboxCount: allInboxItems.length,
               ),
+              if (!_isInboxSelected && _activeSeriesFilter != null)
+                _buildActiveSeriesBanner(
+                  context,
+                  _activeSeriesFilter!,
+                  resolveSeriesEntries(_activeSeriesFilter!, allEntries).length,
+                ),
               if (_isInboxSelected)
                 _buildInboxToolbar(context, allInboxItems.length),
               _buildOrganizerStatusOrLogs(context),
@@ -717,6 +909,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 ],
                 Expanded(child: SizedBox(height: 34, child: searchField)),
                 const SizedBox(width: 6),
+                _buildGroupSeriesToggleButton(context, compact: true),
                 _buildOrganizerLogToggleButton(context, compact: true),
                 _buildSyncButton(context, compact: true),
                 const SizedBox(width: 6),
@@ -737,6 +930,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 Row(
                   children: [
                     Expanded(child: title),
+                    _buildGroupSeriesToggleButton(context, compact: true),
                     _buildOrganizerLogToggleButton(context, compact: true),
                     _buildSyncButton(context, compact: true),
                     const SizedBox(width: 6),
@@ -765,6 +959,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 ),
               ),
               const SizedBox(width: 10),
+              _buildGroupSeriesToggleButton(context, compact: false),
               _buildOrganizerLogToggleButton(context, compact: false),
               _buildSyncButton(context, compact: false),
               const SizedBox(width: 8),
@@ -803,7 +998,12 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             selectedValue: _selectedCategory,
             onValueChanged: (cat) {
-              setState(() => _selectedCategory = cat);
+              setState(() {
+                _selectedCategory = cat;
+                if (cat == _inboxCategorySentinel) {
+                  _activeSeriesFilter = null;
+                }
+              });
               if (_gridScrollController.hasClients) {
                 _gridScrollController.jumpTo(0);
               }
@@ -840,6 +1040,161 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           ),
         );
       },
+    );
+  }
+
+  /// 进入某系列钻取后的顶部面包屑与快捷操作条
+  Widget _buildActiveSeriesBanner(
+    BuildContext context,
+    String seriesName,
+    int memberCount,
+  ) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 600;
+        return Container(
+          margin: isNarrow
+              ? const EdgeInsets.fromLTRB(10, 0, 10, 8)
+              : const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppActionButton(
+                    icon: Icons.arrow_back_rounded,
+                    iconSize: 14,
+                    label: l10n.librarySeriesAllBack,
+                    variant: AppActionButtonVariant.ghost,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    onPressed: () {
+                      setState(() => _activeSeriesFilter = null);
+                      if (_gridScrollController.hasClients) {
+                        _gridScrollController.jumpTo(0);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.layers_outlined, size: 15, color: colors.primary),
+                  const SizedBox(width: 5),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Text(
+                      seriesName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.librarySeriesCountBadge(memberCount),
+                    style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  AppActionButton(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    iconSize: 14,
+                    label: l10n.libraryMenuSendToAgent,
+                    variant: AppActionButtonVariant.outlined,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    onPressed: () => _sendSeriesToAgent(seriesName),
+                  ),
+                  AppActionButton(
+                    icon: Icons.playlist_add_rounded,
+                    iconSize: 15,
+                    label: l10n.librarySeriesAddMembers,
+                    variant: AppActionButtonVariant.outlined,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    onPressed: () =>
+                        _manageSeriesMembers(initialSeriesName: seriesName),
+                  ),
+                  AppIconButton(
+                    icon: Icons.drive_file_rename_outline_rounded,
+                    size: 28,
+                    iconSize: 15,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.libraryMenuRenameSeries,
+                    onPressed: () => _renameSeries(seriesName),
+                  ),
+                  AppIconButton(
+                    icon: Icons.link_off_rounded,
+                    size: 28,
+                    iconSize: 15,
+                    iconColor: colors.error,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.libraryMenuDissolveSeries,
+                    onPressed: () => _confirmDissolveSeries(seriesName),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// 按系列收纳开关按钮
+  Widget _buildGroupSeriesToggleButton(
+    BuildContext context, {
+    required bool compact,
+  }) {
+    if (_isInboxSelected) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final active = _groupBySeries && _activeSeriesFilter == null;
+    return Padding(
+      padding: EdgeInsets.only(right: compact ? 6 : 8),
+      child: AppIconButton(
+        key: const Key('library_group_series_toggle_button'),
+        icon: Icons.layers_outlined,
+        size: 34,
+        iconSize: 17,
+        variant: active
+            ? AppIconButtonVariant.primary
+            : AppIconButtonVariant.outlined,
+        tooltip: l10n.libraryGroupBySeriesTooltip,
+        onPressed: () {
+          setState(() {
+            if (_activeSeriesFilter != null) {
+              _activeSeriesFilter = null;
+              _groupBySeries = true;
+            } else {
+              _groupBySeries = !_groupBySeries;
+            }
+          });
+        },
+      ),
     );
   }
 
@@ -1145,6 +1500,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         position: bottomLeft,
         actions: [
           ContextMenuItem(
+            icon: Icons.layers_outlined,
+            label: l10n.libraryMenuCreateSeries,
+            onTap: () => _manageSeriesMembers(
+              initialSeriesName: _activeSeriesFilter ?? '',
+            ),
+          ),
+          const ContextMenuDivider(),
+          ContextMenuItem(
             icon: Icons.tune_outlined,
             label: l10n.librarySyncSettingsMenu,
             onTap: () => PromptLibrarySyncDialog.show(
@@ -1209,6 +1572,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           _selectedCategory != '全部' && !_isInboxSelected
           ? _selectedCategory
           : null,
+      initialSeries: _activeSeriesFilter,
     );
 
     if (compact) {
@@ -1284,10 +1648,52 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     return 1;
   }
 
+  List<_GalleryCardItem> _buildGalleryItems(List<PromptComboEntry> entries) {
+    if (!_groupBySeries || _activeSeriesFilter != null) {
+      return [for (final e in entries) _GalleryCardItem.entry(e)];
+    }
+
+    // 统计当前过滤集内各系列的成员列表，2 项及以上的系列自动折叠为堆叠卡片，
+    // 保留首次出现位置以维持用户的自然浏览顺序。
+    final seriesBuckets = <String, List<PromptComboEntry>>{};
+    final seriesNames = <String, String>{};
+    for (final e in entries) {
+      final raw = e.series.trim();
+      if (raw.isEmpty) continue;
+      final key = raw.toLowerCase();
+      seriesNames.putIfAbsent(key, () => raw);
+      seriesBuckets.putIfAbsent(key, () => <PromptComboEntry>[]).add(e);
+    }
+
+    final emittedSeries = <String>{};
+    final items = <_GalleryCardItem>[];
+    for (final e in entries) {
+      final raw = e.series.trim();
+      final key = raw.toLowerCase();
+      final bucket = raw.isNotEmpty ? seriesBuckets[key] : null;
+      if (bucket != null && bucket.length >= 2) {
+        if (emittedSeries.add(key)) {
+          items.add(
+            _GalleryCardItem.series(
+              PromptLibrarySeriesGroup(
+                name: seriesNames[key]!,
+                entries: List<PromptComboEntry>.unmodifiable(bucket),
+              ),
+            ),
+          );
+        }
+      } else {
+        items.add(_GalleryCardItem.entry(e));
+      }
+    }
+    return items;
+  }
+
   Widget _buildMasonryGallery(
     List<PromptComboEntry> entries,
     List<PromptComboEntry> allEntries,
   ) {
+    final galleryItems = _buildGalleryItems(entries);
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 600;
@@ -1310,7 +1716,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         );
         final colHeights = List<double>.filled(columnCount, 0.0);
 
-        for (final entry in entries) {
+        for (final item in galleryItems) {
           var targetCol = 0;
           for (var c = 1; c < columnCount; c++) {
             if (colHeights[c] < colHeights[targetCol]) {
@@ -1318,14 +1724,20 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
             }
           }
           final topY = colHeights[targetCol];
-          final estHeight = _estimateCardHeight(
-            entry,
-            columnWidth,
-            compact: isCompactCard,
-          );
+          final estHeight = item.isSeries
+              ? _estimateSeriesCardHeight(
+                  item.series!,
+                  columnWidth,
+                  compact: isCompactCard,
+                )
+              : _estimateCardHeight(
+                  item.entry!,
+                  columnWidth,
+                  compact: isCompactCard,
+                );
           columns[targetCol].add(
             _MasonrySlot(
-              entry: entry,
+              item: item,
               topY: topY,
               bottomY: topY + estHeight,
             ),
@@ -1359,78 +1771,106 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                         children: [
                           for (var i = 0; i < columns[c].length; i++) ...[
                             if (i > 0) SizedBox(height: spacing),
-                            RepaintBoundary(
-                              key: ValueKey(columns[c][i].entry.id),
-                              child: PromptComboCard(
-                                combo: columns[c][i].entry,
-                                linkedEntries: resolveLinkedLibraryEntries(
-                                  columns[c][i].entry,
-                                  allEntries,
-                                ),
-                                onTapLinkedEntry: (linked) {
-                                  PromptComboEditDialog.show(
-                                    context,
-                                    viewModel: widget.viewModel,
-                                    initialEntry: linked,
+                            Builder(
+                              builder: (context) {
+                                final slot = columns[c][i];
+                                final loadImage =
+                                    slot.bottomY >= visibleTop &&
+                                    slot.topY <= visibleBottom;
+                                if (slot.item.isSeries) {
+                                  final group = slot.item.series!;
+                                  return RepaintBoundary(
+                                    key: ValueKey('series_${group.name}'),
+                                    child: PromptSeriesCard(
+                                      group: group,
+                                      compact: isCompactCard,
+                                      loadImage: loadImage,
+                                      onOpen: () => _openSeries(group.name),
+                                      onSendToAgent: () =>
+                                          _sendSeriesToAgent(group.name),
+                                      onManageMembers: () =>
+                                          _manageSeriesMembers(
+                                            initialSeriesName: group.name,
+                                          ),
+                                      onRename: () => _renameSeries(group.name),
+                                      onDissolve: () =>
+                                          _confirmDissolveSeries(group.name),
+                                    ),
                                   );
-                                },
-                                compact: isCompactCard,
-                                loadImage:
-                                    columns[c][i].bottomY >= visibleTop &&
-                                    columns[c][i].topY <= visibleBottom,
-                                onApply: (replace, asChar) => _applyCombo(
-                                  columns[c][i].entry,
-                                  replace: replace,
-                                  asCharacter: asChar,
-                                ),
-                                onApplyStyle: columns[c][i].entry.isStyle
-                                    ? (replace) => _applyStyleCombo(
-                                        columns[c][i].entry,
-                                        replace: replace,
-                                      )
-                                    : null,
-                                onSelectiveApply:
-                                    columns[c][i].entry.hasReferenceGuides
-                                    ? () => _handleSelectiveApply(
-                                        columns[c][i].entry,
-                                      )
-                                    : null,
-                                onAddCharacterSelective:
-                                    columns[c][i].entry.isCharacter &&
-                                        columns[c][i].entry.hasReferenceGuides
-                                    ? () => _handleSelectiveApply(
-                                        columns[c][i].entry,
-                                        initialAsCharacter: true,
-                                      )
-                                    : null,
-                                onApplyPreciseRefsOnly:
-                                    columns[c][i].entry.hasPreciseReferences
-                                    ? () => _applyReferencesOnly(
-                                        columns[c][i].entry,
-                                        precise: true,
-                                        vibe: false,
-                                      )
-                                    : null,
-                                onApplyVibesOnly:
-                                    columns[c][i].entry.hasVibeReferences
-                                    ? () => _applyReferencesOnly(
-                                        columns[c][i].entry,
-                                        precise: false,
-                                        vibe: true,
-                                      )
-                                    : null,
-                                onSendToAgent: () =>
-                                    _sendComboToAgent(columns[c][i].entry),
-                                onEdit: () {
-                                  PromptComboEditDialog.show(
-                                    context,
-                                    viewModel: widget.viewModel,
-                                    initialEntry: columns[c][i].entry,
-                                  );
-                                },
-                                onDelete: () =>
-                                    _confirmDelete(columns[c][i].entry),
-                              ),
+                                }
+                                final entry = slot.item.entry!;
+                                return RepaintBoundary(
+                                  key: ValueKey(entry.id),
+                                  child: PromptComboCard(
+                                    combo: entry,
+                                    linkedEntries: resolveLinkedLibraryEntries(
+                                      entry,
+                                      allEntries,
+                                    ),
+                                    onTapLinkedEntry: (linked) {
+                                      PromptComboEditDialog.show(
+                                        context,
+                                        viewModel: widget.viewModel,
+                                        initialEntry: linked,
+                                      );
+                                    },
+                                    onTapSeries: entry.hasSeries
+                                        ? () => _openSeries(entry.series)
+                                        : null,
+                                    onAssignSeries: () =>
+                                        _assignSingleEntryToSeries(entry),
+                                    compact: isCompactCard,
+                                    loadImage: loadImage,
+                                    onApply: (replace, asChar) => _applyCombo(
+                                      entry,
+                                      replace: replace,
+                                      asCharacter: asChar,
+                                    ),
+                                    onApplyStyle: entry.isStyle
+                                        ? (replace) => _applyStyleCombo(
+                                            entry,
+                                            replace: replace,
+                                          )
+                                        : null,
+                                    onSelectiveApply: entry.hasReferenceGuides
+                                        ? () => _handleSelectiveApply(entry)
+                                        : null,
+                                    onAddCharacterSelective:
+                                        entry.isCharacter &&
+                                            entry.hasReferenceGuides
+                                        ? () => _handleSelectiveApply(
+                                            entry,
+                                            initialAsCharacter: true,
+                                          )
+                                        : null,
+                                    onApplyPreciseRefsOnly:
+                                        entry.hasPreciseReferences
+                                        ? () => _applyReferencesOnly(
+                                            entry,
+                                            precise: true,
+                                            vibe: false,
+                                          )
+                                        : null,
+                                    onApplyVibesOnly: entry.hasVibeReferences
+                                        ? () => _applyReferencesOnly(
+                                            entry,
+                                            precise: false,
+                                            vibe: true,
+                                          )
+                                        : null,
+                                    onSendToAgent: () =>
+                                        _sendComboToAgent(entry),
+                                    onEdit: () {
+                                      PromptComboEditDialog.show(
+                                        context,
+                                        viewModel: widget.viewModel,
+                                        initialEntry: entry,
+                                      );
+                                    },
+                                    onDelete: () => _confirmDelete(entry),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ],
@@ -1446,13 +1886,28 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
   }
 
+  double _estimateSeriesCardHeight(
+    PromptLibrarySeriesGroup group,
+    double columnWidth, {
+    required bool compact,
+  }) {
+    final hasPreview = group.previewImagePaths.any(
+      (p) => !PromptImageProbe.isKnownMissing(p),
+    );
+    final textHeight = compact ? 116.0 : 112.0;
+    return hasPreview ? (columnWidth * 0.75 + textHeight) : textHeight;
+  }
+
   double _estimateCardHeight(
     PromptComboEntry entry,
     double columnWidth, {
     required bool compact,
   }) {
     final path = entry.previewImagePath?.trim();
-    final refBonus = entry.hasReferenceGuides ? 22.0 : 0.0;
+    final refBonus =
+        (entry.hasReferenceGuides || entry.hasSeries || entry.hasLinkedEntries)
+        ? 22.0
+        : 0.0;
     final textSectionHeight = (compact ? 108.0 : 96.0) + refBonus;
     if (path == null || path.isEmpty || PromptImageProbe.isKnownMissing(path)) {
       return textSectionHeight;
@@ -1631,6 +2086,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           setState(() {
             _searchController.clear();
             _selectedCategory = '全部';
+            _activeSeriesFilter = null;
           });
         }
       },
@@ -1638,13 +2094,24 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 }
 
+class _GalleryCardItem {
+  final PromptComboEntry? entry;
+  final PromptLibrarySeriesGroup? series;
+
+  const _GalleryCardItem.entry(PromptComboEntry this.entry) : series = null;
+  const _GalleryCardItem.series(PromptLibrarySeriesGroup this.series)
+    : entry = null;
+
+  bool get isSeries => series != null;
+}
+
 class _MasonrySlot {
-  final PromptComboEntry entry;
+  final _GalleryCardItem item;
   final double topY;
   final double bottomY;
 
   const _MasonrySlot({
-    required this.entry,
+    required this.item,
     required this.topY,
     required this.bottomY,
   });

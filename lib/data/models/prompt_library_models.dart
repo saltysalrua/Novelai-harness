@@ -266,6 +266,7 @@ class PromptComboEntry {
   final String id;
   final String title;
   final String category;
+  final String series;
   final String prompt;
   final String negativePrompt;
   final String prefixPrompt;
@@ -285,6 +286,7 @@ class PromptComboEntry {
     required this.id,
     required this.title,
     this.category = PromptComboCategories.character,
+    this.series = '',
     this.prompt = '',
     this.negativePrompt = '',
     this.prefixPrompt = '',
@@ -361,6 +363,9 @@ class PromptComboEntry {
   /// 是否包含显式关联条目
   bool get hasLinkedEntries => linkedEntryIds.isNotEmpty;
 
+  /// 是否归属于某个系列（如同一角色的不同发型/服装形态，或同主题词条合集）
+  bool get hasSeries => series.trim().isNotEmpty;
+
   /// 是否包含关联的精准参考图
   bool get hasPreciseReferences => preciseReferences.isNotEmpty;
 
@@ -425,6 +430,7 @@ class PromptComboEntry {
     String? id,
     String? title,
     String? category,
+    String? series,
     String? prompt,
     String? negativePrompt,
     String? prefixPrompt,
@@ -448,6 +454,7 @@ class PromptComboEntry {
       id: id ?? this.id,
       title: title ?? this.title,
       category: nextCategory,
+      series: (series ?? this.series).trim(),
       prompt: prompt ?? this.prompt,
       // 仅角色与风格分类保留负面提示词，其余分类自动清空
       negativePrompt: allowNeg ? (negativePrompt ?? this.negativePrompt) : '',
@@ -470,10 +477,12 @@ class PromptComboEntry {
   }
 
   Map<String, dynamic> toJson() {
+    final trimmedSeries = series.trim();
     return {
       'id': id,
       'title': title,
       'category': category,
+      if (trimmedSeries.isNotEmpty) 'series': trimmedSeries,
       'prompt': prompt,
       'negativePrompt': supportsNegative ? negativePrompt : '',
       if (isStyle && prefixPrompt.isNotEmpty) 'prefixPrompt': prefixPrompt,
@@ -545,6 +554,7 @@ class PromptComboEntry {
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '未命名预设',
       category: cat,
+      series: (json['series'] as String?)?.trim() ?? '',
       prompt: json['prompt'] as String? ?? '',
       negativePrompt: allowNeg ? (json['negativePrompt'] as String? ?? '') : '',
       prefixPrompt: allowStyle ? (json['prefixPrompt'] as String? ?? '') : '',

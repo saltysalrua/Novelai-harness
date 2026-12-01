@@ -1,6 +1,9 @@
 import '../models/prompt_library_models.dart';
 
-/// 正在输入中的 `@` 角色提及片段
+/// 系列 `@` 引用协议前缀 (`@[系列:名称]`)
+const String kSeriesMentionPrefix = '系列:';
+
+/// 正在输入中的 `@` 词库提及片段
 class ActiveCharacterMention {
   final int atIndex;
   final int cursorOffset;
@@ -11,6 +14,212 @@ class ActiveCharacterMention {
     required this.cursorOffset,
     required this.query,
   });
+}
+
+/// 词库系列分组快照（将同系列的多个形态/词条收纳为一组，支持跨分类）
+class PromptLibrarySeriesGroup {
+  final String name;
+  final List<PromptComboEntry> entries;
+
+  const PromptLibrarySeriesGroup({
+    required this.name,
+    required this.entries,
+  });
+
+  int get count => entries.length;
+
+  bool get isFavorite => entries.any((e) => e.isFavorite);
+
+  /// 封面预览图（优先取带有效预览图的首个条目）
+  String? get coverImagePath {
+    for (final e in entries) {
+      final path = e.previewImagePath?.trim();
+      if (path != null && path.isNotEmpty) return path;
+    }
+    return null;
+  }
+
+  /// 拼贴预览图列表（最多 4 张，用于系列堆叠卡片）
+  List<String> get previewImagePaths {
+    final paths = <String>[];
+    final seen = <String>{};
+    for (final e in entries) {
+      final path = e.previewImagePath?.trim();
+      if (path != null && path.isNotEmpty && seen.add(path)) {
+        paths.add(path);
+        if (paths.length >= 4) break;
+      }
+    }
+    return paths;
+  }
+
+  /// 系列包含的去重分类列表
+  List<String> get categories {
+    final out = <String>[];
+    final seen = <String>{};
+    for (final e in entries) {
+      final cat = e.category.trim();
+      if (cat.isNotEmpty && seen.add(cat)) out.add(cat);
+    }
+    return out;
+  }
+
+  /// 是否包含任意参考引导（精准参考或 Vibe）
+  bool get hasReferenceGuides => entries.any((e) => e.hasReferenceGuides);
+}
+
+/// `@` 补全面板候选条目（支持单个词条或整个系列）
+class MentionSuggestionItem {
+  final PromptLibrarySeriesGroup? series;
+  final PromptComboEntry? entry;
+
+  const MentionSuggestionItem.series(PromptLibrarySeriesGroup this.series)
+    : entry = null;
+
+  const MentionSuggestionItem.entry(PromptComboEntry this.entry)
+    : series = null;
+
+  bool get isSeries => series != null;
+
+  String get displayTitle => isSeries ? series!.name : entry!.title;
+
+  /// 写入 `ChatMentionTextController` 占位符及 `@[...]` 协议中的令牌
+  String get mentionToken =>
+      isSeries ? formatSeriesMentionToken(series!.name) : entry!.title;
+
+  String get key =>
+      isSeries ? 'series:${series!.name.toLowerCase()}' : 'entry:${entry!.id}';
+}
+
+/// 文本中自动隐式关联到的词库项（供输入框实时透明展示与单条排除）
+class ImplicitLibraryMatch {
+  final PromptComboEntry? entry;
+  final PromptLibrarySeriesGroup? series;
+
+  const ImplicitLibraryMatch.entry(PromptComboEntry this.entry) : series = null;
+
+  const ImplicitLibraryMatch.series(PromptLibrarySeriesGroup this.series)
+    : entry = null;
+
+  bool get isSeries => series != null;
+
+  String get key =>
+      isSeries ? 'series:${series!.name.toLowerCase()}' : 'entry:${entry!.id}';
+
+  String get displayTitle => isSeries ? series!.name : entry!.title;
+}
+
+/// 构造系列提及令牌主体 (`系列:名称`)
+String formatSeriesMentionToken(String seriesName) {
+  final safe = seriesName.trim().replaceAll('[', '(').replaceAll(']', ')');
+  return '$kSeriesMentionPrefix$safe';
+}
+
+/// 将系列名格式化为标准提及标记 `@[系列:名称]`
+String formatSeriesMention(String seriesName) =>
+    formatCharacterMention(formatSeriesMentionToken(seriesName));
+
+/// 从提及令牌中提取系列名（识别 `系列:` 或 `series:` 前缀，非系列令牌返回 null）
+String? extractSeriesNameFromMentionToken(String token) {
+  final trimmed = token.trim();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith(kSeriesMentionPrefix)) {
+    final name = trimmed.substring(kSeriesMentionPrefix.length).trim();
+    return name.isNotEmpty ? name : null;
+  }
+  final lower = trimmed.toLowerCase();
+  if (lower.startsWith('series:')) {
+    final name = trimmed.substring('series:'.length).trim();
+    return name.isNotEmpty ? name : null;
+  }
+  if (trimmed.startsWith('系列：')) {
+    final name = trimmed.substring('系列：'.length).trim();
+    return name.isNotEmpty ? name : null;
+  }
+  return null;
+}
+
+/// 按系列归类词库中的有系列条目（大小写不敏感合并，保留首次出现的规范展示名）
+List<PromptLibrarySeriesGroup> groupEntriesBySeries(
+  List<PromptComboEntry> entries,
+) {
+  if (entries.isEmpty) return const [];
+  final displayNames = <String, String>{};
+  final buckets = <String, List<PromptComboEntry>>{};
+
+  for (final e in entries) {
+    final raw = e.series.trim();
+    if (raw.isEmpty) continue;
+    final key = raw.toLowerCase();
+    displayNames.putIfAbsent(key, () => raw);
+    buckets.putIfAbsent(key, () => <PromptComboEntry>[]).add(e);
+  }
+
+  final groups = [
+    for (final kv in buckets.entries)
+      PromptLibrarySeriesGroup(
+        name: displayNames[kv.key]!,
+        entries: List<PromptComboEntry>.unmodifiable(kv.value),
+      ),
+  ];
+
+  groups.sort((a, b) {
+    if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+    final countCmp = b.count.compareTo(a.count);
+    if (countCmp != 0) return countCmp;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+  return groups;
+}
+
+/// 列出词库中所有已有系列名（按常用/字母排序去重）
+List<String> listLibrarySeriesNames(List<PromptComboEntry> entries) =>
+    groupEntriesBySeries(entries).map((g) => g.name).toList(growable: false);
+
+/// 按系列名查找该系列全部条目
+List<PromptComboEntry> resolveSeriesEntries(
+  String seriesName,
+  List<PromptComboEntry> allEntries,
+) {
+  final targetKey = _normalizedMentionKey(seriesName);
+  if (targetKey.isEmpty || allEntries.isEmpty) return const [];
+  return allEntries
+      .where(
+        (e) =>
+            e.series.trim().isNotEmpty &&
+            _normalizedMentionKey(e.series) == targetKey,
+      )
+      .toList(growable: false);
+}
+
+/// 查找与 [target] 属于同一系列的其他条目（同系列形态/关联成员，排除自身）
+List<PromptComboEntry> resolveSeriesSiblings(
+  PromptComboEntry target,
+  List<PromptComboEntry> allEntries,
+) {
+  final raw = target.series.trim();
+  if (raw.isEmpty || allEntries.isEmpty) return const [];
+  final key = raw.toLowerCase();
+  return allEntries
+      .where(
+        (e) => e.id != target.id && e.series.trim().toLowerCase() == key,
+      )
+      .toList(growable: false);
+}
+
+/// 根据 `@[系列:名称]` 令牌解析对应的系列分组
+PromptLibrarySeriesGroup? findSeriesGroupByMentionToken(
+  String token,
+  List<PromptComboEntry> entries,
+) {
+  final seriesName = extractSeriesNameFromMentionToken(token);
+  if (seriesName == null) return null;
+  final members = resolveSeriesEntries(seriesName, entries);
+  if (members.isEmpty) return null;
+  return PromptLibrarySeriesGroup(
+    name: members.first.series.trim(),
+    entries: members,
+  );
 }
 
 /// 将角色标题格式化为标准提及标记 `@[标题]`（规避中括号冲突）
@@ -125,6 +334,7 @@ List<PromptComboEntry> matchCharacterMentionSuggestions(
   for (var i = 0; i < pool.length; i++) {
     final e = pool[i];
     final titleLower = e.title.toLowerCase();
+    final seriesLower = e.series.trim().toLowerCase();
     final promptLower = e.prompt.toLowerCase();
     final catLower = e.category.toLowerCase();
     var score = 0;
@@ -132,12 +342,18 @@ List<PromptComboEntry> matchCharacterMentionSuggestions(
       score = 1000;
     } else if (titleLower.startsWith(q)) {
       score = 800;
+    } else if (seriesLower.isNotEmpty && seriesLower == q) {
+      score = 780;
+    } else if (seriesLower.isNotEmpty && seriesLower.startsWith(q)) {
+      score = 720;
     } else if (e.tags.any((t) => t.toLowerCase() == q)) {
       score = 700;
     } else if (e.tags.any((t) => t.toLowerCase().startsWith(q))) {
       score = 600;
     } else if (titleLower.contains(q)) {
       score = 500;
+    } else if (seriesLower.isNotEmpty && seriesLower.contains(q)) {
+      score = 460;
     } else if (e.tags.any((t) => t.toLowerCase().contains(q))) {
       score = 400;
     } else if (!charactersOnly && catLower.contains(q)) {
@@ -164,6 +380,126 @@ List<PromptComboEntry> matchCharacterMentionSuggestions(
   });
 
   final result = scored.map((item) => item.$1).toList(growable: false);
+  return result.length > limit ? result.sublist(0, limit) : result;
+}
+
+/// 分类筛选哨兵：仅查看系列
+const String kMentionFilterSeries = '__series__';
+
+/// 综合匹配 `@` 补全候选（同时支持系列整体引用与单条词库条目，支持按分类或系列过滤）
+List<MentionSuggestionItem> matchMentionSuggestions(
+  String query,
+  List<PromptComboEntry> entries, {
+  int limit = 20,
+  String? categoryFilter,
+}) {
+  if (entries.isEmpty) return const [];
+
+  final rawQuery = query.trim();
+  final seriesPrefixQuery = extractSeriesNameFromMentionToken(rawQuery);
+  final forceSeriesOnly =
+      categoryFilter == kMentionFilterSeries || seriesPrefixQuery != null;
+  final effectiveQuery = (seriesPrefixQuery ?? rawQuery).trim().toLowerCase();
+
+  final allSeries = groupEntriesBySeries(entries);
+  final filterCat =
+      (categoryFilter != null &&
+          categoryFilter.isNotEmpty &&
+          categoryFilter != '全部' &&
+          categoryFilter != kMentionFilterSeries)
+      ? categoryFilter
+      : null;
+
+  final scored = <(MentionSuggestionItem item, int score, int order)>[];
+  var orderCounter = 0;
+
+  // 1. 匹配系列（仅在全部或系列筛选下展示，且至少包含 2 个条目或显式命中系列名）
+  if (filterCat == null) {
+    for (final group in allSeries) {
+      if (!forceSeriesOnly && effectiveQuery.isEmpty && group.count < 2) {
+        continue;
+      }
+      final nameLower = group.name.toLowerCase();
+      var score = 0;
+      if (effectiveQuery.isEmpty) {
+        score = group.isFavorite ? 920 : 880;
+      } else if (nameLower == effectiveQuery) {
+        score = 1150;
+      } else if (nameLower.startsWith(effectiveQuery)) {
+        score = 940;
+      } else if (nameLower.contains(effectiveQuery)) {
+        score = 640;
+      } else if (group.entries.any(
+        (e) =>
+            e.title.toLowerCase().contains(effectiveQuery) ||
+            e.tags.any((t) => t.toLowerCase().contains(effectiveQuery)),
+      )) {
+        score = 480;
+      }
+      if (score > 0) {
+        scored.add((
+          MentionSuggestionItem.series(group),
+          score,
+          orderCounter++,
+        ));
+      }
+    }
+  }
+
+  // 2. 匹配单条词库条目
+  if (!forceSeriesOnly) {
+    final pool = filterCat == null
+        ? entries
+        : entries
+              .where((e) => e.category.trim() == filterCat)
+              .toList(growable: false);
+
+    for (final e in pool) {
+      final titleLower = e.title.toLowerCase();
+      final seriesLower = e.series.trim().toLowerCase();
+      final promptLower = e.prompt.toLowerCase();
+      final catLower = e.category.toLowerCase();
+      var score = 0;
+      if (effectiveQuery.isEmpty) {
+        score = (e.isFavorite ? 820 : 740) + (e.isCharacter ? 40 : 0);
+      } else if (titleLower == effectiveQuery) {
+        score = 1100;
+      } else if (titleLower.startsWith(effectiveQuery)) {
+        score = 860;
+      } else if (seriesLower.isNotEmpty && seriesLower == effectiveQuery) {
+        score = 820;
+      } else if (seriesLower.isNotEmpty &&
+          seriesLower.startsWith(effectiveQuery)) {
+        score = 760;
+      } else if (e.tags.any((t) => t.toLowerCase() == effectiveQuery)) {
+        score = 720;
+      } else if (e.tags.any((t) => t.toLowerCase().startsWith(effectiveQuery))) {
+        score = 620;
+      } else if (titleLower.contains(effectiveQuery)) {
+        score = 540;
+      } else if (seriesLower.isNotEmpty &&
+          seriesLower.contains(effectiveQuery)) {
+        score = 490;
+      } else if (e.tags.any((t) => t.toLowerCase().contains(effectiveQuery))) {
+        score = 420;
+      } else if (catLower.contains(effectiveQuery)) {
+        score = 320;
+      } else if (promptLower.contains(effectiveQuery)) {
+        score = 220;
+      }
+      if (score > 0) {
+        scored.add((MentionSuggestionItem.entry(e), score, orderCounter++));
+      }
+    }
+  }
+
+  scored.sort((a, b) {
+    final scoreCmp = b.$2.compareTo(a.$2);
+    if (scoreCmp != 0) return scoreCmp;
+    return a.$3.compareTo(b.$3);
+  });
+
+  final result = scored.map((e) => e.$1).toList(growable: false);
   return result.length > limit ? result.sublist(0, limit) : result;
 }
 
@@ -282,60 +618,172 @@ bool _matchesImplicitAlias(String lowerText, String alias) {
   ).hasMatch(lowerText);
 }
 
-/// 自动解析用户消息中提及的词库条目（显式 `@[标题]` / 裸 `@标题` 覆盖全分类 + 隐式名称匹配角色），
-/// 生成注入 LLM 请求上下文的 `<library_characters>` 块。未命中时返回 null。
-String? resolveLibraryCharactersForMessage(
+/// 提取用户消息中未显式 `@` 引用、但正文通过名称/系列名自动隐式关联到的词库项
+/// （同时供输入栏实时预览与 [resolveLibraryCharactersForMessage] 共用，保证前后端完全一致）。
+List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
   String text,
   List<PromptComboEntry> entries, {
-  String Function(String)? sanitizeText,
+  Set<String> suppressedKeys = const {},
 }) {
   final trimmedText = text.trim();
-  if (trimmedText.isEmpty || entries.isEmpty) return null;
+  if (trimmedText.isEmpty || entries.isEmpty) return const [];
 
-  final characters = entries.where((e) => e.isCharacter).toList(growable: false);
+  final explicitEntryIds = <String>{};
+  final explicitSeriesKeys = <String>{};
 
-  final matched = <({PromptComboEntry entry, String via})>[];
-  final seenIds = <String>{};
+  void collectExplicitToken(String token) {
+    final seriesGroup = findSeriesGroupByMentionToken(token, entries);
+    if (seriesGroup != null) {
+      explicitSeriesKeys.add(seriesGroup.name.toLowerCase());
+      for (final member in seriesGroup.entries) {
+        explicitEntryIds.add(member.id);
+      }
+      return;
+    }
+    final found = findCharacterByMentionToken(token, entries);
+    if (found != null) {
+      explicitEntryIds.add(found.id);
+      if (found.hasSeries) {
+        explicitSeriesKeys.add(found.series.trim().toLowerCase());
+      }
+    }
+  }
 
-  // 1. 显式 @[标题] 引用 (支持全分类)
   for (final match in bracketMentionRegex.allMatches(trimmedText)) {
     final token = match.group(1);
-    if (token == null) continue;
-    final found = findCharacterByMentionToken(token, entries);
-    if (found != null && seenIds.add(found.id)) {
-      matched.add((entry: found, via: '@引用'));
-    }
+    if (token != null) collectExplicitToken(token);
   }
-
-  // 2. 裸 @标题 引用 (支持全分类)
   for (final match in _bareMentionRegex.allMatches(trimmedText)) {
     final token = match.group(1);
-    if (token == null) continue;
-    final found = findCharacterByMentionToken(token, entries);
-    if (found != null && seenIds.add(found.id)) {
-      matched.add((entry: found, via: '@引用'));
+    if (token != null) collectExplicitToken(token);
+  }
+
+  // 去掉显式 @[...] 标记后再做隐式名称扫描，避免显式卡片标题反过来触发其他条目的误匹配
+  final proseOnly = trimmedText
+      .replaceAll(bracketMentionRegex, ' ')
+      .toLowerCase();
+  if (proseOnly.trim().isEmpty) return const [];
+
+  final results = <ImplicitLibraryMatch>[];
+  final coveredIds = Set<String>.from(explicitEntryIds);
+  final coveredSeriesKeys = Set<String>.from(explicitSeriesKeys);
+
+  // 1. 优先匹配含多条形态的系列名（如正文提到“小祈”且词库存在“小祈”系列）
+  final multiEntrySeries = groupEntriesBySeries(
+    entries,
+  ).where((g) => g.count >= 2).toList()
+    ..sort((a, b) => b.name.length.compareTo(a.name.length));
+
+  for (final group in multiEntrySeries) {
+    if (results.length >= 5) break;
+    final sKey = group.name.toLowerCase();
+    if (coveredSeriesKeys.contains(sKey)) continue;
+    final matchKey = 'series:$sKey';
+    if (suppressedKeys.contains(matchKey)) {
+      coveredSeriesKeys.add(sKey);
+      for (final m in group.entries) {
+        coveredIds.add(m.id);
+      }
+      continue;
+    }
+    if (_matchesImplicitAlias(proseOnly, group.name)) {
+      coveredSeriesKeys.add(sKey);
+      for (final m in group.entries) {
+        coveredIds.add(m.id);
+      }
+      results.add(ImplicitLibraryMatch.series(group));
     }
   }
 
-  // 3. 隐式名称匹配（未打 @ 但正文直接提及角色名或括号别名，仅角色分类，最多 5 条）
+  // 2. 匹配未覆盖的单条角色名称及括号别名
+  final characters = entries.where((e) => e.isCharacter).toList(growable: false);
   final aliasPairs = <({String alias, PromptComboEntry entry})>[];
   for (final c in characters) {
-    if (seenIds.contains(c.id)) continue;
+    if (coveredIds.contains(c.id)) continue;
     for (final alias in _candidateAliasesForTitle(c.title)) {
       aliasPairs.add((alias: alias, entry: c));
     }
   }
   aliasPairs.sort((a, b) => b.alias.length.compareTo(a.alias.length));
 
-  final lowerText = trimmedText.toLowerCase();
-  var implicitCount = 0;
   for (final pair in aliasPairs) {
-    if (implicitCount >= 5) break;
-    if (seenIds.contains(pair.entry.id)) continue;
-    if (_matchesImplicitAlias(lowerText, pair.alias)) {
-      seenIds.add(pair.entry.id);
-      matched.add((entry: pair.entry, via: '名称自动关联'));
-      implicitCount++;
+    if (results.length >= 5) break;
+    if (coveredIds.contains(pair.entry.id)) continue;
+    final matchKey = 'entry:${pair.entry.id}';
+    if (suppressedKeys.contains(matchKey)) {
+      coveredIds.add(pair.entry.id);
+      continue;
+    }
+    if (_matchesImplicitAlias(proseOnly, pair.alias)) {
+      coveredIds.add(pair.entry.id);
+      results.add(ImplicitLibraryMatch.entry(pair.entry));
+    }
+  }
+
+  return results;
+}
+
+/// 自动解析用户消息中提及的词库条目（显式 `@[标题]` / `@[系列:名称]` / 裸 `@标题` 覆盖全分类 + 隐式名称/系列自动关联），
+/// 生成注入 LLM 请求上下文的 `<library_characters>` 块。未命中时返回 null。
+String? resolveLibraryCharactersForMessage(
+  String text,
+  List<PromptComboEntry> entries, {
+  String Function(String)? sanitizeText,
+  Set<String> suppressedImplicitKeys = const {},
+}) {
+  final trimmedText = text.trim();
+  if (trimmedText.isEmpty || entries.isEmpty) return null;
+
+  final matched = <({PromptComboEntry entry, String via})>[];
+  final seenIds = <String>{};
+
+  void addExplicitToken(String token) {
+    final seriesGroup = findSeriesGroupByMentionToken(token, entries);
+    if (seriesGroup != null) {
+      for (final member in seriesGroup.entries) {
+        if (seenIds.add(member.id)) {
+          matched.add((entry: member, via: '@系列「${seriesGroup.name}」'));
+        }
+      }
+      return;
+    }
+    final found = findCharacterByMentionToken(token, entries);
+    if (found != null && seenIds.add(found.id)) {
+      matched.add((entry: found, via: '@引用'));
+    }
+  }
+
+  // 1. 显式 @[标题] / @[系列:名称] 引用 (支持全分类与整个系列)
+  for (final match in bracketMentionRegex.allMatches(trimmedText)) {
+    final token = match.group(1);
+    if (token != null) addExplicitToken(token);
+  }
+
+  // 2. 裸 @标题 / @系列:名称 引用 (支持全分类)
+  for (final match in _bareMentionRegex.allMatches(trimmedText)) {
+    final token = match.group(1);
+    if (token != null) addExplicitToken(token);
+  }
+
+  // 3. 隐式系列与角色名称自动匹配（与输入栏实时预览共享同一事实源，并遵守用户单次排除集合）
+  final implicitMatches = previewImplicitLibraryMatches(
+    trimmedText,
+    entries,
+    suppressedKeys: suppressedImplicitKeys,
+  );
+  for (final item in implicitMatches) {
+    if (item.isSeries) {
+      final group = item.series!;
+      for (final member in group.entries) {
+        if (seenIds.add(member.id)) {
+          matched.add((entry: member, via: '系列自动关联「${group.name}」'));
+        }
+      }
+    } else if (item.entry != null) {
+      final e = item.entry!;
+      if (seenIds.add(e.id)) {
+        matched.add((entry: e, via: '名称自动关联'));
+      }
     }
   }
 
@@ -345,7 +793,7 @@ String? resolveLibraryCharactersForMessage(
   final buffer = StringBuffer()
     ..writeln('<library_characters>')
     ..writeln(
-      '已自动关联本地词库中的以下条目，请直接采用其提示词设定（角色条目多角色构图优先写入角色卡，风格条目可写入固定词缀，其他分类可融入主提示词；若用户要求重跑预览图，生图后可调用 prompt_library(action: "set_preview", id: "...", image_index: 0) 更新预览图）：',
+      '已自动关联本地词库中的以下条目，请直接采用其提示词设定（角色条目多角色构图优先写入角色卡，风格条目可写入固定词缀，其他分类可融入主提示词；同系列包含同一角色的不同发型/服装形态或主题成员，请结合用户需求选用合适形态；若用户要求重跑预览图，生图后可调用 prompt_library(action: "set_preview", id: "...", image_index: 0) 更新预览图）：',
     );
 
   for (final item in matched) {
@@ -354,8 +802,9 @@ String? resolveLibraryCharactersForMessage(
     final prefix = sanitize(e.prefixPrompt).trim();
     final suffix = sanitize(e.suffixPrompt).trim();
     final negative = sanitize(e.negativePrompt).trim();
+    final seriesLabel = e.hasSeries ? ' [系列: ${e.series.trim()}]' : '';
     buffer.writeln(
-      '- 标题: ${e.title} [id: ${e.id}] [分类: ${e.category}] [方式: ${item.via}]',
+      '- 标题: ${e.title} [id: ${e.id}] [分类: ${e.category}]$seriesLabel [方式: ${item.via}]',
     );
     if (positive.isNotEmpty) {
       buffer.writeln('  正向提示词: $positive');
@@ -382,6 +831,17 @@ String? resolveLibraryCharactersForMessage(
     }
     if (e.tags.isNotEmpty) {
       buffer.writeln('  标签: ${e.tags.join(', ')}');
+    }
+    if (e.hasSeries) {
+      final siblings = resolveSeriesSiblings(e, entries)
+          .where((s) => !seenIds.contains(s.id))
+          .toList(growable: false);
+      if (siblings.isNotEmpty) {
+        final sibSummary = siblings
+            .map((s) => '${s.title} (${s.category}, id: ${s.id})')
+            .join('、');
+        buffer.writeln('  同系列其他形态/条目: $sibSummary');
+      }
     }
     final linked = resolveLinkedLibraryEntries(e, entries);
     if (linked.isNotEmpty) {

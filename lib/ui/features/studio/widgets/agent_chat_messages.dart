@@ -13,6 +13,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import '../../../../core/harness/reply_marker.dart';
 import '../../../../core/harness/types.dart';
+import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
@@ -52,6 +53,9 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 当前消息中的未配对工具调用是否处于实时执行中
   final bool isActiveTool;
 
+  /// 本地词库条目快照（用于用户消息气泡渲染 `@[标题]` / `@[系列:名称]` 的缩略图、分类与悬停摘要）
+  final List<PromptComboEntry> libraryEntries;
+
   const AgentChatMessageItem({
     super.key,
     required this.message,
@@ -62,6 +66,7 @@ class AgentChatMessageItem extends StatefulWidget {
     this.onRewind,
     this.animateEntry = false,
     this.isActiveTool = false,
+    this.libraryEntries = const [],
   });
 
   @override
@@ -134,7 +139,11 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
       case AgentRole.system:
         return const SizedBox.shrink();
       case AgentRole.user:
-        content = UserMessageRow(message: message, onRewind: widget.onRewind);
+        content = UserMessageRow(
+          message: message,
+          onRewind: widget.onRewind,
+          libraryEntries: widget.libraryEntries,
+        );
       case AgentRole.tool:
         if (widget.isMergedToolResult) return const SizedBox.shrink();
         content = ToolResultBlock(message: message);
@@ -535,8 +544,14 @@ class _MessageCopyButtonState extends State<_MessageCopyButton> {
 class UserMessageRow extends StatelessWidget {
   final AgentMessage message;
   final ValueChanged<String>? onRewind;
+  final List<PromptComboEntry> libraryEntries;
 
-  const UserMessageRow({super.key, required this.message, this.onRewind});
+  const UserMessageRow({
+    super.key,
+    required this.message,
+    this.onRewind,
+    this.libraryEntries = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +594,7 @@ class UserMessageRow extends StatelessWidget {
                     const SizedBox(height: 6),
                   if (message.content.isNotEmpty)
                     _buildUserContent(
+                      context,
                       message.content,
                       TextStyle(
                         fontSize: 14,
@@ -611,7 +627,11 @@ class UserMessageRow extends StatelessWidget {
     );
   }
 
-  Widget _buildUserContent(String content, TextStyle baseStyle) {
+  Widget _buildUserContent(
+    BuildContext context,
+    String content,
+    TextStyle baseStyle,
+  ) {
     final matches = bracketMentionRegex.allMatches(content).toList();
     if (matches.isEmpty) {
       return SelectableText(content, style: baseStyle);
@@ -622,12 +642,36 @@ class UserMessageRow extends StatelessWidget {
       if (match.start > cursor) {
         spans.add(TextSpan(text: content.substring(cursor, match.start)));
       }
-      final title = match.group(1)?.trim() ?? '';
-      if (title.isNotEmpty) {
+      final rawToken = match.group(1)?.trim() ?? '';
+      if (rawToken.isNotEmpty) {
+        final seriesGroup = findSeriesGroupByMentionToken(
+          rawToken,
+          libraryEntries,
+        );
+        final entry = seriesGroup == null
+            ? findCharacterByMentionToken(rawToken, libraryEntries)
+            : null;
+        final fallbackSeries = extractSeriesNameFromMentionToken(rawToken);
+        final isSeries = seriesGroup != null || fallbackSeries != null;
+        final displayTitle =
+            seriesGroup?.name ?? fallbackSeries ?? entry?.title ?? rawToken;
+        final tip = buildLibraryMentionTooltip(
+          context,
+          entry: entry,
+          series: seriesGroup,
+        );
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: CharacterMentionChip(title: title),
+            child: CharacterMentionChip(
+              title: displayTitle,
+              category: entry?.category,
+              previewImagePath:
+                  seriesGroup?.coverImagePath ?? entry?.previewImagePath,
+              isSeries: isSeries,
+              seriesCount: seriesGroup?.count,
+              tooltip: tip.isNotEmpty ? tip : null,
+            ),
           ),
         );
       } else {

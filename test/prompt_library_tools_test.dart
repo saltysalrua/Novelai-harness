@@ -981,6 +981,34 @@ void main() {
       expect(charDetailRes.isError, isFalse);
       expect(charDetailRes.content, isNot(contains('小祈白丝针织开衫')));
 
+      // series: update, detail sibling visibility, and search filter by series
+      final setSeriesRes = await tool.execute('series_1', {
+        'action': 'update',
+        'updates': [
+          {'id': charEntry.id, 'series': '小祈形态'},
+          {'id': outfitEntry.id, 'series': '小祈形态'},
+        ],
+      });
+      expect(setSeriesRes.isError, isFalse);
+
+      final searchSeriesRes = await tool.execute('series_2', {
+        'action': 'search',
+        'series': '小祈形态',
+      });
+      expect(searchSeriesRes.isError, isFalse);
+      expect(searchSeriesRes.content, contains('小祈本体'));
+      expect(searchSeriesRes.content, contains('小祈白丝针织开衫'));
+      expect(searchSeriesRes.content, isNot(contains('双人咖啡馆构图')));
+
+      final charInSeriesDetail = await tool.execute('series_3', {
+        'action': 'search',
+        'id': charEntry.id,
+      });
+      expect(charInSeriesDetail.isError, isFalse);
+      expect(charInSeriesDetail.content, contains('[系列: 小祈形态]'));
+      expect(charInSeriesDetail.content, contains('同系列其他条目'));
+      expect(charInSeriesDetail.content, contains('小祈白丝针织开衫'));
+
       // GenerateLibraryPreviewTool clamps dimensions to <= 1MP and triggers callback
       int? receivedW;
       int? receivedH;
