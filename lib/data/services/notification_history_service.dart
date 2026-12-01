@@ -129,13 +129,13 @@ class NotificationHistoryService {
           ? baseDir
           : (await getApplicationSupportDirectory()).path;
       final dir = Directory(resolvedDir);
-      if (!dir.existsSync()) {
-        dir.createSync(recursive: true);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
       }
       _historyFile = File(p.join(resolvedDir, fileName));
 
       final startup = List<AppNoticeRecord>.of(_records);
-      final disk = _readFromDisk();
+      final disk = await _readFromDisk();
       final seen = <String>{};
       final merged = <AppNoticeRecord>[];
       for (final item in [...startup, ...disk]) {
@@ -226,11 +226,11 @@ class NotificationHistoryService {
     }
   }
 
-  List<AppNoticeRecord> _readFromDisk() {
+  Future<List<AppNoticeRecord>> _readFromDisk() async {
     final file = _historyFile;
-    if (file == null || !file.existsSync()) return const [];
+    if (file == null || !await file.exists()) return const [];
     try {
-      final decoded = jsonDecode(file.readAsStringSync());
+      final decoded = jsonDecode(await file.readAsString());
       final List<dynamic>? rawList;
       if (decoded is Map<String, dynamic>) {
         final rawRecords = decoded['records'];

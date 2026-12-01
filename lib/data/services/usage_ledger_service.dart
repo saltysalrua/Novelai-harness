@@ -87,9 +87,10 @@ class UsageLedgerService {
       }
     }
     final dir = Directory(dirPath);
-    dir.createSync(recursive: true);
-    _ledgerFile = File(p.join(dir.path, 'usage-ledger.json'));
-    _data = _readLedger();
+    await dir.create(recursive: true);
+    final ledgerFile = File(p.join(dir.path, 'usage-ledger.json'));
+    _ledgerFile = ledgerFile;
+    _data = await Isolate.run(() => _readLedgerFromPath(ledgerFile.path));
   }
 
   /// 记录一次模型用量。key 重复时跳过 (去重)，返回是否真正写入。
@@ -254,9 +255,9 @@ class UsageLedgerService {
   // 内部实现
   // ---------------------------------------------------------------------------
 
-  Map<String, dynamic> _readLedger() {
-    final file = _ledgerFile;
-    if (file == null || !file.existsSync()) {
+  static Map<String, dynamic> _readLedgerFromPath(String filePath) {
+    final file = File(filePath);
+    if (!file.existsSync()) {
       return {
         'version': _version,
         'days': <String, dynamic>{},
@@ -287,7 +288,7 @@ class UsageLedgerService {
   }
 
   /// 本应用 v1 账本的 input 含缓存。只迁移内存，下一次正常记账才原子落盘。
-  void _migrateLegacyUsage(Map<String, dynamic> node) {
+  static void _migrateLegacyUsage(Map<String, dynamic> node) {
     for (final entry in node.entries.toList()) {
       final value = entry.value;
       if (value is! Map<String, dynamic>) continue;

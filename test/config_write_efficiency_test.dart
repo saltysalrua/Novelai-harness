@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -151,6 +152,16 @@ void main() {
       posY: 200,
     );
     await service.saveWindowMaximized(false);
+    expect(writes, isEmpty);
+  });
+
+  test('重复保存相同工作台参数快照零写入', () async {
+    const generation = NaiGenerationParams(prompt: '1girl, white stockings');
+    const inpaint = InpaintParams(strength: 0.72);
+    await service.saveStudioParameters(generation, inpaint);
+    expect(writes, ['flutter.novelai_studio_parameters']);
+    writes.clear();
+    await service.saveStudioParameters(generation, inpaint);
     expect(writes, isEmpty);
   });
 }

@@ -43,13 +43,20 @@ mixin _StudioLibraryMixin on _StudioCore {
     _promptAutoSyncDebounceDelay = delay;
   }
 
-  /// 加载词组合列表与待整理区列表
+  /// 加载词组合列表与待整理区列表 (并行读取磁盘 JSON，避免启动串行等待)
   Future<void> loadPromptLibrary() async {
     try {
-      final entries = await _promptLibraryService.loadEntries();
-      final inboxItems = await _promptLibraryService.loadInboxItems();
-      final syncState = await _promptLibraryService.loadSyncState();
-      final savedSortId = await _configService.loadPromptLibrarySortMode();
+      final results = await Future.wait<Object>([
+        _promptLibraryService.loadEntries(),
+        _promptLibraryService.loadInboxItems(),
+        _promptLibraryService.loadSyncState(),
+        _configService.loadPromptLibrarySortMode(),
+      ]);
+      if (_disposed) return;
+      final entries = results[0] as List<PromptComboEntry>;
+      final inboxItems = results[1] as List<PromptInboxItem>;
+      final syncState = results[2] as PromptLibrarySyncState;
+      final savedSortId = results[3] as String;
       _promptLibraryEntries = List.unmodifiable(entries);
       _promptInboxItems = List.unmodifiable(inboxItems);
       _lastPromptSyncAt = syncState.lastSyncAt;

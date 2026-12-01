@@ -172,21 +172,21 @@ class SessionLogService implements SessionRecorder {
   @override
   String? get sessionId => currentSessionId;
 
+  /// 解析会话与账本共享根目录（不扫描会话文件，便于并行初始化账本与通知历史）。
+  static Future<String> resolveBaseDir({String? baseDir}) async {
+    if (baseDir != null) return baseDir;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      return p.join(docs.path, 'NovelAI_Sessions');
+    } catch (_) {
+      return p.join(Directory.systemTemp.path, 'NovelAI_Sessions');
+    }
+  }
+
   /// 初始化：解析会话根目录并接管最新会话文件 (续接模式，类似 pi --continue)。
   /// 测试可通过 [baseDir] 注入临时目录。
   Future<void> init({String? baseDir}) async {
-    String dirPath;
-    if (baseDir != null) {
-      dirPath = baseDir;
-    } else {
-      try {
-        final docs = await getApplicationDocumentsDirectory();
-        dirPath = p.join(docs.path, 'NovelAI_Sessions');
-      } catch (_) {
-        dirPath = p.join(Directory.systemTemp.path, 'NovelAI_Sessions');
-      }
-    }
-
+    final dirPath = await resolveBaseDir(baseDir: baseDir);
     final dir = Directory(dirPath);
     await dir.create(recursive: true);
     _baseDir = dir;
@@ -200,6 +200,78 @@ class SessionLogService implements SessionRecorder {
       _lastRecordedModelId = resumed.modelId;
       _lastRecordedThinkingLevel = resumed.thinkingLevel;
     }
+  }
+
+  /// 启动专用合并入口：仅启动一次后台 Isolate，一次性接管最新会话并读取其完整快照与上下文状态，
+  /// 避免 `init()` + `loadLatestSessionAsync()` 连续两次扫描目录并全量解析同一个大 JSONL 文件。
+  Future<({SessionSnapshot? snapshot, Map<String, Object?> contextState})>
+  initAndLoadLatest({String? baseDir}) async {
+    final dirPath = await resolveBaseDir(baseDir: baseDir);
+    final dir = Directory(dirPath);
+    await dir.create(recursive: true);
+    _baseDir = dir;
+
+    final epoch = ++_sessionLoadEpoch;
+    final loaded = await runIsolated(_initAndLoadLatestTask, dirPath);
+    if (epoch != _sessionLoadEpoch || loaded == null) {
+      return (snapshot: null, contextState: const <String, Object?>{});
+    }
+
+    _currentFile = File(loaded.path);
+    _lastEntryId = loaded.lastEntryId;
+    _lastRecordedProvider = loaded.provider;
+    _lastRecordedModelId = loaded.modelId;
+    _lastRecordedThinkingLevel = loaded.thinkingLevel;
+    return (snapshot: loaded.snapshot, contextState: loaded.contextState);
+  }
+
+  static ({
+    String path,
+    String? lastEntryId,
+    String? provider,
+    String? modelId,
+    String? thinkingLevel,
+    SessionSnapshot? snapshot,
+    Map<String, Object?> contextState,
+  })?
+  _initAndLoadLatestTask(String directory) {
+    final file = _latestSessionInDirectory(directory);
+    if (file == null) return null;
+
+    final snapshot = _loadSnapshotFromFile(file);
+    String? lastEntryId = snapshot?.lastEntryId;
+    String? provider = snapshot?.provider;
+    String? modelId = snapshot?.modelId;
+    String? thinkingLevel = snapshot?.thinkingLevel;
+    // 空会话（仅含 header / model_change）时 _loadSnapshotFromFile 返回 null，回退读尾部元信息。
+    if (snapshot == null) {
+      final tail = _tailMetaOfFile(file);
+      lastEntryId = tail.lastEntryId;
+      provider = tail.provider;
+      modelId = tail.modelId;
+      thinkingLevel = tail.thinkingLevel;
+    }
+
+    var contextState = const <String, Object?>{};
+    try {
+      final ctxFile = File('${file.path}.context.json');
+      if (ctxFile.existsSync()) {
+        final decoded = jsonDecode(ctxFile.readAsStringSync());
+        if (decoded is Map<String, Object?>) {
+          contextState = decoded;
+        }
+      }
+    } catch (_) {}
+
+    return (
+      path: file.path,
+      lastEntryId: lastEntryId,
+      provider: provider,
+      modelId: modelId,
+      thinkingLevel: thinkingLevel,
+      snapshot: snapshot,
+      contextState: contextState,
+    );
   }
 
   // ---------------------------------------------------------------------------

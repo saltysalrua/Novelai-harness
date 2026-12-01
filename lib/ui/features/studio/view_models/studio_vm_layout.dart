@@ -20,6 +20,8 @@ mixin _StudioLayoutMixin on _StudioCore {
     // 内存配置同步：设置弹窗草稿读 viewModel.config.uiZoom，避免陈旧值
     _config = _config.copyWith(uiZoom: 1.0);
     _uiZoomSaveTimer?.cancel();
+    _uiZoomSaveTimer = null;
+    _uiZoomDirty = false;
     _configService.saveUiZoom(1.0);
   }
 
@@ -27,8 +29,10 @@ mixin _StudioLayoutMixin on _StudioCore {
     final value = AppUiZoomController.instance.adjust(delta);
     // 内存配置同步：设置弹窗草稿读 viewModel.config.uiZoom，避免陈旧值
     _config = _config.copyWith(uiZoom: value);
+    _uiZoomDirty = true;
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {
+      _uiZoomDirty = false;
       _configService.saveUiZoom(value);
     });
     return value;

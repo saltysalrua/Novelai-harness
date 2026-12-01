@@ -901,8 +901,8 @@ class ConfigService {
         wmConfig = WatermarkConfig.fromJson(jsonDecode(wmConfigJson));
         if (wmConfig.imagePath != null && wmConfig.imagePath!.isNotEmpty) {
           final f = File(wmConfig.imagePath!);
-          if (f.existsSync()) {
-            wmConfig = wmConfig.copyWith(imageBytes: f.readAsBytesSync());
+          if (await f.exists()) {
+            wmConfig = wmConfig.copyWith(imageBytes: await f.readAsBytes());
           }
         }
       } catch (_) {}
@@ -1236,6 +1236,9 @@ class ConfigService {
     return task;
   }
 
+  /// 等待当前写队列中已提交的持久化任务完成（无待写任务时零延迟返回）。
+  Future<void> flushPendingWrites() => _writeQueue.catchError((Object _) {});
+
   /// 仅保存变化的字段；Windows 每个 setter 都会重写整个偏好文件。
   /// 保持现有 keys，避免关闭窗口时重复写入几十次大型 Skills/预设 JSON。
   static List<String> _parseStringListJson(String? raw) {
@@ -1405,14 +1408,117 @@ class ConfigService {
     _unconfirmedPreferenceKeys.remove(key);
   }
 
+  /// 一次读取启动所需的全部工作台布局、草稿与生图/修复参数，避免十余次串行 prefs 往返。
+  Future<
+    ({
+      double splitLeftWidth,
+      double splitRightWidth,
+      String sidebarActiveTab,
+      bool promptTabbedMode,
+      int promptActiveTab,
+      int deckActiveTab,
+      bool canvasHistoryOpen,
+      bool leftSidebarCollapsed,
+      double promptStacked,
+      double negativeStacked,
+      double promptTabbed,
+      double negativeTabbed,
+      double prefixHeight,
+      double suffixHeight,
+      double characterPromptHeight,
+      double characterNegativeHeight,
+      String chatDraft,
+      NaiGenerationParams generation,
+      InpaintParams inpaint,
+    })
+  >
+  loadStudioBootPrefs(AppConfig config) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final lastPrompt = prefs.getString(_keyLastPrompt) ?? '';
+    final applyFixed = prefs.getBool(_keyApplyFixedPrompts) ?? false;
+    final rawSnapshot = prefs.get(_keyStudioParameters);
+    final needsLegacyCharacters =
+        rawSnapshot is! String ||
+        rawSnapshot.isEmpty ||
+        !rawSnapshot.contains('"characterPrompts"');
+
+    List<NaiCharacterPrompt> legacyCharacters = const [];
+    if (needsLegacyCharacters) {
+      final rawChars = prefs.getString(_keyCharacterPrompts);
+      if (rawChars != null && rawChars.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawChars);
+          if (decoded is List) {
+            legacyCharacters = decoded
+                .whereType<Map<String, dynamic>>()
+                .map(NaiCharacterPrompt.fromJson)
+                .toList();
+          }
+        } catch (_) {}
+      }
+    }
+
+    final legacyFallback = NaiGenerationParams(
+      prompt: lastPrompt,
+      negativePrompt: config.negativePrompt,
+      model: config.defaultModel,
+      width: config.customWidth,
+      height: config.customHeight,
+      steps: config.defaultSteps,
+      scale: config.defaultScale,
+      cfgRescale: config.defaultCfgRescale,
+      sampler: config.defaultSampler,
+      noiseSchedule: config.defaultNoiseSchedule,
+      prefixPrompt: config.prefixPrompt,
+      suffixPrompt: config.suffixPrompt,
+      applyFixedPrompts: applyFixed,
+      characterPrompts: legacyCharacters,
+      characterAiPosition: prefs.getBool(_keyCharacterAiPosition) ?? true,
+      seedMode: NaiSeedMode.fromId(prefs.getString(_keySeedMode)),
+      seedTiming: NaiSeedTiming.fromId(prefs.getString(_keySeedTiming)),
+    );
+
+    final restored = _decodeStudioParameters(rawSnapshot, legacyFallback);
+
+    return (
+      splitLeftWidth: prefs.getDouble(_keySplitLeftWidth) ?? 320.0,
+      splitRightWidth: prefs.getDouble(_keySplitRightWidth) ?? 400.0,
+      sidebarActiveTab:
+          prefs.getString(_keySidebarActiveTab) ?? 'parameters',
+      promptTabbedMode: prefs.getBool(_keyPromptTabbedMode) ?? false,
+      promptActiveTab: prefs.getInt(_keyPromptActiveTab) ?? 0,
+      deckActiveTab: prefs.getInt(_keyDeckActiveTab) ?? 0,
+      canvasHistoryOpen: prefs.getBool(_keyCanvasHistoryOpen) ?? false,
+      leftSidebarCollapsed: prefs.getBool(_keyLeftSidebarCollapsed) ?? false,
+      promptStacked: prefs.getDouble(_keyPromptHeightStacked) ?? 116.0,
+      negativeStacked: prefs.getDouble(_keyNegativeHeightStacked) ?? 92.0,
+      promptTabbed: prefs.getDouble(_keyPromptHeightTabbed) ?? 212.0,
+      negativeTabbed: prefs.getDouble(_keyNegativeHeightTabbed) ?? 212.0,
+      prefixHeight: prefs.getDouble(_keyPrefixHeight) ?? 88.0,
+      suffixHeight: prefs.getDouble(_keySuffixHeight) ?? 64.0,
+      characterPromptHeight:
+          prefs.getDouble(_keyCharacterPromptHeight) ?? 72.0,
+      characterNegativeHeight:
+          prefs.getDouble(_keyCharacterNegativeHeight) ?? 56.0,
+      chatDraft: prefs.getString(_keyChatDraft) ?? '',
+      generation: restored.generation,
+      inpaint: restored.inpaint,
+    );
+  }
+
   /// 恢复完整工作台参数。旧版本散项由调用方组成 fallback；缺失字段也沿用它。
   /// 修复只恢复可复用设置，不恢复绑定旧图片的选区、笔迹和蒙版包围盒。
   Future<({NaiGenerationParams generation, InpaintParams inpaint})>
   loadStudioParameters(NaiGenerationParams fallback) async {
+    final prefs = await SharedPreferences.getInstance();
+    return _decodeStudioParameters(prefs.get(_keyStudioParameters), fallback);
+  }
+
+  ({NaiGenerationParams generation, InpaintParams inpaint})
+  _decodeStudioParameters(Object? raw, NaiGenerationParams fallback) {
     var generation = fallback;
     var inpaint = const InpaintParams();
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.get(_keyStudioParameters);
     if (raw is! String || raw.isEmpty) {
       return (generation: generation, inpaint: inpaint);
     }
@@ -1446,7 +1552,7 @@ class ConfigService {
     return (generation: generation, inpaint: inpaint);
   }
 
-  /// 一次写入完整快照，避免多项异步保存只落盘一半。
+  /// 一次写入完整快照，避免多项异步保存只落盘一半；内容未变时零写入。
   Future<void> saveStudioParameters(
     NaiGenerationParams generation,
     InpaintParams inpaint,
@@ -1462,9 +1568,7 @@ class ConfigService {
           .toJson(),
     });
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(_keyStudioParameters, encoded)) {
-      throw const FileSystemException('工作台参数保存失败');
-    }
+    await _saveChangedPreference(prefs, _keyStudioParameters, encoded);
   });
 
   /// 加载上次保存的草稿提示词
@@ -1607,8 +1711,8 @@ class ConfigService {
   Future<void> saveSplitWidths(double left, double right) =>
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setDouble(_keySplitLeftWidth, left);
-        await prefs.setDouble(_keySplitRightWidth, right);
+        await _saveChangedPreference(prefs, _keySplitLeftWidth, left);
+        await _saveChangedPreference(prefs, _keySplitRightWidth, right);
       });
 
   /// 加载侧边栏激活标签
@@ -1757,28 +1861,48 @@ class ConfigService {
   }) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     if (promptStacked != null) {
-      await prefs.setDouble(_keyPromptHeightStacked, promptStacked);
+      await _saveChangedPreference(
+        prefs,
+        _keyPromptHeightStacked,
+        promptStacked,
+      );
     }
     if (negativeStacked != null) {
-      await prefs.setDouble(_keyNegativeHeightStacked, negativeStacked);
+      await _saveChangedPreference(
+        prefs,
+        _keyNegativeHeightStacked,
+        negativeStacked,
+      );
     }
     if (promptTabbed != null) {
-      await prefs.setDouble(_keyPromptHeightTabbed, promptTabbed);
+      await _saveChangedPreference(prefs, _keyPromptHeightTabbed, promptTabbed);
     }
     if (negativeTabbed != null) {
-      await prefs.setDouble(_keyNegativeHeightTabbed, negativeTabbed);
+      await _saveChangedPreference(
+        prefs,
+        _keyNegativeHeightTabbed,
+        negativeTabbed,
+      );
     }
     if (prefix != null) {
-      await prefs.setDouble(_keyPrefixHeight, prefix);
+      await _saveChangedPreference(prefs, _keyPrefixHeight, prefix);
     }
     if (suffix != null) {
-      await prefs.setDouble(_keySuffixHeight, suffix);
+      await _saveChangedPreference(prefs, _keySuffixHeight, suffix);
     }
     if (characterPrompt != null) {
-      await prefs.setDouble(_keyCharacterPromptHeight, characterPrompt);
+      await _saveChangedPreference(
+        prefs,
+        _keyCharacterPromptHeight,
+        characterPrompt,
+      );
     }
     if (characterNegative != null) {
-      await prefs.setDouble(_keyCharacterNegativeHeight, characterNegative);
+      await _saveChangedPreference(
+        prefs,
+        _keyCharacterNegativeHeight,
+        characterNegative,
+      );
     }
   });
 
@@ -1791,7 +1915,7 @@ class ConfigService {
   /// 保存 Agent 对话草稿输入文本
   Future<void> saveChatDraft(String draft) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyChatDraft, draft);
+    await _saveChangedPreference(prefs, _keyChatDraft, draft);
   });
 
   // --- 桌面窗口状态持久化 ---

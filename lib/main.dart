@@ -25,17 +25,32 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 void main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
 
-  // 异步预热 Danbooru 词库索引 (后台 isolate，零阻塞 UI)
-  unawaited(TagDictionaryService.instance.ensureLoaded());
-
-  if (!kIsWeb &&
+  final isDesktop =
+      !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.macOS)) {
-    await windowManager.ensureInitialized();
+          defaultTargetPlatform == TargetPlatform.macOS);
 
-    final configService = ConfigService.shared;
-    final windowState = await configService.loadWindowState();
+  // 启动阶段并行初始化窗口插件、读取窗口几何与全局配置，
+  // 避免先 show 空白窗再串行 loadConfig，也避免在 StudioViewModel.init() 重复解析第二遍。
+  final bootConfigFuture = _loadAndSyncBootConfig();
+
+  if (isDesktop) {
+    final desktopSetup = await Future.wait<Object?>([
+      windowManager.ensureInitialized(),
+      ConfigService.shared.loadWindowState(),
+      bootConfigFuture,
+    ]);
+    final windowState =
+        desktopSetup[1]
+            as ({
+              double width,
+              double height,
+              double? posX,
+              double? posY,
+              bool isMaximized,
+            });
+    final bootResult = desktopSetup[2] as ({AppConfig? config, Object? error});
 
     final bool hasValidPosition =
         windowState.posX != null &&
@@ -70,25 +85,32 @@ void main() async {
       await windowManager.focus();
     });
 
-    await WindowStateService.instance.initialize();
+    // 关闭拦截注册不阻塞首帧 runApp。
+    unawaited(WindowStateService.instance.initialize());
+    _launchApp(bootResult);
+  } else {
+    final bootResult = await bootConfigFuture;
+    _launchApp(bootResult);
   }
 
-  // 启动即按持久化配置校正主题模式与 UI 缩放，避免深色用户闪亮屏、
-  // 缩放用户首帧尺寸跳动 (配置加载与 StudioViewModel 的 init 各自独立，
-  // 这里多解析一次换取首帧即正确)。
-  // 安卓存储目录探测失败会让 loadConfig 显式抛错：降级到带重试与权限引导的
-  // [_BootFailureApp] 轻量错误页，而不是在 runApp 之前直接崩溃黑屏。
-  final bootError = await _syncControllersFromBootConfig();
-  if (bootError == null) {
-    runApp(const NovelAiHarnessApp());
+  // 首帧绘制完成后再启动 32 万条 Danbooru 词库的后台 Isolate 解压与索引预热，
+  // 不在冷启动瞬间与首帧渲染和工作台数据恢复争抢 I/O 与主线程。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(TagDictionaryService.instance.ensureLoaded());
+  });
+}
+
+void _launchApp(({AppConfig? config, Object? error}) bootResult) {
+  if (bootResult.error == null) {
+    runApp(NovelAiHarnessApp(initialConfig: bootResult.config));
   } else {
-    runApp(_BootFailureApp(initialError: bootError));
+    runApp(_BootFailureApp(initialError: bootResult.error));
   }
 }
 
-/// 加载启动配置并同步全局控制器：返回 null 表示成功，否则返回原始异常对象，
-/// 供 [_BootFailureApp] 展示诊断信息、权限引导与降级进入能力。
-Future<Object?> _syncControllersFromBootConfig({
+/// 加载启动配置并同步全局控制器：成功返回配置实例供工作台复用，
+/// 失败返回原始异常对象供 [_BootFailureApp] 展示诊断信息与降级恢复。
+Future<({AppConfig? config, Object? error})> _loadAndSyncBootConfig({
   bool tolerateStorageDirectoryFailure = false,
 }) async {
   try {
@@ -100,10 +122,10 @@ Future<Object?> _syncControllersFromBootConfig({
     AppLocaleController.instance.syncFromConfig(bootConfig);
     AppUiZoomController.instance.syncFromConfig(bootConfig);
     AppFrameRateController.instance.syncFromConfig(bootConfig);
-    return null;
+    return (config: bootConfig, error: null);
   } catch (error, stackTrace) {
     debugPrint('Boot config load failed: $error\n$stackTrace');
-    return error;
+    return (config: null, error: error);
   }
 }
 
@@ -131,14 +153,14 @@ class _BootFailureAppState extends State<_BootFailureApp> {
   Future<void> _retry() async {
     if (_retrying) return;
     setState(() => _retrying = true);
-    final error = await _syncControllersFromBootConfig();
-    if (error == null) {
-      runApp(const NovelAiHarnessApp());
+    final result = await _loadAndSyncBootConfig();
+    if (result.error == null) {
+      runApp(NovelAiHarnessApp(initialConfig: result.config));
       return;
     }
     if (mounted) {
       setState(() {
-        _error = error;
+        _error = result.error;
         _retrying = false;
       });
     }
@@ -165,8 +187,10 @@ class _BootFailureAppState extends State<_BootFailureApp> {
   Future<void> _continueAnyway() async {
     if (_retrying) return;
     setState(() => _retrying = true);
-    await _syncControllersFromBootConfig(tolerateStorageDirectoryFailure: true);
-    runApp(const NovelAiHarnessApp());
+    final result = await _loadAndSyncBootConfig(
+      tolerateStorageDirectoryFailure: true,
+    );
+    runApp(NovelAiHarnessApp(initialConfig: result.config));
   }
 
   @override
@@ -285,7 +309,9 @@ class _BootFailureAppState extends State<_BootFailureApp> {
 }
 
 class NovelAiHarnessApp extends StatelessWidget {
-  const NovelAiHarnessApp({super.key});
+  const NovelAiHarnessApp({super.key, this.initialConfig});
+
+  final AppConfig? initialConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -352,7 +378,7 @@ class NovelAiHarnessApp extends StatelessWidget {
                     }
                     return content;
                   },
-                  home: const StudioView(),
+                  home: StudioView(initialConfig: initialConfig),
                 );
               },
             );

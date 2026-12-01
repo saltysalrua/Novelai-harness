@@ -12,6 +12,7 @@ import '../services/image_file_store.dart';
 import '../services/image_save_path_service.dart';
 import '../services/inpaint_service.dart';
 import '../services/image_thumbnail_service.dart';
+import '../services/isolated_compute.dart';
 import '../services/media_store_service.dart' show MediaGalleryExportFn;
 import '../services/skia_image_codec.dart' show RawRgbaImage;
 import '../services/watermark_service.dart';
@@ -50,6 +51,11 @@ class NovelAiRepository {
   int _cacheEpoch = 0;
   final Set<Future<void>> _thumbnailTasks = {};
   final Set<Future<Uint8List?>> _imageReadTasks = {};
+
+  /// 中止尚未开始的后台缩略图渐进解码与旧代次读图写入（关闭窗口前调用，避免空等几十张缩略图）。
+  void cancelPendingImageLoads() {
+    _cacheEpoch++;
+  }
 
   Future<void> flushPendingImageLoads() async {
     await Future.wait(List.of(_thumbnailTasks));
@@ -192,7 +198,7 @@ class NovelAiRepository {
         p.equals(p.dirname(filePath), p.normalize(cacheDir));
   }
 
-  /// 从本地存储目录加载持久化的图像历史记录 (仅读 JSON 元信息 + 后台生成缩略图，大图按需懒加载)
+  /// 从本地存储目录加载持久化的图像历史记录 (后台 Isolate 读 JSON 元信息并校验文件存在性，大图按需懒加载)
   Future<List<NaiGeneratedImage>> loadPersistedHistory({
     required String saveDir,
     int maxImages = 50,
@@ -202,35 +208,48 @@ class NovelAiRepository {
     _clearImageCache();
     if (saveDir.isEmpty) return List.unmodifiable(_history);
 
-    final historyFile = File(p.join(saveDir, 'image_history.json'));
-    if (!historyFile.existsSync()) return List.unmodifiable(_history);
-
+    final loadEpoch = _cacheEpoch;
     try {
-      final content = await historyFile.readAsString();
-      final decoded = jsonDecode(content);
-      if (decoded is List) {
-        final validEntries = <Map<String, dynamic>>[];
-
-        for (final item in decoded) {
-          if (validEntries.length >= maxImages) break;
-          if (item is Map<String, dynamic>) {
-            final filePath = _resolvePersistedOriginalPath(item, saveDir);
-            if (filePath != null && filePath.isNotEmpty) {
-              final imgFile = File(filePath);
-              if (imgFile.existsSync()) {
-                validEntries.add(item);
-              }
-            }
-          }
-        }
-
-        for (final item in validEntries) {
-          _history.add(NaiGeneratedImage.fromJson(item, bytes: Uint8List(0)));
-        }
+      final validEntries = await runIsolated(_readValidHistoryEntriesTask, (
+        saveDir: saveDir,
+        maxImages: maxImages,
+      ));
+      if (loadEpoch != _cacheEpoch || _disposed) {
+        return List.unmodifiable(_history);
+      }
+      for (final item in validEntries) {
+        _history.add(NaiGeneratedImage.fromJson(item, bytes: Uint8List(0)));
       }
     } catch (_) {}
     if (includeThumbnails) await loadHistoryThumbnails(saveDir: saveDir);
     return List.unmodifiable(_history);
+  }
+
+  static List<Map<String, dynamic>> _readValidHistoryEntriesTask(
+    ({String saveDir, int maxImages}) task,
+  ) {
+    final historyFile = File(p.join(task.saveDir, 'image_history.json'));
+    if (!historyFile.existsSync()) return const [];
+    try {
+      final content = historyFile.readAsStringSync();
+      final decoded = jsonDecode(content);
+      if (decoded is! List) return const [];
+      final validEntries = <Map<String, dynamic>>[];
+      for (final item in decoded) {
+        if (validEntries.length >= task.maxImages) break;
+        if (item is Map<String, dynamic>) {
+          final filePath = _resolvePersistedOriginalPath(item, task.saveDir);
+          if (filePath != null &&
+              filePath.isNotEmpty &&
+              File(filePath).existsSync()) {
+            validEntries.add(item);
+          }
+        }
+      }
+      return validEntries;
+    } catch (_) {
+      return const [];
+    }
   }
 
   static String thumbnailDirOf(String saveDir) =>
@@ -341,7 +360,7 @@ class NovelAiRepository {
 
   /// 兼容旧索引：优先恢复已经存在的原图缓存或用户保留的 _raw 副本。
   /// 仅剩带水印导出图的旧记录无法无损还原，不伪造原图缓存。
-  String? _resolvePersistedOriginalPath(
+  static String? _resolvePersistedOriginalPath(
     Map<String, dynamic> item,
     String saveDir,
   ) {

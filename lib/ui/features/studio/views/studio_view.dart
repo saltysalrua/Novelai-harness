@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
+import '../../../../data/services/config_service.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/window_state_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -37,7 +38,10 @@ import '../widgets/prompt_library_view.dart';
 import '../widgets/studio_sidebar.dart';
 
 class StudioView extends StatefulWidget {
-  const StudioView({super.key});
+  const StudioView({super.key, this.initialConfig});
+
+  /// 由 main() 预加载好的全局配置，透传给 ViewModel 避免冷启动重复反序列化。
+  final AppConfig? initialConfig;
 
   /// 宽屏三栏工作台的最小可用宽度 (窄屏双层布局与宽屏三栏布局的唯一切换断点)。
   ///
@@ -118,10 +122,15 @@ class _StudioViewState extends State<StudioView> {
     }
   }
 
+  Future<void> _handleWindowBeforeClose() =>
+      _viewModel.flushPendingSaves(waitForImageLoads: false);
+
+  Future<void> _handleWindowBeforeDestroy() => _viewModel.prepareForDestroy();
+
   @override
   void initState() {
     super.initState();
-    _viewModel = StudioViewModel();
+    _viewModel = StudioViewModel(initialConfig: widget.initialConfig);
     _viewModel.init();
     _mobilePageController = PageController(initialPage: 0);
     _wasGenerating = _viewModel.isGenerating;
@@ -135,7 +144,8 @@ class _StudioViewState extends State<StudioView> {
     }
     _lastShellSig = _computeShellSig();
     _viewModel.addListener(_onViewModelChanged);
-    WindowStateService.instance.beforeClose = _viewModel.flushPendingSaves;
+    WindowStateService.instance.beforeClose = _handleWindowBeforeClose;
+    WindowStateService.instance.beforeDestroy = _handleWindowBeforeDestroy;
     StudioView.testViewModelHook = _viewModel;
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvents);
   }
@@ -144,9 +154,12 @@ class _StudioViewState extends State<StudioView> {
   void dispose() {
     _viewModel.removeListener(_onViewModelChanged);
     _mobilePageController.dispose();
-    if (WindowStateService.instance.beforeClose ==
-        _viewModel.flushPendingSaves) {
+    if (WindowStateService.instance.beforeClose == _handleWindowBeforeClose) {
       WindowStateService.instance.beforeClose = null;
+    }
+    if (WindowStateService.instance.beforeDestroy ==
+        _handleWindowBeforeDestroy) {
+      WindowStateService.instance.beforeDestroy = null;
     }
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvents);
     if (StudioView.testViewModelHook == _viewModel) {

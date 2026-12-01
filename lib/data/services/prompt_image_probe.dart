@@ -42,9 +42,12 @@ abstract final class PromptImageProbe {
     _missingOrInvalid.remove(key);
   }
 
-  /// 批量异步预热路径宽高比 (在后台加载词库列表时调用)
-  static Future<void> warmUpPaths(Iterable<String?> paths) async {
-    final pending = <Future<double?>>[];
+  /// 批量异步预热路径宽高比 (分批限流，避免启动时打开过多文件句柄争抢首图 I/O)
+  static Future<void> warmUpPaths(
+    Iterable<String?> paths, {
+    int maxConcurrency = 6,
+  }) async {
+    final keys = <String>[];
     for (final path in paths) {
       final key = path?.trim();
       if (key == null ||
@@ -53,10 +56,13 @@ abstract final class PromptImageProbe {
           _missingOrInvalid.contains(key)) {
         continue;
       }
-      pending.add(probeFile(key));
+      keys.add(key);
     }
-    if (pending.isNotEmpty) {
-      await Future.wait(pending);
+    if (keys.isEmpty) return;
+    final batchSize = maxConcurrency < 1 ? 1 : maxConcurrency;
+    for (var i = 0; i < keys.length; i += batchSize) {
+      final end = (i + batchSize < keys.length) ? i + batchSize : keys.length;
+      await Future.wait(keys.sublist(i, end).map(probeFile));
     }
   }
 

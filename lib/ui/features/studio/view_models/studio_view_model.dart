@@ -303,7 +303,11 @@ mixin _StudioCore on ChangeNotifier {
   /// 参数保存按调用顺序串行，旧快照不可晚到覆盖新值。
   Future<void> _lastParameterSave = Future<void>.value();
   Future<void> _lastConfigSave = Future<void>.value();
+  bool _paramsDirty = false;
+  bool _configDirty = false;
+  bool _uiZoomDirty = false;
   bool _hasRestoredParameterState = false;
+  late final AppConfig? _initialConfig;
 
   /// 测试注入用：会话日志根目录 (默认走系统 Documents/NovelAI_Sessions)
   late final String? _sessionLogBaseDir;
@@ -495,6 +499,7 @@ mixin _StudioCore on ChangeNotifier {
 
   /// UI、Agent、种子自动变更与修复偏好共用的防抖保存入口。
   void _scheduleParameterSave() {
+    _paramsDirty = true;
     _paramSaveDebounceTimer?.cancel();
     _paramSaveDebounceTimer = Timer(
       const Duration(milliseconds: 300),
@@ -505,6 +510,7 @@ mixin _StudioCore on ChangeNotifier {
   Future<void> _saveParameterSnapshot() {
     _paramSaveDebounceTimer?.cancel();
     _paramSaveDebounceTimer = null;
+    _paramsDirty = false;
     final generation = _params;
     final inpaint = _inpaintParams;
     final save = _lastParameterSave.then(
@@ -512,13 +518,19 @@ mixin _StudioCore on ChangeNotifier {
     );
     // 防抖回调的异常被记录；显式 flush 仍返回原始 Future，使关闭流程可重试。
     _lastParameterSave = save.catchError((Object error, StackTrace stack) {
+      _paramsDirty = true;
       debugPrint('工作台参数保存失败: $error');
     });
     return save;
   }
 
-  /// 取消防抖并等待前序写入完成，关闭窗口及测试重启前使用。
-  Future<void> flushPendingParameterSave() => _saveParameterSnapshot();
+  /// 取消防抖并等待前序写入完成，关闭窗口及测试重启前使用；无改动时零序列化、零写盘。
+  Future<void> flushPendingParameterSave() {
+    if (_paramsDirty || (_paramSaveDebounceTimer?.isActive ?? false)) {
+      return _saveParameterSnapshot();
+    }
+    return _lastParameterSave;
+  }
 
   /// 便捷更新主提示词
   void updatePrompt(String prompt) {
@@ -912,6 +924,7 @@ class StudioViewModel extends ChangeNotifier
 
   StudioViewModel({
     ConfigService? configService,
+    AppConfig? initialConfig,
     NovelAiRepository? repository,
     PromptLibraryService? promptLibraryService,
     PromptLibrarySyncService? promptLibrarySyncService,
@@ -920,6 +933,11 @@ class StudioViewModel extends ChangeNotifier
   }) {
     // Mixin 的 late final 字段无法进初始化列表，统一在构造体内注入
     _configService = configService ?? ConfigService.shared;
+    _initialConfig = initialConfig;
+    if (initialConfig != null) {
+      _config = initialConfig;
+      _syncVmLocale();
+    }
     _ownsRepository = repository == null;
     _repository = repository ?? NovelAiRepository();
     _promptLibraryService =
@@ -1003,19 +1021,26 @@ class StudioViewModel extends ChangeNotifier
 
   // ------------------------- 初始化 -------------------------
 
-  /// 初始化 Studio
+  /// 初始化 Studio (分阶段并发恢复：先极速还原参数布局，再并行恢复会话/画板/词库/账本)
   Future<void> init() async {
     var storageDegraded = false;
-    try {
-      _config = await _configService.loadConfig();
-    } catch (_) {
-      storageDegraded = true;
+    final preloadedConfig = _initialConfig;
+    if (preloadedConfig != null) {
+      _config = preloadedConfig;
+    } else {
       try {
-        _config = await _configService.loadConfigTolerant();
+        _config = await _configService.loadConfig();
       } catch (_) {
-        _config = const AppConfig();
+        storageDegraded = true;
+        try {
+          _config = await _configService.loadConfigTolerant();
+        } catch (_) {
+          _config = const AppConfig();
+        }
       }
     }
+    if (_disposed) return;
+
     _syncVmLocale();
     if (storageDegraded) {
       reportError(
@@ -1026,16 +1051,14 @@ class StudioViewModel extends ChangeNotifier
       );
     }
     _syncGalleryExportHook();
-    final lastPrompt = await _configService.loadLastPrompt();
-    final applyFixed = await _configService.loadApplyFixedPrompts();
 
-    // 加载页面布局状态
-    final (leftWidth, rightWidth) = await _configService.loadSplitWidths();
-    _splitLeftWidth = leftWidth;
-    _splitRightWidth = rightWidth;
+    // 阶段 1：单次读取全部布局、草稿与工作台参数，尽快呈现正确工作台骨架。
+    final bootPrefs = await _configService.loadStudioBootPrefs(_config);
+    if (_disposed) return;
 
-    final savedTabName = await _configService.loadSidebarActiveTab();
-    _activeSidebarTab = switch (savedTabName) {
+    _splitLeftWidth = bootPrefs.splitLeftWidth;
+    _splitRightWidth = bootPrefs.splitRightWidth;
+    _activeSidebarTab = switch (bootPrefs.sidebarActiveTab) {
       'prompts' => StudioSidebarTab.prompts,
       'reference' => StudioSidebarTab.reference,
       'inpaint' => StudioSidebarTab.inpaint,
@@ -1048,129 +1071,124 @@ class StudioViewModel extends ChangeNotifier
       _tabBeforeInpaint = _activeSidebarTab;
     }
 
-    _promptTabbedMode = await _configService.loadPromptTabbedMode();
-    _promptActiveTab = await _configService.loadPromptActiveTab();
-    _deckActiveTab = await _configService.loadDeckActiveTab();
-    _canvasHistoryOpen = await _configService.loadCanvasHistoryOpen();
-    _leftSidebarCollapsed = await _configService.loadLeftSidebarCollapsed();
+    _promptTabbedMode = bootPrefs.promptTabbedMode;
+    _promptActiveTab = bootPrefs.promptActiveTab;
+    _deckActiveTab = bootPrefs.deckActiveTab;
+    _canvasHistoryOpen = bootPrefs.canvasHistoryOpen;
+    _leftSidebarCollapsed = bootPrefs.leftSidebarCollapsed;
 
-    // 加载提示词输入框高度
-    final promptHeights = await _configService.loadPromptFieldHeights();
-    _promptHeightStacked = promptHeights.promptStacked;
-    _negativePromptHeightStacked = promptHeights.negativeStacked;
-    _promptHeightTabbed = promptHeights.promptTabbed;
-    _negativePromptHeightTabbed = promptHeights.negativeTabbed;
-    _prefixPromptHeight = promptHeights.prefix;
-    _suffixPromptHeight = promptHeights.suffix;
-    _characterPromptHeight = promptHeights.characterPrompt;
-    _characterNegativePromptHeight = promptHeights.characterNegative;
+    _promptHeightStacked = bootPrefs.promptStacked;
+    _negativePromptHeightStacked = bootPrefs.negativeStacked;
+    _promptHeightTabbed = bootPrefs.promptTabbed;
+    _negativePromptHeightTabbed = bootPrefs.negativeTabbed;
+    _prefixPromptHeight = bootPrefs.prefixHeight;
+    _suffixPromptHeight = bootPrefs.suffixHeight;
+    _characterPromptHeight = bootPrefs.characterPromptHeight;
+    _characterNegativePromptHeight = bootPrefs.characterNegativeHeight;
 
-    // 加载 Agent 对话草稿
-    _chatDraft = await _configService.loadChatDraft();
-
-    // 加载词组合库
-    await loadPromptLibrary();
-
+    _chatDraft = bootPrefs.chatDraft;
     _currentThinkingEffort =
         _config.activeLlmProvider.activeModel.defaultThinkingEffort;
 
-    final legacyParams = NaiGenerationParams(
-      prompt: lastPrompt,
-      negativePrompt: _config.negativePrompt,
-      model: _config.defaultModel,
-      width: _config.customWidth,
-      height: _config.customHeight,
-      steps: _config.defaultSteps,
-      scale: _config.defaultScale,
-      cfgRescale: _config.defaultCfgRescale,
-      sampler: _config.defaultSampler,
-      noiseSchedule: _config.defaultNoiseSchedule,
-      prefixPrompt: _config.prefixPrompt,
-      suffixPrompt: _config.suffixPrompt,
-      applyFixedPrompts: applyFixed,
-      characterPrompts: await _configService.loadCharacterPrompts(),
-      characterAiPosition: await _configService.loadCharacterAiPosition(),
-      seedMode: await _configService.loadSeedMode(),
-      seedTiming: await _configService.loadSeedTiming(),
-    );
-    final savedParams = await _configService.loadStudioParameters(legacyParams);
-    _params = savedParams.generation;
-    _inpaintParams = savedParams.inpaint;
+    _params = bootPrefs.generation;
+    _inpaintParams = bootPrefs.inpaint;
     _hasRestoredParameterState = true;
-    // 恢复模型后再预载，避免启动时错误加载出厂模型的分词器。
-    unawaited(_precachePromptTokenizers());
 
     // 参数时间轴基线：后续每轮对话发出前再各记一次快照，供回溯时回滚
     _paramJournal.reset(_params);
-
-    // 设置初始预设
     _harness.setPreset(_config.activePreset);
-
     _setupHarnessAndTools();
-    unawaited(_mcpManager.syncConfigs(_config.mcpServers));
+    notifyListeners();
 
-    // 初始化会话日志并续接上次对话 (Pi --continue 语义)
-    try {
-      await _sessionLog.init(baseDir: _sessionLogBaseDir);
-      await _usageLedger.init(baseDir: _sessionLog.baseDirPath);
-      await _notificationLog.init(baseDir: _sessionLog.baseDirPath);
-      final snapshot = await _sessionLog.loadLatestSessionAsync();
-      if (snapshot != null && snapshot.messages.isNotEmpty) {
-        _harness.restoreMessages(snapshot.messages);
-        _harness.restoreContextState(_sessionLog.loadContextState());
-        _sessionModelUsage = {
-          for (final e in snapshot.sessionUsage.entries)
-            displayNameForModelKey(e.key): e.value,
-        };
+    // 阶段 2：互不依赖的磁盘恢复任务全面并行，先到先渲染，打破串行瀑布。
+    Future<void> restoreSessionAndLogs() async {
+      try {
+        final sessionDir = await SessionLogService.resolveBaseDir(
+          baseDir: _sessionLogBaseDir,
+        );
+        final results = await Future.wait<Object?>([
+          _sessionLog.initAndLoadLatest(baseDir: sessionDir),
+          _usageLedger.init(baseDir: sessionDir),
+          _notificationLog.init(baseDir: sessionDir),
+        ]);
+        if (_disposed) return;
+
+        final restored =
+            results[0]
+                as ({
+                  SessionSnapshot? snapshot,
+                  Map<String, Object?> contextState,
+                });
+        final snapshot = restored.snapshot;
+        if (snapshot != null && snapshot.messages.isNotEmpty) {
+          _harness.restoreMessages(snapshot.messages);
+          _harness.restoreContextState(restored.contextState);
+          _sessionModelUsage = {
+            for (final e in snapshot.sessionUsage.entries)
+              displayNameForModelKey(e.key): e.value,
+          };
+        }
+        _sessionLog.recordModelChange(
+          _config.activeLlmProvider.id,
+          _config.activeLlmProvider.activeModel.id,
+        );
+        _sessionLog.recordThinkingLevelChange(_currentThinkingEffort.id);
+        notifyListeners();
+      } catch (_) {
+        if (!storageDegraded) rethrow;
       }
-      _sessionLog.recordModelChange(
-        _config.activeLlmProvider.id,
-        _config.activeLlmProvider.activeModel.id,
-      );
-      _sessionLog.recordThinkingLevelChange(_currentThinkingEffort.id);
-      await refreshSessions();
-    } catch (_) {
-      if (!storageDegraded) rethrow;
     }
 
-    // 加载持久化的图像历史
-    if (_config.enableImagePersistence && _config.saveDirectory.isNotEmpty) {
+    Future<void> restoreImageHistoryAndBoard() async {
+      if (!_config.enableImagePersistence || _config.saveDirectory.isEmpty) {
+        return;
+      }
+      final saveDir = _config.saveDirectory;
       await _repository.loadPersistedHistory(
-        saveDir: _config.saveDirectory,
+        saveDir: saveDir,
         maxImages: _config.maxPersistentImages,
         includeThumbnails: false,
       );
-      unawaited(
-        _repository.loadHistoryThumbnails(
-          saveDir: _config.saveDirectory,
-          onUpdated: _notifyHistoryThumbnails,
-        ),
-      );
+      if (_disposed) return;
+
       if (_repository.history.isNotEmpty && _selectedImage == null) {
         _selectedImage = _repository.history.first;
         unawaited(ensureImageLoaded(_selectedImage!));
         _scheduleAdaptiveAccent(_selectedImage!);
       }
+      notifyListeners();
+
+      unawaited(
+        _repository.loadHistoryThumbnails(
+          saveDir: saveDir,
+          onUpdated: _notifyHistoryThumbnails,
+        ),
+      );
 
       // 恢复大画布布局 (节点位置尺寸/便利贴/连线/视口)
-      final restoredBoard = await _repository.loadBoardLayout(
-        saveDir: _config.saveDirectory,
-      );
-      if (restoredBoard != null &&
+      final restoredBoard = await _repository.loadBoardLayout(saveDir: saveDir);
+      if (!_disposed &&
+          restoredBoard != null &&
           (restoredBoard.imageNodes.isNotEmpty ||
               restoredBoard.noteNodes.isNotEmpty)) {
         board.restoreLayout(restoredBoard);
+        notifyListeners();
       }
     }
 
+    await Future.wait([
+      restoreSessionAndLogs(),
+      restoreImageHistoryAndBoard(),
+      loadPromptLibrary(),
+    ]);
+    if (_disposed) return;
+
     notifyListeners();
 
+    // 阶段 3：首屏内容全部到位后再启动后台预热、网络查询与历史会话列表扫描。
+    unawaited(_precachePromptTokenizers());
+    unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     unawaited(_promptAndroidStoragePermissionOnce());
-
-    // 后台加载账号信息
-    if (_config.novelAiKey.isNotEmpty) {
-      await refreshAccountInfo();
-    }
 
     // 后台应用已安装的在线词库并按开关静默检查更新 (24 小时节流，不阻塞启动)
     unawaited(() async {
@@ -1182,6 +1200,12 @@ class StudioViewModel extends ChangeNotifier
 
     // 启动自动云同步调度器（已开启且已配置凭证时后台静默执行一次双向合并）
     _reconfigureAutoPromptSync(triggerImmediateIfEnabled: true);
+
+    // 历史会话列表与账号网络查询并行执行：首屏已完成渲染，此处等待仅确保 init() 完整收敛。
+    await Future.wait([
+      if (_sessionLog.isInitialized) refreshSessions(),
+      if (_config.novelAiKey.isNotEmpty) refreshAccountInfo(),
+    ]);
   }
 
   /// Android 首次启动时引导申请图片/存储运行时权限（非阻塞：拒绝仍可正常进入）。
@@ -1269,6 +1293,8 @@ class StudioViewModel extends ChangeNotifier
     _applyChangedGenerationDefaults(oldConfig, newConfig);
     notifyListeners();
     _configSaveDebounceTimer?.cancel();
+    _configSaveDebounceTimer = null;
+    _configDirty = false;
     _lastConfigSave = _configService.saveConfig(newConfig);
     await _lastConfigSave;
 
@@ -1391,36 +1417,72 @@ class StudioViewModel extends ChangeNotifier
   }
 
   /// 关闭前冲刷工作台、布局、全局配置与对话日志，不能只 cancel 防抖计时器。
-  Future<void> flushPendingSaves() async {
+  /// 仅对实际变脏的状态执行落盘，并立即中止未开始的只读缩略图预热循环。
+  Future<void> flushPendingSaves({bool waitForImageLoads = true}) async {
     if (_isRtxUpscaling) {
       _repository.cancelRtxUpscale();
       // 等待子进程退出及临时原图清理，再允许销毁窗口。
       await _rtxOperation;
     }
+    // 立刻中止尚未开始的后台缩略图渐进解码，避免关闭窗口时干等几十张图解码写盘。
+    _repository.cancelPendingImageLoads();
     // 启动尚未读完偏好时直接关闭：保留磁盘原值，不用空工作台覆盖它，
     // 也不等待初始化尾部的账号网络查询才能退出。
     if (!_hasRestoredParameterState) return;
-    await _skillWriteQueue;
-    await flushPendingParameterSave();
-    await flushPendingLayoutSave();
-    _uiZoomSaveTimer?.cancel();
-    await _configService.saveUiZoom(_config.uiZoom);
-    _configSaveDebounceTimer?.cancel();
-    await _lastConfigSave;
-    await _configService.saveConfig(_config);
-    await Future.wait([
+
+    final tasks = <Future<void>>[_skillWriteQueue, flushPendingParameterSave(), flushPendingLayoutSave()];
+
+    final uiZoomTimer = _uiZoomSaveTimer;
+    if (_uiZoomDirty || (uiZoomTimer != null && uiZoomTimer.isActive)) {
+      uiZoomTimer?.cancel();
+      _uiZoomSaveTimer = null;
+      _uiZoomDirty = false;
+      tasks.add(_configService.saveUiZoom(_config.uiZoom));
+    }
+
+    final configTimer = _configSaveDebounceTimer;
+    if (_configDirty || (configTimer != null && configTimer.isActive)) {
+      configTimer?.cancel();
+      _configSaveDebounceTimer = null;
+      _configDirty = false;
+      final save = _lastConfigSave
+          .catchError((Object _) {})
+          .then((_) => _configService.saveConfig(_config));
+      _lastConfigSave = save.catchError((Object _) {
+        _configDirty = true;
+      });
+      tasks.add(save);
+    } else {
+      tasks.add(_lastConfigSave);
+    }
+
+    tasks.addAll([
+      board.flushPendingSaves(),
+      _configService.flushPendingWrites(),
       _sessionLog.flush(),
       _usageLedger.flush(),
       _notificationLog.flush(),
-      _repository.flushPendingImageLoads(),
+      if (waitForImageLoads) _repository.flushPendingImageLoads(),
     ]);
+
+    await Future.wait(tasks);
+  }
+
+  /// 全部落盘成功后、真正销毁窗口前的资源回收：终止 MCP 子进程避免残留。
+  Future<void> prepareForDestroy() async {
+    await _mcpManager.dispose();
   }
 
   /// 防抖保存全局配置 (避免滑块/高频拖拽频繁写盘)
   void _debounceSaveConfig() {
+    _configDirty = true;
     _configSaveDebounceTimer?.cancel();
     _configSaveDebounceTimer = Timer(const Duration(milliseconds: 300), () {
-      _lastConfigSave = _configService.saveConfig(_config);
+      _configDirty = false;
+      final save = _configService.saveConfig(_config);
+      _lastConfigSave = save.catchError((Object _) {
+        _configDirty = true;
+      });
     });
   }
 

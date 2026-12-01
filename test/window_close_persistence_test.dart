@@ -26,7 +26,7 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async {
           events.add(call.method);
           return switch (call.method) {
-            'isMaximized' || 'isFullScreen' => false,
+            'isMaximized' || 'isFullScreen' || 'isMinimized' => false,
             'getBounds' => {
               'width': 1280.0,
               'height': 800.0,
@@ -84,8 +84,13 @@ void main() {
     service.beforeClose = () async => throw StateError('模拟写盘失败');
     await expectLater(service.closeWindow(), throwsStateError);
     expect(events, isNot(contains('destroy')));
+    expect(events, contains('show'));
+    var destroyedHookCalled = false;
+    service.beforeDestroy = () => destroyedHookCalled = true;
     service.beforeClose = () async => events.add('retry-saved');
     await service.closeWindow();
+    expect(destroyedHookCalled, isTrue);
+    expect(events.indexOf('hide'), lessThan(events.indexOf('destroy')));
     expect(events.indexOf('retry-saved'), lessThan(events.indexOf('destroy')));
   });
 

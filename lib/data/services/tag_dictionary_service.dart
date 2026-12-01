@@ -737,8 +737,8 @@ class TagDictionaryService {
   /// 是否已直接加载磁盘中已安装的在线更新词库 (用于跳过启动阶段二次重复解析)
   bool get loadedFromInstalled => _loadedFromInstalled;
 
-  final Map<String, String> _tagToZh = {};
-  final Map<String, DanbooruTagCategory> _tagToCat = {};
+  Map<String, String> _tagToZh = {};
+  Map<String, DanbooruTagCategory> _tagToCat = {};
 
   // ---- 后台检索 worker isolate 状态 ----
   ReceivePort? _workerPort;
@@ -882,12 +882,9 @@ class TagDictionaryService {
     Map<String, String> tagToZh,
     Map<String, DanbooruTagCategory> tagToCat,
   ) {
-    _tagToZh
-      ..clear()
-      ..addAll(tagToZh);
-    _tagToCat
-      ..clear()
-      ..addAll(tagToCat);
+    // 直接接管 worker 回传的反查表引用，避免在主线程把 32 万条键值对再逐项 rehash 拷贝一遍。
+    _tagToZh = tagToZh;
+    _tagToCat = tagToCat;
     // NovelAI 官方专属词条覆盖同名 Danbooru 释义 (携带官方语义与模型可用范围)
     _seedSpecialLookups();
   }
@@ -1008,6 +1005,19 @@ class TagDictionaryService {
         completer.complete(message.entries);
       }
     }
+  }
+
+  /// 应用退出前主动销毁常驻检索 Isolate，避免 Dart VM 关闭时等待后台 Isolate 收尾。
+  void disposeWorker() {
+    _workerCommandPort = null;
+    _workerPort?.close();
+    _workerPort = null;
+    _workerErrorPort?.close();
+    _workerErrorPort = null;
+    _workerIsolate?.kill(priority: Isolate.immediate);
+    _workerIsolate = null;
+    _workerBoot = null;
+    _workerReady = null;
   }
 
   /// worker 损坏：后续按需走孤立解析兜底，唤醒所有挂起请求

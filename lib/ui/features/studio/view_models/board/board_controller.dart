@@ -170,6 +170,26 @@ class BoardController extends ChangeNotifier {
     );
   }
 
+  /// 仅当存在未落盘的大画布/批注防抖修改时立即冲刷，无修改时零写盘。
+  Future<void> flushPendingSaves() async {
+    final tasks = <Future<void>>[];
+    final boardTimer = _boardSaveDebounceTimer;
+    if (boardTimer != null && boardTimer.isActive) {
+      boardTimer.cancel();
+      _boardSaveDebounceTimer = null;
+      tasks.add(_flushBoardSave());
+    }
+    final annotationTimer = _annotationPersistDebounceTimer;
+    if (annotationTimer != null && annotationTimer.isActive) {
+      annotationTimer.cancel();
+      _annotationPersistDebounceTimer = null;
+      tasks.add(_flushAnnotationPersist());
+    }
+    if (tasks.isNotEmpty) {
+      await Future.wait(tasks);
+    }
+  }
+
   // ------------------------- 生命周期 -------------------------
 
   @override

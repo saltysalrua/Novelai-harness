@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
 import 'config_service.dart';
+import 'tag_dictionary_service.dart';
 
 /// 桌面端窗口尺寸、坐标与最大化状态监听与防抖持久化服务
 class WindowStateService with WindowListener {
@@ -21,6 +23,9 @@ class WindowStateService with WindowListener {
 
   /// 宿主注入的关闭前落盘动作；服务不依赖具体 ViewModel。
   Future<void> Function()? beforeClose;
+
+  /// 所有落盘成功后、真正销毁窗口前的轻量资源回收钩子（如终止 MCP 子进程）。
+  FutureOr<void> Function()? beforeDestroy;
 
   bool get isInitialized => _isInitialized;
 
@@ -56,6 +61,7 @@ class WindowStateService with WindowListener {
     _saveTimer = null;
     _isInitialized = false;
     beforeClose = null;
+    beforeDestroy = null;
   }
 
   /// 调度防抖保存 (500ms 节流)
@@ -78,28 +84,61 @@ class WindowStateService with WindowListener {
     }
   }
 
-  /// 立即获取当前窗口状态并持久化
-  Future<void> saveCurrentState() async {
-    if (!_isDesktop) return;
+  Future<({bool isMaximized, bool isFullScreen, Rect? bounds})?>
+  _captureWindowSnapshot() async {
+    if (!_isDesktop) return null;
     try {
-      final isMaximized = await windowManager.isMaximized();
-      final isFullScreen = await windowManager.isFullScreen();
+      final results = await Future.wait<bool>([
+        windowManager.isMaximized(),
+        windowManager.isFullScreen(),
+      ]);
+      final isMaximized = results[0];
+      final isFullScreen = results[1];
       if (isMaximized || isFullScreen) {
-        _lastSaveFuture = _configService.saveWindowMaximized(isMaximized);
+        return (
+          isMaximized: isMaximized,
+          isFullScreen: isFullScreen,
+          bounds: null,
+        );
+      }
+      // 一次 getBounds IPC 同时拿到尺寸与坐标，替代 getSize + getPosition 两次往返。
+      final bounds = await windowManager.getBounds();
+      return (isMaximized: false, isFullScreen: false, bounds: bounds);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _persistWindowSnapshot(
+    ({bool isMaximized, bool isFullScreen, Rect? bounds})? snapshot,
+  ) async {
+    if (snapshot == null) return;
+    try {
+      if (snapshot.isMaximized || snapshot.isFullScreen) {
+        _lastSaveFuture = _configService.saveWindowMaximized(
+          snapshot.isMaximized,
+        );
         await _lastSaveFuture;
         return;
       }
-      final size = await windowManager.getSize();
-      final pos = await windowManager.getPosition();
+      final bounds = snapshot.bounds;
+      if (bounds == null) return;
       _lastSaveFuture = _configService.saveWindowState(
-        width: size.width,
-        height: size.height,
-        posX: pos.dx,
-        posY: pos.dy,
+        width: bounds.width,
+        height: bounds.height,
+        posX: bounds.left,
+        posY: bounds.top,
         isMaximized: false,
       );
       await _lastSaveFuture;
     } catch (_) {}
+  }
+
+  /// 立即获取当前窗口状态并持久化
+  Future<void> saveCurrentState() async {
+    if (!_isDesktop) return;
+    final snapshot = await _captureWindowSnapshot();
+    await _persistWindowSnapshot(snapshot);
   }
 
   @override
@@ -151,12 +190,43 @@ class WindowStateService with WindowListener {
 
   Future<void> _flushAndClose() async {
     if (!_isDesktop) return;
-    await beforeClose?.call();
+    // 同步启动宿主落盘动作，使其与采集窗口几何并发推进。
+    final beforeCloseFuture = Future<void>.sync(() => beforeClose?.call());
+    // 防止 await 窗口采集期间早抛的异常被 Zone 误报为未捕获错误；下方仍会 await 抛出。
+    beforeCloseFuture.ignore();
     // 关闭时只采集最终状态一次，不先冲刷计时器再重复采集/写盘。
     _saveTimer?.cancel();
     _saveTimer = null;
-    await _lastSaveFuture;
-    await saveCurrentState();
+
+    var hidden = false;
+    try {
+      // 隐藏前采集最终几何坐标与尺寸，保证隐藏后仍落盘准确值。
+      final snapshot = await _captureWindowSnapshot();
+      try {
+        await windowManager.hide();
+        hidden = true;
+      } catch (_) {}
+
+      await beforeCloseFuture;
+      await _lastSaveFuture;
+      await _persistWindowSnapshot(snapshot);
+    } catch (_) {
+      // 落盘失败时恢复窗口显示，确保用户可重试关闭且不丢数据。
+      if (hidden) {
+        try {
+          await windowManager.show();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+
+    try {
+      await Future<void>.sync(
+        () => beforeDestroy?.call(),
+      ).timeout(const Duration(milliseconds: 250));
+    } catch (_) {}
+    // 主动销毁常驻检索 Isolate，减少 Dart VM 退出等待。
+    TagDictionaryService.instance.disposeWorker();
     await windowManager.destroy();
   }
 
