@@ -1189,41 +1189,148 @@ class StreamingMessageBubble extends StatelessWidget {
   }
 }
 
-/// 折叠流式推理的 2 行实时尾段预览：随推理增量平滑上滑切换（禁用 blur/saveLayer）
-class _ReasoningStreamPreview extends StatelessWidget {
+typedef _ReasoningTail = ({
+  int lineCount,
+  String previousLine,
+  String currentLine,
+});
+
+/// 折叠流式推理的 2 行实时尾段预览：
+/// - 同行逐字/逐 token 追加时原地平滑更新，不重播切换动画；
+/// - 仅在换行推进且距上次切换超过冷却期时，执行单向上滑推进，兼顾分段摘要与逐字流式推理。
+class _ReasoningStreamPreview extends StatefulWidget {
   final String thoughts;
 
   const _ReasoningStreamPreview({required this.thoughts});
 
-  static String _tailSnippet(String raw) {
-    final lines = raw
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
-    if (lines.length <= 1) return '';
-    final tail = lines.length >= 2
-        ? lines.sublist(lines.length - 2).join('\n')
-        : lines.last;
-    return tail;
+  @override
+  State<_ReasoningStreamPreview> createState() =>
+      _ReasoningStreamPreviewState();
+}
+
+class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
+  static const Duration _swapCooldown = Duration(milliseconds: 320);
+
+  late _ReasoningTail _tail;
+  int _switchEpoch = 0;
+  DateTime? _lastSwapAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _tail = _extractTail(widget.thoughts);
+    if (_tail.lineCount > 1) {
+      _lastSwapAt = DateTime.now();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReasoningStreamPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.thoughts == widget.thoughts) return;
+
+    final prevLineCount = _tail.lineCount;
+    final nextTail = _extractTail(widget.thoughts);
+    _tail = nextTail;
+
+    if (nextTail.lineCount <= 1) {
+      _switchEpoch = 0;
+      _lastSwapAt = null;
+      return;
+    }
+
+    final now = DateTime.now();
+    if (prevLineCount <= 1) {
+      _lastSwapAt = now;
+      return;
+    }
+
+    if (nextTail.lineCount < prevLineCount) {
+      _switchEpoch++;
+      _lastSwapAt = now;
+      return;
+    }
+
+    if (nextTail.lineCount > prevLineCount) {
+      final elapsed = _lastSwapAt == null
+          ? _swapCooldown
+          : now.difference(_lastSwapAt!);
+      if (elapsed >= _swapCooldown) {
+        _switchEpoch++;
+        _lastSwapAt = now;
+      }
+    }
+  }
+
+  static bool _isLineWhitespace(int codeUnit) =>
+      codeUnit <= 0x20 || codeUnit == 0x00A0 || codeUnit == 0x3000;
+
+  static _ReasoningTail _extractTail(String raw) {
+    var lineCount = 0;
+    var prevStart = 0;
+    var prevEnd = 0;
+    var currStart = 0;
+    var currEnd = 0;
+
+    var lineStart = 0;
+    final len = raw.length;
+    while (lineStart <= len) {
+      final nl = raw.indexOf('\n', lineStart);
+      final lineEnd = nl < 0 ? len : nl;
+
+      var s = lineStart;
+      var e = lineEnd;
+      while (s < e && _isLineWhitespace(raw.codeUnitAt(s))) {
+        s++;
+      }
+      while (e > s && _isLineWhitespace(raw.codeUnitAt(e - 1))) {
+        e--;
+      }
+
+      if (s < e) {
+        lineCount++;
+        prevStart = currStart;
+        prevEnd = currEnd;
+        currStart = s;
+        currEnd = e;
+      }
+
+      if (nl < 0) break;
+      lineStart = nl + 1;
+    }
+
+    if (lineCount <= 1) {
+      return (lineCount: lineCount, previousLine: '', currentLine: '');
+    }
+    return (
+      lineCount: lineCount,
+      previousLine: raw.substring(prevStart, prevEnd),
+      currentLine: raw.substring(currStart, currEnd),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final snippet = _tailSnippet(thoughts);
-    if (snippet.isEmpty) return const SizedBox.shrink();
+    if (_tail.lineCount <= 1) return const SizedBox.shrink();
     final colors = context.colors;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final duration = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,
     );
+    final activeKey = ValueKey<int>(_switchEpoch);
+    final lineStyle = TextStyle(
+      fontSize: 11.5,
+      height: 1.4,
+      color: colors.textMuted.withValues(alpha: 0.85),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(left: 10, top: 2, bottom: 4),
       child: ClipRect(
         child: AnimatedSwitcher(
           duration: duration,
-          switchInCurve: AppMotionCurves.smoothOut,
-          switchOutCurve: AppMotionCurves.smoothOut,
+          reverseDuration: duration,
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,
             children: [
@@ -1232,24 +1339,47 @@ class _ReasoningStreamPreview extends StatelessWidget {
             ],
           ),
           transitionBuilder: (child, animation) {
-            final offset = Tween<Offset>(
-              begin: const Offset(0, 0.25),
-              end: Offset.zero,
-            ).animate(animation);
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(position: offset, child: child),
+            if (reduceMotion) return child;
+            final isIncoming = child.key == activeKey;
+            return AnimatedBuilder(
+              animation: animation,
+              builder: (context, innerChild) {
+                final t = AppMotionCurves.inOut
+                    .transform(animation.value)
+                    .clamp(0.0, 1.0);
+                final dy = isIncoming
+                    ? AppMotionDistances.small * (1.0 - t)
+                    : -AppMotionDistances.small * (1.0 - t);
+                return Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, dy),
+                    child: innerChild,
+                  ),
+                );
+              },
+              child: child,
             );
           },
-          child: Text(
-            snippet,
-            key: ValueKey(snippet),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: colors.textMuted.withValues(alpha: 0.85),
+          child: KeyedSubtree(
+            key: activeKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _tail.previousLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+                Text(
+                  _tail.currentLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+              ],
             ),
           ),
         ),
