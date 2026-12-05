@@ -42,6 +42,10 @@ class _StudioSlashHost implements SlashCommandHost {
   List<AgentMessage> get messages => _vm._harness.messages;
 
   @override
+  List<AgentMessage> get activeUserSystemInstructions =>
+      _vm._harness.activeUserSystemInstructions;
+
+  @override
   String? get currentSessionId => _vm.currentSessionId;
 
   @override
@@ -61,6 +65,10 @@ class _StudioSlashHost implements SlashCommandHost {
 
   @override
   void addInfoMessage(String text) => _vm._harness.addInfoMessage(text);
+
+  @override
+  void addSystemInstruction(String text) =>
+      _vm._harness.addSystemInstruction(text);
 
   @override
   void setStatusMessage(String? message) => _vm._statusMessage = message;

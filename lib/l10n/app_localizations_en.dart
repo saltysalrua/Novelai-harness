@@ -3347,6 +3347,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashDescSkill => 'Load and run a professional skill on demand';
 
   @override
+  String get slashDescSys =>
+      'Inject a mid-conversation system instruction (takes effect next turn, keeps prompt cache)';
+
+  @override
   String get slashDescNai =>
       'Quick-generate an illustration, supports --landscape/--portrait/--square/--wallpaper orientation flags';
 
@@ -3390,6 +3394,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slashArgsTitle => '<title>';
+
+  @override
+  String get slashArgsInstruction => '<instruction>';
+
+  @override
+  String get slashSysUsage =>
+      'Usage: /sys <system instruction> (takes effect on the next turn without invalidating prior cache)';
+
+  @override
+  String get slashSysActiveIntro =>
+      'Active mid-conversation system instructions:';
+
+  @override
+  String get chatSystemInstructionLabel => 'System instruction';
 
   @override
   String get slashPresetListIntro => 'Available presets:';

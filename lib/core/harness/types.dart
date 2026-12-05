@@ -448,6 +448,26 @@ class ToolResult {
   });
 }
 
+/// 中段系统指令动态增补的函数工具定义（避免反向依赖 AgentTool）
+class MidConversationToolSpec {
+  final String name;
+  final String description;
+  final Map<String, dynamic> parameters;
+
+  const MidConversationToolSpec({
+    required this.name,
+    required this.description,
+    required this.parameters,
+  });
+
+  Map<String, dynamic> toInteractionsJson() => {
+    'type': 'function',
+    'name': name,
+    'description': description,
+    'parameters': parameters,
+  };
+}
+
 /// 对话单条消息
 class AgentMessage {
   final String id;
@@ -466,6 +486,12 @@ class AgentMessage {
   final TokenUsage? usage; // 本条 assistant 消息的 Token 用量
   final String? provider; // 产生本条消息的供应商标识 (仅 assistant)
   final String? model; // 产生本条消息的模型 ID (仅 assistant)
+
+  /// 中段系统指令动态新增/更新的函数工具列表 (仅 role == system，Interactions API)
+  final List<MidConversationToolSpec> addedTools;
+
+  /// 中段系统指令动态移除的函数工具名列表 (仅 role == system，Interactions API)
+  final List<String> removedToolNames;
 
   /// 工具结果附带的图片 (base64，仅 role == tool，不落盘会话记录)
   final String? imageBase64;
@@ -504,6 +530,14 @@ class AgentMessage {
       ? null
       : '$provider/$model';
 
+  /// 是否携带中段动态工具变更 (added_tools / removed_tools)
+  bool get hasMidConversationTools =>
+      addedTools.isNotEmpty || removedToolNames.isNotEmpty;
+
+  /// 是否为用户通过 `/sys` 主动注入的中段系统指令
+  bool get isUserSystemInstruction =>
+      role == AgentRole.system && id.startsWith('sys_user_');
+
   AgentMessage({
     required this.id,
     required this.role,
@@ -519,6 +553,8 @@ class AgentMessage {
     this.usage,
     this.provider,
     this.model,
+    this.addedTools = const [],
+    this.removedToolNames = const [],
     this.imageBase64,
     this.imageMimeType = 'image/png',
     this.images = const [],
@@ -543,6 +579,8 @@ class AgentMessage {
     TokenUsage? usage,
     String? provider,
     String? model,
+    List<MidConversationToolSpec>? addedTools,
+    List<String>? removedToolNames,
     bool? isStreaming,
     DateTime? createdAt,
     String? imageBase64,
@@ -567,6 +605,8 @@ class AgentMessage {
       usage: usage ?? this.usage,
       provider: provider ?? this.provider,
       model: model ?? this.model,
+      addedTools: addedTools ?? this.addedTools,
+      removedToolNames: removedToolNames ?? this.removedToolNames,
       imageBase64: nextImageBase64,
       imageMimeType: imageMimeType ?? this.imageMimeType,
       images: images ?? this.images,
@@ -607,6 +647,8 @@ class AgentMessage {
       usage: usage,
       provider: provider,
       model: model,
+      addedTools: addedTools,
+      removedToolNames: removedToolNames,
       imageMimeType: imageMimeType,
       images: const [],
       llmContext: llmContext,

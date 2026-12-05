@@ -1189,4 +1189,259 @@ void main() {
       expect(harness.isCompacted, isFalse);
     });
   });
+
+  group('中段 system_input、前缀锚定与动态工具挂载', () {
+    test('切换预设与 /sys 保持首轮顶层系统提示与工具前缀不变并注入差量', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _NamedTestTool(name: 'tool_a', description: 'Tool A'),
+        )
+        ..register(
+          _NamedTestTool(name: 'tool_b', description: 'Tool B'),
+        );
+      final provider = _MidConversationCapableMockProvider(
+        modelId: 'gemini-4-hydrogen',
+        onRequest: (messages, tools, disableToolCalling) => [
+          ContentDeltaEvent('ok'),
+        ],
+      );
+      final presetA = AgentPreset(
+        id: 'preset_a',
+        name: 'A',
+        description: '',
+        systemPrompt: 'Prompt A',
+        enabledToolNames: const ['tool_a'],
+      );
+      final presetB = AgentPreset(
+        id: 'preset_b',
+        name: 'B',
+        description: '',
+        systemPrompt: 'Prompt B',
+        enabledToolNames: const ['tool_b'],
+      );
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: presetA,
+      );
+
+      // 首轮：锚定 Prompt A 与 [tool_a]
+      await harness.send('第一问').toList();
+      expect(provider.capturedRequests, hasLength(1));
+      final firstReq = provider.capturedRequests.first;
+      expect(firstReq.messages.first.content, contains('Prompt A'));
+      expect(firstReq.tools.map((t) => t.name), ['tool_a']);
+
+      // 中途切预设 + 注入 /sys
+      harness.setPreset(presetB);
+      harness.addSystemInstruction('请使用英文回答');
+
+      await harness.send('第二问').toList();
+      expect(provider.capturedRequests, hasLength(2));
+      final secondReq = provider.capturedRequests[1];
+
+      // 顶层前缀与顶层工具列表保持与首轮 byte-identical
+      expect(secondReq.messages.first.content, firstReq.messages.first.content);
+      expect(secondReq.tools.map((t) => t.name), ['tool_a']);
+
+      // /sys 与预设差量均出现在第二问 user 消息之前
+      final sysUserIdx = secondReq.messages.indexWhere(
+        (m) => m.isUserSystemInstruction && m.content == '请使用英文回答',
+      );
+      final deltaIdx = secondReq.messages.indexWhere(
+        (m) => m.id.startsWith('sys_delta_'),
+      );
+      final secondUserIdx = secondReq.messages.indexWhere(
+        (m) => m.role == AgentRole.user && m.content == '第二问',
+      );
+      expect(sysUserIdx, greaterThan(0));
+      expect(deltaIdx, greaterThan(sysUserIdx));
+      expect(secondUserIdx, equals(deltaIdx + 1));
+
+      final deltaMsg = secondReq.messages[deltaIdx];
+      expect(deltaMsg.content, contains('Prompt B'));
+      expect(deltaMsg.removedToolNames, ['tool_a']);
+      expect(deltaMsg.addedTools.map((t) => t.name), ['tool_b']);
+    });
+
+    test('compactToolSurface 下 mountSecondaryTools 在下一轮通过 addedTools 动态挂载且保缓存', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _NamedTestTool(
+            name: 'describe_tools',
+            description: 'Describe tools',
+          ),
+        )
+        ..register(
+          _NamedTestTool(
+            name: 'secondary_tool',
+            description: 'Secondary tool',
+          ),
+        );
+      final provider = _MidConversationCapableMockProvider(
+        modelId: 'gemini-4-neon',
+        onRequest: (messages, tools, disableToolCalling) => [
+          ContentDeltaEvent('done'),
+        ],
+      );
+      final preset = AgentPreset(
+        id: 'compact',
+        name: 'Compact',
+        description: '',
+        systemPrompt: 'Compact prompt',
+        enabledToolNames: const ['describe_tools', 'secondary_tool'],
+      );
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: preset,
+      )..compactToolSurface = true;
+
+      await harness.send('第一轮').toList();
+      expect(
+        provider.capturedRequests.first.tools.map((t) => t.name),
+        ['describe_tools'],
+      );
+
+      final mounted = harness.mountSecondaryTools(['secondary_tool']);
+      expect(mounted, ['secondary_tool']);
+
+      await harness.send('第二轮').toList();
+      final secondReq = provider.capturedRequests[1];
+      // 顶层工具前缀不变
+      expect(secondReq.tools.map((t) => t.name), ['describe_tools']);
+      // 仅发送 addedTools 差量，无需重复整段系统提示
+      final deltaMsg = secondReq.messages.firstWhere(
+        (m) => m.id.startsWith('sys_delta_'),
+      );
+      expect(deltaMsg.content, isEmpty);
+      expect(deltaMsg.removedToolNames, isEmpty);
+      expect(deltaMsg.addedTools.map((t) => t.name), ['secondary_tool']);
+    });
+
+    test('达到 maxTurns 收尾轮通过 disableToolCalling 保留顶层 tools 前缀', () async {
+      final registry = ToolRegistry()
+        ..register(_NamedTestTool(name: 'tool_a', description: 'Tool A'));
+      var turn = 0;
+      final provider = _MidConversationCapableMockProvider(
+        modelId: 'gemini-4-hydrogen',
+        onRequest: (messages, tools, disableToolCalling) {
+          turn++;
+          if (turn == 1) {
+            return [
+              ToolCallEvent(
+                const ToolCall(id: 'c1', name: 'tool_a', arguments: {}),
+              ),
+            ];
+          }
+          return [ContentDeltaEvent('最终总结')];
+        },
+      );
+      final preset = AgentPreset(
+        id: 'wrap',
+        name: 'Wrap',
+        description: '',
+        systemPrompt: 'S',
+        enabledToolNames: const ['tool_a'],
+      );
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: preset,
+        maxTurns: 1,
+      );
+
+      await harness.send('开始').toList();
+      expect(provider.capturedRequests, hasLength(2));
+      expect(provider.capturedRequests[0].disableToolCalling, isFalse);
+      expect(provider.capturedRequests[1].disableToolCalling, isTrue);
+      // 顶层 tools 在收尾轮仍保持与首轮一致
+      expect(
+        provider.capturedRequests[1].tools.map((t) => t.name),
+        ['tool_a'],
+      );
+    });
+  });
+}
+
+class _NamedTestTool extends AgentTool {
+  const _NamedTestTool({
+    required super.name,
+    required super.description,
+  }) : super(
+         label: name,
+         parameters: const {'type': 'object', 'properties': <String, Object?>{}},
+       );
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(toolCallId: toolCallId, content: 'ok');
+}
+
+class _CapturedMidConvRequest {
+  final List<AgentMessage> messages;
+  final List<AgentTool> tools;
+  final bool disableToolCalling;
+
+  const _CapturedMidConvRequest({
+    required this.messages,
+    required this.tools,
+    required this.disableToolCalling,
+  });
+}
+
+class _MidConversationCapableMockProvider extends LlmProvider
+    implements LlmMidConversationCapable {
+  @override
+  final String modelId;
+  final List<HarnessEvent> Function(
+    List<AgentMessage> messages,
+    List<AgentTool> tools,
+    bool disableToolCalling,
+  )
+  onRequest;
+  final List<_CapturedMidConvRequest> capturedRequests = [];
+
+  _MidConversationCapableMockProvider({
+    required this.modelId,
+    required this.onRequest,
+  });
+
+  @override
+  bool get supportsMidConversationSystemInput => true;
+
+  @override
+  Stream<HarnessEvent> streamChat({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+  }) => streamChatWithOptions(
+    messages: messages,
+    tools: tools,
+    temperature: temperature,
+    promptCacheKey: promptCacheKey,
+  );
+
+  @override
+  Stream<HarnessEvent> streamChatWithOptions({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+    bool disableToolCalling = false,
+  }) async* {
+    capturedRequests.add(
+      _CapturedMidConvRequest(
+        messages: List<AgentMessage>.from(messages),
+        tools: List<AgentTool>.from(tools),
+        disableToolCalling: disableToolCalling,
+      ),
+    );
+    for (final evt in onRequest(messages, tools, disableToolCalling)) {
+      yield evt;
+    }
+  }
 }

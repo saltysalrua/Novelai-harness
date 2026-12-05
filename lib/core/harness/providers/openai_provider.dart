@@ -15,7 +15,8 @@ import 'tool_call_ids.dart';
 import '../../../data/models/llm_cache_config.dart';
 
 /// OpenAI 兼容格式提供商 (兼容 DeepSeek, Qwen, Moonshot, OpenAI, Ollama, LocalAI 等)
-class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
+class OpenAiCompatibleProvider
+    implements LlmProvider, LlmRequestOverhead, LlmMidConversationCapable {
   static String? clampPromptCacheKey(String? key) =>
       PromptCachePolicy.clampKey(key);
 
@@ -74,6 +75,14 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
   @override
   String get requestProtocolPrompt =>
       promptToolUse ? PromptToolCodec.instructions : '';
+
+  @override
+  bool get supportsMidConversationSystemInput =>
+      !promptToolUse &&
+      LlmProviderFactory.isInteractionsEndpoint(baseUrl) &&
+      GoogleInteractionsProvider.supportsMidConversationSystemInputForModel(
+        model,
+      );
 
   /// Ollama's local OpenAI-compatible endpoint does not require credentials.
   /// Keep the exception exact so an empty key never enables a remote endpoint.
@@ -260,6 +269,9 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
 
     for (final message in messages) {
       if (message.role != AgentRole.tool) flushToolImages();
+      if (message.role == AgentRole.system && message.content.trim().isEmpty) {
+        continue;
+      }
       final json = _serializeMessage(
         message,
         replayDeepSeekReasoning: replayDeepSeekReasoning,
@@ -386,6 +398,20 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
     required List<AgentTool> tools,
     double temperature = 0.7,
     String? promptCacheKey,
+  }) => streamChatWithOptions(
+    messages: messages,
+    tools: tools,
+    temperature: temperature,
+    promptCacheKey: promptCacheKey,
+  );
+
+  @override
+  Stream<HarnessEvent> streamChatWithOptions({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+    bool disableToolCalling = false,
   }) async* {
     String endpoint = baseUrl.trim();
     if (LlmProviderFactory.isInteractionsEndpoint(endpoint)) {
@@ -402,14 +428,17 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
         streamIdleTimeout: streamIdleTimeout,
         client: _client,
       );
-      yield* interactionsProvider.streamChat(
+      yield* interactionsProvider.streamChatWithOptions(
         messages: messages,
         tools: tools,
         temperature: temperature,
         promptCacheKey: promptCacheKey,
+        disableToolCalling: disableToolCalling,
       );
       return;
     }
+
+    final effectiveTools = disableToolCalling ? const <AgentTool>[] : tools;
 
     if (!endpoint.endsWith('/chat/completions') &&
         !endpoint.endsWith('/responses') &&
@@ -430,7 +459,9 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
     }
 
     final normalizedMessages = normalizeToolCallIds(messages);
-    final promptParser = promptToolUse ? PromptToolStreamParser(tools) : null;
+    final promptParser = promptToolUse
+        ? PromptToolStreamParser(effectiveTools)
+        : null;
     if (endpoint.endsWith('/responses')) {
       yield* OpenAiResponsesExecutor(
         apiKey: apiKey,
@@ -451,7 +482,7 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
       ).execute(
         endpoint: endpoint,
         messages: normalizedMessages,
-        tools: tools,
+        tools: effectiveTools,
         temperature: temperature,
         promptParser: promptParser,
         promptCacheKey: promptCacheKey,
@@ -473,7 +504,7 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
       ).execute(
         endpoint: endpoint,
         messages: normalizedMessages,
-        tools: tools,
+        tools: effectiveTools,
         temperature: temperature,
         promptParser: promptParser,
         promptCacheKey: promptCacheKey,
@@ -481,13 +512,13 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
       return;
     }
     final replayDeepSeekReasoning =
-        tools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
+        effectiveTools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
     final requestBody = <String, dynamic>{
       'model': _isGoogleHost
           ? GoogleInteractionsProvider.normalizeModelId(model)
           : model.trim(),
       'messages': promptToolUse
-          ? PromptToolCodec.serialize(normalizedMessages, tools)
+          ? PromptToolCodec.serialize(normalizedMessages, effectiveTools)
           : _serializeMessages(
               normalizedMessages,
               replayDeepSeekReasoning: replayDeepSeekReasoning,
@@ -502,8 +533,10 @@ class OpenAiCompatibleProvider implements LlmProvider, LlmRequestOverhead {
     // 思考参数按供应商兼容矩阵写入 (格式不匹配时思考会被上游静默丢弃)
     _applyThinkingParams(requestBody);
 
-    if (tools.isNotEmpty && !promptToolUse) {
-      requestBody['tools'] = tools.map((t) => t.toOpenAiFunction()).toList();
+    if (effectiveTools.isNotEmpty && !promptToolUse) {
+      requestBody['tools'] = effectiveTools
+          .map((t) => t.toOpenAiFunction())
+          .toList();
       // DeepSeek 带工具时默认 auto；省略可兼容不同版本的思考模式。
       if (resolvedThinkingFormat != 'deepseek') {
         requestBody['tool_choice'] = 'auto';

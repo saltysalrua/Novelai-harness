@@ -35,6 +35,8 @@ class PromptToolCodec {
       if (!injected && message.role == AgentRole.system) {
         json['content'] = '${message.content}\n\n$protocol';
         injected = true;
+      } else if (message.role == AgentRole.system) {
+        if (message.content.trim().isEmpty) continue;
       } else if (message.role == AgentRole.assistant) {
         final blocks = [
           if (message.content.isNotEmpty) message.content,

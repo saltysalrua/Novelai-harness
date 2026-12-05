@@ -3117,6 +3117,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashDescSkill => '按需加载并执行专业技能';
 
   @override
+  String get slashDescSys => '注入中段系统指令 (下一轮生效，保提示词缓存)';
+
+  @override
   String get slashDescNai =>
       '快速生成插画，支持 --landscape/--portrait/--square/--wallpaper 方向标志';
 
@@ -3158,6 +3161,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get slashArgsTitle => '<标题>';
+
+  @override
+  String get slashArgsInstruction => '<指令>';
+
+  @override
+  String get slashSysUsage => '用法: /sys <系统指令>（将在下一轮生效，不击穿前序缓存）';
+
+  @override
+  String get slashSysActiveIntro => '当前生效的中段系统指令：';
+
+  @override
+  String get chatSystemInstructionLabel => '系统指令';
 
   @override
   String get slashPresetListIntro => '可用预设列表：';

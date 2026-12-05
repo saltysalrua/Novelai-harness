@@ -6,6 +6,21 @@ abstract interface class LlmRequestOverhead {
   String get requestProtocolPrompt;
 }
 
+/// 支持中段 `system_input` 指令、动态工具差量与保缓存禁用工具调用的协议能力接口。
+abstract interface class LlmMidConversationCapable {
+  /// 当前协议与模型是否原生支持中段 `system_input` 与 `added_tools` / `removed_tools`。
+  bool get supportsMidConversationSystemInput;
+
+  /// 发起流式对话，支持在不改写顶层 `tools` 前缀的前提下通过 `tool_choice: "none"` 禁用本轮工具调用。
+  Stream<HarnessEvent> streamChatWithOptions({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+    bool disableToolCalling = false,
+  });
+}
+
 /// LLM 提供商通用接口
 abstract class LlmProvider {
   /// 当前使用的模型 ID (用于会话记录元数据)

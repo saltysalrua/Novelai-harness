@@ -1496,5 +1496,37 @@ void main() {
       expect(bodies, hasLength(3));
       expect(bodies.last.containsKey('include'), isFalse);
     });
+
+    test('中段 AgentRole.system 在 Responses 协议中原位输出为 developer 消息', () {
+      final body = OpenAiResponses.buildRequestBody(
+        model: 'gpt-5',
+        messages: [
+          AgentMessage(
+            id: 'system_prompt',
+            role: AgentRole.system,
+            content: 'Top instructions',
+          ),
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'First'),
+          AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'Reply'),
+          AgentMessage(
+            id: 'sys_user_1',
+            role: AgentRole.system,
+            content: 'Be concise from now on',
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: 'Second'),
+        ],
+        tools: const [],
+      );
+
+      expect(body['instructions'], 'Top instructions');
+      final input = body['input'] as List<dynamic>;
+      expect(input, hasLength(4));
+      expect(input[2], {
+        'role': 'developer',
+        'content': [
+          {'type': 'input_text', 'text': 'Be concise from now on'},
+        ],
+      });
+    });
   });
 }

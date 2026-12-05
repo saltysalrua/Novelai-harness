@@ -371,8 +371,13 @@ class SessionLogService implements SessionRecorder {
         msg['timestamp'] = message.createdAt.millisecondsSinceEpoch;
 
       case AgentRole.system:
-        // 系统提示词按需动态注入，不落盘
-        return;
+        // 仅落盘用户通过 /sys 注入的中段系统指令；顶层动态系统提示与内部缓存差量不落盘
+        if (!message.isUserSystemInstruction) return;
+        msg['role'] = 'system';
+        msg['content'] = [
+          {'type': 'text', 'text': message.content},
+        ];
+        msg['timestamp'] = message.createdAt.millisecondsSinceEpoch;
     }
 
     _appendEntry({'type': 'message', 'message': msg});
@@ -1235,6 +1240,14 @@ class SessionLogService implements SessionRecorder {
           isError: msg['isError'] as bool? ?? false,
           imageBase64: toolImageBase64,
           imageMimeType: toolImageMimeType,
+          createdAt: createdAt,
+        );
+
+      case 'system':
+        return AgentMessage(
+          id: fallbackId,
+          role: AgentRole.system,
+          content: _joinContentText(msg['content']),
           createdAt: createdAt,
         );
 

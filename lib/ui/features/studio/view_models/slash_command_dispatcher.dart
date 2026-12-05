@@ -19,6 +19,7 @@ abstract interface class SlashCommandHost {
   bool get hasProvider;
   bool get hasMessages;
   List<AgentMessage> get messages;
+  List<AgentMessage> get activeUserSystemInstructions;
   String? get currentSessionId;
   List<SessionInfo> get sessions;
   NaiAccountInfo? get accountInfo;
@@ -27,6 +28,7 @@ abstract interface class SlashCommandHost {
   NaiGeneratedImage? get selectedImage;
 
   void addInfoMessage(String text);
+  void addSystemInstruction(String text);
   void setStatusMessage(String? message);
   void notifyView();
   void selectPreset(AgentPreset preset);
@@ -81,6 +83,10 @@ final class SlashCommandDispatcher {
 
       case '/skill':
         _handleSkill(args, host, l10n);
+        host.notifyView();
+
+      case '/sys':
+        _handleSys(args, host, l10n);
         host.notifyView();
 
       case '/compact':
@@ -178,6 +184,29 @@ final class SlashCommandDispatcher {
     } else {
       host.addInfoMessage(l10n.slashSkillNotFound(args));
     }
+  }
+
+  static void _handleSys(
+    String args,
+    SlashCommandHost host,
+    AppLocalizations l10n,
+  ) {
+    if (args.isEmpty) {
+      final active = host.activeUserSystemInstructions;
+      if (active.isEmpty) {
+        host.addInfoMessage(l10n.slashSysUsage);
+      } else {
+        final lines = [
+          for (var i = 0; i < active.length; i++)
+            '${i + 1}. ${active[i].content}',
+        ].join('\n');
+        host.addInfoMessage(
+          '${l10n.slashSysActiveIntro}\n$lines\n\n${l10n.slashSysUsage}',
+        );
+      }
+      return;
+    }
+    host.addSystemInstruction(args);
   }
 
   static Future<void> _handleCompact(

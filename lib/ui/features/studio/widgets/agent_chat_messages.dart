@@ -20,6 +20,7 @@ import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/stable_edge_selection.dart';
 import 'agent_chat_blocks.dart';
@@ -137,7 +138,14 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
     final Widget content;
     switch (message.role) {
       case AgentRole.system:
-        return const SizedBox.shrink();
+        if (!message.isUserSystemInstruction ||
+            message.content.trim().isEmpty) {
+          return const SizedBox.shrink();
+        }
+        content = _SystemInstructionRow(
+          message: message,
+          onRewind: widget.onRewind,
+        );
       case AgentRole.user:
         content = UserMessageRow(
           message: message,
@@ -534,6 +542,86 @@ class _MessageCopyButtonState extends State<_MessageCopyButton> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 用户通过 `/sys` 注入的中段系统指令卡片
+class _SystemInstructionRow extends StatelessWidget {
+  final AgentMessage message;
+  final ValueChanged<String>? onRewind;
+
+  const _SystemInstructionRow({required this.message, this.onRewind});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    final label = l10n?.chatSystemInstructionLabel ?? '系统指令';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _HoverableMessageActionScope(
+        builder: (context, hoveredListenable) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: colors.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconLabel(
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      size: 13,
+                      color: colors.textSecondary,
+                    ),
+                    label: label,
+                    gap: 5,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    message.content,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: colors.textPrimary,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _MessageActionBar(
+                hoveredListenable: hoveredListenable,
+                copyText: message.content,
+                copyKey: ValueKey('sys_msg_copy_${message.id}'),
+                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
+                rewindKey: ValueKey('sys_msg_rewind_${message.id}'),
+                rewindIcon: Icons.history_rounded,
+                rewindIconSize: 13,
+                rewindTooltip: l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
+              ),
+            ),
+          ],
         ),
       ),
     );

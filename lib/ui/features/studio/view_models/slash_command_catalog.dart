@@ -43,6 +43,7 @@ const List<SlashCommandDef> kSlashCommands = [
   SlashCommandDef('/params', '', '查看工作台当前生效的生图参数'),
   SlashCommandDef('/preset', '<名称>', '切换当前 Agent 预设'),
   SlashCommandDef('/skill', '<名称>', '按需加载并执行专业技能'),
+  SlashCommandDef('/sys', '<指令>', '注入中段系统指令 (下一轮生效，保提示词缓存)'),
   SlashCommandDef(
     '/nai',
     '<提示词>',
@@ -71,6 +72,7 @@ String slashCommandDescriptionOf(AppLocalizations l10n, SlashCommandDef c) =>
       '/params' => l10n.slashDescParams,
       '/preset' => l10n.slashDescPreset,
       '/skill' => l10n.slashDescSkill,
+      '/sys' => l10n.slashDescSys,
       '/nai' => l10n.slashDescNai,
       '/upscale' => l10n.slashDescUpscale,
       '/tag' => l10n.slashDescTag,
@@ -91,6 +93,7 @@ String slashArgsHintOf(AppLocalizations l10n, SlashCommandDef c) =>
       '<提示词>' => l10n.slashArgsPrompt,
       '<关键词>' => l10n.slashArgsKeyword,
       '<标题>' => l10n.slashArgsTitle,
+      '<指令>' => l10n.slashArgsInstruction,
       _ => c.argsHint,
     };
 

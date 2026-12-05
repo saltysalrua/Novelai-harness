@@ -10,10 +10,12 @@ import 'agent_tool.dart';
 class DescribeToolsTool extends AgentTool {
   final ToolRegistry registry;
   final bool Function(String toolName)? isToolAllowed;
+  final void Function(List<AgentTool> tools)? onToolsDescribed;
 
   DescribeToolsTool({
     required this.registry,
     this.isToolAllowed,
+    this.onToolsDescribed,
   }) : super(
          name: 'describe_tools',
          label: '查看工具参数',
@@ -87,6 +89,7 @@ class DescribeToolsTool extends AgentTool {
       );
     }
 
+    onToolsDescribed?.call(matched);
     final payload = {
       'tools': [
         for (final tool in matched)

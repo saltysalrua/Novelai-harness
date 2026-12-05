@@ -33,8 +33,9 @@ void main() {
         skills: skills,
         presets: presets,
       );
-      expect(result.length, 14);
+      expect(result.length, kSlashCommands.length);
       expect(result.first.completion, '/help');
+      expect(result.map((s) => s.completion), contains('/sys'));
     });
 
     test('按前缀过滤指令名', () {

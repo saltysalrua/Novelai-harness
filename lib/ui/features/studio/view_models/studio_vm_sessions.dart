@@ -134,7 +134,8 @@ mixin _StudioSessionsMixin on _StudioCore {
     if (target == null) return;
 
     final targetTime = target.createdAt;
-    final restoreToInput = target.role == AgentRole.user;
+    final restoreToInput =
+        target.role == AgentRole.user || target.isUserSystemInstruction;
     final removed = restoreToInput
         ? _harness.rewindBeforeMessage(messageId)
         : null;
@@ -148,7 +149,10 @@ mixin _StudioSessionsMixin on _StudioCore {
       _paramJournal.truncateAfter(targetTime);
     }
     if (removed != null) {
-      _publishComposerRestore(removed.content, removed.images);
+      final restoredText = removed.isUserSystemInstruction
+          ? '/sys ${removed.content}'
+          : removed.content;
+      _publishComposerRestore(restoredText, removed.images);
     }
     var paramsRewound = false;
     if (restoredParams != null) {

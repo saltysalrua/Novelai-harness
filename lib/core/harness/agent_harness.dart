@@ -99,6 +99,15 @@ class AgentHarness {
   /// 请求上下文的窗口起点：[_messages] 中该索引之前的消息不再发给 LLM
   int _contextStartIndex = 0;
 
+  // ---------------- Interactions API 中段 system_input 缓存锚点 ----------------
+  String? _anchoredProviderModelKey;
+  String? _anchoredSystemPrompt;
+  List<AgentTool>? _anchoredBaseTools;
+  String? _lastEffectiveSystemPrompt;
+  Map<String, _ToolSignatureSnapshot>? _lastEffectiveTools;
+  final Map<String, _MidConversationDelta> _turnDeltas = {};
+  final Set<String> _mountedSecondaryToolNames = {};
+
   AgentHarness({
     required this.tools,
     this.skillRegistry,
@@ -181,12 +190,63 @@ class AgentHarness {
     );
   }
 
+  /// 当前 Provider 与模型是否原生支持中段 `system_input` 与动态工具差量
+  bool get supportsMidConversationSystemInput => switch (provider) {
+    LlmMidConversationCapable(:final supportsMidConversationSystemInput) =>
+      supportsMidConversationSystemInput,
+    _ => false,
+  };
+
+  /// 已通过 `describe_tools` 动态挂载的二级工具名称只读集合
+  Set<String> get mountedSecondaryToolNames =>
+      Set.unmodifiable(_mountedSecondaryToolNames);
+
+  /// 供 `describe_tools` 回调：在支持中段 `system_input` 的协议下记录已查阅的二级工具，
+  /// 下个用户轮次通过 `added_tools` 无损动态挂载，保持顶层 `tools` 缓存稳定。
+  List<String> mountSecondaryTools(Iterable<String> toolNames) {
+    if (!supportsMidConversationSystemInput || !compactToolSurface) {
+      return const [];
+    }
+    final mounted = <String>[];
+    for (final rawName in toolNames) {
+      final name = rawName.trim();
+      if (name.isEmpty || defaultPrimaryToolNames.contains(name)) continue;
+      if (!isToolExecutionAllowed(name)) continue;
+      final tool = tools.get(name);
+      if (tool == null || !tool.usesCompactSurface) continue;
+      if (_mountedSecondaryToolNames.add(name)) {
+        mounted.add(name);
+      }
+    }
+    return mounted;
+  }
+
+  void _resetMidConversationAnchor({bool clearMountedTools = true}) {
+    _anchoredProviderModelKey = null;
+    _anchoredSystemPrompt = null;
+    _anchoredBaseTools = null;
+    _lastEffectiveSystemPrompt = null;
+    _lastEffectiveTools = null;
+    _turnDeltas.clear();
+    if (clearMountedTools) {
+      _mountedSecondaryToolNames.clear();
+    }
+  }
+
+  String? get _currentProviderAnchorKey {
+    final p = provider;
+    if (p == null) return null;
+    return '${p.runtimeType}:${p.modelId.trim().toLowerCase()}';
+  }
+
   List<AgentTool> _resolveProviderTools(List<AgentTool> enabledTools) {
     if (!_shouldUseCompactToolSurface(enabledTools)) return enabledTools;
     return enabledTools
         .where(
           (t) =>
-              !t.usesCompactSurface || defaultPrimaryToolNames.contains(t.name),
+              !t.usesCompactSurface ||
+              defaultPrimaryToolNames.contains(t.name) ||
+              _mountedSecondaryToolNames.contains(t.name),
         )
         .toList();
   }
@@ -358,10 +418,78 @@ class AgentHarness {
         return;
       }
 
-      // 2. 一次性构建本轮上下文：系统提示词与工具白名单在循环内保持不变
-      final systemPrompt = buildSystemPrompt(currentPreset);
+      // 2. 一次性构建本轮上下文：系统提示词与工具白名单在循环内保持不变。
+      // 支持中段 system_input（Gemini 4 Interactions API）时锁死会话首轮顶层前缀，
+      // 后续切预设 / 改技能 / 增删工具 / describe_tools 挂载均以本轮前的 system_input 差量注入，
+      // 避免击穿前序多轮的 KV Cache。
+      final liveSystemPrompt = buildSystemPrompt(currentPreset);
       final enabledTools = _enabledToolsForPreset(currentPreset);
-      final activeTools = _resolveProviderTools(enabledTools);
+      final liveActiveTools = _resolveProviderTools(enabledTools);
+      final useMidConv = supportsMidConversationSystemInput;
+      final providerAnchorKey = _currentProviderAnchorKey;
+
+      late final String systemPrompt;
+      late final List<AgentTool> activeTools;
+      if (useMidConv) {
+        if (_anchoredSystemPrompt == null ||
+            _anchoredProviderModelKey != providerAnchorKey) {
+          _resetMidConversationAnchor(clearMountedTools: false);
+          _anchoredProviderModelKey = providerAnchorKey;
+          _anchoredSystemPrompt = liveSystemPrompt;
+          _anchoredBaseTools = List<AgentTool>.unmodifiable(liveActiveTools);
+          _lastEffectiveSystemPrompt = liveSystemPrompt;
+          _lastEffectiveTools = {
+            for (final tool in liveActiveTools)
+              tool.name: _ToolSignatureSnapshot(tool),
+          };
+        } else {
+          final promptChanged = liveSystemPrompt != _lastEffectiveSystemPrompt;
+          final prevTools =
+              _lastEffectiveTools ?? const <String, _ToolSignatureSnapshot>{};
+          final nextTools = {
+            for (final tool in liveActiveTools)
+              tool.name: _ToolSignatureSnapshot(tool),
+          };
+          final removedNames = <String>[];
+          final addedSpecs = <MidConversationToolSpec>[];
+          for (final entry in prevTools.entries) {
+            final next = nextTools[entry.key];
+            if (next == null || next.fingerprint != entry.value.fingerprint) {
+              removedNames.add(entry.key);
+            }
+          }
+          for (final entry in nextTools.entries) {
+            final prev = prevTools[entry.key];
+            if (prev == null || prev.fingerprint != entry.value.fingerprint) {
+              addedSpecs.add(
+                MidConversationToolSpec(
+                  name: entry.value.tool.name,
+                  description: entry.value.tool.description,
+                  parameters: entry.value.tool.parameters,
+                ),
+              );
+            }
+          }
+          if (promptChanged ||
+              removedNames.isNotEmpty ||
+              addedSpecs.isNotEmpty) {
+            _turnDeltas[userMsgId] = _MidConversationDelta(
+              instructionText: promptChanged
+                  ? '系统指令与工作台配置已更新。以下最新系统指令即时生效，若与先前指令冲突请以本次为准：\n\n$liveSystemPrompt'
+                  : '',
+              addedTools: addedSpecs,
+              removedToolNames: removedNames,
+            );
+            _lastEffectiveSystemPrompt = liveSystemPrompt;
+            _lastEffectiveTools = nextTools;
+          }
+        }
+        systemPrompt = _anchoredSystemPrompt!;
+        activeTools = _anchoredBaseTools!;
+      } else {
+        systemPrompt = liveSystemPrompt;
+        activeTools = liveActiveTools;
+      }
 
       final allowedToolNames = enabledTools.map((tool) => tool.name).toSet();
       _activeAllowedToolNames = allowedToolNames;
@@ -427,12 +555,27 @@ class AgentHarness {
           HarnessErrorCode? errorCode;
           final List<ToolCall> toolCalls = [];
 
-          final stream = provider!.streamChat(
-            messages: _buildRequestMessages(systemPrompt),
-            tools: toolsForTurn,
-            temperature: temperature,
-            promptCacheKey: recorder?.sessionId,
+          final requestMessages = _buildRequestMessages(
+            systemPrompt,
+            includeTurnDeltas: useMidConv,
           );
+          final stream = switch (provider!) {
+            final LlmMidConversationCapable capable
+                when wrapUpMode && useMidConv =>
+              capable.streamChatWithOptions(
+                messages: requestMessages,
+                tools: activeTools,
+                temperature: temperature,
+                promptCacheKey: recorder?.sessionId,
+                disableToolCalling: true,
+              ),
+            final p => p.streamChat(
+              messages: requestMessages,
+              tools: toolsForTurn,
+              temperature: temperature,
+              promptCacheKey: recorder?.sessionId,
+            ),
+          };
 
           await for (final event in run.events(stream)) {
             if (event is ThoughtDeltaEvent) {
@@ -705,7 +848,10 @@ class AgentHarness {
 
   /// 构建 LLM 请求消息列表：系统提示词 + 压缩摘要替身 + 近期消息窗口。
   /// 更早轮次的图片附件折叠为固定占位文本 (控制视觉 Token 且维持缓存稳定)。
-  List<AgentMessage> _buildRequestMessages(String systemPrompt) {
+  List<AgentMessage> _buildRequestMessages(
+    String systemPrompt, {
+    bool includeTurnDeltas = false,
+  }) {
     final result = <AgentMessage>[
       AgentMessage(
         id: 'system_prompt',
@@ -770,6 +916,20 @@ class AgentHarness {
       var m = _messages[i];
       if (m.role == AgentRole.tool && forgottenToolIds.contains(m.toolCallId)) {
         continue;
+      }
+      if (includeTurnDeltas && m.role == AgentRole.user) {
+        final delta = _turnDeltas[m.id];
+        if (delta != null && !delta.isEmpty) {
+          result.add(
+            AgentMessage(
+              id: 'sys_delta_${m.id}',
+              role: AgentRole.system,
+              content: delta.instructionText,
+              addedTools: delta.addedTools,
+              removedToolNames: delta.removedToolNames,
+            ),
+          );
+        }
       }
       if (memory.forgottenReplies.contains(m.replyNumber)) {
         result.add(
@@ -874,14 +1034,24 @@ class AgentHarness {
                 );
       }
     }
-    final prompt = systemPrompt ?? buildSystemPrompt(currentPreset);
-    final request = _buildRequestMessages(prompt);
-    final toolTokens = _resolveProviderTools(
-      _enabledToolsForPreset(currentPreset),
-    ).fold<int>(
-      0,
-      (sum, t) => sum + _estimateTextTokens(jsonEncode(t.toOpenAiFunction())),
+    final useAnchored =
+        supportsMidConversationSystemInput && _anchoredSystemPrompt != null;
+    final prompt =
+        systemPrompt ??
+        (useAnchored ? _anchoredSystemPrompt! : buildSystemPrompt(currentPreset));
+    final request = _buildRequestMessages(
+      prompt,
+      includeTurnDeltas: useAnchored,
     );
+    final toolTokens =
+        (useAnchored && _anchoredBaseTools != null
+                ? _anchoredBaseTools!
+                : _resolveProviderTools(_enabledToolsForPreset(currentPreset)))
+            .fold<int>(
+              0,
+              (sum, t) =>
+                  sum + _estimateTextTokens(jsonEncode(t.toOpenAiFunction())),
+            );
     final protocolTokens = switch (provider) {
       LlmRequestOverhead(:final requestProtocolPrompt) => _estimateTextTokens(
         requestProtocolPrompt,
@@ -979,7 +1149,9 @@ class AgentHarness {
         case AgentRole.tool:
           buffer.writeln('[工具结果 ${m.toolName ?? ''}]: ${m.content}');
         case AgentRole.system:
-          break;
+          if (m.content.trim().isNotEmpty) {
+            buffer.writeln('[系统指令]: ${m.content}');
+          }
       }
     }
     return buffer.toString();
@@ -1069,6 +1241,32 @@ class AgentHarness {
   // 消息管理
   // ---------------------------------------------------------------------------
 
+  /// 注入一条中段系统指令 (`/sys` 入口)：落盘并保留在消息流中，
+  /// 在下一轮请求中直接生效，Gemini 4 Interactions 端点不击穿前序缓存。
+  AgentMessage addSystemInstruction(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('系统指令不能为空');
+    }
+    final msg = AgentMessage(
+      id: 'sys_user_${DateTime.now().microsecondsSinceEpoch}',
+      role: AgentRole.system,
+      content: trimmed,
+      imageEpoch: _sendEpoch,
+    );
+    _messages.add(msg);
+    recorder?.recordMessage(msg);
+    _invalidateCompaction();
+    onContextChanged?.call();
+    return msg;
+  }
+
+  /// 当前请求上下文窗口内生效的用户中段系统指令列表
+  List<AgentMessage> get activeUserSystemInstructions => _messages
+      .skip(_contextStartIndex)
+      .where((m) => m.isUserSystemInstruction)
+      .toList(growable: false);
+
   /// 直接插入一条系统/通知消息
   void addInfoMessage(String text) {
     final msg = AgentMessage(
@@ -1126,6 +1324,12 @@ class AgentHarness {
     // 回溯点落在压缩窗口之外时，压缩状态已无意义，重置为完整上下文
     if (keepCount <= _contextStartIndex) {
       _resetCompaction();
+    } else {
+      final keptIds = {for (final m in _messages) m.id};
+      final droppedDelta = _turnDeltas.keys.any((id) => !keptIds.contains(id));
+      if (droppedDelta) {
+        _resetMidConversationAnchor(clearMountedTools: true);
+      }
     }
     _replySequence = sequence;
     _usageFloor = _messages.length;
@@ -1155,6 +1359,7 @@ class AgentHarness {
 
   void _resetCompaction() {
     _invalidateCompaction();
+    _resetMidConversationAnchor(clearMountedTools: true);
     memory.clear();
     _replySequence = 0;
     _usageFloor = _messages.length;
@@ -1162,6 +1367,35 @@ class AgentHarness {
     _compactionSummary = null;
     _contextStartIndex = 0;
   }
+}
+
+class _ToolSignatureSnapshot {
+  final AgentTool tool;
+  final String fingerprint;
+
+  _ToolSignatureSnapshot(this.tool)
+    : fingerprint = jsonEncode({
+        'name': tool.name,
+        'description': tool.description,
+        'parameters': tool.parameters,
+      });
+}
+
+class _MidConversationDelta {
+  final String instructionText;
+  final List<MidConversationToolSpec> addedTools;
+  final List<String> removedToolNames;
+
+  const _MidConversationDelta({
+    this.instructionText = '',
+    this.addedTools = const [],
+    this.removedToolNames = const [],
+  });
+
+  bool get isEmpty =>
+      instructionText.isEmpty &&
+      addedTools.isEmpty &&
+      removedToolNames.isEmpty;
 }
 
 class _ContextUsageCache {

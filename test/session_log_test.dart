@@ -562,4 +562,44 @@ void main() {
       expect(thinkingChanges[1]['thinkingLevel'], equals('high'));
     },
   );
+
+  test(
+    'persists and restores user /sys mid-conversation instructions while skipping internal system prompts',
+    () async {
+      service.recordMessage(
+        AgentMessage(
+          id: 'system_prompt',
+          role: AgentRole.system,
+          content: 'Internal base prompt',
+        ),
+      );
+      service.recordMessage(userMsg('第一问'));
+      service.recordMessage(
+        AgentMessage(
+          id: 'sys_user_12345',
+          role: AgentRole.system,
+          content: '后续全部用简洁中文回复',
+        ),
+      );
+      service.recordMessage(userMsg('第二问'));
+      await service.flush();
+
+      final snap = service.loadLatestSession();
+      expect(snap, isNotNull);
+      expect(snap!.messages.length, equals(3));
+      expect(snap.messages[0].role, equals(AgentRole.user));
+      expect(snap.messages[1].id, equals('sys_user_12345'));
+      expect(snap.messages[1].role, equals(AgentRole.system));
+      expect(snap.messages[1].isUserSystemInstruction, isTrue);
+      expect(snap.messages[1].content, equals('后续全部用简洁中文回复'));
+      expect(snap.messages[2].content, equals('第二问'));
+
+      // 回溯到前 1 条消息应同步截断 /sys 与第二问
+      service.rewindToMessageCount(1);
+      await service.flush();
+      final rewound = service.loadLatestSession();
+      expect(rewound!.messages.length, equals(1));
+      expect(rewound.messages.first.content, equals('第一问'));
+    },
+  );
 }

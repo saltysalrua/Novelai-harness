@@ -5780,6 +5780,12 @@ abstract class AppLocalizations {
   /// **'按需加载并执行专业技能'**
   String get slashDescSkill;
 
+  /// No description provided for @slashDescSys.
+  ///
+  /// In zh, this message translates to:
+  /// **'注入中段系统指令 (下一轮生效，保提示词缓存)'**
+  String get slashDescSys;
+
   /// No description provided for @slashDescNai.
   ///
   /// In zh, this message translates to:
@@ -5863,6 +5869,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'<标题>'**
   String get slashArgsTitle;
+
+  /// No description provided for @slashArgsInstruction.
+  ///
+  /// In zh, this message translates to:
+  /// **'<指令>'**
+  String get slashArgsInstruction;
+
+  /// No description provided for @slashSysUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'用法: /sys <系统指令>（将在下一轮生效，不击穿前序缓存）'**
+  String get slashSysUsage;
+
+  /// No description provided for @slashSysActiveIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前生效的中段系统指令：'**
+  String get slashSysActiveIntro;
+
+  /// No description provided for @chatSystemInstructionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统指令'**
+  String get chatSystemInstructionLabel;
 
   /// No description provided for @slashPresetListIntro.
   ///

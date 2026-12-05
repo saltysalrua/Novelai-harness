@@ -100,14 +100,25 @@ class OpenAiResponses {
     final input = <Map<String, dynamic>>[];
     // 待回应的 function_call 队列，用于给缺失 toolCallId 的工具结果回填 call_id。
     final pendingCallIds = <String>[];
+    var sawConversationStep = false;
 
     for (final (index, message) in messages.indexed) {
       switch (message.role) {
         case AgentRole.system:
-          if (message.content.trim().isNotEmpty) {
+          final trimmed = message.content.trim();
+          if (trimmed.isEmpty) continue;
+          if (!sawConversationStep && !message.isUserSystemInstruction) {
             instructionParts.add(message.content);
+          } else {
+            input.add({
+              'role': 'developer',
+              'content': [
+                {'type': 'input_text', 'text': trimmed},
+              ],
+            });
           }
         case AgentRole.user:
+          sawConversationStep = true;
           final content = <Map<String, dynamic>>[
             if (message.content.isNotEmpty)
               {'type': 'input_text', 'text': message.content},
@@ -119,6 +130,7 @@ class OpenAiResponses {
             input.add({'role': 'user', 'content': content});
           }
         case AgentRole.assistant:
+          sawConversationStep = true;
           input.addAll(reasoningItemsFor(message));
           if (message.content.isNotEmpty) {
             input.add({
@@ -143,6 +155,7 @@ class OpenAiResponses {
             });
           }
         case AgentRole.tool:
+          sawConversationStep = true;
           final hasImage = message.hasVisionImages;
           var callId = message.toolCallId ?? '';
           if (callId.isEmpty) {

@@ -1259,6 +1259,196 @@ void main() {
       expect(_contents(events).join(), '假流式完整回复');
     });
   });
+
+  group('Google Interactions 中段 system_input 与动态工具差量', () {
+    const baseTool = _SimpleTestTool(
+      name: 'get_time',
+      description: 'Get time',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'tz': {'type': 'string'},
+        },
+      },
+    );
+    const addedSpec = MidConversationToolSpec(
+      name: 'ring_bell',
+      description: 'Ring bell',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'count': {'type': 'integer'},
+        },
+      },
+    );
+
+    test('gemini-4 在 user_input 前合并输出 system_input 并保持顶层前缀稳定', () {
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-4-hydrogen',
+        reasoning: true,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        tools: const [baseTool],
+        messages: [
+          AgentMessage(
+            id: 'system_prompt',
+            role: AgentRole.system,
+            content: 'Base system prompt',
+          ),
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'Hi'),
+          AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'Hello'),
+          AgentMessage(
+            id: 'sys_delta_u2',
+            role: AgentRole.system,
+            content: 'Preset updated',
+            removedToolNames: const ['get_time'],
+            addedTools: const [addedSpec],
+          ),
+          AgentMessage(
+            id: 'sys_user_1',
+            role: AgentRole.system,
+            content: 'Reply in English only',
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: 'Ring twice'),
+        ],
+      );
+
+      expect(body['system_instruction'], 'Base system prompt');
+      final topTools = body['tools'] as List<dynamic>;
+      expect(topTools.map((t) => (t as Map)['name']), ['get_time']);
+
+      final input = body['input'] as List<dynamic>;
+      expect(input.map((s) => (s as Map)['type']).toList(), [
+        'user_input',
+        'model_output',
+        'system_input',
+        'user_input',
+      ]);
+      final sysStep = input[2] as Map<String, dynamic>;
+      expect(sysStep['content'], [
+        {'type': 'text', 'text': 'Preset updated\n\nReply in English only'},
+      ]);
+      expect(sysStep['removed_tools'], [
+        {'type': 'function', 'name': 'get_time'},
+      ]);
+      expect(sysStep['added_tools'], [addedSpec.toInteractionsJson()]);
+    });
+
+    test('紧跟 function_result 之后绝不发出非法 system_input，避免触发 400', () {
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-4-hydrogen',
+        reasoning: true,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        tools: const [baseTool],
+        messages: [
+          AgentMessage(
+            id: 'system_prompt',
+            role: AgentRole.system,
+            content: 'Base system prompt',
+          ),
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'Check time'),
+          AgentMessage(
+            id: 'a1',
+            role: AgentRole.assistant,
+            toolCalls: const [
+              ToolCall(id: 'call_1', name: 'get_time', arguments: {'tz': 'UTC'}),
+            ],
+          ),
+          AgentMessage(
+            id: 't1',
+            role: AgentRole.tool,
+            toolCallId: 'call_1',
+            toolName: 'get_time',
+            content: '12:00 UTC',
+          ),
+          AgentMessage(
+            id: 'sys_after_tool',
+            role: AgentRole.system,
+            content: 'Wrap up now',
+            removedToolNames: const ['get_time'],
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: 'Summarize'),
+        ],
+      );
+
+      final input = body['input'] as List<dynamic>;
+      expect(
+        input.any((s) => (s as Map)['type'] == 'system_input'),
+        isFalse,
+      );
+      expect(
+        body['system_instruction'] as String,
+        contains('Wrap up now'),
+      );
+      expect(body.containsKey('tools'), isFalse);
+    });
+
+    test('非 gemini-4 模型安全降级回顶层 system_instruction 与 tools', () {
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-3.8-flash',
+        reasoning: true,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        tools: const [baseTool],
+        messages: [
+          AgentMessage(
+            id: 'system_prompt',
+            role: AgentRole.system,
+            content: 'Base',
+          ),
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'Hi'),
+          AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'Hello'),
+          AgentMessage(
+            id: 'sys_delta_u2',
+            role: AgentRole.system,
+            content: 'Mid override',
+            removedToolNames: const ['get_time'],
+            addedTools: const [addedSpec],
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: 'Go'),
+        ],
+      );
+
+      final input = body['input'] as List<dynamic>;
+      expect(input.any((s) => (s as Map)['type'] == 'system_input'), isFalse);
+      expect(body['system_instruction'], 'Base\n\nMid override');
+      final topTools = body['tools'] as List<dynamic>;
+      expect(topTools.map((t) => (t as Map)['name']), ['ring_bell']);
+    });
+
+    test('disableToolCalling 保留顶层 tools 前缀并设置 tool_choice 为 none', () {
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-4-argon',
+        reasoning: true,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        disableToolCalling: true,
+        tools: const [baseTool],
+        messages: [
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'Summarize'),
+        ],
+      );
+
+      expect((body['tools'] as List).length, 1);
+      final genConfig = body['generation_config'] as Map<String, dynamic>;
+      expect(genConfig['tool_choice'], 'none');
+    });
+  });
+}
+
+class _SimpleTestTool extends AgentTool {
+  const _SimpleTestTool({
+    required super.name,
+    required super.description,
+    required super.parameters,
+  }) : super(label: name);
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(toolCallId: toolCallId, content: 'ok');
 }
 
 

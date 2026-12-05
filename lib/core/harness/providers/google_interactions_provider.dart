@@ -15,12 +15,14 @@ import 'tool_call_ids.dart';
 /// Google Gemini Interactions API 提供商 (`/v1beta/interactions` / `/v1/interactions`)。
 ///
 /// 原生支持 Gemini 4 Argon / Gemini 3.8 / Gemini 2.5 系列的：
-/// - `input` Step 序列 (`user_input` / `thought` / `model_output` / `function_call` / `function_result`)
+/// - `input` Step 序列 (`user_input` / `system_input` / `thought` / `model_output` / `function_call` / `function_result`)
+/// - `system_input` 中段系统指令与动态工具增删 (`added_tools` / `removed_tools`)，保前序前缀缓存
 /// - `generation_config` (`thinking_level` / `thinking_summaries` / `tool_choice`)
 /// - `thought_signature` 跨轮次无损回传 (签名仅存于 thought 步的 signature 字段，
 ///   function_call 步携带 thought_signature 会被 400 拒绝)
 /// - SSE 流式事件 (`step.start` / `step.delta` / `step.stop` / `interaction.completed`) 与非流式 JSON 兜底
-class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
+class GoogleInteractionsProvider
+    implements LlmProvider, LlmRequestOverhead, LlmMidConversationCapable {
   /// 官方文档指定的跳过签名校验哑值：客户端未捕获到真实签名时
   /// (旧历史/异构模型/摘要削减) 填入该值跳过当前轮的签名强制校验。
   /// 探针实证 (2026-12, gemini-4-hydrogen)：thought 步携带该值可通过校验。
@@ -74,6 +76,18 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
   @override
   String get requestProtocolPrompt =>
       promptToolUse ? PromptToolCodec.instructions : '';
+
+  /// 当前模型是否支持 Google Interactions API 中段 `system_input` 与动态工具变更。
+  /// 探针实证 (2026-12-05, /v1beta/interactions)：gemini-4-hydrogen / gemini-4-argon
+  /// 在无状态全量 `input` 回放中均原生支持 `system_input`（含 `added_tools` / `removed_tools`）。
+  static bool supportsMidConversationSystemInputForModel(String modelId) {
+    final lower = normalizeModelId(modelId).toLowerCase();
+    return lower.startsWith('gemini-4');
+  }
+
+  @override
+  bool get supportsMidConversationSystemInput =>
+      !promptToolUse && supportsMidConversationSystemInputForModel(modelId);
 
   /// 规范化发送给 Google Interactions API 的模型 ID (剥离前导 `models/`)
   static String normalizeModelId(String rawModelId) {
@@ -136,6 +150,20 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
     required List<AgentTool> tools,
     double temperature = 0.7,
     String? promptCacheKey,
+  }) => streamChatWithOptions(
+    messages: messages,
+    tools: tools,
+    temperature: temperature,
+    promptCacheKey: promptCacheKey,
+  );
+
+  @override
+  Stream<HarnessEvent> streamChatWithOptions({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+    bool disableToolCalling = false,
   }) async* {
     if (apiKey.trim().isEmpty) {
       yield const ErrorEvent(
@@ -159,6 +187,7 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
       promptToolUse: promptToolUse,
       temperature: temperature,
       stream: streaming,
+      disableToolCalling: disableToolCalling,
     );
 
     final cachePolicy = PromptCachePolicy(
@@ -233,23 +262,67 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
     required bool promptToolUse,
     double? temperature,
     bool stream = true,
+    bool disableToolCalling = false,
   }) {
     final normalizedMessages = normalizeToolCallIds(messages);
+    final supportsMidSystem = supportsMidConversationSystemInputForModel(
+      modelId,
+    );
 
     final systemSegments = <String>[];
     final inputSteps = <Map<String, dynamic>>[];
     final toolNameByCallId = <String, String>{};
+    final effectiveTopTools = <String, Map<String, dynamic>>{
+      for (final t in tools)
+        t.name: <String, dynamic>{
+          'type': 'function',
+          'name': t.name,
+          'description': t.description,
+          'parameters': t.parameters,
+        },
+    };
 
     if (promptToolUse) {
       final serialized = PromptToolCodec.serialize(normalizedMessages, tools);
+      var sawConversationStep = false;
+      final pendingPromptSystemTexts = <String>[];
+
+      void flushPromptSystem({required bool beforeUserInput}) {
+        if (pendingPromptSystemTexts.isEmpty) return;
+        final prevType = inputSteps.isEmpty
+            ? null
+            : inputSteps.last['type'] as String?;
+        final canEmit =
+            beforeUserInput &&
+            supportsMidSystem &&
+            (prevType == null || prevType == 'model_output');
+        final joined = pendingPromptSystemTexts.join('\n\n');
+        if (canEmit) {
+          inputSteps.add({
+            'type': 'system_input',
+            'content': [
+              {'type': 'text', 'text': joined},
+            ],
+          });
+        } else {
+          systemSegments.add(joined);
+        }
+        pendingPromptSystemTexts.clear();
+      }
+
       for (final item in serialized) {
         final role = item['role'] as String? ?? '';
         final content = item['content'];
         if (role == 'system') {
           if (content is String && content.trim().isNotEmpty) {
-            systemSegments.add(content);
+            if (!sawConversationStep && systemSegments.isEmpty) {
+              systemSegments.add(content);
+            } else {
+              pendingPromptSystemTexts.add(content.trim());
+            }
           }
         } else if (role == 'assistant') {
+          sawConversationStep = true;
           final text = content is String ? content : '';
           if (text.isNotEmpty) {
             inputSteps.add({
@@ -260,6 +333,7 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
             });
           }
         } else if (role == 'user') {
+          sawConversationStep = true;
           final parts = <Map<String, dynamic>>[];
           if (content is String) {
             parts.add({'type': 'text', 'text': content});
@@ -283,13 +357,86 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
             }
           }
           if (parts.isNotEmpty) {
+            flushPromptSystem(beforeUserInput: true);
             inputSteps.add({'type': 'user_input', 'content': parts});
           }
         }
       }
+      flushPromptSystem(beforeUserInput: false);
     } else {
       final pendingCallIds = <String>[];
       final pendingToolImageParts = <Map<String, dynamic>>[];
+      var sawConversationStep = false;
+      final pendingSystemTexts = <String>[];
+      final pendingRemovedTools = <String>[];
+      final pendingAddedTools = <String, Map<String, dynamic>>{};
+
+      void absorbMidSystem(AgentMessage msg) {
+        final trimmed = msg.content.trim();
+        if (trimmed.isNotEmpty) {
+          pendingSystemTexts.add(trimmed);
+        }
+        for (final rawName in msg.removedToolNames) {
+          final name = rawName.trim();
+          if (name.isEmpty) continue;
+          pendingAddedTools.remove(name);
+          if (!pendingRemovedTools.contains(name)) {
+            pendingRemovedTools.add(name);
+          }
+        }
+        for (final spec in msg.addedTools) {
+          pendingAddedTools[spec.name] = spec.toInteractionsJson();
+        }
+      }
+
+      // 探针实证 (2026-12-05, gemini-4-hydrogen / gemini-4-argon):
+      // system_input 必须紧贴在 user_input 之前，且绝不能紧跟 function_result
+      // (否则返回 HTTP 400 invalid_request)。不满足前置条件或旧模型时安全折叠到顶层。
+      void flushPendingMidSystem({required bool beforeUserInput}) {
+        if (pendingSystemTexts.isEmpty &&
+            pendingRemovedTools.isEmpty &&
+            pendingAddedTools.isEmpty) {
+          return;
+        }
+        final prevType = inputSteps.isEmpty
+            ? null
+            : inputSteps.last['type'] as String?;
+        final canEmitInlineStep =
+            beforeUserInput &&
+            supportsMidSystem &&
+            (prevType == null || prevType == 'model_output');
+        if (canEmitInlineStep) {
+          final step = <String, dynamic>{'type': 'system_input'};
+          if (pendingSystemTexts.isNotEmpty) {
+            step['content'] = [
+              {'type': 'text', 'text': pendingSystemTexts.join('\n\n')},
+            ];
+          }
+          if (pendingRemovedTools.isNotEmpty) {
+            step['removed_tools'] = [
+              for (final name in pendingRemovedTools)
+                {'type': 'function', 'name': name},
+            ];
+          }
+          if (pendingAddedTools.isNotEmpty) {
+            step['added_tools'] = pendingAddedTools.values.toList();
+          }
+          inputSteps.add(step);
+        } else {
+          if (pendingSystemTexts.isNotEmpty) {
+            systemSegments.add(pendingSystemTexts.join('\n\n'));
+          }
+          for (final name in pendingRemovedTools) {
+            effectiveTopTools.remove(name);
+          }
+          for (final entry in pendingAddedTools.entries) {
+            effectiveTopTools[entry.key] = entry.value;
+          }
+        }
+        pendingSystemTexts.clear();
+        pendingRemovedTools.clear();
+        pendingAddedTools.clear();
+      }
 
       void flushToolImages() {
         if (pendingToolImageParts.isEmpty) return;
@@ -309,11 +456,19 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
         }
         switch (msg.role) {
           case AgentRole.system:
-            if (msg.content.trim().isNotEmpty) {
-              systemSegments.add(msg.content);
+            if (!sawConversationStep &&
+                !msg.hasMidConversationTools &&
+                !msg.isUserSystemInstruction) {
+              if (msg.content.trim().isNotEmpty) {
+                systemSegments.add(msg.content);
+              }
+            } else {
+              absorbMidSystem(msg);
             }
 
           case AgentRole.user:
+            sawConversationStep = true;
+            flushPendingMidSystem(beforeUserInput: true);
             final contentParts = <Map<String, dynamic>>[
               if (msg.content.isNotEmpty || msg.images.isEmpty)
                 {'type': 'text', 'text': msg.content},
@@ -331,6 +486,7 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
             inputSteps.add({'type': 'user_input', 'content': contentParts});
 
           case AgentRole.assistant:
+            sawConversationStep = true;
             final signature = _resolveAssistantThoughtSignature(msg);
             final hasToolCalls = msg.toolCalls?.isNotEmpty ?? false;
             // Interactions API 无状态模式契约 (探针实证 2026-12):
@@ -378,6 +534,7 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
             }
 
           case AgentRole.tool:
+            sawConversationStep = true;
             var callId = msg.toolCallId?.trim() ?? '';
             if (callId.isEmpty && pendingCallIds.isNotEmpty) {
               callId = pendingCallIds.removeAt(0);
@@ -442,8 +599,10 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
         }
       }
       flushToolImages();
+      flushPendingMidSystem(beforeUserInput: false);
     }
 
+    final resolvedTools = effectiveTopTools.values.toList();
     final generationConfig = <String, dynamic>{
       'thinking_level': resolveThinkingLevel(
         thinkingEffort,
@@ -452,7 +611,8 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
       ),
       'thinking_summaries': reasoning ? 'auto' : 'none',
       'temperature': ?temperature,
-      if (tools.isNotEmpty && !promptToolUse) 'tool_choice': 'auto',
+      if (resolvedTools.isNotEmpty && !promptToolUse)
+        'tool_choice': disableToolCalling ? 'none' : 'auto',
     };
 
     return <String, dynamic>{
@@ -460,17 +620,7 @@ class GoogleInteractionsProvider implements LlmProvider, LlmRequestOverhead {
       if (systemSegments.isNotEmpty)
         'system_instruction': systemSegments.join('\n\n'),
       'input': inputSteps,
-      if (tools.isNotEmpty && !promptToolUse)
-        'tools': tools
-            .map(
-              (t) => <String, dynamic>{
-                'type': 'function',
-                'name': t.name,
-                'description': t.description,
-                'parameters': t.parameters,
-              },
-            )
-            .toList(),
+      if (resolvedTools.isNotEmpty && !promptToolUse) 'tools': resolvedTools,
       'generation_config': generationConfig,
       'stream': stream,
     };

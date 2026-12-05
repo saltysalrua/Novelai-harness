@@ -292,6 +292,9 @@ mixin _StudioHarnessMixin on _StudioCore {
       DescribeToolsTool(
         registry: _toolRegistry,
         isToolAllowed: _harness.isToolExecutionAllowed,
+        onToolsDescribed: (described) {
+          _harness.mountSecondaryTools(described.map((t) => t.name));
+        },
       ),
     );
 
