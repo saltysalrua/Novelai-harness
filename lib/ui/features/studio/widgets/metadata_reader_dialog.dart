@@ -795,6 +795,73 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           onTap: _blindExtracting ? null : _extractBlindWatermark,
         ),
         AppToolChip(
+          icon: Icons.add_photo_alternate_outlined,
+          label: l10n.metadataImportToCanvas,
+          variant: AppToolChipVariant.tinted,
+          unselectedBackgroundColor: colors.elevatedBackground,
+          onTap: () async {
+            final nav = Navigator.of(context);
+            final imported = await widget.viewModel.importImageToCanvas(
+              widget.imageBytes!,
+              fileName: widget.fileName,
+            );
+            if (!context.mounted) return;
+            if (imported != null) {
+              showAppToast(
+                context,
+                message: l10n.canvasImportedToCanvas,
+                tone: AppToastTone.success,
+              );
+              nav.pop();
+            }
+          },
+        ),
+        AppToolChip(
+          icon: Icons.transform_outlined,
+          label: l10n.metadataSendToImg2Img,
+          variant: AppToolChipVariant.tinted,
+          unselectedBackgroundColor: colors.elevatedBackground,
+          onTap: () async {
+            final nav = Navigator.of(context);
+            final ok = await widget.viewModel.setImg2ImgReferenceFromBytes(
+              widget.imageBytes!,
+              fileName: widget.fileName,
+              switchToTab: true,
+            );
+            if (!context.mounted) return;
+            if (ok) {
+              showAppToast(
+                context,
+                message: l10n.canvasAddedToImg2Img,
+                tone: AppToastTone.success,
+              );
+              nav.pop();
+            }
+          },
+        ),
+        AppToolChip(
+          icon: Icons.auto_fix_high_outlined,
+          label: l10n.metadataSendToInpaint,
+          variant: AppToolChipVariant.tinted,
+          unselectedBackgroundColor: colors.elevatedBackground,
+          onTap: () async {
+            final nav = Navigator.of(context);
+            final ok = await widget.viewModel.sendBytesToInpaint(
+              widget.imageBytes!,
+              fileName: widget.fileName,
+            );
+            if (!context.mounted) return;
+            if (ok) {
+              showAppToast(
+                context,
+                message: l10n.canvasSentToInpaint,
+                tone: AppToastTone.success,
+              );
+              nav.pop();
+            }
+          },
+        ),
+        AppToolChip(
           icon: Icons.photo_library_outlined,
           label: l10n.metadataImportAsReference,
           variant: AppToolChipVariant.tinted,

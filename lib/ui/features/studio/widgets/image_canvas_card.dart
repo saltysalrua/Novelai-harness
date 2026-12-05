@@ -1,7 +1,6 @@
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/services/image_metadata_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -16,7 +15,6 @@ import 'freeform_annotation_board.dart';
 import 'image_canvas_actions.dart';
 import 'image_stream_view.dart';
 import 'inpaint_canvas_overlay.dart';
-import 'metadata_reader_dialog.dart';
 
 /// 中间画板卡片：垂直图像流 + 可收起历史侧边栏 + 浮动徽章/横幅 + 角色位置交互画板 + 外部图片拖拽与粘贴导入
 class ImageCanvasCard extends StatefulWidget {
@@ -243,29 +241,18 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _stream.scrollToTop();
   }
 
-  /// 有 AI 元数据则弹窗检查，无元数据则回退导入为参考图
+  /// 外部图片拖入画板：弹出导入动作选择弹窗，允许选择读取元数据、
+  /// 设为图生图、用于局部修复、设为精准参考、设为 Vibe Transfer 或导入大画布。
   Future<void> _inspectOrImportImage(Uint8List bytes, String fileName) async {
-    final metadata = await ImageMetadataService.parseMetadataAsync(bytes);
-    if (metadata != null && metadata.hasData && mounted) {
-      await MetadataReaderDialog.show(
-        context,
-        metadata: metadata,
-        imageBytes: bytes,
-        fileName: fileName,
-        viewModel: widget.viewModel,
-      );
-    } else if (mounted) {
-      await widget.viewModel.board.importReferenceImageFromBytes(
-        bytes,
-        fileName: fileName,
-      );
-      if (mounted) {
-        showCanvasSnackBar(
-          context,
-          context.l10n.canvasImportedReference(fileName),
-        );
-      }
-    }
+    if (!mounted) return;
+    await promptAndHandleImportedImage(
+      context,
+      widget.viewModel,
+      imageBytes: bytes,
+      fileName: fileName,
+      dialogTitle: context.l10n.importImageDialogTitle,
+      onSwitchToStudioPanel: widget.onSentToInpaint,
+    );
   }
 
   @override

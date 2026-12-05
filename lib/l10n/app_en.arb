@@ -2364,5 +2364,41 @@
   "librarySortFavoriteFirst": "Favorites first",
   "librarySortTitleAsc": "Name A→Z",
   "librarySortTitleDesc": "Name Z→A",
-  "librarySortCategory": "By category"
+  "librarySortCategory": "By category",
+  "referenceSubTabPrecise": "Precise",
+  "referenceSubTabVibe": "Vibe",
+  "img2imgTabTitle": "Img2Img",
+  "img2imgEmptyTitle": "No Img2Img base image",
+  "img2imgDropTitle": "Drop image to set Img2Img base",
+  "img2imgDropSubtitle": "Supports PNG / JPG / WebP",
+  "img2imgStrength": "Strength",
+  "img2imgNoise": "Noise",
+  "img2imgSyncResolution": "Match Size ({width}×{height})",
+  "@img2imgSyncResolution": {
+    "placeholders": {
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "img2imgResolutionSynced": "Generation size set to {width}×{height}",
+  "@img2imgResolutionSynced": {
+    "placeholders": {
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "img2imgComfyModeHint": "ComfyUI mode is active. Img2Img only applies in NovelAI mode.",
+  "img2imgDefaultName": "Img2Img Base",
+  "canvasActionSendToImg2Img": "Use for Img2Img",
+  "canvasAddedToImg2Img": "Set as Img2Img base image",
+  "canvasSentToInpaint": "Sent to Inpaint",
+  "importImageDialogTitle": "Import Image",
+  "pasteActionImg2Img": "Use for Img2Img",
+  "pasteActionInpaint": "Use for Inpaint",
+  "metadataSendToImg2Img": "Use for Img2Img",
+  "metadataSendToInpaint": "Use for Inpaint",
+  "inpaintImportImage": "Import Image",
+  "pasteActionImportToCanvas": "Import to Canvas",
+  "canvasImportedToCanvas": "Imported to canvas",
+  "metadataImportToCanvas": "Import to Canvas"
 }

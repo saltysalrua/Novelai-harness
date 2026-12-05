@@ -5,14 +5,14 @@ mixin _StudioReferencesMixin on _StudioCore {
   int _preciseRefSeq = 0;
   int _vibeRefSeq = 0;
 
-  /// 侧边栏「参考」页当前子页签：0 = 精准参考，1 = Vibe Transfer
+  /// 侧边栏「参考」页当前子页签：0 = 精准参考，1 = Vibe Transfer，2 = 图生图
   int _referenceSubTab = 0;
   final Set<String> _encodingVibeIds = <String>{};
 
   int get referenceSubTab => _referenceSubTab;
 
   void setReferenceSubTab(int index) {
-    final normalized = index == 1 ? 1 : 0;
+    final normalized = index.clamp(0, 2);
     if (_referenceSubTab == normalized) return;
     _referenceSubTab = normalized;
     notifyListeners();
@@ -105,9 +105,8 @@ mixin _StudioReferencesMixin on _StudioCore {
     NaiGeneratedImage image, {
     NaiPreciseRefType? type,
   }) async {
-    await ensureImageLoaded(image);
-    final bytes = image.bytes;
-    if (bytes.isEmpty) return false;
+    final bytes = await ensureImageLoaded(image) ?? getImageBytes(image);
+    if (bytes == null || bytes.isEmpty) return false;
     addPreciseReferenceFromBytes(
       bytes,
       fileName: image.localFilePath != null
@@ -183,9 +182,11 @@ mixin _StudioReferencesMixin on _StudioCore {
   /// 当前生效 Vibe Transfer 数量
   int get effectiveVibeReferenceCount => effectiveVibeReferences.length;
 
-  /// 是否存在任一激活的参考引导 (精准参考或 Vibe Transfer，用于侧栏状态圆点)
+  /// 是否存在任一激活的参考引导 (精准参考 / Vibe Transfer / 图生图，用于侧栏状态圆点)
   bool get hasActiveReferenceGuide =>
-      effectivePreciseReferenceCount > 0 || effectiveVibeReferenceCount > 0;
+      effectivePreciseReferenceCount > 0 ||
+      effectiveVibeReferenceCount > 0 ||
+      hasEffectiveImg2Img;
 
   /// 多张编码式 Vibe 是否归一化强度
   bool get normalizeVibeStrength => _params.normalizeVibeStrength;
@@ -278,9 +279,8 @@ mixin _StudioReferencesMixin on _StudioCore {
 
   /// 将画板/历史中的生成图添加到 Vibe Transfer 并切到对应子页
   Future<bool> sendImageToVibeTransfer(NaiGeneratedImage image) async {
-    await ensureImageLoaded(image);
-    final bytes = image.bytes;
-    if (bytes.isEmpty) return false;
+    final bytes = await ensureImageLoaded(image) ?? getImageBytes(image);
+    if (bytes == null || bytes.isEmpty) return false;
     final fileName = image.localFilePath != null
         ? p.basename(image.localFilePath!)
         : '${image.id}.png';
@@ -422,5 +422,131 @@ mixin _StudioReferencesMixin on _StudioCore {
     _encodingVibeIds.clear();
     _params = _params.copyWith(vibeReferences: const []);
     notifyListeners();
+  }
+
+  // ==================== 图生图 (Image-to-Image) ====================
+
+  /// 当前工作台挂载的图生图底图配置 (未设置时为 null)
+  NaiImg2ImgReference? get img2imgReference => _params.img2imgReference;
+
+  /// 图生图是否处于启用且有效状态
+  bool get hasEffectiveImg2Img => _params.hasEffectiveImg2Img;
+
+  /// 当前图生图底图对应的 64 像素网格目标分辨率 (未知尺寸时返回 null)
+  ({int width, int height})? get img2imgTargetResolution {
+    final ref = _params.img2imgReference;
+    if (ref == null || !ref.hasDimensions) return null;
+    return Img2ImgImageService.resolveTargetResolution(ref.width!, ref.height!);
+  }
+
+  /// 从任意图片字节设置图生图底图 (文件选择 / 拖拽 / 剪贴板粘贴 / 导入弹窗共用)。
+  /// 替换图片时默认沿用当前已设置的强度与噪声值。
+  @override
+  Future<bool> setImg2ImgReferenceFromBytes(
+    Uint8List bytes, {
+    String? fileName,
+    double? strength,
+    double? noise,
+    bool switchToTab = false,
+  }) async {
+    if (bytes.isEmpty) return false;
+    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+    if (_disposed) return false;
+    final prev = _params.img2imgReference;
+    final next = NaiImg2ImgReference(
+      imageBytes: bytes,
+      fileName: fileName,
+      width: dims?.width,
+      height: dims?.height,
+      strength: (strength ?? prev?.strength ?? NaiImg2ImgReference.defaultStrength)
+          .clamp(
+            NaiImg2ImgReference.minStrength,
+            NaiImg2ImgReference.maxStrength,
+          )
+          .toDouble(),
+      noise: (noise ?? prev?.noise ?? NaiImg2ImgReference.defaultNoise)
+          .clamp(NaiImg2ImgReference.minNoise, NaiImg2ImgReference.maxNoise)
+          .toDouble(),
+      enabled: true,
+    );
+    _params = _params.copyWith(img2imgReference: next);
+    if (switchToTab) {
+      _referenceSubTab = 2;
+      setActiveSidebarTab(StudioSidebarTab.reference);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// 将画板/历史中的生成图设为图生图底图并切换到参考 -> 图生图子页签
+  @override
+  Future<bool> sendImageToImg2Img(NaiGeneratedImage image) async {
+    final bytes = await ensureImageLoaded(image) ?? getImageBytes(image);
+    if (bytes == null || bytes.isEmpty) return false;
+    final fileName = image.localFilePath != null
+        ? p.basename(image.localFilePath!)
+        : '${image.id}.png';
+    return setImg2ImgReferenceFromBytes(
+      bytes,
+      fileName: fileName,
+      switchToTab: true,
+    );
+  }
+
+  /// 更新图生图强度、噪声或启停状态
+  @override
+  void updateImg2ImgReference({
+    double? strength,
+    double? noise,
+    bool? enabled,
+  }) {
+    final current = _params.img2imgReference;
+    if (current == null) return;
+    final nextStrength = strength != null
+        ? strength
+              .clamp(
+                NaiImg2ImgReference.minStrength,
+                NaiImg2ImgReference.maxStrength,
+              )
+              .toDouble()
+        : current.strength;
+    final nextNoise = noise != null
+        ? noise
+              .clamp(NaiImg2ImgReference.minNoise, NaiImg2ImgReference.maxNoise)
+              .toDouble()
+        : current.noise;
+    final nextEnabled = enabled ?? current.enabled;
+    if (nextStrength == current.strength &&
+        nextNoise == current.noise &&
+        nextEnabled == current.enabled) {
+      return;
+    }
+    _params = _params.copyWith(
+      img2imgReference: current.copyWith(
+        strength: nextStrength,
+        noise: nextNoise,
+        enabled: nextEnabled,
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// 移除当前图生图底图
+  @override
+  void clearImg2ImgReference() {
+    if (_params.img2imgReference == null) return;
+    _params = _params.copyWith(clearImg2ImgReference: true);
+    notifyListeners();
+  }
+
+  /// 一键将工作台生成尺寸对齐到当前图生图底图的 64 网格推荐分辨率
+  @override
+  void applyImg2ImgTargetResolution() {
+    final target = img2imgTargetResolution;
+    if (target == null) return;
+    if (_params.width == target.width && _params.height == target.height) {
+      return;
+    }
+    updateParams(_params.copyWith(width: target.width, height: target.height));
   }
 }

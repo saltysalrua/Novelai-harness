@@ -8,10 +8,19 @@ import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 
-/// 全局 Ctrl+V 粘贴剪贴板图片后的目标动作
+/// 粘贴或导入外部图片后的目标动作
 enum ClipboardImageAction {
   /// 读取图片 AI 生成元数据
   readMetadata,
+
+  /// 直接放入工作台主画板与历史记录 (便于直接加水印、保存/导出或超分)
+  importToCanvas,
+
+  /// 设为侧边栏「图生图 (Img2Img)」底图
+  setImg2Img,
+
+  /// 设为局部修复 (Inpaint) 底图并切换到修复页签
+  sendToInpaint,
 
   /// 添加到侧边栏「精准参考 (Precise Reference)」
   addPreciseReference,
@@ -23,15 +32,17 @@ enum ClipboardImageAction {
   importToBoard,
 }
 
-/// 全局 Ctrl+V 粘贴图片动作选择弹窗
+/// 粘贴 / 导入图片动作选择弹窗
 ///
-/// 展示剪贴板图片缩略图与元数据检测状态，让用户明确选择后续用途，
-/// 同时支持数字键 `1~4` 快捷选择与 `ESC` 取消。
+/// 展示图片缩略图与元数据检测状态，让用户明确选择后续用途
+/// (读元数据 / 图生图 / 局部修复 / 精准参考 / Vibe Transfer / 大画布)，
+/// 同时支持数字键 `1~6` 快捷选择、`Enter` 确认默认项与 `ESC` 取消。
 class ClipboardImageActionDialog extends StatelessWidget {
   final Uint8List imageBytes;
   final String fileName;
   final ImageMetadataResult? metadata;
   final NaiModel currentModel;
+  final String? title;
 
   const ClipboardImageActionDialog({
     super.key,
@@ -39,6 +50,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
     required this.fileName,
     required this.metadata,
     required this.currentModel,
+    this.title,
   });
 
   static Future<ClipboardImageAction?> show(
@@ -47,6 +59,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
     required String fileName,
     required ImageMetadataResult? metadata,
     required NaiModel currentModel,
+    String? title,
   }) {
     return AppDialogScaffold.show<ClipboardImageAction>(
       context: context,
@@ -55,6 +68,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
         fileName: fileName,
         metadata: metadata,
         currentModel: currentModel,
+        title: title,
       ),
     );
   }
@@ -74,13 +88,28 @@ class ClipboardImageActionDialog extends StatelessWidget {
           highlight: true,
         ),
       _ActionSpec(
+        action: ClipboardImageAction.importToCanvas,
+        icon: Icons.add_photo_alternate_outlined,
+        title: l10n.pasteActionImportToCanvas,
+        highlight: !hasMetadata,
+      ),
+      _ActionSpec(
+        action: ClipboardImageAction.setImg2Img,
+        icon: Icons.transform_outlined,
+        title: l10n.pasteActionImg2Img,
+      ),
+      _ActionSpec(
+        action: ClipboardImageAction.sendToInpaint,
+        icon: Icons.auto_fix_high_outlined,
+        title: l10n.pasteActionInpaint,
+      ),
+      _ActionSpec(
         action: ClipboardImageAction.addPreciseReference,
         icon: Icons.style_outlined,
         title: l10n.pasteActionPrecise,
         subtitle: supportsPrecise
             ? null
             : l10n.pasteActionPreciseUnsupportedSubtitle,
-        highlight: !hasMetadata && supportsPrecise,
         muted: !supportsPrecise,
       ),
       _ActionSpec(
@@ -88,14 +117,12 @@ class ClipboardImageActionDialog extends StatelessWidget {
         icon: Icons.auto_awesome_motion_outlined,
         title: l10n.pasteActionVibe,
         subtitle: supportsVibe ? null : l10n.pasteActionVibeUnsupportedSubtitle,
-        highlight: !hasMetadata && !supportsPrecise && supportsVibe,
         muted: !supportsVibe,
       ),
       _ActionSpec(
         action: ClipboardImageAction.importToBoard,
         icon: Icons.dashboard_customize_outlined,
         title: l10n.pasteActionBoard,
-        highlight: !hasMetadata && !supportsPrecise && !supportsVibe,
       ),
     ];
   }
@@ -116,17 +143,23 @@ class ClipboardImageActionDialog extends StatelessWidget {
       LogicalKeyboardKey.digit2,
       LogicalKeyboardKey.digit3,
       LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+      LogicalKeyboardKey.digit7,
     ];
     final numpadKeys = <LogicalKeyboardKey>[
       LogicalKeyboardKey.numpad1,
       LogicalKeyboardKey.numpad2,
       LogicalKeyboardKey.numpad3,
       LogicalKeyboardKey.numpad4,
+      LogicalKeyboardKey.numpad5,
+      LogicalKeyboardKey.numpad6,
+      LogicalKeyboardKey.numpad7,
     ];
 
     return CallbackShortcuts(
       bindings: {
-        for (var i = 0; i < options.length && i < 4; i++) ...{
+        for (var i = 0; i < options.length && i < digitKeys.length; i++) ...{
           SingleActivator(digitKeys[i]): () =>
               Navigator.of(context).pop(options[i].action),
           SingleActivator(numpadKeys[i]): () =>
@@ -138,9 +171,9 @@ class ClipboardImageActionDialog extends StatelessWidget {
             Navigator.of(context).pop(defaultOption.action),
       },
       child: AppDialogScaffold(
-        title: l10n.pasteDialogTitle,
+        title: title ?? l10n.pasteDialogTitle,
         width: 420,
-        maxHeight: 520,
+        maxHeight: 620,
         minimalChrome: true,
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),

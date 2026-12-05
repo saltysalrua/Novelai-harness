@@ -82,6 +82,9 @@ class AnlasCalculator {
       model: params.model,
       isOpus: isOpus,
       opusQuotaExhausted: opusQuotaExhausted,
+      strength: params.hasEffectiveImg2Img
+          ? params.img2imgReference!.clampedStrength
+          : 1.0,
       preciseReferenceCount: activePreciseCount,
       vibeReferenceCount: activeVibes.length,
       vibeEncodeCount: pendingVibeEncodeCount,
@@ -97,6 +100,7 @@ class AnlasCalculator {
     required NaiModel model,
     bool isOpus = false,
     bool opusQuotaExhausted = false,
+    double strength = 1.0,
     int preciseReferenceCount = 0,
     int vibeReferenceCount = 0,
     int vibeEncodeCount = 0,
@@ -104,12 +108,17 @@ class AnlasCalculator {
     if (nSamples <= 0 || width <= 0 || height <= 0 || steps <= 0) return 0;
 
     final pixels = width * height;
+    final clampedStrength = strength.clamp(0.01, 1.0).toDouble();
 
-    // 单张基础价: 现代公式 (本客户端支持的全部为 V3+ 现代计费模型)
+    // 单张基础价: 现代公式 (本客户端支持的全部为 V3+ 现代计费模型)，
+    // 图生图按变化强度系数折算，单张下限 2 Anlas。
     final baseCost =
         (_areaCoefficient * pixels + _stepAreaCoefficient * pixels * steps)
             .ceil();
-    final perSample = math.max((baseCost * model.anlasMultiplier).ceil(), 2);
+    final perSample = math.max(
+      (baseCost * model.anlasMultiplier * clampedStrength).ceil(),
+      2,
+    );
 
     if (perSample > maximumPerSampleCost) return invalidCost;
 

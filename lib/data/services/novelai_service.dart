@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 import '../models/novelai_models.dart';
+import 'img2img_image_service.dart';
 import 'isolated_compute.dart';
 import 'precise_reference_image_service.dart';
 import 'vibe_transfer_service.dart';
@@ -121,10 +122,12 @@ class NovelAiService {
         apiKey: apiKey,
         params: params,
       );
+      final preparedImg2Img = await _prepareImg2ImgImage(params);
       final payload = params.toApiPayload(
         streaming: true,
         preparedReferenceImages: preparedRefs,
         preparedVibeImages: preparedVibes,
+        preparedImg2ImgImage: preparedImg2Img,
       );
       yield* _executeMsgpackStream(
         apiKey: apiKey,
@@ -157,9 +160,11 @@ class NovelAiService {
         apiKey: apiKey,
         params: params,
       );
+      final preparedImg2Img = await _prepareImg2ImgImage(params);
       final payload = params.toApiPayload(
         preparedReferenceImages: preparedRefs,
         preparedVibeImages: preparedVibes,
+        preparedImg2ImgImage: preparedImg2Img,
       );
       final body = jsonEncode(payload);
 
@@ -489,6 +494,16 @@ class NovelAiService {
     if (!hasYieldedFinal) {
       yield NaiStreamProgress.error(emptyStreamMessage);
     }
+  }
+
+  Future<String?> _prepareImg2ImgImage(NaiGenerationParams params) async {
+    final img2img = params.img2imgReference;
+    if (img2img == null || !img2img.isEffective) return null;
+    return Img2ImgImageService.prepareImageForRequest(
+      imageBytes: img2img.imageBytes,
+      targetWidth: params.width,
+      targetHeight: params.height,
+    );
   }
 
   Future<List<String>?> _preparePreciseReferences(

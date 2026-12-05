@@ -2364,5 +2364,41 @@
   "librarySortFavoriteFirst": "收藏优先",
   "librarySortTitleAsc": "名称 A→Z",
   "librarySortTitleDesc": "名称 Z→A",
-  "librarySortCategory": "按分类"
+  "librarySortCategory": "按分类",
+  "referenceSubTabPrecise": "精准参考",
+  "referenceSubTabVibe": "Vibe",
+  "img2imgTabTitle": "图生图",
+  "img2imgEmptyTitle": "暂无图生图底图",
+  "img2imgDropTitle": "松开鼠标设为图生图底图",
+  "img2imgDropSubtitle": "支持 PNG / JPG / WebP",
+  "img2imgStrength": "变化强度",
+  "img2imgNoise": "噪声量",
+  "img2imgSyncResolution": "同步尺寸 ({width}×{height})",
+  "@img2imgSyncResolution": {
+    "placeholders": {
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "img2imgResolutionSynced": "已同步生成尺寸为 {width}×{height}",
+  "@img2imgResolutionSynced": {
+    "placeholders": {
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "img2imgComfyModeHint": "当前处于 ComfyUI 模式，图生图仅在 NovelAI 模式下生效。",
+  "img2imgDefaultName": "图生图底图",
+  "canvasActionSendToImg2Img": "设为图生图",
+  "canvasAddedToImg2Img": "已设为图生图底图",
+  "canvasSentToInpaint": "已导入到局部修复",
+  "importImageDialogTitle": "导入图片",
+  "pasteActionImg2Img": "设为图生图",
+  "pasteActionInpaint": "用于局部修复",
+  "metadataSendToImg2Img": "设为图生图",
+  "metadataSendToInpaint": "用于局部修复",
+  "inpaintImportImage": "导入图片",
+  "pasteActionImportToCanvas": "放入画板",
+  "canvasImportedToCanvas": "已放入画板",
+  "metadataImportToCanvas": "放入画板"
 }

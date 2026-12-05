@@ -166,7 +166,9 @@ String buildStudioParamsReport(
   );
   var report = '$title\n${lines.join('\n')}';
   report += '\n\n角色提示词详情：\n$characterReport';
-  if (params.preciseReferences.isNotEmpty || params.vibeReferences.isNotEmpty) {
+  if (params.preciseReferences.isNotEmpty ||
+      params.vibeReferences.isNotEmpty ||
+      params.img2imgReference != null) {
     report += '\n\n参考引导状态：\n${buildReferenceGuidesReport(params)}';
   }
   return report;

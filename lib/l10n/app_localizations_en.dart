@@ -5607,4 +5607,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySortCategory => 'By category';
+
+  @override
+  String get referenceSubTabPrecise => 'Precise';
+
+  @override
+  String get referenceSubTabVibe => 'Vibe';
+
+  @override
+  String get img2imgTabTitle => 'Img2Img';
+
+  @override
+  String get img2imgEmptyTitle => 'No Img2Img base image';
+
+  @override
+  String get img2imgDropTitle => 'Drop image to set Img2Img base';
+
+  @override
+  String get img2imgDropSubtitle => 'Supports PNG / JPG / WebP';
+
+  @override
+  String get img2imgStrength => 'Strength';
+
+  @override
+  String get img2imgNoise => 'Noise';
+
+  @override
+  String img2imgSyncResolution(int width, int height) {
+    return 'Match Size ($width×$height)';
+  }
+
+  @override
+  String img2imgResolutionSynced(int width, int height) {
+    return 'Generation size set to $width×$height';
+  }
+
+  @override
+  String get img2imgComfyModeHint =>
+      'ComfyUI mode is active. Img2Img only applies in NovelAI mode.';
+
+  @override
+  String get img2imgDefaultName => 'Img2Img Base';
+
+  @override
+  String get canvasActionSendToImg2Img => 'Use for Img2Img';
+
+  @override
+  String get canvasAddedToImg2Img => 'Set as Img2Img base image';
+
+  @override
+  String get canvasSentToInpaint => 'Sent to Inpaint';
+
+  @override
+  String get importImageDialogTitle => 'Import Image';
+
+  @override
+  String get pasteActionImg2Img => 'Use for Img2Img';
+
+  @override
+  String get pasteActionInpaint => 'Use for Inpaint';
+
+  @override
+  String get metadataSendToImg2Img => 'Use for Img2Img';
+
+  @override
+  String get metadataSendToInpaint => 'Use for Inpaint';
+
+  @override
+  String get inpaintImportImage => 'Import Image';
+
+  @override
+  String get pasteActionImportToCanvas => 'Import to Canvas';
+
+  @override
+  String get canvasImportedToCanvas => 'Imported to canvas';
+
+  @override
+  String get metadataImportToCanvas => 'Import to Canvas';
 }

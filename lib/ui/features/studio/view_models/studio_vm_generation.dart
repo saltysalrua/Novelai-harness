@@ -497,6 +497,37 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
   }
 
+  /// 将外部图片直接放入工作台主画板与历史记录 (不修改图片像素，供直接加水印、导出、超分或调色盘)
+  Future<NaiGeneratedImage?> importImageToCanvas(
+    Uint8List bytes, {
+    String? fileName,
+  }) async {
+    if (bytes.isEmpty) return null;
+    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+    if (_disposed) return null;
+
+    final imported = await _repository.importImageToCanvas(
+      bytes: bytes,
+      width: dims?.width ?? 1024,
+      height: dims?.height ?? 1024,
+      saveDir: _config.saveDirectory,
+      originalFileName: fileName,
+      enablePersistence: _config.enableImagePersistence,
+      maxImages: _config.maxPersistentImages,
+    );
+    if (_disposed) return null;
+
+    if (board.isAnnotatingImage) {
+      board.exitAnnotatingModeQuietly();
+    }
+    if (_activeSidebarTab == StudioSidebarTab.inpaint) {
+      exitInpaintMode(expandSidebar: false);
+    }
+    _applyGeneratedImage(imported, wasViewingLatest: true);
+    notifyListeners();
+    return imported;
+  }
+
   /// 获取用于导出/复制的图像字节 (根据全局设置决定是否去元数据或添加水印)
   @override
   Future<Uint8List> getExportImageBytes(
@@ -504,11 +535,13 @@ mixin _StudioGenerationMixin on _StudioCore {
     bool raw = false,
   }) async {
     final bytes = await ensureImageLoaded(image) ?? image.bytes;
-    final rawBytes = ImageMetadataService.embedNovelAiMetadata(
-      pngBytes: bytes,
-      params: image.params,
-      seed: image.seed,
-    );
+    final rawBytes = image.isImportedReference
+        ? bytes
+        : ImageMetadataService.embedNovelAiMetadata(
+            pngBytes: bytes,
+            params: image.params,
+            seed: image.seed,
+          );
     if (raw) return rawBytes;
 
     return WatermarkService.processExportImage(

@@ -17,6 +17,7 @@ export 'nai_catalog.dart';
 export 'nai_character_prompt.dart';
 export 'nai_precise_reference.dart';
 export 'nai_vibe_reference.dart';
+export 'nai_img2img_reference.dart';
 export 'nai_generation_params.dart';
 export 'nai_image_result.dart';
 export 'nai_account_info.dart';

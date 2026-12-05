@@ -28,10 +28,8 @@ import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
 import '../widgets/agent_chat_card.dart';
 import '../widgets/annotation_history_strip.dart';
-import '../widgets/clipboard_image_action_dialog.dart';
 import '../widgets/image_canvas_actions.dart';
 import '../widgets/image_canvas_card.dart';
-import '../widgets/metadata_reader_dialog.dart';
 import '../widgets/notification_center_popover.dart';
 import '../widgets/parameter_card.dart';
 import '../widgets/prompt_library_view.dart';
@@ -348,62 +346,18 @@ class _StudioViewState extends State<StudioView> {
 
       final resolvedName =
           fileName ?? context.l10n.studioClipboardImageDefaultName;
-      final metadata = await ImageMetadataService.parseMetadataAsync(
-        imageBytes,
-      );
-      if (!mounted) return;
-
-      final action = await ClipboardImageActionDialog.show(
+      await promptAndHandleImportedImage(
         context,
+        _viewModel,
         imageBytes: imageBytes,
         fileName: resolvedName,
-        metadata: metadata,
-        currentModel: _viewModel.params.model,
-      );
-      if (action == null || !mounted) return;
-
-      switch (action) {
-        case ClipboardImageAction.readMetadata:
-          if (metadata != null && metadata.hasData) {
-            await MetadataReaderDialog.show(
-              context,
-              metadata: metadata,
-              imageBytes: imageBytes,
-              fileName: resolvedName,
-              viewModel: _viewModel,
-            );
-          }
-        case ClipboardImageAction.addPreciseReference:
-          _viewModel.addPreciseReferenceFromBytes(
-            imageBytes,
-            fileName: resolvedName,
-            switchToTab: true,
-          );
+        dialogTitle: context.l10n.pasteDialogTitle,
+        onSwitchToStudioPanel: () {
           if (_isNarrowViewport && _mobilePageIndex != 0) {
             _setMobilePage(0);
           }
-          showCanvasSnackBar(context, context.l10n.canvasAddedToReference);
-        case ClipboardImageAction.addVibeTransfer:
-          final added = await _viewModel.importVibeReferencesFromFile(
-            fileName: resolvedName,
-            bytes: imageBytes,
-            switchToTab: true,
-          );
-          if (added > 0 && mounted) {
-            if (_isNarrowViewport && _mobilePageIndex != 0) {
-              _setMobilePage(0);
-            }
-            showCanvasSnackBar(context, context.l10n.canvasAddedToVibe);
-          }
-        case ClipboardImageAction.importToBoard:
-          await _viewModel.board.importReferenceImageFromBytes(
-            imageBytes,
-            fileName: resolvedName,
-          );
-          if (mounted) {
-            showCanvasSnackBar(context, context.l10n.studioImportedReference);
-          }
-      }
+        },
+      );
     } catch (_) {
     } finally {
       _isHandlingGlobalPaste = false;

@@ -17,6 +17,7 @@ import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/context_menu.dart';
 import '../view_models/studio_view_model.dart';
+import 'clipboard_image_action_dialog.dart';
 import 'image_lightbox.dart';
 import 'metadata_reader_dialog.dart';
 import 'palette_inspector_dialog.dart';
@@ -105,6 +106,174 @@ Future<Uint8List?> _readPickedFileBytes(PlatformFile file) async {
     }
   }
   return null;
+}
+
+/// 弹出图片动作选择弹窗并执行选定动作 (全局 Ctrl+V 粘贴与画板拖拽导入共用单一事实源)
+Future<void> promptAndHandleImportedImage(
+  BuildContext context,
+  StudioViewModel viewModel, {
+  required Uint8List imageBytes,
+  required String fileName,
+  String? dialogTitle,
+  VoidCallback? onSwitchToStudioPanel,
+}) async {
+  if (imageBytes.isEmpty) return;
+  final metadata = await ImageMetadataService.parseMetadataAsync(imageBytes);
+  if (!context.mounted) return;
+
+  final action = await ClipboardImageActionDialog.show(
+    context,
+    imageBytes: imageBytes,
+    fileName: fileName,
+    metadata: metadata,
+    currentModel: viewModel.params.model,
+    title: dialogTitle,
+  );
+  if (action == null || !context.mounted) return;
+
+  await executeImportedImageAction(
+    context,
+    viewModel,
+    action: action,
+    imageBytes: imageBytes,
+    fileName: fileName,
+    metadata: metadata,
+    onSwitchToStudioPanel: onSwitchToStudioPanel,
+  );
+}
+
+/// 执行用户选定的图片导入目标动作
+Future<void> executeImportedImageAction(
+  BuildContext context,
+  StudioViewModel viewModel, {
+  required ClipboardImageAction action,
+  required Uint8List imageBytes,
+  required String fileName,
+  ImageMetadataResult? metadata,
+  VoidCallback? onSwitchToStudioPanel,
+}) async {
+  final l10n = context.l10n;
+  switch (action) {
+    case ClipboardImageAction.readMetadata:
+      if (metadata != null && metadata.hasData) {
+        await MetadataReaderDialog.show(
+          context,
+          metadata: metadata,
+          imageBytes: imageBytes,
+          fileName: fileName,
+          viewModel: viewModel,
+        );
+      }
+    case ClipboardImageAction.importToCanvas:
+      final imported = await viewModel.importImageToCanvas(
+        imageBytes,
+        fileName: fileName,
+      );
+      if (imported != null && context.mounted) {
+        showCanvasSnackBar(
+          context,
+          l10n.canvasImportedToCanvas,
+          tone: AppToastTone.success,
+        );
+      }
+    case ClipboardImageAction.setImg2Img:
+      final ok = await viewModel.setImg2ImgReferenceFromBytes(
+        imageBytes,
+        fileName: fileName,
+        switchToTab: true,
+      );
+      if (ok && context.mounted) {
+        onSwitchToStudioPanel?.call();
+        showCanvasSnackBar(
+          context,
+          l10n.canvasAddedToImg2Img,
+          tone: AppToastTone.success,
+        );
+      }
+    case ClipboardImageAction.sendToInpaint:
+      final ok = await viewModel.sendBytesToInpaint(
+        imageBytes,
+        fileName: fileName,
+      );
+      if (ok && context.mounted) {
+        onSwitchToStudioPanel?.call();
+        showCanvasSnackBar(
+          context,
+          l10n.canvasSentToInpaint,
+          tone: AppToastTone.success,
+        );
+      }
+    case ClipboardImageAction.addPreciseReference:
+      viewModel.addPreciseReferenceFromBytes(
+        imageBytes,
+        fileName: fileName,
+        switchToTab: true,
+      );
+      onSwitchToStudioPanel?.call();
+      showCanvasSnackBar(
+        context,
+        l10n.canvasAddedToReference,
+        tone: AppToastTone.success,
+      );
+    case ClipboardImageAction.addVibeTransfer:
+      final added = await viewModel.importVibeReferencesFromFile(
+        fileName: fileName,
+        bytes: imageBytes,
+        switchToTab: true,
+      );
+      if (added > 0 && context.mounted) {
+        onSwitchToStudioPanel?.call();
+        showCanvasSnackBar(
+          context,
+          l10n.canvasAddedToVibe,
+          tone: AppToastTone.success,
+        );
+      }
+    case ClipboardImageAction.importToBoard:
+      await viewModel.board.importReferenceImageFromBytes(
+        imageBytes,
+        fileName: fileName,
+      );
+      if (context.mounted) {
+        showCanvasSnackBar(context, l10n.canvasImportedReference(fileName));
+      }
+  }
+}
+
+/// 弹出文件选择器导入本地图片作为局部修复底图
+Future<void> pickAndImportImageForInpaint(
+  BuildContext context,
+  StudioViewModel viewModel,
+) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
+      allowMultiple: false,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    final bytes = await _readPickedFileBytes(file);
+    if (bytes == null || bytes.isEmpty) return;
+
+    final ok = await viewModel.sendBytesToInpaint(bytes, fileName: file.name);
+    if (ok && context.mounted) {
+      showCanvasSnackBar(
+        context,
+        context.l10n.canvasSentToInpaint,
+        tone: AppToastTone.success,
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      showCanvasSnackBar(
+        context,
+        context.l10n.metadataPickImageFailed(e.toString()),
+        tone: AppToastTone.error,
+      );
+    }
+  }
 }
 
 /// 弹出文件选择器导入外部参考图到大画布 (画板、批注画布、批注历史条共用)
@@ -338,6 +507,20 @@ List<ContextMenuAction> buildImageContextMenuActions(
       onTap: () => viewModel.sendImageToInpaint(image),
     ),
     ContextMenuItem(
+      icon: Icons.transform_outlined,
+      label: l10n.canvasActionSendToImg2Img,
+      onTap: () async {
+        final ok = await viewModel.sendImageToImg2Img(image);
+        if (context.mounted && ok) {
+          showCanvasSnackBar(
+            context,
+            l10n.canvasAddedToImg2Img,
+            tone: AppToastTone.success,
+          );
+        }
+      },
+    ),
+    ContextMenuItem(
       icon: Icons.style_outlined,
       label: l10n.canvasActionSendToReference,
       onTap: () async {
@@ -429,6 +612,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
             preciseReferences: viewModel.preciseReferences,
             vibeReferences: viewModel.vibeReferences,
             normalizeVibeStrength: viewModel.normalizeVibeStrength,
+            img2imgReference: viewModel.img2imgReference,
           ),
         );
         showCanvasSnackBar(context, l10n.canvasAppliedParams);

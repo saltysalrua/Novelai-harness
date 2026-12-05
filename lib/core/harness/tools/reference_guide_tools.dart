@@ -69,9 +69,10 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
   final effectivePrecise = params.effectivePreciseReferences();
   final vibes = params.vibeReferences;
   final effectiveVibes = params.effectiveVibeReferences();
+  final img2img = params.img2imgReference;
 
-  if (precise.isEmpty && vibes.isEmpty) {
-    return '当前未挂载任何精准参考或 Vibe Transfer。';
+  if (precise.isEmpty && vibes.isEmpty && img2img == null) {
+    return '当前未挂载任何精准参考、Vibe Transfer 或图生图底图。';
   }
 
   final buf = StringBuffer();
@@ -159,6 +160,22 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
         'info_extracted: ${v.informationExtracted.toStringAsFixed(2)} | $status',
       );
     }
+  }
+
+  if (img2img != null) {
+    final name =
+        (img2img.fileName != null && img2img.fileName!.trim().isNotEmpty)
+        ? img2img.fileName!.trim()
+        : 'img2img';
+    final dimText = img2img.hasDimensions
+        ? ' (${img2img.width}x${img2img.height})'
+        : '';
+    final status = img2img.isEffective ? '生效 (action: img2img)' : '已禁用';
+    buf.writeln(
+      '图生图 (Img2Img)：\n'
+      '  - $name$dimText | strength: ${img2img.clampedStrength.toStringAsFixed(2)}, '
+      'noise: ${img2img.clampedNoise.toStringAsFixed(2)} | $status',
+    );
   }
 
   return buf.toString().trimRight();

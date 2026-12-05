@@ -555,6 +555,7 @@ class NovelAiRepository {
     bool isUpscaled = false,
     bool isInpainted = false,
     bool isAiEdited = false,
+    bool isImportedReference = false,
     DateTime? createdAt,
     String? outputModel,
   }) async {
@@ -582,6 +583,7 @@ class NovelAiRepository {
       isUpscaled: isUpscaled,
       isInpainted: isInpainted,
       isAiEdited: isAiEdited,
+      isImportedReference: isImportedReference,
     );
     _history.insert(0, _historySnapshot(image));
     return image;
@@ -1422,6 +1424,53 @@ class NovelAiRepository {
       await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
     }
     return updated;
+  }
+
+  /// 将外部导入图片直接放入工作台画板与历史记录 (原图存入 cache 且标记为未保存，
+  /// 供直接加水印、保存/导出、超分放大或查看调色盘，不覆盖目标导出目录)
+  Future<NaiGeneratedImage> importImageToCanvas({
+    required Uint8List bytes,
+    required int width,
+    required int height,
+    required String saveDir,
+    String? originalFileName,
+    bool enablePersistence = true,
+    int maxImages = 50,
+  }) async {
+    final now = DateTime.now();
+    final timeStr = DateFormat('yyyyMMdd_HHmmss').format(now);
+    final rawExt = originalFileName != null && originalFileName.contains('.')
+        ? p.extension(originalFileName).toLowerCase()
+        : '.png';
+    final ext = rawExt.isNotEmpty && rawExt.length <= 6 ? rawExt : '.png';
+    final id = 'import_${now.microsecondsSinceEpoch}';
+    final cacheFileName =
+        'nai_import_${timeStr}_${now.millisecondsSinceEpoch % 10000}$ext';
+    final cachePath = saveDir.isNotEmpty
+        ? await _writeImageFile(cacheDirOf(saveDir), cacheFileName, bytes)
+        : null;
+
+    final image = await _recordGenerated(
+      id: id,
+      bytes: bytes,
+      filePath: cachePath,
+      originalFilePath: cachePath,
+      params: NaiGenerationParams(
+        prompt: originalFileName?.trim() ?? '',
+        width: width > 0 ? width : 1024,
+        height: height > 0 ? height : 1024,
+      ),
+      outputModel: 'import',
+      seed: -1,
+      createdAt: now,
+      isUnsaved: true,
+      isImportedReference: true,
+    );
+
+    if (enablePersistence && saveDir.isNotEmpty) {
+      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
+    }
+    return image;
   }
 
   /// 导入外部参考图片 (从外部拖入、粘贴或文件选择) 并写入历史记录

@@ -123,14 +123,15 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
     super.dispose();
   }
 
-  /// 将原始值吸附到步长网格 (步长未整除范围时仍保证吸附正确)
+  /// 将原始值吸附到步长网格 (优先对齐 step 的自然整数倍，避免 min=0.01、
+  /// step=0.05 时整条网格偏移 0.01 产生 0.06 / 0.11 / ... / 0.96 且滑不到 max)
   double _snapToStep(double v) {
     final step = widget.step;
     if (step == null || step <= 0) return v;
-    final span = widget.max - widget.min;
-    final maxIndex = (span / step).floor();
-    final index = ((v - widget.min) / step).round().clamp(0, maxIndex);
-    return (widget.min + index * step).clamp(widget.min, widget.max);
+    if (v <= widget.min) return widget.min;
+    if (v >= widget.max) return widget.max;
+    final snapped = (v / step).round() * step;
+    return snapped.clamp(widget.min, widget.max).toDouble();
   }
 
   void _submit(String val) {

@@ -281,4 +281,35 @@ void main() {
     expect(sentA.bytes, isEmpty);
     expect(sentB.bytes, isEmpty);
   });
+
+  test('空 bytes 的历史快照也能成功发送到精准参考、Vibe Transfer 与图生图', () async {
+    final bytes = _png(64, 128, 220);
+    final file = File(p.join(temp.path, 'ref_source.png'));
+    await file.writeAsBytes(bytes);
+    final service = _InfillService(_png(1, 1, 1));
+    final repo = _CountingRepository(service: service);
+    repo.addImageForTesting(
+      _image(id: 'hist-ref', bytes: Uint8List(0), path: file.path),
+    );
+    final history = repo.history.first;
+    expect(history.bytes, isEmpty);
+
+    final vm = StudioViewModel(repository: repo);
+    addTearDown(vm.dispose);
+
+    final preciseOk = await vm.sendImageToPreciseReference(history);
+    expect(preciseOk, isTrue);
+    expect(vm.preciseReferences.length, equals(1));
+    expect(vm.preciseReferences.first.imageBytes, equals(bytes));
+
+    final vibeOk = await vm.sendImageToVibeTransfer(history);
+    expect(vibeOk, isTrue);
+    expect(vm.vibeReferences.length, equals(1));
+    expect(vm.vibeReferences.first.rawImageBytes, equals(bytes));
+
+    final img2imgOk = await vm.sendImageToImg2Img(history);
+    expect(img2imgOk, isTrue);
+    expect(vm.img2imgReference, isNotNull);
+    expect(vm.img2imgReference!.imageBytes, equals(bytes));
+  });
 }

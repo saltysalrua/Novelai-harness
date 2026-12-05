@@ -17,6 +17,7 @@ import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
+import 'image_canvas_actions.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///
@@ -956,13 +957,26 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    l10n.inpaintOverlayEmptyHint,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.colors.textSecondary,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.inpaintOverlayEmptyHint,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AppActionButton(
+                        label: l10n.inpaintImportImage,
+                        icon: Icons.add_photo_alternate_outlined,
+                        variant: AppActionButtonVariant.outlined,
+                        onPressed: () =>
+                            pickAndImportImageForInpaint(context, vm),
+                      ),
+                    ],
                   ),
                 ),
               ),

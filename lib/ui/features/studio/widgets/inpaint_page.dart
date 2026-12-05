@@ -4,6 +4,7 @@ import '../../../../data/services/prompt_token_counter_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_collapsible_section.dart';
 import '../../../core/widgets/app_dropdown.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_toggle_controls.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
+import 'image_canvas_actions.dart';
 import 'prompt_editor_card.dart';
 import 'rich_prompt_text_controller.dart';
 import 'studio_shared.dart';
@@ -120,7 +122,19 @@ class _InpaintPageState extends State<InpaintPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PageHeader(title: l10n.inpaintPageTitle),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
+                  const SizedBox(width: 8),
+                  AppActionButton(
+                    label: l10n.inpaintImportImage,
+                    icon: Icons.add_photo_alternate_outlined,
+                    variant: AppActionButtonVariant.outlined,
+                    onPressed: () => pickAndImportImageForInpaint(context, vm),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
 
               // 1. 修复模式切换 (AppSegmentedCardBar 选项)

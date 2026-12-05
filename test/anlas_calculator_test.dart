@@ -532,4 +532,79 @@ void main() {
       );
     });
   });
+
+  group('图生图 (Img2Img) Anlas 强度折算计费', () {
+    test('按变化强度系数折算单张消耗并维持 2 Anlas 下限', () {
+      // V3 832x1216@28 原价 20，strength=0.5 → ceil(20 * 0.5) = 10
+      expect(
+        AnlasCalculator.calculateFromValues(
+          width: 832,
+          height: 1216,
+          steps: 28,
+          nSamples: 1,
+          model: NaiModel.v3,
+          isOpus: false,
+          strength: 0.5,
+        ),
+        equals(10),
+      );
+      // 极低强度仍有 2 Anlas 单张下限
+      expect(
+        AnlasCalculator.calculateFromValues(
+          width: 832,
+          height: 1216,
+          steps: 28,
+          nSamples: 1,
+          model: NaiModel.v3,
+          isOpus: false,
+          strength: 0.01,
+        ),
+        equals(2),
+      );
+    });
+
+    test('estimateGenerationCost 仅在图生图启用时按强度折算，Opus 免费区间仍免首张', () {
+      final activeParams = NaiGenerationParams(
+        prompt: '1girl',
+        model: NaiModel.v5Full,
+        width: 832,
+        height: 1216,
+        steps: 28,
+        img2imgReference: NaiImg2ImgReference(
+          imageBytes: Uint8List.fromList([1, 2, 3]),
+          strength: 0.5,
+          enabled: true,
+        ),
+      );
+      // V5 非 Opus 原价 30 → 30 * 0.5 = 15
+      expect(
+        AnlasCalculator.estimateGenerationCost(
+          params: activeParams,
+          isOpus: false,
+        ),
+        equals(15),
+      );
+      // Opus 免费区间首张仍为 0
+      expect(
+        AnlasCalculator.estimateGenerationCost(
+          params: activeParams,
+          isOpus: true,
+        ),
+        equals(0),
+      );
+      // 停用图生图后恢复原价 30
+      final disabledParams = activeParams.copyWith(
+        img2imgReference: activeParams.img2imgReference!.copyWith(
+          enabled: false,
+        ),
+      );
+      expect(
+        AnlasCalculator.estimateGenerationCost(
+          params: disabledParams,
+          isOpus: false,
+        ),
+        equals(30),
+      );
+    });
+  });
 }

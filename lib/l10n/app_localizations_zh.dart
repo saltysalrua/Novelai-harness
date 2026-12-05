@@ -5255,4 +5255,80 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get librarySortCategory => '按分类';
+
+  @override
+  String get referenceSubTabPrecise => '精准参考';
+
+  @override
+  String get referenceSubTabVibe => 'Vibe';
+
+  @override
+  String get img2imgTabTitle => '图生图';
+
+  @override
+  String get img2imgEmptyTitle => '暂无图生图底图';
+
+  @override
+  String get img2imgDropTitle => '松开鼠标设为图生图底图';
+
+  @override
+  String get img2imgDropSubtitle => '支持 PNG / JPG / WebP';
+
+  @override
+  String get img2imgStrength => '变化强度';
+
+  @override
+  String get img2imgNoise => '噪声量';
+
+  @override
+  String img2imgSyncResolution(int width, int height) {
+    return '同步尺寸 ($width×$height)';
+  }
+
+  @override
+  String img2imgResolutionSynced(int width, int height) {
+    return '已同步生成尺寸为 $width×$height';
+  }
+
+  @override
+  String get img2imgComfyModeHint => '当前处于 ComfyUI 模式，图生图仅在 NovelAI 模式下生效。';
+
+  @override
+  String get img2imgDefaultName => '图生图底图';
+
+  @override
+  String get canvasActionSendToImg2Img => '设为图生图';
+
+  @override
+  String get canvasAddedToImg2Img => '已设为图生图底图';
+
+  @override
+  String get canvasSentToInpaint => '已导入到局部修复';
+
+  @override
+  String get importImageDialogTitle => '导入图片';
+
+  @override
+  String get pasteActionImg2Img => '设为图生图';
+
+  @override
+  String get pasteActionInpaint => '用于局部修复';
+
+  @override
+  String get metadataSendToImg2Img => '设为图生图';
+
+  @override
+  String get metadataSendToInpaint => '用于局部修复';
+
+  @override
+  String get inpaintImportImage => '导入图片';
+
+  @override
+  String get pasteActionImportToCanvas => '放入画板';
+
+  @override
+  String get canvasImportedToCanvas => '已放入画板';
+
+  @override
+  String get metadataImportToCanvas => '放入画板';
 }

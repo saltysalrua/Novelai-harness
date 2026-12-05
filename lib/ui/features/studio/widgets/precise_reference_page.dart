@@ -28,13 +28,14 @@ import 'image_lightbox.dart';
 import 'prompt_combo_edit_dialog.dart';
 import 'studio_shared.dart';
 
-/// 侧边栏「参考」统一工作区：精准参考 (Precise Reference) ↔ Vibe Transfer
+/// 侧边栏「参考」统一工作区：精准参考 (Precise Reference) ↔ Vibe Transfer ↔ 图生图 (Img2Img)
 ///
 /// - **精准参考**：支持 V5 (角色 / 角色与风格 / 风格 / 服装 + 倾向相同服装 + 强度 0~5.0)
 ///   与 V4.5 (角色 / 角色与风格 / 风格 + 强度 0~1.0 + 保真度 0~1.0)。
 /// - **Vibe Transfer**：支持 V4 / V4.5 (编码式，支持 `.naiv4vibe` / `.naiv4vibebundle` /
 ///   内嵌 PNG / 原图服务端编码 + 强度归一化) 与 V3 (原图 448×448 直传)；
 ///   V5 官网暂未开放，V4.5 下与精准参考互斥。
+/// - **图生图**：上传单张底图并调整变化强度与噪声量，可一键同步画布分辨率。
 class PreciseReferencePage extends StatefulWidget {
   final StudioViewModel viewModel;
 
@@ -62,15 +63,17 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   bool _isDragging = false;
 
   bool get _isVibeSubTab => widget.viewModel.referenceSubTab == 1;
+  bool get _isImg2ImgSubTab => widget.viewModel.referenceSubTab == 2;
 
   Future<void> _pickFiles() async {
     final isVibe = _isVibeSubTab;
+    final isImg2Img = _isImg2ImgSubTab;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: (isVibe ? _vibeExtensions : _imageExtensions)
             .toList(),
-        allowMultiple: true,
+        allowMultiple: !isImg2Img,
         withData: true,
       );
       if (result == null || result.files.isEmpty) return;
@@ -87,7 +90,13 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         }
         if (bytes == null || bytes.isEmpty) continue;
 
-        if (isVibe) {
+        if (isImg2Img) {
+          await widget.viewModel.setImg2ImgReferenceFromBytes(
+            bytes,
+            fileName: file.name,
+          );
+          break;
+        } else if (isVibe) {
           await widget.viewModel.importVibeReferencesFromFile(
             fileName: file.name,
             bytes: bytes,
@@ -107,10 +116,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
   Future<void> _pasteFromClipboard() async {
     final isVibe = _isVibeSubTab;
+    final isImg2Img = _isImg2ImgSubTab;
     try {
       final bytes = await Pasteboard.image;
       if (bytes != null && bytes.isNotEmpty) {
-        if (isVibe) {
+        if (isImg2Img) {
+          await widget.viewModel.setImg2ImgReferenceFromBytes(
+            bytes,
+            fileName: 'clipboard.png',
+          );
+        } else if (isVibe) {
           await widget.viewModel.importVibeReferencesFromFile(
             fileName: 'clipboard.png',
             bytes: bytes,
@@ -136,7 +151,14 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           final name = file.uri.pathSegments.isNotEmpty
               ? file.uri.pathSegments.last
               : 'pasted.$ext';
-          if (isVibe) {
+          if (isImg2Img) {
+            final ok = await widget.viewModel.setImg2ImgReferenceFromBytes(
+              data,
+              fileName: name,
+            );
+            if (ok) imported++;
+            break;
+          } else if (isVibe) {
             imported += await widget.viewModel.importVibeReferencesFromFile(
               fileName: name,
               bytes: data,
@@ -160,10 +182,15 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     }
   }
 
+  NaiGeneratedImage? _currentCanvasImage(StudioViewModel vm) =>
+      vm.selectedImage ?? (vm.gallery.isNotEmpty ? vm.gallery.first : null);
+
   Future<void> _addCurrentCanvasImage() async {
-    final selected = widget.viewModel.selectedImage;
+    final selected = _currentCanvasImage(widget.viewModel);
     if (selected == null) return;
-    if (_isVibeSubTab) {
+    if (_isImg2ImgSubTab) {
+      await widget.viewModel.sendImageToImg2Img(selected);
+    } else if (_isVibeSubTab) {
       await widget.viewModel.sendImageToVibeTransfer(selected);
     } else {
       await widget.viewModel.sendImageToPreciseReference(selected);
@@ -175,6 +202,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
       setState(() => _isDragging = false);
     }
     final isVibe = _isVibeSubTab;
+    final isImg2Img = _isImg2ImgSubTab;
     final allowed = isVibe ? _vibeExtensions : _imageExtensions;
 
     for (final file in details.files) {
@@ -192,12 +220,18 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
       try {
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty) continue;
-        if (isVibe || isExplicitVibeFile) {
+        if (isExplicitVibeFile || isVibe) {
           await widget.viewModel.importVibeReferencesFromFile(
             fileName: name,
             bytes: bytes,
             switchToTab: isExplicitVibeFile,
           );
+        } else if (isImg2Img) {
+          await widget.viewModel.setImg2ImgReferenceFromBytes(
+            bytes,
+            fileName: name,
+          );
+          break;
         } else {
           widget.viewModel.addPreciseReferenceFromBytes(bytes, fileName: name);
         }
@@ -229,11 +263,12 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               final subTab = vm.referenceSubTab;
               final preciseCount = vm.effectivePreciseReferenceCount;
               final vibeCount = vm.effectiveVibeReferenceCount;
+              final hasImg2Img = vm.hasEffectiveImg2Img;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. 顶部固定子功能切换：精准参考 ↔ Vibe Transfer
+                  // 1. 顶部固定子功能切换：精准参考 ↔ Vibe ↔ 图生图
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -246,18 +281,23 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                         AppSegmentedItem<int>(
                           key: const Key('reference_subtab_precise'),
                           value: 0,
-                          icon: Icons.style_outlined,
-                          label: preciseCount > 0
-                              ? '${l10n.tabReference} ($preciseCount)'
-                              : l10n.tabReference,
+                          label: l10n.referenceSubTabPrecise,
+                          tooltip: l10n.tabReference,
+                          badgeLabel: preciseCount > 0 ? '$preciseCount' : null,
                         ),
                         AppSegmentedItem<int>(
                           key: const Key('reference_subtab_vibe'),
                           value: 1,
-                          icon: Icons.auto_awesome_motion_outlined,
-                          label: vibeCount > 0
-                              ? '${l10n.vibeTabTitle} ($vibeCount)'
-                              : l10n.vibeTabTitle,
+                          label: l10n.referenceSubTabVibe,
+                          tooltip: l10n.vibeTabTitle,
+                          badgeLabel: vibeCount > 0 ? '$vibeCount' : null,
+                        ),
+                        AppSegmentedItem<int>(
+                          key: const Key('reference_subtab_img2img'),
+                          value: 2,
+                          label: l10n.img2imgTabTitle,
+                          tooltip: l10n.img2imgTabTitle,
+                          badge: hasImg2Img,
                         ),
                       ],
                       selectedValue: subTab,
@@ -267,17 +307,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                         vertical: 5,
                       ),
                       fontSize: 12,
-                      iconSize: 13.5,
                       onValueChanged: vm.setReferenceSubTab,
                     ),
                   ),
 
-                  // 2. 独立保活双槽页签：复用工作台标准水平轻滑动效，
+                  // 2. 独立保活三槽页签：复用工作台标准水平轻滑动效，
                   //    杜绝跨页 Column 错位复用触发 AppStaggerReveal 逐级向上缩。
                   Expanded(
                     child: AppPageStack(
                       index: subTab,
-                      itemCount: 2,
+                      itemCount: 3,
                       itemBuilder: (context, index) => SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.lg,
@@ -285,9 +324,11 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                           AppSpacing.lg,
                           AppSpacing.lg,
                         ),
-                        child: index == 0
-                            ? _buildPreciseBody(context, vm)
-                            : _buildVibeBody(context, vm),
+                        child: switch (index) {
+                          0 => _buildPreciseBody(context, vm),
+                          1 => _buildVibeBody(context, vm),
+                          _ => _buildImg2ImgBody(context, vm),
+                        },
                       ),
                     ),
                   ),
@@ -299,13 +340,19 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           // 拖拽导入覆层
           AppDropTargetOverlay(
             isDragging: _isDragging,
-            icon: _isVibeSubTab
-                ? Icons.auto_awesome_motion_outlined
-                : Icons.style_outlined,
-            title: _isVibeSubTab ? l10n.vibeDropTitle : l10n.referenceDropTitle,
-            subtitle: _isVibeSubTab
-                ? l10n.vibeDropSubtitle
-                : l10n.referenceDropSubtitle,
+            icon: _isImg2ImgSubTab
+                ? Icons.transform_outlined
+                : (_isVibeSubTab
+                      ? Icons.auto_awesome_motion_outlined
+                      : Icons.style_outlined),
+            title: _isImg2ImgSubTab
+                ? l10n.img2imgDropTitle
+                : (_isVibeSubTab ? l10n.vibeDropTitle : l10n.referenceDropTitle),
+            subtitle: _isImg2ImgSubTab
+                ? l10n.img2imgDropSubtitle
+                : (_isVibeSubTab
+                      ? l10n.vibeDropSubtitle
+                      : l10n.referenceDropSubtitle),
           ),
         ],
       ),
@@ -700,6 +747,97 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     );
   }
 
+  Widget _buildImg2ImgBody(BuildContext context, StudioViewModel vm) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final img2img = vm.img2imgReference;
+    final targetResolution = vm.img2imgTargetResolution;
+    final needsResolutionSync =
+        targetResolution != null &&
+        (targetResolution.width != vm.params.width ||
+            targetResolution.height != vm.params.height);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 页首标题 + 清空操作
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: PageHeader(title: l10n.img2imgTabTitle)),
+            if (img2img != null) ...[
+              const SizedBox(width: 6),
+              AppIconButton(
+                icon: Icons.delete_sweep_outlined,
+                size: 28,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                iconColor: colors.error.withValues(alpha: 0.85),
+                tooltip: l10n.clear,
+                onPressed: vm.clearImg2ImgReference,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        if (vm.isComfyUiMode) ...[
+          _NoticeBanner(
+            icon: Icons.info_outline_rounded,
+            text: l10n.img2imgComfyModeHint,
+            toneColor: colors.textSecondary,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
+        // 快捷添加按钮组
+        _buildImportActionBar(context, vm, isVibe: false),
+        const SizedBox(height: AppSpacing.lg),
+
+        if (img2img == null)
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: colors.mutedBackground.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: AppEmptyState(
+              icon: Icons.transform_outlined,
+              title: l10n.img2imgEmptyTitle,
+              isCompact: true,
+            ),
+          )
+        else
+          _Img2ImgReferenceCard(
+            reference: img2img,
+            targetResolution: needsResolutionSync ? targetResolution : null,
+            onChanged: ({double? strength, double? noise, bool? enabled}) {
+              vm.updateImg2ImgReference(
+                strength: strength,
+                noise: noise,
+                enabled: enabled,
+              );
+            },
+            onSyncResolution: needsResolutionSync
+                ? () {
+                    vm.applyImg2ImgTargetResolution();
+                    showAppToast(
+                      context,
+                      message: l10n.img2imgResolutionSynced(
+                        targetResolution.width,
+                        targetResolution.height,
+                      ),
+                      tone: AppToastTone.success,
+                    );
+                  }
+                : null,
+            onRemove: vm.clearImg2ImgReference,
+          ),
+      ],
+    );
+  }
+
   Widget _buildImportActionBar(
     BuildContext context,
     StudioViewModel vm, {
@@ -725,7 +863,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
             variant: AppActionButtonVariant.outlined,
             onPressed: _pasteFromClipboard,
           ),
-        if (vm.selectedImage != null)
+        if (_currentCanvasImage(vm) != null)
           AppActionButton(
             label: l10n.referenceUseCanvasImage,
             icon: Icons.image_outlined,
@@ -939,7 +1077,7 @@ class _PreciseReferenceCard extends StatelessWidget {
             value: reference.strength,
             min: 0.0,
             max: strengthMax,
-            step: 0.05,
+            step: 0.01,
             fractionDigits: 2,
             enabled: reference.enabled,
             allowNegativeInput: true,
@@ -955,7 +1093,7 @@ class _PreciseReferenceCard extends StatelessWidget {
               value: reference.fidelity,
               min: 0.0,
               max: 1.0,
-              step: 0.05,
+              step: 0.01,
               fractionDigits: 2,
               enabled: reference.enabled,
               allowNegativeInput: true,
@@ -1135,7 +1273,7 @@ class _VibeReferenceCard extends StatelessWidget {
             value: vibe.strength,
             min: 0.0,
             max: 1.0,
-            step: 0.05,
+            step: 0.01,
             fractionDigits: 2,
             enabled: vibe.enabled,
             allowNegativeInput: true,
@@ -1151,10 +1289,151 @@ class _VibeReferenceCard extends StatelessWidget {
             value: vibe.informationExtracted,
             min: 0.01,
             max: 1.0,
-            step: 0.05,
+            step: 0.01,
             fractionDigits: 2,
             enabled: canEditInfo,
             onChanged: (v) => onChanged(informationExtracted: v),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单张图生图 (Img2Img) 底图卡片 (无业务状态，纯参数驱动)
+class _Img2ImgReferenceCard extends StatelessWidget {
+  final NaiImg2ImgReference reference;
+  final ({int width, int height})? targetResolution;
+  final void Function({double? strength, double? noise, bool? enabled})
+  onChanged;
+  final VoidCallback? onSyncResolution;
+  final VoidCallback onRemove;
+
+  const _Img2ImgReferenceCard({
+    required this.reference,
+    required this.targetResolution,
+    required this.onChanged,
+    required this.onSyncResolution,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final title =
+        (reference.fileName != null && reference.fileName!.trim().isNotEmpty)
+        ? reference.fileName!.trim()
+        : l10n.img2imgDefaultName;
+    final dimsLabel = reference.hasDimensions
+        ? '${reference.width} × ${reference.height}'
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: reference.enabled ? colors.borderDefault : colors.borderSubtle,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _ThumbnailButton(
+                bytes: reference.imageBytes,
+                enabled: reference.enabled,
+                fallbackIcon: Icons.transform_outlined,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: reference.enabled
+                            ? colors.textPrimary
+                            : colors.textMuted,
+                      ),
+                    ),
+                    if (dimsLabel != null) ...[
+                      const SizedBox(height: 4),
+                      AppBadge.pill(
+                        label: dimsLabel,
+                        variant: reference.enabled
+                            ? AppBadgeVariant.primary
+                            : AppBadgeVariant.neutral,
+                        fontSize: 10,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              AppSwitch(
+                value: reference.enabled,
+                width: 34,
+                height: 20,
+                onChanged: (v) => onChanged(enabled: v),
+              ),
+              const SizedBox(width: 6),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                size: 28,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.delete,
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+
+          if (targetResolution != null && onSyncResolution != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppActionButton(
+              label: l10n.img2imgSyncResolution(
+                targetResolution!.width,
+                targetResolution!.height,
+              ),
+              icon: Icons.aspect_ratio_rounded,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: onSyncResolution,
+            ),
+          ],
+
+          const SizedBox(height: AppSpacing.md),
+
+          AppNumberSlider(
+            title: l10n.img2imgStrength,
+            value: reference.clampedStrength,
+            min: NaiImg2ImgReference.minStrength,
+            max: NaiImg2ImgReference.maxStrength,
+            step: 0.01,
+            fractionDigits: 2,
+            enabled: reference.enabled,
+            onChanged: (v) => onChanged(strength: v),
+          ),
+
+          const SizedBox(height: AppSpacing.md),
+
+          AppNumberSlider(
+            title: l10n.img2imgNoise,
+            value: reference.clampedNoise,
+            min: NaiImg2ImgReference.minNoise,
+            max: NaiImg2ImgReference.maxNoise,
+            step: 0.01,
+            fractionDigits: 2,
+            enabled: reference.enabled,
+            onChanged: (v) => onChanged(noise: v),
           ),
         ],
       ),

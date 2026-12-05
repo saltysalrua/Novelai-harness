@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'banned_word_sanitizer.dart';
 import 'nai_catalog.dart';
 import 'nai_character_prompt.dart';
+import 'nai_img2img_reference.dart';
 import 'nai_precise_reference.dart';
 import 'nai_prompt_presets.dart';
 import 'nai_vibe_reference.dart';
@@ -63,6 +64,10 @@ class NaiGenerationParams {
   /// 多张编码式 Vibe (V4/V4.5) 是否开启强度归一化 (官网默认 true)
   final bool normalizeVibeStrength;
 
+  /// 图生图 (Image-to-Image) 底图与强度/噪声配置 (仅驻留内存工作台状态，
+  /// 不写入 SharedPreferences 配置 JSON)
+  final NaiImg2ImgReference? img2imgReference;
+
   const NaiGenerationParams({
     required this.prompt,
     this.negativePrompt = '',
@@ -93,6 +98,7 @@ class NaiGenerationParams {
     this.preciseReferences = const [],
     this.vibeReferences = const [],
     this.normalizeVibeStrength = true,
+    this.img2imgReference,
   });
 
   /// 返回给 Agent 前按违禁词开关处理一段文本。
@@ -228,6 +234,9 @@ class NaiGenerationParams {
 
   /// 是否存在激活的 Vibe Transfer 参考
   bool get hasEffectiveVibeReferences => effectiveVibeReferences().isNotEmpty;
+
+  /// 是否存在激活的图生图底图 (普通生图将走 action = img2img)
+  bool get hasEffectiveImg2Img => img2imgReference?.isEffective ?? false;
 
   /// 算力开关只在 V5 Full 上生效。
   bool get supportsEffort => model == NaiModel.v5Full;
@@ -414,15 +423,19 @@ class NaiGenerationParams {
   /// [streaming] 为 true 时附带 stream=msgpack 参数，请求流式中间帧 (仅 V4+ 模型支持)
   /// [preparedReferenceImages] 为经后台 Isolate 按官网桶尺寸/黑底预处理后的纯 Base64 PNG 列表
   /// [preparedVibeImages] 为 V4/V4.5 编码向量或 V3 448×448 PNG 的 Base64 列表
+  /// [preparedImg2ImgImage] 为经后台 Isolate 对齐到 `(width, height)` 后的纯 Base64 PNG
   Map<String, dynamic> toApiPayload({
     bool streaming = false,
     List<String>? preparedReferenceImages,
     List<String>? preparedVibeImages,
+    String? preparedImg2ImgImage,
   }) {
     final apiPrompt = effectivePrompt;
     final apiNegative = requestNegativePrompt;
     final isV4OrAbove = model.isV4OrAbove;
     final requestSampler = effectiveSampler;
+    final activeImg2Img = hasEffectiveImg2Img ? img2imgReference : null;
+    final action = activeImg2Img != null ? 'img2img' : 'generate';
     // 官网对 Euler Ancestral + 非 Native 噪声调度固定开启布朗尼修正，保持一致
     final usesBrownianEulerAncestral =
         requestSampler == NaiSampler.kEulerAncestral &&
@@ -446,6 +459,14 @@ class NaiGenerationParams {
       'legacy': false,
       'add_original_image': false,
       'image_format': 'png',
+      if (activeImg2Img != null) ...{
+        'image':
+            preparedImg2ImgImage ?? base64Encode(activeImg2Img.imageBytes),
+        'strength': activeImg2Img.clampedStrength,
+        'noise': activeImg2Img.clampedNoise,
+        'extra_noise_seed': seed - 1,
+        'color_correct': false,
+      },
       // 流式端点必须显式声明 msgpack 分帧，否则服务端不会输出 intermediate 中间帧
       if (streaming) 'stream': 'msgpack',
       // 官网在负面词为空时改发 uc 空串
@@ -476,7 +497,7 @@ class NaiGenerationParams {
       return {
         'input': apiPrompt,
         'model': apiModelId,
-        'action': 'generate',
+        'action': action,
         'parameters': {
           ...baseParameters,
           ...referenceFields,
@@ -512,7 +533,7 @@ class NaiGenerationParams {
     return {
       'input': apiPrompt,
       'model': apiModelId,
-      'action': 'generate',
+      'action': action,
       'parameters': {
         ...baseParameters,
         ...v3VibeFields,
@@ -652,6 +673,8 @@ class NaiGenerationParams {
     List<NaiPreciseReference>? preciseReferences,
     List<NaiVibeReference>? vibeReferences,
     bool? normalizeVibeStrength,
+    NaiImg2ImgReference? img2imgReference,
+    bool clearImg2ImgReference = false,
   }) {
     return NaiGenerationParams(
       prompt: prompt ?? this.prompt,
@@ -684,6 +707,9 @@ class NaiGenerationParams {
       vibeReferences: vibeReferences ?? this.vibeReferences,
       normalizeVibeStrength:
           normalizeVibeStrength ?? this.normalizeVibeStrength,
+      img2imgReference: clearImg2ImgReference
+          ? null
+          : (img2imgReference ?? this.img2imgReference),
     );
   }
 

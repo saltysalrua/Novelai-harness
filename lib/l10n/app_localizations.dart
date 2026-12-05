@@ -9638,6 +9638,150 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'按分类'**
   String get librarySortCategory;
+
+  /// No description provided for @referenceSubTabPrecise.
+  ///
+  /// In zh, this message translates to:
+  /// **'精准参考'**
+  String get referenceSubTabPrecise;
+
+  /// No description provided for @referenceSubTabVibe.
+  ///
+  /// In zh, this message translates to:
+  /// **'Vibe'**
+  String get referenceSubTabVibe;
+
+  /// No description provided for @img2imgTabTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'图生图'**
+  String get img2imgTabTitle;
+
+  /// No description provided for @img2imgEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无图生图底图'**
+  String get img2imgEmptyTitle;
+
+  /// No description provided for @img2imgDropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'松开鼠标设为图生图底图'**
+  String get img2imgDropTitle;
+
+  /// No description provided for @img2imgDropSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 PNG / JPG / WebP'**
+  String get img2imgDropSubtitle;
+
+  /// No description provided for @img2imgStrength.
+  ///
+  /// In zh, this message translates to:
+  /// **'变化强度'**
+  String get img2imgStrength;
+
+  /// No description provided for @img2imgNoise.
+  ///
+  /// In zh, this message translates to:
+  /// **'噪声量'**
+  String get img2imgNoise;
+
+  /// No description provided for @img2imgSyncResolution.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步尺寸 ({width}×{height})'**
+  String img2imgSyncResolution(int width, int height);
+
+  /// No description provided for @img2imgResolutionSynced.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同步生成尺寸为 {width}×{height}'**
+  String img2imgResolutionSynced(int width, int height);
+
+  /// No description provided for @img2imgComfyModeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前处于 ComfyUI 模式，图生图仅在 NovelAI 模式下生效。'**
+  String get img2imgComfyModeHint;
+
+  /// No description provided for @img2imgDefaultName.
+  ///
+  /// In zh, this message translates to:
+  /// **'图生图底图'**
+  String get img2imgDefaultName;
+
+  /// No description provided for @canvasActionSendToImg2Img.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为图生图'**
+  String get canvasActionSendToImg2Img;
+
+  /// No description provided for @canvasAddedToImg2Img.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设为图生图底图'**
+  String get canvasAddedToImg2Img;
+
+  /// No description provided for @canvasSentToInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入到局部修复'**
+  String get canvasSentToInpaint;
+
+  /// No description provided for @importImageDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入图片'**
+  String get importImageDialogTitle;
+
+  /// No description provided for @pasteActionImg2Img.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为图生图'**
+  String get pasteActionImg2Img;
+
+  /// No description provided for @pasteActionInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于局部修复'**
+  String get pasteActionInpaint;
+
+  /// No description provided for @metadataSendToImg2Img.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为图生图'**
+  String get metadataSendToImg2Img;
+
+  /// No description provided for @metadataSendToInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于局部修复'**
+  String get metadataSendToInpaint;
+
+  /// No description provided for @inpaintImportImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入图片'**
+  String get inpaintImportImage;
+
+  /// No description provided for @pasteActionImportToCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'放入画板'**
+  String get pasteActionImportToCanvas;
+
+  /// No description provided for @canvasImportedToCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放入画板'**
+  String get canvasImportedToCanvas;
+
+  /// No description provided for @metadataImportToCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'放入画板'**
+  String get metadataImportToCanvas;
 }
 
 class _AppLocalizationsDelegate

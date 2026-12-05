@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/img2img_image_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/precise_reference_image_service.dart';
 import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
@@ -1228,6 +1229,108 @@ void main() {
         bytes: Uint8List.fromList(utf8.encode(bundleJson)),
       );
       expect(parsedBundle.length, equals(2));
+    });
+  });
+
+  group('图生图 (Img2Img) Payload 与图像预处理', () {
+    test('启用图生图时 V5 与 V3 均切为 action=img2img 并携带完整协议字段', () {
+      final rawBytes = Uint8List.fromList([10, 20, 30]);
+      final v5Params = NaiGenerationParams(
+        prompt: '1girl',
+        model: NaiModel.v5Full,
+        width: 832,
+        height: 1216,
+        seed: 1000,
+        img2imgReference: NaiImg2ImgReference(
+          imageBytes: rawBytes,
+          strength: 0.65,
+          noise: 0.15,
+          enabled: true,
+        ),
+      );
+
+      final v5Payload = v5Params.toApiPayload(
+        preparedImg2ImgImage: 'PREPARED_B64',
+      );
+      expect(v5Payload['action'], equals('img2img'));
+      final v5P = v5Payload['parameters'] as Map<String, dynamic>;
+      expect(v5P['image'], equals('PREPARED_B64'));
+      expect(v5P['strength'], equals(0.65));
+      expect(v5P['noise'], equals(0.15));
+      expect(v5P['extra_noise_seed'], equals(999));
+      expect(v5P['color_correct'], isFalse);
+
+      final v3Payload = v5Params
+          .copyWith(model: NaiModel.v3)
+          .toApiPayload(preparedImg2ImgImage: 'PREPARED_V3_B64');
+      expect(v3Payload['action'], equals('img2img'));
+      final v3P = v3Payload['parameters'] as Map<String, dynamic>;
+      expect(v3P['image'], equals('PREPARED_V3_B64'));
+      expect(v3P['extra_noise_seed'], equals(999));
+      expect(v3P['color_correct'], isFalse);
+
+      // 停用图生图时回退普通文生图，不携带 img2img 字段
+      final disabledPayload = v5Params
+          .copyWith(
+            img2imgReference: v5Params.img2imgReference!.copyWith(
+              enabled: false,
+            ),
+          )
+          .toApiPayload();
+      expect(disabledPayload['action'], equals('generate'));
+      final disabledP = disabledPayload['parameters'] as Map<String, dynamic>;
+      expect(disabledP.containsKey('image'), isFalse);
+      expect(disabledP.containsKey('strength'), isFalse);
+      expect(disabledP.containsKey('noise'), isFalse);
+      expect(disabledP.containsKey('extra_noise_seed'), isFalse);
+      expect(disabledP.containsKey('color_correct'), isFalse);
+    });
+
+    test('Img2ImgImageService 按目标尺寸缩放、透传纯净匹配 PNG 并对齐 64 网格分辨率', () {
+      // 1. 尺寸不匹配时缩放到精确目标宽高
+      final src = img.Image(width: 200, height: 100, numChannels: 4);
+      img.fill(src, color: img.ColorRgba8(120, 80, 200, 255));
+      final srcPng = Uint8List.fromList(img.encodePng(src));
+      final resizedBytes = Img2ImgImageService.processImageBytes(
+        srcPng,
+        targetWidth: 128,
+        targetHeight: 64,
+      );
+      final decoded = img.decodePng(resizedBytes)!;
+      expect((decoded.width, decoded.height), equals((128, 64)));
+
+      // 2. 尺寸已匹配且 alpha 正常时直接透传原字节
+      final passthrough = Img2ImgImageService.processImageBytes(
+        resizedBytes,
+        targetWidth: 128,
+        targetHeight: 64,
+      );
+      expect(identical(passthrough, resizedBytes), isTrue);
+
+      // 3. 含 stealth_pngcomp alpha=254 噪点时自动归整为 255
+      final stealthImg = img.Image(width: 64, height: 64, numChannels: 4);
+      img.fill(stealthImg, color: img.ColorRgba8(10, 20, 30, 254));
+      final stealthPng = Uint8List.fromList(img.encodePng(stealthImg));
+      final cleaned = Img2ImgImageService.processImageBytes(
+        stealthPng,
+        targetWidth: 64,
+        targetHeight: 64,
+      );
+      final cleanedDecoded = img.decodePng(cleaned)!;
+      expect(cleanedDecoded.getPixel(0, 0).a.toInt(), equals(255));
+
+      // 4. 分辨率对齐 64 网格规则
+      expect(
+        Img2ImgImageService.resolveTargetResolution(832, 1216),
+        equals((width: 832, height: 1216)),
+      );
+      final snappedLandscape = Img2ImgImageService.resolveTargetResolution(
+        1920,
+        1080,
+      );
+      expect(snappedLandscape.width % 64, equals(0));
+      expect(snappedLandscape.height % 64, equals(0));
+      expect(snappedLandscape.width > snappedLandscape.height, isTrue);
     });
   });
 }

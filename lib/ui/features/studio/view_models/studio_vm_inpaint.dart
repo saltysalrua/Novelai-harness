@@ -303,6 +303,43 @@ mixin _StudioInpaintMixin on _StudioCore {
     setActiveSidebarTab(StudioSidebarTab.inpaint);
   }
 
+  /// 将外部导入图片字节设为修复底图并切换到修复页签 (不污染生图历史)
+  @override
+  Future<bool> sendBytesToInpaint(
+    Uint8List bytes, {
+    String? fileName,
+  }) async {
+    if (bytes.isEmpty) return false;
+    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+    if (_disposed) return false;
+    final imported = NaiGeneratedImage(
+      id: 'inpaint_ext_${DateTime.now().microsecondsSinceEpoch}',
+      bytes: bytes,
+      params: _params.copyWith(
+        width: dims?.width ?? _params.width,
+        height: dims?.height ?? _params.height,
+      ),
+      seed: -1,
+      isOpusFree: false,
+      isImportedReference: true,
+      createdAt: DateTime.now(),
+    );
+    _inpaintSourceImage = imported;
+    _clearMaskHistory();
+    _inpaintParams = _inpaintParams.copyWith(
+      brushStrokes: const [],
+      clearBrushStrokes: true,
+      clearSelectionRect: true,
+      clearMaskBounds: true,
+    );
+    if (board.isAnnotatingImage) {
+      board.setAnnotatingImage(false);
+    }
+    _statusMessage = vmL10n.vmInpaintSentToBoard(fileName ?? imported.id);
+    setActiveSidebarTab(StudioSidebarTab.inpaint);
+    return true;
+  }
+
   /// 批注选区右键「发送到修复」：底图 + 选区 + 批注备注一并带入修复页
   void sendAnnotationToInpaint(
     NaiGeneratedImage sourceImage,

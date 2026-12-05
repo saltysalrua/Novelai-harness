@@ -51,6 +51,7 @@ import '../../../../data/services/comfyui_service.dart';
 import '../../../../data/services/image_file_store.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/image_save_path_service.dart';
+import '../../../../data/services/img2img_image_service.dart';
 import '../../../../data/services/media_store_service.dart';
 import '../../../../data/services/notification_history_service.dart';
 import '../../../../data/services/palette_service.dart';
@@ -782,6 +783,30 @@ mixin _StudioCore on ChangeNotifier {
   void clearVibeReferences();
 
   void setNormalizeVibeStrength(bool value);
+
+  /// 图生图 (Img2Img) 跨分部写入口
+  Future<bool> setImg2ImgReferenceFromBytes(
+    Uint8List bytes, {
+    String? fileName,
+    double? strength,
+    double? noise,
+    bool switchToTab = false,
+  });
+
+  Future<bool> sendImageToImg2Img(NaiGeneratedImage image);
+
+  void updateImg2ImgReference({
+    double? strength,
+    double? noise,
+    bool? enabled,
+  });
+
+  void clearImg2ImgReference();
+
+  void applyImg2ImgTargetResolution();
+
+  /// 将外部图片字节直接设为局部修复底图并切换到修复页签
+  Future<bool> sendBytesToInpaint(Uint8List bytes, {String? fileName});
 
   /// 发送对话消息 (支持 Slash 命令行；[images] 为用户图片附件)
   Future<void> sendChatMessage(String text, {List<AgentMessageImage>? images});
