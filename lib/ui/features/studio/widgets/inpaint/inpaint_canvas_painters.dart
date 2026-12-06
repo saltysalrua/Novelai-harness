@@ -1,0 +1,352 @@
+﻿part of '../inpaint_canvas_overlay.dart';
+
+enum _RectDragMode { none, marquee, move }
+
+/// 画笔 / 橡皮光标实时预览绘制器 (视口坐标，零 rebuild)
+class _BrushCursorPainter extends CustomPainter {
+  final ValueNotifier<Offset?> hoverPos;
+  final ValueNotifier<double?> sliderPreviewRadius;
+  final TransformationController transformController;
+  final ValueNotifier<bool> isSpacePressed;
+  final ValueNotifier<bool> isPanMode;
+  final ValueNotifier<bool> isActivelyPanning;
+  final InpaintTool tool;
+  final double brushRadius;
+  final Rect imageRect;
+  final int srcW;
+  final int srcH;
+
+  _BrushCursorPainter({
+    required Listenable repaint,
+    required this.hoverPos,
+    required this.sliderPreviewRadius,
+    required this.transformController,
+    required this.isSpacePressed,
+    required this.isPanMode,
+    required this.isActivelyPanning,
+    required this.tool,
+    required this.brushRadius,
+    required this.imageRect,
+    required this.srcW,
+    required this.srcH,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = transformController.value.entry(0, 0);
+    final safeScale = (scale.isFinite && scale > 0) ? scale : 1.0;
+    final shortSide = math.min(imageRect.width, imageRect.height);
+
+    // 拖动笔刷滑条时在画布居中展示当前笔刷真实半径预览
+    final previewNorm = sliderPreviewRadius.value;
+    if (previewNorm != null) {
+      final center = Offset(size.width / 2, size.height / 2);
+      final rPx = previewNorm * shortSide * safeScale;
+      _drawBrushRing(
+        canvas,
+        center,
+        rPx,
+        isEraser: tool == InpaintTool.eraser,
+        pixelLabel: '${(previewNorm * math.min(srcW, srcH) * 2).round()} px',
+      );
+      return;
+    }
+
+    if (tool != InpaintTool.brush && tool != InpaintTool.eraser) return;
+    if (isSpacePressed.value || isPanMode.value || isActivelyPanning.value) {
+      return;
+    }
+    final pos = hoverPos.value;
+    if (pos == null) return;
+    if (!imageRect.contains(transformController.toScene(pos))) return;
+
+    final rPx = brushRadius * shortSide * safeScale;
+    _drawBrushRing(
+      canvas,
+      pos,
+      rPx,
+      isEraser: tool == InpaintTool.eraser,
+    );
+  }
+
+  void _drawBrushRing(
+    Canvas canvas,
+    Offset center,
+    double radiusPx, {
+    required bool isEraser,
+    String? pixelLabel,
+  }) {
+    final r = math.max(2.0, radiusPx);
+    // 外阴影对比环，保证亮暗底图均清晰可见
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..color = Colors.black.withValues(alpha: 0.45)
+        ..isAntiAlias = true,
+    );
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = isEraser ? Colors.white : AppTheme.coral
+        ..isAntiAlias = true,
+    );
+    // 中心精准准星小点
+    canvas.drawCircle(
+      center,
+      1.6,
+      Paint()..color = isEraser ? Colors.white : AppTheme.coral,
+    );
+
+    if (pixelLabel != null) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: pixelLabel,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final pillRect = Rect.fromCenter(
+        center: Offset(center.dx, center.dy + r + 16),
+        width: tp.width + 12,
+        height: tp.height + 6,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(pillRect, const Radius.circular(8)),
+        Paint()..color = Colors.black.withValues(alpha: 0.72),
+      );
+      tp.paint(
+        canvas,
+        Offset(pillRect.left + 6, pillRect.top + 3),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BrushCursorPainter old) =>
+      old.tool != tool ||
+      old.brushRadius != brushRadius ||
+      old.imageRect != imageRect ||
+      old.srcW != srcW ||
+      old.srcH != srcH;
+}
+
+/// 蒙版可视化绘制器：外延框外压暗环带 + 已提交描边 Picture + 实时描边 + 选区框
+class _InpaintMaskPainter extends CustomPainter {
+  final ui.Picture? committedPicture;
+  final int committedRevision;
+  final bool committedHasEraser;
+  final List<Offset> liveStroke;
+  final bool liveStrokeIsEraser;
+  final double liveBrushRadius;
+  final InpaintTool tool;
+  final Rect? baseSelectionRect;
+  final Rect? effectiveBrushSelectionRect;
+  final ValueNotifier<Rect?> liveSelection;
+  final bool hasEffectiveBrushMask;
+  final ValueNotifier<bool> maskVisible;
+  final TransformationController transformController;
+  final bool isFocus;
+  final double contextPadding;
+  final int srcW;
+  final int srcH;
+  final Rect? Function(Rect? selNorm) computeCropNorm;
+
+  /// 选区描框主题色 (由当前主题注入)
+  final Color selectionColor;
+
+  _InpaintMaskPainter({
+    required Listenable repaint,
+    required this.committedPicture,
+    required this.committedRevision,
+    required this.committedHasEraser,
+    required this.liveStroke,
+    required this.liveStrokeIsEraser,
+    required this.liveBrushRadius,
+    required this.tool,
+    required this.baseSelectionRect,
+    required this.effectiveBrushSelectionRect,
+    required this.liveSelection,
+    required this.hasEffectiveBrushMask,
+    required this.maskVisible,
+    required this.transformController,
+    required this.isFocus,
+    required this.contextPadding,
+    required this.srcW,
+    required this.srcH,
+    required this.computeCropNorm,
+    required this.selectionColor,
+  }) : super(repaint: repaint);
+
+  Rect? _resolveLiveEffectiveSelection() {
+    final existing = hasEffectiveBrushMask
+        ? effectiveBrushSelectionRect
+        : (liveSelection.value ?? baseSelectionRect);
+
+    if (tool == InpaintTool.brush && liveStroke.isNotEmpty) {
+      var l = liveStroke.first.dx;
+      var t = liveStroke.first.dy;
+      var r = l;
+      var b = t;
+      for (final p in liveStroke.skip(1)) {
+        l = math.min(l, p.dx);
+        t = math.min(t, p.dy);
+        r = math.max(r, p.dx);
+        b = math.max(b, p.dy);
+      }
+      final liveBbox = Rect.fromLTRB(
+        (l - liveBrushRadius).clamp(0.0, 1.0),
+        (t - liveBrushRadius).clamp(0.0, 1.0),
+        (r + liveBrushRadius).clamp(0.0, 1.0),
+        (b + liveBrushRadius).clamp(0.0, 1.0),
+      );
+      if (existing != null && hasEffectiveBrushMask) {
+        return existing.expandToInclude(liveBbox);
+      }
+      return liveBbox;
+    }
+    return existing;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!maskVisible.value) return;
+
+    final showRect =
+        tool == InpaintTool.rect &&
+        (!hasEffectiveBrushMask || liveSelection.value != null);
+    final selectionRect = showRect
+        ? (liveSelection.value ?? baseSelectionRect)
+        : null;
+    final dim = isFocus
+        ? computeCropNorm(_resolveLiveEffectiveSelection())
+        : null;
+
+    // 1. 焦点模式：外延裁剪框外压暗 (外矩形+内矩形 even-odd 只填环带)
+    if (dim != null) {
+      final dimPath = ui.Path()
+        ..addRect(Offset.zero & size)
+        ..addRect(
+          Rect.fromLTWH(
+            dim.left * size.width,
+            dim.top * size.height,
+            dim.width * size.width,
+            dim.height * size.height,
+          ),
+        )
+        ..fillType = ui.PathFillType.evenOdd;
+      canvas.drawPath(
+        dimPath,
+        Paint()..color = Colors.black.withValues(alpha: 0.28),
+      );
+    }
+
+    // 2+3. 笔迹层：仅当存在橡皮擦笔迹 (BlendMode.clear) 时才分配 saveLayer 隔离图层
+    if (committedPicture != null || liveStroke.isNotEmpty) {
+      final needsIsolationLayer =
+          committedHasEraser || (liveStroke.isNotEmpty && liveStrokeIsEraser);
+      if (needsIsolationLayer) {
+        canvas.saveLayer(Offset.zero & size, Paint());
+      }
+      if (committedPicture != null) {
+        canvas.drawPicture(committedPicture!);
+      }
+      if (liveStroke.isNotEmpty) {
+        final shortSide = math.min(size.width, size.height);
+        final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
+        final Color strokeColor = liveStrokeIsEraser
+            ? const Color(0xFF000000)
+            : AppTheme.coral.withValues(alpha: 0.42);
+        final BlendMode strokeBlend = liveStrokeIsEraser
+            ? BlendMode.clear
+            : BlendMode.srcOver;
+        if (liveStroke.length == 1) {
+          canvas.drawCircle(
+            Offset(
+              liveStroke.first.dx * size.width,
+              liveStroke.first.dy * size.height,
+            ),
+            radius,
+            Paint()
+              ..style = PaintingStyle.fill
+              ..color = strokeColor
+              ..blendMode = strokeBlend
+              ..isAntiAlias = true,
+          );
+        } else {
+          final path = ui.Path()
+            ..moveTo(
+              liveStroke.first.dx * size.width,
+              liveStroke.first.dy * size.height,
+            );
+          for (final p in liveStroke.skip(1)) {
+            path.lineTo(p.dx * size.width, p.dy * size.height);
+          }
+          canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = radius * 2
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..color = strokeColor
+              ..blendMode = strokeBlend
+              ..isAntiAlias = true,
+          );
+        }
+      }
+      if (needsIsolationLayer) {
+        canvas.restore();
+      }
+    }
+
+    // 4. 矩形选区框 (边框线宽反缩放，任意倍率保持清晰 2px)
+    final sel = selectionRect;
+    if (sel != null && !sel.isEmpty && sel.width > 0 && sel.height > 0) {
+      final rawScale = transformController.value.entry(0, 0);
+      final viewScale = (rawScale.isFinite && rawScale > 0) ? rawScale : 1.0;
+      final r = Rect.fromLTWH(
+        sel.left * size.width,
+        sel.top * size.height,
+        sel.width * size.width,
+        sel.height * size.height,
+      );
+      canvas.drawRect(
+        r,
+        Paint()
+          ..color = selectionColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0 / viewScale,
+      );
+      canvas.drawRect(
+        r,
+        Paint()..color = selectionColor.withValues(alpha: 0.10),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _InpaintMaskPainter old) =>
+      old.committedRevision != committedRevision ||
+      old.committedHasEraser != committedHasEraser ||
+      old.liveStrokeIsEraser != liveStrokeIsEraser ||
+      old.liveBrushRadius != liveBrushRadius ||
+      old.tool != tool ||
+      old.baseSelectionRect != baseSelectionRect ||
+      old.effectiveBrushSelectionRect != effectiveBrushSelectionRect ||
+      old.hasEffectiveBrushMask != hasEffectiveBrushMask ||
+      old.isFocus != isFocus ||
+      old.contextPadding != contextPadding ||
+      old.srcW != srcW ||
+      old.srcH != srcH ||
+      old.selectionColor != selectionColor;
+}

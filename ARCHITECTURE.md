@@ -104,7 +104,7 @@ Novelai-harness/
 │   │       │   ├── novelai_inpaint_tool.dart   # 局部修复与焦点特写工具 (novelai_inpaint / get_inpaint_geometry)
 │   │       │   ├── ai_edit_image_tool.dart    # AI 整图编辑工具 (ai_edit_image，外部多模态模型整图重绘)
 │   │       │   ├── pipeline_tool.dart          # 双轨 CodeMode 批量编排工具 (run_pipeline)
-│   │       │   ├── prompt_library_tools.dart   # 词组合预设库增删改查、预览图设置与选择性应用工具
+│   │       │   ├── prompt_library_tools.dart   # 词组合预设库工具入口 (分部位于 prompt_library/: crud / preview / unified)
 │   │       │   ├── reference_guide_tools.dart  # 工作台精准参考与 Vibe Transfer 统一管理工具 (list/画板/词库/调参/清理)
 │   │       │   ├── studio_params_tool.dart     # 工作台生图参数查询与批量同步修改工具
 │   │       │   └── vision_image_codec.dart     # 视觉附件压缩 (最长边 1024 等比缩小 PNG) 与 MIME 嗅探
@@ -114,6 +114,7 @@ Novelai-harness/
 │   │
 │   ├── data/                                   # 数据与服务层
 │   │   ├── models/
+│   │   │   ├── app_config.dart                 # 全局配置模型 AppConfig 与主题/语言/强调色/背景色偏好枚举
 │   │   │   ├── novelai_models.dart             # 聚合导出 barrel 文件 (保持模块引用解耦)
 │   │   │   ├── anysearch_models.dart           # AnySearch 协议实体 (搜索结果/子域目录/正文提取/异常)
 │   │   │   ├── banned_word_sanitizer.dart      # 禁词过滤与规范化引擎
@@ -170,14 +171,17 @@ Novelai-harness/
 │   │   │   ├── skill_package_service.dart      # 技能目录/ZIP 安全导入、应用托管存储、资源读取与整包导出
 │   │   │   ├── annotation_overlay_renderer.dart # 批注与角色锚点覆盖层 Flutter 离屏绘制服务
 │   │   │   ├── secret_store.dart             # API 密钥/云同步令牌存储边界抽象 (SecretStore / SharedPreferencesSecretStore)
-│   │   │   ├── config_service.dart             # 全局协调配置与统一串行写队列 (`ConfigService.shared` + SecretStore)
+│   │   │   ├── config_service.dart             # 全局协调配置与统一串行写队列 (工作台/布局/窗口偏好分部见 config_service_studio_prefs.dart)
 │   │   │   ├── session_log_service.dart        # Pi 官方标准 JSONL 格式会话记录与多分支恢复
 │   │   │   ├── usage_ledger_service.dart       # Token 增量账本记录、去重与多维聚合统计
 │   │   │   ├── llm_model_fetcher.dart          # 在线拉取远程 LLM 模型列表与能力元数据自动解析
 │   │   │   ├── models_dev_catalog.dart         # models.dev 在线模型能力目录拉取与模糊匹配
 │   │   │   └── window_state_service.dart       # 桌面端窗口尺寸、坐标与最大化状态监听与防抖持久化
 │   │   └── repositories/
-│   │       └── novelai_repository.dart         # 图片落盘存储、历史索引、自动保存缓存管理与生成管线聚合
+│   │       ├── board_layout_store.dart         # 自由大画布布局 canvas_board.json 与 board_refs/ 独立持久化存储服务
+│   │       ├── novelai_repository.dart         # 图片历史索引、LRU 缓存、缩略图与生成管线中枢
+│   │       ├── novelai_repository_inpaint.dart # 局部修复 / 焦点特写 / AI 整图编辑仓储管线分部
+│   │       └── novelai_repository_upscale.dart # 超分放大 (官方/RTX)、手动保存、外部导入与历史清理分部
 │   │
 │   └── ui/                                     # 表现层 (Flutter Widgets & MVVM)
 │       ├── core/
@@ -188,6 +192,7 @@ Novelai-harness/
 │       │   │   ├── md3_accent.dart              # MD3 DynamicScheme 取色令牌 (8 种方案，Dislike 修正+tonal palette 映射)
 │       │   │   └── theme_mode_controller.dart   # 主题模式控制器 (system/light/dark → MaterialApp.themeMode)
 │       │   └── widgets/
+│       │       ├── app_transitions.dart        # 通用动效库入口 (分部位于 transitions/: content / feedback / motion / routes)
 │       │       ├── resizable_split_view.dart   # 可自由拖动分割线的三栏自适应布局容器
 │       │       ├── custom_title_bar.dart       # 顶部沉浸式自定义标题栏 (窗口拖拽与最小化/最大化/关闭)
 │       │       ├── context_menu.dart           # Notion 风格右键菜单 (图标、快捷键与分隔线)
@@ -235,7 +240,9 @@ Novelai-harness/
 │               │   ├── param_snapshot_journal.dart # 生图参数快照日志 (记录 Agent 参数修改差异)
 │               │   └── slash_command_catalog.dart # 内置斜杠指令目录单一事实源 (自动补全与 /help 共享)
 │               ├── views/
-│               │   └── studio_view.dart        # 工作台主界面：三卡片自适应组装与快捷键监听
+│               │   ├── studio_view.dart        # 工作台主界面：三卡片自适应组装与壳层状态路由
+│               │   ├── studio_view_shortcuts.dart # 全局快捷键、双击 ESC 回溯与 Ctrl+V 粘贴路由分部
+│               │   └── studio_view_mobile_chrome.dart # 窄屏顶栏与底栏提示点组件分部
 │               └── widgets/
 │                   ├── studio_sidebar.dart      # 最左侧图标导航栏 (参数/提示词/参考/修复/词库五页切换)
 │                   ├── parameter_card.dart      # 左侧面板薄壳容器：四页 AppPageStack + 底部生成坞
@@ -243,8 +250,8 @@ Novelai-harness/
 │                   ├── prompts_page.dart        # 页面二：正负提示词双模式与提示词扩展甲板
 │                   ├── precise_reference_page.dart # 页面三：精准参考图管理 (角色/风格/服装、倾向相同服装、强度 0~5.0)
 │                   ├── inpaint_page.dart        # 页面四：Notion 极简修复卡片 (模式切换/几何信息/外延与噪声滑块)
-│                   ├── prompt_library_view.dart # 页面四：全屏词组合预设库画廊 (分类导航/卡片网格/导入导出)
-│                   ├── inpaint_canvas_overlay.dart # 独立单图修复画板 (contain 居中对齐/框选/画笔/橡皮/上下文虚线框)
+│                   ├── prompt_library_view.dart # 页面四：全屏词组合预设库画廊 (分部位于 prompt_library/: toolbar / galleries)
+│                   ├── inpaint_canvas_overlay.dart # 独立单图修复画板 (分部位于 inpaint/: controls / painters)
 │                   ├── prompt_extension_deck.dart # 提示词扩展甲板 (多角色 ↔ 固定词缀左右滑动切换)
 │                   ├── character_card_item.dart # 单角色编辑卡片 (角色名/启停/位置胶囊/正负词拖拽调高)
 │                   ├── character_position_canvas_view.dart # 画板角色位置交互层 (连续锚点拖拽/5x5 网格/悬浮控制)
@@ -253,7 +260,7 @@ Novelai-harness/
 │                   ├── prompt_edit_actions.dart  # 光标标签操作共享工具 (权重增减/禁用/格式化/快捷键共用)
 │                   ├── prompt_resize_handle.dart # 高度拖拽手柄 + ResizableTextField 自适应输入框
 │                   ├── prompt_combo_card.dart   # 词组合预设画廊卡片 (预览缩略图/追加覆盖/右键菜单)
-│                   ├── prompt_combo_edit_dialog.dart # 词组合新建与编辑弹窗 (左侧预览图/右侧表单)
+│                   ├── prompt_combo_edit_dialog.dart # 词组合新建与编辑弹窗 (分部位于 prompt_combo_editor/: drafts / sections / pickers)
 │                   ├── rich_prompt_text_controller.dart # NovelAI 富文本语法高亮控制器 (权重/记号淡显/分类着色)
 │                   ├── tag_autocomplete_overlay.dart # 标签自动补全悬浮锚点 (光标跟随/键盘导航/防抖检索)
 │                   ├── tag_autocomplete_card.dart   # Danbooru 浮动补全建议卡片 (分类色彩/中英双语/热度计数)
