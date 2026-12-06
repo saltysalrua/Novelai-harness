@@ -15,6 +15,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_toggle_controls.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
+import '../../settings/views/settings_dialog.dart';
 import '../../settings/widgets/settings_shared.dart';
 import '../view_models/studio_view_model.dart';
 
@@ -480,6 +481,22 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             ),
           ),
           actions: [
+            AppActionButton(
+              icon: Icons.tune_rounded,
+              label: l10n.cloudSyncOpenSettings,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: syncing
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      SettingsDialog.show(
+                        context,
+                        widget.viewModel,
+                        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                      );
+                    },
+            ),
+            const SizedBox(width: 8),
             AppActionButton(
               label: l10n.close,
               variant: AppActionButtonVariant.ghost,

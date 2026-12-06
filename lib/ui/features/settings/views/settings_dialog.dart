@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/harness/presets/agent_preset.dart';
 import '../../../../data/models/llm_models.dart';
-import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
@@ -20,6 +19,7 @@ import '../../../core/widgets/custom_title_bar.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../studio/view_models/studio_view_model.dart';
 import '../widgets/bill_settings_tab.dart';
+import '../widgets/cloud_sync_settings_tab.dart';
 import '../widgets/defaults_settings_tab.dart';
 import '../widgets/extensions_settings_tab.dart';
 import '../widgets/general_settings_tab.dart';
@@ -34,14 +34,22 @@ import '../widgets/settings_shared.dart';
 /// AppPageStack 首次激活时懒构建标签页，轻量过渡并保留输入与滚动状态；
 /// 仅在检测到未保存更改时于右下角浮现「放弃更改 / 保存设置」胶囊条。
 class SettingsDialog extends StatefulWidget {
-  final StudioViewModel viewModel;
+  static const int cloudSyncTabIndex = 6;
 
-  const SettingsDialog({super.key, required this.viewModel});
+  final StudioViewModel viewModel;
+  final int initialTabIndex;
+
+  const SettingsDialog({
+    super.key,
+    required this.viewModel,
+    this.initialTabIndex = 0,
+  });
 
   static Future<void> show(
     BuildContext context,
-    StudioViewModel viewModel,
-  ) async {
+    StudioViewModel viewModel, {
+    int initialTabIndex = 0,
+  }) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final capturedThemes = InheritedTheme.capture(
       from: context,
@@ -52,8 +60,12 @@ class SettingsDialog extends StatefulWidget {
       barrierDismissible: false,
       barrierColor: null,
       startScale: 0.985,
-      builder: (ctx) =>
-          capturedThemes.wrap(SettingsDialog(viewModel: viewModel)),
+      builder: (ctx) => capturedThemes.wrap(
+        SettingsDialog(
+          viewModel: viewModel,
+          initialTabIndex: initialTabIndex,
+        ),
+      ),
     );
     final config = await navigator.push<AppConfig>(route);
     // pop completes before the outgoing page is removed. Applying locale or
@@ -76,6 +88,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Icons.extension_outlined,
     Icons.layers_outlined,
     Icons.receipt_long_outlined,
+    Icons.cloud_sync_outlined,
   ];
 
   /// 分类文案 l10n 取词 (索引与 [_settingsTabIcons] 严格对齐)
@@ -87,6 +100,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         3 => l10n.settingsTabExtensions,
         4 => l10n.settingsTabDefaults,
         5 => l10n.settingsTabBill,
+        6 => l10n.settingsTabCloudSync,
         _ => l10n.settings,
       };
 
@@ -100,6 +114,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late ModelsSettingsDraft _modelsDraft;
   late PresetsSettingsDraft _presetsDraft;
   late DefaultsSettingsDraft _defaultsDraft;
+  late CloudSyncSettingsDraft _cloudSyncDraft;
 
   /// 页面缓存、隐藏页焦点/Ticker 隔离统一由 AppPageStack 管理。
   late List<Widget Function()> _tabBuilders;
@@ -114,10 +129,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _modelsDirty = false;
   bool _presetsDirty = false;
   bool _defaultsDirty = false;
+  bool _cloudSyncDirty = false;
 
   @override
   void initState() {
     super.initState();
+    _activeTabIndex = widget.initialTabIndex.clamp(
+      0,
+      _settingsTabIcons.length - 1,
+    );
     _initDrafts();
   }
 
@@ -128,6 +148,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _modelsDirty = false;
     _presetsDirty = false;
     _defaultsDirty = false;
+    _cloudSyncDirty = false;
     _generalDraft = GeneralSettingsDraft(
       cfg,
       onChanged: _onGeneralDraftChanged,
@@ -140,6 +161,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _defaultsDraft = DefaultsSettingsDraft(
       cfg,
       onChanged: _onDefaultsDraftChanged,
+    );
+    _cloudSyncDraft = CloudSyncSettingsDraft(
+      cfg,
+      onChanged: _onCloudSyncDraftChanged,
     );
     _hasUnsavedChangesNotifier.value = false;
 
@@ -172,6 +197,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
         getPresets: () => _presetsDraft.presets,
       ),
       () => BillSettingsTab(viewModel: widget.viewModel),
+      () => CloudSyncSettingsTab(
+        viewModel: widget.viewModel,
+        draft: _cloudSyncDraft,
+      ),
     ];
   }
 
@@ -179,11 +208,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _generalDraft.dispose();
     _modelsDraft.dispose();
     _presetsDraft.dispose();
+    _cloudSyncDraft.dispose();
   }
 
   void _syncUnsavedNotifier() {
     final next =
-        _generalDirty || _modelsDirty || _presetsDirty || _defaultsDirty;
+        _generalDirty ||
+        _modelsDirty ||
+        _presetsDirty ||
+        _defaultsDirty ||
+        _cloudSyncDirty;
     if (_hasUnsavedChangesNotifier.value != next) {
       _hasUnsavedChangesNotifier.value = next;
     }
@@ -210,6 +244,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void _onDefaultsDraftChanged() {
     if (!mounted) return;
     _defaultsDirty = _isDefaultsDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onCloudSyncDraftChanged() {
+    if (!mounted) return;
+    _cloudSyncDirty = _cloudSyncDraft.isDirtyAgainst(widget.viewModel.config);
     _syncUnsavedNotifier();
   }
 
@@ -241,16 +281,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   bool _isGeneralDirty(AppConfig base) {
-    final normalizedSyncNamespace =
-        _generalDraft.promptSyncNamespaceController.text.trim().isEmpty
-        ? 'default'
-        : _generalDraft.promptSyncNamespaceController.text.trim();
-    final baseSyncNamespace = base.promptSyncNamespace.trim().isEmpty
-        ? 'default'
-        : base.promptSyncNamespace.trim();
-    final baseSyncInterval = PromptLibrarySyncConfig(
-      autoSyncIntervalMinutes: base.promptSyncAutoIntervalMinutes,
-    ).normalizedAutoSyncIntervalMinutes;
     return _generalDraft.naiKeyController.text.trim() !=
             base.novelAiKey.trim() ||
         _generalDraft.anySearchKeyController.text.trim() !=
@@ -294,13 +324,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
             base.comfyUiResolutionNodeId.trim() ||
         _generalDraft.comfyParamsNodeController.text.trim() !=
             base.comfyUiParamsNodeId.trim() ||
-        _generalDraft.promptSyncEndpointController.text.trim() !=
-            base.promptSyncEndpoint.trim() ||
-        _generalDraft.promptSyncTokenController.text.trim() !=
-            base.promptSyncToken.trim() ||
-        normalizedSyncNamespace != baseSyncNamespace ||
-        _generalDraft.promptSyncAutoEnabled != base.promptSyncAutoEnabled ||
-        _generalDraft.promptSyncAutoIntervalMinutes != baseSyncInterval ||
         _generalDraft.semanticSearch.toConfig() != base.semanticSearch;
   }
 
@@ -497,16 +520,22 @@ class _SettingsDialogState extends State<SettingsDialog> {
       comfyUiResolutionNodeId: _generalDraft.comfyResolutionNodeController.text
           .trim(),
       comfyUiParamsNodeId: _generalDraft.comfyParamsNodeController.text.trim(),
-      promptSyncEndpoint: _generalDraft.promptSyncEndpointController.text
-          .trim(),
-      promptSyncToken: _generalDraft.promptSyncTokenController.text.trim(),
+      promptSyncEndpoint: _cloudSyncDraft.endpointController.text.trim(),
+      promptSyncToken: _cloudSyncDraft.tokenController.text.trim(),
       promptSyncNamespace:
-          _generalDraft.promptSyncNamespaceController.text.trim().isEmpty
+          _cloudSyncDraft.namespaceController.text.trim().isEmpty
           ? 'default'
-          : _generalDraft.promptSyncNamespaceController.text.trim(),
-      promptSyncAutoEnabled: _generalDraft.promptSyncAutoEnabled,
-      promptSyncAutoIntervalMinutes:
-          _generalDraft.promptSyncAutoIntervalMinutes,
+          : _cloudSyncDraft.namespaceController.text.trim(),
+      promptSyncAutoEnabled: _cloudSyncDraft.autoEnabled,
+      promptSyncAutoIntervalMinutes: _cloudSyncDraft.autoIntervalMinutes,
+      cloudSyncEnabledScopes: CloudSyncScope.toIdList(
+        _cloudSyncDraft.enabledScopes,
+      ),
+      cloudSyncSecretsE2ee: _cloudSyncDraft.secretsE2ee,
+      cloudSyncE2eePassphrase: _cloudSyncDraft.e2eePassphraseController.text
+          .trim(),
+      cloudSyncIncludeSessionImages: _cloudSyncDraft.includeSessionImages,
+      cloudSyncDailyRequestBudget: _cloudSyncDraft.dailyRequestBudget,
       semanticSearch: _generalDraft.semanticSearch.toConfig(),
       llmProviders: _modelsDraft.providers,
       activeLlmProviderId: _modelsDraft.selectedProviderId,

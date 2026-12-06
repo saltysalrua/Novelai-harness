@@ -638,6 +638,117 @@ class PromptLibraryVectorService {
     return out;
   }
 
+  /// 导出本地全部模型下的 Int8 向量缓存（供云同步按 model_key 打包传输）
+  Future<Map<String, List<Map<String, dynamic>>>> exportAllModelVectors() async {
+    final db = await _openDb();
+    final rows = db.select(
+      'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '
+      'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
+    );
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final entryId = row['entry_id'] as String?;
+      final modelKey = row['model_key'] as String?;
+      final hash = row['content_hash'] as String?;
+      final dim = (row['dim'] as num?)?.toInt() ?? 0;
+      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final blob = row['vec_int8'];
+      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      if (entryId == null ||
+          modelKey == null ||
+          hash == null ||
+          dim <= 0 ||
+          blob is! Uint8List ||
+          blob.length != dim) {
+        continue;
+      }
+      grouped.putIfAbsent(modelKey, () => <Map<String, dynamic>>[]).add({
+        'entryId': entryId,
+        'contentHash': hash,
+        'dim': dim,
+        'scale': scale,
+        'vecB64': base64Encode(blob),
+        'updatedAt': updatedAt,
+      });
+    }
+    return grouped;
+  }
+
+  /// 导入云端同步下来的单个模型 Int8 向量包（仅覆盖不存在或较新的条目）
+  Future<int> importModelVectors(
+    String modelKey,
+    List<Map<String, dynamic>> records, {
+    bool replaceModel = false,
+  }) async {
+    if (modelKey.trim().isEmpty) return 0;
+    final db = await _openDb();
+    final existingMap = <String, ({String hash, int updatedAt})>{};
+    if (!replaceModel) {
+      final rows = db.select(
+        'SELECT entry_id, content_hash, updated_at FROM entry_vectors WHERE model_key = ?',
+        [modelKey],
+      );
+      for (final row in rows) {
+        final id = row['entry_id'] as String?;
+        final h = row['content_hash'] as String?;
+        final ts = (row['updated_at'] as num?)?.toInt() ?? 0;
+        if (id != null && h != null) {
+          existingMap[id] = (hash: h, updatedAt: ts);
+        }
+      }
+    }
+
+    var imported = 0;
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      if (replaceModel) {
+        db.execute('DELETE FROM entry_vectors WHERE model_key = ?', [modelKey]);
+      }
+      final stmt = db.prepare(
+        'INSERT OR REPLACE INTO entry_vectors '
+        '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      );
+      try {
+        for (final rec in records) {
+          final entryId = (rec['entryId'] as String?)?.trim() ?? '';
+          final hash = (rec['contentHash'] as String?)?.trim() ?? '';
+          final dim = (rec['dim'] as num?)?.toInt() ?? 0;
+          final scale = (rec['scale'] as num?)?.toDouble() ?? 0.0;
+          final vecB64 = rec['vecB64'] as String? ?? '';
+          final updatedAt = (rec['updatedAt'] as num?)?.toInt() ?? 0;
+          if (entryId.isEmpty || hash.isEmpty || dim <= 0 || vecB64.isEmpty) {
+            continue;
+          }
+          final prev = existingMap[entryId];
+          if (!replaceModel &&
+              prev != null &&
+              (prev.hash == hash || prev.updatedAt >= updatedAt)) {
+            continue;
+          }
+          final bytes = Uint8List.fromList(base64Decode(vecB64));
+          if (bytes.length != dim) continue;
+          stmt.execute([entryId, modelKey, hash, dim, scale, bytes, updatedAt]);
+          imported++;
+        }
+      } finally {
+        stmt.dispose();
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+
+    if (imported > 0 || replaceModel) {
+      if (_loadedModelKey == modelKey) {
+        _memoryCache = null;
+        _loadedModelKey = null;
+      }
+    }
+    return imported;
+  }
+
   /// 清空内存缓存并关闭数据库连接（测试清理用）
   void dispose() {
     _idleEvictTimer?.cancel();

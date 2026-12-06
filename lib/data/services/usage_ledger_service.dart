@@ -236,6 +236,142 @@ class UsageLedgerService {
     );
   }
 
+  /// 按 `YYYY-MM` 月份分桶导出账本数据（供云同步极省行写分桶传输）
+  Map<String, Map<String, dynamic>> exportMonthlyBuckets() {
+    final buckets = <String, Map<String, dynamic>>{};
+    Map<String, dynamic> bucketFor(String day) {
+      final month = day.length >= 7 ? day.substring(0, 7) : 'unknown';
+      return buckets.putIfAbsent(
+        month,
+        () => <String, dynamic>{
+          'month': month,
+          'keys': <String, dynamic>{},
+          'archivedDays': <String, dynamic>{},
+        },
+      );
+    }
+
+    final keys = _mapOf(_data['keys']);
+    for (final entry in keys.entries) {
+      if (entry.value is! Map) continue;
+      final rec = Map<String, dynamic>.from(entry.value as Map);
+      final day = rec['day'] as String? ?? '';
+      final bucket = bucketFor(day);
+      (bucket['keys'] as Map<String, dynamic>)[entry.key] = rec;
+    }
+
+    final archivedDays = _mapOf(_data['archivedDays']);
+    for (final dayEntry in archivedDays.entries) {
+      if (dayEntry.value is! Map) continue;
+      final bucket = bucketFor(dayEntry.key);
+      (bucket['archivedDays'] as Map<String, dynamic>)[dayEntry.key] =
+          jsonDecode(jsonEncode(dayEntry.value));
+    }
+
+    return buckets;
+  }
+
+  /// 将远端月度账单桶幂等合并进本地账本，并重算 days 聚合表；返回新增/变更条数
+  Future<int> mergeMonthlyBuckets(
+    Map<String, Map<String, dynamic>> remoteBuckets, {
+    bool replaceAll = false,
+  }) async {
+    var changes = 0;
+    if (replaceAll) {
+      _data = {
+        'version': _version,
+        'days': <String, dynamic>{},
+        'keys': <String, dynamic>{},
+        'archivedDays': <String, dynamic>{},
+      };
+      changes++;
+    }
+
+    final localKeys = _mapOf(
+      _data.putIfAbsent('keys', () => <String, dynamic>{}),
+    );
+    final localArchived = _mapOf(
+      _data.putIfAbsent('archivedDays', () => <String, dynamic>{}),
+    );
+
+    for (final bucket in remoteBuckets.values) {
+      final rKeys = _mapOf(bucket['keys']);
+      for (final entry in rKeys.entries) {
+        if (localKeys.containsKey(entry.key)) continue;
+        if (entry.value is! Map) continue;
+        localKeys[entry.key] = Map<String, dynamic>.from(entry.value as Map);
+        changes++;
+      }
+
+      final rArch = _mapOf(bucket['archivedDays']);
+      for (final dayEntry in rArch.entries) {
+        final day = dayEntry.key;
+        final rProviders = _mapOf(dayEntry.value);
+        final lDay = _mapOf(
+          localArchived.putIfAbsent(day, () => <String, dynamic>{}),
+        );
+        for (final provEntry in rProviders.entries) {
+          final prov = provEntry.key;
+          final rModels = _mapOf(provEntry.value);
+          final lProv = _mapOf(
+            lDay.putIfAbsent(prov, () => <String, dynamic>{}),
+          );
+          for (final modEntry in rModels.entries) {
+            final mod = modEntry.key;
+            final rLeaf = _mapOf(modEntry.value);
+            final rReqs = (rLeaf['requests'] as num?)?.toInt() ?? 0;
+            final rUsage = TokenUsage.fromJson(rLeaf);
+            final lLeaf = lProv[mod];
+            if (lLeaf is! Map) {
+              lProv[mod] = {...rUsage.toJson(), 'requests': rReqs};
+              changes++;
+            } else {
+              final lMap = Map<String, dynamic>.from(lLeaf);
+              final lReqs = (lMap['requests'] as num?)?.toInt() ?? 0;
+              final lUsage = TokenUsage.fromJson(lMap);
+              // 归档数据无单条去重键，取较大值避免重复累加放大账单
+              if (rReqs > lReqs || rUsage.total > lUsage.total) {
+                lProv[mod] = {
+                  ...rUsage.toJson(),
+                  'requests': rReqs > lReqs ? rReqs : lReqs,
+                };
+                changes++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (changes > 0) {
+      _rebuildDaysSummary();
+      _dirty = true;
+      _schedulePersist();
+      await flush();
+    }
+    return changes;
+  }
+
+  void _rebuildDaysSummary() {
+    final days = <String, dynamic>{};
+    final keys = _mapOf(_data['keys']);
+    for (final record in keys.values) {
+      if (record is! Map) continue;
+      final day = record['day'] as String? ?? '';
+      if (day.isEmpty) continue;
+      final provider = record['provider'] as String? ?? 'unknown';
+      final model = record['model'] as String? ?? 'unknown';
+      final usage = TokenUsage.fromJson(record['usage']);
+      final dayMap = _mapOf(days.putIfAbsent(day, () => <String, dynamic>{}));
+      final provMap = _mapOf(
+        dayMap.putIfAbsent(provider, () => <String, dynamic>{}),
+      );
+      final existing = TokenUsage.fromJson(_mapOf(provMap[model]));
+      provMap[model] = existing.add(usage).toJson();
+    }
+    _data['days'] = days;
+  }
+
   /// 格式化 token 数: 1.2K / 3.4M / 1.2B
   static String formatTokens(int value) {
     final absolute = value.abs();

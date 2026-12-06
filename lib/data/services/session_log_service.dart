@@ -692,6 +692,68 @@ class SessionLogService implements SessionRecorder {
     }
   }
 
+  /// 导出指定会话的原始 JSONL 与可选上下文检查点（供云同步使用）
+  Future<({String fileName, String jsonl, String? contextJson, DateTime modifiedAt})?>
+  exportSessionFiles(String sessionId) async {
+    if (_baseDir == null) return null;
+    await flush();
+    final file = _findSessionFileById(sessionId);
+    if (file == null || !file.existsSync()) return null;
+    final stat = await file.stat();
+    final jsonl = await file.readAsString();
+    final ctxFile = File('${file.path}.context.json');
+    String? ctxJson;
+    if (ctxFile.existsSync()) {
+      try {
+        ctxJson = await ctxFile.readAsString();
+      } catch (_) {}
+    }
+    return (
+      fileName: p.basename(file.path),
+      jsonl: jsonl,
+      contextJson: ctxJson,
+      modifiedAt: stat.modified.toUtc(),
+    );
+  }
+
+  /// 写入从云端同步下来的会话 JSONL 与上下文检查点（安全净化文件名）
+  Future<void> importSessionFiles({
+    required String sessionId,
+    required String fileName,
+    required String jsonlContent,
+    String? contextJsonContent,
+  }) async {
+    final dir = _baseDir;
+    if (dir == null) return;
+    await flush();
+    await _enqueue(() async {
+      final existing = _findSessionFileById(sessionId);
+      final safeBase = p
+          .basename(fileName)
+          .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final resolvedName =
+          safeBase.endsWith('.jsonl') && safeBase.contains(sessionId)
+          ? safeBase
+          : '${_formatFileTimestamp(DateTime.now().toUtc())}_$sessionId.jsonl';
+      final target = existing ?? File(p.join(dir.path, resolvedName));
+      final tmp = File('${target.path}.sync.tmp');
+      await tmp.writeAsString(jsonlContent, flush: true);
+      await tmp.rename(target.path);
+      _sessionInfoCache.remove(target.path);
+
+      final ctxFile = File('${target.path}.context.json');
+      if (contextJsonContent != null && contextJsonContent.trim().isNotEmpty) {
+        final ctxTmp = File('${ctxFile.path}.tmp');
+        await ctxTmp.writeAsString(contextJsonContent, flush: true);
+        await ctxTmp.rename(ctxFile.path);
+      } else if (ctxFile.existsSync()) {
+        try {
+          ctxFile.deleteSync();
+        } catch (_) {}
+      }
+    });
+  }
+
   /// 重命名会话 (更新 JSONL 文件头中的 title 并写入 session_info 条目)
   Future<void> renameSession(String sessionId, String newTitle) async {
     final directory = _baseDir?.path;

@@ -28,6 +28,7 @@ import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
 import '../widgets/agent_chat_card.dart';
 import '../widgets/annotation_history_strip.dart';
+import '../widgets/cloud_sync_popover.dart';
 import '../widgets/image_canvas_actions.dart';
 import '../widgets/image_canvas_card.dart';
 import '../widgets/notification_center_popover.dart';
@@ -411,6 +412,11 @@ class _StudioViewState extends State<StudioView> {
                 !_viewModel.isComfyUiMode &&
                 _viewModel.hasActiveReferenceGuide,
             unreadNotificationCount: _viewModel.unreadNotificationCount,
+            cloudSyncNotifier: _viewModel.cloudSyncNotifier,
+            isCloudSyncing: () => _viewModel.cloudSync.isSyncing,
+            hasCloudSyncError: () =>
+                _viewModel.cloudSync.lastSyncError != null &&
+                _viewModel.cloudSync.lastSyncError!.isNotEmpty,
             onStudioTabSelected: (tab) {
               _viewModel.setActiveSidebarTab(tab, expandSidebar: false);
             },
@@ -419,6 +425,8 @@ class _StudioViewState extends State<StudioView> {
                   anchorContext,
                   viewModel: _viewModel,
                 ),
+            onOpenCloudSync: () =>
+                CloudSyncQuickDialog.show(context, viewModel: _viewModel),
             onOpenSettings: () => SettingsDialog.show(context, _viewModel),
             onReadImageMetadata: () =>
                 pickAndInspectImageMetadata(context, _viewModel),

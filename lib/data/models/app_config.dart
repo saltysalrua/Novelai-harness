@@ -2,6 +2,7 @@
 import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
 import '../../core/harness/tools/agent_tool.dart';
+import 'cloud_sync_models.dart';
 import 'novelai_models.dart';
 import 'semantic_search_models.dart';
 
@@ -245,12 +246,34 @@ class AppConfig {
   /// 如 normal / karras / exponential)
   final String comfyUiScheduler;
 
-  // 词库云同步设置 (Cloudflare Workers + D1)
+  // 全域云同步设置 (Cloudflare Workers + D1, Protocol v2)
   final String promptSyncEndpoint;
   final String promptSyncToken;
   final String promptSyncNamespace;
   final bool promptSyncAutoEnabled;
   final int promptSyncAutoIntervalMinutes;
+  final List<String> cloudSyncEnabledScopes;
+  final bool cloudSyncSecretsE2ee;
+  final String cloudSyncE2eePassphrase;
+  final bool cloudSyncIncludeSessionImages;
+  final int cloudSyncDailyRequestBudget;
+
+  /// 聚合后的全域云同步配置视图
+  CloudSyncConfig get cloudSyncConfig => CloudSyncConfig(
+    endpoint: promptSyncEndpoint,
+    token: promptSyncToken,
+    namespace: promptSyncNamespace,
+    autoSyncEnabled: promptSyncAutoEnabled,
+    autoSyncIntervalMinutes: promptSyncAutoIntervalMinutes,
+    enabledScopes: CloudSyncScope.parseIdList(
+      cloudSyncEnabledScopes,
+      fallbackToDefault: false,
+    ),
+    syncSecretsE2ee: cloudSyncSecretsE2ee,
+    e2eePassphrase: cloudSyncE2eePassphrase,
+    includeSessionImages: cloudSyncIncludeSessionImages,
+    dailyRequestBudget: cloudSyncDailyRequestBudget,
+  );
 
   // 语义向量检索与重排设置 (Embedding / Rerank / Danbooru 控流)
   final SemanticSearchConfig semanticSearch;
@@ -402,6 +425,19 @@ class AppConfig {
     this.promptSyncNamespace = 'default',
     this.promptSyncAutoEnabled = false,
     this.promptSyncAutoIntervalMinutes = 0,
+    this.cloudSyncEnabledScopes = const [
+      'prompt_library',
+      'prompt_inbox',
+      'agent_bundle',
+      'preferences',
+      'usage_ledger',
+      'provider_profiles',
+    ],
+    this.cloudSyncSecretsE2ee = false,
+    this.cloudSyncE2eePassphrase = '',
+    this.cloudSyncIncludeSessionImages = false,
+    this.cloudSyncDailyRequestBudget =
+        CloudSyncConfig.defaultDailyRequestBudget,
     this.semanticSearch = const SemanticSearchConfig(),
     this.llmProviders = const [],
     this.activeLlmProviderId = 'deepseek',
@@ -486,6 +522,11 @@ class AppConfig {
     String? promptSyncNamespace,
     bool? promptSyncAutoEnabled,
     int? promptSyncAutoIntervalMinutes,
+    List<String>? cloudSyncEnabledScopes,
+    bool? cloudSyncSecretsE2ee,
+    String? cloudSyncE2eePassphrase,
+    bool? cloudSyncIncludeSessionImages,
+    int? cloudSyncDailyRequestBudget,
     SemanticSearchConfig? semanticSearch,
     List<LlmProviderConfig>? llmProviders,
     String? activeLlmProviderId,
@@ -580,6 +621,15 @@ class AppConfig {
           promptSyncAutoEnabled ?? this.promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes:
           promptSyncAutoIntervalMinutes ?? this.promptSyncAutoIntervalMinutes,
+      cloudSyncEnabledScopes:
+          cloudSyncEnabledScopes ?? this.cloudSyncEnabledScopes,
+      cloudSyncSecretsE2ee: cloudSyncSecretsE2ee ?? this.cloudSyncSecretsE2ee,
+      cloudSyncE2eePassphrase:
+          cloudSyncE2eePassphrase ?? this.cloudSyncE2eePassphrase,
+      cloudSyncIncludeSessionImages:
+          cloudSyncIncludeSessionImages ?? this.cloudSyncIncludeSessionImages,
+      cloudSyncDailyRequestBudget:
+          cloudSyncDailyRequestBudget ?? this.cloudSyncDailyRequestBudget,
       semanticSearch: semanticSearch ?? this.semanticSearch,
       llmProviders: updatedProviders,
       activeLlmProviderId: targetActiveId,

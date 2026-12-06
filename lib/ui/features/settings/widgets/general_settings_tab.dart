@@ -3,11 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/models/nai_generation_params.dart';
-import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/image_save_path_service.dart';
 import '../../../../data/services/media_store_service.dart';
-import '../../../../data/services/prompt_library_sync_service.dart';
 import '../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../data/services/tag_dictionary_service.dart';
 import '../../../../data/services/tag_dictionary_update_service.dart';
@@ -67,19 +65,6 @@ class GeneralSettingsDraft {
       comfyParamsNodeController = TextEditingController(
         text: config.comfyUiParamsNodeId,
       ),
-      promptSyncEndpointController = TextEditingController(
-        text: config.promptSyncEndpoint,
-      ),
-      promptSyncTokenController = TextEditingController(
-        text: config.promptSyncToken,
-      ),
-      promptSyncNamespaceController = TextEditingController(
-        text: config.promptSyncNamespace,
-      ),
-      promptSyncAutoEnabled = config.promptSyncAutoEnabled,
-      promptSyncAutoIntervalMinutes = PromptLibrarySyncConfig(
-        autoSyncIntervalMinutes: config.promptSyncAutoIntervalMinutes,
-      ).normalizedAutoSyncIntervalMinutes,
       opusFreeMode = config.opusFreeMode,
       themeMode = config.themeMode,
       accentMode = config.accentMode,
@@ -126,9 +111,6 @@ class GeneralSettingsDraft {
     comfyPromptNodeController,
     comfyResolutionNodeController,
     comfyParamsNodeController,
-    promptSyncEndpointController,
-    promptSyncTokenController,
-    promptSyncNamespaceController,
   ];
 
   final TextEditingController naiKeyController;
@@ -166,11 +148,6 @@ class GeneralSettingsDraft {
   final TextEditingController comfyPromptNodeController;
   final TextEditingController comfyResolutionNodeController;
   final TextEditingController comfyParamsNodeController;
-  final TextEditingController promptSyncEndpointController;
-  final TextEditingController promptSyncTokenController;
-  final TextEditingController promptSyncNamespaceController;
-  bool promptSyncAutoEnabled;
-  int promptSyncAutoIntervalMinutes;
   bool comfyUiEnabled;
   int rtxUpscaleScale;
   final SemanticSearchDraft semanticSearch;
@@ -298,8 +275,6 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
               ),
               const SizedBox(height: AppSpacing.lg),
               _ComfyUiSection(draft: draft),
-              const SizedBox(height: AppSpacing.lg),
-              _LibrarySyncSection(draft: draft),
               const SizedBox(height: AppSpacing.lg),
               _WebSearchSection(draft: draft),
             ],
@@ -1096,158 +1071,7 @@ class _ComfyUiSectionState extends State<_ComfyUiSection> {
   }
 }
 
-/// 6. 词库云同步区块：将「测试连接」独立至分组标题尾部，不再与命名空间框混排
-class _LibrarySyncSection extends StatefulWidget {
-  final GeneralSettingsDraft draft;
-
-  const _LibrarySyncSection({required this.draft});
-
-  @override
-  State<_LibrarySyncSection> createState() => _LibrarySyncSectionState();
-}
-
-class _LibrarySyncSectionState extends State<_LibrarySyncSection> {
-  GeneralSettingsDraft get _draft => widget.draft;
-  bool _syncTesting = false;
-  String _syncTestMessage = '';
-  bool _syncTestOk = false;
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
-
-  Future<void> _testLibrarySync() async {
-    if (_syncTesting) return;
-    final l10n = context.l10n;
-    setState(() {
-      _syncTesting = true;
-      _syncTestMessage = '';
-    });
-    try {
-      final health = await PromptLibrarySyncService.instance.testConnection(
-        PromptLibrarySyncConfig(
-          endpoint: _draft.promptSyncEndpointController.text.trim(),
-          token: _draft.promptSyncTokenController.text.trim(),
-          namespace: _draft.promptSyncNamespaceController.text.trim(),
-        ),
-      );
-      if (!mounted) return;
-      setState(() {
-        _syncTestOk = true;
-        _syncTestMessage = l10n.librarySyncTestSuccess(
-          health.activeEntries,
-          health.imageCount,
-          health.revision,
-        );
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _syncTestOk = false;
-        _syncTestMessage = l10n.librarySyncTestFailed(e.toString());
-      });
-    } finally {
-      if (mounted) setState(() => _syncTesting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppSectionHeader(
-          title: l10n.settingsSectionLibrarySync,
-          trailing: AppActionButton(
-            icon: _syncTestOk && _syncTestMessage.isNotEmpty
-                ? Icons.check_circle_outline_rounded
-                : Icons.network_check_rounded,
-            label: _syncTesting
-                ? l10n.librarySyncTesting
-                : l10n.librarySyncTestConnection,
-            height: SettingsMetrics.toolbarHeight,
-            isLoading: _syncTesting,
-            onPressed: _syncTesting ? null : _testLibrarySync,
-          ),
-        ),
-        AppPanelReveal(
-          visible: _syncTestMessage.isNotEmpty,
-          enableBlur: false,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: SettingsSoftContainer(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: SettingsStatusBanner(
-                isSuccess: _syncTestOk,
-                message: _syncTestMessage,
-              ),
-            ),
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsLibrarySyncEndpointTitle,
-          control: SettingsTextField(
-            controller: _draft.promptSyncEndpointController,
-            hintText: l10n.settingsLibrarySyncEndpointHint,
-            maxWidth: SettingsMetrics.fieldWidth,
-            fillColor: colors.cardBackground,
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsLibrarySyncTokenTitle,
-          control: SettingsKeyField(
-            controller: _draft.promptSyncTokenController,
-            hintText: l10n.settingsLibrarySyncTokenHint,
-            width: SettingsMetrics.fieldWidth,
-            fillColor: colors.cardBackground,
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsLibrarySyncNamespaceTitle,
-          control: SettingsTextField(
-            controller: _draft.promptSyncNamespaceController,
-            hintText: l10n.settingsLibrarySyncNamespaceHint,
-            width: SettingsMetrics.fieldWidthCompact,
-            fillColor: colors.cardBackground,
-          ),
-        ),
-        AppSettingTile.switchTile(
-          title: l10n.settingsLibrarySyncAutoTitle,
-          subtitle: l10n.settingsLibrarySyncAutoSubtitle,
-          value: _draft.promptSyncAutoEnabled,
-          onChanged: (val) =>
-              _mutate(() => _draft.promptSyncAutoEnabled = val),
-        ),
-        AppPanelReveal(
-          visible: _draft.promptSyncAutoEnabled,
-          enableBlur: false,
-          child: SettingsNestedGroup(
-            child: AppSettingTile(
-              title: l10n.settingsLibrarySyncAutoIntervalTitle,
-              control: AppDropdown<int>.simple(
-                value: _draft.promptSyncAutoIntervalMinutes,
-                items: PromptLibrarySyncConfig.allowedAutoSyncIntervals,
-                labelOf: (minutes) => minutes <= 0
-                    ? l10n.librarySyncIntervalChangeOnly
-                    : l10n.librarySyncIntervalMinutes(minutes),
-                width: SettingsMetrics.dropdownWidth,
-                height: SettingsMetrics.controlHeight,
-                onChanged: (val) =>
-                    _mutate(() => _draft.promptSyncAutoIntervalMinutes = val),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 7. 网络搜索区块 (AnySearch)
+/// 6. 网络搜索区块 (AnySearch)
 class _WebSearchSection extends StatelessWidget {
   final GeneralSettingsDraft draft;
 

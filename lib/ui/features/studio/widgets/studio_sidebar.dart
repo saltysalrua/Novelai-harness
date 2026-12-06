@@ -6,6 +6,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_nav_tile.dart';
 import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
+import 'cloud_sync_popover.dart';
 import 'notification_center_popover.dart';
 import 'studio_shared.dart';
 
@@ -147,6 +148,35 @@ class StudioSidebar extends StatelessWidget {
                   preferAbove: true,
                 ),
               ),
+            ),
+            const SizedBox(height: 4),
+
+            // 全局云同步快捷入口 (局部监听 cloudSyncNotifier，不触发整棵侧栏外重建)
+            ListenableBuilder(
+              listenable: viewModel.cloudSyncNotifier,
+              builder: (context, _) {
+                final ctrl = viewModel.cloudSync;
+                final hasError =
+                    ctrl.lastSyncError != null &&
+                    ctrl.lastSyncError!.isNotEmpty;
+                return _buildNavItem(
+                  key: const Key('sidebar_cloud_sync_button'),
+                  icon: ctrl.isSyncing
+                      ? Icons.sync_rounded
+                      : Icons.cloud_sync_outlined,
+                  label: l10n.cloudSyncSidebarLabel,
+                  tooltip: ctrl.isSyncing
+                      ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                      : l10n.cloudSyncSidebarTooltip,
+                  isSelected: false,
+                  showBadgeDot: ctrl.isSyncing || hasError,
+                  badgeColor: hasError ? colors.error : colors.primary,
+                  onTap: () => CloudSyncQuickDialog.show(
+                    context,
+                    viewModel: viewModel,
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 4),
 

@@ -30,6 +30,7 @@ import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/models/skill_package.dart';
 import '../../../../data/repositories/novelai_repository.dart';
 import '../../../../data/services/anlas_calculator.dart';
+import '../../../../data/services/cloud_sync_service.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/danbooru_search_service.dart';
 import '../../../../data/services/image_file_store.dart';
@@ -43,6 +44,7 @@ import '../../../../data/services/watermark_service.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../../data/services/prompt_library_service.dart';
 import '../../../../data/services/prompt_library_sync_service.dart';
+import '../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../data/services/session_log_service.dart';
 import '../../../../data/services/skill_package_service.dart';
 import '../../../../data/services/tag_dictionary_update_service.dart';
@@ -61,6 +63,7 @@ import 'library/prompt_library_controller.dart';
 import 'param_snapshot_journal.dart';
 import 'slash_command_dispatcher.dart';
 import 'streaming_controllers.dart';
+import 'sync/cloud_sync_controller.dart';
 import 'workbench/workbench_controller.dart';
 
 export 'comfyui/comfyui_controller.dart';
@@ -69,6 +72,7 @@ export 'inpaint/inpaint_controller.dart';
 export 'layout/layout_controller.dart';
 export 'library/inbox_organizer_controller.dart';
 export 'library/prompt_library_controller.dart';
+export 'sync/cloud_sync_controller.dart';
 export 'workbench/workbench_controller.dart';
 
 part 'studio_vm_chat.dart';
@@ -114,8 +118,16 @@ mixin _StudioCore on ChangeNotifier {
   /// 词组合预设库独立领域控制器 (独立 ChangeNotifier，隔离词库与工作台重建)
   late final PromptLibraryController library;
 
+  /// 全域云同步独立领域控制器 (Cloudflare Workers + D1 v2)
+  late final CloudSyncController cloudSync;
+  late final bool _useLegacyLibrarySyncOnly;
+  late final PromptLibraryService _libraryService;
+
   /// 待整理区后台整理 Agent 独立领域控制器
   late final InboxOrganizerController inboxOrganizer;
+
+  /// 全域云同步状态独立通知器
+  Listenable get cloudSyncNotifier => cloudSync;
 
   /// 词库条目列表独立通知器 (兼容既有 UI 监听入口，直接指向 [library])
   Listenable get promptLibraryNotifier => library;
@@ -617,6 +629,7 @@ class StudioViewModel extends ChangeNotifier
     NovelAiRepository? repository,
     PromptLibraryService? promptLibraryService,
     PromptLibrarySyncService? promptLibrarySyncService,
+    CloudSyncService? cloudSyncService,
     SkillPackageService? skillPackageService,
     String? sessionLogBaseDir,
   }) {
@@ -631,11 +644,22 @@ class StudioViewModel extends ChangeNotifier
     _repository = repository ?? NovelAiRepository();
     final resolvedLibraryService =
         promptLibraryService ?? PromptLibraryService.instance;
+    _libraryService = resolvedLibraryService;
+    _useLegacyLibrarySyncOnly =
+        promptLibrarySyncService != null && cloudSyncService == null;
     final resolvedSyncService =
         promptLibrarySyncService ??
         (promptLibraryService == null
             ? PromptLibrarySyncService.instance
             : PromptLibrarySyncService(libraryService: resolvedLibraryService));
+    final resolvedCloudSyncService =
+        cloudSyncService ??
+        (promptLibraryService == null
+            ? CloudSyncService.instance
+            : CloudSyncService(
+                libraryService: resolvedLibraryService,
+                legacyPromptSync: resolvedSyncService,
+              ));
     _skillPackageService = skillPackageService ?? SkillPackageService();
     _mcpManager = McpManager(
       httpClient: _llmHttpClient,
@@ -693,6 +717,13 @@ class StudioViewModel extends ChangeNotifier
       configService: _configService,
       libraryService: resolvedLibraryService,
       syncService: resolvedSyncService,
+      delegateAutoSyncToHost: !_useLegacyLibrarySyncOnly,
+    );
+    // 全域云同步独立领域控制器
+    cloudSync = CloudSyncController(
+      adapter: _StudioCloudSyncAdapter(this),
+      libraryService: resolvedLibraryService,
+      syncService: resolvedCloudSyncService,
     );
     inboxOrganizer = InboxOrganizerController(
       host: _StudioInboxOrganizerHost(this),
@@ -892,6 +923,7 @@ class StudioViewModel extends ChangeNotifier
       restoreSessionAndLogs(),
       restoreImageHistoryAndBoard(),
       loadPromptLibrary(),
+      cloudSync.loadState(),
     ]);
     if (_disposed) return;
 
@@ -911,7 +943,11 @@ class StudioViewModel extends ChangeNotifier
     }());
 
     // 启动自动云同步调度器（已开启且已配置凭证时后台静默执行一次双向合并）
-    library.reconfigureAutoSync(triggerImmediateIfEnabled: true);
+    if (_useLegacyLibrarySyncOnly) {
+      library.reconfigureAutoSync(triggerImmediateIfEnabled: true);
+    } else {
+      cloudSync.reconfigureAutoSync(triggerImmediateIfEnabled: true);
+    }
 
     // 历史会话列表与账号网络查询并行执行：首屏已完成渲染，此处等待仅确保 init() 完整收敛。
     await Future.wait([
@@ -1131,18 +1167,37 @@ class StudioViewModel extends ChangeNotifier
       if (_disposed) return;
     }
 
-    // 词库自动云同步配置变更时及时重建调度器
-    final promptSyncChanged =
+    // 全域云同步配置变更时及时重建调度器
+    final cloudSyncConfigChanged =
         oldConfig.promptSyncEndpoint != newConfig.promptSyncEndpoint ||
         oldConfig.promptSyncToken != newConfig.promptSyncToken ||
         oldConfig.promptSyncNamespace != newConfig.promptSyncNamespace ||
         oldConfig.promptSyncAutoEnabled != newConfig.promptSyncAutoEnabled ||
         oldConfig.promptSyncAutoIntervalMinutes !=
-            newConfig.promptSyncAutoIntervalMinutes;
-    if (promptSyncChanged) {
+            newConfig.promptSyncAutoIntervalMinutes ||
+        !listEquals(
+          oldConfig.cloudSyncEnabledScopes,
+          newConfig.cloudSyncEnabledScopes,
+        ) ||
+        oldConfig.cloudSyncSecretsE2ee != newConfig.cloudSyncSecretsE2ee ||
+        oldConfig.cloudSyncE2eePassphrase !=
+            newConfig.cloudSyncE2eePassphrase ||
+        oldConfig.cloudSyncIncludeSessionImages !=
+            newConfig.cloudSyncIncludeSessionImages ||
+        oldConfig.cloudSyncDailyRequestBudget !=
+            newConfig.cloudSyncDailyRequestBudget;
+    if (cloudSyncConfigChanged) {
       final justEnabled =
           !oldConfig.promptSyncAutoEnabled && newConfig.promptSyncAutoEnabled;
-      library.reconfigureAutoSync(triggerImmediateIfEnabled: justEnabled);
+      if (_useLegacyLibrarySyncOnly) {
+        library.reconfigureAutoSync(triggerImmediateIfEnabled: justEnabled);
+      } else {
+        cloudSync.reconfigureAutoSync(triggerImmediateIfEnabled: justEnabled);
+      }
+    } else if (!_useLegacyLibrarySyncOnly &&
+        !cloudSync.isApplyingRemoteConfig) {
+      // 用户本地修改非同步配置时走防抖同步（无变化模块指纹自动跳过，不浪费请求）
+      cloudSync.scheduleAutoSync();
     }
   }
 
@@ -1551,6 +1606,7 @@ class StudioViewModel extends ChangeNotifier
     _liveProgressController.dispose();
     bannerController.dispose();
     // 领域控制器释放 (内部各自清理定时器与子任务)
+    cloudSync.dispose();
     workbench.dispose();
     inboxOrganizer.dispose();
     library.dispose();

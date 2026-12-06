@@ -6,15 +6,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/models/skill_package.dart';
+import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
+import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
+import 'package:novelai_harness/data/services/cloud_sync_service.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/services/skill_package_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_dialog.dart';
@@ -1306,6 +1319,683 @@ void main() {
       },
     );
   });
+
+  group('CloudSync v2 Crypto, Codecs & Full-Scope Batch Protocol', () {
+    test('CloudSyncCrypto passes RFC 8439 ChaCha20 vector and rejects wrong key or tampered MAC', () {
+      // RFC 8439 Section 2.4.2 test vector
+      final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
+      final nonce = Uint8List.fromList([
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4a, 0x00, 0x00, 0x00, 0x00,
+      ]);
+      final plaintext = Uint8List.fromList(
+        utf8.encode(
+          "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
+        ),
+      );
+      final cipher = CloudSyncCrypto.chacha20Xor(
+        key: key,
+        nonce: nonce,
+        counter: 1,
+        input: plaintext,
+      );
+      final hex = cipher
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      expect(
+        hex.startsWith('6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b'),
+        isTrue,
+      );
+
+      final env = CloudSyncCrypto.encryptJson(
+        {'novelAiKey': 'pst-secret-key', 'nested': {'k': 1}},
+        passphrase: 'my-strong-passphrase',
+        iterations: 2000,
+      );
+      final restored = CloudSyncCrypto.decryptJson(
+        env,
+        passphrase: 'my-strong-passphrase',
+      );
+      expect(restored['novelAiKey'], 'pst-secret-key');
+
+      expect(
+        () => CloudSyncCrypto.decryptJson(env, passphrase: 'wrong-pass'),
+        throwsA(isA<CloudSyncCryptoException>()),
+      );
+
+      final tampered = Map<String, dynamic>.from(env);
+      final ctBytes = Uint8List.fromList(base64Decode(env['ct'] as String));
+      ctBytes[0] ^= 0x01;
+      tampered['ct'] = base64Encode(ctBytes);
+      expect(
+        () => CloudSyncCrypto.decryptJson(
+          tampered,
+          passphrase: 'my-strong-passphrase',
+        ),
+        throwsA(isA<CloudSyncCryptoException>()),
+      );
+    });
+
+    test('CloudSyncCodecs redacts secrets and preserves local-only keys & stdio MCP on apply', () {
+      final localCfg = AppConfig(
+        novelAiKey: 'local-nai-secret',
+        saveDirectory: r'D:\LocalOnly\Images',
+        comfyUiBaseUrl: 'http://192.168.1.9:8188',
+        llmProviders: [
+          LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+            apiKey: 'sk-local-deepseek',
+          ),
+        ],
+        mcpServers: const [
+          McpServerConfig(
+            id: 'local_stdio',
+            name: 'Local Stdio',
+            transport: McpTransportType.stdio,
+            command: 'npx',
+            args: ['-y', 'demo'],
+          ),
+          McpServerConfig(
+            id: 'remote_http',
+            name: 'Remote HTTP',
+            transport: McpTransportType.http,
+            url: 'https://mcp.example.com/sse',
+            headers: {
+              'Authorization': 'Bearer secret-token',
+              'X-Custom-Mode': 'fast',
+            },
+          ),
+        ],
+      );
+
+      final prefs = CloudSyncCodecs.extractSyncablePreferences(localCfg);
+      expect(prefs.containsKey('saveDirectory'), isFalse);
+      expect(prefs.containsKey('novelAiKey'), isFalse);
+      expect(prefs.containsKey('comfyUiBaseUrl'), isFalse);
+
+      final redacted = CloudSyncCodecs.extractRedactedProviderProfiles(localCfg);
+      final provList = redacted['llmProviders'] as List;
+      expect((provList.first as Map)['apiKey'], '');
+      final mcpList = redacted['httpMcpServers'] as List;
+      expect(mcpList.length, 1);
+      final httpHeaders = (mcpList.first as Map)['headers'] as Map;
+      expect(httpHeaders.containsKey('Authorization'), isFalse);
+      expect(httpHeaders['X-Custom-Mode'], 'fast');
+
+      // Applying redacted remote profile back onto local config must preserve local API key, auth header, and stdio MCP
+      final merged = CloudSyncCodecs.applyRedactedProviderProfiles(
+        localCfg,
+        redacted,
+      );
+      expect(merged.llmProviders.first.apiKey, 'sk-local-deepseek');
+      expect(
+        merged.mcpServers.any((s) => s.id == 'local_stdio'),
+        isTrue,
+      );
+      final mergedHttp = merged.mcpServers.firstWhere((s) => s.id == 'remote_http');
+      expect(mergedHttp.headers['Authorization'], 'Bearer secret-token');
+
+      // Session image extraction and lossless restoration
+      final samplePng = _samplePngBytes(0x77);
+      final jsonl = '{"image_url":"data:image/png;base64,${base64Encode(samplePng)}"}';
+      final extracted = CloudSyncCodecs.processSessionImages(
+        jsonl,
+        includeImages: true,
+      );
+      expect(extracted.blobs.length, 1);
+      expect(extracted.jsonl, contains('cloud_blob://'));
+      final restoredJsonl = CloudSyncCodecs.restoreSessionImages(
+        extracted.jsonl,
+        {extracted.blobs.first.hash: extracted.blobs.first.bytes},
+      );
+      expect(restoredJsonl, jsonl);
+    });
+
+    test(
+      'CloudSyncService v2 batch syncs all 7 new scopes across devices, short-circuits unchanged sync to 1 HTTP request, honors scope selection and daily budget guard',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'v2-token');
+        final rootA = await Directory.systemTemp.createTemp('cs_v2_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_v2_b_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootA.delete(recursive: true);
+            await rootB.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        // Build Device A full state across all scopes
+        final libA = PromptLibraryService.instance;
+        libA.setCustomStorageDirectory(rootA.path);
+        final inboxImgPath = await libA.savePreviewImageBytes(
+          _samplePngBytes(0x41),
+          prefix: 'inbox',
+        );
+        await libA.addInboxItem(
+          PromptInboxItem(
+            id: 'inbox_dev_a',
+            prompt: '1girl, sakura',
+            imagePath: inboxImgPath,
+            note: 'from A',
+            createdAt: DateTime.utc(2026, 12, 6, 10, 0),
+            updatedAt: DateTime.utc(2026, 12, 6, 10, 0),
+          ),
+        );
+
+        final ledgerA = UsageLedgerService();
+        await ledgerA.init(baseDir: '${rootA.path}/sessions');
+        ledgerA.record(
+          key: 'req_a_1',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          usage: const TokenUsage(input: 100, output: 50),
+          timestamp: DateTime(2026, 12, 6, 10, 0),
+        );
+        await ledgerA.flush();
+
+        final sessA = SessionLogService();
+        await sessA.init(baseDir: '${rootA.path}/sessions');
+        final createdSess = await sessA.createSession(title: '云同步测试会话');
+        sessA.recordMessage(
+          AgentMessage(
+            id: 'm1',
+            role: AgentRole.user,
+            content: 'hello from device A',
+          ),
+        );
+        await sessA.flush();
+
+        final vecA = PromptLibraryVectorService.forTesting(
+          embeddingService: EmbeddingService.instance,
+          rerankService: RerankService.instance,
+          dbPath: '${rootA.path}/vec_a.sqlite',
+          inMemory: false,
+        );
+        await vecA.importModelVectors('siliconflow:bge-m3', [
+          {
+            'entryId': 'entry_1',
+            'contentHash': 'h1',
+            'dim': 4,
+            'scale': 0.01,
+            'vecB64': base64Encode(Uint8List.fromList([10, 20, 30, 40])),
+            'updatedAt': 1796550000000,
+          },
+        ]);
+
+        final skillSvcA = SkillPackageService(
+          rootDirectory: () async => Directory('${rootA.path}/skills'),
+        );
+        const testSkill = Skill(
+          id: 'my-sync-skill',
+          name: 'Sync Skill',
+          description: 'desc',
+          systemPrompt: 'do stuff',
+          isBuiltin: false,
+        );
+        final installedSkillA = await skillSvcA.install(
+          SkillPackage(
+            skill: testSkill,
+            files: {
+              'SKILL.md': Uint8List.fromList(
+                utf8.encode(
+                  '---\nname: my-sync-skill\ndescription: desc\n---\ndo stuff',
+                ),
+              ),
+              'ref/note.txt': Uint8List.fromList(
+                utf8.encode('skill resource body'),
+              ),
+            },
+          ),
+          testSkill,
+        );
+
+        final adapterA = _TestCloudSyncAdapter(
+          config: AppConfig(
+            novelAiKey: 'pst-secret-a',
+            defaultSteps: 32,
+            themeMode: AppThemeModePreference.dark,
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+                apiKey: 'sk-ds-secret-a',
+              ),
+            ],
+            presets: [
+              ...BuiltinPresets.all,
+              const AgentPreset(
+                id: 'custom_preset_a',
+                name: 'My Custom Preset',
+                description: 'synced preset',
+                systemPrompt: 'custom system prompt',
+                isBuiltin: false,
+              ),
+            ],
+            customTools: [
+              CustomAgentTool(
+                name: 'custom_ping',
+                label: 'Ping Tool',
+                description: 'ping tool',
+                parameters: const {'type': 'object', 'properties': {}},
+                outputTemplate: 'pong',
+              ),
+            ],
+            customSkills: [installedSkillA],
+          ),
+          usageLedger: ledgerA,
+          sessionLog: sessA,
+          skillPackageService: skillSvcA,
+          vectorService: vecA,
+        );
+
+        final syncCfgAll = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'v2-token',
+          namespace: 'default',
+          enabledScopes: Set.of(CloudSyncScope.orderedAll),
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'e2ee-pass-123',
+          includeSessionImages: false,
+          dailyRequestBudget: 500,
+        );
+
+        final serviceA = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cloud_cache',
+        );
+
+        // 1. Device A pushes all scopes in batch
+        final resA1 = await serviceA.sync(syncCfgAll, adapter: adapterA);
+        expect(resA1.workerProtocolVersion, 2);
+        expect(resA1.totalPushed, greaterThan(0));
+        expect(resA1.warnings, isEmpty);
+
+        // 2. Immediate second sync on Device A with ZERO changes must take strictly 1 HTTP request!
+        final resA2 = await serviceA.sync(syncCfgAll, adapter: adapterA);
+        expect(resA2.httpRequests, 1);
+        expect(resA2.hasChanges, isFalse);
+
+        // 3. Auto-sync skips with 0 HTTP requests when daily budget is reached
+        final stateBeforeBudget = await libA.loadCloudSyncState();
+        await libA.saveCloudSyncState(
+          stateBeforeBudget.copyWith(
+            dailyRequestDate: CloudSyncState.todayUtcDateKey(),
+            dailyRequestCount: CloudSyncConfig.minDailyRequestBudget,
+          ),
+        );
+        final tightCfg = syncCfgAll.copyWith(
+          dailyRequestBudget: CloudSyncConfig.minDailyRequestBudget,
+        );
+        final resBudget = await serviceA.sync(
+          tightCfg,
+          adapter: adapterA,
+          isAuto: true,
+        );
+        expect(resBudget.skippedByBudget, isTrue);
+        expect(resBudget.httpRequests, 0);
+
+        // 4. Device B pulls selectively (e.g. without libraryVectors first) then with all scopes
+        libA.setCustomStorageDirectory(rootB.path);
+        final ledgerB = UsageLedgerService();
+        await ledgerB.init(baseDir: '${rootB.path}/sessions');
+        final sessB = SessionLogService();
+        await sessB.init(baseDir: '${rootB.path}/sessions');
+        final vecB = PromptLibraryVectorService.forTesting(
+          embeddingService: EmbeddingService.instance,
+          rerankService: RerankService.instance,
+          dbPath: '${rootB.path}/vec_b.sqlite',
+          inMemory: false,
+        );
+        final skillSvcB = SkillPackageService(
+          rootDirectory: () async => Directory('${rootB.path}/skills'),
+        );
+        final adapterB = _TestCloudSyncAdapter(
+          config: AppConfig(
+            llmProviders: [LlmProviderConfig.defaultDeepSeekProvider],
+            presets: BuiltinPresets.all,
+          ),
+          usageLedger: ledgerB,
+          sessionLog: sessB,
+          skillPackageService: skillSvcB,
+          vectorService: vecB,
+        );
+        final serviceB = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootB.path}/cloud_cache',
+        );
+
+        // Pull everything EXCEPT libraryVectors
+        final partialScopes = Set<CloudSyncScope>.from(CloudSyncScope.orderedAll)
+          ..remove(CloudSyncScope.libraryVectors);
+        await serviceB.sync(
+          syncCfgAll.copyWith(enabledScopes: partialScopes),
+          adapter: adapterB,
+        );
+
+        // Verify all 6 selected new scopes arrived cleanly on Device B
+        final inboxB = await libA.loadInboxItems();
+        expect(inboxB.length, 1);
+        expect(inboxB.first.id, 'inbox_dev_a');
+        expect(inboxB.first.imagePath, isNotNull);
+        expect(File(inboxB.first.imagePath!).existsSync(), isTrue);
+
+        expect(adapterB.config.defaultSteps, 32);
+        expect(adapterB.config.themeMode, AppThemeModePreference.dark);
+        expect(adapterB.config.novelAiKey, 'pst-secret-a');
+        expect(adapterB.config.llmProviders.first.apiKey, 'sk-ds-secret-a');
+        expect(
+          adapterB.config.presets.any((p) => p.id == 'custom_preset_a'),
+          isTrue,
+        );
+        expect(
+          adapterB.config.customTools.any((t) => t.name == 'custom_ping'),
+          isTrue,
+        );
+        final syncedSkillB = adapterB.config.customSkills.firstWhere(
+          (s) => s.id == 'my-sync-skill',
+        );
+        final skillNoteBytes = await skillSvcB.readResource(
+          syncedSkillB,
+          'ref/note.txt',
+        );
+        expect(utf8.decode(skillNoteBytes), 'skill resource body');
+
+        final billB = ledgerB.aggregate(BillPeriod.all);
+        expect(billB.requests, 1);
+        expect(billB.usage.input, 100);
+
+        final sessionsB = await sessB.listSessions();
+        expect(sessionsB.any((s) => s.id == createdSess.id), isTrue);
+
+        // libraryVectors was unchecked -> must remain empty on B
+        expect(await vecB.exportAllModelVectors(), isEmpty);
+
+        // Now enable libraryVectors and sync -> vectors arrive on B
+        await serviceB.sync(syncCfgAll, adapter: adapterB);
+        final vecsOnB = await vecB.exportAllModelVectors();
+        expect(vecsOnB['siliconflow:bge-m3']?.length, 1);
+
+        vecA.dispose();
+        vecB.dispose();
+      },
+    );
+
+    test(
+      'usage_ledger months exceeding 512 KiB automatically spill to gzipped Blob and restore cleanly on Device B',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'big-ledger-tok');
+        final rootA = await Directory.systemTemp.createTemp('cs_big_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_big_b_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootA.delete(recursive: true);
+            await rootB.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        lib.setCustomStorageDirectory(rootA.path);
+
+        final ledgerA = UsageLedgerService();
+        await ledgerA.init(baseDir: '${rootA.path}/sessions');
+        // Generate > 512 KiB of ledger entries in a single month (2026-09)
+        for (var i = 0; i < 3200; i++) {
+          ledgerA.record(
+            key: 'heavy_month_req_${i.toString().padLeft(6, '0')}_padding_key_value',
+            provider: 'openai-compatible-provider-long-id',
+            model: 'gemini-4-neon-high-preview',
+            usage: TokenUsage(input: 100 + i, output: 50),
+            timestamp: DateTime(2026, 9, 15, 12, 0),
+          );
+        }
+        await ledgerA.flush();
+        final rawBucketLen = utf8
+            .encode(jsonEncode(ledgerA.exportMonthlyBuckets()['2026-09']))
+            .length;
+        expect(rawBucketLen, greaterThan(512 * 1024));
+
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'big-ledger-tok',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.usageLedger},
+        );
+
+        final serviceA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+        final resPush = await serviceA.sync(
+          cfg,
+          adapter: _TestCloudSyncAdapter(
+            config: const AppConfig(),
+            usageLedger: ledgerA,
+          ),
+        );
+        expect(resPush.uploadedBlobs, 1);
+        expect(resPush.scopes[CloudSyncScope.usageLedger]?.pushed, 1);
+
+        // Device B pulls the gzipped month blob and verifies all 3200 requests arrived
+        lib.setCustomStorageDirectory(rootB.path);
+        final ledgerB = UsageLedgerService();
+        await ledgerB.init(baseDir: '${rootB.path}/sessions');
+        final serviceB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootB.path}/cache',
+        );
+        final resPull = await serviceB.sync(
+          cfg,
+          adapter: _TestCloudSyncAdapter(
+            config: const AppConfig(),
+            usageLedger: ledgerB,
+          ),
+        );
+        expect(resPull.downloadedBlobs, 1);
+        final billB = ledgerB.aggregate(BillPeriod.all);
+        expect(billB.requests, 3200);
+      },
+    );
+  });
+}
+
+class _TestCloudSyncAdapter implements CloudSyncLocalAdapter {
+  _TestCloudSyncAdapter({
+    required this.config,
+    this.usageLedger,
+    this.sessionLog,
+    this.skillPackageService,
+    this.vectorService,
+  });
+
+  AppConfig config;
+
+  @override
+  final UsageLedgerService? usageLedger;
+
+  @override
+  final SessionLogService? sessionLog;
+
+  @override
+  final SkillPackageService? skillPackageService;
+
+  @override
+  final PromptLibraryVectorService? vectorService;
+
+  @override
+  AppConfig readConfig() => config;
+
+  @override
+  Future<void> applyConfig(AppConfig nextConfig) async {
+    config = nextConfig;
+  }
+
+  @override
+  Future<void> onPromptLibraryApplied() async {}
+
+  @override
+  Future<void> onSessionsApplied() async {}
+
+  @override
+  Future<void> onUsageLedgerApplied() async {}
+
+  @override
+  Future<void> onVectorsApplied() async {}
+}
+
+class _FakeV2CloudSyncServer {
+  _FakeV2CloudSyncServer({required this.expectedToken});
+
+  final String expectedToken;
+  final Map<String, int> scopeRevs = {};
+  final Map<String, Map<String, Map<String, dynamic>>> entriesByNs = {};
+  final Map<String, Map<String, Map<String, dynamic>>> docsByNsScope = {};
+  final Map<String, Uint8List> blobs = {};
+
+  late final MockClient client = MockClient(_handle);
+
+  http.Response _json(Object data, {int status = 200}) => http.Response.bytes(
+    utf8.encode(jsonEncode(data)),
+    status,
+    headers: const {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  Future<http.Response> _handle(http.Request req) async {
+    if (req.headers['Authorization'] != 'Bearer $expectedToken') {
+      return _json({'ok': false, 'error': 'unauthorized'}, status: 401);
+    }
+    final path = req.url.path;
+    if (req.method == 'POST' && path == '/api/v2/sync/pull') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final ns = body['namespace'] as String? ?? 'default';
+      final scopes = (body['scopes'] as List).map((e) => e.toString()).toList();
+      final cursors = (body['cursors'] as Map?) ?? const {};
+      final fullSet = ((body['fullScopes'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toSet();
+      final outScopes = <String, dynamic>{};
+      for (final scope in scopes) {
+        final key = '$ns::$scope';
+        final rev = scopeRevs[key] ?? 0;
+        final cursor = fullSet.contains(scope)
+            ? null
+            : (cursors[scope] as num?)?.toInt();
+        if (cursor != null && rev <= cursor) {
+          outScopes[scope] = scope == 'prompt_library'
+              ? {'revision': rev, 'unchanged': true, 'entries': <dynamic>[]}
+              : {'revision': rev, 'unchanged': true, 'documents': <dynamic>[]};
+          continue;
+        }
+        if (scope == 'prompt_library') {
+          final entries = (entriesByNs[ns]?.values ?? const [])
+              .where((e) => cursor == null || (e['revision'] as int) > cursor)
+              .toList();
+          outScopes[scope] = {
+            'revision': rev,
+            'unchanged': false,
+            'entries': entries,
+          };
+        } else {
+          final docs = (docsByNsScope[key]?.values ?? const [])
+              .where((d) => cursor == null || (d['revision'] as int) > cursor)
+              .toList();
+          outScopes[scope] = {
+            'revision': rev,
+            'unchanged': false,
+            'documents': docs,
+          };
+        }
+      }
+      return _json({
+        'ok': true,
+        'protocolVersion': 2,
+        'namespace': ns,
+        'scopes': outScopes,
+        'serverTime': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+
+    if (req.method == 'POST' && path == '/api/v2/sync/push') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final ns = body['namespace'] as String? ?? 'default';
+      final resScopes = <String, dynamic>{};
+
+      if (body['prompt_library'] is Map) {
+        final entries =
+            ((body['prompt_library'] as Map)['entries'] as List?) ?? const [];
+        final key = '$ns::prompt_library';
+        final nextRev = (scopeRevs[key] ?? 0) + 1;
+        scopeRevs[key] = nextRev;
+        final nsMap = entriesByNs.putIfAbsent(ns, () => {});
+        for (final item in entries) {
+          final m = Map<String, dynamic>.from(item as Map);
+          m['revision'] = nextRev;
+          nsMap[m['id'] as String] = m;
+        }
+        resScopes['prompt_library'] = {
+          'revision': nextRev,
+          'appliedCount': entries.length,
+        };
+      }
+
+      if (body['documents'] is Map) {
+        for (final entry in (body['documents'] as Map).entries) {
+          final scope = entry.key.toString();
+          final docs = (entry.value as List?) ?? const [];
+          final key = '$ns::$scope';
+          final nextRev = (scopeRevs[key] ?? 0) + 1;
+          scopeRevs[key] = nextRev;
+          final map = docsByNsScope.putIfAbsent(key, () => {});
+          for (final item in docs) {
+            final m = Map<String, dynamic>.from(item as Map);
+            final payloadJson = jsonEncode(m['payload'] ?? const {});
+            if (payloadJson.length > 512 * 1024) {
+              return _json(
+                {'ok': false, 'error': '文档 ${m['docKey']} 超过 512 KiB 上限，请改用 Blob 存储'},
+                status: 400,
+              );
+            }
+            m['revision'] = nextRev;
+            map[m['docKey'] as String] = m;
+          }
+          resScopes[scope] = {'revision': nextRev, 'appliedCount': docs.length};
+        }
+      }
+      return _json({
+        'ok': true,
+        'protocolVersion': 2,
+        'namespace': ns,
+        'scopes': resScopes,
+        'serverTime': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+
+    if (req.method == 'POST' && path == '/api/blobs/check') {
+      final hashes = ((jsonDecode(req.body) as Map)['hashes'] as List)
+          .map((e) => e.toString())
+          .toList();
+      final existing = hashes.where(blobs.containsKey).toList();
+      final missing = hashes.where((h) => !blobs.containsKey(h)).toList();
+      return _json({'ok': true, 'existing': existing, 'missing': missing});
+    }
+
+    final blobMatch = RegExp(r'^/api/blobs/([a-f0-9]{64})$').firstMatch(path);
+    if (blobMatch != null) {
+      final hash = blobMatch.group(1)!;
+      if (req.method == 'PUT') {
+        blobs[hash] = Uint8List.fromList(req.bodyBytes);
+        return _json({'ok': true, 'hash': hash, 'deduplicated': false});
+      }
+      if (req.method == 'GET') {
+        final b = blobs[hash];
+        if (b == null) return _json({'ok': false}, status: 404);
+        return http.Response.bytes(b, 200);
+      }
+    }
+
+    return _json({'ok': false, 'error': 'not found'}, status: 404);
+  }
 }
 
 class _FakeOrganizerLlmProvider extends LlmProvider {

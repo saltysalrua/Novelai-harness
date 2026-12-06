@@ -10081,6 +10081,215 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片存储与导出'**
   String get settingsSectionImageStorage;
+
+  /// No description provided for @settingsTabCloudSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get settingsTabCloudSync;
+
+  /// No description provided for @cloudSyncSidebarLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get cloudSyncSidebarLabel;
+
+  /// No description provided for @cloudSyncSidebarTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'全域云同步'**
+  String get cloudSyncSidebarTooltip;
+
+  /// No description provided for @cloudSyncQuickSyncNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即同步'**
+  String get cloudSyncQuickSyncNow;
+
+  /// No description provided for @cloudSyncOpenSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步设置'**
+  String get cloudSyncOpenSettings;
+
+  /// No description provided for @cloudSyncStatusSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与同步状态'**
+  String get cloudSyncStatusSection;
+
+  /// No description provided for @cloudSyncConnectionSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cloudflare Worker 连接'**
+  String get cloudSyncConnectionSection;
+
+  /// No description provided for @cloudSyncScopesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步内容选择'**
+  String get cloudSyncScopesSection;
+
+  /// No description provided for @cloudSyncAutoAndQuotaSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步与免费额度保护'**
+  String get cloudSyncAutoAndQuotaSection;
+
+  /// No description provided for @cloudSyncMaintenanceSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'覆盖与存储维护'**
+  String get cloudSyncMaintenanceSection;
+
+  /// No description provided for @cloudSyncScopePromptLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'词组合预设库'**
+  String get cloudSyncScopePromptLibrary;
+
+  /// No description provided for @cloudSyncScopePromptInbox.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库待整理区'**
+  String get cloudSyncScopePromptInbox;
+
+  /// No description provided for @cloudSyncScopeAgentBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Agent 预设、自定义工具与技能包'**
+  String get cloudSyncScopeAgentBundle;
+
+  /// No description provided for @cloudSyncScopePreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'通用偏好、默认参数与主题水印'**
+  String get cloudSyncScopePreferences;
+
+  /// No description provided for @cloudSyncScopeUsageLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'Token 账单账本'**
+  String get cloudSyncScopeUsageLedger;
+
+  /// No description provided for @cloudSyncScopeProviderProfiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'LLM 供应商、HTTP MCP 与语义搜索档案'**
+  String get cloudSyncScopeProviderProfiles;
+
+  /// No description provided for @cloudSyncScopeSessions.
+  ///
+  /// In zh, this message translates to:
+  /// **'Agent 对话会话历史'**
+  String get cloudSyncScopeSessions;
+
+  /// No description provided for @cloudSyncScopeLibraryVectors.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库语义向量缓存'**
+  String get cloudSyncScopeLibraryVectors;
+
+  /// No description provided for @cloudSyncSecretsE2eeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'端到端加密同步 API 密钥'**
+  String get cloudSyncSecretsE2eeTitle;
+
+  /// No description provided for @cloudSyncSecretsE2eeSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后使用本地口令加密同步密钥，口令不上传服务器'**
+  String get cloudSyncSecretsE2eeSubtitle;
+
+  /// No description provided for @cloudSyncE2eePassphraseTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'端到端加密口令'**
+  String get cloudSyncE2eePassphraseTitle;
+
+  /// No description provided for @cloudSyncE2eePassphraseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入用于本地加解密的口令'**
+  String get cloudSyncE2eePassphraseHint;
+
+  /// No description provided for @cloudSyncIncludeSessionImagesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话同步包含附带图片'**
+  String get cloudSyncIncludeSessionImagesTitle;
+
+  /// No description provided for @cloudSyncDailyBudgetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'每日自动同步请求上限'**
+  String get cloudSyncDailyBudgetTitle;
+
+  /// No description provided for @cloudSyncDailyBudgetUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日请求 {used} / {budget}'**
+  String cloudSyncDailyBudgetUsage(int used, int budget);
+
+  /// No description provided for @cloudSyncRunGc.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理孤儿文件'**
+  String get cloudSyncRunGc;
+
+  /// No description provided for @cloudSyncGcDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清理 {count} 个未引用云端文件'**
+  String cloudSyncGcDone(int count);
+
+  /// No description provided for @cloudSyncWorkerV2Ready.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker v{version} · {entries} 词条 · {blobs} 文件 ({sizeMb} MB)'**
+  String cloudSyncWorkerV2Ready(
+    String version,
+    int entries,
+    int blobs,
+    String sizeMb,
+  );
+
+  /// No description provided for @cloudSyncWorkerLegacyWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前线上 Worker 仍为旧版 v1，请重新执行 npm run deploy 升级到 v2'**
+  String get cloudSyncWorkerLegacyWarning;
+
+  /// No description provided for @cloudSyncSummaryDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步完成：上传 {pushed} · 拉取 {pulled} · 本次 {requests} 次请求'**
+  String cloudSyncSummaryDone(int pushed, int pulled, int requests);
+
+  /// No description provided for @cloudSyncSummaryUpToDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新（本次 {requests} 次请求）'**
+  String cloudSyncSummaryUpToDate(int requests);
+
+  /// No description provided for @cloudSyncBudgetSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日自动同步请求已达上限 ({used}/{budget})'**
+  String cloudSyncBudgetSkipped(int used, int budget);
+
+  /// No description provided for @cloudSyncSelectAllScopes.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get cloudSyncSelectAllScopes;
+
+  /// No description provided for @cloudSyncSelectDefaultScopes.
+  ///
+  /// In zh, this message translates to:
+  /// **'推荐'**
+  String get cloudSyncSelectDefaultScopes;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,362 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../../../../../data/models/app_config.dart';
+import '../../../../../data/models/cloud_sync_models.dart';
+import '../../../../../data/models/prompt_library_sync_models.dart';
+import '../../../../../data/services/cloud_sync_service.dart';
+import '../../../../../data/services/prompt_library_service.dart';
+
+/// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
+///
+/// 职责：
+/// - 作为独立 [ChangeNotifier]，仅驱动云同步状态按钮/浮窗/设置页局部刷新，不触发全工作台重建
+/// - 内置防抖 (8s)、最小冷却间隔 (30s)、连续失败指数退避与每日请求预算软熔断，保护免费额度
+/// - 统一调度全部 8 个用户可选模块的批量同步与远端配置应用防回环保护
+class CloudSyncController extends ChangeNotifier {
+  CloudSyncController({
+    required this._adapter,
+    required this._libraryService,
+    required this._syncService,
+  });
+
+  final CloudSyncLocalAdapter _adapter;
+  final PromptLibraryService _libraryService;
+  final CloudSyncService _syncService;
+
+  bool _isSyncing = false;
+  bool _isTesting = false;
+  bool _isCleaningUp = false;
+  bool _isApplyingRemote = false;
+  String? _syncStage;
+  DateTime? _lastSyncAt;
+  DateTime? _lastAutoAttemptAt;
+  CloudSyncResult? _lastSyncResult;
+  CloudSyncHealth? _lastHealth;
+  String? _lastSyncError;
+  int _dailyRequestsUsed = 0;
+  int _lastWorkerProtocolVersion = 0;
+  int _consecutiveAutoFailures = 0;
+  DateTime? _autoBackoffUntil;
+
+  Timer? _autoSyncDebounceTimer;
+  Timer? _autoSyncPeriodicTimer;
+  bool _pendingAutoSync = false;
+  Duration _debounceDelay = const Duration(seconds: 8);
+  Duration _minAutoCooldown = const Duration(seconds: 30);
+  bool _alive = true;
+
+  void _broadcast() {
+    if (!_alive) return;
+    super.notifyListeners();
+  }
+
+  CloudSyncConfig get syncConfig => _adapter.readConfig().cloudSyncConfig;
+  bool get isSyncing => _isSyncing;
+  bool get isTesting => _isTesting;
+  bool get isCleaningUp => _isCleaningUp;
+  bool get isApplyingRemoteConfig => _isApplyingRemote;
+  String? get syncStage => _syncStage;
+  DateTime? get lastSyncAt => _lastSyncAt;
+  CloudSyncResult? get lastSyncResult => _lastSyncResult;
+  CloudSyncHealth? get lastHealth => _lastHealth;
+  String? get lastSyncError => _lastSyncError;
+  int get dailyRequestsUsed => _dailyRequestsUsed;
+  int get dailyRequestBudget => syncConfig.normalizedDailyRequestBudget;
+  int get lastWorkerProtocolVersion => _lastWorkerProtocolVersion;
+  bool get isBudgetExhausted => _dailyRequestsUsed >= dailyRequestBudget;
+  bool get isAutoPausedByFailures => _consecutiveAutoFailures >= 3;
+
+  bool get canRunAutoSync {
+    final cfg = syncConfig;
+    return cfg.autoSyncEnabled &&
+        cfg.isConfigured &&
+        cfg.hasAnyEnabledScope &&
+        cfg.resolveApiUri('/api/health') != null;
+  }
+
+  @visibleForTesting
+  void setAutoSyncTimingsForTest({
+    Duration? debounceDelay,
+    Duration? minCooldown,
+  }) {
+    if (debounceDelay != null) _debounceDelay = debounceDelay;
+    if (minCooldown != null) _minAutoCooldown = minCooldown;
+  }
+
+  Future<void> loadState() async {
+    try {
+      final state = await _libraryService.loadCloudSyncState();
+      if (!_alive) return;
+      _lastSyncAt = state.lastSyncAt;
+      _dailyRequestsUsed = state.requestsUsedToday();
+      _lastWorkerProtocolVersion = state.lastWorkerProtocolVersion;
+      _broadcast();
+    } catch (_) {}
+  }
+
+  Future<void> saveConfig(CloudSyncConfig config) async {
+    final cur = _adapter.readConfig();
+    await _adapter.applyConfig(
+      cur.copyWith(
+        promptSyncEndpoint: config.endpoint.trim(),
+        promptSyncToken: config.token.trim(),
+        promptSyncNamespace: config.normalizedNamespace,
+        promptSyncAutoEnabled: config.autoSyncEnabled,
+        promptSyncAutoIntervalMinutes: config.normalizedAutoSyncIntervalMinutes,
+        cloudSyncEnabledScopes: CloudSyncScope.toIdList(config.enabledScopes),
+        cloudSyncSecretsE2ee: config.syncSecretsE2ee,
+        cloudSyncE2eePassphrase: config.e2eePassphrase.trim(),
+        cloudSyncIncludeSessionImages: config.includeSessionImages,
+        cloudSyncDailyRequestBudget: config.normalizedDailyRequestBudget,
+      ),
+    );
+    _broadcast();
+  }
+
+  Future<CloudSyncHealth> testConnection([CloudSyncConfig? overrideConfig]) async {
+    final cfg = overrideConfig ?? syncConfig;
+    _isTesting = true;
+    _broadcast();
+    try {
+      final health = await _syncService.testConnection(cfg);
+      if (_alive) {
+        _lastHealth = health;
+        _lastWorkerProtocolVersion = health.protocolVersion;
+        _lastSyncError = null;
+        final state = await _libraryService.loadCloudSyncState();
+        _dailyRequestsUsed = state.requestsUsedToday();
+      }
+      return health;
+    } catch (e) {
+      if (_alive) {
+        _lastSyncError = e.toString();
+      }
+      rethrow;
+    } finally {
+      if (_alive) {
+        _isTesting = false;
+        _broadcast();
+      }
+    }
+  }
+
+  Future<int> runGarbageCollection([CloudSyncConfig? overrideConfig]) async {
+    final cfg = overrideConfig ?? syncConfig;
+    _isCleaningUp = true;
+    _broadcast();
+    try {
+      final deleted = await _syncService.runGarbageCollection(cfg);
+      if (_alive) {
+        final state = await _libraryService.loadCloudSyncState();
+        _dailyRequestsUsed = state.requestsUsedToday();
+      }
+      return deleted;
+    } finally {
+      if (_alive) {
+        _isCleaningUp = false;
+        _broadcast();
+      }
+    }
+  }
+
+  Future<CloudSyncResult> sync({
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    CloudSyncConfig? overrideConfig,
+    bool isAuto = false,
+  }) async {
+    final cfg = overrideConfig ?? syncConfig;
+    _isSyncing = true;
+    _syncStage = null;
+    if (!isAuto) {
+      _lastSyncError = null;
+    }
+    _broadcast();
+
+    final guardedAdapter = _GuardedRemoteApplyAdapter(
+      _adapter,
+      onApplyingChanged: (applying) => _isApplyingRemote = applying,
+    );
+
+    try {
+      final result = await _syncService.sync(
+        cfg,
+        adapter: guardedAdapter,
+        mode: mode,
+        isAuto: isAuto,
+        onStatus: (stage) {
+          if (!_alive) return;
+          _syncStage = stage;
+          _broadcast();
+        },
+      );
+      if (!_alive) return result;
+
+      _lastSyncResult = result;
+      _dailyRequestsUsed = result.dailyRequestsUsed;
+      if (result.workerProtocolVersion > 0) {
+        _lastWorkerProtocolVersion = result.workerProtocolVersion;
+      }
+      if (!result.skippedByBudget) {
+        _lastSyncAt = result.syncedAt;
+        _lastSyncError = null;
+        _consecutiveAutoFailures = 0;
+        _autoBackoffUntil = null;
+      }
+      return result;
+    } catch (e) {
+      if (_alive) {
+        _lastSyncError = e.toString();
+      }
+      rethrow;
+    } finally {
+      if (_alive) {
+        _isSyncing = false;
+        _syncStage = null;
+        _broadcast();
+        if (_pendingAutoSync && canRunAutoSync && !isAutoPausedByFailures) {
+          _pendingAutoSync = false;
+          scheduleAutoSync();
+        }
+      }
+    }
+  }
+
+  /// 重新配置自动同步定时器（仅当自动同步启用且凭证/模块有效时启动）
+  void reconfigureAutoSync({bool triggerImmediateIfEnabled = false}) {
+    _autoSyncPeriodicTimer?.cancel();
+    _autoSyncPeriodicTimer = null;
+
+    if (!canRunAutoSync) {
+      _autoSyncDebounceTimer?.cancel();
+      _autoSyncDebounceTimer = null;
+      _pendingAutoSync = false;
+      return;
+    }
+
+    final intervalMin = syncConfig.normalizedAutoSyncIntervalMinutes;
+    if (intervalMin > 0) {
+      _autoSyncPeriodicTimer = Timer.periodic(
+        Duration(minutes: intervalMin),
+        (_) => unawaited(_runAutoSync()),
+      );
+    }
+
+    if (triggerImmediateIfEnabled) {
+      unawaited(_runAutoSync(ignoreCooldown: true));
+    }
+  }
+
+  /// 本地数据变更时调度一次防抖自动同步（严守防抖、冷却与退避保护）
+  void scheduleAutoSync() {
+    if (!_alive || _isApplyingRemote || !canRunAutoSync) return;
+    if (isBudgetExhausted || isAutoPausedByFailures) return;
+    if (_isSyncing) {
+      _pendingAutoSync = true;
+      return;
+    }
+    _autoSyncDebounceTimer?.cancel();
+    _autoSyncDebounceTimer = Timer(_debounceDelay, () {
+      unawaited(_runAutoSync());
+    });
+  }
+
+  Future<void> _runAutoSync({bool ignoreCooldown = false}) async {
+    if (!_alive || !canRunAutoSync) return;
+    if (isBudgetExhausted || isAutoPausedByFailures) return;
+    final now = DateTime.now();
+    if (_autoBackoffUntil != null && now.isBefore(_autoBackoffUntil!)) {
+      return;
+    }
+    if (!ignoreCooldown &&
+        _lastAutoAttemptAt != null &&
+        now.difference(_lastAutoAttemptAt!) < _minAutoCooldown) {
+      return;
+    }
+    if (_isSyncing) {
+      _pendingAutoSync = true;
+      return;
+    }
+    _lastAutoAttemptAt = now;
+    try {
+      await sync(mode: PromptLibrarySyncMode.merge, isAuto: true);
+    } catch (e) {
+      if (!_alive) return;
+      _consecutiveAutoFailures++;
+      final backoff = switch (_consecutiveAutoFailures) {
+        1 => const Duration(seconds: 30),
+        2 => const Duration(minutes: 2),
+        _ => const Duration(minutes: 10),
+      };
+      _autoBackoffUntil = DateTime.now().add(backoff);
+      debugPrint(
+        '[CloudSync] 自动同步失败 (第 $_consecutiveAutoFailures 次，退避 ${backoff.inSeconds}s): $e',
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _alive = false;
+    _autoSyncDebounceTimer?.cancel();
+    _autoSyncPeriodicTimer?.cancel();
+    super.dispose();
+  }
+}
+
+class _GuardedRemoteApplyAdapter implements CloudSyncLocalAdapter {
+  _GuardedRemoteApplyAdapter(this._inner, {required this.onApplyingChanged});
+
+  final CloudSyncLocalAdapter _inner;
+  final void Function(bool applying) onApplyingChanged;
+
+  @override
+  AppConfig readConfig() => _inner.readConfig();
+
+  @override
+  Future<void> applyConfig(AppConfig nextConfig) async {
+    onApplyingChanged(true);
+    try {
+      await _inner.applyConfig(nextConfig);
+    } finally {
+      onApplyingChanged(false);
+    }
+  }
+
+  @override
+  get usageLedger => _inner.usageLedger;
+
+  @override
+  get sessionLog => _inner.sessionLog;
+
+  @override
+  get skillPackageService => _inner.skillPackageService;
+
+  @override
+  get vectorService => _inner.vectorService;
+
+  @override
+  Future<void> onPromptLibraryApplied() async {
+    onApplyingChanged(true);
+    try {
+      await _inner.onPromptLibraryApplied();
+    } finally {
+      onApplyingChanged(false);
+    }
+  }
+
+  @override
+  Future<void> onSessionsApplied() async {
+    onApplyingChanged(true);
+    try {
+      await _inner.onSessionsApplied();
+    } finally {
+      onApplyingChanged(false);
+    }
+  }
+
+  @override
+  Future<void> onUsageLedgerApplied() => _inner.onUsageLedgerApplied();
+
+  @override
+  Future<void> onVectorsApplied() => _inner.onVectorsApplied();
+}

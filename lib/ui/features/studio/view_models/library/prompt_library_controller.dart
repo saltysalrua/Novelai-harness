@@ -42,6 +42,9 @@ abstract interface class PromptLibraryHost {
     bool switchToTab = false,
   });
   Future<void> updateConfig(AppConfig newConfig);
+
+  /// 本地词库/待整理区数据变更通知（由全域云同步调度器接管防抖）
+  void onLibraryDataChanged();
 }
 
 /// 词组合预设库领域控制器 (Prompt Combo Library)：
@@ -53,12 +56,14 @@ class PromptLibraryController extends ChangeNotifier {
     required this._configService,
     required this._libraryService,
     required this._syncService,
+    this.delegateAutoSyncToHost = false,
   });
 
   final PromptLibraryHost _host;
   final ConfigService _configService;
   final PromptLibraryService _libraryService;
   final PromptLibrarySyncService _syncService;
+  final bool delegateAutoSyncToHost;
 
   List<PromptComboEntry> _entries = const [];
   PromptLibrarySortMode _sortMode = PromptLibrarySortMode.newest;
@@ -166,6 +171,12 @@ class PromptLibraryController extends ChangeNotifier {
     _inboxItems = List.unmodifiable(items);
     _broadcast();
     return _inboxItems;
+  }
+
+  /// 全域云同步完成后，从磁盘重新加载正式词库与待整理区（不再次触发自动同步）
+  Future<void> reloadFromDisk() async {
+    await _reloadEntries();
+    await _reloadInbox();
   }
 
   /// 添加新词组合条目
@@ -282,6 +293,7 @@ class PromptLibraryController extends ChangeNotifier {
 
     final created = await _libraryService.addInboxItem(item);
     await _reloadInbox();
+    scheduleAutoSync();
     return created;
   }
 
@@ -289,6 +301,7 @@ class PromptLibraryController extends ChangeNotifier {
   Future<void> updateInboxItem(PromptInboxItem item) async {
     await _libraryService.updateInboxItem(item);
     await _reloadInbox();
+    scheduleAutoSync();
   }
 
   /// 删除单条待整理区条目
@@ -301,6 +314,7 @@ class PromptLibraryController extends ChangeNotifier {
     final removed = await _libraryService.deleteInboxItems(ids);
     if (removed > 0) {
       await _reloadInbox();
+      scheduleAutoSync();
     }
     return removed;
   }
@@ -309,6 +323,7 @@ class PromptLibraryController extends ChangeNotifier {
   Future<void> clearInbox() async {
     await _libraryService.clearInboxItems();
     await _reloadInbox();
+    scheduleAutoSync();
   }
 
   // ------------------------- 预览图与参考快照 -------------------------
@@ -807,7 +822,16 @@ class PromptLibraryController extends ChangeNotifier {
   }
 
   void scheduleAutoSync() {
-    if (!_alive || !canRunAutoSync) return;
+    if (!_alive) return;
+    if (delegateAutoSyncToHost) {
+      if (_host.isOrganizingInbox) {
+        _pendingAutoSync = true;
+        return;
+      }
+      _host.onLibraryDataChanged();
+      return;
+    }
+    if (!canRunAutoSync) return;
     if (_host.isOrganizingInbox || _isSyncing) {
       // 后台整理或已有同步进行中：合并为结束后的一次同步，避免反复触发云同步
       _pendingAutoSync = true;
@@ -823,9 +847,13 @@ class PromptLibraryController extends ChangeNotifier {
   /// 后台整理结束后调用：若期间有挂起同步则立刻触发防抖同步。
   void flushDeferredAutoSyncAfterOrganizer() {
     if (!_alive) return;
-    if (_pendingAutoSync && canRunAutoSync) {
+    if (_pendingAutoSync) {
       _pendingAutoSync = false;
-      scheduleAutoSync();
+      if (delegateAutoSyncToHost) {
+        _host.onLibraryDataChanged();
+      } else if (canRunAutoSync) {
+        scheduleAutoSync();
+      }
     }
   }
 

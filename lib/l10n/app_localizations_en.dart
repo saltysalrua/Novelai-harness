@@ -5856,4 +5856,130 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionImageStorage => 'Image Storage & Export';
+
+  @override
+  String get settingsTabCloudSync => 'Cloud Sync';
+
+  @override
+  String get cloudSyncSidebarLabel => 'Sync';
+
+  @override
+  String get cloudSyncSidebarTooltip => 'Cloud Sync';
+
+  @override
+  String get cloudSyncQuickSyncNow => 'Sync Now';
+
+  @override
+  String get cloudSyncOpenSettings => 'Sync Settings';
+
+  @override
+  String get cloudSyncStatusSection => 'Connection & Status';
+
+  @override
+  String get cloudSyncConnectionSection => 'Cloudflare Worker Connection';
+
+  @override
+  String get cloudSyncScopesSection => 'Sync Modules';
+
+  @override
+  String get cloudSyncAutoAndQuotaSection => 'Auto Sync & Free-Tier Guard';
+
+  @override
+  String get cloudSyncMaintenanceSection => 'Overwrite & Maintenance';
+
+  @override
+  String get cloudSyncScopePromptLibrary => 'Prompt Combo Library';
+
+  @override
+  String get cloudSyncScopePromptInbox => 'Prompt Inbox';
+
+  @override
+  String get cloudSyncScopeAgentBundle =>
+      'Agent Presets, Custom Tools & Skills';
+
+  @override
+  String get cloudSyncScopePreferences =>
+      'Preferences, Defaults, Theme & Watermark';
+
+  @override
+  String get cloudSyncScopeUsageLedger => 'Token Usage Ledger';
+
+  @override
+  String get cloudSyncScopeProviderProfiles =>
+      'LLM Providers, HTTP MCP & Search Profiles';
+
+  @override
+  String get cloudSyncScopeSessions => 'Agent Chat Sessions';
+
+  @override
+  String get cloudSyncScopeLibraryVectors => 'Library Semantic Vector Cache';
+
+  @override
+  String get cloudSyncSecretsE2eeTitle => 'E2EE API Key Sync';
+
+  @override
+  String get cloudSyncSecretsE2eeSubtitle =>
+      'Encrypt API keys locally with your passphrase before upload';
+
+  @override
+  String get cloudSyncE2eePassphraseTitle => 'E2EE Passphrase';
+
+  @override
+  String get cloudSyncE2eePassphraseHint =>
+      'Local passphrase for key encryption';
+
+  @override
+  String get cloudSyncIncludeSessionImagesTitle =>
+      'Include images in session sync';
+
+  @override
+  String get cloudSyncDailyBudgetTitle => 'Daily auto-sync request budget';
+
+  @override
+  String cloudSyncDailyBudgetUsage(int used, int budget) {
+    return 'Today $used / $budget reqs';
+  }
+
+  @override
+  String get cloudSyncRunGc => 'Clean Orphan Blobs';
+
+  @override
+  String cloudSyncGcDone(int count) {
+    return 'Removed $count unreferenced cloud blobs';
+  }
+
+  @override
+  String cloudSyncWorkerV2Ready(
+    String version,
+    int entries,
+    int blobs,
+    String sizeMb,
+  ) {
+    return 'Worker v$version · $entries entries · $blobs blobs ($sizeMb MB)';
+  }
+
+  @override
+  String get cloudSyncWorkerLegacyWarning =>
+      'Remote Worker is v1; run npm run deploy to upgrade to v2';
+
+  @override
+  String cloudSyncSummaryDone(int pushed, int pulled, int requests) {
+    return 'Synced: $pushed pushed · $pulled pulled · $requests reqs';
+  }
+
+  @override
+  String cloudSyncSummaryUpToDate(int requests) {
+    return 'Up to date ($requests reqs)';
+  }
+
+  @override
+  String cloudSyncBudgetSkipped(int used, int budget) {
+    return 'Daily auto-sync budget reached ($used/$budget)';
+  }
+
+  @override
+  String get cloudSyncSelectAllScopes => 'All';
+
+  @override
+  String get cloudSyncSelectDefaultScopes => 'Recommended';
 }

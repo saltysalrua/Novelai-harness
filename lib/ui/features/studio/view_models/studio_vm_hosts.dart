@@ -111,6 +111,49 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
 
   @override
   Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
+
+  @override
+  void onLibraryDataChanged() => _vm.cloudSync.scheduleAutoSync();
+}
+
+/// 全域云同步领域控制器的本地数据宿主适配器
+class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
+  _StudioCloudSyncAdapter(this._vm);
+
+  final StudioViewModel _vm;
+
+  @override
+  AppConfig readConfig() => _vm._config;
+
+  @override
+  Future<void> applyConfig(AppConfig nextConfig) => _vm.updateConfig(nextConfig);
+
+  @override
+  UsageLedgerService? get usageLedger => _vm._usageLedger;
+
+  @override
+  SessionLogService? get sessionLog => _vm._sessionLog;
+
+  @override
+  SkillPackageService? get skillPackageService => _vm._skillPackageService;
+
+  @override
+  PromptLibraryVectorService? get vectorService =>
+      PromptLibraryVectorService.instance;
+
+  @override
+  Future<void> onPromptLibraryApplied() => _vm.library.reloadFromDisk();
+
+  @override
+  Future<void> onSessionsApplied() => _vm.refreshSessions();
+
+  @override
+  Future<void> onUsageLedgerApplied() async {
+    _vm._notifyFromBoard();
+  }
+
+  @override
+  Future<void> onVectorsApplied() async {}
 }
 
 /// 待整理区后台整理 Agent 控制器的宿主适配器

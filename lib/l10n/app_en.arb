@@ -2479,5 +2479,76 @@
   "settingsDanbooruVectorPackTierFull": "Full 182k",
   "settingsDanbooruVectorPackCustomUrlHint": "Custom direct URL (.nhvec / .nhvec.gz)",
   "settingsDanbooruVectorPackInstalledBadge": "Installed",
-  "settingsSectionImageStorage": "Image Storage & Export"
+  "settingsSectionImageStorage": "Image Storage & Export",
+  "settingsTabCloudSync": "Cloud Sync",
+  "cloudSyncSidebarLabel": "Sync",
+  "cloudSyncSidebarTooltip": "Cloud Sync",
+  "cloudSyncQuickSyncNow": "Sync Now",
+  "cloudSyncOpenSettings": "Sync Settings",
+  "cloudSyncStatusSection": "Connection & Status",
+  "cloudSyncConnectionSection": "Cloudflare Worker Connection",
+  "cloudSyncScopesSection": "Sync Modules",
+  "cloudSyncAutoAndQuotaSection": "Auto Sync & Free-Tier Guard",
+  "cloudSyncMaintenanceSection": "Overwrite & Maintenance",
+  "cloudSyncScopePromptLibrary": "Prompt Combo Library",
+  "cloudSyncScopePromptInbox": "Prompt Inbox",
+  "cloudSyncScopeAgentBundle": "Agent Presets, Custom Tools & Skills",
+  "cloudSyncScopePreferences": "Preferences, Defaults, Theme & Watermark",
+  "cloudSyncScopeUsageLedger": "Token Usage Ledger",
+  "cloudSyncScopeProviderProfiles": "LLM Providers, HTTP MCP & Search Profiles",
+  "cloudSyncScopeSessions": "Agent Chat Sessions",
+  "cloudSyncScopeLibraryVectors": "Library Semantic Vector Cache",
+  "cloudSyncSecretsE2eeTitle": "E2EE API Key Sync",
+  "cloudSyncSecretsE2eeSubtitle": "Encrypt API keys locally with your passphrase before upload",
+  "cloudSyncE2eePassphraseTitle": "E2EE Passphrase",
+  "cloudSyncE2eePassphraseHint": "Local passphrase for key encryption",
+  "cloudSyncIncludeSessionImagesTitle": "Include images in session sync",
+  "cloudSyncDailyBudgetTitle": "Daily auto-sync request budget",
+  "cloudSyncDailyBudgetUsage": "Today {used} / {budget} reqs",
+  "@cloudSyncDailyBudgetUsage": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "budget": {"type": "int"}
+    }
+  },
+  "cloudSyncRunGc": "Clean Orphan Blobs",
+  "cloudSyncGcDone": "Removed {count} unreferenced cloud blobs",
+  "@cloudSyncGcDone": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncWorkerV2Ready": "Worker v{version} · {entries} entries · {blobs} blobs ({sizeMb} MB)",
+  "@cloudSyncWorkerV2Ready": {
+    "placeholders": {
+      "version": {"type": "String"},
+      "entries": {"type": "int"},
+      "blobs": {"type": "int"},
+      "sizeMb": {"type": "String"}
+    }
+  },
+  "cloudSyncWorkerLegacyWarning": "Remote Worker is v1; run npm run deploy to upgrade to v2",
+  "cloudSyncSummaryDone": "Synced: {pushed} pushed · {pulled} pulled · {requests} reqs",
+  "@cloudSyncSummaryDone": {
+    "placeholders": {
+      "pushed": {"type": "int"},
+      "pulled": {"type": "int"},
+      "requests": {"type": "int"}
+    }
+  },
+  "cloudSyncSummaryUpToDate": "Up to date ({requests} reqs)",
+  "@cloudSyncSummaryUpToDate": {
+    "placeholders": {
+      "requests": {"type": "int"}
+    }
+  },
+  "cloudSyncBudgetSkipped": "Daily auto-sync budget reached ({used}/{budget})",
+  "@cloudSyncBudgetSkipped": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "budget": {"type": "int"}
+    }
+  },
+  "cloudSyncSelectAllScopes": "All",
+  "cloudSyncSelectDefaultScopes": "Recommended"
 }

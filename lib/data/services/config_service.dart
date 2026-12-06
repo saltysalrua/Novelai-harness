@@ -12,9 +12,11 @@ import 'image_storage_directory_service.dart';
 import 'secret_store.dart';
 
 import '../models/app_config.dart';
+import '../models/cloud_sync_models.dart';
 import '../models/semantic_search_models.dart';
 
 export '../models/app_config.dart';
+export '../models/cloud_sync_models.dart';
 export '../models/semantic_search_models.dart';
 
 part 'config_service_studio_prefs.dart';
@@ -114,7 +116,7 @@ abstract class _ConfigServiceCore {
   static const String _keyComfyUiSampler = 'novelai_comfyui_sampler';
   static const String _keyComfyUiScheduler = 'novelai_comfyui_scheduler';
 
-  // 词库云同步持久化 Keys
+  // 全域云同步持久化 Keys
   static const String _keyPromptSyncEndpoint = 'novelai_prompt_sync_endpoint';
   static const String _keyPromptSyncToken = 'novelai_prompt_sync_token';
   static const String _keyPromptSyncNamespace = 'novelai_prompt_sync_namespace';
@@ -122,6 +124,16 @@ abstract class _ConfigServiceCore {
       'novelai_prompt_sync_auto_enabled';
   static const String _keyPromptSyncAutoIntervalMinutes =
       'novelai_prompt_sync_auto_interval_minutes';
+  static const String _keyCloudSyncEnabledScopes =
+      'novelai_cloud_sync_enabled_scopes_json';
+  static const String _keyCloudSyncSecretsE2ee =
+      'novelai_cloud_sync_secrets_e2ee';
+  static const String _keyCloudSyncE2eePassphrase =
+      'novelai_cloud_sync_e2ee_passphrase';
+  static const String _keyCloudSyncIncludeSessionImages =
+      'novelai_cloud_sync_include_session_images';
+  static const String _keyCloudSyncDailyRequestBudget =
+      'novelai_cloud_sync_daily_request_budget';
 
   // 语义检索与重排持久化 Keys (密钥独立走 SecretStore)
   static const String _keySemanticSearchConfig =
@@ -520,6 +532,28 @@ abstract class _ConfigServiceCore {
         prefs.getBool(_keyPromptSyncAutoEnabled) ?? false;
     final int promptSyncAutoIntervalMinutes =
         prefs.getInt(_keyPromptSyncAutoIntervalMinutes) ?? 0;
+    final String? rawCloudScopes = prefs.getString(_keyCloudSyncEnabledScopes);
+    final List<String> cloudSyncEnabledScopes = rawCloudScopes != null
+        ? CloudSyncScope.toIdList(
+            CloudSyncScope.parseIdList(
+              _parseStringListJson(rawCloudScopes),
+              fallbackToDefault: false,
+            ),
+          )
+        : CloudSyncScope.toIdList(CloudSyncScope.defaultEnabled);
+    final bool cloudSyncSecretsE2ee =
+        prefs.getBool(_keyCloudSyncSecretsE2ee) ?? false;
+    final String cloudSyncE2eePassphrase =
+        await _secretStore.read(_keyCloudSyncE2eePassphrase) ?? '';
+    final bool cloudSyncIncludeSessionImages =
+        prefs.getBool(_keyCloudSyncIncludeSessionImages) ?? false;
+    final int cloudSyncDailyRequestBudget =
+        (prefs.getInt(_keyCloudSyncDailyRequestBudget) ??
+                CloudSyncConfig.defaultDailyRequestBudget)
+            .clamp(
+              CloudSyncConfig.minDailyRequestBudget,
+              CloudSyncConfig.maxDailyRequestBudget,
+            );
     final String semanticEmbeddingKey =
         await _secretStore.read(_keySemanticEmbeddingApiKey) ?? '';
     final String semanticRerankKey =
@@ -604,6 +638,11 @@ abstract class _ConfigServiceCore {
       promptSyncNamespace: promptSyncNamespace,
       promptSyncAutoEnabled: promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes: promptSyncAutoIntervalMinutes,
+      cloudSyncEnabledScopes: cloudSyncEnabledScopes,
+      cloudSyncSecretsE2ee: cloudSyncSecretsE2ee,
+      cloudSyncE2eePassphrase: cloudSyncE2eePassphrase,
+      cloudSyncIncludeSessionImages: cloudSyncIncludeSessionImages,
+      cloudSyncDailyRequestBudget: cloudSyncDailyRequestBudget,
       semanticSearch: semanticSearch,
       llmProviders: providers,
       activeLlmProviderId: activeProviderId,
@@ -700,6 +739,7 @@ abstract class _ConfigServiceCore {
       _keyNovelAiKey: config.novelAiKey,
       _keyAnySearchApiKey: config.anySearchApiKey,
       _keyPromptSyncToken: config.promptSyncToken,
+      _keyCloudSyncE2eePassphrase: config.cloudSyncE2eePassphrase,
       _keySemanticEmbeddingApiKey: config.semanticSearch.embeddingApiKey,
       _keySemanticRerankApiKey: config.semanticSearch.rerankApiKey,
     };
@@ -758,6 +798,13 @@ abstract class _ConfigServiceCore {
       _keyPromptSyncNamespace: config.promptSyncNamespace,
       _keyPromptSyncAutoEnabled: config.promptSyncAutoEnabled,
       _keyPromptSyncAutoIntervalMinutes: config.promptSyncAutoIntervalMinutes,
+      _keyCloudSyncEnabledScopes: jsonEncode(config.cloudSyncEnabledScopes),
+      _keyCloudSyncSecretsE2ee: config.cloudSyncSecretsE2ee,
+      _keyCloudSyncIncludeSessionImages: config.cloudSyncIncludeSessionImages,
+      _keyCloudSyncDailyRequestBudget: config.cloudSyncDailyRequestBudget.clamp(
+        CloudSyncConfig.minDailyRequestBudget,
+        CloudSyncConfig.maxDailyRequestBudget,
+      ),
       _keySemanticSearchConfig: jsonEncode(
         config.semanticSearch.toPublicJson(),
       ),

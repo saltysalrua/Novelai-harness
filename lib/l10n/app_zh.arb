@@ -2479,5 +2479,76 @@
   "settingsDanbooruVectorPackTierFull": "全量 182k",
   "settingsDanbooruVectorPackCustomUrlHint": "自定义直链 (.nhvec / .nhvec.gz)",
   "settingsDanbooruVectorPackInstalledBadge": "当前已安装",
-  "settingsSectionImageStorage": "图片存储与导出"
+  "settingsSectionImageStorage": "图片存储与导出",
+  "settingsTabCloudSync": "云同步",
+  "cloudSyncSidebarLabel": "云同步",
+  "cloudSyncSidebarTooltip": "全域云同步",
+  "cloudSyncQuickSyncNow": "立即同步",
+  "cloudSyncOpenSettings": "云同步设置",
+  "cloudSyncStatusSection": "连接与同步状态",
+  "cloudSyncConnectionSection": "Cloudflare Worker 连接",
+  "cloudSyncScopesSection": "同步内容选择",
+  "cloudSyncAutoAndQuotaSection": "自动同步与免费额度保护",
+  "cloudSyncMaintenanceSection": "覆盖与存储维护",
+  "cloudSyncScopePromptLibrary": "词组合预设库",
+  "cloudSyncScopePromptInbox": "词库待整理区",
+  "cloudSyncScopeAgentBundle": "Agent 预设、自定义工具与技能包",
+  "cloudSyncScopePreferences": "通用偏好、默认参数与主题水印",
+  "cloudSyncScopeUsageLedger": "Token 账单账本",
+  "cloudSyncScopeProviderProfiles": "LLM 供应商、HTTP MCP 与语义搜索档案",
+  "cloudSyncScopeSessions": "Agent 对话会话历史",
+  "cloudSyncScopeLibraryVectors": "词库语义向量缓存",
+  "cloudSyncSecretsE2eeTitle": "端到端加密同步 API 密钥",
+  "cloudSyncSecretsE2eeSubtitle": "开启后使用本地口令加密同步密钥，口令不上传服务器",
+  "cloudSyncE2eePassphraseTitle": "端到端加密口令",
+  "cloudSyncE2eePassphraseHint": "输入用于本地加解密的口令",
+  "cloudSyncIncludeSessionImagesTitle": "会话同步包含附带图片",
+  "cloudSyncDailyBudgetTitle": "每日自动同步请求上限",
+  "cloudSyncDailyBudgetUsage": "今日请求 {used} / {budget}",
+  "@cloudSyncDailyBudgetUsage": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "budget": {"type": "int"}
+    }
+  },
+  "cloudSyncRunGc": "清理孤儿文件",
+  "cloudSyncGcDone": "已清理 {count} 个未引用云端文件",
+  "@cloudSyncGcDone": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncWorkerV2Ready": "Worker v{version} · {entries} 词条 · {blobs} 文件 ({sizeMb} MB)",
+  "@cloudSyncWorkerV2Ready": {
+    "placeholders": {
+      "version": {"type": "String"},
+      "entries": {"type": "int"},
+      "blobs": {"type": "int"},
+      "sizeMb": {"type": "String"}
+    }
+  },
+  "cloudSyncWorkerLegacyWarning": "当前线上 Worker 仍为旧版 v1，请重新执行 npm run deploy 升级到 v2",
+  "cloudSyncSummaryDone": "同步完成：上传 {pushed} · 拉取 {pulled} · 本次 {requests} 次请求",
+  "@cloudSyncSummaryDone": {
+    "placeholders": {
+      "pushed": {"type": "int"},
+      "pulled": {"type": "int"},
+      "requests": {"type": "int"}
+    }
+  },
+  "cloudSyncSummaryUpToDate": "已是最新（本次 {requests} 次请求）",
+  "@cloudSyncSummaryUpToDate": {
+    "placeholders": {
+      "requests": {"type": "int"}
+    }
+  },
+  "cloudSyncBudgetSkipped": "今日自动同步请求已达上限 ({used}/{budget})",
+  "@cloudSyncBudgetSkipped": {
+    "placeholders": {
+      "used": {"type": "int"},
+      "budget": {"type": "int"}
+    }
+  },
+  "cloudSyncSelectAllScopes": "全选",
+  "cloudSyncSelectDefaultScopes": "推荐"
 }

@@ -95,8 +95,12 @@ class _MobileTopBar extends StatefulWidget {
   final bool hasSelectedImage;
   final bool hasActiveReference;
   final int unreadNotificationCount;
+  final Listenable cloudSyncNotifier;
+  final bool Function() isCloudSyncing;
+  final bool Function() hasCloudSyncError;
   final ValueChanged<StudioSidebarTab> onStudioTabSelected;
   final ValueChanged<BuildContext> onOpenNotifications;
+  final VoidCallback onOpenCloudSync;
   final VoidCallback onOpenSettings;
   final VoidCallback? onReadImageMetadata;
   final VoidCallback? onQuickInpaint;
@@ -111,8 +115,12 @@ class _MobileTopBar extends StatefulWidget {
     required this.hasSelectedImage,
     this.hasActiveReference = false,
     required this.unreadNotificationCount,
+    required this.cloudSyncNotifier,
+    required this.isCloudSyncing,
+    required this.hasCloudSyncError,
     required this.onStudioTabSelected,
     required this.onOpenNotifications,
+    required this.onOpenCloudSync,
     required this.onOpenSettings,
     this.onReadImageMetadata,
     this.onQuickInpaint,
@@ -208,6 +216,50 @@ class _MobileTopBarState extends WindowControlsState<_MobileTopBar> {
                       ),
                     ),
                 ],
+              ),
+
+              ListenableBuilder(
+                listenable: widget.cloudSyncNotifier,
+                builder: (context, _) {
+                  final syncing = widget.isCloudSyncing();
+                  final hasError = widget.hasCloudSyncError();
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AppIconButton(
+                        key: const Key('mobile_nav_cloud_sync'),
+                        icon: syncing
+                            ? Icons.sync_rounded
+                            : Icons.cloud_sync_outlined,
+                        variant: AppIconButtonVariant.ghost,
+                        size: btnSize,
+                        tooltip: l10n.cloudSyncSidebarTooltip,
+                        onPressed: widget.onOpenCloudSync,
+                      ),
+                      if (syncing || hasError)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: hasError
+                                    ? colors.error
+                                    : colors.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colors.cardBackground,
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
 
               Padding(

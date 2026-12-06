@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../models/cloud_sync_models.dart';
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import '../models/tag_models.dart';
@@ -21,6 +22,7 @@ class PromptLibraryService {
   List<PromptComboEntry>? _cachedEntries;
   List<PromptInboxItem>? _cachedInboxItems;
   PromptLibrarySyncState? _cachedSyncState;
+  CloudSyncState? _cachedCloudSyncState;
 
   /// 获取当前已加载的词库条目内存缓存 (未显式加载时视为空)
   List<PromptComboEntry> get cachedEntries => _cachedEntries ?? const [];
@@ -37,6 +39,7 @@ class PromptLibraryService {
     _cachedEntries = null;
     _cachedInboxItems = null;
     _cachedSyncState = null;
+    _cachedCloudSyncState = null;
   }
 
   /// 获取存储词库数据的目标文件
@@ -67,6 +70,16 @@ class PromptLibraryService {
       dir.createSync(recursive: true);
     }
     return File(p.join(baseDir, 'prompt_library_sync_state.json'));
+  }
+
+  /// 获取全域云同步状态持久化文件 (各作用域游标/墓碑/每日请求计数)
+  Future<File> _getCloudSyncStateFile() async {
+    final baseDir = _customStorageDir ?? (await _getAppSupportDir()).path;
+    final dir = Directory(baseDir);
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    return File(p.join(baseDir, 'cloud_sync_state.json'));
   }
 
   /// 获取本地预览图存储目录
@@ -257,6 +270,76 @@ class PromptLibraryService {
     _cachedSyncState = state;
     final file = await _getSyncStateFile();
     await _atomicWriteString(file, jsonEncode(state.toJson()));
+  }
+
+  /// 加载全域云同步持久化状态
+  Future<CloudSyncState> loadCloudSyncState() async {
+    if (_cachedCloudSyncState != null) return _cachedCloudSyncState!;
+    final file = await _getCloudSyncStateFile();
+    if (!file.existsSync()) {
+      _cachedCloudSyncState = const CloudSyncState();
+      return _cachedCloudSyncState!;
+    }
+    try {
+      final raw = await file.readAsString();
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        _cachedCloudSyncState = CloudSyncState.fromJson(decoded);
+        return _cachedCloudSyncState!;
+      }
+    } catch (_) {}
+    _cachedCloudSyncState = const CloudSyncState();
+    return _cachedCloudSyncState!;
+  }
+
+  /// 保存全域云同步持久化状态
+  Future<void> saveCloudSyncState(CloudSyncState state) async {
+    _cachedCloudSyncState = state;
+    final file = await _getCloudSyncStateFile();
+    await _atomicWriteString(file, jsonEncode(state.toJson()));
+  }
+
+  /// 记录指定作用域下的删除墓碑（如待整理区条目删除）
+  Future<void> recordScopeTombstones(String scopeId, Iterable<String> keys) async {
+    final targetKeys = keys.map((k) => k.trim()).where((k) => k.isNotEmpty).toSet();
+    if (targetKeys.isEmpty) return;
+    final state = await loadCloudSyncState();
+    final nextMap = <String, Map<String, DateTime>>{
+      for (final e in state.scopeTombstones.entries)
+        e.key: Map<String, DateTime>.from(e.value),
+    };
+    final scopeMap = nextMap.putIfAbsent(scopeId, () => <String, DateTime>{});
+    final now = DateTime.now().toUtc();
+    for (final key in targetKeys) {
+      scopeMap[key] = now;
+    }
+    await saveCloudSyncState(state.copyWith(scopeTombstones: nextMap));
+  }
+
+  /// 清除指定作用域下的墓碑（当条目重新创建或恢复时）
+  Future<void> clearScopeTombstones(String scopeId, Iterable<String> keys) async {
+    final targetKeys = keys.map((k) => k.trim()).where((k) => k.isNotEmpty).toSet();
+    if (targetKeys.isEmpty) return;
+    final state = await loadCloudSyncState();
+    final existing = state.scopeTombstones[scopeId];
+    if (existing == null || !targetKeys.any(existing.containsKey)) return;
+    final nextMap = <String, Map<String, DateTime>>{
+      for (final e in state.scopeTombstones.entries)
+        e.key: Map<String, DateTime>.from(e.value),
+    };
+    nextMap[scopeId]?.removeWhere((k, _) => targetKeys.contains(k));
+    await saveCloudSyncState(state.copyWith(scopeTombstones: nextMap));
+  }
+
+  /// 提交待整理区同步结果并清理孤儿托管图片
+  Future<void> applyInboxSyncOutcome(List<PromptInboxItem> items) async {
+    await saveInboxItems(items);
+    final entries = await loadEntries();
+    final activePaths = <String>{
+      ...entries.expand((e) => e.managedImagePaths),
+      ...items.expand((i) => i.managedImagePaths),
+    };
+    await pruneOrphanedManagedPreviews(activePaths);
   }
 
   /// 一次性提交云同步产物并清理孤儿托管图片（预览图 + 精准参考图 + Vibe 图 + 保留待整理区图片）
@@ -528,6 +611,7 @@ class PromptLibraryService {
     if (removedCount == 0) return 0;
 
     await saveInboxItems(list);
+    await recordScopeTombstones(CloudSyncScope.promptInbox.id, targetIds);
     if (removedPaths.isNotEmpty) {
       final entries = await loadEntries();
       final remainingPaths = <String>{
@@ -547,8 +631,10 @@ class PromptLibraryService {
   Future<void> clearInboxItems() async {
     final list = await loadInboxItems();
     if (list.isEmpty) return;
+    final removedIds = list.map((i) => i.id).toList(growable: false);
     final removedPaths = list.expand((i) => i.managedImagePaths).toSet();
     await saveInboxItems(const []);
+    await recordScopeTombstones(CloudSyncScope.promptInbox.id, removedIds);
     if (removedPaths.isNotEmpty) {
       final entries = await loadEntries();
       final remainingPaths = entries.expand((e) => e.managedImagePaths).toSet();

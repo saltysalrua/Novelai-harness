@@ -90,6 +90,13 @@ mixin _StudioSessionsMixin on _StudioCore {
     for (final id in ids) {
       await _sessionLog.deleteSession(id);
     }
+    await _libraryService.recordScopeTombstones(
+      CloudSyncScope.sessions.id,
+      ids.map((id) => 'session:$id'),
+    );
+    if (!_useLegacyLibrarySyncOnly) {
+      cloudSync.scheduleAutoSync();
+    }
     if (isCurrent) {
       final remaining = await _sessionLog.listSessions();
       if (remaining.isNotEmpty) {

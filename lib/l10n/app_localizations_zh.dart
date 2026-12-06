@@ -5497,4 +5497,124 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSectionImageStorage => '图片存储与导出';
+
+  @override
+  String get settingsTabCloudSync => '云同步';
+
+  @override
+  String get cloudSyncSidebarLabel => '云同步';
+
+  @override
+  String get cloudSyncSidebarTooltip => '全域云同步';
+
+  @override
+  String get cloudSyncQuickSyncNow => '立即同步';
+
+  @override
+  String get cloudSyncOpenSettings => '云同步设置';
+
+  @override
+  String get cloudSyncStatusSection => '连接与同步状态';
+
+  @override
+  String get cloudSyncConnectionSection => 'Cloudflare Worker 连接';
+
+  @override
+  String get cloudSyncScopesSection => '同步内容选择';
+
+  @override
+  String get cloudSyncAutoAndQuotaSection => '自动同步与免费额度保护';
+
+  @override
+  String get cloudSyncMaintenanceSection => '覆盖与存储维护';
+
+  @override
+  String get cloudSyncScopePromptLibrary => '词组合预设库';
+
+  @override
+  String get cloudSyncScopePromptInbox => '词库待整理区';
+
+  @override
+  String get cloudSyncScopeAgentBundle => 'Agent 预设、自定义工具与技能包';
+
+  @override
+  String get cloudSyncScopePreferences => '通用偏好、默认参数与主题水印';
+
+  @override
+  String get cloudSyncScopeUsageLedger => 'Token 账单账本';
+
+  @override
+  String get cloudSyncScopeProviderProfiles => 'LLM 供应商、HTTP MCP 与语义搜索档案';
+
+  @override
+  String get cloudSyncScopeSessions => 'Agent 对话会话历史';
+
+  @override
+  String get cloudSyncScopeLibraryVectors => '词库语义向量缓存';
+
+  @override
+  String get cloudSyncSecretsE2eeTitle => '端到端加密同步 API 密钥';
+
+  @override
+  String get cloudSyncSecretsE2eeSubtitle => '开启后使用本地口令加密同步密钥，口令不上传服务器';
+
+  @override
+  String get cloudSyncE2eePassphraseTitle => '端到端加密口令';
+
+  @override
+  String get cloudSyncE2eePassphraseHint => '输入用于本地加解密的口令';
+
+  @override
+  String get cloudSyncIncludeSessionImagesTitle => '会话同步包含附带图片';
+
+  @override
+  String get cloudSyncDailyBudgetTitle => '每日自动同步请求上限';
+
+  @override
+  String cloudSyncDailyBudgetUsage(int used, int budget) {
+    return '今日请求 $used / $budget';
+  }
+
+  @override
+  String get cloudSyncRunGc => '清理孤儿文件';
+
+  @override
+  String cloudSyncGcDone(int count) {
+    return '已清理 $count 个未引用云端文件';
+  }
+
+  @override
+  String cloudSyncWorkerV2Ready(
+    String version,
+    int entries,
+    int blobs,
+    String sizeMb,
+  ) {
+    return 'Worker v$version · $entries 词条 · $blobs 文件 ($sizeMb MB)';
+  }
+
+  @override
+  String get cloudSyncWorkerLegacyWarning =>
+      '当前线上 Worker 仍为旧版 v1，请重新执行 npm run deploy 升级到 v2';
+
+  @override
+  String cloudSyncSummaryDone(int pushed, int pulled, int requests) {
+    return '同步完成：上传 $pushed · 拉取 $pulled · 本次 $requests 次请求';
+  }
+
+  @override
+  String cloudSyncSummaryUpToDate(int requests) {
+    return '已是最新（本次 $requests 次请求）';
+  }
+
+  @override
+  String cloudSyncBudgetSkipped(int used, int budget) {
+    return '今日自动同步请求已达上限 ($used/$budget)';
+  }
+
+  @override
+  String get cloudSyncSelectAllScopes => '全选';
+
+  @override
+  String get cloudSyncSelectDefaultScopes => '推荐';
 }

@@ -320,6 +320,27 @@ mixin _StudioDomainFacadeMixin on _StudioCore {
   Future<void> executeInpaint() => inpaint.executeInpaint();
   Future<void> executeAiImageEdit() => inpaint.executeAiImageEdit();
 
+  // ------------------------- 全域云同步 (cloudSync) -------------------------
+
+  bool get isCloudSyncing => cloudSync.isSyncing || library.isSyncing;
+  String? get cloudSyncStage => cloudSync.syncStage ?? library.syncStage;
+  DateTime? get lastCloudSyncAt => cloudSync.lastSyncAt ?? library.lastSyncAt;
+  CloudSyncResult? get lastCloudSyncResult => cloudSync.lastSyncResult;
+  CloudSyncHealth? get lastCloudSyncHealth => cloudSync.lastHealth;
+  String? get lastCloudSyncError => cloudSync.lastSyncError;
+  CloudSyncConfig get cloudSyncConfig => cloudSync.syncConfig;
+  Future<void> saveCloudSyncConfig(CloudSyncConfig cfg) =>
+      cloudSync.saveConfig(cfg);
+  Future<CloudSyncHealth> testCloudSyncConnection([
+    CloudSyncConfig? overrideConfig,
+  ]) => cloudSync.testConnection(overrideConfig);
+  Future<CloudSyncResult> syncCloudData({
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    CloudSyncConfig? overrideConfig,
+  }) => cloudSync.sync(mode: mode, overrideConfig: overrideConfig);
+  Future<int> runCloudSyncGarbageCollection([CloudSyncConfig? overrideConfig]) =>
+      cloudSync.runGarbageCollection(overrideConfig);
+
   // ------------------------- 词库与后台整理 (library / inboxOrganizer) -------------------------
 
   List<PromptComboEntry> get promptLibraryEntries => library.entries;

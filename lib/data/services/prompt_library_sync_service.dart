@@ -154,7 +154,22 @@ PromptLibraryMergePlan planPromptLibraryMerge({
         final missingRefFiles = local.preciseReferences.any(
           (r) => !localPathHashes.containsKey(r.imagePath.trim()),
         );
-        if (missingPreview || missingRefs || missingVibes || missingRefFiles) {
+        final seriesDiff =
+            remote.series.trim().isNotEmpty &&
+            local.series.trim() != remote.series.trim();
+        final linkedDiff =
+            remote.linkedEntryIds.isNotEmpty &&
+            local.linkedEntryIds.length != remote.linkedEntryIds.length;
+        final charDiff =
+            remote.characterPrompts.isNotEmpty &&
+            local.characterPrompts.length != remote.characterPrompts.length;
+        if (missingPreview ||
+            missingRefs ||
+            missingVibes ||
+            missingRefFiles ||
+            seriesDiff ||
+            linkedDiff ||
+            charDiff) {
           repairPreview.add(remote);
         }
       }
@@ -391,7 +406,14 @@ class PromptLibrarySyncService {
         );
         mergedEntries.add(
           local.copyWith(
+            series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
             previewImagePath: previewPath,
+            characterPrompts: hydrated.characterPrompts.isNotEmpty
+                ? hydrated.characterPrompts
+                : local.characterPrompts,
+            linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
+                ? hydrated.linkedEntryIds
+                : local.linkedEntryIds,
             preciseReferences: hydrated.preciseReferences.isNotEmpty
                 ? hydrated.preciseReferences
                 : local.preciseReferences,
