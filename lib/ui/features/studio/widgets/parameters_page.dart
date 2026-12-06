@@ -93,6 +93,7 @@ class _ParametersPageState extends State<ParametersPage> {
           widget.viewModel,
           widget.viewModel.workbench,
           widget.viewModel.comfyUi,
+          widget.viewModel.canvas,
         ],
       ]),
       builder: (context, _) {
@@ -119,7 +120,7 @@ class _ParametersPageState extends State<ParametersPage> {
               ],
               selectedValue: viewModel.isComfyUiMode ? 'comfyui' : 'novelai',
               expand: true,
-              onValueChanged: (v) => viewModel.setComfyUiMode(v == 'comfyui'),
+              onValueChanged: (v) => viewModel.comfyUi.setMode(v == 'comfyui'),
             ),
             const SizedBox(height: 16),
 
@@ -655,7 +656,7 @@ class _AdvancedSettingsSection extends StatelessWidget {
     final l10n = context.l10n;
     final params = viewModel.params;
     final showKeepOriginal =
-        viewModel.stripMetadata || viewModel.enableWatermark;
+        viewModel.canvas.stripMetadata || viewModel.canvas.enableWatermark;
 
     return AppCollapsibleSection(
       title: l10n.paramsSectionAdvanced,
@@ -693,21 +694,21 @@ class _AdvancedSettingsSection extends StatelessWidget {
           // 1. 删除元数据开关
           AppSettingTile.switchTile(
             title: l10n.paramsStripMetadata,
-            value: viewModel.stripMetadata,
-            onChanged: (val) => viewModel.setStripMetadata(val),
+            value: viewModel.canvas.stripMetadata,
+            onChanged: (val) => viewModel.canvas.setStripMetadata(val),
           ),
           const SizedBox(height: 10),
 
           // 2. 添加水印开关
           AppSettingTile.switchTile(
             title: l10n.paramsAddWatermark,
-            value: viewModel.enableWatermark,
-            onChanged: (val) => viewModel.setEnableWatermark(val),
+            value: viewModel.canvas.enableWatermark,
+            onChanged: (val) => viewModel.canvas.setEnableWatermark(val),
           ),
 
           // 水印 2D 调节面板 (开启时展开)
           AppPanelReveal(
-            visible: viewModel.enableWatermark,
+            visible: viewModel.canvas.enableWatermark,
             openDuration: AppMotionDurations.fast,
             closeDuration: AppMotionDurations.quick,
             slideOffset: AppMotionDistances.base,
@@ -715,11 +716,11 @@ class _AdvancedSettingsSection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
               child: ValueListenableBuilder<WatermarkConfig>(
-                valueListenable: viewModel.watermarkNotifier,
+                valueListenable: viewModel.canvas.watermarkNotifier,
                 builder: (context, wmConfig, _) => WatermarkPadPicker(
                   config: wmConfig,
                   onChanged: (newCfg) =>
-                      viewModel.updateWatermarkConfig(newCfg),
+                      viewModel.canvas.updateWatermarkConfig(newCfg),
                   viewModel: viewModel,
                 ),
               ),
@@ -737,8 +738,8 @@ class _AdvancedSettingsSection extends StatelessWidget {
               padding: const EdgeInsets.only(top: 10),
               child: AppSettingTile.switchTile(
                 title: l10n.paramsKeepOriginalImage,
-                value: viewModel.keepOriginalImage,
-                onChanged: (val) => viewModel.setKeepOriginalImage(val),
+                value: viewModel.canvas.keepOriginalImage,
+                onChanged: (val) => viewModel.canvas.setKeepOriginalImage(val),
               ),
             ),
           ),
@@ -761,8 +762,8 @@ class _ComfyConnectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final status = viewModel.comfyConnectionStatus;
-    final state = viewModel.comfyBridgeState;
+    final status = viewModel.comfyUi.connectionStatus;
+    final state = viewModel.comfyUi.bridgeState;
 
     final statusColor = switch (status) {
       ComfyUiConnectionStatus.connected => colors.success,
@@ -821,7 +822,7 @@ class _ComfyConnectionCard extends StatelessWidget {
                   iconSize: 16,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: l10n.dockRefreshTooltip,
-                  onPressed: viewModel.refreshComfyUiStatus,
+                  onPressed: viewModel.comfyUi.refreshStatus,
                 ),
               ],
             ),
@@ -849,9 +850,9 @@ class _ComfyConnectionCard extends StatelessWidget {
                   color: state.canDrive ? colors.textSecondary : colors.warning,
                 ),
               )
-            else if (viewModel.comfyLastError != null)
+            else if (viewModel.comfyUi.lastError != null)
               Text(
-                viewModel.comfyLastError!,
+                viewModel.comfyUi.lastError!,
                 style: TextStyle(fontSize: 12, color: colors.error),
               ),
           ],
@@ -874,7 +875,7 @@ class _ComfySamplingSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final catalog = viewModel.comfyOptionCatalog;
+    final catalog = viewModel.comfyUi.optionCatalog;
 
     if (catalog == null || catalog.isEmpty) {
       return Container(
@@ -910,11 +911,11 @@ class _ComfySamplingSection extends StatelessWidget {
               SectionHeader(l10n.comfySamplerLabel),
               const SizedBox(height: 8),
               AppDropdown<String>.simple(
-                value: viewModel.comfySampler,
+                value: viewModel.comfyUi.sampler,
                 items: ['', ...catalog.samplers],
                 labelOf: (v) => v.isEmpty ? l10n.comfyFollowWorkflow : v,
                 iconOf: (_) => Icons.auto_awesome_outlined,
-                onChanged: viewModel.setComfySampler,
+                onChanged: viewModel.comfyUi.setSampler,
               ),
             ],
           ),
@@ -927,11 +928,11 @@ class _ComfySamplingSection extends StatelessWidget {
               SectionHeader(l10n.comfySchedulerLabel),
               const SizedBox(height: 8),
               AppDropdown<String>.simple(
-                value: viewModel.comfyScheduler,
+                value: viewModel.comfyUi.scheduler,
                 items: ['', ...catalog.schedulers],
                 labelOf: (v) => v.isEmpty ? l10n.comfyFollowWorkflow : v,
                 iconOf: (_) => Icons.graphic_eq_rounded,
-                onChanged: viewModel.setComfyScheduler,
+                onChanged: viewModel.comfyUi.setScheduler,
               ),
             ],
           ),

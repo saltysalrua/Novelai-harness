@@ -86,7 +86,7 @@ class PromptLibrarySyncDialog extends StatefulWidget {
   }) {
     return AppDialogScaffold.show<void>(
       context: context,
-      barrierDismissible: !viewModel.isSyncingPromptLibrary,
+      barrierDismissible: !viewModel.library.isSyncing,
       builder: (ctx) => PromptLibrarySyncDialog(viewModel: viewModel),
     );
   }
@@ -116,7 +116,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   @override
   void initState() {
     super.initState();
-    final cfg = widget.viewModel.promptLibrarySyncConfig;
+    final cfg = widget.viewModel.library.syncConfig;
     _endpointController = TextEditingController(text: cfg.endpoint)
       ..addListener(_onDraftChanged);
     _tokenController = TextEditingController(text: cfg.token)
@@ -158,7 +158,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   }
 
   bool get _hasUnsavedDraft {
-    final saved = widget.viewModel.promptLibrarySyncConfig;
+    final saved = widget.viewModel.library.syncConfig;
     final draft = _draftConfig();
     return draft.endpoint != saved.endpoint.trim() ||
         draft.token != saved.token.trim() ||
@@ -173,14 +173,14 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
       if (enabled != null) _autoSyncEnabled = enabled;
       if (intervalMinutes != null) _autoSyncIntervalMinutes = intervalMinutes;
     });
-    final saved = widget.viewModel.promptLibrarySyncConfig;
+    final saved = widget.viewModel.library.syncConfig;
     final nextConfig = _hasUnsavedDraft
         ? saved.copyWith(
             autoSyncEnabled: _autoSyncEnabled,
             autoSyncIntervalMinutes: _autoSyncIntervalMinutes,
           )
         : _draftConfig();
-    await widget.viewModel.savePromptSyncConfig(nextConfig);
+    await widget.viewModel.library.saveSyncConfig(nextConfig);
   }
 
   String? _displayHost(PromptLibrarySyncConfig cfg) {
@@ -190,7 +190,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   }
 
   Future<void> _saveConfig() async {
-    await widget.viewModel.savePromptSyncConfig(_draftConfig());
+    await widget.viewModel.library.saveSyncConfig(_draftConfig());
     if (!mounted) return;
     setState(() {});
     showAppToast(
@@ -202,14 +202,14 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   }
 
   Future<void> _handleTestConnection() async {
-    if (_testing || widget.viewModel.isSyncingPromptLibrary) return;
+    if (_testing || widget.viewModel.library.isSyncing) return;
     final l10n = context.l10n;
     setState(() {
       _testing = true;
       _statusMessage = null;
     });
     try {
-      final health = await widget.viewModel.testPromptLibrarySyncConnection(
+      final health = await widget.viewModel.library.testSyncConnection(
         _draftConfig(),
       );
       if (!mounted) return;
@@ -233,7 +233,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   }
 
   Future<void> _runSync(PromptLibrarySyncMode mode) async {
-    if (_testing || widget.viewModel.isSyncingPromptLibrary) return;
+    if (_testing || widget.viewModel.library.isSyncing) return;
     final l10n = context.l10n;
     final cfg = _draftConfig();
 
@@ -242,11 +242,11 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
       _statusMessage = null;
     });
 
-    await widget.viewModel.savePromptSyncConfig(cfg);
+    await widget.viewModel.library.saveSyncConfig(cfg);
     if (!mounted) return;
 
     try {
-      final result = await widget.viewModel.syncPromptLibrary(
+      final result = await widget.viewModel.library.sync(
         mode: mode,
         overrideConfig: cfg,
       );
@@ -286,11 +286,11 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
     return ListenableBuilder(
       listenable: widget.viewModel.promptLibraryNotifier,
       builder: (context, _) {
-        final syncing = widget.viewModel.isSyncingPromptLibrary;
-        final stage = widget.viewModel.promptSyncStage;
+        final syncing = widget.viewModel.library.isSyncing;
+        final stage = widget.viewModel.library.syncStage;
         final draft = _draftConfig();
         final isReady = draft.isConfigured && draft.resolveApiUri('/api/health') != null;
-        final lastSync = widget.viewModel.lastPromptSyncAt;
+        final lastSync = widget.viewModel.library.lastSyncAt;
         final lastSyncText = lastSync != null
             ? l10n.librarySyncLastSynced(
                 DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal()),
@@ -611,11 +611,11 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                     : colors.success,
               ),
             ),
-          ] else if (widget.viewModel.lastPromptSyncError != null &&
-              widget.viewModel.lastPromptSyncError!.isNotEmpty) ...[
+          ] else if (widget.viewModel.library.lastSyncError != null &&
+              widget.viewModel.library.lastSyncError!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              l10n.librarySyncFailed(widget.viewModel.lastPromptSyncError!),
+              l10n.librarySyncFailed(widget.viewModel.library.lastSyncError!),
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,

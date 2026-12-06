@@ -34,7 +34,7 @@ void main() {
       });
       await viewModel.init();
 
-      await viewModel.sendChatMessage('Hello');
+      await viewModel.chat.sendChatMessage('Hello');
 
       expect(
         viewModel.errorMessage,

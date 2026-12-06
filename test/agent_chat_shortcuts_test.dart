@@ -16,23 +16,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.d
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _StreamingEscapeViewModel extends StudioViewModel {
-  _StreamingEscapeViewModel(String directory)
-    : super(sessionLogBaseDir: directory);
-  bool _streaming = true;
-  int abortCount = 0;
-
-  @override
-  bool get isChatStreaming => _streaming;
-
-  @override
-  Future<void> abortChat() async {
-    abortCount++;
-    _streaming = false;
-    notifyListeners();
-  }
-}
-
 Future<void> _sendDoubleEsc(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.escape);
   await tester.pump(const Duration(milliseconds: 50));
@@ -94,7 +77,7 @@ void main() {
 
     final viewModel = StudioView.testViewModelHook;
     expect(viewModel, isNotNull);
-    viewModel!.setMessagesForTesting([
+    viewModel!.chat.setMessagesForTesting([
       AgentMessage(
         id: 'assistant_hw',
         role: AgentRole.assistant,
@@ -107,7 +90,7 @@ void main() {
 
     final body = find.text('硬件链路思考第一行\n硬件链路思考第二行', findRichText: true);
     expect(body, findsNothing);
-    expect(viewModel.isThinkingExpanded, isFalse);
+    expect(viewModel.chat.isThinkingExpanded, isFalse);
 
     // 真实按键事件走 HardwareKeyboard 派发 (不经过焦点链)
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -116,7 +99,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(viewModel.isThinkingExpanded, isTrue);
+    expect(viewModel.chat.isThinkingExpanded, isTrue);
     expect(body, findsOneWidget);
 
     // 再按一次折叠
@@ -125,7 +108,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(viewModel.isThinkingExpanded, isFalse);
+    expect(viewModel.chat.isThinkingExpanded, isFalse);
     expect(body, findsNothing);
   });
 
@@ -159,7 +142,7 @@ void main() {
         );
       }
     }
-    cardViewModel.setMessagesForTesting(messages);
+    cardViewModel.chat.setMessagesForTesting(messages);
 
     await tester.pumpWidget(_wrapChatCard(cardViewModel));
     await tester.pump();
@@ -192,7 +175,7 @@ void main() {
     expect(anchorTop, lessThan(listTop + 78), reason: '锚点应是视口顶缘附近条目');
 
     // 全局展开思考块：所有助手消息高度暴增，顶部锚点应纹丝不动
-    cardViewModel.toggleThinkingExpanded();
+    cardViewModel.chat.toggleThinkingExpanded();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
@@ -305,13 +288,23 @@ void main() {
   group('ESC 中断与双击回溯', () {
     group('单击 Esc 中断', () {
       late Directory escapeDir;
-      late _StreamingEscapeViewModel streamingVm;
+      late StudioViewModel streamingVm;
+      var abortCount = 0;
 
       setUp(() async {
         escapeDir = Directory.systemTemp.createTempSync('escape_test_');
         SharedPreferences.setMockInitialValues({});
-        streamingVm = _StreamingEscapeViewModel(escapeDir.path);
+        abortCount = 0;
+        streamingVm = StudioViewModel(sessionLogBaseDir: escapeDir.path);
         await streamingVm.init();
+        streamingVm.chat.setChatStreamingForTesting(true);
+        var wasStreaming = true;
+        streamingVm.chat.addListener(() {
+          if (wasStreaming && !streamingVm.chat.isChatStreaming) {
+            abortCount++;
+          }
+          wasStreaming = streamingVm.chat.isChatStreaming;
+        });
       });
 
       tearDown(() async {
@@ -338,11 +331,11 @@ void main() {
         await tester.pump();
         await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
         await tester.pump();
-        expect(streamingVm.abortCount, 1);
+        expect(abortCount, 1);
         await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
         await tester.pump();
-        expect(streamingVm.abortCount, 1);
+        expect(abortCount, 1);
         expect(find.text('回溯历史时刻'), findsNothing);
       });
     });
@@ -465,7 +458,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump();
         expect(sends, 0);
-        expect(imeVm.chatDraft, '中文输入');
+        expect(imeVm.chat.chatDraft, '中文输入');
 
         tester.testTextInput.updateEditingValue(
           const TextEditingValue(
@@ -479,7 +472,7 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
         await tester.pump();
         expect(sends, 0);
-        expect(imeVm.chatDraft, '中文输入\n');
+        expect(imeVm.chat.chatDraft, '中文输入\n');
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -503,7 +496,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await tester.pumpAndSettle();
-        expect(imeVm.chatDraft, '粘贴😀\n第二行');
+        expect(imeVm.chat.chatDraft, '粘贴😀\n第二行');
         expect(sends, 0);
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpWidget(const SizedBox.shrink());

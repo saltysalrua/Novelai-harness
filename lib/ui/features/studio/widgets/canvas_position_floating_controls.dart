@@ -33,7 +33,7 @@ class _CharacterWheelCycleListenerState
     final viewModel = widget.viewModel;
     // 非编辑模式或仅单个角色时不拦截滚轮；依赖祖先随 viewModel 通知重建
     // 来切换挂载状态，避免常驻 Listener 抢走底层滚动容器的信号注册权
-    if (!viewModel.isEditingCharacterPositions ||
+    if (!viewModel.workbench.isEditingCharacterPositions ||
         viewModel.params.characterPrompts.length <= 1) {
       return widget.child;
     }
@@ -50,9 +50,9 @@ class _CharacterWheelCycleListenerState
           }
           _lastSwitch = now;
           if (signal.scrollDelta.dy > 0) {
-            viewModel.cycleSelectedCharacter(1);
+            viewModel.workbench.cycleSelectedCharacter(1);
           } else if (signal.scrollDelta.dy < 0) {
-            viewModel.cycleSelectedCharacter(-1);
+            viewModel.workbench.cycleSelectedCharacter(-1);
           }
         });
       },
@@ -149,7 +149,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => viewModel.setEditingWatermarkPosition(false),
+              onTap: () => viewModel.canvas.setEditingWatermarkPosition(false),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 height: 38,
@@ -199,14 +199,14 @@ class CanvasPositionFloatingControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    if (viewModel.isEditingWatermarkPosition) {
+    if (viewModel.canvas.isEditingWatermarkPosition) {
       return _buildWatermarkFloatingControls(context);
     }
 
     final params = viewModel.params;
     final characters = params.characterPrompts;
     final selectedId =
-        viewModel.selectedCharacterId ??
+        viewModel.workbench.selectedCharacterId ??
         (characters.isNotEmpty ? characters.first.id : null);
 
     return Stack(
@@ -236,7 +236,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                           index: i,
                           isSelected: characters[i].id == selectedId,
                           onTap: () =>
-                              viewModel.selectCharacterId(characters[i].id),
+                              viewModel.workbench.selectCharacterId(characters[i].id),
                         ),
                       ],
                     ],
@@ -253,7 +253,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => viewModel.setEditingCharacterPositions(false),
+              onTap: () => viewModel.workbench.setEditingCharacterPositions(false),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 height: 38,

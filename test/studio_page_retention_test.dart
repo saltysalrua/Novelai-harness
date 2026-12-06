@@ -37,9 +37,9 @@ void main() {
     await tester.pumpWidget(const NovelAiHarnessApp());
     await tester.pumpAndSettle();
     final vm = StudioView.testViewModelHook!;
-    vm.setActiveSidebarTab(StudioSidebarTab.inpaint);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.inpaint);
     await tester.pumpAndSettle();
-    vm.setActiveSidebarTab(StudioSidebarTab.prompts);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.prompts);
     await tester.pumpAndSettle();
     final parametersList = find.descendant(
       of: find.byType(ParametersPage, skipOffstage: false),
@@ -54,19 +54,19 @@ void main() {
     final parameterWidget = tester.widget(parametersList);
     final inpaintWidget = tester.widget(inpaintList);
     vm.updateParams(vm.params.copyWith(steps: 42));
-    vm.setInpaintUseMainPrompt(false);
-    vm.setInpaintCustomPrompt('刷新修复提示词');
+    vm.inpaint.setUseMainPrompt(false);
+    vm.inpaint.setCustomPrompt('刷新修复提示词');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(tester.widget(parametersList), same(parameterWidget));
     expect(tester.widget(inpaintList), same(inpaintWidget));
-    vm.setActiveSidebarTab(StudioSidebarTab.parameters);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.parameters);
     await tester.pumpAndSettle();
     final delegate =
         tester.widget<ListView>(parametersList).childrenDelegate
             as SliverChildListDelegate;
     expect(delegate.children.whereType<AppNumberSlider>().first.value, 42);
-    vm.setActiveSidebarTab(StudioSidebarTab.inpaint);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.inpaint);
     await tester.pumpAndSettle();
     expect(find.text('刷新修复提示词', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -83,7 +83,7 @@ void main() {
     final vm = StudioView.testViewModelHook!;
     expect(find.byType(PromptsPage, skipOffstage: false), findsNothing);
     expect(find.byType(InpaintPage, skipOffstage: false), findsNothing);
-    vm.setMessagesForTesting([
+    vm.chat.setMessagesForTesting([
       for (var i = 0; i < 40; i++)
         AgentMessage(
           id: 'retain-$i',
@@ -118,15 +118,15 @@ void main() {
     parameterScroll.jumpTo(250);
     await tester.pumpAndSettle();
     expect(parameterScroll.pixels, 250);
-    vm.setActiveSidebarTab(StudioSidebarTab.library);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.library);
     await tester.pumpAndSettle();
     expect(find.byType(AgentChatCard), findsNothing);
     expect(
       tester.state(find.byType(AgentChatCard, skipOffstage: false)),
       same(chat),
     );
-    vm.setMessagesForTesting([
-      ...vm.messages,
+    vm.chat.setMessagesForTesting([
+      ...vm.chat.messages,
       AgentMessage(
         id: 'while-hidden',
         role: AgentRole.user,
@@ -134,7 +134,7 @@ void main() {
       ),
     ]);
     await tester.pumpAndSettle();
-    vm.setActiveSidebarTab(StudioSidebarTab.parameters);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.parameters);
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(AgentChatCard)), same(chat));
     expect(tester.state(find.byType(ImageCanvasCard)), same(canvas));
@@ -186,7 +186,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 左侧图标条与参数卡片整体完全收起，但在树中保活不丢滚动位置与 State
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
     expect(find.byType(ParametersPage), findsNothing);
     expect(
       tester.state(find.byType(ParametersPage, skipOffstage: false)),
@@ -202,7 +202,7 @@ void main() {
     await tester.tap(find.byKey(const Key('canvas_expand_sidebar_button')));
     await tester.pumpAndSettle();
 
-    expect(vm.isLeftSidebarCollapsed, isFalse);
+    expect(vm.layout.isLeftSidebarCollapsed, isFalse);
     expect(find.byType(ParametersPage), findsOneWidget);
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
     expect(parameterScroll.pixels, 250);
@@ -224,7 +224,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('library_expand_sidebar_button')));
     await tester.pumpAndSettle();
-    expect(vm.isLeftSidebarCollapsed, isFalse);
+    expect(vm.layout.isLeftSidebarCollapsed, isFalse);
     expect(
       find.byKey(const Key('library_expand_sidebar_button')),
       findsNothing,
@@ -438,7 +438,7 @@ void main() {
         ],
       ),
     );
-    vm.setEditingCharacterPositions(true);
+    vm.workbench.setEditingCharacterPositions(true);
     await tester.pumpAndSettle();
     expect(isNavSelected('segmented_pill_1'), isTrue);
     expect(
@@ -446,7 +446,7 @@ void main() {
       isA<NeverScrollableScrollPhysics>(),
     );
 
-    vm.setEditingCharacterPositions(false);
+    vm.workbench.setEditingCharacterPositions(false);
     await tester.pumpAndSettle();
     expect(isNavSelected('segmented_pill_0'), isTrue);
     expect(
@@ -499,7 +499,7 @@ void main() {
       createdAt: DateTime(2026, 11, 15, 12),
     );
     repo.addImageForTesting(testImage);
-    vm.selectImage(testImage);
+    vm.canvas.selectImage(testImage);
 
     var sentToInpaintCount = 0;
     await tester.pumpWidget(
@@ -538,8 +538,8 @@ void main() {
     // 点「局部修复」触发入修图 + 跳回工作台回调
     await tester.tap(find.byKey(const Key('mobile_canvas_inpaint_button')));
     await tester.pumpAndSettle();
-    expect(vm.inpaintSourceImage?.id, equals(testImage.id));
-    expect(vm.activeSidebarTab, equals(StudioSidebarTab.inpaint));
+    expect(vm.inpaint.sourceImage?.id, equals(testImage.id));
+    expect(vm.layout.activeSidebarTab, equals(StudioSidebarTab.inpaint));
     expect(sentToInpaintCount, equals(1));
     expect(tester.takeException(), isNull);
   });
@@ -568,7 +568,7 @@ void main() {
       createdAt: DateTime(2026, 11, 15, 12),
     );
     repo.addImageForTesting(unsavedImage);
-    vm.selectImage(unsavedImage);
+    vm.canvas.selectImage(unsavedImage);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -619,7 +619,7 @@ void main() {
       expect(rect.width, closeTo(firstRect.width, 0.1));
     }
 
-    vm.setInpaintSourceImage(
+    vm.inpaint.setSourceImage(
       NaiGeneratedImage(
         id: 'img_sidebar_idle',
         bytes: _kTestPngBytes,
@@ -669,8 +669,8 @@ void main() {
         ),
     ];
 
-    vm.setChatStreamingForTesting(true);
-    vm.setMessagesForTesting(msgs);
+    vm.chat.setChatStreamingForTesting(true);
+    vm.chat.setMessagesForTesting(msgs);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -685,7 +685,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     // 活跃工具调用在离屏保活状态期间完成（配对结果到达，触发 AppShimmerText -> Text 切换）
-    vm.setMessagesForTesting([
+    vm.chat.setMessagesForTesting([
       ...msgs,
       AgentMessage(
         id: 'sel_tool_res_1',
@@ -717,21 +717,21 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    vm.streamingText.appendThoughts('Thinking 1\nThinking 2\nThinking 3');
+    vm.chat.streamingText.appendThoughts('Thinking 1\nThinking 2\nThinking 3');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    vm.streamingText.setNotice('Retrying...');
+    vm.chat.streamingText.setNotice('Retrying...');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    vm.streamingText.setNotice(null);
-    vm.streamingText.appendContent('Hello\n\nWorld\n\nTest');
+    vm.chat.streamingText.setNotice(null);
+    vm.chat.streamingText.appendContent('Hello\n\nWorld\n\nTest');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    vm.setActiveSidebarTab(StudioSidebarTab.library);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.library);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    vm.setActiveSidebarTab(StudioSidebarTab.parameters);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.parameters);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -745,7 +745,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    vm.setChatStreamingForTesting(false);
+    vm.chat.setChatStreamingForTesting(false);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -760,7 +760,7 @@ void main() {
     final vm = StudioViewModel();
     addTearDown(vm.dispose);
 
-    vm.setMessagesForTesting([
+    vm.chat.setMessagesForTesting([
       for (var i = 0; i < 30; i++)
         AgentMessage(
           id: 'm_$i',
@@ -840,7 +840,7 @@ void main() {
     await tester.tap(openButton);
     await tester.pump();
     expect(find.text('展开历史记录'), findsNothing);
-    expect(vm.canvasHistoryOpen, isTrue);
+    expect(vm.layout.canvasHistoryOpen, isTrue);
 
     await tester.pump(const Duration(milliseconds: 110));
     expect(openButton, findsNothing);
@@ -854,10 +854,10 @@ void main() {
     // 点击收起按钮后恢复展开按钮且无残留
     await tester.tap(find.byKey(const Key('canvas_collapse_history_button')));
     await tester.pumpAndSettle();
-    expect(vm.canvasHistoryOpen, isFalse);
+    expect(vm.layout.canvasHistoryOpen, isFalse);
     expect(find.byType(CanvasHistorySidebar), findsNothing);
     expect(openButton, findsOneWidget);
-    await vm.flushPendingLayoutSave();
+    await vm.layout.flushPendingLayoutSave();
     expect(tester.takeException(), isNull);
   });
 
@@ -871,7 +871,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final vm = StudioView.testViewModelHook!;
-    vm.setInpaintSourceImage(
+    vm.inpaint.setSourceImage(
       NaiGeneratedImage(
         id: 'collapsed-inpaint-src',
         bytes: _kTestPngBytes,
@@ -893,7 +893,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('sidebar_collapse_button')));
     await tester.pumpAndSettle();
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
     final quickExpandRect = tester.getRect(
       find.byKey(const Key('canvas_expand_sidebar_button')),
@@ -930,7 +930,7 @@ void main() {
     await tester.tap(find.byKey(const Key('canvas_collapsed_library_button')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptLibraryView), findsOneWidget);
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
     final libExpandRect = tester.getRect(
       find.byKey(const Key('library_expand_sidebar_button')),
@@ -943,14 +943,14 @@ void main() {
     await tester.tap(find.byKey(const Key('library_close_button')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptLibraryView), findsNothing);
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
     // 进入修复模式并收起左侧栏：画板顶部工具坞避让展开按钮，右下提供退出修复与开始修复
-    vm.setActiveSidebarTab(StudioSidebarTab.inpaint);
+    vm.layout.setActiveSidebarTab(StudioSidebarTab.inpaint);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sidebar_collapse_button')));
     await tester.pumpAndSettle();
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
     expect(find.byKey(const Key('inpaint_exit_button')), findsOneWidget);
     expect(
       find.byKey(const Key('inpaint_canvas_start_button')),
@@ -966,8 +966,8 @@ void main() {
     // 在画板直接点击退出修复，切回参数页且保持左侧栏收起
     await tester.tap(find.byKey(const Key('inpaint_exit_button')));
     await tester.pumpAndSettle();
-    expect(vm.activeSidebarTab, StudioSidebarTab.parameters);
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.activeSidebarTab, StudioSidebarTab.parameters);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
     expect(
       find.byKey(const Key('canvas_quick_generate_button')),
       findsOneWidget,
@@ -987,7 +987,7 @@ void main() {
     final vm = StudioView.testViewModelHook!;
     await tester.tap(find.byKey(const Key('sidebar_collapse_button')));
     await tester.pumpAndSettle();
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
     // 快捷悬浮条中提示词为纯图标按钮，位于词库右侧、设置左侧，不带文字标签
     final dockFinder = find.byKey(const Key('canvas_collapsed_quick_dock'));
@@ -1078,7 +1078,7 @@ void main() {
     await tester.tapAt(const Offset(900, 600));
     await tester.pumpAndSettle();
     expect(popoverFinder, findsNothing);
-    expect(vm.isLeftSidebarCollapsed, isTrue);
+    expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
     // 再次打开后点击展开完整面板，切入提示词页并展开左侧栏
     await tester.tap(promptBtnFinder);
@@ -1088,10 +1088,10 @@ void main() {
     await tester.tap(find.byKey(const Key('compact_prompt_open_full_button')));
     await tester.pumpAndSettle();
     expect(popoverFinder, findsNothing);
-    expect(vm.isLeftSidebarCollapsed, isFalse);
-    expect(vm.activeSidebarTab, StudioSidebarTab.prompts);
+    expect(vm.layout.isLeftSidebarCollapsed, isFalse);
+    expect(vm.layout.activeSidebarTab, StudioSidebarTab.prompts);
 
-    await vm.flushPendingLayoutSave();
+    await vm.layout.flushPendingLayoutSave();
     expect(tester.takeException(), isNull);
   });
 
@@ -1130,17 +1130,17 @@ void main() {
       isOpusFree: true,
       createdAt: DateTime(2026, 11, 16),
     );
-    vm.setInpaintSourceImage(testImg);
-    vm.sendImageToInpaint(testImg);
+    vm.inpaint.setSourceImage(testImg);
+    vm.inpaint.sendImage(testImg);
     await tester.pumpAndSettle();
     expect(isNavSelected('segmented_pill_0'), isTrue);
-    expect(vm.activeSidebarTab, StudioSidebarTab.inpaint);
+    expect(vm.layout.activeSidebarTab, StudioSidebarTab.inpaint);
     expect(find.byKey(const Key('inpaint_exit_button')), findsOneWidget);
 
     // 点击退出修复：恢复参数页并自动回到画板页
     await tester.tap(find.byKey(const Key('inpaint_exit_button')));
     await tester.pumpAndSettle();
-    expect(vm.activeSidebarTab, StudioSidebarTab.parameters);
+    expect(vm.layout.activeSidebarTab, StudioSidebarTab.parameters);
     expect(isNavSelected('segmented_pill_1'), isTrue);
     expect(
       find.byKey(const Key('canvas_quick_generate_button')),

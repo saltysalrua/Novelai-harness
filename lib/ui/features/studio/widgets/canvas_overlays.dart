@@ -452,7 +452,7 @@ class MobileCanvasActionBar extends StatelessWidget {
                               ),
                               radius: AppRadius.sm + 2,
                               onTap: () {
-                                viewModel.sendImageToInpaint(image);
+                                viewModel.inpaint.sendImage(image);
                                 onInpaintPressed?.call();
                               },
                             ),
@@ -500,8 +500,8 @@ class MobileCanvasActionBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               radius: AppRadius.sm + 2,
               onTap: () {
-                if (viewModel.selectedImage?.id != image.id) {
-                  viewModel.selectImage(image);
+                if (viewModel.canvas.selectedImage?.id != image.id) {
+                  viewModel.canvas.selectImage(image);
                 }
                 saveOrExportSelectedCanvasImage(context, viewModel);
               },
@@ -731,7 +731,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             iconSize: 17,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
-            onPressed: viewModel.toggleLeftSidebarCollapsed,
+            onPressed: viewModel.layout.toggleLeftSidebarCollapsed,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -748,7 +748,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             radius: AppRadius.md,
-            onTap: () => viewModel.setActiveSidebarTab(
+            onTap: () => viewModel.layout.setActiveSidebarTab(
               StudioSidebarTab.library,
               expandSidebar: false,
             ),

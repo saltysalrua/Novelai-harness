@@ -294,7 +294,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   }
 
   void _useCurrentCanvasImage() {
-    final bytes = widget.viewModel.getCurrentCanvasImageBytes();
+    final bytes = widget.viewModel.library.getCurrentCanvasImageBytes();
     if (bytes != null && bytes.isNotEmpty) {
       _setPreviewBytes(bytes);
       showAppToast(
@@ -450,12 +450,12 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
 
       String? savedImagePath = _previewImagePath;
       if (_previewBytes != null) {
-        savedImagePath = await widget.viewModel.savePromptPreviewFromBytes(
+        savedImagePath = await widget.viewModel.library.savePreviewFromBytes(
           _previewBytes!,
         );
       } else if (_previewImagePath != null &&
           !_previewImagePath!.contains('prompt_previews')) {
-        savedImagePath = await widget.viewModel.savePromptPreviewFromPath(
+        savedImagePath = await widget.viewModel.library.savePreviewFromPath(
           _previewImagePath!,
         );
       }
@@ -465,12 +465,12 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       for (final draft in _preciseRefs) {
         var imgPath = draft.savedPath;
         if (draft.pendingBytes != null && draft.pendingBytes!.isNotEmpty) {
-          imgPath = await widget.viewModel.savePromptPreviewFromBytes(
+          imgPath = await widget.viewModel.library.savePreviewFromBytes(
             draft.pendingBytes!,
             prefix: 'ref',
           );
         } else if (imgPath != null && !imgPath.contains('prompt_previews')) {
-          imgPath = await widget.viewModel.savePromptPreviewFromPath(imgPath);
+          imgPath = await widget.viewModel.library.savePreviewFromPath(imgPath);
         }
         if (imgPath == null || imgPath.trim().isEmpty) continue;
         persistedPreciseRefs.add(
@@ -493,25 +493,25 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         var rawPath = draft.savedRawPath;
         if (draft.pendingRawBytes != null &&
             draft.pendingRawBytes!.isNotEmpty) {
-          rawPath = await widget.viewModel.savePromptPreviewFromBytes(
+          rawPath = await widget.viewModel.library.savePreviewFromBytes(
             draft.pendingRawBytes!,
             prefix: 'vibe',
           );
         } else if (rawPath != null && !rawPath.contains('prompt_previews')) {
-          rawPath = await widget.viewModel.savePromptPreviewFromPath(rawPath);
+          rawPath = await widget.viewModel.library.savePreviewFromPath(rawPath);
         }
 
         var thumbPath = draft.savedThumbPath;
         if (draft.pendingThumbBytes != null &&
             draft.pendingThumbBytes!.isNotEmpty &&
             !identical(draft.pendingThumbBytes, draft.pendingRawBytes)) {
-          thumbPath = await widget.viewModel.savePromptPreviewFromBytes(
+          thumbPath = await widget.viewModel.library.savePreviewFromBytes(
             draft.pendingThumbBytes!,
             prefix: 'vthumb',
           );
         } else if (thumbPath != null &&
             !thumbPath.contains('prompt_previews')) {
-          thumbPath = await widget.viewModel.savePromptPreviewFromPath(
+          thumbPath = await widget.viewModel.library.savePreviewFromPath(
             thumbPath,
           );
         }
@@ -561,7 +561,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           updatedAt: now,
           tags: rawTags,
         );
-        await widget.viewModel.updatePromptCombo(updated);
+        await widget.viewModel.library.updateEntry(updated);
       } else {
         final newEntry = PromptComboEntry(
           id: 'combo_${DateTime.now().millisecondsSinceEpoch}',
@@ -581,7 +581,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           updatedAt: now,
           tags: rawTags,
         );
-        await widget.viewModel.addPromptCombo(newEntry);
+        await widget.viewModel.library.addEntry(newEntry);
       }
 
       if (!mounted) return;

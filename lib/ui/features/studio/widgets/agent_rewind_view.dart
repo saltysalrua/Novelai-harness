@@ -73,7 +73,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }
 
   List<ChatCheckpoint> _extractCheckpoints() =>
-      extractChatCheckpoints(widget.viewModel.messages);
+      extractChatCheckpoints(widget.viewModel.chat.messages);
 
   String _formatTime(DateTime? dt) {
     if (dt == null) return '';
@@ -106,7 +106,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     setState(() => _confirming = true);
     try {
       // 截断到该条用户消息之前，内容放回输入框，不发送。
-      await widget.viewModel.rewindToMessage(target.userMessage.id);
+      await widget.viewModel.chat.rewindToMessage(target.userMessage.id);
     } finally {
       if (mounted) setState(() => _confirming = false);
     }

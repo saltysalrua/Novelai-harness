@@ -104,7 +104,7 @@ void main() {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       viewModel = StudioViewModel();
-      viewModel.setInpaintSourceImage(_image('img-0'));
+      viewModel.inpaint.setSourceImage(_image('img-0'));
     });
 
     tearDown(() => viewModel.dispose());
@@ -138,7 +138,7 @@ void main() {
       await tester.tap(find.text('常规重绘'));
       await tester.pumpAndSettle();
 
-      expect(viewModel.inpaintParams.mode, InpaintMode.standard);
+      expect(viewModel.inpaint.params.mode, InpaintMode.standard);
     });
 
     testWidgets('修复画板渲染工具坞；无选区时不再显示默认框', (tester) async {
@@ -166,7 +166,7 @@ void main() {
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
       // 无选区无描边：不画默认选区框与外延虚线框
       expect(find.text('上下文外延 +64px'), findsNothing);
-      expect(viewModel.inpaintParams.selectionRect, isNull);
+      expect(viewModel.inpaint.params.selectionRect, isNull);
 
       // 框选出一个选区后，外延虚线框出现
       // 画布 800x600，顶部为工具坞预留 56px → 源图 contain 544x544 于 (128,56)
@@ -180,7 +180,7 @@ void main() {
       // 清除蒙版后选区框彻底消失 (不再弹回默认居中框)
       await tester.tap(find.text('清除蒙版'));
       await tester.pumpAndSettle();
-      expect(viewModel.inpaintParams.selectionRect, isNull);
+      expect(viewModel.inpaint.params.selectionRect, isNull);
       expect(find.text('上下文外延 +64px'), findsNothing);
     });
 
@@ -211,7 +211,7 @@ void main() {
       await marquee.up();
       await tester.pumpAndSettle();
 
-      final created = viewModel.inpaintParams.selectionRect;
+      final created = viewModel.inpaint.params.selectionRect;
       expect(created, isNotNull);
       // 起点 (196,124) → 归一化 ((196-128)/544, (124-56)/544) = (0.125, 0.125)
       expect(created!.left, closeTo(0.125, 0.01));
@@ -227,7 +227,7 @@ void main() {
       await move.up();
       await tester.pumpAndSettle();
 
-      final moved = viewModel.inpaintParams.selectionRect!;
+      final moved = viewModel.inpaint.params.selectionRect!;
       // 位移 60px / 544px = 0.1103
       expect(moved.left, closeTo(0.125 + 60 / 544, 0.02));
       expect(moved.top, closeTo(0.125 + 60 / 544, 0.02));
@@ -259,7 +259,7 @@ void main() {
       await marquee.up();
       await tester.pumpAndSettle();
 
-      final initialRect = viewModel.inpaintParams.selectionRect!;
+      final initialRect = viewModel.inpaint.params.selectionRect!;
       final handleFinder = find.byKey(
         const ValueKey('inpaint-handle-2'),
       ); // BR handle
@@ -272,13 +272,13 @@ void main() {
       await tester.pump();
 
       // 拖拽中：ViewModel 保持原选区，不触发频繁更新 (图层隔离)
-      expect(viewModel.inpaintParams.selectionRect, equals(initialRect));
+      expect(viewModel.inpaint.params.selectionRect, equals(initialRect));
 
       // 拖拽结束：提交新选区至 ViewModel
       await handleDrag.up();
       await tester.pumpAndSettle();
 
-      final resizedRect = viewModel.inpaintParams.selectionRect!;
+      final resizedRect = viewModel.inpaint.params.selectionRect!;
       expect(resizedRect.right, greaterThan(initialRect.right));
       expect(resizedRect.bottom, greaterThan(initialRect.bottom));
     });
@@ -303,7 +303,7 @@ void main() {
       // 切换到画笔
       await tester.tap(find.text('画笔'));
       await tester.pumpAndSettle();
-      expect(viewModel.inpaintTool, InpaintTool.brush);
+      expect(viewModel.inpaint.tool, InpaintTool.brush);
 
       // 在图片区域内绘制一条描边
       final brush = await tester.startGesture(const Offset(200, 100));
@@ -312,15 +312,15 @@ void main() {
       await brush.up();
       await tester.pumpAndSettle();
 
-      expect(viewModel.inpaintParams.hasBrushMask, isTrue);
-      expect(viewModel.inpaintParams.brushStrokes.length, 1);
-      final stroke = viewModel.inpaintParams.brushStrokes.first;
+      expect(viewModel.inpaint.params.hasBrushMask, isTrue);
+      expect(viewModel.inpaint.params.brushStrokes.length, 1);
+      final stroke = viewModel.inpaint.params.brushStrokes.first;
       expect(stroke.points.length, greaterThanOrEqualTo(2));
 
       // 切换到橡皮：反向画笔在蒙版上打黑，而不是删描边
       await tester.tap(find.text('橡皮'));
       await tester.pumpAndSettle();
-      expect(viewModel.inpaintTool, InpaintTool.eraser);
+      expect(viewModel.inpaint.tool, InpaintTool.eraser);
 
       final erase = await tester.startGesture(const Offset(260, 140));
       await erase.moveBy(const Offset(20, 0));
@@ -329,10 +329,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // 橡皮提交的是 isEraser 描边 (原描边仍在列表中，由蒙版栅格化抵消)
-      expect(viewModel.inpaintParams.brushStrokes.length, 2);
-      expect(viewModel.inpaintParams.brushStrokes.last.isEraser, isTrue);
+      expect(viewModel.inpaint.params.brushStrokes.length, 2);
+      expect(viewModel.inpaint.params.brushStrokes.last.isEraser, isTrue);
       // 蒙版有效性看栅格化结果，正向描边仍在列表中
-      expect(viewModel.inpaintParams.hasBrushMask, isTrue);
+      expect(viewModel.inpaint.params.hasBrushMask, isTrue);
     });
 
     testWidgets('画笔/橡皮单击即可盖章提交单点描边', (tester) async {
@@ -360,8 +360,8 @@ void main() {
       await brushTap.up();
       await tester.pumpAndSettle();
 
-      expect(viewModel.inpaintParams.brushStrokes.length, 1);
-      expect(viewModel.inpaintParams.brushStrokes.first.points.length, 1);
+      expect(viewModel.inpaint.params.brushStrokes.length, 1);
+      expect(viewModel.inpaint.params.brushStrokes.first.points.length, 1);
 
       // 橡皮单击 = 抠一个洞 (单点反向描边)
       await tester.tap(find.text('橡皮'));
@@ -371,9 +371,9 @@ void main() {
       await eraseTap.up();
       await tester.pumpAndSettle();
 
-      expect(viewModel.inpaintParams.brushStrokes.length, 2);
-      expect(viewModel.inpaintParams.brushStrokes.last.isEraser, isTrue);
-      expect(viewModel.inpaintParams.brushStrokes.last.points.length, 1);
+      expect(viewModel.inpaint.params.brushStrokes.length, 2);
+      expect(viewModel.inpaint.params.brushStrokes.last.isEraser, isTrue);
+      expect(viewModel.inpaint.params.brushStrokes.last.points.length, 1);
     });
 
     testWidgets('橡皮拖拽不改变外延裁剪框位置 (只做减法)', (tester) async {
@@ -441,7 +441,7 @@ void main() {
       await tester.pump();
       await marquee.up();
       await tester.pumpAndSettle();
-      final before = viewModel.inpaintParams.selectionRect!;
+      final before = viewModel.inpaint.params.selectionRect!;
       expect(before.width, closeTo(200 / 544, 0.02));
 
       // 拖右下角手柄外扩 (BR corner 位于屏幕 (396,324))
@@ -451,7 +451,7 @@ void main() {
       await handle.up();
       await tester.pumpAndSettle();
 
-      final after = viewModel.inpaintParams.selectionRect!;
+      final after = viewModel.inpaint.params.selectionRect!;
       expect(after.right, greaterThan(before.right));
       expect(after.bottom, greaterThan(before.bottom));
       expect(after.left, closeTo(before.left, 1e-6));
@@ -460,9 +460,9 @@ void main() {
 
     testWidgets('发送到修复：图片右键入口切换页签并设为底图', (tester) async {
       final img2 = _image('img-1');
-      viewModel.sendImageToInpaint(img2);
-      expect(viewModel.activeSidebarTab, StudioSidebarTab.inpaint);
-      expect(viewModel.inpaintSourceImage!.id, 'img-1');
+      viewModel.inpaint.sendImage(img2);
+      expect(viewModel.layout.activeSidebarTab, StudioSidebarTab.inpaint);
+      expect(viewModel.inpaint.sourceImage!.id, 'img-1');
     });
 
     testWidgets('批注选区发送到修复：选区与备注一并带入', (tester) async {
@@ -473,18 +473,18 @@ void main() {
         note: '修复这里的眼睛',
         createdAt: DateTime.now(),
       );
-      viewModel.sendAnnotationToInpaint(_image('img-2'), annotation);
+      viewModel.inpaint.sendAnnotation(_image('img-2'), annotation);
 
-      expect(viewModel.activeSidebarTab, StudioSidebarTab.inpaint);
-      expect(viewModel.inpaintSourceImage!.id, 'img-2');
-      expect(viewModel.inpaintParams.selectionRect, annotation.rect);
-      expect(viewModel.inpaintParams.customPrompt, '修复这里的眼睛');
-      expect(viewModel.inpaintParams.useMainPrompt, isFalse);
+      expect(viewModel.layout.activeSidebarTab, StudioSidebarTab.inpaint);
+      expect(viewModel.inpaint.sourceImage!.id, 'img-2');
+      expect(viewModel.inpaint.params.selectionRect, annotation.rect);
+      expect(viewModel.inpaint.params.customPrompt, '修复这里的眼睛');
+      expect(viewModel.inpaint.params.useMainPrompt, isFalse);
       await tester.pump(const Duration(milliseconds: 300));
     });
 
     testWidgets('AI 整图编辑模式渲染生图比例与生图分辨率 AppDropdown，并支持交互切换', (tester) async {
-      viewModel.setInpaintMode(InpaintMode.aiEdit);
+      viewModel.inpaint.setMode(InpaintMode.aiEdit);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -503,9 +503,9 @@ void main() {
       expect(find.text('默认'), findsOneWidget);
 
       // 测试修改分辨率
-      viewModel.setInpaintAiEditResolution('2K');
+      viewModel.inpaint.setAiEditResolution('2K');
       await tester.pumpAndSettle();
-      expect(viewModel.inpaintParams.aiEditResolution, '2K');
+      expect(viewModel.inpaint.params.aiEditResolution, '2K');
       expect(find.text('2K'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 300));
     });
@@ -516,7 +516,7 @@ void main() {
       viewModel.updateParams(
         viewModel.params.copyWith(prompt: 'masterpiece, 1girl'),
       );
-      expect(viewModel.inpaintParams.useMainPrompt, isTrue);
+      expect(viewModel.inpaint.params.useMainPrompt, isTrue);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -534,14 +534,14 @@ void main() {
       expect(find.byType(PromptEditorCard), findsNothing);
 
       // 2. 关闭复用时，展示 PromptEditorCard
-      viewModel.setInpaintUseMainPrompt(false);
+      viewModel.inpaint.setUseMainPrompt(false);
       await tester.pumpAndSettle();
 
       expect(find.byType(PromptEditorCard), findsOneWidget);
       expect(find.text('修复专属正向词'), findsOneWidget);
 
       // 3. 切换为 AI 整图编辑模式，标题与 PromptEditorCard 提示文案切换
-      viewModel.setInpaintMode(InpaintMode.aiEdit);
+      viewModel.inpaint.setMode(InpaintMode.aiEdit);
       await tester.pumpAndSettle();
 
       expect(find.text('自定义修改指令'), findsOneWidget);

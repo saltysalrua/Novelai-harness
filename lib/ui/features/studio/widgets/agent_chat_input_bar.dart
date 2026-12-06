@@ -119,26 +119,26 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   void initState() {
     super.initState();
     _inputController = ChatMentionTextController(
-      entriesProvider: () => widget.viewModel.promptLibraryEntries,
+      entriesProvider: () => widget.viewModel.library.entries,
       onChipRemoved: () {
         if (mounted) _inputFocusNode.requestFocus();
       },
       onChipTap: _handleMentionChipTap,
     );
-    final restore = widget.viewModel.composerRestore;
+    final restore = widget.viewModel.chat.composerRestore;
     if (restore != null) {
       _appliedRestoreEpoch = restore.epoch;
       _inputController.setSerializedText(restore.text);
       _pendingAttachments.addAll(_attachmentsFrom(restore.images));
-      widget.viewModel.acknowledgeComposerRestore(restore.epoch);
+      widget.viewModel.chat.acknowledgeComposerRestore(restore.epoch);
       _scheduleComposerFocus();
     } else {
-      final draft = widget.viewModel.chatDraft;
+      final draft = widget.viewModel.chat.chatDraft;
       _inputController.setSerializedText(draft);
-      final insertion = widget.viewModel.composerInsertion;
+      final insertion = widget.viewModel.chat.composerInsertion;
       if (insertion != null) {
         _appliedInsertionEpoch = insertion.epoch;
-        widget.viewModel.acknowledgeComposerInsertion(insertion.epoch);
+        widget.viewModel.chat.acknowledgeComposerInsertion(insertion.epoch);
         if (insertion.focus) {
           _scheduleComposerFocus();
           _scheduleRevealCaret();
@@ -166,7 +166,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _onPromptLibraryChanged,
       );
     }
-    final restore = widget.viewModel.composerRestore;
+    final restore = widget.viewModel.chat.composerRestore;
     if (restore != null && restore.epoch != _appliedRestoreEpoch) {
       // 回溯发生在本栏已挂载时 (例如 /undo)：等本帧布局结束后再改控制器，
       // 避免在 build 期间改文本触发补全 setState。
@@ -176,7 +176,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _scheduledRestoreEpoch = null;
-          final current = widget.viewModel.composerRestore;
+          final current = widget.viewModel.chat.composerRestore;
           if (current == null || current.epoch != epoch) return;
           _appliedRestoreEpoch = epoch;
           _applyComposerRestore(current);
@@ -185,7 +185,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       return;
     }
 
-    final insertion = widget.viewModel.composerInsertion;
+    final insertion = widget.viewModel.chat.composerInsertion;
     if (insertion != null && insertion.epoch != _appliedInsertionEpoch) {
       if (_scheduledInsertionEpoch != insertion.epoch) {
         final epoch = insertion.epoch;
@@ -193,7 +193,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _scheduledInsertionEpoch = null;
-          final current = widget.viewModel.composerInsertion;
+          final current = widget.viewModel.chat.composerInsertion;
           if (current == null || current.epoch != epoch) return;
           _appliedInsertionEpoch = epoch;
           _applyComposerInsertion(current);
@@ -203,21 +203,21 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
 
     if (!identical(oldWidget.viewModel, widget.viewModel) &&
-        widget.viewModel.chatDraft != _inputController.toSerializedText()) {
-      _inputController.setSerializedText(widget.viewModel.chatDraft);
+        widget.viewModel.chat.chatDraft != _inputController.toSerializedText()) {
+      _inputController.setSerializedText(widget.viewModel.chat.chatDraft);
     }
   }
 
   void _applyComposerInsertion(ComposerInsertion insertion) {
     final currentText = _inputController.toSerializedText();
-    final draft = widget.viewModel.chatDraft;
+    final draft = widget.viewModel.chat.chatDraft;
     final nextText = currentText == draft
         ? currentText
         : (draft.endsWith(insertion.text)
               ? draft
               : '$currentText${insertion.text}');
     _inputController.setSerializedText(nextText);
-    widget.viewModel.acknowledgeComposerInsertion(insertion.epoch);
+    widget.viewModel.chat.acknowledgeComposerInsertion(insertion.epoch);
     if (insertion.focus) {
       _scheduleComposerFocus();
     }
@@ -238,7 +238,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         ..clear()
         ..addAll(_attachmentsFrom(restore.images));
     });
-    widget.viewModel.acknowledgeComposerRestore(restore.epoch);
+    widget.viewModel.chat.acknowledgeComposerRestore(restore.epoch);
     _scheduleComposerFocus();
     _scheduleRevealCaret();
   }
@@ -280,7 +280,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     // 仅在文本内容真正变化时同步草稿并执行全词库隐式匹配，移动光标零扫描
     if (serialized == _lastSerializedDraft) return;
     _lastSerializedDraft = serialized;
-    widget.viewModel.updateChatDraft(serialized);
+    widget.viewModel.chat.updateChatDraft(serialized);
     _refreshImplicitMatches();
   }
 
@@ -288,7 +288,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final serialized = _inputController.toSerializedText();
     final next = previewImplicitLibraryMatches(
       serialized,
-      widget.viewModel.promptLibraryEntries,
+      widget.viewModel.library.entries,
       suppressedKeys: _suppressedImplicitKeys,
     );
     final changed =
@@ -318,7 +318,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       maxHeight: 380,
       builder: (_) => MentionChipPopoverSheet(
         rawToken: rawToken,
-        allEntries: widget.viewModel.promptLibraryEntries,
+        allEntries: widget.viewModel.library.entries,
         onSwapToken: (nextToken) {
           _inputController.replaceTokenAt(tokenIndex, nextToken);
           _inputFocusNode.requestFocus();
@@ -349,7 +349,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         builder: (_) => ListenableBuilder(
           listenable: widget.viewModel.promptLibraryNotifier,
           builder: (context, _) => LibraryMentionPickerSheet(
-            entries: widget.viewModel.promptLibraryEntries,
+            entries: widget.viewModel.library.entries,
             referencedTokensProvider: () =>
                 _inputController.referencedNormalizedTokens(),
             onToggleToken: (token) {
@@ -404,7 +404,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
     // 生成中 Enter 仍表示发送，但不把草稿发出去，也不当成停止。
     // 停止用原发送键位置上的停止按钮，或 Esc。
-    if (widget.viewModel.isChatStreaming) {
+    if (widget.viewModel.chat.isChatStreaming) {
       return KeyEventResult.handled;
     }
     _handleSend();
@@ -414,7 +414,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   void _handleSend() {
     if (_isComposing) return;
     // 流式生成中不重复发送，避免双监听把同一缓冲写出重复文本
-    if (widget.viewModel.isChatStreaming) return;
+    if (widget.viewModel.chat.isChatStreaming) return;
     final text = _inputController.toSerializedText().trim();
     final attachments = List<_PendingAttachment>.of(_pendingAttachments);
     if (text.isEmpty && attachments.isEmpty) return;
@@ -427,13 +427,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     final suppressed = Set<String>.from(_suppressedImplicitKeys);
     _inputController.clearAll();
-    widget.viewModel.updateChatDraft('');
+    widget.viewModel.chat.updateChatDraft('');
     setState(() {
       _pendingAttachments.clear();
       _suppressedImplicitKeys.clear();
       _implicitMatches = const [];
     });
-    widget.viewModel.sendChatMessage(
+    widget.viewModel.chat.sendChatMessage(
       text,
       images: attachments.isEmpty
           ? null
@@ -654,7 +654,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                                 match.entry!.hasSeries &&
                                 resolveSeriesSiblings(
                                   match.entry!,
-                                  widget.viewModel.promptLibraryEntries,
+                                  widget.viewModel.library.entries,
                                 ).isNotEmpty),
                         tooltip: buildLibraryMentionTooltip(
                           context,
@@ -673,7 +673,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                             maxHeight: 380,
                             builder: (_) => MentionChipPopoverSheet(
                               rawToken: token,
-                              allEntries: widget.viewModel.promptLibraryEntries,
+                              allEntries: widget.viewModel.library.entries,
                               onSwapToken: (selectedToken) {
                                 _inputController.appendMentionAtCursor(
                                   selectedToken,
@@ -813,7 +813,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     if (cursor >= 1) {
       final mention = extractActiveCharacterMention(text, cursor);
       if (mention != null) {
-        final entries = widget.viewModel.promptLibraryEntries;
+        final entries = widget.viewModel.library.entries;
         final List<MentionSuggestionItem> matched;
         if (_expandedMentionSeries != null) {
           final freshMembers = resolveSeriesEntries(
@@ -1050,7 +1050,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _mentionCategoryFilter == null) {
       return const SizedBox.shrink();
     }
-    final allEntries = widget.viewModel.promptLibraryEntries;
+    final allEntries = widget.viewModel.library.entries;
     final categories = <String>[];
     final seenCats = <String>{};
     for (final e in allEntries) {
@@ -1132,7 +1132,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final activeModel = activeProvider.activeModel;
     final currentEffort = widget.viewModel.currentThinkingEffort;
     final contextStatus = ChatContextStatus(
-      usage: widget.viewModel.contextUsage,
+      usage: widget.viewModel.chat.contextUsage,
       modelName: '${activeProvider.name} · ${activeModel.name}',
       sessionUsage: _buildSessionUsageTooltip(context.l10n),
       compact: widget.compact,
@@ -1196,8 +1196,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
     // 生成中发送键原位变成停止键；仅保留单个激活按钮实例并在状态切换时形变弹入。
     final Widget send = _ComposerActionMorph(
-      isStreaming: widget.viewModel.isChatStreaming,
-      child: widget.viewModel.isChatStreaming
+      isStreaming: widget.viewModel.chat.isChatStreaming,
+      child: widget.viewModel.chat.isChatStreaming
           ? AppIconButton(
               key: const ValueKey('chat_stop_button'),
               icon: Icons.stop_rounded,
@@ -1208,7 +1208,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                   : l10n.chatStopOutput,
               iconColor: colors.error,
               variant: AppIconButtonVariant.outlined,
-              onPressed: widget.viewModel.abortChat,
+              onPressed: widget.viewModel.chat.abortChat,
             )
           : AppAsyncIconButton(
               key: const ValueKey('chat_send_button'),
@@ -1418,7 +1418,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
   /// 悬停模型选择器时展示的当前会话用量摘要
   String _buildSessionUsageTooltip(AppLocalizations l10n) {
-    final usage = widget.viewModel.sessionModelUsage;
+    final usage = widget.viewModel.chat.sessionModelUsage;
     if (usage.isEmpty) return l10n.chatSessionUsageEmpty;
 
     final entries = usage.entries.toList()
@@ -1458,7 +1458,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       buffer.write('\n${entry.key}\n${detail.toString()}');
     }
 
-    final health = SessionCacheHealth.analyze(widget.viewModel.messages);
+    final health = SessionCacheHealth.analyze(widget.viewModel.chat.messages);
     final activeHitRate = health.activeHitRate;
     if (health.activeTurns > 0 && activeHitRate != null) {
       final diag = StringBuffer(

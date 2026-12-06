@@ -110,7 +110,7 @@ Future<StudioViewModel> _pumpBoard(
   final vm = StudioViewModel(repository: repo);
   final img = _makeImage('img-main');
   repo.addImageForTesting(img);
-  vm.selectImage(img);
+  vm.canvas.selectImage(img);
   vm.board.setAnnotatingImage(true);
 
   await tester.pumpWidget(
@@ -693,7 +693,7 @@ void main() {
       repo.addImageForTesting(img1);
       repo.addImageForTesting(img2);
 
-      vm.selectImage(img1);
+      vm.canvas.selectImage(img1);
       vm.board.setAnnotatingImage(true);
       vm.board.addNoteNode(text: '保留我');
       expect(vm.board.boardData.noteNodes.length, 1);
@@ -719,13 +719,13 @@ void main() {
       repo.addImageForTesting(img1);
       repo.addImageForTesting(img2);
 
-      vm.selectImage(img1);
+      vm.canvas.selectImage(img1);
       vm.board.setAnnotatingImage(true);
       final nodeBefore = vm.board.boardData.imageNodes.first;
       vm.board.addNoteNode(text: '布局锚点');
 
       // 批注模式下点击历史缩略图选图：画布不重置
-      vm.selectImage(img2);
+      vm.canvas.selectImage(img2);
       expect(
         identical(vm.board.boardData.imageNodes.first, nodeBefore),
         isTrue,

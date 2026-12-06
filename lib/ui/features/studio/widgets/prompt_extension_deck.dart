@@ -83,14 +83,14 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
   @override
   void initState() {
     super.initState();
-    _activeTabIndex = widget.viewModel.deckActiveTab;
+    _activeTabIndex = widget.viewModel.layout.deckActiveTab;
   }
 
   @override
   void didUpdateWidget(covariant PromptExtensionDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_activeTabIndex != widget.viewModel.deckActiveTab) {
-      _activeTabIndex = widget.viewModel.deckActiveTab;
+    if (_activeTabIndex != widget.viewModel.layout.deckActiveTab) {
+      _activeTabIndex = widget.viewModel.layout.deckActiveTab;
     }
   }
 
@@ -99,7 +99,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     setState(() {
       _activeTabIndex = index;
     });
-    widget.viewModel.setDeckActiveTab(index);
+    widget.viewModel.layout.setDeckActiveTab(index);
   }
 
   /// 横向滑动切页：速度优先，位移回退兼容慢速拖拽
@@ -122,9 +122,9 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     final viewModel = widget.viewModel;
     final params = viewModel.params;
     final characters = params.characterPrompts;
-    final limit = viewModel.characterPromptLimit;
+    final limit = viewModel.workbench.characterPromptLimit;
     final supported = limit > 0;
-    final isFull = viewModel.isCharacterPromptFull;
+    final isFull = viewModel.workbench.isCharacterPromptFull;
     final isAffixesEnabled = params.applyFixedPrompts;
     final isNarrow = MediaQuery.sizeOf(context).width < 900;
 
@@ -264,15 +264,15 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                 horizontal: 8,
                 vertical: 4,
               ),
-              onValueChanged: (isAi) => viewModel.setCharacterAiPosition(isAi),
+              onValueChanged: (isAi) => viewModel.workbench.setCharacterAiPosition(isAi),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _CanvasEditDeckButton(
-                  isCanvasEditing: viewModel.isEditingCharacterPositions,
-                  onTap: () => viewModel.setEditingCharacterPositions(
-                    !viewModel.isEditingCharacterPositions,
+                  isCanvasEditing: viewModel.workbench.isEditingCharacterPositions,
+                  onTap: () => viewModel.workbench.setEditingCharacterPositions(
+                    !viewModel.workbench.isEditingCharacterPositions,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -296,7 +296,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       return const _AddCharacterLimitChip();
     }
     return _AddCharacterMenuButton(
-      onSelected: (gender) => viewModel.addCharacterPrompt(gender: gender),
+      onSelected: (gender) => viewModel.workbench.addCharacterPrompt(gender: gender),
     );
   }
 
@@ -396,7 +396,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     final colors = context.colors;
     final params = viewModel.params;
     final characters = params.characterPrompts;
-    final limit = viewModel.characterPromptLimit;
+    final limit = viewModel.workbench.characterPromptLimit;
     final supported = limit > 0;
 
     if (!supported) {
@@ -710,7 +710,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
 
   Future<void> _openPopover(BuildContext triggerContext) async {
     final l10n = triggerContext.l10n;
-    final styleEntries = viewModel.promptLibraryEntries
+    final styleEntries = viewModel.library.entries
         .where((e) => e.isStyle)
         .toList(growable: false);
 
@@ -750,7 +750,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
     );
 
     if (selected != null && triggerContext.mounted) {
-      viewModel.applyPromptCombo(selected, asStyle: true, replace: true);
+      viewModel.library.applyCombo(selected, asStyle: true, replace: true);
       showAppToast(
         triggerContext,
         message: l10n.affixAppliedStyleNotice(selected.title),
@@ -767,7 +767,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: viewModel.promptLibraryNotifier,
       builder: (context, _) {
-        final styleCount = viewModel.promptLibraryEntries
+        final styleCount = viewModel.library.entries
             .where((e) => e.isStyle)
             .length;
         final label = styleCount > 0

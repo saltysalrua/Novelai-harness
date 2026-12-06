@@ -62,8 +62,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
   bool _isDragging = false;
 
-  bool get _isVibeSubTab => widget.viewModel.referenceSubTab == 1;
-  bool get _isImg2ImgSubTab => widget.viewModel.referenceSubTab == 2;
+  bool get _isVibeSubTab => widget.viewModel.workbench.referenceSubTab == 1;
+  bool get _isImg2ImgSubTab => widget.viewModel.workbench.referenceSubTab == 2;
 
   Future<void> _pickFiles() async {
     final isVibe = _isVibeSubTab;
@@ -91,18 +91,18 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         if (bytes == null || bytes.isEmpty) continue;
 
         if (isImg2Img) {
-          await widget.viewModel.setImg2ImgReferenceFromBytes(
+          await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
             bytes,
             fileName: file.name,
           );
           break;
         } else if (isVibe) {
-          await widget.viewModel.importVibeReferencesFromFile(
+          await widget.viewModel.workbench.importVibeReferencesFromFile(
             fileName: file.name,
             bytes: bytes,
           );
         } else {
-          widget.viewModel.addPreciseReferenceFromBytes(
+          widget.viewModel.workbench.addPreciseReferenceFromBytes(
             bytes,
             fileName: file.name,
           );
@@ -121,17 +121,17 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
       final bytes = await Pasteboard.image;
       if (bytes != null && bytes.isNotEmpty) {
         if (isImg2Img) {
-          await widget.viewModel.setImg2ImgReferenceFromBytes(
+          await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
             bytes,
             fileName: 'clipboard.png',
           );
         } else if (isVibe) {
-          await widget.viewModel.importVibeReferencesFromFile(
+          await widget.viewModel.workbench.importVibeReferencesFromFile(
             fileName: 'clipboard.png',
             bytes: bytes,
           );
         } else {
-          widget.viewModel.addPreciseReferenceFromBytes(
+          widget.viewModel.workbench.addPreciseReferenceFromBytes(
             bytes,
             fileName: 'clipboard.png',
           );
@@ -152,19 +152,19 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               ? file.uri.pathSegments.last
               : 'pasted.$ext';
           if (isImg2Img) {
-            final ok = await widget.viewModel.setImg2ImgReferenceFromBytes(
+            final ok = await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
               data,
               fileName: name,
             );
             if (ok) imported++;
             break;
           } else if (isVibe) {
-            imported += await widget.viewModel.importVibeReferencesFromFile(
+            imported += await widget.viewModel.workbench.importVibeReferencesFromFile(
               fileName: name,
               bytes: data,
             );
           } else {
-            widget.viewModel.addPreciseReferenceFromBytes(data, fileName: name);
+            widget.viewModel.workbench.addPreciseReferenceFromBytes(data, fileName: name);
             imported++;
           }
         }
@@ -183,17 +183,17 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   }
 
   NaiGeneratedImage? _currentCanvasImage(StudioViewModel vm) =>
-      vm.selectedImage ?? (vm.gallery.isNotEmpty ? vm.gallery.first : null);
+      vm.canvas.selectedImage ?? (vm.canvas.gallery.isNotEmpty ? vm.canvas.gallery.first : null);
 
   Future<void> _addCurrentCanvasImage() async {
     final selected = _currentCanvasImage(widget.viewModel);
     if (selected == null) return;
     if (_isImg2ImgSubTab) {
-      await widget.viewModel.sendImageToImg2Img(selected);
+      await widget.viewModel.workbench.sendImageToImg2Img(selected);
     } else if (_isVibeSubTab) {
-      await widget.viewModel.sendImageToVibeTransfer(selected);
+      await widget.viewModel.workbench.sendImageToVibeTransfer(selected);
     } else {
-      await widget.viewModel.sendImageToPreciseReference(selected);
+      await widget.viewModel.workbench.sendImageToPreciseReference(selected);
     }
   }
 
@@ -221,19 +221,19 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty) continue;
         if (isExplicitVibeFile || isVibe) {
-          await widget.viewModel.importVibeReferencesFromFile(
+          await widget.viewModel.workbench.importVibeReferencesFromFile(
             fileName: name,
             bytes: bytes,
             switchToTab: isExplicitVibeFile,
           );
         } else if (isImg2Img) {
-          await widget.viewModel.setImg2ImgReferenceFromBytes(
+          await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
             bytes,
             fileName: name,
           );
           break;
         } else {
-          widget.viewModel.addPreciseReferenceFromBytes(bytes, fileName: name);
+          widget.viewModel.workbench.addPreciseReferenceFromBytes(bytes, fileName: name);
         }
       } catch (_) {}
     }
@@ -263,10 +263,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
             ]),
             builder: (context, _) {
               final vm = widget.viewModel;
-              final subTab = vm.referenceSubTab;
-              final preciseCount = vm.effectivePreciseReferenceCount;
-              final vibeCount = vm.effectiveVibeReferenceCount;
-              final hasImg2Img = vm.hasEffectiveImg2Img;
+              final subTab = vm.workbench.referenceSubTab;
+              final preciseCount = vm.workbench.effectivePreciseReferenceCount;
+              final vibeCount = vm.workbench.effectiveVibeReferenceCount;
+              final hasImg2Img = vm.workbench.hasEffectiveImg2Img;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,7 +310,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                         vertical: 5,
                       ),
                       fontSize: 12,
-                      onValueChanged: vm.setReferenceSubTab,
+                      onValueChanged: vm.workbench.setReferenceSubTab,
                     ),
                   ),
 
@@ -369,23 +369,23 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   }) async {
     final preciseSnap = isVibe
         ? const <PromptLibraryPreciseRef>[]
-        : await vm.snapshotWorkspacePreciseReferences();
+        : await vm.library.snapshotWorkspacePreciseReferences();
     final vibeSnap = isVibe
-        ? await vm.snapshotWorkspaceVibeReferences()
+        ? await vm.library.snapshotWorkspaceVibeReferences()
         : const <PromptLibraryVibeRef>[];
     if (!context.mounted) return;
-    final Uint8List? previewBytes = !isVibe && vm.preciseReferences.isNotEmpty
-        ? vm.preciseReferences.first.imageBytes
-        : (isVibe && vm.vibeReferences.isNotEmpty
-              ? vm.vibeReferences.first.previewBytes
+    final Uint8List? previewBytes = !isVibe && vm.workbench.preciseReferences.isNotEmpty
+        ? vm.workbench.preciseReferences.first.imageBytes
+        : (isVibe && vm.workbench.vibeReferences.isNotEmpty
+              ? vm.workbench.vibeReferences.first.previewBytes
               : null);
     final suggestedCategory = isVibe
         ? PromptComboCategories.style
-        : (vm.preciseReferences.isNotEmpty &&
-                  vm.preciseReferences.first.type == NaiPreciseRefType.style
+        : (vm.workbench.preciseReferences.isNotEmpty &&
+                  vm.workbench.preciseReferences.first.type == NaiPreciseRefType.style
               ? PromptComboCategories.style
-              : (vm.preciseReferences.isNotEmpty &&
-                        vm.preciseReferences.first.type ==
+              : (vm.workbench.preciseReferences.isNotEmpty &&
+                        vm.workbench.preciseReferences.first.type ==
                             NaiPreciseRefType.outfit
                     ? PromptComboCategories.attire
                     : PromptComboCategories.character));
@@ -407,12 +407,12 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.referenceClearConfirmTitle,
-      message: l10n.referenceClearConfirmMessage(vm.preciseReferences.length),
+      message: l10n.referenceClearConfirmMessage(vm.workbench.preciseReferences.length),
       confirmLabel: l10n.clear,
       isDestructive: true,
     );
     if (confirmed == true) {
-      vm.clearPreciseReferences();
+      vm.workbench.clearPreciseReferences();
     }
   }
 
@@ -424,12 +424,12 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.vibeClearConfirmTitle,
-      message: l10n.vibeClearConfirmMessage(vm.vibeReferences.length),
+      message: l10n.vibeClearConfirmMessage(vm.workbench.vibeReferences.length),
       confirmLabel: l10n.clear,
       isDestructive: true,
     );
     if (confirmed == true) {
-      vm.clearVibeReferences();
+      vm.workbench.clearVibeReferences();
     }
   }
 
@@ -438,8 +438,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final l10n = context.l10n;
     final params = vm.params;
     final model = params.model;
-    final refs = vm.preciseReferences;
-    final activeCount = vm.effectivePreciseReferenceCount;
+    final refs = vm.workbench.preciseReferences;
+    final activeCount = vm.workbench.effectivePreciseReferenceCount;
     final extraCost =
         activeCount *
         AnlasCalculator.preciseReferenceCostPerImage *
@@ -547,7 +547,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                     double? fidelity,
                     bool? enabled,
                   }) {
-                    vm.updatePreciseReference(
+                    vm.workbench.updatePreciseReference(
                       refs[i].id,
                       type: type,
                       preferSameOutfit: preferSameOutfit,
@@ -556,7 +556,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                       enabled: enabled,
                     );
                   },
-                  onRemove: () => vm.removePreciseReference(refs[i].id),
+                  onRemove: () => vm.workbench.removePreciseReference(refs[i].id),
                 ),
                 if (i < refs.length - 1) const SizedBox(height: AppSpacing.md),
               ],
@@ -571,8 +571,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final l10n = context.l10n;
     final params = vm.params;
     final model = params.model;
-    final vibes = vm.vibeReferences;
-    final activeVibes = vm.effectiveVibeReferences;
+    final vibes = vm.workbench.vibeReferences;
+    final activeVibes = vm.workbench.effectiveVibeReferences;
     final blockedByPrecise =
         model.supportsVibeTransfer && params.hasEffectivePreciseReferences;
 
@@ -692,10 +692,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                   ),
                 ),
                 AppSwitch(
-                  value: vm.normalizeVibeStrength,
+                  value: vm.workbench.normalizeVibeStrength,
                   width: 34,
                   height: 20,
-                  onChanged: vm.setNormalizeVibeStrength,
+                  onChanged: vm.workbench.setNormalizeVibeStrength,
                 ),
               ],
             ),
@@ -726,21 +726,21 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                   key: ValueKey(vibes[i].id),
                   vibe: vibes[i],
                   model: model,
-                  isEncoding: vm.isEncodingVibe(vibes[i].id),
+                  isEncoding: vm.workbench.isEncodingVibe(vibes[i].id),
                   onChanged: ({
                     double? strength,
                     double? informationExtracted,
                     bool? enabled,
                   }) {
-                    vm.updateVibeReference(
+                    vm.workbench.updateVibeReference(
                       vibes[i].id,
                       strength: strength,
                       informationExtracted: informationExtracted,
                       enabled: enabled,
                     );
                   },
-                  onEncodeNow: () => vm.encodeVibeReference(vibes[i].id),
-                  onRemove: () => vm.removeVibeReference(vibes[i].id),
+                  onEncodeNow: () => vm.workbench.encodeVibeReference(vibes[i].id),
+                  onRemove: () => vm.workbench.removeVibeReference(vibes[i].id),
                 ),
                 if (i < vibes.length - 1) const SizedBox(height: AppSpacing.md),
               ],
@@ -753,8 +753,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   Widget _buildImg2ImgBody(BuildContext context, StudioViewModel vm) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final img2img = vm.img2imgReference;
-    final targetResolution = vm.img2imgTargetResolution;
+    final img2img = vm.workbench.img2imgReference;
+    final targetResolution = vm.workbench.img2imgTargetResolution;
     final needsResolutionSync =
         targetResolution != null &&
         (targetResolution.width != vm.params.width ||
@@ -777,7 +777,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 variant: AppIconButtonVariant.ghost,
                 iconColor: colors.error.withValues(alpha: 0.85),
                 tooltip: l10n.clear,
-                onPressed: vm.clearImg2ImgReference,
+                onPressed: vm.workbench.clearImg2ImgReference,
               ),
             ],
           ],
@@ -816,7 +816,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
             reference: img2img,
             targetResolution: needsResolutionSync ? targetResolution : null,
             onChanged: ({double? strength, double? noise, bool? enabled}) {
-              vm.updateImg2ImgReference(
+              vm.workbench.updateImg2ImgReference(
                 strength: strength,
                 noise: noise,
                 enabled: enabled,
@@ -824,7 +824,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
             },
             onSyncResolution: needsResolutionSync
                 ? () {
-                    vm.applyImg2ImgTargetResolution();
+                    vm.workbench.applyImg2ImgTargetResolution();
                     showAppToast(
                       context,
                       message: l10n.img2imgResolutionSynced(
@@ -835,7 +835,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                     );
                   }
                 : null,
-            onRemove: vm.clearImg2ImgReference,
+            onRemove: vm.workbench.clearImg2ImgReference,
           ),
       ],
     );

@@ -185,7 +185,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                           tooltip: l10n.quickPromptOpenFullTooltip,
                           onPressed: () {
                             Navigator.of(context).pop();
-                            viewModel.setActiveSidebarTab(
+                            viewModel.layout.setActiveSidebarTab(
                               StudioSidebarTab.prompts,
                               expandSidebar: true,
                             );
@@ -428,7 +428,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
                     iconSize: 12,
                     height: 24,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    onTap: () => viewModel.updateCharacterPrompt(
+                    onTap: () => viewModel.workbench.updateCharacterPrompt(
                       character.copyWith(enabled: !character.enabled),
                     ),
                   ),
@@ -438,7 +438,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
             Divider(height: 1, thickness: 1, color: colors.borderSubtle),
             ResizableTextField(
               controller: _controller,
-              onChanged: (value) => viewModel.updateCharacterPrompt(
+              onChanged: (value) => viewModel.workbench.updateCharacterPrompt(
                 character.copyWith(prompt: value),
               ),
               hintText: l10n.charPromptPromptHint,

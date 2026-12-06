@@ -42,7 +42,7 @@ void main() {
     await tester.pumpWidget(const NovelAiHarnessApp());
     await tester.pumpAndSettle();
     final vm = StudioView.testViewModelHook!;
-    vm.setMessagesForTesting([
+    vm.chat.setMessagesForTesting([
       for (var i = 0; i < 100; i++)
         AgentMessage(
           id: 'varied_$i',
@@ -162,7 +162,7 @@ void main() {
 
     final viewModel = StudioView.testViewModelHook;
     expect(viewModel, isNotNull);
-    viewModel!.setMessagesForTesting([
+    viewModel!.chat.setMessagesForTesting([
       for (var i = 0; i < 40; i++)
         AgentMessage(
           id: 'full_m$i',
@@ -184,8 +184,8 @@ void main() {
     await tester.pump();
 
     // 开启流式
-    viewModel.setChatStreamingForTesting(true);
-    viewModel.streamingText.appendContent('流式正文开头\n' * 3);
+    viewModel.chat.setChatStreamingForTesting(true);
+    viewModel.chat.streamingText.appendContent('流式正文开头\n' * 3);
     await tester.pump(const Duration(milliseconds: 60));
     await tester.pump();
 
@@ -218,7 +218,7 @@ void main() {
     final pixelsAtDragStart = controller.position.pixels;
     final thumbTopAtDragStart = scrollbarState.thumbRect!.top;
     for (var i = 0; i < 12; i++) {
-      viewModel.streamingText.appendContent('静默期增量 $i\n' * 4);
+      viewModel.chat.streamingText.appendContent('静默期增量 $i\n' * 4);
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(
@@ -242,7 +242,7 @@ void main() {
     await tester.pump();
 
     // 关键场景：拖拽途中流式结束，大段瞬态内容 (气泡/进度提示) 收缩消失
-    viewModel.setChatStreamingForTesting(false);
+    viewModel.chat.setChatStreamingForTesting(false);
     await tester.pump();
     expect(
       controller.position.maxScrollExtent,
@@ -291,7 +291,7 @@ void main() {
     await tester.pumpWidget(const NovelAiHarnessApp());
     await tester.pumpAndSettle();
     final vm = StudioView.testViewModelHook!;
-    vm.setMessagesForTesting([
+    vm.chat.setMessagesForTesting([
       for (var i = 0; i < 100; i++)
         AgentMessage(
           id: 'wheel_varied_$i',
@@ -367,13 +367,13 @@ void main() {
     // 贴底流式输出时，握把停留在轨道底部，不因渲染增量上下跳动
     controller.jumpTo(controller.position.maxScrollExtent);
     await tester.pump();
-    vm.setChatStreamingForTesting(true);
+    vm.chat.setChatStreamingForTesting(true);
     for (var i = 0; i < 6; i++) {
-      vm.streamingText.appendContent('流式增量片段 $i\n' * 6);
+      vm.chat.streamingText.appendContent('流式增量片段 $i\n' * 6);
       await tester.pump(const Duration(milliseconds: 120));
       await tester.pump();
     }
-    vm.setChatStreamingForTesting(false);
+    vm.chat.setChatStreamingForTesting(false);
     await tester.pumpAndSettle();
 
     expect(

@@ -4,7 +4,6 @@ part of 'studio_view_model.dart';
 mixin _StudioSlashMixin on _StudioCore {
   void _notifyFromSlash() => notifyListeners();
 
-  @override
   Future<void> _handleSlashCommand(String command) =>
       SlashCommandDispatcher.dispatch(command, _StudioSlashHost(this));
 }
@@ -46,10 +45,10 @@ class _StudioSlashHost implements SlashCommandHost {
       _vm._harness.activeUserSystemInstructions;
 
   @override
-  String? get currentSessionId => _vm.currentSessionId;
+  String? get currentSessionId => _vm.chat.currentSessionId;
 
   @override
-  List<SessionInfo> get sessions => _vm.sessions;
+  List<SessionInfo> get sessions => _vm.chat.sessions;
 
   @override
   NaiAccountInfo? get accountInfo => _vm._accountInfo;
@@ -61,7 +60,7 @@ class _StudioSlashHost implements SlashCommandHost {
   String? get errorMessage => _vm._errorMessage;
 
   @override
-  NaiGeneratedImage? get selectedImage => _vm._selectedImage;
+  NaiGeneratedImage? get selectedImage => _vm.canvas.selectedImage;
 
   @override
   void addInfoMessage(String text) => _vm._harness.addInfoMessage(text);
@@ -74,7 +73,10 @@ class _StudioSlashHost implements SlashCommandHost {
   void setStatusMessage(String? message) => _vm._statusMessage = message;
 
   @override
-  void notifyView() => _vm._notifyFromSlash();
+  void notifyView() {
+    _vm.chat.notifyMessagesChanged();
+    _vm._notifyFromSlash();
+  }
 
   @override
   void selectPreset(AgentPreset preset) => _vm.selectPreset(preset);
@@ -85,25 +87,21 @@ class _StudioSlashHost implements SlashCommandHost {
 
   @override
   Future<void> createNewSession({String? title}) =>
-      _vm.createNewSession(title: title);
+      _vm.chat.createNewSession(title: title);
 
   @override
   Future<void> rewindToMessage(String messageId) =>
-      _vm.rewindToMessage(messageId);
+      _vm.chat.rewindToMessage(messageId);
 
   @override
   Future<void> renameSession(String sessionId, String newTitle) =>
-      _vm.renameSession(sessionId, newTitle);
+      _vm.chat.renameSession(sessionId, newTitle);
 
   @override
-  Future<void> refreshSessions() => _vm.refreshSessions();
+  Future<void> refreshSessions() => _vm.chat.refreshSessions();
 
   @override
-  void clearChatState() {
-    _vm._harness.clearMessages();
-    _vm._sessionModelUsage = {};
-    _vm._paramJournal.reset(_vm._params);
-  }
+  void clearChatState() => _vm.chat.clearChatState();
 
   @override
   Future<void> refreshAccountInfo() => _vm.refreshAccountInfo();

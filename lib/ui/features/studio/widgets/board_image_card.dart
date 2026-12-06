@@ -497,7 +497,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                   ContextMenuItem(
                     icon: Icons.auto_fix_high_outlined,
                     label: context.l10n.boardImageSendToInpaint,
-                    onTap: () => widget.viewModel.sendAnnotationToInpaint(
+                    onTap: () => widget.viewModel.inpaint.sendAnnotation(
                       imgNode.image,
                       ann,
                     ),

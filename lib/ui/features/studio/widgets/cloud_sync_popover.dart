@@ -28,7 +28,8 @@ class CloudSyncQuickDialog extends StatelessWidget {
   }) {
     return AppDialogScaffold.show<void>(
       context: context,
-      barrierDismissible: !viewModel.isCloudSyncing,
+      barrierDismissible:
+          !(viewModel.cloudSync.isSyncing || viewModel.library.isSyncing),
       builder: (_) => CloudSyncQuickDialog(viewModel: viewModel),
     );
   }
@@ -62,7 +63,7 @@ class CloudSyncQuickDialog extends StatelessWidget {
   }
 
   Future<void> _openHistory(BuildContext context) async {
-    final history = await viewModel.loadCloudSyncHistory();
+    final history = await viewModel.cloudSync.loadHistory();
     if (!context.mounted) return;
     await CloudSyncHistoryDialog.show(context, history: history);
   }

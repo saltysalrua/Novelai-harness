@@ -190,7 +190,7 @@ void main() {
       final source = _source(bytes: _png(64, 64));
       final operation = vm.upscaleRtx(source);
       expect(vm.isGenerating, isTrue);
-      vm.selectImage(_source(bytes: _png(32, 32)).copyWith(id: 'other'));
+      vm.canvas.selectImage(_source(bytes: _png(32, 32)).copyWith(id: 'other'));
       await vm.updateConfig(vm.config.copyWith(rtxUpscaleScale: 2));
       await vm.upscaleRtx(source);
       expect(service.calls, 1);
@@ -202,7 +202,7 @@ void main() {
       await operation;
       expect(vm.isGenerating, isFalse);
       expect(vm.errorMessage, isNull);
-      expect(vm.selectedImage!.id, startsWith('rtx_'));
+      expect(vm.canvas.selectedImage!.id, startsWith('rtx_'));
     },
   );
 

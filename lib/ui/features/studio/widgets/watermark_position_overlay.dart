@@ -44,13 +44,13 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
   @override
   void didUpdateWidget(WatermarkPositionOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.viewModel.watermarkConfig.imageBytes != _lastImageBytes) {
+    if (widget.viewModel.canvas.watermarkConfig.imageBytes != _lastImageBytes) {
       _resolveImageAspect();
     }
   }
 
   void _resolveImageAspect() {
-    final bytes = widget.viewModel.watermarkConfig.imageBytes;
+    final bytes = widget.viewModel.canvas.watermarkConfig.imageBytes;
     _lastImageBytes = bytes;
     if (bytes == null || bytes.isEmpty) {
       _imageAspectRatio = 1.0;
@@ -83,7 +83,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
     final viewModel = widget.viewModel;
 
     return ValueListenableBuilder<WatermarkConfig>(
-      valueListenable: viewModel.watermarkNotifier,
+      valueListenable: viewModel.canvas.watermarkNotifier,
       builder: (context, config, _) {
         if (config.imageBytes != _lastImageBytes) {
           _lastImageBytes = config.imageBytes;
@@ -154,7 +154,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                 final newY = availH > 0
                     ? (clickY / availH).clamp(0.0, 1.0)
                     : config.posY;
-                viewModel.updateWatermarkConfig(
+                viewModel.canvas.updateWatermarkConfig(
                   config.copyWith(posX: newX, posY: newY),
                 );
               },
@@ -199,7 +199,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                     final newY = newAvailH > 0
                         ? ((top - marginPx) / newAvailH).clamp(0.0, 1.0)
                         : config.posY;
-                    viewModel.updateWatermarkConfig(
+                    viewModel.canvas.updateWatermarkConfig(
                       config.copyWith(
                         scalePercent: newScale,
                         posX: newX,
@@ -238,7 +238,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                         },
                         onPanEnd: (_) {
                           setState(() => _isDragging = false);
-                          viewModel.updateWatermarkConfig(
+                          viewModel.canvas.updateWatermarkConfig(
                             config.copyWith(posX: _dragX, posY: _dragY),
                           );
                         },
@@ -354,7 +354,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                         },
                         onPanEnd: (_) {
                           setState(() => _isResizing = false);
-                          viewModel.updateWatermarkConfig(
+                          viewModel.canvas.updateWatermarkConfig(
                             config.copyWith(
                               scalePercent: _dragScale,
                               posX: _dragX,

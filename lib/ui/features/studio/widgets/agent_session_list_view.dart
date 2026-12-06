@@ -88,7 +88,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     );
     if (!mounted || confirmed != true) return;
     await _runAction(() async {
-      await widget.viewModel.deleteSessions(ids);
+      await widget.viewModel.chat.deleteSessions(ids);
       if (mounted) setState(() => _selectedIds.removeAll(ids));
     });
   }
@@ -102,7 +102,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       });
     });
     // 打开时刷新最新列表
-    widget.viewModel.refreshSessions();
+    widget.viewModel.chat.refreshSessions();
     _revealTimer = Timer(const Duration(milliseconds: 550), () {
       if (mounted) setState(() => _initialRevealDone = true);
     });
@@ -137,7 +137,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     );
     if (mounted && newName != null && newName.trim().isNotEmpty) {
       await _runAction(
-        () => widget.viewModel.renameSession(session.id, newName.trim()),
+        () => widget.viewModel.chat.renameSession(session.id, newName.trim()),
       );
     }
   }
@@ -152,7 +152,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       isDestructive: true,
     );
     if (mounted && confirmed == true) {
-      await _runAction(() => widget.viewModel.deleteSession(session.id));
+      await _runAction(() => widget.viewModel.chat.deleteSession(session.id));
     }
   }
 
@@ -200,9 +200,9 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final sessions = widget.viewModel.sessions;
+    final sessions = widget.viewModel.chat.sessions;
     final filtered = _getFilteredSessions(sessions);
-    final currentId = widget.viewModel.currentSessionId;
+    final currentId = widget.viewModel.chat.currentSessionId;
     _selectedIds.retainAll(sessions.map((session) => session.id));
     final theme = ScrollbarTheme.of(context);
 
@@ -297,7 +297,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                     onPressed: _busy
                         ? null
                         : () => _runAction(() async {
-                            await widget.viewModel.createNewSession();
+                            await widget.viewModel.chat.createNewSession();
                             if (mounted) widget.onBack();
                           }),
                   ),
@@ -502,7 +502,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
               }
               _runAction(() async {
                 if (!isCurrent) {
-                  await widget.viewModel.switchSession(session.id);
+                  await widget.viewModel.chat.switchSession(session.id);
                 }
                 if (mounted) widget.onBack();
               });

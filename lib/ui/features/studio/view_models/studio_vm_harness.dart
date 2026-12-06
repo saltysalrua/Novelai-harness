@@ -2,7 +2,6 @@ part of 'studio_view_model.dart';
 
 /// Agent Harness 装配 / LLM 与思考强度切换 / 预设技能工具 CRUD
 mixin _StudioHarnessMixin on _StudioCore {
-  @override
   void _setupHarnessAndTools() {
     StudioToolAssembler.assemble(_StudioToolAssemblerHost(this as StudioViewModel));
   }
@@ -103,6 +102,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _harness.addInfoMessage(
       vmL10n.vmPresetSwitched(preset.name, preset.description),
     );
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 

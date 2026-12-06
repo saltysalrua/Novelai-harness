@@ -61,6 +61,7 @@ app.*.map.json
 
 # Stray runtime artifacts (service falls back to cwd if path_provider fails)
 /prompt_library.json
+/cloud_sync_state.json
 
 # Platform build artifacts
 /android/app/debug

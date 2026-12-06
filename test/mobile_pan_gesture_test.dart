@@ -85,9 +85,9 @@ void main() {
                 ],
               ),
             );
-            vm.selectCharacterId('a');
-            vm.updateWatermarkConfig(
-              vm.watermarkConfig.copyWith(
+            vm.workbench.selectCharacterId('a');
+            vm.canvas.updateWatermarkConfig(
+              vm.canvas.watermarkConfig.copyWith(
                 posX: 0.5,
                 posY: 0.5,
                 scalePercent: 40,
@@ -99,7 +99,7 @@ void main() {
             var notifications = 0;
             final ChangeNotifier targetNotifier = switch (target) {
               'character-v4' || 'character-v5' => vm.workbench,
-              'watermark' || 'watermark-resize' => vm.watermarkNotifier,
+              'watermark' || 'watermark-resize' => vm.canvas.watermarkNotifier,
               _ => vm,
             };
             targetNotifier.addListener(() => notifications++);
@@ -162,9 +162,9 @@ void main() {
               expect(notifications, 0);
               expect(vm.params.characterPrompts.single.positionX, 0.5);
               expect(vm.params.characterPrompts.single.positionY, 0.5);
-              expect(vm.watermarkConfig.posX, 0.5);
-              expect(vm.watermarkConfig.posY, 0.5);
-              expect(vm.watermarkConfig.scalePercent, 40);
+              expect(vm.canvas.watermarkConfig.posX, 0.5);
+              expect(vm.canvas.watermarkConfig.posY, 0.5);
+              expect(vm.canvas.watermarkConfig.scalePercent, 40);
               expect(tester.takeException(), isNull);
               return;
             }
@@ -176,12 +176,12 @@ void main() {
                 expect((width, height), isNot((832, 1216)));
               case 'watermark':
                 expect((
-                  vm.watermarkConfig.posX,
-                  vm.watermarkConfig.posY,
+                  vm.canvas.watermarkConfig.posX,
+                  vm.canvas.watermarkConfig.posY,
                 ), isNot((0.5, 0.5)));
                 expect(notifications, 1);
               case 'watermark-resize':
-                expect(vm.watermarkConfig.scalePercent, lessThan(40));
+                expect(vm.canvas.watermarkConfig.scalePercent, lessThan(40));
                 expect(notifications, 1);
               default:
                 final c = vm.params.characterPrompts.single;

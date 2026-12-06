@@ -38,8 +38,8 @@ class _PromptsPageState extends State<PromptsPage> {
   void initState() {
     super.initState();
     final params = widget.viewModel.params;
-    _isTabbedMode = widget.viewModel.promptTabbedMode;
-    _activeTab = widget.viewModel.promptActiveTab;
+    _isTabbedMode = widget.viewModel.layout.promptTabbedMode;
+    _activeTab = widget.viewModel.layout.promptActiveTab;
     _promptController = RichPromptTextController(text: params.prompt);
     _prefixController = RichPromptTextController(
       text: params.prefixPrompt ?? '',
@@ -58,11 +58,11 @@ class _PromptsPageState extends State<PromptsPage> {
 
   void _syncFromViewModel() {
     final params = widget.viewModel.params;
-    if (_isTabbedMode != widget.viewModel.promptTabbedMode) {
-      _isTabbedMode = widget.viewModel.promptTabbedMode;
+    if (_isTabbedMode != widget.viewModel.layout.promptTabbedMode) {
+      _isTabbedMode = widget.viewModel.layout.promptTabbedMode;
     }
-    if (_activeTab != widget.viewModel.promptActiveTab) {
-      _activeTab = widget.viewModel.promptActiveTab;
+    if (_activeTab != widget.viewModel.layout.promptActiveTab) {
+      _activeTab = widget.viewModel.layout.promptActiveTab;
     }
     if (_promptController.text != params.prompt) {
       _promptController.text = params.prompt;
@@ -246,8 +246,8 @@ class _PromptsPageState extends State<PromptsPage> {
           hintText: l10n.promptsCorePromptHint,
           minLines: 4,
           maxLines: 10,
-          initialHeight: viewModel.promptHeightStacked,
-          onHeightChanged: viewModel.updatePromptHeightStacked,
+          initialHeight: viewModel.layout.promptHeightStacked,
+          onHeightChanged: viewModel.layout.updatePromptHeightStacked,
           headerTags: _promptHeaderTags(params),
           footerTags: _promptFooterTags(params),
           toolbar: _promptToolbar(),
@@ -307,8 +307,8 @@ class _PromptsPageState extends State<PromptsPage> {
               : l10n.promptsCustomUndesiredHint,
           minLines: 3,
           maxLines: 8,
-          initialHeight: viewModel.negativePromptHeightStacked,
-          onHeightChanged: viewModel.updateNegativePromptHeightStacked,
+          initialHeight: viewModel.layout.negativePromptHeightStacked,
+          onHeightChanged: viewModel.layout.updateNegativePromptHeightStacked,
           footerTags: _negativeFooterTags(params),
           toolbar: _negativeToolbar(),
           enableAutocomplete: viewModel.config.enableTagAutocomplete,
@@ -351,7 +351,7 @@ class _PromptsPageState extends State<PromptsPage> {
                 onValueChanged: (v) {
                   final tab = v == 'prompt' ? 0 : 1;
                   setState(() => _activeTab = tab);
-                  viewModel.setPromptActiveTab(tab);
+                  viewModel.layout.setPromptActiveTab(tab);
                 },
               ),
             ),
@@ -382,7 +382,7 @@ class _PromptsPageState extends State<PromptsPage> {
                   radius: 6,
                   onPressed: () {
                     setState(() => _isTabbedMode = false);
-                    viewModel.setPromptTabbedMode(false);
+                    viewModel.layout.setPromptTabbedMode(false);
                   },
                 ),
               ],
@@ -401,8 +401,8 @@ class _PromptsPageState extends State<PromptsPage> {
                   hintText: l10n.promptsTabbedPromptHint,
                   minLines: 8,
                   maxLines: 16,
-                  initialHeight: viewModel.promptHeightTabbed,
-                  onHeightChanged: viewModel.updatePromptHeightTabbed,
+                  initialHeight: viewModel.layout.promptHeightTabbed,
+                  onHeightChanged: viewModel.layout.updatePromptHeightTabbed,
                   headerTags: _promptHeaderTags(params),
                   footerTags: _promptFooterTags(params),
                   toolbar: _promptToolbar(),
@@ -423,8 +423,8 @@ class _PromptsPageState extends State<PromptsPage> {
                       : l10n.promptsTabbedUndesiredHint,
                   minLines: 8,
                   maxLines: 16,
-                  initialHeight: viewModel.negativePromptHeightTabbed,
-                  onHeightChanged: viewModel.updateNegativePromptHeightTabbed,
+                  initialHeight: viewModel.layout.negativePromptHeightTabbed,
+                  onHeightChanged: viewModel.layout.updateNegativePromptHeightTabbed,
                   footerTags: _negativeFooterTags(params),
                   toolbar: _negativeToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,

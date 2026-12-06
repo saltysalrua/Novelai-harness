@@ -719,8 +719,8 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   // ------------------------- 窄屏历史参考图选择器 -------------------------
 
   Future<void> _showMobileHistoryReferenceSheet(BuildContext context) {
-    final gallery = widget.viewModel.gallery;
-    final selectedId = widget.viewModel.selectedImage?.id;
+    final gallery = widget.viewModel.canvas.gallery;
+    final selectedId = widget.viewModel.canvas.selectedImage?.id;
     final colors = context.colors;
     final l10n = context.l10n;
 

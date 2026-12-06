@@ -810,7 +810,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
             final nav = Navigator.of(context);
-            final imported = await widget.viewModel.importImageToCanvas(
+            final imported = await widget.viewModel.canvas.importImageToCanvas(
               widget.imageBytes!,
               fileName: widget.fileName,
             );
@@ -832,7 +832,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
             final nav = Navigator.of(context);
-            final ok = await widget.viewModel.setImg2ImgReferenceFromBytes(
+            final ok = await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
               widget.imageBytes!,
               fileName: widget.fileName,
               switchToTab: true,
@@ -855,7 +855,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
             final nav = Navigator.of(context);
-            final ok = await widget.viewModel.sendBytesToInpaint(
+            final ok = await widget.viewModel.inpaint.sendBytes(
               widget.imageBytes!,
               fileName: widget.fileName,
             );

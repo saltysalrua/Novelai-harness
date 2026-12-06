@@ -175,12 +175,12 @@ void main() {
     expect(oldVm.params.characterPrompts.single.name, '角色');
 
     oldVm.updateParams(_generation);
-    oldVm.updateInpaintParams(_inpaint);
+    oldVm.inpaint.updateParams(_inpaint);
     await oldVm.flushPendingParameterSave();
     final restarted = createViewModel();
     await restarted.init();
     expect(restarted.params.toJson(), _generation.toJson());
-    expect(restarted.inpaintParams.toJson(), _inpaint.toJson());
+    expect(restarted.inpaint.params.toJson(), _inpaint.toJson());
     expect(restarted.config.defaultScale, 7, reason: '工作台值不能污染设置页默认值');
   });
 
@@ -298,24 +298,24 @@ void main() {
   test('修复各设置入口与角色位置快捷入口都触发保存', () async {
     final vm = createViewModel();
     vm.updateParams(_generation.copyWith(characterAiPosition: true));
-    vm.setEditingCharacterPositions(true);
-    vm.setInpaintMode(_inpaint.mode);
-    vm.setInpaintContextPadding(_inpaint.contextPadding);
-    vm.setInpaintStrength(_inpaint.strength);
-    vm.setInpaintNoise(_inpaint.noise);
-    vm.setInpaintBrushRadius(_inpaint.brushRadius);
-    vm.setInpaintCustomPrompt(_inpaint.customPrompt);
-    vm.setInpaintCustomNegativePrompt(_inpaint.customNegativePrompt);
-    vm.setInpaintUseMainPrompt(false);
-    vm.setInpaintUseMainNegative(false);
-    vm.setInpaintCustomModel(_inpaint.customModel);
-    vm.setInpaintAiEditAspectRatio(_inpaint.aiEditAspectRatio);
-    vm.setInpaintAiEditResolution(_inpaint.aiEditResolution);
+    vm.workbench.setEditingCharacterPositions(true);
+    vm.inpaint.setMode(_inpaint.mode);
+    vm.inpaint.setContextPadding(_inpaint.contextPadding);
+    vm.inpaint.setStrength(_inpaint.strength);
+    vm.inpaint.setNoise(_inpaint.noise);
+    vm.inpaint.setBrushRadius(_inpaint.brushRadius);
+    vm.inpaint.setCustomPrompt(_inpaint.customPrompt);
+    vm.inpaint.setCustomNegativePrompt(_inpaint.customNegativePrompt);
+    vm.inpaint.setUseMainPrompt(false);
+    vm.inpaint.setUseMainNegative(false);
+    vm.inpaint.setCustomModel(_inpaint.customModel);
+    vm.inpaint.setAiEditAspectRatio(_inpaint.aiEditAspectRatio);
+    vm.inpaint.setAiEditResolution(_inpaint.aiEditResolution);
     await vm.flushPendingParameterSave();
     final restored = await service.loadStudioParameters(_generation);
     expect(restored.generation.characterAiPosition, isFalse);
-    expect(restored.inpaint.toJson(), vm.inpaintParams.toJson());
-    vm.setInpaintCustomModel(null);
+    expect(restored.inpaint.toJson(), vm.inpaint.params.toJson());
+    vm.inpaint.setCustomModel(null);
     await vm.flushPendingParameterSave();
     expect(
       (await service.loadStudioParameters(_generation)).inpaint.customModel,

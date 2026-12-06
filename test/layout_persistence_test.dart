@@ -129,105 +129,105 @@ void main() {
       final vm = StudioViewModel();
       await vm.init();
 
-      expect(vm.splitLeftWidth, 360.0);
-      expect(vm.splitRightWidth, 440.0);
-      expect(vm.activeSidebarTab, StudioSidebarTab.prompts);
-      expect(vm.promptTabbedMode, isTrue);
-      expect(vm.promptActiveTab, 1);
-      expect(vm.deckActiveTab, 1);
-      expect(vm.canvasHistoryOpen, isTrue);
-      expect(vm.isLeftSidebarCollapsed, isTrue);
-      expect(vm.promptHeightStacked, 140.0);
-      expect(vm.negativePromptHeightStacked, 110.0);
-      expect(vm.promptHeightTabbed, 260.0);
-      expect(vm.negativePromptHeightTabbed, 250.0);
-      expect(vm.prefixPromptHeight, 105.0);
-      expect(vm.suffixPromptHeight, 85.0);
-      expect(vm.characterPromptHeight, 95.0);
-      expect(vm.characterNegativePromptHeight, 75.0);
-      expect(vm.chatDraft, 'draft message');
+      expect(vm.layout.splitLeftWidth, 360.0);
+      expect(vm.layout.splitRightWidth, 440.0);
+      expect(vm.layout.activeSidebarTab, StudioSidebarTab.prompts);
+      expect(vm.layout.promptTabbedMode, isTrue);
+      expect(vm.layout.promptActiveTab, 1);
+      expect(vm.layout.deckActiveTab, 1);
+      expect(vm.layout.canvasHistoryOpen, isTrue);
+      expect(vm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(vm.layout.promptHeightStacked, 140.0);
+      expect(vm.layout.negativePromptHeightStacked, 110.0);
+      expect(vm.layout.promptHeightTabbed, 260.0);
+      expect(vm.layout.negativePromptHeightTabbed, 250.0);
+      expect(vm.layout.prefixPromptHeight, 105.0);
+      expect(vm.layout.suffixPromptHeight, 85.0);
+      expect(vm.layout.characterPromptHeight, 95.0);
+      expect(vm.layout.characterNegativePromptHeight, 75.0);
+      expect(vm.chat.chatDraft, 'draft message');
     });
 
     test('updates layout and saves to SharedPreferences', () async {
       final vm = StudioViewModel();
       await vm.init();
 
-      vm.updateSplitWidths(340.0, 420.0);
-      vm.setActiveSidebarTab(StudioSidebarTab.prompts);
-      vm.setPromptTabbedMode(true);
-      vm.setPromptActiveTab(1);
-      vm.setDeckActiveTab(1);
-      vm.setCanvasHistoryOpen(true);
-      vm.setLeftSidebarCollapsed(true);
-      vm.updatePromptHeightStacked(160.0);
-      vm.updateNegativePromptHeightStacked(130.0);
-      vm.updatePromptHeightTabbed(300.0);
-      vm.updateNegativePromptHeightTabbed(290.0);
-      vm.updatePrefixPromptHeight(120.0);
-      vm.updateSuffixPromptHeight(95.0);
-      vm.updateCharacterPromptHeight(115.0);
-      vm.updateCharacterNegativePromptHeight(85.0);
-      vm.updateChatDraft('updated draft message');
+      vm.layout.updateSplitWidths(340.0, 420.0);
+      vm.layout.setActiveSidebarTab(StudioSidebarTab.prompts);
+      vm.layout.setPromptTabbedMode(true);
+      vm.layout.setPromptActiveTab(1);
+      vm.layout.setDeckActiveTab(1);
+      vm.layout.setCanvasHistoryOpen(true);
+      vm.layout.setLeftSidebarCollapsed(true);
+      vm.layout.updatePromptHeightStacked(160.0);
+      vm.layout.updateNegativePromptHeightStacked(130.0);
+      vm.layout.updatePromptHeightTabbed(300.0);
+      vm.layout.updateNegativePromptHeightTabbed(290.0);
+      vm.layout.updatePrefixPromptHeight(120.0);
+      vm.layout.updateSuffixPromptHeight(95.0);
+      vm.layout.updateCharacterPromptHeight(115.0);
+      vm.layout.updateCharacterNegativePromptHeight(85.0);
+      vm.chat.updateChatDraft('updated draft message');
 
-      expect(vm.splitLeftWidth, 340.0);
-      expect(vm.splitRightWidth, 420.0);
-      expect(vm.activeSidebarTab, StudioSidebarTab.prompts);
-      expect(vm.promptTabbedMode, isTrue);
-      expect(vm.promptActiveTab, 1);
-      expect(vm.deckActiveTab, 1);
-      expect(vm.canvasHistoryOpen, isTrue);
-      expect(vm.isLeftSidebarCollapsed, isTrue);
-      expect(vm.promptHeightStacked, 160.0);
-      expect(vm.negativePromptHeightStacked, 130.0);
-      expect(vm.promptHeightTabbed, 300.0);
-      expect(vm.negativePromptHeightTabbed, 290.0);
-      expect(vm.prefixPromptHeight, 120.0);
-      expect(vm.suffixPromptHeight, 95.0);
-      expect(vm.characterPromptHeight, 115.0);
-      expect(vm.characterNegativePromptHeight, 85.0);
-      expect(vm.chatDraft, 'updated draft message');
+      expect(vm.layout.splitLeftWidth, 340.0);
+      expect(vm.layout.splitRightWidth, 420.0);
+      expect(vm.layout.activeSidebarTab, StudioSidebarTab.prompts);
+      expect(vm.layout.promptTabbedMode, isTrue);
+      expect(vm.layout.promptActiveTab, 1);
+      expect(vm.layout.deckActiveTab, 1);
+      expect(vm.layout.canvasHistoryOpen, isTrue);
+      expect(vm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(vm.layout.promptHeightStacked, 160.0);
+      expect(vm.layout.negativePromptHeightStacked, 130.0);
+      expect(vm.layout.promptHeightTabbed, 300.0);
+      expect(vm.layout.negativePromptHeightTabbed, 290.0);
+      expect(vm.layout.prefixPromptHeight, 120.0);
+      expect(vm.layout.suffixPromptHeight, 95.0);
+      expect(vm.layout.characterPromptHeight, 115.0);
+      expect(vm.layout.characterNegativePromptHeight, 85.0);
+      expect(vm.chat.chatDraft, 'updated draft message');
 
       // 分割线与高度宽度防抖落盘：立即冲刷尚未到期的保存，模拟拖动停止后落盘
-      await vm.flushPendingLayoutSave();
+      await vm.layout.flushPendingLayoutSave();
 
       // 验证重启后新建 ViewModel 加载保存的布局
       final restartedVm = StudioViewModel();
       await restartedVm.init();
 
-      expect(restartedVm.splitLeftWidth, 340.0);
-      expect(restartedVm.splitRightWidth, 420.0);
-      expect(restartedVm.activeSidebarTab, StudioSidebarTab.prompts);
-      expect(restartedVm.promptTabbedMode, isTrue);
-      expect(restartedVm.promptActiveTab, 1);
-      expect(restartedVm.deckActiveTab, 1);
-      expect(restartedVm.canvasHistoryOpen, isTrue);
-      expect(restartedVm.isLeftSidebarCollapsed, isTrue);
-      expect(restartedVm.promptHeightStacked, 160.0);
-      expect(restartedVm.negativePromptHeightStacked, 130.0);
-      expect(restartedVm.promptHeightTabbed, 300.0);
-      expect(restartedVm.negativePromptHeightTabbed, 290.0);
-      expect(restartedVm.prefixPromptHeight, 120.0);
-      expect(restartedVm.suffixPromptHeight, 95.0);
-      expect(restartedVm.characterPromptHeight, 115.0);
-      expect(restartedVm.characterNegativePromptHeight, 85.0);
-      expect(restartedVm.chatDraft, 'updated draft message');
+      expect(restartedVm.layout.splitLeftWidth, 340.0);
+      expect(restartedVm.layout.splitRightWidth, 420.0);
+      expect(restartedVm.layout.activeSidebarTab, StudioSidebarTab.prompts);
+      expect(restartedVm.layout.promptTabbedMode, isTrue);
+      expect(restartedVm.layout.promptActiveTab, 1);
+      expect(restartedVm.layout.deckActiveTab, 1);
+      expect(restartedVm.layout.canvasHistoryOpen, isTrue);
+      expect(restartedVm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(restartedVm.layout.promptHeightStacked, 160.0);
+      expect(restartedVm.layout.negativePromptHeightStacked, 130.0);
+      expect(restartedVm.layout.promptHeightTabbed, 300.0);
+      expect(restartedVm.layout.negativePromptHeightTabbed, 290.0);
+      expect(restartedVm.layout.prefixPromptHeight, 120.0);
+      expect(restartedVm.layout.suffixPromptHeight, 95.0);
+      expect(restartedVm.layout.characterPromptHeight, 115.0);
+      expect(restartedVm.layout.characterNegativePromptHeight, 85.0);
+      expect(restartedVm.chat.chatDraft, 'updated draft message');
     });
 
     test('setActiveSidebarTab auto-expands collapsed left sidebar', () async {
       final vm = StudioViewModel();
       await vm.init();
 
-      vm.toggleLeftSidebarCollapsed();
-      expect(vm.isLeftSidebarCollapsed, isTrue);
+      vm.layout.toggleLeftSidebarCollapsed();
+      expect(vm.layout.isLeftSidebarCollapsed, isTrue);
 
-      vm.setActiveSidebarTab(StudioSidebarTab.inpaint);
-      expect(vm.activeSidebarTab, StudioSidebarTab.inpaint);
-      expect(vm.isLeftSidebarCollapsed, isFalse);
+      vm.layout.setActiveSidebarTab(StudioSidebarTab.inpaint);
+      expect(vm.layout.activeSidebarTab, StudioSidebarTab.inpaint);
+      expect(vm.layout.isLeftSidebarCollapsed, isFalse);
 
       // 停留在同一 Tab 再次切入（例如发送当前图到修复）时同样应自动展开
-      vm.setLeftSidebarCollapsed(true);
-      vm.setActiveSidebarTab(StudioSidebarTab.inpaint);
-      expect(vm.isLeftSidebarCollapsed, isFalse);
+      vm.layout.setLeftSidebarCollapsed(true);
+      vm.layout.setActiveSidebarTab(StudioSidebarTab.inpaint);
+      expect(vm.layout.isLeftSidebarCollapsed, isFalse);
     });
   });
 

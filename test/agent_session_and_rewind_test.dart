@@ -162,7 +162,7 @@ void main() {
               'This is message number $i with long text line 1\nline 2\nline 3 to ensure large height.',
         ),
       );
-      viewModel.setMessagesForTesting(initialMessages);
+      viewModel.chat.setMessagesForTesting(initialMessages);
 
       await tester.pumpWidget(
         buildTestApp(
@@ -191,7 +191,7 @@ void main() {
 
       // 2. 处于最底部时开启流式输出：自动跟随并保持在最底部
       scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
-      viewModel.setChatStreamingForTesting(true);
+      viewModel.chat.setChatStreamingForTesting(true);
       final updatedMessages = [
         ...initialMessages,
         AgentMessage(
@@ -201,7 +201,7 @@ void main() {
               'New streaming message chunk 1\nLine 2\nLine 3\nLine 4\nLine 5',
         ),
       ];
-      viewModel.setMessagesForTesting(updatedMessages);
+      viewModel.chat.setMessagesForTesting(updatedMessages);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -224,7 +224,7 @@ void main() {
           content: 'New streaming message chunk 2\nMore Lines\nEven more lines',
         ),
       ];
-      viewModel.setMessagesForTesting(moreMessages);
+      viewModel.chat.setMessagesForTesting(moreMessages);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -243,7 +243,7 @@ void main() {
           content: 'Final chunk tracking bottom',
         ),
       ];
-      viewModel.setMessagesForTesting(finalMessages);
+      viewModel.chat.setMessagesForTesting(finalMessages);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -254,7 +254,7 @@ void main() {
         lessThanOrEqualTo(15.0),
       );
 
-      viewModel.setChatStreamingForTesting(false);
+      viewModel.chat.setChatStreamingForTesting(false);
     },
   );
 
@@ -279,7 +279,7 @@ Second paragraph''',
         img.encodePng(img.Image(width: 160, height: 24)),
       ),
     );
-    viewModel.setMessagesForTesting(messages);
+    viewModel.chat.setMessagesForTesting(messages);
     await tester.pumpWidget(
       buildTestApp(
         ListenableBuilder(
@@ -316,7 +316,7 @@ Second paragraph''',
     expect(tester.getSize(image).height, imageHeight);
     expect(position.pixels, 0);
 
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       messages.first.copyWith(content: 'Updated content'),
       ...messages.skip(1),
     ]);
@@ -325,7 +325,7 @@ Second paragraph''',
   });
 
   testWidgets('流式中微小向上滚轮也立即取消底部跟随', (tester) async {
-    viewModel.setMessagesForTesting(
+    viewModel.chat.setMessagesForTesting(
       List.generate(
         20,
         (i) => AgentMessage(
@@ -352,7 +352,7 @@ Paragraph two''',
     final position = tester.state<ScrollableState>(scrollable).position;
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
-    viewModel.setChatStreamingForTesting(true);
+    viewModel.chat.setChatStreamingForTesting(true);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     final bottom = position.pixels;
@@ -362,16 +362,16 @@ Paragraph two''',
         scrollDelta: const Offset(0, -20),
       ),
     );
-    viewModel.streamingText.appendContent('Streaming content');
+    viewModel.chat.streamingText.appendContent('Streaming content');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(position.pixels, lessThan(bottom - 10));
     final afterWheel = position.pixels;
-    viewModel.streamingText.appendContent(' more');
+    viewModel.chat.streamingText.appendContent(' more');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(position.pixels, closeTo(afterWheel, 0.5));
-    viewModel.setChatStreamingForTesting(false);
+    viewModel.chat.setChatStreamingForTesting(false);
     await tester.pumpAndSettle();
   });
 
@@ -473,7 +473,7 @@ Paragraph two''',
         );
         localVm = StudioViewModel(sessionLogBaseDir: sessionDir.path);
         await localVm.init();
-        await localVm.createNewSession(title: '当前会话测试');
+        await localVm.chat.createNewSession(title: '当前会话测试');
       });
       addTearDown(() async {
         localVm.dispose();
@@ -498,7 +498,7 @@ Paragraph two''',
           ),
         ),
       );
-      await tester.runAsync(localVm.refreshSessions);
+      await tester.runAsync(localVm.chat.refreshSessions);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

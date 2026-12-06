@@ -32,14 +32,14 @@ void main() {
 
   group('sendChatMessage 重入保护', () {
     test('立即中断会完成发送 Future，并允许新会话继续发送', () async {
-      final pending = viewModel.sendChatMessage('abort-probe');
-      await viewModel.abortChat().timeout(const Duration(seconds: 1));
+      final pending = viewModel.chat.sendChatMessage('abort-probe');
+      await viewModel.chat.abortChat().timeout(const Duration(seconds: 1));
       await pending.timeout(const Duration(seconds: 1));
-      expect(viewModel.isChatStreaming, isFalse);
-      await viewModel.createNewSession();
-      await viewModel.sendChatMessage('after-abort');
+      expect(viewModel.chat.isChatStreaming, isFalse);
+      await viewModel.chat.createNewSession();
+      await viewModel.chat.sendChatMessage('after-abort');
       expect(
-        viewModel.messages
+        viewModel.chat.messages
             .where((m) => m.role == AgentRole.user)
             .map((m) => m.content),
         ['after-abort'],
@@ -47,20 +47,20 @@ void main() {
     });
 
     test('流式进行中重复调用被静默忽略，第二条不落入消息流', () async {
-      final first = viewModel.sendChatMessage('reentry-probe-A');
+      final first = viewModel.chat.sendChatMessage('reentry-probe-A');
       // 第一次调用在首个 await 前已同步置位 _isChatStreaming，
       // 并发到达的第二条应被重入保护拦截
-      final second = viewModel.sendChatMessage('reentry-probe-B');
+      final second = viewModel.chat.sendChatMessage('reentry-probe-B');
 
       await first;
       await second;
 
-      final userA = viewModel.messages
+      final userA = viewModel.chat.messages
           .where(
             (m) => m.role == AgentRole.user && m.content == 'reentry-probe-A',
           )
           .length;
-      final userB = viewModel.messages
+      final userB = viewModel.chat.messages
           .where(
             (m) => m.role == AgentRole.user && m.content == 'reentry-probe-B',
           )
@@ -68,21 +68,21 @@ void main() {
       expect(userA, equals(1));
       expect(userB, equals(0));
       // 流式状态已复位
-      expect(viewModel.isChatStreaming, isFalse);
-      expect(viewModel.currentStreamingContent, isEmpty);
+      expect(viewModel.chat.isChatStreaming, isFalse);
+      expect(viewModel.chat.currentStreamingContent, isEmpty);
     });
 
     test('流式结束后可正常再次发送', () async {
-      await viewModel.sendChatMessage('reentry-probe-C');
-      expect(viewModel.isChatStreaming, isFalse);
+      await viewModel.chat.sendChatMessage('reentry-probe-C');
+      expect(viewModel.chat.isChatStreaming, isFalse);
 
-      await viewModel.sendChatMessage('reentry-probe-D');
-      final userC = viewModel.messages
+      await viewModel.chat.sendChatMessage('reentry-probe-D');
+      final userC = viewModel.chat.messages
           .where(
             (m) => m.role == AgentRole.user && m.content == 'reentry-probe-C',
           )
           .length;
-      final userD = viewModel.messages
+      final userD = viewModel.chat.messages
           .where(
             (m) => m.role == AgentRole.user && m.content == 'reentry-probe-D',
           )

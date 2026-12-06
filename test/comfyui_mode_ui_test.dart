@@ -94,9 +94,9 @@ void main() {
   });
 
   test('ComfyUI 采样器/调度器默认为空 (跟随工作流)', () {
-    expect(viewModel.comfySampler, isEmpty);
-    expect(viewModel.comfyScheduler, isEmpty);
-    expect(viewModel.comfyOptionCatalog, isNull);
+    expect(viewModel.comfyUi.sampler, isEmpty);
+    expect(viewModel.comfyUi.scheduler, isEmpty);
+    expect(viewModel.comfyUi.optionCatalog, isNull);
   });
 
   testWidgets('参数页 ComfyUI 模式：显示后端切换与连接卡，隐藏模型与采样器', (
@@ -130,8 +130,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     // 直接注入模拟选项清单并选中一个采样器 (绕过网络探测)
-    await tester.runAsync(() => viewModel.setComfySampler('dpmpp_2m'));
-    viewModel.setComfyOptionCatalogForTesting(
+    await tester.runAsync(() => viewModel.comfyUi.setSampler('dpmpp_2m'));
+    viewModel.comfyUi.setOptionCatalogForTesting(
       const ComfyUiOptionCatalog(
         samplers: ['euler', 'dpmpp_2m'],
         schedulers: ['normal', 'karras'],

@@ -2,134 +2,6 @@ part of 'studio_view_model.dart';
 
 /// 生图 / 超分 / 实时预览 / 账号信息
 mixin _StudioGenerationMixin on _StudioCore {
-  /// 生成完成后统一落图 (手动生成与 Agent 工具共用)。
-  ///
-  /// [wasViewingLatest] 由调用方决定取值时机：手动生图与 Agent 工具
-  /// (经 onBeforeGenerate 回调) 都在发起前捕获，但完成时会叠加当时的
-  /// 实时 isViewingLatest (用户生成期间滚回顶部看预览时视为正在看最新，
-  /// 避免画面已跳到新图却残留“有新图”横幅与旧选中框)。
-  void _applyGeneratedImage(
-    NaiGeneratedImage image, {
-    required bool wasViewingLatest,
-  }) {
-    if (wasViewingLatest) {
-      _selectedImage = image;
-      _scheduleAdaptiveAccent(image);
-      _hasUnseenLatest = false;
-    } else {
-      _hasUnseenLatest = true;
-    }
-    _statusMessage = image.isUnsaved
-        ? vmL10n.vmGenDoneUnsaved
-        : vmL10n.vmGenDoneSavedTo(image.localFilePath ?? vmL10n.vmGenLocalPath);
-  }
-
-  /// 手动保存当前选中的未保存 (缓存) 图片到本地存储目录 (可指定自定义目录)。
-  ///
-  /// 自动保存关闭时画板右下角保存按钮调用；按全局导出设置处理元数据与
-  /// 水印后落盘，删除旧缓存文件。返回是否保存成功。
-  @override
-  Future<bool> saveCurrentImageToDisk({String? customDir}) async {
-    final image = _selectedImage;
-    if (image == null || !image.isUnsaved) return false;
-
-    await ensureImageLoaded(image);
-
-    final targetDir = (customDir != null && customDir.isNotEmpty)
-        ? customDir
-        : _config.saveDirectory;
-    if (targetDir.isEmpty) {
-      reportError(vmL10n.vmGenNoSaveDir, source: AppNoticeSource.generation);
-      return false;
-    }
-
-    try {
-      final saved = await _repository.saveUnsavedImageToDisk(
-        imageId: image.id,
-        imageSaveTemplate: _config.imageSaveTemplate,
-        saveDir: targetDir,
-        enablePersistence: _config.enableImagePersistence,
-        maxImages: _config.maxPersistentImages,
-        stripMetadata: _config.stripMetadata,
-        enableWatermark: _config.enableWatermark,
-        keepOriginalImage: _config.keepOriginalImage,
-        watermarkConfig: _config.watermarkConfig,
-        watermarkBytes: _config.watermarkConfig.imageBytes,
-      );
-      if (saved == null) {
-        reportError(
-          vmL10n.vmGenSaveFailedNoTarget,
-          source: AppNoticeSource.generation,
-        );
-        return false;
-      }
-      if (_selectedImage?.id == saved.id) {
-        _selectedImage = saved;
-      }
-      _statusMessage = vmL10n.vmGenSavedTo(saved.localFilePath!);
-      notifyListeners();
-      return true;
-    } catch (e) {
-      reportError(
-        vmL10n.vmGenSaveFailed('$e'),
-        source: AppNoticeSource.generation,
-      );
-      return false;
-    }
-  }
-
-  /// 导出任意图片到指定文件夹 (由原生文件选择器挑选)。
-  ///
-  /// 与常规导出共用命名单一事实源 (ImageSavePathService) 与无覆盖落盘
-  /// (ImageFileStore)：遵守全局命名模板与分目录、不覆盖同名文件、不改写图片自身状态。
-  @override
-  Future<bool> exportImageToDirectory(
-    NaiGeneratedImage image,
-    String targetDir,
-  ) async {
-    if (targetDir.isEmpty) return false;
-    try {
-      final bytes = await getExportImageBytes(image, raw: false);
-      if (bytes.isEmpty) return false;
-      final path = await ImageFileStore.writeAsync(
-        root: targetDir,
-        relativePath: ImageSavePathService.resolve(
-          _config.imageSaveTemplate,
-          ImageSaveContext.fromImage(image),
-        ),
-        bytes: bytes,
-      );
-      _statusMessage = vmL10n.vmGenSavedTo(path);
-      notifyListeners();
-      return true;
-    } catch (e) {
-      reportError(
-        vmL10n.vmGenSaveFailed('$e'),
-        source: AppNoticeSource.generation,
-      );
-      return false;
-    }
-  }
-
-  /// 解析当前命名模板下的导出相对子目录 (空 = 模板未分目录)，
-  /// 供安卓 MediaStore 图库导出拼 Pictures/subDir 使用。
-  @override
-  String resolveExportSubDir(NaiGeneratedImage image) {
-    final relative = ImageSavePathService.resolve(
-      _config.imageSaveTemplate,
-      ImageSaveContext.fromImage(image),
-    );
-    return p.dirname(relative);
-  }
-
-  @override
-  String resolveExportFileName(NaiGeneratedImage image) => p.basename(
-    ImageSavePathService.resolve(
-      _config.imageSaveTemplate,
-      ImageSaveContext.fromImage(image),
-    ),
-  );
-
   /// 强行中止当前正在执行的生图流
   Future<void> abortGeneration() async {
     if (!_isGenerating) return;
@@ -169,14 +41,11 @@ mixin _StudioGenerationMixin on _StudioCore {
       return;
     }
 
-    // 用户手动生图不再弹付费确认：生成坞按钮已实时显示预计点数
-    // (需点数/生成图片 (N Anlas) 警示色)，足够的 UI 提醒已前置；
-    // 点数消耗申请卡片只保留给 Agent (模型主动调用生图工具) 场景。
     if (_accountInfo == null) {
       await refreshAccountInfo();
     }
 
-    final wasViewingLatest = isViewingLatest;
+    final wasViewingLatest = canvas.isViewingLatest;
 
     // 种子生成控制：生图前变更种子 (若 timing == before)
     if (_params.seedTiming == NaiSeedTiming.before) {
@@ -230,10 +99,10 @@ mixin _StudioGenerationMixin on _StudioCore {
             if (progress.isFinal) {
               final newImage = progress.generatedImage;
               if (newImage != null) {
-                _applyGeneratedImage(
+                canvas.applyGeneratedImage(
                   newImage,
                   // 发起前在看最新，或生成期间已滚回顶部看预览，都视为正在看最新
-                  wasViewingLatest: wasViewingLatest || isViewingLatest,
+                  wasViewingLatest: wasViewingLatest || canvas.isViewingLatest,
                 );
                 // 种子生成控制：生图后变更种子 (若 timing == after)
                 if (_params.seedTiming == NaiSeedTiming.after) {
@@ -243,8 +112,7 @@ mixin _StudioGenerationMixin on _StudioCore {
               _liveProgressController.complete();
               notifyListeners();
             } else {
-              // 中间去噪帧：只驱动画板占位卡/历史缩略图/生成熔按钮局部刷新，
-              // 不触发全局 notifyListeners()，主工作台零重绘
+              // 中间去噪帧：只驱动画板占位卡/历史缩略图/生成坞按钮局部刷新
               _liveProgressController.updateFrame(
                 previewBytes: progress.previewImage,
                 currentStep: progress.currentStep,
@@ -301,11 +169,10 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
 
         if (results.isNotEmpty) {
-          _applyGeneratedImage(
+          canvas.applyGeneratedImage(
             results.first,
-            wasViewingLatest: wasViewingLatest || isViewingLatest,
+            wasViewingLatest: wasViewingLatest || canvas.isViewingLatest,
           );
-          // 种子生成控制：生图后变更种子 (若 timing == after)
           if (_params.seedTiming == NaiSeedTiming.after) {
             _applySeedMutationAfter(results.first.seed);
           }
@@ -367,7 +234,8 @@ mixin _StudioGenerationMixin on _StudioCore {
   /// 超分放大当前图片 (官方新超分模型，固定倍率输出)
   @override
   Future<void> upscaleSelected() async {
-    if (_selectedImage == null) {
+    final currentSelected = canvas.selectedImage;
+    if (currentSelected == null) {
       reportError(
         vmL10n.vmUpscaleNoImage,
         source: AppNoticeSource.generation,
@@ -383,22 +251,21 @@ mixin _StudioGenerationMixin on _StudioCore {
       return;
     }
 
-    // 官方超分按输入面积分档计费；用户手动超分不弹付费确认，
-    // 画板操作条与账号栏已展示点数信息，付费确认卡片只保留给 Agent 场景。
-
     _isGenerating = true;
     _errorMessage = null;
     _statusMessage = vmL10n.vmUpscaleRunning;
     notifyListeners();
 
     try {
-      final loaded = await ensureImageLoaded(_selectedImage!);
-      if (loaded != null && _selectedImage!.bytes.isEmpty) {
-        _selectedImage = _selectedImage!.copyWith(bytes: loaded);
+      var source = currentSelected;
+      final loaded = await canvas.ensureImageLoaded(source);
+      if (loaded != null && source.bytes.isEmpty) {
+        source = source.copyWith(bytes: loaded);
+        canvas.setSelectedImageQuietly(source);
       }
       final upscaled = await _repository.upscale(
         apiKey: _config.novelAiKey,
-        sourceImage: _selectedImage!,
+        sourceImage: source,
         saveDir: _config.saveDirectory,
         enablePersistence: _config.enableImagePersistence,
         maxImages: _config.maxPersistentImages,
@@ -410,7 +277,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         autoSave: _config.autoSaveImages,
         imageSaveTemplate: _config.imageSaveTemplate,
       );
-      _selectedImage = upscaled;
+      canvas.applyGeneratedImage(upscaled, wasViewingLatest: true);
       _statusMessage = upscaled.isUnsaved
           ? vmL10n.vmUpscaleDoneUnsaved(
               upscaled.params.width,
@@ -439,7 +306,6 @@ mixin _StudioGenerationMixin on _StudioCore {
     _errorMessage = null;
     _statusMessage = vmL10n.vmUpscaleRunning;
     notifyListeners();
-    // 配置也取快照，避免处理期间切换目录造成混用。
     final config = _config;
     try {
       final result = await _repository.upscale(
@@ -458,7 +324,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         imageSaveTemplate: config.imageSaveTemplate,
       );
       if (_rtxDisposed) return;
-      _applyGeneratedImage(result, wasViewingLatest: true);
+      canvas.applyGeneratedImage(result, wasViewingLatest: true);
       _statusMessage = result.isUnsaved
           ? vmL10n.vmUpscaleDoneUnsaved(
               result.params.width,
@@ -490,62 +356,6 @@ mixin _StudioGenerationMixin on _StudioCore {
       _isGenerating = false;
       if (!_rtxDisposed) notifyListeners();
     }
-  }
-
-  /// 将外部图片直接放入工作台主画板与历史记录 (不修改图片像素，供直接加水印、导出、超分或调色盘)
-  Future<NaiGeneratedImage?> importImageToCanvas(
-    Uint8List bytes, {
-    String? fileName,
-  }) async {
-    if (bytes.isEmpty) return null;
-    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (_disposed) return null;
-
-    final imported = await _repository.importImageToCanvas(
-      bytes: bytes,
-      width: dims?.width ?? 1024,
-      height: dims?.height ?? 1024,
-      saveDir: _config.saveDirectory,
-      originalFileName: fileName,
-      enablePersistence: _config.enableImagePersistence,
-      maxImages: _config.maxPersistentImages,
-    );
-    if (_disposed) return null;
-
-    if (board.isAnnotatingImage) {
-      board.exitAnnotatingModeQuietly();
-    }
-    if (layout.activeSidebarTab == StudioSidebarTab.inpaint) {
-      layout.exitInpaintMode(expandSidebar: false);
-    }
-    _applyGeneratedImage(imported, wasViewingLatest: true);
-    notifyListeners();
-    return imported;
-  }
-
-  /// 获取用于导出/复制的图像字节 (根据全局设置决定是否去元数据或添加水印)
-  @override
-  Future<Uint8List> getExportImageBytes(
-    NaiGeneratedImage image, {
-    bool raw = false,
-  }) async {
-    final bytes = await ensureImageLoaded(image) ?? image.bytes;
-    final rawBytes = image.isImportedReference
-        ? bytes
-        : ImageMetadataService.embedNovelAiMetadata(
-            pngBytes: bytes,
-            params: image.params,
-            seed: image.seed,
-          );
-    if (raw) return rawBytes;
-
-    return WatermarkService.processExportImage(
-      rawBytes: rawBytes,
-      stripMetadata: _config.stripMetadata,
-      enableWatermark: _config.enableWatermark,
-      watermarkConfig: _config.watermarkConfig,
-      watermarkBytes: _config.watermarkConfig.imageBytes,
-    );
   }
 
   /// 刷新账号与体力信息

@@ -79,7 +79,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
   }
 
   void _update(NaiCharacterPrompt updated) {
-    widget.viewModel.updateCharacterPrompt(updated);
+    widget.viewModel.workbench.updateCharacterPrompt(updated);
   }
 
   void _saveToLibrary() {
@@ -160,8 +160,8 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
     final viewModel = widget.viewModel;
     final customMode = !viewModel.params.characterAiPosition;
     final isSelectedInCanvas =
-        viewModel.isEditingCharacterPositions &&
-        viewModel.selectedCharacterId == character.id;
+        viewModel.workbench.isEditingCharacterPositions &&
+        viewModel.workbench.selectedCharacterId == character.id;
 
     final animDuration = AppMotion.resolveDuration(
       context,
@@ -276,7 +276,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                         iconSize: 15,
                         radius: 6,
                         onPressed: () =>
-                            viewModel.removeCharacterPrompt(character.id),
+                            viewModel.workbench.removeCharacterPrompt(character.id),
                       ),
                     ],
                   ),
@@ -305,10 +305,10 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                         isSelected: isSelectedInCanvas,
                         onTap: () {
                           if (viewModel.params.characterAiPosition) {
-                            viewModel.setCharacterAiPosition(false);
+                            viewModel.workbench.setCharacterAiPosition(false);
                           }
-                          viewModel.selectCharacterId(character.id);
-                          viewModel.setEditingCharacterPositions(true);
+                          viewModel.workbench.selectCharacterId(character.id);
+                          viewModel.workbench.setEditingCharacterPositions(true);
                         },
                       ),
                     ],
@@ -324,8 +324,8 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
               onChanged: (value) => _update(character.copyWith(prompt: value)),
               hintText: l10n.charPromptPromptHint,
               defaultHeight: _defaultPromptHeight,
-              initialHeight: viewModel.characterPromptHeight,
-              onHeightChanged: viewModel.updateCharacterPromptHeight,
+              initialHeight: viewModel.layout.characterPromptHeight,
+              onHeightChanged: viewModel.layout.updateCharacterPromptHeight,
               minHeight: 44,
               maxHeight: 400,
               resizeTooltip: l10n.charPromptResizePromptTooltip,
@@ -354,8 +354,8 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                   ? l10n.promptsMediumUcLocked
                   : l10n.charPromptNegativePromptHint,
               defaultHeight: _defaultNegativeHeight,
-              initialHeight: viewModel.characterNegativePromptHeight,
-              onHeightChanged: viewModel.updateCharacterNegativePromptHeight,
+              initialHeight: viewModel.layout.characterNegativePromptHeight,
+              onHeightChanged: viewModel.layout.updateCharacterNegativePromptHeight,
               minHeight: 36,
               maxHeight: 300,
               resizeTooltip: l10n.charPromptResizeNegativeTooltip,

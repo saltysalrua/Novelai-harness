@@ -273,7 +273,7 @@ void main() {
         await tester.pump();
 
         // 验证词库中已新增该角色条目
-        final entry = viewModel.promptLibraryEntries.firstWhere(
+        final entry = viewModel.library.entries.firstWhere(
           (e) => e.title == '月见八千代',
         );
         expect(entry.prompt, 'twin tails, hair rings, kimono');

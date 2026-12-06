@@ -133,7 +133,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.viewModel.updatePromptInboxItem(_buildCurrentItem());
+      await widget.viewModel.library.updateInboxItem(_buildCurrentItem());
       if (!mounted) return;
       Navigator.of(context).pop();
       showAppToast(

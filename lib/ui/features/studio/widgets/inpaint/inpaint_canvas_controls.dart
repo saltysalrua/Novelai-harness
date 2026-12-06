@@ -12,7 +12,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     InpaintParams inpaint,
   ) {
     final l10n = context.l10n;
-    final geometry = vm.inpaintGeometry;
+    final geometry = vm.inpaint.geometry;
     final inpaintModel = inpaint.customModel ?? vm.params.model;
     final mediumEffort =
         inpaintModel == NaiModel.v5Full && vm.params.isMediumEffort;
@@ -64,8 +64,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     }
 
     final showBrushSize =
-        vm.inpaintTool == InpaintTool.brush ||
-        vm.inpaintTool == InpaintTool.eraser;
+        vm.inpaint.tool == InpaintTool.brush ||
+        vm.inpaint.tool == InpaintTool.eraser;
     final hasMask =
         inpaint.selectionRect != null || inpaint.brushStrokes.isNotEmpty;
     final minSide = math.min(srcW, srcH);
@@ -79,7 +79,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       valueListenable: _isPanModeNotifier,
       builder: (context, isPanMode, _) {
         Widget toolChip(InpaintTool tool, IconData icon, String label) {
-          final selected = !isPanMode && vm.inpaintTool == tool;
+          final selected = !isPanMode && vm.inpaint.tool == tool;
           return AppToolChip(
             icon: icon,
             label: label,
@@ -92,7 +92,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
             radius: iconBtnRadius,
             onTap: () {
               _isPanModeNotifier.value = false;
-              vm.setInpaintTool(tool);
+              vm.inpaint.setTool(tool);
             },
           );
         }
@@ -155,7 +155,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                       height: btnSize,
                       padding: const EdgeInsets.symmetric(horizontal: 9),
                       radius: iconBtnRadius,
-                      onTap: hasMask ? vm.clearInpaintMask : null,
+                      onTap: hasMask ? vm.inpaint.clearMask : null,
                     ),
                   ],
                 ),
@@ -181,11 +181,11 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        vm.inpaintTool == InpaintTool.eraser
+                        vm.inpaint.tool == InpaintTool.eraser
                             ? Icons.layers_clear_rounded
                             : Icons.circle,
-                        size: vm.inpaintTool == InpaintTool.eraser ? 12 : 9,
-                        color: vm.inpaintTool == InpaintTool.eraser
+                        size: vm.inpaint.tool == InpaintTool.eraser ? 12 : 9,
+                        color: vm.inpaint.tool == InpaintTool.eraser
                             ? colors.textSecondary
                             : AppTheme.coral,
                       ),
@@ -198,7 +198,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                             _brushSliderPreviewNotifier.value = v,
                         onCommit: (v) {
                           _brushSliderPreviewNotifier.value = null;
-                          vm.setInpaintBrushRadius(v);
+                          vm.inpaint.setBrushRadius(v);
                         },
                       ),
                       const SizedBox(width: 4),
@@ -462,7 +462,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                   iconSize: 15,
                   radius: btnRadius,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: vm.canUndoInpaintMask ? vm.undoInpaintMask : null,
+                  onPressed: vm.inpaint.canUndoMask ? vm.inpaint.undoMask : null,
                 ),
                 AppIconButton(
                   key: const Key('inpaint_redo_button'),
@@ -472,7 +472,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                   iconSize: 15,
                   radius: btnRadius,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: vm.canRedoInpaintMask ? vm.redoInpaintMask : null,
+                  onPressed: vm.inpaint.canRedoMask ? vm.inpaint.redoMask : null,
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: _maskVisibleNotifier,
@@ -532,7 +532,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
             onPressed: isExecuting
                 ? null
                 : (widget.onExit ??
-                      () => vm.exitInpaintMode(expandSidebar: false)),
+                      () => vm.layout.exitInpaintMode(expandSidebar: false)),
           ),
           if (showStartAction) ...[
             const SizedBox(width: 4),
@@ -552,7 +552,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               onPressed: (isExecuting || vm.isGenerating)
                   ? null
-                  : () => vm.executeInpaint(),
+                  : () => vm.inpaint.executeInpaint(),
             ),
           ],
         ],

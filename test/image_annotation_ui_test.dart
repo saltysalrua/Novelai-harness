@@ -111,7 +111,7 @@ void main() {
       );
 
       repo.addImageForTesting(testImage);
-      vm.selectImage(testImage);
+      vm.canvas.selectImage(testImage);
       vm.board.setAnnotatingImage(true);
 
       await tester.pumpWidget(
@@ -184,7 +184,7 @@ void main() {
 
       repo.addImageForTesting(testImage1);
       repo.addImageForTesting(testImage2);
-      vm.selectImage(testImage1);
+      vm.canvas.selectImage(testImage1);
       vm.board.setAnnotatingImage(true);
 
       await tester.pumpWidget(

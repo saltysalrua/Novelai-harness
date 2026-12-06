@@ -20,7 +20,7 @@ extension _StudioViewShortcuts on _StudioViewState {
     // 输出期间 Esc 不依赖输入框/补全菜单的焦点冒泡，优先停止 Agent。
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       if (event is KeyRepeatEvent) return true;
-      if (_viewModel.isChatStreaming) {
+      if (_viewModel.chat.isChatStreaming) {
         _handleGlobalEsc();
         return true;
       }
@@ -38,35 +38,35 @@ extension _StudioViewShortcuts on _StudioViewState {
     }
 
     // 当处于角色或水印位置编辑模式时：
-    if (_viewModel.isEditingCharacterPositions) {
+    if (_viewModel.workbench.isEditingCharacterPositions) {
       if (_isTypingText()) return false;
 
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowUp) {
-        _viewModel.cycleSelectedCharacter(-1);
+        _viewModel.workbench.cycleSelectedCharacter(-1);
         return true;
       }
       if (key == LogicalKeyboardKey.arrowRight ||
           key == LogicalKeyboardKey.arrowDown) {
-        _viewModel.cycleSelectedCharacter(1);
+        _viewModel.workbench.cycleSelectedCharacter(1);
         return true;
       }
       if (key == LogicalKeyboardKey.escape) {
         // 仅首次按下退出，重复事件只消费不动作
         if (event is KeyDownEvent) {
-          _viewModel.setEditingCharacterPositions(false);
+          _viewModel.workbench.setEditingCharacterPositions(false);
         }
         return true;
       }
     }
 
-    if (_viewModel.isEditingWatermarkPosition) {
+    if (_viewModel.canvas.isEditingWatermarkPosition) {
       if (_isTypingText()) return false;
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.escape) {
         if (event is KeyDownEvent) {
-          _viewModel.setEditingWatermarkPosition(false);
+          _viewModel.canvas.setEditingWatermarkPosition(false);
         }
         return true;
       }
@@ -80,8 +80,8 @@ extension _StudioViewShortcuts on _StudioViewState {
       final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
       if (isTopRoute &&
           !_isTypingText() &&
-          !_viewModel.isEditingCharacterPositions &&
-          !_viewModel.isEditingWatermarkPosition &&
+          !_viewModel.workbench.isEditingCharacterPositions &&
+          !_viewModel.canvas.isEditingWatermarkPosition &&
           !_viewModel.board.isAnnotatingImage) {
         if (event is KeyDownEvent) {
           _handleGlobalPaste();
@@ -96,7 +96,7 @@ extension _StudioViewShortcuts on _StudioViewState {
     if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyO) {
       // 长按重复事件只消费不动作
       if (event is KeyDownEvent) {
-        _viewModel.toggleThinkingExpanded();
+        _viewModel.chat.toggleThinkingExpanded();
       }
       return true;
     }
@@ -121,12 +121,12 @@ extension _StudioViewShortcuts on _StudioViewState {
       if (isZoomKey && !_isTypingText()) {
         if (key == LogicalKeyboardKey.equal ||
             key == LogicalKeyboardKey.numpadAdd) {
-          _viewModel.zoomInUi();
+          _viewModel.layout.zoomInUi();
         } else if (key == LogicalKeyboardKey.minus ||
             key == LogicalKeyboardKey.numpadSubtract) {
-          _viewModel.zoomOutUi();
+          _viewModel.layout.zoomOutUi();
         } else {
-          _viewModel.resetUiZoom();
+          _viewModel.layout.resetUiZoom();
         }
         return true;
       }
@@ -156,7 +156,7 @@ extension _StudioViewShortcuts on _StudioViewState {
               final bytes = await file.readAsBytes();
               if (bytes.isNotEmpty && mounted) {
                 final fileName = firstPath.split(Platform.pathSeparator).last;
-                final added = await _viewModel.importVibeReferencesFromFile(
+                final added = await _viewModel.workbench.importVibeReferencesFromFile(
                   fileName: fileName,
                   bytes: bytes,
                   switchToTab: true,
@@ -212,20 +212,20 @@ extension _StudioViewShortcuts on _StudioViewState {
 
     if (isDoublePress) {
       _lastRootEscTime = null;
-      if (_viewModel.isChatStreaming) {
-        _viewModel.abortChat();
+      if (_viewModel.chat.isChatStreaming) {
+        _viewModel.chat.abortChat();
       }
       _chatCardKey.currentState?.openRewindView();
       return;
     }
 
-    if (_viewModel.isChatStreaming) {
-      _viewModel.abortChat();
+    if (_viewModel.chat.isChatStreaming) {
+      _viewModel.chat.abortChat();
       return;
     }
 
-    if (_viewModel.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
       return;
     }
 
@@ -234,20 +234,20 @@ extension _StudioViewShortcuts on _StudioViewState {
       return;
     }
 
-    if (_viewModel.isEditingCharacterPositions) {
-      _viewModel.setEditingCharacterPositions(false);
+    if (_viewModel.workbench.isEditingCharacterPositions) {
+      _viewModel.workbench.setEditingCharacterPositions(false);
       return;
     }
 
-    if (_viewModel.isEditingWatermarkPosition) {
-      _viewModel.setEditingWatermarkPosition(false);
+    if (_viewModel.canvas.isEditingWatermarkPosition) {
+      _viewModel.canvas.setEditingWatermarkPosition(false);
       return;
     }
 
     if (_viewModel.isGenerating) {
       _viewModel.abortGeneration();
-    } else if (_viewModel.isChatStreaming) {
-      _viewModel.abortChat();
+    } else if (_viewModel.chat.isChatStreaming) {
+      _viewModel.chat.abortChat();
     }
   }
 

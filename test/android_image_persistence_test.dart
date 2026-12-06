@@ -208,16 +208,16 @@ void main() {
       );
       try {
         await vm.init();
-        expect(vm.gallery, hasLength(1));
-        final restored = vm.selectedImage!;
+        expect(vm.canvas.gallery, hasLength(1));
+        final restored = vm.canvas.selectedImage!;
         expect(restored.id, generated.id);
         expect(restored.originalFilePath, generated.originalFilePath);
         expect(restored.isUnsaved, !autoSave);
-        expect(await vm.ensureImageLoaded(restored), generated.bytes);
+        expect(await vm.canvas.ensureImageLoaded(restored), generated.bytes);
         if (!autoSave) {
-          expect(await vm.saveCurrentImageToDisk(), isTrue);
-          expect(vm.selectedImage!.isUnsaved, isFalse);
-          expect(File(vm.selectedImage!.localFilePath!).existsSync(), isTrue);
+          expect(await vm.canvas.saveCurrentImageToDisk(), isTrue);
+          expect(vm.canvas.selectedImage!.isUnsaved, isFalse);
+          expect(File(vm.canvas.selectedImage!.localFilePath!).existsSync(), isTrue);
         }
         await vm.flushPendingSaves();
       } finally {

@@ -25,14 +25,14 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
   PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
   CloudSyncConfig? overrideConfig,
 }) async {
-  final plan = await viewModel.previewCloudSync(
+  final plan = await viewModel.cloudSync.previewSync(
     mode: mode,
     overrideConfig: overrideConfig,
   );
   if (!context.mounted) return null;
 
   if (plan.skippedByBudget || !plan.hasChanges) {
-    return viewModel.applyCloudSyncPlan(plan);
+    return viewModel.cloudSync.applySyncPlan(plan);
   }
 
   final resolutions = await CloudSyncDiffDialog.show(context, plan: plan);
@@ -40,7 +40,7 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
     return null;
   }
 
-  return viewModel.applyCloudSyncPlan(plan, resolutions: resolutions);
+  return viewModel.cloudSync.applySyncPlan(plan, resolutions: resolutions);
 }
 
 enum _DiffFilter { all, conflict, upload, download, delete, skipped }

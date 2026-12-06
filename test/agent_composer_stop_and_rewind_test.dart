@@ -51,7 +51,7 @@ void main() {
 
   test('回溯用户消息会截断该条及之后的记录，并把文本和图片放回草稿', () async {
     final image = AgentMessageImage.fromBytes(bytes: _png);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'keep_user', role: AgentRole.user, content: '更早保留'),
       AgentMessage(
         id: 'keep_reply',
@@ -71,13 +71,13 @@ void main() {
       ),
     ]);
 
-    await viewModel.rewindToMessage('edit_user');
+    await viewModel.chat.rewindToMessage('edit_user');
 
-    expect(viewModel.isChatStreaming, isFalse);
-    expect(viewModel.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
-    expect(viewModel.chatDraft, '要编辑的问题');
-    expect(viewModel.composerRestore?.text, '要编辑的问题');
-    expect(viewModel.composerRestore?.images.single.base64, image.base64);
+    expect(viewModel.chat.isChatStreaming, isFalse);
+    expect(viewModel.chat.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
+    expect(viewModel.chat.chatDraft, '要编辑的问题');
+    expect(viewModel.chat.composerRestore?.text, '要编辑的问题');
+    expect(viewModel.chat.composerRestore?.images.single.base64, image.base64);
     expect(
       viewModel.statusMessage,
       anyOf(contains('放回输入框'), contains('back in the input')),
@@ -90,7 +90,7 @@ void main() {
 
   test('/undo 把最后一条用户消息放回草稿，不启动新的生成', () async {
     final image = AgentMessageImage.fromBytes(bytes: _png);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'u1', role: AgentRole.user, content: '第一句'),
       AgentMessage(id: 'a1', role: AgentRole.assistant, content: '答复'),
       AgentMessage(
@@ -102,21 +102,21 @@ void main() {
       AgentMessage(id: 'a2', role: AgentRole.assistant, content: '答复二'),
     ]);
 
-    await viewModel.sendChatMessage('/undo');
+    await viewModel.chat.sendChatMessage('/undo');
 
-    expect(viewModel.isChatStreaming, isFalse);
-    expect(viewModel.messages.map((m) => m.id), ['u1', 'a1']);
-    expect(viewModel.chatDraft, '第二句');
-    expect(viewModel.composerRestore?.images, isNotEmpty);
+    expect(viewModel.chat.isChatStreaming, isFalse);
+    expect(viewModel.chat.messages.map((m) => m.id), ['u1', 'a1']);
+    expect(viewModel.chat.chatDraft, '第二句');
+    expect(viewModel.chat.composerRestore?.images, isNotEmpty);
 
-    viewModel.acknowledgeComposerRestore(viewModel.composerRestore!.epoch);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.acknowledgeComposerRestore(viewModel.chat.composerRestore!.epoch);
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'only', role: AgentRole.user, content: '只有这句'),
     ]);
-    await viewModel.sendChatMessage('/undo');
-    expect(viewModel.messages.where((m) => m.role == AgentRole.user), isEmpty);
-    expect(viewModel.chatDraft, '只有这句');
-    expect(viewModel.isChatStreaming, isFalse);
+    await viewModel.chat.sendChatMessage('/undo');
+    expect(viewModel.chat.messages.where((m) => m.role == AgentRole.user), isEmpty);
+    expect(viewModel.chat.chatDraft, '只有这句');
+    expect(viewModel.chat.isChatStreaming, isFalse);
   });
 
   testWidgets('桌面端生成时发送键变成停止键，顶栏不再有第二颗停止键', (tester) async {
@@ -142,7 +142,7 @@ void main() {
     expect(find.byIcon(Icons.stop_rounded), findsNothing);
     expect(find.byTooltip('发送（Enter）'), findsOneWidget);
 
-    viewModel.setChatStreamingForTesting(true);
+    viewModel.chat.setChatStreamingForTesting(true);
     await tester.pump();
 
     expect(find.byKey(const ValueKey('chat_stop_button')), findsOneWidget);
@@ -157,7 +157,7 @@ void main() {
       anyOf('已强制终止当前生成', 'Current generation force-terminated'),
     );
 
-    viewModel.setChatStreamingForTesting(false);
+    viewModel.chat.setChatStreamingForTesting(false);
     await tester.pump();
     expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
     expect(find.byIcon(Icons.stop_rounded), findsNothing);
@@ -168,7 +168,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    viewModel.setChatStreamingForTesting(true);
+    viewModel.chat.setChatStreamingForTesting(true);
     await tester.pumpWidget(
       _wrap(
         SizedBox(
@@ -191,7 +191,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     var sends = 0;
-    viewModel.setChatStreamingForTesting(true);
+    viewModel.chat.setChatStreamingForTesting(true);
     await tester.pumpWidget(
       _wrap(
         SizedBox(
@@ -212,8 +212,8 @@ void main() {
     await tester.pump();
 
     expect(sends, 0);
-    expect(viewModel.isChatStreaming, isTrue);
-    expect(viewModel.chatDraft, '还没发出的草稿');
+    expect(viewModel.chat.isChatStreaming, isTrue);
+    expect(viewModel.chat.chatDraft, '还没发出的草稿');
     expect(find.byKey(const ValueKey('chat_stop_button')), findsOneWidget);
     // 草稿防抖落盘计时器必须走完，否则用例结束时仍有未触发的 Timer。
     await tester.pump(const Duration(milliseconds: 400));
@@ -225,7 +225,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final image = AgentMessageImage.fromBytes(bytes: _png);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'keep_user', role: AgentRole.user, content: '更早保留'),
       AgentMessage(
         id: 'keep_reply',
@@ -276,8 +276,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('回溯历史时刻'), findsNothing);
-    expect(viewModel.isChatStreaming, isFalse);
-    expect(viewModel.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
+    expect(viewModel.chat.isChatStreaming, isFalse);
+    expect(viewModel.chat.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
     expect(find.byType(ChatImageThumbnail), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, '要编辑的问题');
@@ -295,7 +295,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final image = AgentMessageImage.fromBytes(bytes: _png);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(
         id: 'edit_user',
         role: AgentRole.user,
@@ -311,7 +311,7 @@ void main() {
           width: 420,
           height: 640,
           child: ListenableBuilder(
-            listenable: viewModel,
+            listenable: Listenable.merge([viewModel, viewModel.chat]),
             builder: (context, _) => AgentChatInputBar(viewModel: viewModel),
           ),
         ),
@@ -319,14 +319,14 @@ void main() {
     );
     await tester.pump();
 
-    await tester.runAsync(() => viewModel.rewindToMessage('edit_user'));
+    await tester.runAsync(() => viewModel.chat.rewindToMessage('edit_user'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(viewModel.isChatStreaming, isFalse);
-    expect(viewModel.messages, isEmpty);
-    expect(viewModel.composerRestore, isNull);
+    expect(viewModel.chat.isChatStreaming, isFalse);
+    expect(viewModel.chat.messages, isEmpty);
+    expect(viewModel.chat.composerRestore, isNull);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, '直接撤回');
     expect(find.byType(ChatImageThumbnail), findsOneWidget);
@@ -337,7 +337,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'u1', role: AgentRole.user, content: '帮我查词库'),
       AgentMessage(
         id: 'a1',
@@ -398,7 +398,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final image = AgentMessageImage.fromBytes(bytes: _png);
-    viewModel.setMessagesForTesting([
+    viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'keep_user', role: AgentRole.user, content: '保留的问题'),
       AgentMessage(
         id: 'keep_reply',
@@ -440,7 +440,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(viewModel.messages.map((m) => m.id).toList(), [
+    expect(viewModel.chat.messages.map((m) => m.id).toList(), [
       'keep_user',
       'keep_reply',
     ]);

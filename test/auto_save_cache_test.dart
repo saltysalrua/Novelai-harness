@@ -423,16 +423,16 @@ void main() {
         createdAt: DateTime.now(),
       );
       repo.addImageForTesting(unsaved);
-      vm.selectImage(unsaved);
-      expect(vm.autoSaveImages, isFalse);
+      vm.canvas.selectImage(unsaved);
+      expect(vm.canvas.autoSaveImages, isFalse);
 
-      final ok = await vm.saveCurrentImageToDisk();
+      final ok = await vm.canvas.saveCurrentImageToDisk();
       expect(ok, isTrue);
-      expect(vm.selectedImage!.isUnsaved, isFalse);
-      expect(vm.selectedImage!.localFilePath, isNotNull);
-      expect(File(vm.selectedImage!.localFilePath!).existsSync(), isTrue);
+      expect(vm.canvas.selectedImage!.isUnsaved, isFalse);
+      expect(vm.canvas.selectedImage!.localFilePath, isNotNull);
+      expect(File(vm.canvas.selectedImage!.localFilePath!).existsSync(), isTrue);
       expect(cacheFile.existsSync(), isTrue);
-      expect(vm.selectedImage!.originalFilePath, cacheFile.path);
+      expect(vm.canvas.selectedImage!.originalFilePath, cacheFile.path);
       expect(vm.statusMessage, contains('已保存到'));
 
       // 模拟正常关闭：会话检查点等异步写队列完成后才能删除临时目录。
@@ -478,9 +478,9 @@ void main() {
       );
       repo.addImageForTesting(image);
 
-      expect(await vm.exportImageToDirectory(image, exportDir.path), isTrue);
+      expect(await vm.canvas.exportImageToDirectory(image, exportDir.path), isTrue);
       // 同种子同秒重复导出：必须自动递增编号，不得覆盖已有文件
-      expect(await vm.exportImageToDirectory(image, exportDir.path), isTrue);
+      expect(await vm.canvas.exportImageToDirectory(image, exportDir.path), isTrue);
 
       final exported = Directory(
         exportDir.path,
@@ -497,8 +497,8 @@ void main() {
         expect(p.basename(file.path), contains('42'));
         expect(p.extension(file.path), '.png');
       }
-      expect(vm.resolveExportFileName(image), contains('42'));
-      expect(vm.resolveExportFileName(image), isNot(contains('/')));
+      expect(vm.canvas.resolveExportFileName(image), contains('42'));
+      expect(vm.canvas.resolveExportFileName(image), isNot(contains('/')));
 
       await vm.flushPendingSaves();
       vm.dispose();

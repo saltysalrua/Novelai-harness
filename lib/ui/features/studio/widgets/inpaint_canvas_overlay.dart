@@ -226,7 +226,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   }
 
   void _syncTrackedImageDims({required bool resetOnChange}) {
-    final image = widget.viewModel.inpaintSourceImage;
+    final image = widget.viewModel.inpaint.sourceImage;
     if (image == null) {
       _lastTrackedSrcW = null;
       _lastTrackedSrcH = null;
@@ -359,10 +359,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   bool _isCanvasActiveForKeys() {
     if (!mounted || !_tickerEnabled) return false;
     final vm = widget.viewModel;
-    if (vm.activeSidebarTab != StudioSidebarTab.inpaint) return false;
+    if (vm.layout.activeSidebarTab != StudioSidebarTab.inpaint) return false;
     if (vm.board.isAnnotatingImage ||
-        vm.isEditingCharacterPositions ||
-        vm.isEditingWatermarkPosition) {
+        vm.workbench.isEditingCharacterPositions ||
+        vm.canvas.isEditingWatermarkPosition) {
       return false;
     }
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
@@ -399,8 +399,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (_isTypingText()) return false;
 
     final vm = widget.viewModel;
-    final isAiEdit = vm.inpaintParams.mode == InpaintMode.aiEdit;
-    final isExecuting = vm.isExecutingInpaint || vm.isExecutingAiEdit;
+    final isAiEdit = vm.inpaint.params.mode == InpaintMode.aiEdit;
+    final isExecuting = vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
     final isCtrlOrCmd =
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
@@ -412,14 +412,14 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (isCtrlOrCmd && !isAlt && !isAiEdit && !isExecuting) {
       if (key == LogicalKeyboardKey.keyZ) {
         if (isShift) {
-          vm.redoInpaintMask();
+          vm.inpaint.redoMask();
         } else {
-          vm.undoInpaintMask();
+          vm.inpaint.undoMask();
         }
         return true;
       }
       if (key == LogicalKeyboardKey.keyY && !isShift) {
-        vm.redoInpaintMask();
+        vm.inpaint.redoMask();
         return true;
       }
     }
@@ -429,13 +429,13 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     // [ / ] 调整笔刷半径 (允许长按连续微调)
     if (!isAiEdit && !isExecuting) {
       if (key == LogicalKeyboardKey.bracketLeft) {
-        final cur = vm.inpaintParams.brushRadius;
-        vm.setInpaintBrushRadius(math.min(cur - 0.002, cur * 0.85));
+        final cur = vm.inpaint.params.brushRadius;
+        vm.inpaint.setBrushRadius(math.min(cur - 0.002, cur * 0.85));
         return true;
       }
       if (key == LogicalKeyboardKey.bracketRight) {
-        final cur = vm.inpaintParams.brushRadius;
-        vm.setInpaintBrushRadius(math.max(cur + 0.002, cur * 1.18));
+        final cur = vm.inpaint.params.brushRadius;
+        vm.inpaint.setBrushRadius(math.max(cur + 0.002, cur * 1.18));
         return true;
       }
     }
@@ -454,17 +454,17 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     }
     if (key == LogicalKeyboardKey.keyR) {
       _isPanModeNotifier.value = false;
-      vm.setInpaintTool(InpaintTool.rect);
+      vm.inpaint.setTool(InpaintTool.rect);
       return true;
     }
     if (key == LogicalKeyboardKey.keyB) {
       _isPanModeNotifier.value = false;
-      vm.setInpaintTool(InpaintTool.brush);
+      vm.inpaint.setTool(InpaintTool.brush);
       return true;
     }
     if (key == LogicalKeyboardKey.keyE) {
       _isPanModeNotifier.value = false;
-      vm.setInpaintTool(InpaintTool.eraser);
+      vm.inpaint.setTool(InpaintTool.eraser);
       return true;
     }
     if (key == LogicalKeyboardKey.keyV) {
@@ -519,7 +519,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   /// 生效选区的实时值：画笔拖拽中与已有有效画笔蒙版取并集，避免画第二笔时
   /// 外延裁剪框跳动；橡皮只做减法不改变修复区，拖拽中沿用已提交的生效选区。
   Rect? _liveEffectiveSelNorm(InpaintParams inpaint) {
-    final tool = widget.viewModel.inpaintTool;
+    final tool = widget.viewModel.inpaint.tool;
     final existing = inpaint.hasEffectiveBrushMask
         ? inpaint.effectiveSelectionRect
         : (_liveSelectionNotifier.value ?? inpaint.selectionRect);
@@ -555,7 +555,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   /// 焦点模式外延裁剪框的归一化矩形 (拖拽中实时跟随，常规模式返回 null)
   Rect? _liveContextCropNorm(Rect? selNormLive, int srcW, int srcH) {
-    if (widget.viewModel.inpaintParams.mode != InpaintMode.focus) return null;
+    if (widget.viewModel.inpaint.params.mode != InpaintMode.focus) return null;
     if (selNormLive == null) return null;
     final geometry = InpaintService.resolveGeometry(
       sourceWidth: srcW,
@@ -566,7 +566,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         selNormLive.width * srcW,
         selNormLive.height * srcH,
       ),
-      contextPadding: widget.viewModel.inpaintParams.contextPadding,
+      contextPadding: widget.viewModel.inpaint.params.contextPadding,
     );
     return Rect.fromLTWH(
       geometry.contextCrop.left / srcW,
@@ -824,10 +824,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   void _onDrawStart(Offset scenePoint, Rect imageRect, Rect? selNorm) {
     final vm = widget.viewModel;
     final norm = _sceneToNormalized(scenePoint, imageRect);
-    switch (vm.inpaintTool) {
+    switch (vm.inpaint.tool) {
       case InpaintTool.rect:
         final inside =
-            !vm.inpaintParams.hasEffectiveBrushMask &&
+            !vm.inpaint.params.hasEffectiveBrushMask &&
             selNorm != null &&
             Rect.fromLTWH(
               imageRect.left + selNorm.left * imageRect.width,
@@ -852,7 +852,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   void _onDrawUpdate(Offset scenePoint, Rect imageRect) {
     final vm = widget.viewModel;
     final norm = _sceneToNormalized(scenePoint, imageRect);
-    switch (vm.inpaintTool) {
+    switch (vm.inpaint.tool) {
       case InpaintTool.rect:
         final start = _dragStartNorm;
         if (start == null) return;
@@ -884,19 +884,19 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   void _onDrawEnd() {
     final vm = widget.viewModel;
-    switch (vm.inpaintTool) {
+    switch (vm.inpaint.tool) {
       case InpaintTool.rect:
         final r = _liveSelectionNotifier.value;
         if (r != null && r.width > 0.008 && r.height > 0.008) {
-          vm.setInpaintSelectionRect(_normRectInside(r));
+          vm.inpaint.setSelectionRect(_normRectInside(r));
         }
         _resetRectDrag();
       case InpaintTool.brush:
       case InpaintTool.eraser:
         if (_liveStrokePoints.isNotEmpty) {
-          vm.commitInpaintStroke(
+          vm.inpaint.commitStroke(
             List<Offset>.of(_liveStrokePoints),
-            erase: vm.inpaintTool == InpaintTool.eraser,
+            erase: vm.inpaint.tool == InpaintTool.eraser,
           );
         }
         _liveStrokePoints.clear();
@@ -960,13 +960,17 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.viewModel, widget.viewModel.inpaint]),
+      listenable: Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.inpaint,
+        widget.viewModel.canvas,
+      ]),
       builder: (context, _) {
         final vm = widget.viewModel;
-        final inpaint = vm.inpaintParams;
-        final image = vm.inpaintSourceImage;
+        final inpaint = vm.inpaint.params;
+        final image = vm.inpaint.sourceImage;
         final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
-        final isExecuting = vm.isExecutingInpaint || vm.isExecutingAiEdit;
+        final isExecuting = vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
 
         final edge = widget.compact ? 10.0 : 16.0;
         const btnSize = 28.0;
@@ -1023,7 +1027,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         _srcW = srcW;
         _srcH = srcH;
         final isFocus = inpaint.mode == InpaintMode.focus;
-        final tool = vm.inpaintTool;
+        final tool = vm.inpaint.tool;
         final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
 
         return LayoutBuilder(
@@ -1098,7 +1102,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                                 Map<String, Uint8List>
                                               >(
                                                 valueListenable:
-                                                    vm.imageBytesNotifier,
+                                                    vm.canvas.imageBytesNotifier,
                                                 builder: (context, bytesMap, _) {
                                                   final fullBytes =
                                                       image.bytes.isNotEmpty
@@ -1128,7 +1132,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                                     );
                                                   }
 
-                                                  vm.ensureImageLoaded(image);
+                                                  vm.canvas.ensureImageLoaded(image);
 
                                                   final thumb =
                                                       image.thumbnailBytes;
@@ -1529,7 +1533,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                 Positioned(
                   key: const ValueKey('inpaint-dock'),
                   top: 14,
-                  left: (!widget.compact && vm.isLeftSidebarCollapsed)
+                  left: (!widget.compact && vm.layout.isLeftSidebarCollapsed)
                       ? 60
                       : edge,
                   right: edge,
@@ -1564,7 +1568,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                   btnSize: btnSize,
                   isAiEdit: isAiEdit,
                   isExecuting: isExecuting,
-                  showStartAction: !widget.compact && vm.isLeftSidebarCollapsed,
+                  showStartAction: !widget.compact && vm.layout.isLeftSidebarCollapsed,
                 ),
               ],
             );
@@ -1646,7 +1650,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
             onPanEnd: (_) {
               final r = _liveSelectionNotifier.value;
               if (r != null && r.width > 0.008 && r.height > 0.008) {
-                widget.viewModel.setInpaintSelectionRect(_normRectInside(r));
+                widget.viewModel.inpaint.setSelectionRect(_normRectInside(r));
               }
               _resetRectDrag();
             },

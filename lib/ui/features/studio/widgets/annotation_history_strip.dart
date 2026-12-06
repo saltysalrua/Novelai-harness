@@ -19,10 +19,10 @@ class AnnotationHistoryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: viewModel.canvas,
       builder: (context, _) {
-        final gallery = viewModel.gallery;
-        final selectedId = viewModel.selectedImage?.id;
+        final gallery = viewModel.canvas.gallery;
+        final selectedId = viewModel.canvas.selectedImage?.id;
         final colors = context.colors;
         final l10n = context.l10n;
 

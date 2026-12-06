@@ -198,7 +198,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
       return;
     }
     try {
-      final health = await widget.viewModel.testCloudSyncConnection(cfg);
+      final health = await widget.viewModel.cloudSync.testConnection(cfg);
       if (!mounted) return;
       final sizeMb = (health.blobBytes / (1024 * 1024)).toStringAsFixed(2);
       setState(() {
@@ -229,7 +229,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
       _pendingOverwriteMode = null;
       _statusMessage = '';
     });
-    await widget.viewModel.saveCloudSyncConfig(cfg);
+    await widget.viewModel.cloudSync.saveConfig(cfg);
     if (!mounted) return;
 
     try {
@@ -274,7 +274,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
   }
 
   Future<void> _handleOpenHistory() async {
-    final history = await widget.viewModel.loadCloudSyncHistory();
+    final history = await widget.viewModel.cloudSync.loadHistory();
     if (!mounted) return;
     await CloudSyncHistoryDialog.show(context, history: history);
   }
@@ -283,7 +283,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
     final l10n = context.l10n;
     final cfg = _draft.toConfig();
     try {
-      final deleted = await widget.viewModel.runCloudSyncGarbageCollection(cfg);
+      final deleted = await widget.viewModel.cloudSync.runGarbageCollection(cfg);
       if (!mounted) return;
       final msg = l10n.cloudSyncGcDone(deleted);
       setState(() {

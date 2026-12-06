@@ -114,7 +114,7 @@ void main() {
         ),
       );
     });
-    vm.setInpaintSourceImage(
+    vm.inpaint.setSourceImage(
       NaiGeneratedImage(
         id: 'source',
         bytes: source,
@@ -128,9 +128,9 @@ void main() {
         createdAt: DateTime.now(),
       ),
     );
-    vm.setInpaintMode(InpaintMode.aiEdit);
-    vm.setInpaintUseMainPrompt(false);
-    vm.setInpaintCustomPrompt('只修改背景，保持人物不变');
+    vm.inpaint.setMode(InpaintMode.aiEdit);
+    vm.inpaint.setUseMainPrompt(false);
+    vm.inpaint.setCustomPrompt('只修改背景，保持人物不变');
 
     await tester.pumpWidget(
       MaterialApp(
@@ -145,13 +145,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('4K').last);
     await tester.pumpAndSettle();
-    expect(vm.inpaintParams.aiEditResolution, '4K');
-    expect(vm.inpaintParams.aiEditAspectRatio, isEmpty);
+    expect(vm.inpaint.params.aiEditResolution, '4K');
+    expect(vm.inpaint.params.aiEditAspectRatio, isEmpty);
     expect(find.text('4K'), findsOneWidget);
     expect(find.text('跟随原图'), findsOneWidget);
 
     await tester.runAsync(() async {
-      await vm.executeInpaint();
+      await vm.inpaint.executeInpaint();
       expect(vm.errorMessage, isNull);
       expect(requests, 1);
       final result = repo.history.single;
@@ -159,7 +159,7 @@ void main() {
       expect(await repo.loadHistoryImageBytes(result), output);
       expect(result.params.width, 2816);
       expect(result.params.height, 4096);
-      expect(vm.inpaintSourceImage!.id, result.id);
+      expect(vm.inpaint.sourceImage!.id, result.id);
       expect(File(result.originalFilePath!).readAsBytesSync(), output);
       expect(result.localFilePath, endsWith('2816x4096.png'));
       final savedDims = await AnlasCalculator.decodeImageDimensions(

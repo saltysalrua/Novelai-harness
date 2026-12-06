@@ -182,7 +182,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       _cachedCategoryCounts = counts;
     }
 
-    final sortMode = widget.viewModel.promptLibrarySortMode;
+    final sortMode = widget.viewModel.library.sortMode;
     if (entriesChanged ||
         _cachedCategoryFilter != _selectedCategory ||
         _cachedQueryFilter != _searchQuery ||
@@ -239,7 +239,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   Future<void> _handleExport() async {
     final l10n = context.l10n;
     try {
-      final jsonStr = await widget.viewModel.exportPromptLibraryJson();
+      final jsonStr = await widget.viewModel.library.exportJson();
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (!mounted) return;
       showAppToast(
@@ -305,7 +305,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       final text = controller.text.trim();
       if (result == true && text.isNotEmpty) {
         try {
-          final count = await widget.viewModel.importPromptLibraryJson(text);
+          final count = await widget.viewModel.library.importJson(text);
           if (!mounted) return;
           showAppToast(
             context,
@@ -334,7 +334,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     bool asCharacter = false,
   }) {
     final l10n = context.l10n;
-    widget.viewModel.applyPromptCombo(
+    widget.viewModel.library.applyCombo(
       combo,
       replace: replace,
       asCharacter: asCharacter,
@@ -365,7 +365,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   void _applyStyleCombo(PromptComboEntry combo, {required bool replace}) {
     final l10n = context.l10n;
-    widget.viewModel.applyPromptCombo(
+    widget.viewModel.library.applyCombo(
       combo,
       replace: replace,
       asStyle: true,
@@ -408,7 +408,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
     if (selection == null || !selection.hasAnySelection || !mounted) return;
 
-    final outcome = await widget.viewModel.applyPromptComboSelective(
+    final outcome = await widget.viewModel.library.applyComboSelective(
       combo,
       applyPrompt: selection.applyPrompt,
       replacePrompt: selection.replacePrompt,
@@ -449,7 +449,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     required bool vibe,
   }) async {
     final l10n = context.l10n;
-    final outcome = await widget.viewModel.applyPromptComboSelective(
+    final outcome = await widget.viewModel.library.applyComboSelective(
       combo,
       applyPrompt: false,
       applyPreciseReferences: precise,
@@ -485,7 +485,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   void _sendComboToAgent(PromptComboEntry combo) {
     final l10n = context.l10n;
-    widget.viewModel.insertComboToChatInput(combo);
+    widget.viewModel.chat.insertComboToChatInput(combo);
     showAppToast(
       context,
       message: l10n.librarySentComboToAgent(combo.title),
@@ -499,7 +499,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final clean = seriesName.trim();
     if (clean.isEmpty) return;
     final l10n = context.l10n;
-    widget.viewModel.insertSeriesToChatInput(clean);
+    widget.viewModel.chat.insertSeriesToChatInput(clean);
     showAppToast(
       context,
       message: l10n.librarySentSeriesToAgent(clean),
@@ -525,14 +525,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final l10n = context.l10n;
     final result = await PromptSeriesAssignDialog.show(
       context,
-      allEntries: widget.viewModel.promptLibraryEntries,
+      allEntries: widget.viewModel.library.entries,
       initialSeriesName: combo.series,
       initialSelectedIds: {combo.id},
       singleEntryMode: true,
     );
     if (result == null || !mounted) return;
     if (result.seriesName.isEmpty) {
-      await widget.viewModel.assignPromptCombosToSeries([combo.id], '');
+      await widget.viewModel.library.assignEntriesToSeries([combo.id], '');
       if (!mounted) return;
       showAppToast(
         context,
@@ -542,7 +542,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       );
       return;
     }
-    await widget.viewModel.assignPromptCombosToSeries([combo.id], result.seriesName);
+    await widget.viewModel.library.assignEntriesToSeries([combo.id], result.seriesName);
     if (!mounted) return;
     showAppToast(
       context,
@@ -554,7 +554,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   Future<void> _manageSeriesMembers({String initialSeriesName = ''}) async {
     final l10n = context.l10n;
-    final allEntries = widget.viewModel.promptLibraryEntries;
+    final allEntries = widget.viewModel.library.entries;
     final trimmed = initialSeriesName.trim();
     final initialSelected = trimmed.isEmpty
         ? const <String>{}
@@ -568,10 +568,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
     if (result == null || !mounted) return;
     if (result.removedIds.isNotEmpty) {
-      await widget.viewModel.assignPromptCombosToSeries(result.removedIds, '');
+      await widget.viewModel.library.assignEntriesToSeries(result.removedIds, '');
     }
     if (result.selectedIds.isNotEmpty && result.seriesName.isNotEmpty) {
-      await widget.viewModel.assignPromptCombosToSeries(
+      await widget.viewModel.library.assignEntriesToSeries(
         result.selectedIds,
         result.seriesName,
       );
@@ -630,7 +630,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       );
       final nextName = controller.text.trim();
       if (confirmed == true && nextName.isNotEmpty && nextName != oldName) {
-        await widget.viewModel.renamePromptLibrarySeries(oldName, nextName);
+        await widget.viewModel.library.renameSeries(oldName, nextName);
         if (!mounted) return;
         if (_activeSeriesFilter?.toLowerCase() == oldName.toLowerCase()) {
           setState(() => _activeSeriesFilter = nextName);
@@ -658,7 +658,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       isDestructive: true,
     );
     if (ok == true) {
-      await widget.viewModel.renamePromptLibrarySeries(seriesName, '');
+      await widget.viewModel.library.renameSeries(seriesName, '');
       if (!mounted) return;
       if (_activeSeriesFilter?.toLowerCase() == seriesName.toLowerCase()) {
         setState(() => _activeSeriesFilter = null);
@@ -674,18 +674,18 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   Future<void> _handleSync(PromptLibrarySyncMode mode) async {
     final vm = widget.viewModel;
-    if (!vm.promptLibrarySyncConfig.isConfigured) {
+    if (!vm.library.syncConfig.isConfigured) {
       await PromptLibrarySyncDialog.show(context, viewModel: vm);
       return;
     }
-    if (vm.isSyncingPromptLibrary) return;
+    if (vm.library.isSyncing) return;
 
     final confirmed = await confirmPromptLibrarySyncMode(context, mode);
     if (!confirmed || !mounted) return;
 
     final l10n = context.l10n;
     try {
-      final result = await vm.syncPromptLibrary(mode: mode);
+      final result = await vm.library.sync(mode: mode);
       if (!mounted) return;
       showAppToast(
         context,
@@ -716,7 +716,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
 
     if (ok == true) {
-      await widget.viewModel.deletePromptCombo(combo.id);
+      await widget.viewModel.library.deleteEntry(combo.id);
       if (!mounted) return;
       showAppToast(
         context,
@@ -729,12 +729,12 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   void _askAgentToOrganizeInbox({PromptInboxItem? item}) {
     final vm = widget.viewModel;
-    if (vm.isOrganizingInbox) {
+    if (vm.inboxOrganizer.isOrganizing) {
       setState(() => _showOrganizerLogs = true);
       return;
     }
     setState(() => _showOrganizerLogs = true);
-    vm.startBackgroundInboxOrganizer(inboxItemId: item?.id);
+    vm.inboxOrganizer.start(inboxItemId: item?.id);
   }
 
   void _inspectInboxItem(PromptInboxItem item) {
@@ -766,7 +766,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 
   Future<void> _deleteInboxItem(PromptInboxItem item) async {
-    await widget.viewModel.deletePromptInboxItem(item.id);
+    await widget.viewModel.library.deleteInboxItem(item.id);
     if (!mounted) return;
     showAppToast(
       context,
@@ -787,7 +787,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       isDestructive: true,
     );
     if (ok == true) {
-      await widget.viewModel.clearPromptInbox();
+      await widget.viewModel.library.clearInbox();
       if (!mounted) return;
       showAppToast(
         context,
@@ -825,8 +825,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       ]),
       builder: (context, _) {
         final colors = context.colors;
-        final allEntries = widget.viewModel.promptLibraryEntries;
-        final allInboxItems = widget.viewModel.promptInboxItems;
+        final allEntries = widget.viewModel.library.entries;
+        final allInboxItems = widget.viewModel.library.inboxItems;
         _ensureDerivedData(allEntries);
         final categories = _cachedCategories;
         final counts = _cachedCategoryCounts;

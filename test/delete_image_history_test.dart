@@ -114,22 +114,22 @@ void main() {
 
         repo.addImageForTesting(img1);
         repo.addImageForTesting(img2);
-        expect(vm.gallery.length, equals(2));
+        expect(vm.canvas.gallery.length, equals(2));
 
         // 默认选中第一张
-        vm.selectImage(img2);
-        expect(vm.selectedImage?.id, equals('img-2'));
+        vm.canvas.selectImage(img2);
+        expect(vm.canvas.selectedImage?.id, equals('img-2'));
 
         // 删除当前选中的图片
-        await vm.deleteImageFromHistory('img-2');
-        expect(vm.gallery.length, equals(1));
-        expect(vm.selectedImage?.id, equals('img-1'));
+        await vm.canvas.deleteImageFromHistory('img-2');
+        expect(vm.canvas.gallery.length, equals(1));
+        expect(vm.canvas.selectedImage?.id, equals('img-1'));
         expect(vm.statusMessage, equals('已从历史记录删除图片'));
 
         // 删除最后一张图片
-        await vm.deleteImageFromHistory('img-1');
-        expect(vm.gallery.isEmpty, isTrue);
-        expect(vm.selectedImage, isNull);
+        await vm.canvas.deleteImageFromHistory('img-1');
+        expect(vm.canvas.gallery.isEmpty, isTrue);
+        expect(vm.canvas.selectedImage, isNull);
       },
     );
 
@@ -164,7 +164,7 @@ void main() {
 
       repo.addImageForTesting(refImg);
       repo.addImageForTesting(mainImg);
-      vm.selectImage(mainImg);
+      vm.canvas.selectImage(mainImg);
 
       // 进入批注模式初始化大画布
       vm.board.setAnnotatingImage(true);
@@ -173,7 +173,7 @@ void main() {
       expect(vm.board.boardData.imageNodes.length, equals(2));
 
       // 删除参考图
-      await vm.deleteImageFromHistory('ref-img');
+      await vm.canvas.deleteImageFromHistory('ref-img');
       expect(vm.board.boardData.imageNodes.length, equals(1));
       expect(vm.board.boardData.imageNodes.first.image.id, equals('main-img'));
     });
@@ -200,7 +200,7 @@ void main() {
         );
 
         repo.addImageForTesting(testImage);
-        vm.selectImage(testImage);
+        vm.canvas.selectImage(testImage);
 
         await tester.pumpWidget(
           MaterialApp(
@@ -242,8 +242,8 @@ void main() {
 
         // 菜单关闭，图片已删除
         expect(find.text('从历史记录删除'), findsNothing);
-        expect(vm.gallery.isEmpty, isTrue);
-        expect(vm.selectedImage, isNull);
+        expect(vm.canvas.gallery.isEmpty, isTrue);
+        expect(vm.canvas.selectedImage, isNull);
         expect(find.text('已从历史记录删除图片'), findsOneWidget);
       },
     );

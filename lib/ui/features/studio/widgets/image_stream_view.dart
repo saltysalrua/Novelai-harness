@@ -95,7 +95,7 @@ class CanvasStreamController {
   }) {
     final vm = _viewModel;
     if (vm == null || _viewportHeight <= 0 || _maxCardWidth <= 0) return null;
-    final gallery = vm.gallery;
+    final gallery = vm.canvas.gallery;
     if (gallery.isEmpty) return null;
 
     var galleryIndex = gallery.indexWhere((item) => item.id == imageId);
@@ -111,9 +111,9 @@ class CanvasStreamController {
 
     final isGenerating = vm.isGenerating;
     final selectedImage =
-        vm.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
+        vm.canvas.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
     final isEditingPositions =
-        vm.isEditingCharacterPositions || vm.isEditingWatermarkPosition;
+        vm.workbench.isEditingCharacterPositions || vm.canvas.isEditingWatermarkPosition;
     final targetAspect = imageAspectRatioOf(vm.params);
     final selectedAspect = selectedImage != null
         ? imageAspectRatioOf(selectedImage.params)
@@ -369,16 +369,16 @@ class _ImageStreamViewState extends State<ImageStreamView> {
   Widget build(BuildContext context) {
     final viewModel = widget.viewModel;
     final controller = widget.controller;
-    final gallery = viewModel.gallery;
+    final gallery = viewModel.canvas.gallery;
     final isGenerating = viewModel.isGenerating;
     final selectedImage =
-        viewModel.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
+        viewModel.canvas.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
 
     _handleAutoScrollAnchoring(viewModel, gallery, selectedImage);
 
     final isEditingPositions =
-        viewModel.isEditingCharacterPositions ||
-        viewModel.isEditingWatermarkPosition;
+        viewModel.workbench.isEditingCharacterPositions ||
+        viewModel.canvas.isEditingWatermarkPosition;
     final targetAspect = viewModel.params.width / viewModel.params.height;
     final selectedAspect = selectedImage != null
         ? (selectedImage.params.width / selectedImage.params.height)
@@ -599,7 +599,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           controller.isAdjustingAnchor) {
         return;
       }
-      _updateActiveVisibleImage(widget.viewModel, widget.viewModel.gallery);
+      _updateActiveVisibleImage(widget.viewModel, widget.viewModel.canvas.gallery);
     });
   }
 
@@ -620,7 +620,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     final isGeneratingChanged = _lastIsGenerating != viewModel.isGenerating;
 
     if (isGeneratingChanged || isNewItemPrepend) {
-      if (viewModel.isViewingLatest) {
+      if (viewModel.canvas.isViewingLatest) {
         // 如果用户处于最新图状态：新图生成/开始生成占位符时平滑滚动到顶部看最新图/占位符
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) controller.scrollToTop();
@@ -660,7 +660,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     final viewportCenterY =
         renderBox.localToGlobal(Offset.zero).dy + viewportHeight / 2;
 
-    final currentSelected = viewModel.selectedImage;
+    final currentSelected = viewModel.canvas.selectedImage;
     double currentDistance = double.infinity;
     NaiGeneratedImage? closestImage;
     double minDistance = double.infinity;
@@ -688,7 +688,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     if (closestImage != null && closestImage.id != currentSelected?.id) {
       if (currentDistance - minDistance > 60.0 ||
           currentDistance == double.infinity) {
-        viewModel.selectImage(closestImage);
+        viewModel.canvas.selectImage(closestImage);
       }
     }
   }
@@ -710,7 +710,7 @@ class CanvasGeneratingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final params = viewModel.params;
-    final isSelected = viewModel.isViewingLatest;
+    final isSelected = viewModel.canvas.isViewingLatest;
     final aspectRatio = imageAspectRatioOf(params);
     // 按实际显示物理像素尺寸解码 (与 AppUiZoomScope 缩放后的 dpr 同步，避免 1x 过解或高分屏发糊)
     final displayWidth = maxCardWidth < maxCardHeight * aspectRatio
@@ -722,7 +722,7 @@ class CanvasGeneratingCard extends StatelessWidget {
 
     return Center(
       child: GestureDetector(
-        onTap: () => viewModel.selectLatestImage(),
+        onTap: () => viewModel.canvas.selectLatestImage(),
         child: Container(
           constraints: BoxConstraints(
             maxWidth: maxCardWidth,
@@ -825,8 +825,8 @@ class CanvasImageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEditingPositions =
-        viewModel.isEditingCharacterPositions ||
-        viewModel.isEditingWatermarkPosition;
+        viewModel.workbench.isEditingCharacterPositions ||
+        viewModel.canvas.isEditingWatermarkPosition;
     final targetAspect = viewModel.params.width / viewModel.params.height;
     final itemAspect = imageAspectRatioOf(item.params);
     final isAspectMatching = (targetAspect - itemAspect).abs() < 0.01;
@@ -866,13 +866,13 @@ class CanvasImageCard extends StatelessWidget {
                 }
               },
         child: GestureDetector(
-          onTap: () => viewModel.selectImage(item),
+          onTap: () => viewModel.canvas.selectImage(item),
           onDoubleTap: isPositionOverlayActive
               ? null
               : () => showImageLightbox(
                   context,
                   item,
-                  loader: () => viewModel.ensureImageLoaded(item),
+                  loader: () => viewModel.canvas.ensureImageLoaded(item),
                 ),
           child: Container(
             constraints: BoxConstraints(
@@ -893,7 +893,7 @@ class CanvasImageCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ValueListenableBuilder<Map<String, Uint8List>>(
-                      valueListenable: viewModel.imageBytesNotifier,
+                      valueListenable: viewModel.canvas.imageBytesNotifier,
                       builder: (context, bytesMap, _) {
                         final fullBytes = item.bytes.isNotEmpty
                             ? item.bytes
@@ -909,7 +909,7 @@ class CanvasImageCard extends StatelessWidget {
                         if (isSelected &&
                             (fullBytes == null || fullBytes.isEmpty)) {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
-                            viewModel.ensureImageLoaded(item);
+                            viewModel.canvas.ensureImageLoaded(item);
                           });
                         }
 
@@ -951,7 +951,7 @@ class CanvasImageCard extends StatelessWidget {
                       },
                     ),
                     if (isPositionOverlayActive)
-                      if (viewModel.isEditingWatermarkPosition)
+                      if (viewModel.canvas.isEditingWatermarkPosition)
                         WatermarkPositionOverlay(viewModel: viewModel)
                       else
                         CharacterPositionOverlay(viewModel: viewModel),

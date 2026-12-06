@@ -100,18 +100,18 @@ void main() {
 
       repo.addImageForTesting(histImg2);
       repo.addImageForTesting(mainImg);
-      vm.selectImage(mainImg);
+      vm.canvas.selectImage(mainImg);
 
       // 进入批注模式并放置一张不属于历史的外部参考卡片
       vm.board.setAnnotatingImage(true);
       vm.board.addImageNodeToBoard(externalRef);
       expect(vm.board.boardData.imageNodes.length, equals(2));
 
-      await vm.clearImageHistory();
+      await vm.canvas.clearImageHistory();
 
-      expect(vm.gallery.isEmpty, isTrue);
-      expect(vm.selectedImage, isNull);
-      expect(vm.hasUnseenLatest, isFalse);
+      expect(vm.canvas.gallery.isEmpty, isTrue);
+      expect(vm.canvas.selectedImage, isNull);
+      expect(vm.canvas.hasUnseenLatest, isFalse);
       expect(vm.statusMessage, equals('已清空历史记录'));
 
       // 大画布仅保留外部参考卡片，历史图节点 (含主图) 全部移除
@@ -124,8 +124,8 @@ void main() {
       final repo = NovelAiRepository();
       final vm = StudioViewModel(repository: repo);
 
-      await vm.clearImageHistory();
-      expect(vm.gallery.isEmpty, isTrue);
+      await vm.canvas.clearImageHistory();
+      expect(vm.canvas.gallery.isEmpty, isTrue);
       expect(vm.statusMessage, isNull);
     });
   });
@@ -140,7 +140,7 @@ void main() {
       final testImage = _image('test-img');
       repo.addImageForTesting(_image('other-img'));
       repo.addImageForTesting(testImage);
-      vm.selectImage(testImage);
+      vm.canvas.selectImage(testImage);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -183,7 +183,7 @@ void main() {
       // 取消：历史保持不变
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
-      expect(vm.gallery.length, equals(2));
+      expect(vm.canvas.gallery.length, equals(2));
 
       // 再次打开菜单并确认清空
       await tester.tap(find.text('Open Context Menu'));
@@ -195,8 +195,8 @@ void main() {
       await tester.tap(find.text('清空'));
       await tester.pumpAndSettle();
 
-      expect(vm.gallery.isEmpty, isTrue);
-      expect(vm.selectedImage, isNull);
+      expect(vm.canvas.gallery.isEmpty, isTrue);
+      expect(vm.canvas.selectedImage, isNull);
       expect(find.text('已清空历史记录'), findsOneWidget);
     });
   });
@@ -210,7 +210,7 @@ void main() {
 
         final current = _image('current-main');
         repo.addImageForTesting(current);
-        vm.selectImage(current);
+        vm.canvas.selectImage(current);
 
         final imported = await vm.board.importReferenceImageFromBytes(
           kTestPngBytes,
@@ -221,7 +221,7 @@ void main() {
         expect(vm.board.isAnnotatingImage, isTrue);
 
         // 选中图不被劫持：仍是原来的当前图
-        expect(vm.selectedImage?.id, equals('current-main'));
+        expect(vm.canvas.selectedImage?.id, equals('current-main'));
 
         // 主图位仍是当前生成图，导入图只是参考卡片
         final mainNode = vm.board.boardData.imageNodes
@@ -235,7 +235,7 @@ void main() {
         expect(refNode!.isMain, isFalse);
 
         // 导入图不进入生图历史
-        expect(vm.gallery.length, equals(1));
+        expect(vm.canvas.gallery.length, equals(1));
       },
     );
 
@@ -252,7 +252,7 @@ void main() {
 
         expect(imported, isNotNull);
         expect(vm.board.isAnnotatingImage, isTrue);
-        expect(vm.selectedImage, isNull);
+        expect(vm.canvas.selectedImage, isNull);
         expect(vm.board.boardData.imageNodes.length, equals(1));
         expect(
           vm.board.boardData.imageNodes.first.image.id,

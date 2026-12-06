@@ -74,7 +74,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   Future<void> _extract() async {
     final image = widget.image;
     final bytes =
-        await widget.viewModel.ensureImageLoaded(image) ?? image.bytes;
+        await widget.viewModel.canvas.ensureImageLoaded(image) ?? image.bytes;
     if (!mounted) return;
     if (bytes.isEmpty) {
       setState(() {
@@ -96,7 +96,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   }
 
   void _applySeed(int argb) {
-    widget.viewModel.setManualAccentSeed(Color(argb));
+    widget.viewModel.canvas.setManualAccentSeed(Color(argb));
     if (mounted) {
       showCanvasSnackBar(context, context.l10n.paletteAppliedAccent);
     }

@@ -373,7 +373,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
   }
 
   void _selectSortMode(PromptLibrarySortMode mode) {
-    widget.viewModel.setPromptLibrarySortMode(mode);
+    widget.viewModel.library.setSortMode(mode);
     if (_gridScrollController.hasClients) {
       _gridScrollController.jumpTo(0);
     }
@@ -383,7 +383,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
   Widget _buildSortControl(BuildContext context, {required bool compact}) {
     if (_isInboxSelected) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final current = widget.viewModel.promptLibrarySortMode;
+    final current = widget.viewModel.library.sortMode;
 
     if (compact) {
       return Padding(
@@ -501,7 +501,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
             onClose: () => _mutateState(() => _showOrganizerLogs = false),
           );
         }
-        if (!vm.isOrganizingInbox) {
+        if (!vm.inboxOrganizer.isOrganizing) {
           return const SizedBox.shrink();
         }
         return Container(
@@ -525,7 +525,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  vm.inboxOrganizerStatus ?? l10n.libraryInboxRunningBanner,
+                  vm.inboxOrganizer.status ?? l10n.libraryInboxRunningBanner,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -549,7 +549,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 label: l10n.libraryInboxStopOrganizing,
                 variant: AppActionButtonVariant.danger,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                onPressed: () => vm.abortInboxOrganizer(),
+                onPressed: () => vm.inboxOrganizer.abort(),
               ),
             ],
           ),
@@ -564,8 +564,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
       listenable: widget.viewModel.inboxOrganizerNotifier,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final running = vm.isOrganizingInbox;
-        final hasLogs = vm.hasInboxOrganizerLogs;
+        final running = vm.inboxOrganizer.isOrganizing;
+        final hasLogs = vm.inboxOrganizer.hasLogs;
         return LayoutBuilder(
           builder: (context, constraints) {
             final isNarrow = constraints.maxWidth < 600;
@@ -589,7 +589,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      onPressed: () => vm.abortInboxOrganizer(),
+                      onPressed: () => vm.inboxOrganizer.abort(),
                     )
                   else
                     AppActionButton(
@@ -671,8 +671,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
       listenable: widget.viewModel.inboxOrganizerNotifier,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final running = vm.isOrganizingInbox;
-        final hasLogs = vm.hasInboxOrganizerLogs;
+        final running = vm.inboxOrganizer.isOrganizing;
+        final hasLogs = vm.inboxOrganizer.hasLogs;
         if (!running && !hasLogs && !_showOrganizerLogs) {
           return const SizedBox.shrink();
         }
@@ -728,11 +728,11 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
   Widget _buildSyncButton(BuildContext context, {required bool compact}) {
     final l10n = context.l10n;
     final vm = widget.viewModel;
-    final syncing = vm.isSyncingPromptLibrary;
-    final stage = vm.promptSyncStage;
+    final syncing = vm.library.isSyncing;
+    final stage = vm.library.syncStage;
     final autoOn =
-        vm.isPromptAutoSyncEnabled && vm.promptLibrarySyncConfig.isConfigured;
-    final syncErr = vm.lastPromptSyncError;
+        vm.library.isAutoSyncEnabled && vm.library.syncConfig.isConfigured;
+    final syncErr = vm.library.lastSyncError;
     final tooltip = syncing
         ? (stage ?? l10n.librarySyncingLabel)
         : syncErr != null
@@ -977,7 +977,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
       }
     }
 
-    final sortMode = widget.viewModel.promptLibrarySortMode;
+    final sortMode = widget.viewModel.library.sortMode;
     final keepSearchRelevance =
         _searchQuery.trim().isNotEmpty &&
         sortMode == PromptLibrarySortMode.newest;

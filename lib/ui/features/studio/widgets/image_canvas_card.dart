@@ -57,7 +57,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   @override
   void initState() {
     super.initState();
-    _isHistoryOpen = widget.viewModel.canvasHistoryOpen;
+    _isHistoryOpen = widget.viewModel.layout.canvasHistoryOpen;
     _lastVmHistoryOpen = _isHistoryOpen;
     final initial = _computeHistoryStates();
     _targetShowSidebar = initial.showSidebar;
@@ -90,9 +90,11 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _cardListenable = Listenable.merge([
       widget.viewModel,
       widget.viewModel.layout,
+      widget.viewModel.canvas,
     ]);
     widget.viewModel.addListener(_onViewModelChanged);
     widget.viewModel.layout.addListener(_onViewModelChanged);
+    widget.viewModel.canvas.addListener(_onViewModelChanged);
   }
 
   @override
@@ -111,15 +113,18 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
       oldWidget.viewModel.layout.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.canvas.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
       widget.viewModel.layout.addListener(_onViewModelChanged);
+      widget.viewModel.canvas.addListener(_onViewModelChanged);
       _cardListenable = Listenable.merge([
         widget.viewModel,
         widget.viewModel.layout,
+        widget.viewModel.canvas,
       ]);
     }
-    if (_lastVmHistoryOpen != widget.viewModel.canvasHistoryOpen) {
-      _lastVmHistoryOpen = widget.viewModel.canvasHistoryOpen;
+    if (_lastVmHistoryOpen != widget.viewModel.layout.canvasHistoryOpen) {
+      _lastVmHistoryOpen = widget.viewModel.layout.canvasHistoryOpen;
       _isHistoryOpen = _lastVmHistoryOpen;
     }
     if (oldWidget.viewModel != widget.viewModel ||
@@ -132,6 +137,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   void dispose() {
     widget.viewModel.removeListener(_onViewModelChanged);
     widget.viewModel.layout.removeListener(_onViewModelChanged);
+    widget.viewModel.canvas.removeListener(_onViewModelChanged);
     _historyController.removeListener(_onHistoryControllerChanged);
     _historyCurve.dispose();
     _buttonCurve.dispose();
@@ -144,12 +150,12 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   ({bool showSidebar, bool showButton}) _computeHistoryStates() {
     final viewModel = widget.viewModel;
     final isEditingPositions =
-        viewModel.isEditingCharacterPositions ||
-        viewModel.isEditingWatermarkPosition;
+        viewModel.workbench.isEditingCharacterPositions ||
+        viewModel.canvas.isEditingWatermarkPosition;
     final isAnnotating = viewModel.board.isAnnotatingImage;
     final isInpaintTab =
         !widget.compact &&
-        viewModel.activeSidebarTab == StudioSidebarTab.inpaint &&
+        viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
         !isEditingPositions;
     return (
       showSidebar:
@@ -167,8 +173,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
   void _onViewModelChanged() {
     if (!mounted) return;
-    if (_lastVmHistoryOpen != widget.viewModel.canvasHistoryOpen) {
-      _lastVmHistoryOpen = widget.viewModel.canvasHistoryOpen;
+    if (_lastVmHistoryOpen != widget.viewModel.layout.canvasHistoryOpen) {
+      _lastVmHistoryOpen = widget.viewModel.layout.canvasHistoryOpen;
       _isHistoryOpen = _lastVmHistoryOpen;
     }
     _syncAnimations();
@@ -247,12 +253,12 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       setState(() => _isHistoryOpen = isOpen);
     }
     _lastVmHistoryOpen = isOpen;
-    widget.viewModel.setCanvasHistoryOpen(isOpen);
+    widget.viewModel.layout.setCanvasHistoryOpen(isOpen);
     _syncAnimations();
   }
 
   void _viewLatest() {
-    widget.viewModel.selectLatestImage();
+    widget.viewModel.canvas.selectLatestImage();
     _stream.scrollToTop();
   }
 
@@ -278,22 +284,22 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
           : _emptyListenable,
       builder: (context, _) {
         final viewModel = widget.viewModel;
-        if (_lastVmHistoryOpen != viewModel.canvasHistoryOpen) {
-          _lastVmHistoryOpen = viewModel.canvasHistoryOpen;
+        if (_lastVmHistoryOpen != viewModel.layout.canvasHistoryOpen) {
+          _lastVmHistoryOpen = viewModel.layout.canvasHistoryOpen;
           _isHistoryOpen = _lastVmHistoryOpen;
         }
-        final gallery = viewModel.gallery;
+        final gallery = viewModel.canvas.gallery;
         final isGenerating = viewModel.isGenerating;
         final isEditingPositions =
-            viewModel.isEditingCharacterPositions ||
-            viewModel.isEditingWatermarkPosition;
+            viewModel.workbench.isEditingCharacterPositions ||
+            viewModel.canvas.isEditingWatermarkPosition;
         final isAnnotating = viewModel.board.isAnnotatingImage;
         final isInpaintTab =
             !widget.compact &&
-            viewModel.activeSidebarTab == StudioSidebarTab.inpaint &&
+            viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
             !isEditingPositions;
         final selectedImage =
-            viewModel.selectedImage ??
+            viewModel.canvas.selectedImage ??
             (gallery.isNotEmpty ? gallery.first : null);
 
         final showEmptyState =
@@ -445,7 +451,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                             padding: EdgeInsets.only(
                                               right:
                                                   viewModel
-                                                      .isLeftSidebarCollapsed
+                                                      .layout.isLeftSidebarCollapsed
                                                   ? 8
                                                   : 0,
                                             ),
@@ -455,7 +461,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                           ),
                                         ),
                                       ),
-                                    if (viewModel.isLeftSidebarCollapsed)
+                                    if (viewModel.layout.isLeftSidebarCollapsed)
                                       CanvasQuickGenerateButton(
                                         viewModel: viewModel,
                                       ),
@@ -467,7 +473,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                           // 左上角浮动操作栏 (仅桌面端左侧栏完全收起时显示：
                           // 常规画板提供 展开 + 词库/标签/设置 直达；特殊模式仅保留轻量展开键)
                           if (!widget.compact &&
-                              viewModel.isLeftSidebarCollapsed)
+                              viewModel.layout.isLeftSidebarCollapsed)
                             Positioned(
                               top: 14,
                               left: 14,
@@ -486,7 +492,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                       tooltip:
                                           context.l10n.sidebarExpandTooltip,
                                       onPressed:
-                                          viewModel.toggleLeftSidebarCollapsed,
+                                          viewModel.layout.toggleLeftSidebarCollapsed,
                                     )
                                   : CanvasCollapsedQuickDock(
                                       viewModel: viewModel,
@@ -500,14 +506,14 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                             right: 0,
                             child: IgnorePointer(
                               ignoring:
-                                  !viewModel.hasUnseenLatest ||
+                                  !viewModel.canvas.hasUnseenLatest ||
                                   gallery.isEmpty ||
                                   isEditingPositions ||
                                   isAnnotating,
                               child: Center(
                                 child: AppPanelReveal(
                                   visible:
-                                      viewModel.hasUnseenLatest &&
+                                      viewModel.canvas.hasUnseenLatest &&
                                       gallery.isNotEmpty &&
                                       !isEditingPositions &&
                                       !isAnnotating,
@@ -516,7 +522,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                   slideOffset: -AppMotionDistances.base,
                                   child: UnseenLatestBanner(
                                     onViewLatest: _viewLatest,
-                                    onDismiss: viewModel.dismissUnseenBanner,
+                                    onDismiss: viewModel.canvas.dismissUnseenBanner,
                                   ),
                                 ),
                               ),

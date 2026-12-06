@@ -53,23 +53,23 @@ class _InpaintPageState extends State<InpaintPage> {
   void initState() {
     super.initState();
     _promptController = RichPromptTextController(
-      text: widget.viewModel.inpaintParams.customPrompt,
+      text: widget.viewModel.inpaint.params.customPrompt,
     );
     _negativeController = RichPromptTextController(
-      text: widget.viewModel.inpaintParams.customNegativePrompt,
+      text: widget.viewModel.inpaint.params.customNegativePrompt,
     );
   }
 
   @override
   void didUpdateWidget(InpaintPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.viewModel.inpaintParams.customPrompt != _promptController.text) {
-      _promptController.text = widget.viewModel.inpaintParams.customPrompt;
+    if (widget.viewModel.inpaint.params.customPrompt != _promptController.text) {
+      _promptController.text = widget.viewModel.inpaint.params.customPrompt;
     }
-    if (widget.viewModel.inpaintParams.customNegativePrompt !=
+    if (widget.viewModel.inpaint.params.customNegativePrompt !=
         _negativeController.text) {
       _negativeController.text =
-          widget.viewModel.inpaintParams.customNegativePrompt;
+          widget.viewModel.inpaint.params.customNegativePrompt;
     }
   }
 
@@ -91,12 +91,13 @@ class _InpaintPageState extends State<InpaintPage> {
           widget.viewModel,
           widget.viewModel.workbench,
           widget.viewModel.inpaint,
+          widget.viewModel.canvas,
         ],
       ]),
       builder: (context, _) {
         final vm = widget.viewModel;
-        final inpaint = vm.inpaintParams;
-        final geometry = vm.inpaintGeometry;
+        final inpaint = vm.inpaint.params;
+        final geometry = vm.inpaint.geometry;
         final isFocus = inpaint.mode == InpaintMode.focus;
         final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
         final inpaintModel = inpaint.customModel ?? vm.params.model;
@@ -161,7 +162,7 @@ class _InpaintPageState extends State<InpaintPage> {
                 ],
                 selectedValue: inpaint.mode,
                 expand: true,
-                onValueChanged: vm.setInpaintMode,
+                onValueChanged: vm.inpaint.setMode,
               ),
               const SizedBox(height: AppSpacing.lg),
 
@@ -176,7 +177,7 @@ class _InpaintPageState extends State<InpaintPage> {
                       const SizedBox(height: AppSpacing.lg),
                     ],
                     if (isAiEdit) ...[
-                      _buildAiEditCard(context, vm.imageEditModelInfo),
+                      _buildAiEditCard(context, vm.inpaint.imageEditModelInfo),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                   ],
@@ -204,7 +205,7 @@ class _InpaintPageState extends State<InpaintPage> {
                             labelOf: (v) =>
                                 v.isEmpty ? l10n.inpaintAiEditFollowSource : v,
                             iconOf: (_) => Icons.aspect_ratio_rounded,
-                            onChanged: vm.setInpaintAiEditAspectRatio,
+                            onChanged: vm.inpaint.setAiEditAspectRatio,
                           ),
                         ],
                       ),
@@ -229,7 +230,7 @@ class _InpaintPageState extends State<InpaintPage> {
                                 : v,
                             iconOf: (_) =>
                                 Icons.photo_size_select_actual_outlined,
-                            onChanged: vm.setInpaintAiEditResolution,
+                            onChanged: vm.inpaint.setAiEditResolution,
                           ),
                         ],
                       ),
@@ -246,7 +247,7 @@ class _InpaintPageState extends State<InpaintPage> {
                   value: inpaint.contextPadding.round(),
                   min: 16,
                   max: 192,
-                  onChanged: (v) => vm.setInpaintContextPadding(v.toDouble()),
+                  onChanged: (v) => vm.inpaint.setContextPadding(v.toDouble()),
                 ),
                 const SizedBox(height: AppSpacing.md),
               ],
@@ -258,7 +259,7 @@ class _InpaintPageState extends State<InpaintPage> {
                   min: 0.0,
                   max: 1.0,
                   fractionDigits: 2,
-                  onChanged: vm.setInpaintStrength,
+                  onChanged: vm.inpaint.setStrength,
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -268,7 +269,7 @@ class _InpaintPageState extends State<InpaintPage> {
                   min: 0.0,
                   max: 1.0,
                   fractionDigits: 2,
-                  onChanged: vm.setInpaintNoise,
+                  onChanged: vm.inpaint.setNoise,
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ] else
@@ -288,7 +289,7 @@ class _InpaintPageState extends State<InpaintPage> {
                     ? l10n.inpaintReuseMainPromptAsInstruction
                     : l10n.inpaintReuseMainPrompt,
                 value: inpaint.useMainPrompt,
-                onChanged: vm.setInpaintUseMainPrompt,
+                onChanged: vm.inpaint.setUseMainPrompt,
               ),
               const SizedBox(height: AppSpacing.sm),
               if (!inpaint.useMainPrompt) ...[
@@ -311,7 +312,7 @@ class _InpaintPageState extends State<InpaintPage> {
                       ClearTextLink(
                         onTap: () {
                           _promptController.clear();
-                          vm.setInpaintCustomPrompt('');
+                          vm.inpaint.setCustomPrompt('');
                         },
                       ),
                   ],
@@ -319,7 +320,7 @@ class _InpaintPageState extends State<InpaintPage> {
                 const SizedBox(height: 6),
                 PromptEditorCard(
                   controller: _promptController,
-                  onChanged: vm.setInpaintCustomPrompt,
+                  onChanged: vm.inpaint.setCustomPrompt,
                   hintText: isAiEdit
                       ? l10n.inpaintInstructionHint
                       : l10n.inpaintPromptHint,
@@ -351,7 +352,7 @@ class _InpaintPageState extends State<InpaintPage> {
                   context: context,
                   label: l10n.inpaintReuseMainNegative,
                   value: inpaint.useMainNegative,
-                  onChanged: vm.setInpaintUseMainNegative,
+                  onChanged: vm.inpaint.setUseMainNegative,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 if (!inpaint.useMainNegative) ...[
@@ -373,7 +374,7 @@ class _InpaintPageState extends State<InpaintPage> {
                         ClearTextLink(
                           onTap: () {
                             _negativeController.clear();
-                            vm.setInpaintCustomNegativePrompt('');
+                            vm.inpaint.setCustomNegativePrompt('');
                           },
                         ),
                     ],
@@ -381,7 +382,7 @@ class _InpaintPageState extends State<InpaintPage> {
                   const SizedBox(height: 6),
                   PromptEditorCard(
                     controller: _negativeController,
-                    onChanged: vm.setInpaintCustomNegativePrompt,
+                    onChanged: vm.inpaint.setCustomNegativePrompt,
                     readOnly: ucLocked,
                     hintText: ucLocked
                         ? l10n.promptsMediumUcLocked

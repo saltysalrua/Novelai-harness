@@ -240,8 +240,8 @@ void main() {
         addTearDown(suffixController.dispose);
 
         // 添加一个角色
-        viewModel.addCharacterPrompt();
-        viewModel.updateCharacterPrompt(
+        viewModel.workbench.addCharacterPrompt();
+        viewModel.workbench.updateCharacterPrompt(
           viewModel.params.characterPrompts.first.copyWith(
             name: '银发少女',
             prompt: '1girl, silver hair',
@@ -333,8 +333,8 @@ void main() {
         addTearDown(prefixController.dispose);
         addTearDown(suffixController.dispose);
 
-        viewModel.addCharacterPrompt();
-        viewModel.updateCharacterPrompt(
+        viewModel.workbench.addCharacterPrompt();
+        viewModel.workbench.updateCharacterPrompt(
           viewModel.params.characterPrompts.first.copyWith(
             name: '银发少女',
             prompt: '1girl, silver hair',

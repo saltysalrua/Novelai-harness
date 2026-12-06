@@ -740,7 +740,7 @@ void main() {
         await tester.runAsync(() async {
           await tester.tap(find.text('立即云同步 (双向合并)'));
           final deadline = DateTime.now().add(const Duration(seconds: 5));
-          while (vm.promptLibraryEntries.isEmpty &&
+          while (vm.library.entries.isEmpty &&
               DateTime.now().isBefore(deadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 25));
           }
@@ -748,8 +748,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 4));
 
-        expect(vm.promptLibraryEntries.length, 1);
-        expect(vm.promptLibraryEntries.first.title, '云端同步测试词条');
+        expect(vm.library.entries.length, 1);
+        expect(vm.library.entries.first.title, '云端同步测试词条');
 
         // Close dialog and verify card is visible in gallery
         await tester.tap(find.text('关闭'));
@@ -770,7 +770,7 @@ void main() {
         });
 
         await tester.runAsync(
-          () => vm.savePromptSyncConfig(
+          () => vm.library.saveSyncConfig(
             const PromptLibrarySyncConfig(
               endpoint: 'https://sync.example.com',
               token: 'ui-token',
@@ -831,7 +831,7 @@ void main() {
         await tester.runAsync(() async {
           await tester.tap(confirmBtn);
           final deadline = DateTime.now().add(const Duration(seconds: 5));
-          while (vm.promptLibraryEntries.isEmpty &&
+          while (vm.library.entries.isEmpty &&
               DateTime.now().isBefore(deadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 25));
           }
@@ -839,8 +839,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 4));
 
-        expect(vm.promptLibraryEntries.length, 1);
-        expect(vm.promptLibraryEntries.first.title, '云端同步测试词条');
+        expect(vm.library.entries.length, 1);
+        expect(vm.library.entries.first.title, '云端同步测试词条');
 
         await tester.tap(find.text('关闭'));
         await tester.pump();
@@ -1016,22 +1016,20 @@ void main() {
           promptLibraryService: PromptLibraryService.instance,
           promptLibrarySyncService: syncSvc,
         );
-        vm.promptAutoSyncDebounceDelayForTest = const Duration(
-          milliseconds: 40,
-        );
+        vm.library.setAutoSyncDebounceDelay(const Duration(milliseconds: 40));
         addTearDown(vm.dispose);
 
         await vm.init();
         // Wait for startup background auto-sync to complete
         await Future<void>.delayed(const Duration(milliseconds: 120));
         expect(
-          vm.promptLibraryEntries.any((e) => e.id == 'remote_seed'),
+          vm.library.entries.any((e) => e.id == 'remote_seed'),
           isTrue,
         );
 
         // Rapid local mutations should debounce into automatic push
         final now = DateTime.now();
-        await vm.addPromptCombo(
+        await vm.library.addEntry(
           PromptComboEntry(
             id: 'local_auto_1',
             title: '本地自动上传1',
@@ -1041,7 +1039,7 @@ void main() {
             updatedAt: now,
           ),
         );
-        await vm.addPromptCombo(
+        await vm.library.addEntry(
           PromptComboEntry(
             id: 'local_auto_2',
             title: '本地自动上传2',
@@ -1063,10 +1061,10 @@ void main() {
         );
 
         // Turning auto-sync OFF prevents subsequent local mutations from pushing
-        await vm.savePromptSyncConfig(
-          vm.promptLibrarySyncConfig.copyWith(autoSyncEnabled: false),
+        await vm.library.saveSyncConfig(
+          vm.library.syncConfig.copyWith(autoSyncEnabled: false),
         );
-        await vm.addPromptCombo(
+        await vm.library.addEntry(
           PromptComboEntry(
             id: 'local_manual_only',
             title: '关闭自动同步后新增',
@@ -1194,9 +1192,7 @@ void main() {
           promptLibrarySyncService: syncSvc,
           sessionLogBaseDir: dir.path,
         );
-        vm.promptAutoSyncDebounceDelayForTest = const Duration(
-          milliseconds: 30,
-        );
+        vm.library.setAutoSyncDebounceDelay(const Duration(milliseconds: 30));
         addTearDown(vm.dispose);
 
         // Seed 1 inbox item before init so vm loads it into _promptInboxItems
@@ -1228,18 +1224,18 @@ void main() {
           reasoning: false,
         );
         expect(
-          vm.resolveInboxOrganizerThinkingEffort(thinkingModel),
+          vm.inboxOrganizer.resolveThinkingEffort(thinkingModel),
           ThinkingEffort.low,
         );
-        expect(vm.resolveInboxOrganizerThinkingEffort(plainModel), isNull);
-        await vm.updateInboxOrganizerSettings(thinkingEffort: 'xhigh');
+        expect(vm.inboxOrganizer.resolveThinkingEffort(plainModel), isNull);
+        await vm.inboxOrganizer.updateSettings(thinkingEffort: 'xhigh');
         expect(
-          vm.resolveInboxOrganizerThinkingEffort(thinkingModel),
+          vm.inboxOrganizer.resolveThinkingEffort(thinkingModel),
           ThinkingEffort.high,
         );
-        await vm.updateInboxOrganizerSettings(thinkingEffort: '');
+        await vm.inboxOrganizer.updateSettings(thinkingEffort: '');
         expect(
-          vm.resolveInboxOrganizerThinkingEffort(thinkingModel),
+          vm.inboxOrganizer.resolveThinkingEffort(thinkingModel),
           ThinkingEffort.high,
         );
 
@@ -1301,7 +1297,7 @@ void main() {
           },
         );
 
-        await vm.startBackgroundInboxOrganizer(
+        await vm.inboxOrganizer.start(
           overrideProviderForTest: fakeProvider,
           overrideMultimodalForTest: false,
         );

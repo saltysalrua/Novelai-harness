@@ -624,7 +624,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final colors = context.colors;
     final l10n = context.l10n;
     final currentId = widget.initialEntry?.id;
-    final allEntries = widget.viewModel.promptLibraryEntries;
+    final allEntries = widget.viewModel.library.entries;
     final existingSeriesGroups = groupEntriesBySeries(allEntries);
     final currentSeries = _seriesController.text.trim();
     final currentSeriesLower = currentSeries.toLowerCase();
@@ -746,7 +746,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final colors = context.colors;
     final l10n = context.l10n;
     final currentId = widget.initialEntry?.id;
-    final allEntries = widget.viewModel.promptLibraryEntries;
+    final allEntries = widget.viewModel.library.entries;
     final byId = <String, PromptComboEntry>{
       for (final e in allEntries)
         if (e.id.isNotEmpty) e.id: e,
@@ -892,8 +892,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
 
   void _importRefsFromCurrentWorkspace() {
     final vm = widget.viewModel;
-    final wsPrecise = vm.preciseReferences;
-    final wsVibes = vm.vibeReferences;
+    final wsPrecise = vm.workbench.preciseReferences;
+    final wsVibes = vm.workbench.vibeReferences;
     if (wsPrecise.isEmpty && wsVibes.isEmpty) {
       showAppToast(
         context,

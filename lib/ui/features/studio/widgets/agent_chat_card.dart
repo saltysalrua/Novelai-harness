@@ -147,6 +147,28 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 供年轻布局窗口外锚点的插值估算使用
   Map<int, double>? _anchorOldOffsets;
 
+  late Listenable _chatListenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _chatListenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.chat,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentChatCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _chatListenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.chat,
+      ]);
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -158,7 +180,7 @@ class AgentChatCardState extends State<AgentChatCard> {
 
   bool _shouldShowScrollToBottom() {
     if (!_followSuspended || _currentView != _AgentCardView.chat) return false;
-    if (widget.viewModel.messages.isEmpty) return false;
+    if (widget.viewModel.chat.messages.isEmpty) return false;
     if (!_scrollController.hasClients ||
         !_scrollController.position.hasContentDimensions) {
       return false;
@@ -268,7 +290,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// - 若用户向上滚动翻看历史或刚发起过滚动 (冷却期)，保持原地绝不强拉。
   ///   跟随跳转后链式校验最多 4 帧，兜底 maxScrollExtent 估算延迟结算。
   void _autoScrollOnStream() {
-    if (_followMutedByUser || !widget.viewModel.isChatStreaming) return;
+    if (_followMutedByUser || !widget.viewModel.chat.isChatStreaming) return;
     if (!_scrollController.hasClients ||
         !_scrollController.position.hasContentDimensions) {
       return;
@@ -292,7 +314,7 @@ class AgentChatCardState extends State<AgentChatCard> {
           epoch != _followEpoch ||
           _currentView != _AgentCardView.chat ||
           _followMutedByUser ||
-          !widget.viewModel.isChatStreaming ||
+          !widget.viewModel.chat.isChatStreaming ||
           !_scrollController.hasClients) {
         return;
       }
@@ -332,10 +354,10 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 冻结开始：以当前实时数据拍快照 (重复调用幂等，不覆盖旧快照)
   void _engageExtentFreeze() {
     if (_frozenMessages != null) return;
-    _frozenMessages = List<AgentMessage>.of(widget.viewModel.messages);
-    _frozenStreamingActive = widget.viewModel.isChatStreaming;
-    _frozenQuestion = widget.viewModel.activeQuestionPrompt;
-    _frozenThinkingExpanded = widget.viewModel.isThinkingExpanded;
+    _frozenMessages = List<AgentMessage>.of(widget.viewModel.chat.messages);
+    _frozenStreamingActive = widget.viewModel.chat.isChatStreaming;
+    _frozenQuestion = widget.viewModel.chat.activeQuestionPrompt;
+    _frozenThinkingExpanded = widget.viewModel.chat.isThinkingExpanded;
   }
 
   /// 冻结解除：恢复实时数据渲染；若手势结束在底部 (跟随已恢复)，
@@ -564,8 +586,8 @@ class AgentChatCardState extends State<AgentChatCard> {
 
   /// 切换至历史时刻回溯视图 (流式中则先中断)
   void openRewindView() {
-    if (widget.viewModel.isChatStreaming) {
-      widget.viewModel.abortChat();
+    if (widget.viewModel.chat.isChatStreaming) {
+      widget.viewModel.chat.abortChat();
     }
     _switchView(_AgentCardView.rewind);
   }
@@ -602,12 +624,12 @@ class AgentChatCardState extends State<AgentChatCard> {
     }
 
     _lastEscPressTime = now;
-    if (widget.viewModel.isEditingCharacterPositions) {
-      widget.viewModel.setEditingCharacterPositions(false);
+    if (widget.viewModel.workbench.isEditingCharacterPositions) {
+      widget.viewModel.workbench.setEditingCharacterPositions(false);
       return;
     }
-    if (widget.viewModel.isChatStreaming) {
-      widget.viewModel.abortChat();
+    if (widget.viewModel.chat.isChatStreaming) {
+      widget.viewModel.chat.abortChat();
     }
   }
 
@@ -617,11 +639,11 @@ class AgentChatCardState extends State<AgentChatCard> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: TickerMode.valuesOf(context).enabled
-          ? widget.viewModel
+          ? _chatListenable
           : _emptyListenable,
       builder: (context, _) {
         // ViewModel 就地变更，不能比较 oldWidget.viewModel（它是同一个实例）。
-        final sessionId = widget.viewModel.currentSessionId;
+        final sessionId = widget.viewModel.chat.currentSessionId;
         if (_renderedSessionId != sessionId) {
           _renderedSessionId = sessionId;
           _clearExtentFreeze();
@@ -636,7 +658,7 @@ class AgentChatCardState extends State<AgentChatCard> {
         } else {
           // 流式收尾瞬间：流式气泡被定稿消息替换 (Element 换型 + 进度条剥离)，
           // 末尾高度可能瞬态落差几到几十像素；未暂停跟随时静默贴底结算
-          final streamingNow = widget.viewModel.isChatStreaming;
+          final streamingNow = widget.viewModel.chat.isChatStreaming;
           if (_wasStreaming && !streamingNow && !_followSuspended) {
             _lastUserScrollIntentAt = null;
             _scrollToBottom(animate: false);
@@ -647,7 +669,7 @@ class AgentChatCardState extends State<AgentChatCard> {
           // 拖拽冻结期间判定走冻结值，Ctrl+O 补偿随之推迟到手势解除冻结时生效
           final thinkingNow = _extentFrozen
               ? _frozenThinkingExpanded
-              : widget.viewModel.isThinkingExpanded;
+              : widget.viewModel.chat.isThinkingExpanded;
           if (thinkingNow != _lastThinkingExpanded) {
             _lastThinkingExpanded = thinkingNow;
             _preserveTopAnchorAcrossRebuild();
@@ -791,13 +813,13 @@ class AgentChatCardState extends State<AgentChatCard> {
   }
 
   void _handleRewindMessage(String messageId) {
-    widget.viewModel.rewindToMessage(messageId);
+    widget.viewModel.chat.rewindToMessage(messageId);
   }
 
   /// 顶部预设切换栏 + 显式回溯 + 会话管理入口 (桌面/移动端统一布局)
   Widget _buildPresetHeaderBar() {
     final colors = context.colors;
-    final currentPreset = widget.viewModel.currentPreset;
+    final currentPreset = widget.viewModel.chat.currentPreset;
     final presets = widget.viewModel.presets;
 
     return Container(
@@ -838,10 +860,10 @@ class AgentChatCardState extends State<AgentChatCard> {
             iconSize: 16,
             tooltip: context.l10n.sessionNew,
             variant: AppIconButtonVariant.ghost,
-            onPressed: widget.viewModel.isChatStreaming
+            onPressed: widget.viewModel.chat.isChatStreaming
                 ? null
                 : () async {
-                    await widget.viewModel.createNewSession();
+                    await widget.viewModel.chat.createNewSession();
                     if (mounted) _scrollToBottom(animate: false);
                   },
           ),
@@ -957,16 +979,16 @@ class AgentChatCardState extends State<AgentChatCard> {
   Widget _buildMessageList() {
     // 握把/触控拖拽手势期间以冻结快照渲染，延后实时内容增删
     final frozen = _extentFrozen;
-    final messages = frozen ? _frozenMessages! : widget.viewModel.messages;
+    final messages = frozen ? _frozenMessages! : widget.viewModel.chat.messages;
     final isStreaming = frozen
         ? _frozenStreamingActive
-        : widget.viewModel.isChatStreaming;
+        : widget.viewModel.chat.isChatStreaming;
     final activePrompt = frozen
         ? _frozenQuestion
-        : widget.viewModel.activeQuestionPrompt;
+        : widget.viewModel.chat.activeQuestionPrompt;
     final thinkingExpanded = frozen
         ? _frozenThinkingExpanded
-        : widget.viewModel.isThinkingExpanded;
+        : widget.viewModel.chat.isThinkingExpanded;
 
     final ({
       Map<int, List<AgentMessage?>> pairedByAssistant,
@@ -996,7 +1018,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     }
 
     final list = ListView.builder(
-      key: ValueKey(widget.viewModel.currentSessionId),
+      key: ValueKey(widget.viewModel.chat.currentSessionId),
       controller: _scrollController,
       padding: const EdgeInsets.all(12),
       // 提高预渲染视口，配合 Widget 缓存让快速滚动不逐帧解析 Markdown
@@ -1012,7 +1034,7 @@ class AgentChatCardState extends State<AgentChatCard> {
           // 气泡内容增长时顺带驱动底部跟随滚动判定。
           // 拖拽冻结期间返回最近一次构建的气泡实体，内容高度不动
           return ListenableBuilder(
-            listenable: widget.viewModel.streamingText,
+            listenable: widget.viewModel.chat.streamingText,
             builder: (context, _) {
               final frozenBubble = _frozenStreamingBubble;
               if (_extentFrozen && frozenBubble != null) {
@@ -1020,10 +1042,10 @@ class AgentChatCardState extends State<AgentChatCard> {
               }
               _autoScrollOnStream();
               final bubble = StreamingMessageBubble(
-                thoughts: widget.viewModel.streamingText.thoughts,
-                content: widget.viewModel.streamingText.content,
+                thoughts: widget.viewModel.chat.streamingText.thoughts,
+                content: widget.viewModel.chat.streamingText.content,
                 thinkingExpanded: thinkingExpanded,
-                notice: widget.viewModel.streamingText.notice,
+                notice: widget.viewModel.chat.streamingText.notice,
               );
               _frozenStreamingBubble = bubble;
               return bubble;
@@ -1044,7 +1066,7 @@ class AgentChatCardState extends State<AgentChatCard> {
         final pairedResults =
             pairing.pairedByAssistant[index] ?? const <AgentMessage?>[];
         final isMerged = pairing.mergedToolIndices.contains(index);
-        final libraryEntries = widget.viewModel.promptLibraryEntries;
+        final libraryEntries = widget.viewModel.library.entries;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&

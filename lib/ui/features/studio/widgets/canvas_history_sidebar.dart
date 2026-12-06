@@ -29,7 +29,7 @@ class CanvasHistorySidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gallery = viewModel.gallery;
+    final gallery = viewModel.canvas.gallery;
     final isGenerating = viewModel.isGenerating;
 
     return Column(
@@ -54,7 +54,7 @@ class CanvasHistorySidebar extends StatelessWidget {
                     }
                     final item = gallery[isGenerating ? index - 1 : index];
                     final isSelected = isGenerating
-                        ? !viewModel.isViewingLatest &&
+                        ? !viewModel.canvas.isViewingLatest &&
                               selectedImage?.id == item.id
                         : selectedImage?.id == item.id;
                     return _ImageHistoryThumb(
@@ -170,7 +170,7 @@ class _ImageHistoryThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final index = viewModel.gallery.indexOf(item);
+    final index = viewModel.canvas.gallery.indexOf(item);
     final thumb =
         item.thumbnailBytes ?? (item.bytes.isNotEmpty ? item.bytes : null);
 
@@ -189,7 +189,7 @@ class _ImageHistoryThumb extends StatelessWidget {
       badgeLabel: historyBadgeLabelOf(context.l10n, item.provenance),
       badgeColor: Colors.black.withValues(alpha: 0.72),
       onTap: () {
-        viewModel.selectImage(item);
+        viewModel.canvas.selectImage(item);
         if (scrollToStream) stream.scrollToItem(index, item.id);
       },
       onContextMenu: (position) => showImageContextMenu(
@@ -215,10 +215,10 @@ class _GeneratingHistoryThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppThumbnailCard(
-      isSelected: viewModel.isViewingLatest,
+      isSelected: viewModel.canvas.isViewingLatest,
       aspectRatio: imageAspectRatioOf(viewModel.params),
       onTap: () {
-        viewModel.selectLatestImage();
+        viewModel.canvas.selectLatestImage();
         stream.scrollToTop();
       },
       // 去噪中间帧仅在缩略图内部局部重绘，生成期间侧栏零重建

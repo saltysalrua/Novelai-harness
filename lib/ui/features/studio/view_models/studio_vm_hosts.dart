@@ -10,29 +10,27 @@ class _StudioBoardHost implements BoardControllerHost {
   final StudioViewModel _vm;
 
   @override
-  NaiGeneratedImage? get boardSelectedImage => _vm._selectedImage;
+  NaiGeneratedImage? get boardSelectedImage => _vm.canvas.selectedImage;
 
   @override
   void onBoardSelectedImageChanged(NaiGeneratedImage image) {
-    _vm._selectedImage = image;
+    _vm.canvas.setSelectedImageQuietly(image);
   }
 
   @override
   Future<Uint8List?> ensureBoardImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   Future<void> sendChatMessage(
     String text, {
     List<AgentMessageImage>? images,
-  }) => _vm.sendChatMessage(text, images: images);
+  }) => _vm.chat.sendChatMessage(text, images: images);
 
   @override
   void exitOtherCanvasEditModes() {
     _vm.workbench.exitCharacterPositionEditingQuietly();
-    if (_vm._isEditingWatermarkPosition) {
-      _vm._isEditingWatermarkPosition = false;
-    }
+    _vm.canvas.exitWatermarkPositionEditingQuietly();
   }
 
   @override
@@ -46,6 +44,146 @@ class _StudioBoardHost implements BoardControllerHost {
 
   @override
   void requestGlobalNotify() => _vm._notifyFromBoard();
+}
+
+/// 对话与会话领域控制器的宿主适配器
+class _StudioChatSessionHost implements ChatSessionHost {
+  _StudioChatSessionHost(this._vm);
+
+  final StudioViewModel _vm;
+
+  @override
+  AppConfig get config => _vm._config;
+
+  @override
+  NaiGenerationParams get params => _vm._params;
+
+  @override
+  AppLocalizations get l10n => _vm.vmL10n;
+
+  @override
+  List<PromptComboEntry> get promptLibraryEntries => _vm.library.entries;
+
+  @override
+  bool get useLegacyLibrarySyncOnly => _vm._useLegacyLibrarySyncOnly;
+
+  @override
+  ThinkingEffort get currentThinkingEffort => _vm._currentThinkingEffort;
+
+  @override
+  void setThinkingEffortQuietly(ThinkingEffort effort) {
+    _vm._currentThinkingEffort = effort;
+  }
+
+  @override
+  void rebuildHarnessAndTools() => _vm._setupHarnessAndTools();
+
+  @override
+  void updateParams(NaiGenerationParams newParams) =>
+      _vm.updateParams(newParams);
+
+  @override
+  void setStatusMessage(String? message) => _vm._statusMessage = message;
+
+  @override
+  void clearErrorMessage() => _vm._errorMessage = null;
+
+  @override
+  void reportError(
+    String message, {
+    AppNoticeSource source = AppNoticeSource.agent,
+    bool notify = true,
+  }) => _vm.reportError(message, source: source, notify: notify);
+
+  @override
+  String displayNameForModelKey(String key) => _vm.displayNameForModelKey(key);
+
+  @override
+  Future<void> recordSessionTombstones(Iterable<String> sessionIds) =>
+      _vm._libraryService.recordScopeTombstones(
+        CloudSyncScope.sessions.id,
+        sessionIds.map((id) => 'session:$id'),
+      );
+
+  @override
+  void scheduleCloudSync() => _vm.cloudSync.scheduleAutoSync();
+
+  @override
+  Future<void> dispatchSlashCommand(String command) =>
+      _vm._handleSlashCommand(command);
+
+  @override
+  void requestGlobalNotify() => _vm._notifyFromBoard();
+}
+
+/// 主画板与图库领域控制器的宿主适配器
+class _StudioCanvasGalleryHost implements CanvasGalleryHost {
+  _StudioCanvasGalleryHost(this._vm);
+
+  final StudioViewModel _vm;
+
+  @override
+  AppConfig get config => _vm._config;
+
+  @override
+  AppLocalizations get l10n => _vm.vmL10n;
+
+  @override
+  bool get isBoardAnnotating => _vm.board.isAnnotatingImage;
+
+  @override
+  StudioSidebarTab get activeSidebarTab => _vm.layout.activeSidebarTab;
+
+  @override
+  NaiGeneratedImage? get pinnedInpaintSourceImage =>
+      _vm.inpaint.pinnedSourceImage;
+
+  @override
+  void hydratePinnedInpaintSourceBytes(String imageId, Uint8List bytes) =>
+      _vm.inpaint.hydratePinnedSourceBytes(imageId, bytes);
+
+  @override
+  void pruneBoardHistoryNodes(
+    Set<String> removedIds, {
+    NaiGeneratedImage? mainReplacement,
+  }) => _vm.board.pruneHistoryNodes(
+    removedIds,
+    mainReplacement: mainReplacement,
+  );
+
+  @override
+  void exitCharacterPositionEditingQuietly() =>
+      _vm.workbench.exitCharacterPositionEditingQuietly();
+
+  @override
+  void exitBoardAnnotatingModeQuietly() =>
+      _vm.board.exitAnnotatingModeQuietly();
+
+  @override
+  void exitInpaintModeQuietly() =>
+      _vm.layout.exitInpaintMode(expandSidebar: false);
+
+  @override
+  void replaceConfigInMemory(AppConfig next) {
+    _vm._config = next;
+  }
+
+  @override
+  void debounceSaveConfig() => _vm._debounceSaveConfig();
+
+  @override
+  Future<void> updateConfig(AppConfig nextConfig) =>
+      _vm.updateConfig(nextConfig);
+
+  @override
+  void setStatusMessage(String? message) => _vm._statusMessage = message;
+
+  @override
+  void reportError(
+    String message, {
+    AppNoticeSource source = AppNoticeSource.generation,
+    bool notify = true,
+  }) => _vm.reportError(message, source: source, notify: notify);
 }
 
 /// 词库领域控制器的宿主适配器
@@ -64,7 +202,7 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  NaiGeneratedImage? get selectedImage => _vm._selectedImage;
+  NaiGeneratedImage? get selectedImage => _vm.canvas.selectedImage;
 
   @override
   Uint8List? get livePreviewBytes => _vm._liveProgressController.previewBytes;
@@ -73,11 +211,12 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
   bool get isOrganizingInbox => _vm.inboxOrganizer.isOrganizing;
 
   @override
-  Uint8List? getImageBytes(NaiGeneratedImage image) => _vm.getImageBytes(image);
+  Uint8List? getImageBytes(NaiGeneratedImage image) =>
+      _vm.canvas.getImageBytes(image);
 
   @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   void updateParams(NaiGenerationParams newParams) =>
@@ -92,7 +231,7 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
     List<NaiPreciseReference> refs, {
     bool replace = false,
     bool switchToTab = false,
-  }) => _vm.mountPreciseReferences(
+  }) => _vm.workbench.mountPreciseReferences(
     refs,
     replace: replace,
     switchToTab: switchToTab,
@@ -103,7 +242,7 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
     List<NaiVibeReference> vibes, {
     bool replace = false,
     bool switchToTab = false,
-  }) => _vm.mountVibeReferences(
+  }) => _vm.workbench.mountVibeReferences(
     vibes,
     replace: replace,
     switchToTab: switchToTab,
@@ -145,7 +284,7 @@ class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
   Future<void> onPromptLibraryApplied() => _vm.library.reloadFromDisk();
 
   @override
-  Future<void> onSessionsApplied() => _vm.refreshSessions();
+  Future<void> onSessionsApplied() => _vm.chat.refreshSessions();
 
   @override
   Future<void> onUsageLedgerApplied() async {
@@ -173,7 +312,7 @@ class _StudioInboxOrganizerHost implements InboxOrganizerHost {
 
   @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
@@ -208,7 +347,7 @@ class _StudioInpaintHost implements InpaintControllerHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  NaiGeneratedImage? get selectedImage => _vm._selectedImage;
+  NaiGeneratedImage? get selectedImage => _vm.canvas.selectedImage;
 
   @override
   bool get isGenerating => _vm._isGenerating;
@@ -218,7 +357,7 @@ class _StudioInpaintHost implements InpaintControllerHost {
 
   @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   void scheduleParameterSave() => _vm._scheduleParameterSave();
@@ -227,7 +366,10 @@ class _StudioInpaintHost implements InpaintControllerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm._applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
+  }) => _vm.canvas.applyGeneratedImage(
+    image,
+    wasViewingLatest: wasViewingLatest,
+  );
 
   @override
   void setBoardAnnotating(bool annotating) =>
@@ -273,7 +415,7 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   bool get isComfyUiMode => _vm.isComfyUiMode;
 
   @override
-  bool get isViewingLatest => _vm.isViewingLatest;
+  bool get isViewingLatest => _vm.canvas.isViewingLatest;
 
   @override
   bool get isGenerating => _vm._isGenerating;
@@ -337,10 +479,14 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm._applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
+  }) => _vm.canvas.applyGeneratedImage(
+    image,
+    wasViewingLatest: wasViewingLatest,
+  );
 
   @override
-  void setSelectedImage(NaiGeneratedImage image) => _vm._selectedImage = image;
+  void setSelectedImage(NaiGeneratedImage image) =>
+      _vm.canvas.setSelectedImageQuietly(image);
 
   @override
   Future<void> refreshAccountInfo({bool showError = false}) =>
@@ -348,7 +494,7 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
 
   @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   Future<bool> ensurePendingVibesEncoded() =>
@@ -357,20 +503,23 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   @override
   Future<List<String>?> presentQuestionsToUser(
     List<AgentQuestion> questions,
-  ) => _vm._presentQuestionsToUser(questions);
+  ) => _vm.chat.presentQuestionsToUser(questions);
 
   @override
   Future<bool> confirmPaidGeneration({
     required NaiGenerationParams params,
     required int estimatedCost,
-  }) => _vm._confirmPaidGeneration(params: params, estimatedCost: estimatedCost);
+  }) => _vm.chat.confirmPaidGeneration(
+    params: params,
+    estimatedCost: estimatedCost,
+  );
 
   @override
   Future<bool> confirmPaidUpscale({
     required int estimatedCost,
     required int inputWidth,
     required int inputHeight,
-  }) => _vm._confirmPaidUpscale(
+  }) => _vm.chat.confirmPaidUpscale(
     estimatedCost: estimatedCost,
     inputWidth: inputWidth,
     inputHeight: inputHeight,
@@ -481,19 +630,20 @@ class _StudioWorkbenchHost implements WorkbenchControllerHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  bool get isEditingWatermarkPosition => _vm._isEditingWatermarkPosition;
+  bool get isEditingWatermarkPosition => _vm.canvas.isEditingWatermarkPosition;
 
   @override
   void exitWatermarkPositionEditingQuietly() {
-    _vm._isEditingWatermarkPosition = false;
+    _vm.canvas.exitWatermarkPositionEditingQuietly();
   }
 
   @override
-  Uint8List? getImageBytes(NaiGeneratedImage image) => _vm.getImageBytes(image);
+  Uint8List? getImageBytes(NaiGeneratedImage image) =>
+      _vm.canvas.getImageBytes(image);
 
   @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
+      _vm.canvas.ensureImageLoaded(image);
 
   @override
   void switchToReferenceTab() =>
@@ -533,7 +683,7 @@ class _StudioComfyUiHost implements ComfyUiControllerHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  bool get isViewingLatest => _vm.isViewingLatest;
+  bool get isViewingLatest => _vm.canvas.isViewingLatest;
 
   @override
   LiveProgressController get liveProgressController =>
@@ -563,7 +713,10 @@ class _StudioComfyUiHost implements ComfyUiControllerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm._applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
+  }) => _vm.canvas.applyGeneratedImage(
+    image,
+    wasViewingLatest: wasViewingLatest,
+  );
 
   @override
   Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
@@ -591,14 +744,7 @@ class _StudioLayoutHost implements LayoutControllerHost {
   }
 
   @override
-  Future<void> flushChatDraftIfDirty() async {
-    final draftTimer = _vm._chatDraftSaveTimer;
-    if (draftTimer != null && draftTimer.isActive) {
-      draftTimer.cancel();
-      _vm._chatDraftSaveTimer = null;
-      await _vm._configService.saveChatDraft(_vm._chatDraft);
-    }
-  }
+  Future<void> flushChatDraftIfDirty() => _vm.chat.flushChatDraftIfDirty();
 
   @override
   void requestGlobalNotify() => _vm._notifyFromBoard();

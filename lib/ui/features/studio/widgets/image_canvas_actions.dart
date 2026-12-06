@@ -61,7 +61,7 @@ Future<void> copyImageToClipboard(
   var success = false;
   final mediaStore = MediaStoreService.instance;
   try {
-    final bytes = await viewModel.getExportImageBytes(image, raw: raw);
+    final bytes = await viewModel.canvas.getExportImageBytes(image, raw: raw);
     if (mediaStore.isSupported) {
       // 安卓：Pasteboard 插件不支持安卓写入，系统剪贴板只认 content URI；
       // 走原生通道写缓存文件 + FileProvider URI，完整 PNG 字节含元数据。
@@ -191,7 +191,7 @@ Future<void> executeImportedImageAction(
         );
       }
     case ClipboardImageAction.importToCanvas:
-      final imported = await viewModel.importImageToCanvas(
+      final imported = await viewModel.canvas.importImageToCanvas(
         imageBytes,
         fileName: fileName,
       );
@@ -203,7 +203,7 @@ Future<void> executeImportedImageAction(
         );
       }
     case ClipboardImageAction.setImg2Img:
-      final ok = await viewModel.setImg2ImgReferenceFromBytes(
+      final ok = await viewModel.workbench.setImg2ImgReferenceFromBytes(
         imageBytes,
         fileName: fileName,
         switchToTab: true,
@@ -217,7 +217,7 @@ Future<void> executeImportedImageAction(
         );
       }
     case ClipboardImageAction.sendToInpaint:
-      final ok = await viewModel.sendBytesToInpaint(
+      final ok = await viewModel.inpaint.sendBytes(
         imageBytes,
         fileName: fileName,
       );
@@ -230,7 +230,7 @@ Future<void> executeImportedImageAction(
         );
       }
     case ClipboardImageAction.addPreciseReference:
-      viewModel.addPreciseReferenceFromBytes(
+      viewModel.workbench.addPreciseReferenceFromBytes(
         imageBytes,
         fileName: fileName,
         switchToTab: true,
@@ -242,7 +242,7 @@ Future<void> executeImportedImageAction(
         tone: AppToastTone.success,
       );
     case ClipboardImageAction.addVibeTransfer:
-      final added = await viewModel.importVibeReferencesFromFile(
+      final added = await viewModel.workbench.importVibeReferencesFromFile(
         fileName: fileName,
         bytes: imageBytes,
         switchToTab: true,
@@ -283,7 +283,7 @@ Future<void> pickAndImportImageForInpaint(
     final bytes = await _readPickedFileBytes(file);
     if (bytes == null || bytes.isEmpty) return;
 
-    final ok = await viewModel.sendBytesToInpaint(bytes, fileName: file.name);
+    final ok = await viewModel.inpaint.sendBytes(bytes, fileName: file.name);
     if (ok && context.mounted) {
       showCanvasSnackBar(
         context,
@@ -407,7 +407,7 @@ Future<void> exportImageToCustomDirectory(
 ) async {
   try {
     if (isMobilePlatform) {
-      final bytes = await viewModel.getExportImageBytes(image, raw: false);
+      final bytes = await viewModel.canvas.getExportImageBytes(image, raw: false);
       if (bytes.isEmpty) {
         if (context.mounted) {
           showCanvasSnackBar(
@@ -418,8 +418,8 @@ Future<void> exportImageToCustomDirectory(
         return;
       }
       final mediaStore = MediaStoreService.instance;
-      final fileName = viewModel.resolveExportFileName(image);
-      final subDir = viewModel.resolveExportSubDir(image);
+      final fileName = viewModel.canvas.resolveExportFileName(image);
+      final subDir = viewModel.canvas.resolveExportSubDir(image);
       final treeUri = viewModel.config.androidExportTreeUri;
       if (mediaStore.isSupported && treeUri.isNotEmpty) {
         try {
@@ -453,7 +453,7 @@ Future<void> exportImageToCustomDirectory(
         }
       }
       final savedPath = await FilePicker.platform.saveFile(
-        fileName: viewModel.resolveExportFileName(image),
+        fileName: viewModel.canvas.resolveExportFileName(image),
         bytes: bytes,
         type: FileType.image,
       );
@@ -465,7 +465,7 @@ Future<void> exportImageToCustomDirectory(
     final selectedDir = await FilePicker.platform.getDirectoryPath();
     if (selectedDir == null || selectedDir.isEmpty) return;
 
-    final ok = await viewModel.exportImageToDirectory(image, selectedDir);
+    final ok = await viewModel.canvas.exportImageToDirectory(image, selectedDir);
 
     if (!context.mounted) return;
     showCanvasSnackBar(
@@ -488,18 +488,18 @@ Future<void> saveOrExportSelectedCanvasImage(
 ) async {
   final l10n = context.l10n;
   if (viewModel.config.saveDirectory.isEmpty) {
-    final image = viewModel.selectedImage;
+    final image = viewModel.canvas.selectedImage;
     if (image == null) return;
     await exportImageToCustomDirectory(context, viewModel, image);
     return;
   }
 
-  final ok = await viewModel.saveCurrentImageToDisk();
+  final ok = await viewModel.canvas.saveCurrentImageToDisk();
   if (!context.mounted) return;
   showCanvasSnackBar(
     context,
     ok
-        ? l10n.canvasSavedImage(viewModel.selectedImage?.localFilePath ?? '')
+        ? l10n.canvasSavedImage(viewModel.canvas.selectedImage?.localFilePath ?? '')
         : (viewModel.errorMessage ?? l10n.canvasSaveFailed),
   );
 }
@@ -510,12 +510,12 @@ List<ContextMenuAction> buildImageContextMenuActions(
   required StudioViewModel viewModel,
   required NaiGeneratedImage image,
 }) {
-  if (viewModel.selectedImage?.id != image.id) {
-    viewModel.selectImage(image);
+  if (viewModel.canvas.selectedImage?.id != image.id) {
+    viewModel.canvas.selectImage(image);
   }
 
   final isGenerating = viewModel.isGenerating;
-  final showCopyRaw = viewModel.stripMetadata || viewModel.enableWatermark;
+  final showCopyRaw = viewModel.canvas.stripMetadata || viewModel.canvas.enableWatermark;
   final l10n = context.l10n;
 
   return [
@@ -530,13 +530,13 @@ List<ContextMenuAction> buildImageContextMenuActions(
     ContextMenuItem(
       icon: Icons.auto_fix_high_outlined,
       label: l10n.canvasActionSendToInpaint,
-      onTap: () => viewModel.sendImageToInpaint(image),
+      onTap: () => viewModel.inpaint.sendImage(image),
     ),
     ContextMenuItem(
       icon: Icons.transform_outlined,
       label: l10n.canvasActionSendToImg2Img,
       onTap: () async {
-        final ok = await viewModel.sendImageToImg2Img(image);
+        final ok = await viewModel.workbench.sendImageToImg2Img(image);
         if (context.mounted && ok) {
           showCanvasSnackBar(
             context,
@@ -550,7 +550,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       icon: Icons.style_outlined,
       label: l10n.canvasActionSendToReference,
       onTap: () async {
-        final ok = await viewModel.sendImageToPreciseReference(image);
+        final ok = await viewModel.workbench.sendImageToPreciseReference(image);
         if (context.mounted && ok) {
           showCanvasSnackBar(
             context,
@@ -564,7 +564,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       icon: Icons.auto_awesome_motion_outlined,
       label: l10n.canvasActionSendToVibe,
       onTap: () async {
-        final ok = await viewModel.sendImageToVibeTransfer(image);
+        final ok = await viewModel.workbench.sendImageToVibeTransfer(image);
         if (context.mounted && ok) {
           showCanvasSnackBar(
             context,
@@ -578,7 +578,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       icon: Icons.move_to_inbox_outlined,
       label: l10n.canvasActionSaveToLibraryInbox,
       onTap: () async {
-        final saved = await viewModel.saveImageToPromptInbox(image);
+        final saved = await viewModel.library.saveImageToInbox(image);
         if (!context.mounted) return;
         showCanvasSnackBar(
           context,
@@ -635,10 +635,10 @@ List<ContextMenuAction> buildImageContextMenuActions(
       onTap: () {
         viewModel.updateParams(
           image.params.copyWith(
-            preciseReferences: viewModel.preciseReferences,
-            vibeReferences: viewModel.vibeReferences,
-            normalizeVibeStrength: viewModel.normalizeVibeStrength,
-            img2imgReference: viewModel.img2imgReference,
+            preciseReferences: viewModel.workbench.preciseReferences,
+            vibeReferences: viewModel.workbench.vibeReferences,
+            normalizeVibeStrength: viewModel.workbench.normalizeVibeStrength,
+            img2imgReference: viewModel.workbench.img2imgReference,
           ),
         );
         showCanvasSnackBar(context, l10n.canvasAppliedParams);
@@ -660,7 +660,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       onTap: () => showImageLightbox(
         context,
         image,
-        loader: () => viewModel.ensureImageLoaded(image),
+        loader: () => viewModel.canvas.ensureImageLoaded(image),
       ),
     ),
     const ContextMenuDivider(),
@@ -669,7 +669,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       label: l10n.canvasActionDeleteFromHistory,
       isDestructive: true,
       onTap: () async {
-        await viewModel.deleteImageFromHistory(image.id);
+        await viewModel.canvas.deleteImageFromHistory(image.id);
         if (context.mounted) {
           showCanvasSnackBar(context, l10n.canvasDeletedFromHistory);
         }
@@ -682,7 +682,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       onTap: () async {
         final ok = await _confirmClearHistory(context, viewModel);
         if (ok != true) return;
-        await viewModel.clearImageHistory();
+        await viewModel.canvas.clearImageHistory();
         if (context.mounted) {
           showCanvasSnackBar(context, l10n.canvasClearedHistory);
         }
@@ -887,9 +887,9 @@ Future<bool?> _confirmClearHistory(
   return showAppConfirmDialog(
     context,
     title: l10n.canvasActionClearHistory,
-    message: viewModel.autoSaveImages
-        ? l10n.canvasClearHistoryAutoSaveMessage(viewModel.gallery.length)
-        : l10n.canvasClearHistoryManualSaveMessage(viewModel.gallery.length),
+    message: viewModel.canvas.autoSaveImages
+        ? l10n.canvasClearHistoryAutoSaveMessage(viewModel.canvas.gallery.length)
+        : l10n.canvasClearHistoryManualSaveMessage(viewModel.canvas.gallery.length),
     confirmLabel: l10n.clear,
     cancelLabel: l10n.cancel,
     isDestructive: true,

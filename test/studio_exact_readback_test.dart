@@ -158,8 +158,8 @@ void main() {
         expect(result.content, isNot(contains(params.effectivePrompt)));
         expect(result.content, isNot(contains(params.effectiveNegativePrompt)));
 
-        await viewModel.sendChatMessage('/params');
-        final slashReport = viewModel.messages.last.content;
+        await viewModel.chat.sendChatMessage('/params');
+        final slashReport = viewModel.chat.messages.last.content;
         expect(slashReport, contains('实际生图后端: ComfyUI'));
         expect(slashReport, contains('原始正向提示词: ${params.prompt}'));
         expect(slashReport, contains('原始负向提示词: ${params.negativePrompt}'));

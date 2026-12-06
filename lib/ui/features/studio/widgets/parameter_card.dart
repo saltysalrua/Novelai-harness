@@ -118,8 +118,8 @@ class _MobileUnifiedInpaintWorkspaceState
   void initState() {
     super.initState();
     _wasExecuting =
-        widget.viewModel.isExecutingInpaint ||
-        widget.viewModel.isExecutingAiEdit;
+        widget.viewModel.inpaint.isExecutingInpaint ||
+        widget.viewModel.inpaint.isExecutingAiEdit;
     widget.viewModel.inpaint.addListener(_onInpaintChanged);
   }
 
@@ -129,8 +129,8 @@ class _MobileUnifiedInpaintWorkspaceState
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.inpaint.removeListener(_onInpaintChanged);
       _wasExecuting =
-          widget.viewModel.isExecutingInpaint ||
-          widget.viewModel.isExecutingAiEdit;
+          widget.viewModel.inpaint.isExecutingInpaint ||
+          widget.viewModel.inpaint.isExecutingAiEdit;
       widget.viewModel.inpaint.addListener(_onInpaintChanged);
     }
   }
@@ -143,8 +143,8 @@ class _MobileUnifiedInpaintWorkspaceState
 
   void _onInpaintChanged() {
     final isExecuting =
-        widget.viewModel.isExecutingInpaint ||
-        widget.viewModel.isExecutingAiEdit;
+        widget.viewModel.inpaint.isExecutingInpaint ||
+        widget.viewModel.inpaint.isExecutingAiEdit;
     if (!_wasExecuting && isExecuting && _paramsExpanded && mounted) {
       _paramsExpanded = false;
     }
@@ -156,7 +156,7 @@ class _MobileUnifiedInpaintWorkspaceState
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final inpaint = widget.viewModel.inpaintParams;
+    final inpaint = widget.viewModel.inpaint.params;
     final modeLabel = switch (inpaint.mode) {
       InpaintMode.focus => l10n.inpaintModeFocus,
       InpaintMode.standard => l10n.inpaintModeStandard,

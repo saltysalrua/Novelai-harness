@@ -354,12 +354,12 @@ void main() {
         );
 
         // 追加模式 (replace = false)
-        vm.applyPromptCombo(charCombo, replace: false);
+        vm.library.applyCombo(charCombo, replace: false);
         expect(vm.params.prompt, '1girl, hatsune miku, aqua hair');
         expect(vm.params.negativePrompt, 'lowres, bad hands');
 
         // 替换模式 (replace = true)
-        vm.applyPromptCombo(charCombo, replace: true);
+        vm.library.applyCombo(charCombo, replace: true);
         expect(vm.params.prompt, 'hatsune miku, aqua hair');
         expect(vm.params.negativePrompt, 'bad hands');
       },
@@ -387,7 +387,7 @@ void main() {
           updatedAt: DateTime.now(),
         );
 
-        vm.applyPromptCombo(styleCombo, replace: false);
+        vm.library.applyCombo(styleCombo, replace: false);
         expect(vm.params.prompt, '1girl, watercolor style');
         // 负向词保持不变
         expect(vm.params.negativePrompt, 'lowres, bad hands');
@@ -411,7 +411,7 @@ void main() {
         updatedAt: DateTime.now(),
       );
 
-      vm.applyPromptCombo(charCombo, asCharacter: true);
+      vm.library.applyCombo(charCombo, asCharacter: true);
       expect(vm.params.characterPrompts.isNotEmpty, isTrue);
       expect(vm.params.characterPrompts.last.prompt, 'hatsune miku, aqua hair');
       expect(vm.params.characterPrompts.last.negativePrompt, 'bad hands');
@@ -494,7 +494,7 @@ void main() {
         );
 
         // 追加模式
-        vm.applyPromptCombo(styleWithNegative, asStyle: true, replace: false);
+        vm.library.applyCombo(styleWithNegative, asStyle: true, replace: false);
         expect(vm.params.applyFixedPrompts, isTrue);
         expect(vm.params.prefixPrompt, 'old_prefix, watercolor, neon');
         expect(vm.params.suffixPrompt, 'old_suffix, very aesthetic');
@@ -511,7 +511,7 @@ void main() {
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
-        vm.applyPromptCombo(styleNoNegative, asStyle: true, replace: true);
+        vm.library.applyCombo(styleNoNegative, asStyle: true, replace: true);
         expect(vm.params.prefixPrompt, 'oil painting');
         expect(vm.params.suffixPrompt, '');
         expect(vm.params.negativePrompt, 'existing_uc, 3d, photo');
@@ -525,7 +525,7 @@ void main() {
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
-        vm.applyPromptCombo(legacyStyle, asStyle: true, replace: true);
+        vm.library.applyCombo(legacyStyle, asStyle: true, replace: true);
         expect(vm.params.prefixPrompt, 'legacy watercolor');
       },
     );
@@ -857,9 +857,9 @@ void main() {
           isOpusFree: true,
         );
 
-        final saved = await vm.saveImageToPromptInbox(generated);
+        final saved = await vm.library.saveImageToInbox(generated);
         expect(saved, isNotNull);
-        expect(vm.promptInboxItems.length, 1);
+        expect(vm.library.inboxItems.length, 1);
         expect(saved!.prompt, '2girls, cherry blossoms, spring park');
         expect(saved.prompt, isNot(contains('fixed_prefix')));
         expect(saved.prompt, isNot(contains('fixed_suffix_tag')));
@@ -957,7 +957,7 @@ void main() {
         await vm.init();
         addTearDown(vm.dispose);
 
-        vm.applyPromptCombo(sceneEntry, replace: true);
+        vm.library.applyCombo(sceneEntry, replace: true);
         expect(vm.params.prompt, '2girls, sunlit classroom, window light');
         expect(vm.params.characterPrompts.length, 1);
         expect(vm.params.characterPrompts.first.name, '祈酱');

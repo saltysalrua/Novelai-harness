@@ -59,11 +59,11 @@ class GenerateDock extends StatelessWidget {
         // 修复页签下主按钮切换为「开始修复」(AI 整图编辑模式下为「开始 AI 编辑」)，
         // 其余页签为「生成图片」
         final isInpaintTab =
-            viewModel.activeSidebarTab == StudioSidebarTab.inpaint;
+            viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint;
         final isAiEditMode =
-            isInpaintTab && viewModel.inpaintParams.mode == InpaintMode.aiEdit;
+            isInpaintTab && viewModel.inpaint.params.mode == InpaintMode.aiEdit;
         final isRepairing =
-            viewModel.isExecutingInpaint || viewModel.isExecutingAiEdit;
+            viewModel.inpaint.isExecutingInpaint || viewModel.inpaint.isExecutingAiEdit;
 
         final labelStyle = TextStyle(
           fontSize: compact ? 14 : 13.5,
@@ -138,7 +138,7 @@ class GenerateDock extends StatelessWidget {
                     onPressed: isInpaintTab
                         ? (isRepairing || viewModel.isGenerating
                               ? null
-                              : () => viewModel.executeInpaint())
+                              : () => viewModel.inpaint.executeInpaint())
                         : (viewModel.isGenerating
                               ? () => viewModel.abortGeneration()
                               : () => viewModel.generateImage()),
@@ -418,7 +418,7 @@ class _ComfyStatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final status = viewModel.comfyConnectionStatus;
+    final status = viewModel.comfyUi.connectionStatus;
 
     final statusColor = switch (status) {
       ComfyUiConnectionStatus.connected => colors.success,
@@ -476,7 +476,7 @@ class _ComfyStatusRow extends StatelessWidget {
           loadingIndicatorSize: compact ? 15 : 12,
           variant: AppIconButtonVariant.ghost,
           tooltip: l10n.dockRefreshTooltip,
-          onPressed: viewModel.refreshComfyUiStatus,
+          onPressed: viewModel.comfyUi.refreshStatus,
         ),
       ],
     );

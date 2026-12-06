@@ -105,7 +105,7 @@ Future<StudioViewModel> _pumpBoard(WidgetTester tester) async {
   final vm = StudioViewModel(repository: repo);
   final img = _makeImage('img-main');
   repo.addImageForTesting(img);
-  vm.selectImage(img);
+  vm.canvas.selectImage(img);
   vm.board.setAnnotatingImage(true);
 
   await tester.pumpWidget(
@@ -390,7 +390,7 @@ void main() {
       final vm = StudioViewModel(repository: repo);
       final img = _makeImage('img-main');
       repo.addImageForTesting(img);
-      vm.selectImage(img);
+      vm.canvas.selectImage(img);
       vm.board.setAnnotatingImage(true);
 
       final nodeId = vm.board.boardData.imageNodes.first.id;
@@ -441,7 +441,7 @@ void main() {
       final vm = StudioViewModel(repository: repo);
       final img = _makeImage('img-main');
       repo.addImageForTesting(img);
-      vm.selectImage(img);
+      vm.canvas.selectImage(img);
       vm.board.setAnnotatingImage(true);
 
       expect(vm.board.boardData.hasSavedViewport, isFalse);

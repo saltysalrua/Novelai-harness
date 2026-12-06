@@ -97,20 +97,20 @@ class _StudioViewState extends State<StudioView> {
 
   Object _computeShellSig() {
     final selected =
-        _viewModel.selectedImage ??
-        (_viewModel.gallery.isNotEmpty ? _viewModel.gallery.first : null);
+        _viewModel.canvas.selectedImage ??
+        (_viewModel.canvas.gallery.isNotEmpty ? _viewModel.canvas.gallery.first : null);
     return (
       _viewModel.unreadNotificationCount,
-      _viewModel.activeSidebarTab,
-      _viewModel.isLeftSidebarCollapsed,
+      _viewModel.layout.activeSidebarTab,
+      _viewModel.layout.isLeftSidebarCollapsed,
       _viewModel.board.isAnnotatingImage,
-      _viewModel.isEditingCharacterPositions,
-      _viewModel.isEditingWatermarkPosition,
+      _viewModel.workbench.isEditingCharacterPositions,
+      _viewModel.canvas.isEditingWatermarkPosition,
       _viewModel.isGenerating,
-      _viewModel.isChatStreaming,
-      _viewModel.isExecutingInpaint || _viewModel.isExecutingAiEdit,
+      _viewModel.chat.isChatStreaming,
+      _viewModel.inpaint.isExecutingInpaint || _viewModel.inpaint.isExecutingAiEdit,
       !_viewModel.isComfyUiMode &&
-          _viewModel.hasActiveReferenceGuide,
+          _viewModel.workbench.hasActiveReferenceGuide,
       selected?.id,
     );
   }
@@ -138,15 +138,17 @@ class _StudioViewState extends State<StudioView> {
     _mobilePageController = PageController(initialPage: 0);
     _wasGenerating = _viewModel.isGenerating;
     _wasEditingPositions =
-        _viewModel.isEditingCharacterPositions ||
-        _viewModel.isEditingWatermarkPosition;
+        _viewModel.workbench.isEditingCharacterPositions ||
+        _viewModel.canvas.isEditingWatermarkPosition;
     _wasAnnotating = _viewModel.board.isAnnotatingImage;
-    _lastObservedSidebarTab = _viewModel.activeSidebarTab;
-    if (_viewModel.activeSidebarTab != StudioSidebarTab.library) {
-      _previousSidebarTab = _viewModel.activeSidebarTab;
+    _lastObservedSidebarTab = _viewModel.layout.activeSidebarTab;
+    if (_viewModel.layout.activeSidebarTab != StudioSidebarTab.library) {
+      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
     }
     _lastShellSig = _computeShellSig();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.canvas.addListener(_onViewModelChanged);
+    _viewModel.chat.addListener(_onViewModelChanged);
     WindowStateService.instance.beforeClose = _handleWindowBeforeClose;
     WindowStateService.instance.beforeDestroy = _handleWindowBeforeDestroy;
     StudioView.testViewModelHook = _viewModel;
@@ -156,6 +158,8 @@ class _StudioViewState extends State<StudioView> {
   @override
   void dispose() {
     _viewModel.removeListener(_onViewModelChanged);
+    _viewModel.canvas.removeListener(_onViewModelChanged);
+    _viewModel.chat.removeListener(_onViewModelChanged);
     _mobilePageController.dispose();
     if (WindowStateService.instance.beforeClose == _handleWindowBeforeClose) {
       WindowStateService.instance.beforeClose = null;
@@ -177,7 +181,7 @@ class _StudioViewState extends State<StudioView> {
   Widget build(BuildContext context) {
     _outerBuildSeq++;
     final isLibraryTab =
-        _viewModel.activeSidebarTab == StudioSidebarTab.library;
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.library;
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -259,7 +263,7 @@ class _StudioViewState extends State<StudioView> {
 
   /// 桌面端 / 宽屏 (宽度 >= [StudioView.wideLayoutMinWidth])：保持经典三栏自适应工作台与无边框拖拽标题栏
   Widget _buildWideLayout(BuildContext context, {required bool isLibraryTab}) {
-    final isLeftCollapsed = _viewModel.isLeftSidebarCollapsed;
+    final isLeftCollapsed = _viewModel.layout.isLeftSidebarCollapsed;
 
     return Column(
       children: [
@@ -283,23 +287,23 @@ class _StudioViewState extends State<StudioView> {
                 maintainState: true,
                 child: StudioSidebar(
                   viewModel: _viewModel,
-                  activeTab: _viewModel.activeSidebarTab,
+                  activeTab: _viewModel.layout.activeSidebarTab,
                   connectedToCard: true,
-                  onToggleCollapse: _viewModel.toggleLeftSidebarCollapsed,
+                  onToggleCollapse: _viewModel.layout.toggleLeftSidebarCollapsed,
                   onTabChanged: (tab) {
                     FocusManager.instance.primaryFocus?.unfocus();
                     if (tab == StudioSidebarTab.library) {
-                      if (_viewModel.activeSidebarTab ==
+                      if (_viewModel.layout.activeSidebarTab ==
                           StudioSidebarTab.library) {
-                        _viewModel.setActiveSidebarTab(
+                        _viewModel.layout.setActiveSidebarTab(
                           _previousSidebarTab,
                           expandSidebar: false,
                         );
                         return;
                       }
-                      _previousSidebarTab = _viewModel.activeSidebarTab;
+                      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
                     }
-                    _viewModel.setActiveSidebarTab(tab);
+                    _viewModel.layout.setActiveSidebarTab(tab);
                   },
                 ),
               ),
@@ -314,26 +318,26 @@ class _StudioViewState extends State<StudioView> {
                           viewModel: _viewModel,
                           connectedLeft: !isLeftCollapsed,
                           onExpandSidebar: isLeftCollapsed
-                              ? _viewModel.toggleLeftSidebarCollapsed
+                              ? _viewModel.layout.toggleLeftSidebarCollapsed
                               : null,
                           onSentToChat: () {
-                            _viewModel.setActiveSidebarTab(
+                            _viewModel.layout.setActiveSidebarTab(
                               _previousSidebarTab,
                               expandSidebar: false,
                             );
                           },
                           onClose: () {
-                            _viewModel.setActiveSidebarTab(
+                            _viewModel.layout.setActiveSidebarTab(
                               _previousSidebarTab,
                               expandSidebar: false,
                             );
                           },
                         )
                       : ResizableThreeSplitView(
-                          initialLeftWidth: _viewModel.splitLeftWidth,
+                          initialLeftWidth: _viewModel.layout.splitLeftWidth,
                           initialRightWidth: _viewModel.board.isAnnotatingImage
                               ? 110.0
-                              : _viewModel.splitRightWidth,
+                              : _viewModel.layout.splitRightWidth,
                           minRightWidth: _viewModel.board.isAnnotatingImage
                               ? 90.0
                               : 280.0,
@@ -343,12 +347,12 @@ class _StudioViewState extends State<StudioView> {
                           leftCollapsed: isLeftCollapsed,
                           onWidthsChanged: (left, right) {
                             if (!_viewModel.board.isAnnotatingImage) {
-                              _viewModel.updateSplitWidths(left, right);
+                              _viewModel.layout.updateSplitWidths(left, right);
                             }
                           },
                           leftChild: ParameterCard(
                             viewModel: _viewModel,
-                            activeTab: _viewModel.activeSidebarTab,
+                            activeTab: _viewModel.layout.activeSidebarTab,
                             connectedLeft: true,
                           ),
                           centerChild: ImageCanvasCard(viewModel: _viewModel),
@@ -382,16 +386,16 @@ class _StudioViewState extends State<StudioView> {
     required bool isLibraryTab,
   }) {
     final isEditingPositions =
-        _viewModel.isEditingCharacterPositions ||
-        _viewModel.isEditingWatermarkPosition;
+        _viewModel.workbench.isEditingCharacterPositions ||
+        _viewModel.canvas.isEditingWatermarkPosition;
     final lockHorizontalPageSwipe =
         _viewModel.board.isAnnotatingImage ||
         (isEditingPositions && _mobilePageIndex == 1) ||
-        (_viewModel.activeSidebarTab == StudioSidebarTab.inpaint &&
+        (_viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
             _mobilePageIndex == 0);
     final selectedImage =
-        _viewModel.selectedImage ??
-        (_viewModel.gallery.isNotEmpty ? _viewModel.gallery.first : null);
+        _viewModel.canvas.selectedImage ??
+        (_viewModel.canvas.gallery.isNotEmpty ? _viewModel.canvas.gallery.first : null);
 
     return SafeArea(
       top: true,
@@ -403,14 +407,14 @@ class _StudioViewState extends State<StudioView> {
           _MobileTopBar(
             activeIndex: _mobilePageIndex,
             isLibraryTab: isLibraryTab,
-            activeSidebarTab: _viewModel.activeSidebarTab,
+            activeSidebarTab: _viewModel.layout.activeSidebarTab,
             isEditingPositions: isEditingPositions,
-            isEditingWatermarkPosition: _viewModel.isEditingWatermarkPosition,
+            isEditingWatermarkPosition: _viewModel.canvas.isEditingWatermarkPosition,
             isAnnotating: _viewModel.board.isAnnotatingImage,
             hasSelectedImage: selectedImage != null,
             hasActiveReference:
                 !_viewModel.isComfyUiMode &&
-                _viewModel.hasActiveReferenceGuide,
+                _viewModel.workbench.hasActiveReferenceGuide,
             unreadNotificationCount: _viewModel.unreadNotificationCount,
             cloudSyncNotifier: _viewModel.cloudSyncNotifier,
             isCloudSyncing: () => _viewModel.cloudSync.isSyncing,
@@ -418,7 +422,7 @@ class _StudioViewState extends State<StudioView> {
                 _viewModel.cloudSync.lastSyncError != null &&
                 _viewModel.cloudSync.lastSyncError!.isNotEmpty,
             onStudioTabSelected: (tab) {
-              _viewModel.setActiveSidebarTab(tab, expandSidebar: false);
+              _viewModel.layout.setActiveSidebarTab(tab, expandSidebar: false);
             },
             onOpenNotifications: (anchorContext) =>
                 NotificationCenterPopover.show(
@@ -433,7 +437,7 @@ class _StudioViewState extends State<StudioView> {
             onQuickInpaint: selectedImage == null
                 ? null
                 : () {
-                    _viewModel.sendImageToInpaint(selectedImage);
+                    _viewModel.inpaint.sendImage(selectedImage);
                     _setMobilePage(0);
                   },
           ),
@@ -462,7 +466,7 @@ class _StudioViewState extends State<StudioView> {
                         child: ParameterCard(
                           compact: true,
                           viewModel: _viewModel,
-                          activeTab: _viewModel.activeSidebarTab,
+                          activeTab: _viewModel.layout.activeSidebarTab,
                           onExitInpaint: _exitInpaintFromNarrow,
                         ),
                       ),
@@ -505,14 +509,14 @@ class _StudioViewState extends State<StudioView> {
                       compact: true,
                       viewModel: _viewModel,
                       onSentToChat: () {
-                        _viewModel.setActiveSidebarTab(
+                        _viewModel.layout.setActiveSidebarTab(
                           _previousSidebarTab,
                           expandSidebar: false,
                         );
                         _setMobilePage(2);
                       },
                       onClose: () {
-                        _viewModel.setActiveSidebarTab(
+                        _viewModel.layout.setActiveSidebarTab(
                           _previousSidebarTab,
                           expandSidebar: false,
                         );
@@ -537,10 +541,10 @@ class _StudioViewState extends State<StudioView> {
   void _handleViewModelStateTransitions() {
     final isGenerating = _viewModel.isGenerating;
     final isEditingPositions =
-        _viewModel.isEditingCharacterPositions ||
-        _viewModel.isEditingWatermarkPosition;
+        _viewModel.workbench.isEditingCharacterPositions ||
+        _viewModel.canvas.isEditingWatermarkPosition;
     final isAnnotating = _viewModel.board.isAnnotatingImage;
-    final currentTab = _viewModel.activeSidebarTab;
+    final currentTab = _viewModel.layout.activeSidebarTab;
 
     if (currentTab != StudioSidebarTab.library) {
       _previousSidebarTab = currentTab;
@@ -592,7 +596,7 @@ class _StudioViewState extends State<StudioView> {
         }
       } else if (_wasAnnotating &&
           !isAnnotating &&
-          _viewModel.isChatStreaming) {
+          _viewModel.chat.isChatStreaming) {
         _setMobilePage(2);
       }
     }
@@ -643,8 +647,8 @@ class _StudioViewState extends State<StudioView> {
 
   /// 切换底部一级主导航 (若处于词库覆盖层则先退出回到之前的创作子页签)
   void _selectMobilePrimaryTab(int index) {
-    if (_viewModel.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
     }
     _setMobilePage(index);
   }
@@ -653,7 +657,7 @@ class _StudioViewState extends State<StudioView> {
   void _exitInpaintFromNarrow() {
     final returnPage = _pageBeforeInpaint;
     _pageBeforeInpaint = null;
-    _viewModel.exitInpaintMode(expandSidebar: false);
+    _viewModel.layout.exitInpaintMode(expandSidebar: false);
     if (_isNarrowViewport &&
         returnPage != null &&
         returnPage != 0 &&
@@ -672,16 +676,16 @@ class _StudioViewState extends State<StudioView> {
 
   /// 系统返回键是否存在可消费的层内动作 (与 [_handleSystemBack] 分支顺序严格一致)
   bool _hasSystemBackAction({required bool isNarrow}) {
-    if (_viewModel.activeSidebarTab == StudioSidebarTab.library) return true;
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) return true;
     // 动态读取卡片当前 State：卡片被批注模式卸载后 currentState 为 null，
     // 判态自然归 false，不会吞掉返回键。
     if (_chatCardKey.currentState?.hasOverlayView ?? false) return true;
     if (_viewModel.board.isAnnotatingImage) return true;
-    if (_viewModel.isEditingCharacterPositions) return true;
-    if (_viewModel.isEditingWatermarkPosition) return true;
+    if (_viewModel.workbench.isEditingCharacterPositions) return true;
+    if (_viewModel.canvas.isEditingWatermarkPosition) return true;
     if (isNarrow &&
         _mobilePageIndex == 0 &&
-        _viewModel.activeSidebarTab == StudioSidebarTab.inpaint) {
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
       return true;
     }
     if (isNarrow && _mobilePageIndex != 0) return true;
@@ -692,8 +696,8 @@ class _StudioViewState extends State<StudioView> {
   /// 词库覆盖层 → 对话卡覆盖视图 → 批注/定位编辑模式 → 窄屏修复模式 → 窄屏三卡片回到第 0 卡片；
   /// 以上均无命中时不动手，由 [PopScope] 的 canPop 交还系统。
   void _handleSystemBack({required bool isNarrow}) {
-    if (_viewModel.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
       return;
     }
     if (_chatCardKey.currentState?.dismissOverlayView() ?? false) return;
@@ -701,17 +705,17 @@ class _StudioViewState extends State<StudioView> {
       _viewModel.board.setAnnotatingImage(false);
       return;
     }
-    if (_viewModel.isEditingCharacterPositions) {
-      _viewModel.setEditingCharacterPositions(false);
+    if (_viewModel.workbench.isEditingCharacterPositions) {
+      _viewModel.workbench.setEditingCharacterPositions(false);
       return;
     }
-    if (_viewModel.isEditingWatermarkPosition) {
-      _viewModel.setEditingWatermarkPosition(false);
+    if (_viewModel.canvas.isEditingWatermarkPosition) {
+      _viewModel.canvas.setEditingWatermarkPosition(false);
       return;
     }
     if (isNarrow &&
         _mobilePageIndex == 0 &&
-        _viewModel.activeSidebarTab == StudioSidebarTab.inpaint) {
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
       _exitInpaintFromNarrow();
       return;
     }
@@ -778,7 +782,7 @@ class _StudioViewState extends State<StudioView> {
                   key: const Key('segmented_pill_2'),
                   icon: Icons.chat_bubble_outline_rounded,
                   label: l10n.mobileTabChat,
-                  badgeText: _viewModel.isChatStreaming ? '●' : null,
+                  badgeText: _viewModel.chat.isChatStreaming ? '●' : null,
                   isSelected: !isLibraryTab && _mobilePageIndex == 2,
                   onTap: () => _selectMobilePrimaryTab(2),
                 ),
@@ -792,13 +796,13 @@ class _StudioViewState extends State<StudioView> {
                   isSelected: isLibraryTab,
                   onTap: () {
                     if (!isLibraryTab) {
-                      _previousSidebarTab = _viewModel.activeSidebarTab;
-                      _viewModel.setActiveSidebarTab(
+                      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
+                      _viewModel.layout.setActiveSidebarTab(
                         StudioSidebarTab.library,
                         expandSidebar: false,
                       );
                     } else {
-                      _viewModel.setActiveSidebarTab(
+                      _viewModel.layout.setActiveSidebarTab(
                         _previousSidebarTab,
                         expandSidebar: false,
                       );

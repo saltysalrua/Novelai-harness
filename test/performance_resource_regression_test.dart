@@ -159,10 +159,14 @@ void main() {
       var workbenchCalls = 0;
       var inpaintCalls = 0;
       var libraryCalls = 0;
+      var chatCalls = 0;
+      var canvasCalls = 0;
       vm.addListener(() => globalCalls++);
       vm.workbench.addListener(() => workbenchCalls++);
       vm.inpaint.addListener(() => inpaintCalls++);
       vm.library.addListener(() => libraryCalls++);
+      vm.chat.addListener(() => chatCalls++);
+      vm.canvas.addListener(() => canvasCalls++);
 
       // 1. 提示词与常规生图参数变更仅通知 workbench
       vm.updatePrompt('1girl, solo, silver hair');
@@ -171,15 +175,26 @@ void main() {
       expect(globalCalls, 0);
 
       // 2. 修复参数/工具/描边变更仅通知 inpaint
-      vm.setInpaintStrength(0.65);
-      vm.setInpaintTool(InpaintTool.brush);
-      vm.commitInpaintStroke(const [Offset(0.2, 0.2), Offset(0.4, 0.4)]);
+      vm.inpaint.setStrength(0.65);
+      vm.inpaint.setTool(InpaintTool.brush);
+      vm.inpaint.commitStroke(const [Offset(0.2, 0.2), Offset(0.4, 0.4)]);
       expect(inpaintCalls, 3);
       expect(globalCalls, 0);
 
       // 3. 词库排序变更仅通知 library
-      await vm.setPromptLibrarySortMode(PromptLibrarySortMode.titleAsc);
+      await vm.library.setSortMode(PromptLibrarySortMode.titleAsc);
       expect(libraryCalls, 1);
+      expect(globalCalls, 0);
+
+      // 4. 对话思考展开切换仅通知 chat
+      vm.chat.toggleThinkingExpanded();
+      expect(chatCalls, 1);
+      expect(globalCalls, 0);
+
+      // 5. 画板未读横幅与水印开关仅通知 canvas
+      vm.canvas.dismissUnseenBanner();
+      vm.canvas.setStripMetadata(!vm.canvas.stripMetadata);
+      expect(canvasCalls, 2);
       expect(globalCalls, 0);
 
       vm.dispose();

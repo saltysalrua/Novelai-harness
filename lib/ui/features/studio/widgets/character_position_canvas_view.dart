@@ -36,7 +36,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     final params = viewModel.params;
     final characters = params.characterPrompts;
     final selectedId =
-        viewModel.selectedCharacterId ??
+        viewModel.workbench.selectedCharacterId ??
         (characters.isNotEmpty ? characters.first.id : null);
 
     return LayoutBuilder(
@@ -135,7 +135,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
                               selectedRow == row,
                           onTap: () {
                             if (selectedChar.id.isNotEmpty) {
-                              viewModel.updateCharacterCoordinates(
+                              viewModel.workbench.updateCharacterCoordinates(
                                 selectedChar.id,
                                 col / 4.0,
                                 row / 4.0,
@@ -265,7 +265,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
       child: AppPanGestureRegion(
         behavior: HitTestBehavior.opaque,
         onPanStart: (_) {
-          viewModel.selectCharacterId(character.id);
+          viewModel.workbench.selectCharacterId(character.id);
           setState(() {
             _draggingId = character.id;
             _dragX = posX;
@@ -308,9 +308,9 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     if (isGridMode) {
       final col = (_dragX * 5).floor().clamp(0, 4);
       final row = (_dragY * 5).floor().clamp(0, 4);
-      viewModel.updateCharacterCoordinates(character.id, col / 4.0, row / 4.0);
+      viewModel.workbench.updateCharacterCoordinates(character.id, col / 4.0, row / 4.0);
     } else {
-      viewModel.updateCharacterCoordinates(character.id, _dragX, _dragY);
+      viewModel.workbench.updateCharacterCoordinates(character.id, _dragX, _dragY);
     }
     setState(() => _draggingId = null);
   }
@@ -523,7 +523,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
                 ),
 
                 // 叠加角色或水印位置交互层
-                if (viewModel.isEditingWatermarkPosition)
+                if (viewModel.canvas.isEditingWatermarkPosition)
                   WatermarkPositionOverlay(viewModel: viewModel)
                 else
                   CharacterPositionOverlay(viewModel: viewModel),

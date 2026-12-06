@@ -140,7 +140,7 @@ void main() {
 
     final vm = StudioViewModel(repository: repo);
     addTearDown(vm.dispose);
-    vm.setInpaintSelectionRect(const Rect.fromLTWH(0.25, 0.25, 0.5, 0.5));
+    vm.inpaint.setSelectionRect(const Rect.fromLTWH(0.25, 0.25, 0.5, 0.5));
 
     for (final mode in [InpaintMode.focus, InpaintMode.standard]) {
       for (final stream in [false, true]) {
@@ -152,16 +152,16 @@ void main() {
             autoSaveImages: false,
           ),
         );
-        vm.setInpaintMode(mode);
+        vm.inpaint.setMode(mode);
         final before = service.calls;
-        vm.sendImageToInpaint(history);
-        expect(vm.inpaintSourceImage!.bytes, isEmpty);
-        expect(identical(vm.inpaintSourceImage, history), isTrue);
+        vm.inpaint.sendImage(history);
+        expect(vm.inpaint.sourceImage!.bytes, isEmpty);
+        expect(identical(vm.inpaint.sourceImage, history), isTrue);
 
-        await vm.executeInpaint();
+        await vm.inpaint.executeInpaint();
 
         expect(vm.errorMessage, isNull);
-        expect(vm.isExecutingInpaint, isFalse);
+        expect(vm.inpaint.isExecutingInpaint, isFalse);
         expect(service.calls, before + 1);
         expect(history.bytes, isEmpty);
         _expectColor(service.received!, red, green, blue);
@@ -194,10 +194,10 @@ void main() {
         autoSaveImages: false,
       ),
     );
-    vm.setInpaintMode(InpaintMode.standard);
-    vm.sendImageToInpaint(history);
+    vm.inpaint.setMode(InpaintMode.standard);
+    vm.inpaint.sendImage(history);
 
-    await vm.executeInpaint();
+    await vm.inpaint.executeInpaint();
 
     expect(vm.errorMessage, isNull);
     expect(service.calls, 1);
@@ -223,14 +223,14 @@ void main() {
         autoSaveImages: false,
       ),
     );
-    vm.setInpaintMode(InpaintMode.standard);
-    vm.sendImageToInpaint(history);
+    vm.inpaint.setMode(InpaintMode.standard);
+    vm.inpaint.sendImage(history);
 
-    await vm.executeInpaint();
+    await vm.inpaint.executeInpaint();
 
     expect(service.calls, 0);
     expect(repo.diskLoads, 1);
-    expect(vm.isExecutingInpaint, isFalse);
+    expect(vm.inpaint.isExecutingInpaint, isFalse);
     expect(vm.errorMessage, vm.vmL10n.vmInpaintNoImage);
     expect(vm.errorMessage, isNot(contains('无法解码')));
   });
@@ -261,15 +261,15 @@ void main() {
         autoSaveImages: false,
       ),
     );
-    vm.setInpaintMode(InpaintMode.focus);
-    vm.setInpaintSelectionRect(const Rect.fromLTWH(0.2, 0.2, 0.4, 0.4));
-    vm.sendImageToInpaint(sentA);
+    vm.inpaint.setMode(InpaintMode.focus);
+    vm.inpaint.setSelectionRect(const Rect.fromLTWH(0.2, 0.2, 0.4, 0.4));
+    vm.inpaint.sendImage(sentA);
 
-    final operation = vm.executeInpaint();
+    final operation = vm.inpaint.executeInpaint();
     expect(repo.pending.containsKey('a'), isTrue);
-    vm.sendImageToInpaint(sentB);
-    expect(vm.inpaintSourceImage!.id, 'b');
-    expect(vm.inpaintSourceImage!.bytes, isEmpty);
+    vm.inpaint.sendImage(sentB);
+    expect(vm.inpaint.sourceImage!.id, 'b');
+    expect(vm.inpaint.sourceImage!.bytes, isEmpty);
 
     repo.pending['a']!.complete(bytesA);
     await operation;
@@ -297,19 +297,19 @@ void main() {
     final vm = StudioViewModel(repository: repo);
     addTearDown(vm.dispose);
 
-    final preciseOk = await vm.sendImageToPreciseReference(history);
+    final preciseOk = await vm.workbench.sendImageToPreciseReference(history);
     expect(preciseOk, isTrue);
-    expect(vm.preciseReferences.length, equals(1));
-    expect(vm.preciseReferences.first.imageBytes, equals(bytes));
+    expect(vm.workbench.preciseReferences.length, equals(1));
+    expect(vm.workbench.preciseReferences.first.imageBytes, equals(bytes));
 
-    final vibeOk = await vm.sendImageToVibeTransfer(history);
+    final vibeOk = await vm.workbench.sendImageToVibeTransfer(history);
     expect(vibeOk, isTrue);
-    expect(vm.vibeReferences.length, equals(1));
-    expect(vm.vibeReferences.first.rawImageBytes, equals(bytes));
+    expect(vm.workbench.vibeReferences.length, equals(1));
+    expect(vm.workbench.vibeReferences.first.rawImageBytes, equals(bytes));
 
-    final img2imgOk = await vm.sendImageToImg2Img(history);
+    final img2imgOk = await vm.workbench.sendImageToImg2Img(history);
     expect(img2imgOk, isTrue);
-    expect(vm.img2imgReference, isNotNull);
-    expect(vm.img2imgReference!.imageBytes, equals(bytes));
+    expect(vm.workbench.img2imgReference, isNotNull);
+    expect(vm.workbench.img2imgReference!.imageBytes, equals(bytes));
   });
 }

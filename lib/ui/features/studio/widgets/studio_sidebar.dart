@@ -99,7 +99,7 @@ class StudioSidebar extends StatelessWidget {
               isTab: true,
               showBadgeDot:
                   !viewModel.isComfyUiMode &&
-                  viewModel.hasActiveReferenceGuide,
+                  viewModel.workbench.hasActiveReferenceGuide,
               onTap: () => onTabChanged(StudioSidebarTab.reference),
             ),
             const SizedBox(height: 4),
@@ -112,7 +112,7 @@ class StudioSidebar extends StatelessWidget {
               isSelected: activeTab == StudioSidebarTab.inpaint,
               isTab: true,
               showBadgeDot:
-                  viewModel.isExecutingInpaint || viewModel.isExecutingAiEdit,
+                  viewModel.inpaint.isExecutingInpaint || viewModel.inpaint.isExecutingAiEdit,
               onTap: () => onTabChanged(StudioSidebarTab.inpaint),
             ),
             const SizedBox(height: 4),

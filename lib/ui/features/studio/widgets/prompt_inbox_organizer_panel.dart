@@ -64,12 +64,12 @@ class _PromptInboxOrganizerLogPanelState
       listenable: widget.viewModel.inboxOrganizerNotifier,
       builder: (context, _) {
         final vm = widget.viewModel;
-        final running = vm.isOrganizingInbox;
-        final logs = vm.inboxOrganizerLogs;
-        final liveThoughts = vm.inboxOrganizerLiveThoughts;
-        final liveContent = vm.inboxOrganizerLiveContent;
-        final status = vm.inboxOrganizerStatus ?? l10n.libraryInboxLogsTitle;
-        final modelLabel = vm.inboxOrganizerModelLabel;
+        final running = vm.inboxOrganizer.isOrganizing;
+        final logs = vm.inboxOrganizer.logs;
+        final liveThoughts = vm.inboxOrganizer.liveThoughts;
+        final liveContent = vm.inboxOrganizer.liveContent;
+        final status = vm.inboxOrganizer.status ?? l10n.libraryInboxLogsTitle;
+        final modelLabel = vm.inboxOrganizer.modelLabel;
 
         if (running) {
           _scrollToBottomIfNeeded();
@@ -161,7 +161,7 @@ class _PromptInboxOrganizerLogPanelState
                           horizontal: 10,
                           vertical: 4,
                         ),
-                        onPressed: () => vm.abortInboxOrganizer(),
+                        onPressed: () => vm.inboxOrganizer.abort(),
                       ),
                     ] else if (logs.isNotEmpty) ...[
                       const SizedBox(width: 6),
@@ -172,7 +172,7 @@ class _PromptInboxOrganizerLogPanelState
                           horizontal: 8,
                           vertical: 4,
                         ),
-                        onPressed: vm.clearInboxOrganizerLogs,
+                        onPressed: vm.inboxOrganizer.clearLogs,
                       ),
                     ],
                     const SizedBox(width: 4),
@@ -391,15 +391,15 @@ class _PromptInboxOrganizerSettingsDialogState
   @override
   void initState() {
     super.initState();
-    _providerId = widget.viewModel.inboxOrganizerProviderId;
-    _modelId = widget.viewModel.inboxOrganizerModelId;
-    _thinkingEffort = widget.viewModel.inboxOrganizerThinkingEffort;
-    _autoRerunPreview = widget.viewModel.inboxAutoRerunPreview;
-    _excludedCategories = widget.viewModel.inboxOrganizerExcludedCategories
+    _providerId = widget.viewModel.inboxOrganizer.providerId;
+    _modelId = widget.viewModel.inboxOrganizer.modelId;
+    _thinkingEffort = widget.viewModel.inboxOrganizer.thinkingEffort;
+    _autoRerunPreview = widget.viewModel.inboxOrganizer.autoRerunPreview;
+    _excludedCategories = widget.viewModel.inboxOrganizer.excludedCategories
         .toSet();
-    _presetId = widget.viewModel.inboxOrganizerPresetId;
+    _presetId = widget.viewModel.inboxOrganizer.presetId;
     _customInstructionsController = TextEditingController(
-      text: widget.viewModel.inboxOrganizerCustomInstructions,
+      text: widget.viewModel.inboxOrganizer.customInstructions,
     );
   }
 
@@ -428,7 +428,7 @@ class _PromptInboxOrganizerSettingsDialogState
   }
 
   Future<void> _persist() async {
-    await widget.viewModel.updateInboxOrganizerSettings(
+    await widget.viewModel.inboxOrganizer.updateSettings(
       providerId: _providerId,
       modelId: _modelId,
       thinkingEffort: _thinkingEffort,

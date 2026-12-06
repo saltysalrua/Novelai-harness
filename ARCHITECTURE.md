@@ -17,7 +17,7 @@ graph TD
         CanvasView["ImageCanvas / InpaintCanvas / BoardView"]
         ChatView["AgentChatCard (对话流 / 思考链 / 附件)"]
         Settings["SettingsDialog (五维设置中枢)"]
-        VM["StudioViewModel (状态管理中枢 - 11 个 Mixin 分部组合)"]
+        VM["StudioViewModel (薄协调器 + 10 个独立 Scoped 领域控制器)"]
     end
 
     subgraph Core ["核心运行时 (Core Harness Layer)"]
@@ -217,22 +217,22 @@ Novelai-harness/
 │           │       ├── tool_card.dart           # 工具卡片 (启用开关/Schema 查看)
 │           │       └── tool_editor_dialog.dart  # 自定义模板工具编辑弹窗
 │           └── studio/                         # 核心工作台功能区
-│               ├── view_models/                # Studio 状态管理中枢 (薄协调器 + 独立 Scoped 领域控制器)
+│               ├── view_models/                # Studio 状态管理中枢 (薄协调器 + 10 个独立 Scoped 领域控制器)
 │               │   ├── studio_view_model.dart  # 状态协调中枢：init/updateConfig/flush/dispose 与共享底座
-│               │   ├── studio_vm_facade.dart   # 向后兼容薄门面转发分部 (1 行转发至各独立控制器)
 │               │   ├── studio_vm_hosts.dart    # 各独立领域控制器的最小宿主适配器集合
+│               │   ├── chat/chat_session_controller.dart # 对话流/会话管理/消息树回溯/草稿/提问卡片独立控制器
+│               │   ├── canvas/canvas_gallery_controller.dart # 主画板选图/历史图库/自适应取色/水印导出独立控制器
 │               │   ├── workbench/workbench_controller.dart # 工作台参数/多角色/精准参考/Vibe/图生图独立控制器 (隔离三栏重建)
 │               │   ├── library/prompt_library_controller.dart # 词库 CRUD/待整理区/云同步独立控制器
 │               │   ├── library/inbox_organizer_controller.dart # 待整理区后台整理 Agent 独立控制器
+│               │   ├── sync/cloud_sync_controller.dart # 全域云同步 v2 独立控制器 (Cloudflare Workers + D1)
 │               │   ├── inpaint/inpaint_controller.dart # 局部修复/蒙版撤销栈/AI 整图编辑独立控制器
 │               │   ├── board/board_controller.dart # 自由大画布独立领域控制器 (局部 ChangeNotifier + 外壳广播分级)
 │               │   ├── comfyui/comfyui_controller.dart # ComfyUI Bridge 连接探测/选项清单/排队出图独立控制器
 │               │   ├── layout/layout_controller.dart # 布局持久化独立控制器 (分割线/页签/高度/UI 缩放防抖落盘)
 │               │   ├── harness/studio_tool_assembler.dart # Agent 工具与 LLM/压缩 Provider 纯装配器
 │               │   ├── studio_vm_harness.dart   # Harness 分部：LLM 切换/思考强度切换/预设技能工具与 MCP CRUD
-│               │   ├── studio_vm_generation.dart # 生图分部：生图/新版超分/RTX 放大/实时预览/体力池与统一落图管线
-│               │   ├── studio_vm_chat.dart      # 对话分部：多轮对话/图片附件/ask_user提问/付费确认/Token 用量
-│               │   ├── studio_vm_sessions.dart  # 会话分部：会话切换/新建/重命名/删除与消息树回溯
+│               │   ├── studio_vm_generation.dart # 生图分部：生图/新版超分/RTX 放大/实时预览/体力池查询
 │               │   ├── studio_vm_slash.dart     # 斜杠分部：实现 _StudioSlashHost 最小适配并委托分发器
 │               │   ├── slash_command_dispatcher.dart # 无状态斜杠指令分发器 + SlashCommandHost 最小接口 (解耦环依赖)
 │               │   ├── streaming_controllers.dart # 高频瞬态控制器 (StreamingTextController / LiveProgressController)

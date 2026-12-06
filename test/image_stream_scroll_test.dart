@@ -100,12 +100,12 @@ void main() {
     for (var i = 0; i < 12; i++) {
       repo.addImageForTesting(_image('scroll-$i'));
     }
-    vm.selectImage(vm.gallery.first);
+    vm.canvas.selectImage(vm.canvas.gallery.first);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: ListenableBuilder(
-            listenable: vm,
+            listenable: vm.canvas,
             builder: (_, _) =>
                 ImageStreamView(viewModel: vm, controller: controller),
           ),
@@ -113,9 +113,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final firstId = vm.selectedImage!.id;
+    final firstId = vm.canvas.selectedImage!.id;
     var notifications = 0;
-    vm.addListener(() => notifications++);
+    var globalNotifications = 0;
+    vm.canvas.addListener(() => notifications++);
+    vm.addListener(() => globalNotifications++);
     final list = find.byType(ListView);
     for (var i = 0; i < 4; i++) {
       await tester.sendEventToBinding(
@@ -128,12 +130,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
       expect(notifications, 0);
-      expect(vm.selectedImage!.id, firstId);
+      expect(vm.canvas.selectedImage!.id, firstId);
     }
     expect(controller.scrollController.offset, greaterThan(600));
     await tester.pumpAndSettle();
-    expect(vm.selectedImage!.id, isNot(firstId));
+    expect(vm.canvas.selectedImage!.id, isNot(firstId));
     expect(notifications, 1);
+    expect(globalNotifications, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -180,8 +183,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final index = kind == 'lazy' ? vm.gallery.length - 1 : 1;
-      final target = vm.gallery[index];
+      final index = kind == 'lazy' ? vm.canvas.gallery.length - 1 : 1;
+      final target = vm.canvas.gallery[index];
       expect(
         controller.keyFor(target.id).currentContext,
         kind == 'lazy' ? isNull : isNotNull,
@@ -225,7 +228,7 @@ void main() {
       for (var i = 0; i < 6; i++) {
         repo.addImageForTesting(_image('img-$i'));
       }
-      vm.selectImage(vm.gallery.first);
+      vm.canvas.selectImage(vm.canvas.gallery.first);
 
       final controller = CanvasStreamController();
       await tester.pumpWidget(
@@ -242,8 +245,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 目标图远在懒加载缓存之外 (尚未构建)，触发估算+二次居中路径
-      final target = vm.gallery.last;
-      final targetIndex = vm.gallery.indexWhere((g) => g.id == target.id);
+      final target = vm.canvas.gallery.last;
+      final targetIndex = vm.canvas.gallery.indexWhere((g) => g.id == target.id);
       controller.scrollToItem(targetIndex, target.id);
       await tester.pumpAndSettle();
 
@@ -268,7 +271,7 @@ void main() {
       for (var i = 0; i < 6; i++) {
         repo.addImageForTesting(_image('img-$i'));
       }
-      vm.selectImage(vm.gallery.first);
+      vm.canvas.selectImage(vm.canvas.gallery.first);
 
       final controller = CanvasStreamController();
       await tester.pumpWidget(
@@ -288,8 +291,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 紧邻视口内 (已构建) 的图：单次 ensureVisible 即居中
-      final target = vm.gallery[1];
-      final targetIndex = vm.gallery.indexWhere((g) => g.id == target.id);
+      final target = vm.canvas.gallery[1];
+      final targetIndex = vm.canvas.gallery.indexWhere((g) => g.id == target.id);
       controller.scrollToItem(targetIndex, target.id);
       await tester.pumpAndSettle();
 
@@ -323,7 +326,7 @@ void main() {
           final (w, h) = sizes[i % sizes.length];
           repo.addImageForTesting(_image('mix-$i', width: w, height: h));
         }
-        vm.selectImage(vm.gallery.first);
+        vm.canvas.selectImage(vm.canvas.gallery.first);
 
         final controller = CanvasStreamController();
         await tester.pumpWidget(
@@ -343,7 +346,7 @@ void main() {
         await tester.pumpAndSettle();
 
         for (final targetIndex in [14, 7, 2]) {
-          final target = vm.gallery[targetIndex];
+          final target = vm.canvas.gallery[targetIndex];
           controller.scrollToItem(targetIndex, target.id);
           await tester.pumpAndSettle();
 

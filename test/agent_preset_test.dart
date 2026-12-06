@@ -649,10 +649,10 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
         final vm = StudioViewModel();
         await vm.init();
 
-        expect(vm.currentPreset.isToolEnabled('novelai_generate'), isTrue);
+        expect(vm.chat.currentPreset.isToolEnabled('novelai_generate'), isTrue);
 
         // 模拟在设置中禁用了当前预设的生图工具
-        final current = vm.currentPreset;
+        final current = vm.chat.currentPreset;
         final modifiedTools = current.enabledToolNames
             .where((t) => t != 'novelai_generate')
             .toList();
@@ -669,7 +669,7 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
         await vm.updateConfig(newConfig);
 
         // 无需在 Agent 卡片上重新切换预设，工具权限即时生效
-        expect(vm.currentPreset.isToolEnabled('novelai_generate'), isFalse);
+        expect(vm.chat.currentPreset.isToolEnabled('novelai_generate'), isFalse);
       },
     );
   });
