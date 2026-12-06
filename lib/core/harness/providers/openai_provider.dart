@@ -12,7 +12,7 @@ import 'prompt_tool_codec.dart';
 import 'protocol_stream_executors.dart';
 import 'provider_http_transport.dart';
 import 'tool_call_ids.dart';
-import '../../../data/models/llm_cache_config.dart';
+import 'llm_cache_config.dart';
 
 /// OpenAI 兼容格式提供商 (兼容 DeepSeek, Qwen, Moonshot, OpenAI, Ollama, LocalAI 等)
 class OpenAiCompatibleProvider

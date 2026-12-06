@@ -16,6 +16,7 @@ import '../../../../../data/services/prompt_library_sync_service.dart';
 import '../../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../../data/services/tag_dictionary_service.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../sync/sync_change_bus.dart';
 
 /// 词库领域控制器的宿主最小接口：仅暴露必要的共享底座与工作台写入口，
 /// 避免控制器耦合 StudioViewModel 全貌。
@@ -25,7 +26,6 @@ abstract interface class PromptLibraryHost {
   AppLocalizations get l10n;
   NaiGeneratedImage? get selectedImage;
   Uint8List? get livePreviewBytes;
-  bool get isOrganizingInbox;
 
   Uint8List? getImageBytes(NaiGeneratedImage image);
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
@@ -42,9 +42,6 @@ abstract interface class PromptLibraryHost {
     bool switchToTab = false,
   });
   Future<void> updateConfig(AppConfig newConfig);
-
-  /// 本地词库/待整理区数据变更通知（由全域云同步调度器接管防抖）
-  void onLibraryDataChanged();
 }
 
 /// 词组合预设库领域控制器 (Prompt Combo Library)：
@@ -56,6 +53,7 @@ class PromptLibraryController extends ChangeNotifier {
     required this._configService,
     required this._libraryService,
     required this._syncService,
+    this._syncChangeBus,
     this.delegateAutoSyncToHost = false,
   });
 
@@ -63,6 +61,7 @@ class PromptLibraryController extends ChangeNotifier {
   final ConfigService _configService;
   final PromptLibraryService _libraryService;
   final PromptLibrarySyncService _syncService;
+  final SyncChangeBus? _syncChangeBus;
   final bool delegateAutoSyncToHost;
 
   List<PromptComboEntry> _entries = const [];
@@ -78,8 +77,26 @@ class PromptLibraryController extends ChangeNotifier {
   Timer? _autoSyncPeriodicTimer;
   Timer? _vectorSyncDebounceTimer;
   bool _pendingAutoSync = false;
+  int _autoSyncSuppressionCount = 0;
   Duration _autoSyncDebounceDelay = const Duration(seconds: 5);
   bool _alive = true;
+
+  bool get isAutoSyncSuppressed => _autoSyncSuppressionCount > 0;
+
+  /// 外部批量作业（如后台待整理区整理）开始前暂停自动云同步，结束后合并触发一次。
+  void beginAutoSyncSuppression() {
+    _autoSyncSuppressionCount++;
+  }
+
+  /// 外部批量作业结束后解除自动云同步抑制，若有挂起变更则立刻派发。
+  void endAutoSyncSuppression() {
+    if (_autoSyncSuppressionCount > 0) {
+      _autoSyncSuppressionCount--;
+    }
+    if (_autoSyncSuppressionCount == 0) {
+      flushDeferredAutoSyncAfterOrganizer();
+    }
+  }
 
   void _broadcast() {
     if (!_alive) return;
@@ -824,15 +841,15 @@ class PromptLibraryController extends ChangeNotifier {
   void scheduleAutoSync() {
     if (!_alive) return;
     if (delegateAutoSyncToHost) {
-      if (_host.isOrganizingInbox) {
+      if (isAutoSyncSuppressed) {
         _pendingAutoSync = true;
         return;
       }
-      _host.onLibraryDataChanged();
+      _syncChangeBus?.markDirty(SyncChangeSource.library);
       return;
     }
     if (!canRunAutoSync) return;
-    if (_host.isOrganizingInbox || _isSyncing) {
+    if (isAutoSyncSuppressed || _isSyncing) {
       // 后台整理或已有同步进行中：合并为结束后的一次同步，避免反复触发云同步
       _pendingAutoSync = true;
       return;
@@ -850,7 +867,7 @@ class PromptLibraryController extends ChangeNotifier {
     if (_pendingAutoSync) {
       _pendingAutoSync = false;
       if (delegateAutoSyncToHost) {
-        _host.onLibraryDataChanged();
+        _syncChangeBus?.markDirty(SyncChangeSource.library);
       } else if (canRunAutoSync) {
         scheduleAutoSync();
       }
@@ -859,7 +876,7 @@ class PromptLibraryController extends ChangeNotifier {
 
   Future<void> _runAutoSync() async {
     if (!_alive || !canRunAutoSync) return;
-    if (_host.isOrganizingInbox || _isSyncing) {
+    if (isAutoSyncSuppressed || _isSyncing) {
       _pendingAutoSync = true;
       return;
     }

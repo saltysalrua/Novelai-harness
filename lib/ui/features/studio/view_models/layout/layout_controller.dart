@@ -10,7 +10,6 @@ enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
 /// 布局持久化领域控制器的宿主最小接口。
 abstract interface class LayoutControllerHost {
   void syncUiZoomInMemory(double zoom);
-  Future<void> flushChatDraftIfDirty();
   void requestGlobalNotify();
 }
 
@@ -277,7 +276,6 @@ class LayoutController extends ChangeNotifier {
         characterNegative: _characterNegativePromptHeight,
       );
     }
-    await _host.flushChatDraftIfDirty();
   }
 
   // ------------------------- 页签与开关 -------------------------

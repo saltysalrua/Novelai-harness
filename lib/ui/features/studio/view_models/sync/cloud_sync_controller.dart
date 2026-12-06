@@ -5,6 +5,7 @@ import '../../../../../data/models/cloud_sync_models.dart';
 import '../../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../../data/services/cloud_sync_service.dart';
 import '../../../../../data/services/prompt_library_service.dart';
+import 'sync_change_bus.dart';
 
 /// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
 ///
@@ -17,11 +18,20 @@ class CloudSyncController extends ChangeNotifier {
     required this._adapter,
     required this._libraryService,
     required this._syncService,
-  });
+    this._syncChangeBus,
+  }) {
+    _syncChangeBus?.addListener(_onLocalDirty);
+  }
 
   final CloudSyncLocalAdapter _adapter;
   final PromptLibraryService _libraryService;
   final CloudSyncService _syncService;
+  final SyncChangeBus? _syncChangeBus;
+
+  void _onLocalDirty() {
+    // 远端同步落盘回写产生的本地变更回声由本订阅者单向抑制，上游域零感知。
+    scheduleAutoSync();
+  }
 
   bool _isSyncing = false;
   bool _isTesting = false;
@@ -425,6 +435,7 @@ class CloudSyncController extends ChangeNotifier {
   @override
   void dispose() {
     _alive = false;
+    _syncChangeBus?.removeListener(_onLocalDirty);
     _autoSyncDebounceTimer?.cancel();
     _autoSyncPeriodicTimer?.cancel();
     super.dispose();

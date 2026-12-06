@@ -4,11 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
-import '../../core/harness/tools/annotation_tools.dart'
-    show AnnotationOverlayRenderResult;
-import '../../core/harness/tools/canvas_view_tool.dart'
-    show OverlayRenderResult;
 import '../models/novelai_models.dart';
+import '../models/overlay_render_result.dart';
 
 /// 将批注覆盖层 (选区边框、锚点、编号徽章与标签) 离屏绘制到图像字节上。
 Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(

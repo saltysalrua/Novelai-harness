@@ -20,6 +20,7 @@ import '../../../../../data/services/usage_ledger_service.dart';
 import '../../../../../l10n/app_localizations.dart' show AppLocalizations;
 import '../param_snapshot_journal.dart';
 import '../streaming_controllers.dart';
+import '../sync/sync_change_bus.dart';
 
 /// 回溯后放回输入框的一次草稿 (文本 + 图片附件)。
 class ComposerRestore {
@@ -65,7 +66,6 @@ abstract interface class ChatSessionHost {
   NaiGenerationParams get params;
   AppLocalizations get l10n;
   List<PromptComboEntry> get promptLibraryEntries;
-  bool get useLegacyLibrarySyncOnly;
   ThinkingEffort get currentThinkingEffort;
 
   void setThinkingEffortQuietly(ThinkingEffort effort);
@@ -80,7 +80,6 @@ abstract interface class ChatSessionHost {
   });
   String displayNameForModelKey(String key);
   Future<void> recordSessionTombstones(Iterable<String> sessionIds);
-  void scheduleCloudSync();
   Future<void> dispatchSlashCommand(String command);
   void requestGlobalNotify();
 }
@@ -98,6 +97,7 @@ class ChatSessionController extends ChangeNotifier {
     required this._sessionLog,
     required this._usageLedger,
     required this._configService,
+    this._syncChangeBus,
   });
 
   final ChatSessionHost _host;
@@ -105,6 +105,7 @@ class ChatSessionController extends ChangeNotifier {
   final SessionLogService _sessionLog;
   final UsageLedgerService _usageLedger;
   final ConfigService _configService;
+  final SyncChangeBus? _syncChangeBus;
 
   /// 工作台参数时间轴快照账本 (回溯历史时刻时一并回滚生图参数)
   final ParamSnapshotJournal _paramJournal = ParamSnapshotJournal();
@@ -703,9 +704,7 @@ class ChatSessionController extends ChangeNotifier {
       await _sessionLog.deleteSession(id);
     }
     await _host.recordSessionTombstones(ids);
-    if (!_host.useLegacyLibrarySyncOnly) {
-      _host.scheduleCloudSync();
-    }
+    _syncChangeBus?.markDirty(SyncChangeSource.sessions);
     if (isCurrent) {
       final remaining = await _sessionLog.listSessions();
       if (remaining.isNotEmpty) {

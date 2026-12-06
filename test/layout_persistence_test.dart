@@ -187,8 +187,9 @@ void main() {
       expect(vm.layout.characterNegativePromptHeight, 85.0);
       expect(vm.chat.chatDraft, 'updated draft message');
 
-      // 分割线与高度宽度防抖落盘：立即冲刷尚未到期的保存，模拟拖动停止后落盘
+      // 分割线、高度与对话草稿各自冲刷尚未到期的防抖落盘
       await vm.layout.flushPendingLayoutSave();
+      await vm.chat.flushChatDraftIfDirty();
 
       // 验证重启后新建 ViewModel 加载保存的布局
       final restartedVm = StudioViewModel();

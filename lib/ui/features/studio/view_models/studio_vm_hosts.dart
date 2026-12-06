@@ -28,12 +28,6 @@ class _StudioBoardHost implements BoardControllerHost {
   }) => _vm.chat.sendChatMessage(text, images: images);
 
   @override
-  void exitOtherCanvasEditModes() {
-    _vm.workbench.exitCharacterPositionEditingQuietly();
-    _vm.canvas.exitWatermarkPositionEditingQuietly();
-  }
-
-  @override
   void onBoardStatus(String message) => _vm._statusMessage = message;
 
   @override
@@ -63,9 +57,6 @@ class _StudioChatSessionHost implements ChatSessionHost {
 
   @override
   List<PromptComboEntry> get promptLibraryEntries => _vm.library.entries;
-
-  @override
-  bool get useLegacyLibrarySyncOnly => _vm._useLegacyLibrarySyncOnly;
 
   @override
   ThinkingEffort get currentThinkingEffort => _vm._currentThinkingEffort;
@@ -106,9 +97,6 @@ class _StudioChatSessionHost implements ChatSessionHost {
       );
 
   @override
-  void scheduleCloudSync() => _vm.cloudSync.scheduleAutoSync();
-
-  @override
   Future<void> dispatchSlashCommand(String command) =>
       _vm._handleSlashCommand(command);
 
@@ -129,9 +117,6 @@ class _StudioCanvasGalleryHost implements CanvasGalleryHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  bool get isBoardAnnotating => _vm.board.isAnnotatingImage;
-
-  @override
   StudioSidebarTab get activeSidebarTab => _vm.layout.activeSidebarTab;
 
   @override
@@ -150,14 +135,6 @@ class _StudioCanvasGalleryHost implements CanvasGalleryHost {
     removedIds,
     mainReplacement: mainReplacement,
   );
-
-  @override
-  void exitCharacterPositionEditingQuietly() =>
-      _vm.workbench.exitCharacterPositionEditingQuietly();
-
-  @override
-  void exitBoardAnnotatingModeQuietly() =>
-      _vm.board.exitAnnotatingModeQuietly();
 
   @override
   void exitInpaintModeQuietly() =>
@@ -208,9 +185,6 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
   Uint8List? get livePreviewBytes => _vm._liveProgressController.previewBytes;
 
   @override
-  bool get isOrganizingInbox => _vm.inboxOrganizer.isOrganizing;
-
-  @override
   Uint8List? getImageBytes(NaiGeneratedImage image) =>
       _vm.canvas.getImageBytes(image);
 
@@ -250,9 +224,6 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
 
   @override
   Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
-
-  @override
-  void onLibraryDataChanged() => _vm.cloudSync.scheduleAutoSync();
 }
 
 /// 全域云同步领域控制器的本地数据宿主适配器
@@ -353,9 +324,6 @@ class _StudioInpaintHost implements InpaintControllerHost {
   bool get isGenerating => _vm._isGenerating;
 
   @override
-  bool get isBoardAnnotating => _vm.board.isAnnotatingImage;
-
-  @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
       _vm.canvas.ensureImageLoaded(image);
 
@@ -370,10 +338,6 @@ class _StudioInpaintHost implements InpaintControllerHost {
     image,
     wasViewingLatest: wasViewingLatest,
   );
-
-  @override
-  void setBoardAnnotating(bool annotating) =>
-      _vm.board.setAnnotatingImage(annotating);
 
   @override
   void switchToInpaintTab() =>
@@ -630,14 +594,6 @@ class _StudioWorkbenchHost implements WorkbenchControllerHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  bool get isEditingWatermarkPosition => _vm.canvas.isEditingWatermarkPosition;
-
-  @override
-  void exitWatermarkPositionEditingQuietly() {
-    _vm.canvas.exitWatermarkPositionEditingQuietly();
-  }
-
-  @override
   Uint8List? getImageBytes(NaiGeneratedImage image) =>
       _vm.canvas.getImageBytes(image);
 
@@ -742,9 +698,6 @@ class _StudioLayoutHost implements LayoutControllerHost {
   void syncUiZoomInMemory(double zoom) {
     _vm._config = _vm._config.copyWith(uiZoom: zoom);
   }
-
-  @override
-  Future<void> flushChatDraftIfDirty() => _vm.chat.flushChatDraftIfDirty();
 
   @override
   void requestGlobalNotify() => _vm._notifyFromBoard();

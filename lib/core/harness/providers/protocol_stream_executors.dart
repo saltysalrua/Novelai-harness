@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:http/http.dart' as http;
-import '../../../data/models/llm_cache_config.dart';
+import 'llm_cache_config.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';
 import 'anthropic_messages.dart';

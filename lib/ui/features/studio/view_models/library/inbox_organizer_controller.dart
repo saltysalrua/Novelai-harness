@@ -366,6 +366,7 @@ class InboxOrganizerController extends ChangeNotifier {
     }
 
     _isOrganizing = true;
+    _library.beginAutoSyncSuppression();
     _status = inboxItemId != null
         ? '正在后台整理条目 $inboxItemId…'
         : '正在后台整理全部 ${_library.inboxItems.length} 项…';
@@ -637,9 +638,9 @@ class InboxOrganizerController extends ChangeNotifier {
       if (_alive) {
         _library.notifyExternalChange();
         _notifyNow();
-        // 后台整理期间暂缓的自动云同步：全部条目与预览图落地后统一合并上传一次
-        _library.flushDeferredAutoSyncAfterOrganizer();
       }
+      // 后台整理期间暂缓的自动云同步：无论是否已销毁都配对释放抑制计数，存活时合并上传一次
+      _library.endAutoSyncSuppression();
     }
   }
 

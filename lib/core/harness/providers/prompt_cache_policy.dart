@@ -1,4 +1,4 @@
-import '../../../data/models/llm_cache_config.dart';
+import 'llm_cache_config.dart';
 
 /// 对齐 reference/pi 的 OpenAI key / Anthropic 三断点 / affinity 策略。
 /// 自动模式只识别可信域名；中转站必须显式选兼容格式，不按模型名猜协议。

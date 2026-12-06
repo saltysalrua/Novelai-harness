@@ -17,12 +17,12 @@ import '../../../../../data/services/watermark_service.dart';
 import '../../../../../l10n/app_localizations.dart' show AppLocalizations;
 import '../../../../core/theme/app_accent_controller.dart';
 import '../layout/layout_controller.dart';
+import 'canvas_mode_controller.dart';
 
 /// 画板与图库领域控制器的宿主最小接口。
 abstract interface class CanvasGalleryHost {
   AppConfig get config;
   AppLocalizations get l10n;
-  bool get isBoardAnnotating;
   StudioSidebarTab get activeSidebarTab;
   NaiGeneratedImage? get pinnedInpaintSourceImage;
 
@@ -31,8 +31,6 @@ abstract interface class CanvasGalleryHost {
     Set<String> removedIds, {
     NaiGeneratedImage? mainReplacement,
   });
-  void exitCharacterPositionEditingQuietly();
-  void exitBoardAnnotatingModeQuietly();
   void exitInpaintModeQuietly();
   void replaceConfigInMemory(AppConfig next);
   void debounceSaveConfig();
@@ -56,12 +54,20 @@ class CanvasGalleryController extends ChangeNotifier {
     required this._host,
     required this._repository,
     required WatermarkConfig initialWatermarkConfig,
-  }) : watermarkNotifier = ValueNotifier<WatermarkConfig>(
+    CanvasModeController? canvasMode,
+  }) : _canvasMode = canvasMode ?? CanvasModeController(),
+       _ownsCanvasMode = canvasMode == null,
+       watermarkNotifier = ValueNotifier<WatermarkConfig>(
          initialWatermarkConfig,
-       );
+       ) {
+    _wasEditingWatermark = _canvasMode.isEditingWatermark;
+    _canvasMode.addListener(_onCanvasModeChanged);
+  }
 
   final CanvasGalleryHost _host;
   final NovelAiRepository _repository;
+  final CanvasModeController _canvasMode;
+  final bool _ownsCanvasMode;
 
   NaiGeneratedImage? _selectedImage;
   bool _hasUnseenLatest = false;
@@ -72,9 +78,17 @@ class CanvasGalleryController extends ChangeNotifier {
   /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层。
   final ValueNotifier<WatermarkConfig> watermarkNotifier;
 
-  /// 是否正在画板上交互式编辑水印位置
-  bool _isEditingWatermarkPosition = false;
+  bool _wasEditingWatermark = false;
   bool _disposed = false;
+
+  void _onCanvasModeChanged() {
+    final nowEditing = _canvasMode.isEditingWatermark;
+    final exitedExternally = _wasEditingWatermark && !nowEditing;
+    _wasEditingWatermark = nowEditing;
+    if (exitedExternally) {
+      _broadcastLocal();
+    }
+  }
 
   // ------------------------- Getters -------------------------
 
@@ -95,7 +109,7 @@ class CanvasGalleryController extends ChangeNotifier {
   bool get autoSaveImages => _host.config.autoSaveImages;
   bool get keepOriginalImage => _host.config.keepOriginalImage;
   WatermarkConfig get watermarkConfig => _host.config.watermarkConfig;
-  bool get isEditingWatermarkPosition => _isEditingWatermarkPosition;
+  bool get isEditingWatermarkPosition => _canvasMode.isEditingWatermark;
 
   // ------------------------- 内部广播 -------------------------
 
@@ -328,16 +342,13 @@ class CanvasGalleryController extends ChangeNotifier {
     }
   }
 
-  void exitWatermarkPositionEditingQuietly() {
-    _isEditingWatermarkPosition = false;
-  }
-
   void setEditingWatermarkPosition(bool editing) {
-    if (_isEditingWatermarkPosition == editing) return;
-    _isEditingWatermarkPosition = editing;
+    if (_disposed || isEditingWatermarkPosition == editing) return;
+    _wasEditingWatermark = editing;
     if (editing) {
-      _host.exitCharacterPositionEditingQuietly();
-      _host.exitBoardAnnotatingModeQuietly();
+      _canvasMode.enter(CanvasInteractionMode.watermarkPosition);
+    } else {
+      _canvasMode.exit(CanvasInteractionMode.watermarkPosition);
     }
     _broadcastLocal();
   }
@@ -566,9 +577,7 @@ class CanvasGalleryController extends ChangeNotifier {
     );
     if (_disposed) return null;
 
-    if (_host.isBoardAnnotating) {
-      _host.exitBoardAnnotatingModeQuietly();
-    }
+    _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     if (_host.activeSidebarTab == StudioSidebarTab.inpaint) {
       _host.exitInpaintModeQuietly();
     }
@@ -579,6 +588,10 @@ class CanvasGalleryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _canvasMode.removeListener(_onCanvasModeChanged);
+    if (_ownsCanvasMode) {
+      _canvasMode.dispose();
+    }
     watermarkNotifier.dispose();
     super.dispose();
   }

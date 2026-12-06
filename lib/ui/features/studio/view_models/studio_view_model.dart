@@ -41,6 +41,7 @@ import '../../../../l10n/app_localizations.dart'
 import '../../../core/widgets/app_toast.dart';
 import 'board/board_controller.dart';
 import 'canvas/canvas_gallery_controller.dart';
+import 'canvas/canvas_mode_controller.dart';
 import 'chat/chat_session_controller.dart';
 import 'comfyui/comfyui_controller.dart';
 import 'harness/studio_tool_assembler.dart';
@@ -51,9 +52,11 @@ import 'library/prompt_library_controller.dart';
 import 'slash_command_dispatcher.dart';
 import 'streaming_controllers.dart';
 import 'sync/cloud_sync_controller.dart';
+import 'sync/sync_change_bus.dart';
 import 'workbench/workbench_controller.dart';
 
 export 'canvas/canvas_gallery_controller.dart';
+export 'canvas/canvas_mode_controller.dart';
 export 'chat/chat_session_controller.dart';
 export 'comfyui/comfyui_controller.dart';
 export 'inbox_organizer_models.dart';
@@ -62,6 +65,7 @@ export 'layout/layout_controller.dart';
 export 'library/inbox_organizer_controller.dart';
 export 'library/prompt_library_controller.dart';
 export 'sync/cloud_sync_controller.dart';
+export 'sync/sync_change_bus.dart';
 export 'workbench/workbench_controller.dart';
 
 part 'studio_vm_generation.dart';
@@ -98,6 +102,12 @@ mixin _StudioCore on ChangeNotifier {
   late final ToolRegistry _toolRegistry;
   late final AgentHarness _harness;
   final http.Client _llmHttpClient = http.Client();
+
+  /// 底层互斥画布交互模式状态机 (零上层业务依赖，解耦 canvas/board/workbench/inpaint 互锁环)
+  final CanvasModeController canvasMode = CanvasModeController();
+
+  /// 底层可同步业务域脏信号总线 (零上层业务依赖，解耦 cloudSync 与 config/library/chat 反馈环)
+  final SyncChangeBus _syncChangeBus = SyncChangeBus();
 
   /// 词组合预设库独立领域控制器 (独立 ChangeNotifier，隔离词库与工作台重建)
   late final PromptLibraryController library;
@@ -497,6 +507,7 @@ class StudioViewModel extends ChangeNotifier
       host: _StudioWorkbenchHost(this),
       configService: _configService,
       repository: _repository,
+      canvasMode: canvasMode,
     );
     // 词组合预设库与待整理区后台整理独立领域控制器
     library = PromptLibraryController(
@@ -504,13 +515,15 @@ class StudioViewModel extends ChangeNotifier
       configService: _configService,
       libraryService: resolvedLibraryService,
       syncService: resolvedSyncService,
+      syncChangeBus: _syncChangeBus,
       delegateAutoSyncToHost: !_useLegacyLibrarySyncOnly,
     );
-    // 全域云同步独立领域控制器
+    // 全域云同步独立领域控制器（纯下游单向订阅 _syncChangeBus）
     cloudSync = CloudSyncController(
       adapter: _StudioCloudSyncAdapter(this),
       libraryService: resolvedLibraryService,
       syncService: resolvedCloudSyncService,
+      syncChangeBus: _useLegacyLibrarySyncOnly ? null : _syncChangeBus,
     );
     inboxOrganizer = InboxOrganizerController(
       host: _StudioInboxOrganizerHost(this),
@@ -522,11 +535,13 @@ class StudioViewModel extends ChangeNotifier
     inpaint = InpaintController(
       host: _StudioInpaintHost(this),
       repository: _repository,
+      canvasMode: canvasMode,
     );
     // 大画布领域控制器
     board = BoardController(
       host: _StudioBoardHost(this),
       repository: _repository,
+      canvasMode: canvasMode,
     );
     // 对话流与会话管理独立领域控制器
     chat = ChatSessionController(
@@ -535,12 +550,14 @@ class StudioViewModel extends ChangeNotifier
       sessionLog: _sessionLog,
       usageLedger: _usageLedger,
       configService: _configService,
+      syncChangeBus: _syncChangeBus,
     );
     // 主画板选图、历史图库、自适应取色与水印导出独立领域控制器
     canvas = CanvasGalleryController(
       host: _StudioCanvasGalleryHost(this),
       repository: _repository,
       initialWatermarkConfig: _config.watermarkConfig,
+      canvasMode: canvasMode,
     );
   }
 
@@ -961,9 +978,9 @@ class StudioViewModel extends ChangeNotifier
       } else {
         cloudSync.reconfigureAutoSync(triggerImmediateIfEnabled: justEnabled);
       }
-    } else if (!_useLegacyLibrarySyncOnly &&
-        !cloudSync.isApplyingRemoteConfig) {
-      cloudSync.scheduleAutoSync();
+    } else {
+      // 仅向底层总线发布配置脏信号；远端配置回写回声由 CloudSyncController 内部单向抑制。
+      _syncChangeBus.markDirty(SyncChangeSource.config);
     }
   }
 
@@ -1027,6 +1044,7 @@ class StudioViewModel extends ChangeNotifier
       flushPendingParameterSave(),
       layout.flushPendingLayoutSave(),
       layout.flushPendingUiZoomSave(_config.uiZoom),
+      chat.flushChatDraftIfDirty(),
     ];
 
     final configTimer = _configSaveDebounceTimer;
@@ -1115,6 +1133,8 @@ class StudioViewModel extends ChangeNotifier
     comfyUi.dispose();
     library.dispose();
     layout.dispose();
+    canvasMode.dispose();
+    _syncChangeBus.dispose();
     _harness.dispose();
     unawaited(_mcpManager.dispose());
     mcpStateNotifier.dispose();

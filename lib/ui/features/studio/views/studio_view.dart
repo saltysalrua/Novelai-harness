@@ -147,6 +147,7 @@ class _StudioViewState extends State<StudioView> {
     }
     _lastShellSig = _computeShellSig();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.canvasMode.addListener(_onViewModelChanged);
     _viewModel.canvas.addListener(_onViewModelChanged);
     _viewModel.chat.addListener(_onViewModelChanged);
     WindowStateService.instance.beforeClose = _handleWindowBeforeClose;
@@ -158,6 +159,7 @@ class _StudioViewState extends State<StudioView> {
   @override
   void dispose() {
     _viewModel.removeListener(_onViewModelChanged);
+    _viewModel.canvasMode.removeListener(_onViewModelChanged);
     _viewModel.canvas.removeListener(_onViewModelChanged);
     _viewModel.chat.removeListener(_onViewModelChanged);
     _mobilePageController.dispose();

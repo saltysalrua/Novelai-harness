@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import '../../../data/models/novelai_models.dart';
+import '../../../data/models/overlay_render_result.dart';
 import '../../../data/services/anlas_calculator.dart';
 import '../types.dart';
 import 'agent_tool.dart';
@@ -15,20 +16,8 @@ import 'canvas_view_tool.dart'
         unavailableCanvasImageResult;
 import 'vision_image_codec.dart';
 
-/// 图像与批注覆盖层离屏渲染结果
-class AnnotationOverlayRenderResult {
-  final Uint8List bytes;
-  final int width;
-  final int height;
-  final bool overlayApplied;
-
-  const AnnotationOverlayRenderResult({
-    required this.bytes,
-    required this.width,
-    required this.height,
-    required this.overlayApplied,
-  });
-}
+export '../../../data/models/overlay_render_result.dart'
+    show AnnotationOverlayRenderResult;
 
 /// 离屏绘制批注覆盖层的回调签名（由数据/渲染层注入，保持 core 层无 Flutter painting 依赖）。
 typedef AnnotationOverlayRenderFn =

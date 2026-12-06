@@ -1,5 +1,5 @@
 import 'package:http/http.dart' as http;
-import '../../../data/models/llm_cache_config.dart';
+import 'llm_cache_config.dart';
 import 'endpoint_capability_cache.dart';
 import 'google_interactions_provider.dart';
 import 'llm_provider.dart';

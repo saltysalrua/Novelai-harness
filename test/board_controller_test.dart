@@ -6,6 +6,7 @@ import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
 
 /// 1x1 纯净有效 PNG 字节
 final kControllerTestPngBytes = Uint8List.fromList([
@@ -98,7 +99,6 @@ class _FakeBoardHost implements BoardControllerHost {
   NaiGeneratedImage? selectedImage;
   final List<String> chatMessages = [];
   int notifyCount = 0;
-  bool exitedOtherModes = false;
   bool persistenceEnabled = false;
   String saveDir = '';
 
@@ -120,11 +120,6 @@ class _FakeBoardHost implements BoardControllerHost {
     List<AgentMessageImage>? images,
   }) async {
     chatMessages.add(text);
-  }
-
-  @override
-  void exitOtherCanvasEditModes() {
-    exitedOtherModes = true;
   }
 
   @override
@@ -227,24 +222,31 @@ void main() {
       controller.dispose();
     });
 
-    test('setAnnotatingImage：目标图经宿主回写选中并退出其他编辑模式', () {
+    test('setAnnotatingImage：目标图经宿主回写选中并经 CanvasModeController 互斥退出其他模式', () {
       final repo = NovelAiRepository();
       final imgA = _makeImage('img-a');
       final imgB = _makeImage('img-b');
       repo.addImageForTesting(imgA);
       repo.addImageForTesting(imgB);
 
+      final canvasMode = CanvasModeController()
+        ..enter(CanvasInteractionMode.watermarkPosition);
       final host = _FakeBoardHost()..selectedImage = imgA;
-      final controller = BoardController(host: host, repository: repo);
+      final controller = BoardController(
+        host: host,
+        repository: repo,
+        canvasMode: canvasMode,
+      );
 
       controller.setAnnotatingImage(true, targetImageId: 'img-b');
       expect(controller.isAnnotatingImage, isTrue);
+      expect(canvasMode.isEditingWatermark, isFalse, reason: '进入批注应互斥退出水印编辑模式');
       expect(host.selectedImage?.id, 'img-b', reason: '目标图应经宿主回写选中');
-      expect(host.exitedOtherModes, isTrue, reason: '进入批注应退出其他画布编辑模式');
       expect(controller.boardData.imageNodes.first.isMain, isTrue);
       expect(controller.boardData.imageNodes.first.image.id, 'img-b');
 
       controller.dispose();
+      canvasMode.dispose();
     });
 
     test('dispose 立即冲刷布局落盘 (不等防抖定时器)', () async {

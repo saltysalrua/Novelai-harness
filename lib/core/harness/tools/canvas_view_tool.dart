@@ -2,10 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../data/models/novelai_models.dart';
+import '../../../data/models/overlay_render_result.dart';
 import '../../../data/services/anlas_calculator.dart';
 import '../types.dart';
 import 'agent_tool.dart';
 import 'vision_image_codec.dart';
+
+export '../../../data/models/overlay_render_result.dart'
+    show OverlayRenderResult;
 
 /// 历史图片列表获取器 (从新到旧排序，索引 0 为最新生成的一张)
 typedef CanvasHistoryGetter = List<NaiGeneratedImage> Function();
@@ -40,21 +44,6 @@ ToolResult unavailableCanvasImageResult(String toolCallId, int index) =>
 
 /// 视觉能力检查器 (当前对话模型是否支持图像输入)
 typedef ModelVisionChecker = bool Function();
-
-/// 覆盖层渲染结果
-class OverlayRenderResult {
-  final Uint8List bytes;
-  final int width;
-  final int height;
-  final bool overlayApplied;
-
-  const OverlayRenderResult({
-    required this.bytes,
-    required this.width,
-    required this.height,
-    required this.overlayApplied,
-  });
-}
 
 /// 离屏绘制角色位置覆盖层的回调签名（由数据/渲染层注入，保持 core 纯 Dart）。
 typedef CharacterOverlayRenderFn =

@@ -12,15 +12,14 @@ import '../../../../../data/services/notification_history_service.dart';
 import '../../../../../data/services/prompt_token_counter_service.dart';
 import '../../../../../data/services/vibe_transfer_service.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../canvas/canvas_mode_controller.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
 abstract interface class WorkbenchControllerHost {
   AppConfig get config;
   InpaintParams get inpaintParams;
   AppLocalizations get l10n;
-  bool get isEditingWatermarkPosition;
 
-  void exitWatermarkPositionEditingQuietly();
   Uint8List? getImageBytes(NaiGeneratedImage image);
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
   void switchToReferenceTab();
@@ -47,19 +46,26 @@ class WorkbenchController extends ChangeNotifier {
     required this._host,
     required this._configService,
     required this._repository,
-  });
+    CanvasModeController? canvasMode,
+  }) : _canvasMode = canvasMode ?? CanvasModeController(),
+       _ownsCanvasMode = canvasMode == null {
+    _wasEditingCharacters = _canvasMode.isEditingCharacters;
+    _canvasMode.addListener(_onCanvasModeChanged);
+  }
 
   final WorkbenchControllerHost _host;
   final ConfigService _configService;
   final NovelAiRepository _repository;
+  final CanvasModeController _canvasMode;
+  final bool _ownsCanvasMode;
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
   Timer? _paramSaveDebounceTimer;
   Future<void> _lastParameterSave = Future<void>.value();
   bool _paramsDirty = false;
 
-  // 多角色编辑态
-  bool _isEditingCharacterPositions = false;
+  // 多角色编辑态（互斥状态收敛于底层 CanvasModeController）
+  bool _wasEditingCharacters = false;
   String? _selectedCharacterId;
 
   // 参考引导态
@@ -71,9 +77,18 @@ class WorkbenchController extends ChangeNotifier {
   bool _alive = true;
 
   NaiGenerationParams get params => _params;
-  bool get isEditingCharacterPositions => _isEditingCharacterPositions;
+  bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
   int get referenceSubTab => _referenceSubTab;
+
+  void _onCanvasModeChanged() {
+    final nowEditing = _canvasMode.isEditingCharacters;
+    final exitedExternally = _wasEditingCharacters && !nowEditing;
+    _wasEditingCharacters = nowEditing;
+    if (exitedExternally) {
+      _broadcast();
+    }
+  }
 
   void _broadcast() {
     if (!_alive) return;
@@ -98,7 +113,7 @@ class WorkbenchController extends ChangeNotifier {
   }) {
     final shellImpact =
         editingChanged ||
-        _isEditingCharacterPositions ||
+        isEditingCharacterPositions ||
         prev.width != next.width ||
         prev.height != next.height ||
         _hasActiveReferenceGuideOf(prev) != _hasActiveReferenceGuideOf(next);
@@ -128,19 +143,15 @@ class WorkbenchController extends ChangeNotifier {
     _notifyForParamTransition(prev, next, editingChanged: false);
   }
 
-  /// 其他画布编辑模式（水印位置编辑 / 批注）开启时静默退出角色位置编辑。
-  void exitCharacterPositionEditingQuietly() {
-    _isEditingCharacterPositions = false;
-  }
-
   // ------------------------- 共享参数入口与持久化 -------------------------
 
   /// 更新侧边栏参数 (统一入口：UI 与 Agent 工具共用，含防抖持久化)
   void updateParams(NaiGenerationParams newParams) {
     final prev = _params;
     var editingChanged = false;
-    if (newParams.characterAiPosition && _isEditingCharacterPositions) {
-      _isEditingCharacterPositions = false;
+    if (newParams.characterAiPosition && isEditingCharacterPositions) {
+      _wasEditingCharacters = false;
+      _canvasMode.exit(CanvasInteractionMode.characterPosition);
       editingChanged = true;
     }
     _params = newParams;
@@ -356,12 +367,10 @@ class WorkbenchController extends ChangeNotifier {
       _params.characterPrompts.length >= _params.model.maxCharacterPrompts;
 
   void setEditingCharacterPositions(bool editing) {
-    if (_isEditingCharacterPositions == editing) return;
-    _isEditingCharacterPositions = editing;
+    if (!_alive || isEditingCharacterPositions == editing) return;
+    _wasEditingCharacters = editing;
     if (editing) {
-      if (_host.isEditingWatermarkPosition) {
-        _host.exitWatermarkPositionEditingQuietly();
-      }
+      _canvasMode.enter(CanvasInteractionMode.characterPosition);
       if (_params.characterAiPosition) {
         _params = _params.copyWith(characterAiPosition: false);
         scheduleParameterSave();
@@ -373,6 +382,8 @@ class WorkbenchController extends ChangeNotifier {
           _params.characterPrompts.isNotEmpty) {
         _selectedCharacterId = _params.characterPrompts.first.id;
       }
+    } else {
+      _canvasMode.exit(CanvasInteractionMode.characterPosition);
     }
     _broadcastShell();
   }
@@ -380,7 +391,7 @@ class WorkbenchController extends ChangeNotifier {
   void selectCharacterId(String? id) {
     if (_selectedCharacterId == id) return;
     _selectedCharacterId = id;
-    if (_isEditingCharacterPositions) {
+    if (isEditingCharacterPositions) {
       _broadcastShell();
     } else {
       _broadcast();
@@ -427,8 +438,9 @@ class WorkbenchController extends ChangeNotifier {
 
   void setCharacterAiPosition(bool aiPosition) {
     var editingChanged = false;
-    if (aiPosition && _isEditingCharacterPositions) {
-      _isEditingCharacterPositions = false;
+    if (aiPosition && isEditingCharacterPositions) {
+      _wasEditingCharacters = false;
+      _canvasMode.exit(CanvasInteractionMode.characterPosition);
       editingChanged = true;
     }
     final prev = _params;
@@ -971,6 +983,10 @@ class WorkbenchController extends ChangeNotifier {
     _alive = false;
     _paramSaveDebounceTimer?.cancel();
     _paramSaveDebounceTimer = null;
+    _canvasMode.removeListener(_onCanvasModeChanged);
+    if (_ownsCanvasMode) {
+      _canvasMode.dispose();
+    }
     super.dispose();
   }
 }

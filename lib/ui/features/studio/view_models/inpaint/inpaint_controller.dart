@@ -10,6 +10,7 @@ import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/inpaint_service.dart';
 import '../../../../../data/services/notification_history_service.dart';
 import '../../../../../l10n/app_localizations.dart';
+import '../canvas/canvas_mode_controller.dart';
 
 /// 局部修复蒙版快照 (用于撤销/重做画笔、橡皮、框选与清除操作)
 class _InpaintMaskSnapshot {
@@ -31,7 +32,6 @@ abstract interface class InpaintControllerHost {
   AppLocalizations get l10n;
   NaiGeneratedImage? get selectedImage;
   bool get isGenerating;
-  bool get isBoardAnnotating;
 
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
   void scheduleParameterSave();
@@ -39,7 +39,6 @@ abstract interface class InpaintControllerHost {
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
   });
-  void setBoardAnnotating(bool annotating);
   void switchToInpaintTab();
   void setStatusMessage(String? message);
   void clearErrorMessage();
@@ -62,12 +61,16 @@ class InpaintController extends ChangeNotifier {
   InpaintController({
     required this._host,
     required this._repository,
-  });
+    CanvasModeController? canvasMode,
+  }) : _canvasMode = canvasMode ?? CanvasModeController(),
+       _ownsCanvasMode = canvasMode == null;
 
   static const int _maxMaskHistory = 50;
 
   final InpaintControllerHost _host;
   final NovelAiRepository _repository;
+  final CanvasModeController _canvasMode;
+  final bool _ownsCanvasMode;
 
   InpaintParams _params = const InpaintParams();
   final List<_InpaintMaskSnapshot> _maskUndoStack = [];
@@ -412,9 +415,7 @@ class InpaintController extends ChangeNotifier {
       clearSelectionRect: true,
       clearMaskBounds: true,
     );
-    if (_host.isBoardAnnotating) {
-      _host.setBoardAnnotating(false);
-    }
+    _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     _host.setStatusMessage(
       _host.l10n.vmInpaintSentToBoard(fileName ?? imported.id),
     );
@@ -436,9 +437,7 @@ class InpaintController extends ChangeNotifier {
       clearMaskBounds: true,
     );
     useAnnotationAsRect(annotation);
-    if (_host.isBoardAnnotating) {
-      _host.setBoardAnnotating(false);
-    }
+    _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     _host.switchToInpaintTab();
   }
 
@@ -627,6 +626,9 @@ class InpaintController extends ChangeNotifier {
   @override
   void dispose() {
     _alive = false;
+    if (_ownsCanvasMode) {
+      _canvasMode.dispose();
+    }
     previewNotifier.dispose();
     super.dispose();
   }

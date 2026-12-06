@@ -10,6 +10,7 @@ import '../../../../../data/models/novelai_models.dart';
 import '../../../../../data/repositories/novelai_repository.dart';
 import '../../../../../data/services/anlas_calculator.dart';
 import '../../../../../data/services/annotation_overlay_renderer.dart';
+import '../canvas/canvas_mode_controller.dart';
 
 /// 自由大画布领域控制器的宿主回调接口。
 ///
@@ -19,7 +20,7 @@ import '../../../../../data/services/annotation_overlay_renderer.dart';
 /// [ensureBoardImageLoaded] / [boardImagePersistenceEnabled] /
 /// [boardSaveDirectory] 属宿主共享底座 (决策门 §8：Controller 不得私有化复制)，
 /// 其余为决策门点名的最小回调三项 (sendChatMessage / onBoardStatus /
-/// requestGlobalNotify) 加跨编辑模式互斥所需的 [exitOtherCanvasEditModes]。
+/// requestGlobalNotify)。跨画布模式互斥由底层 [CanvasModeController] 统一承载。
 abstract interface class BoardControllerHost {
   /// 宿主当前选中的图片 (共享底座只读)
   NaiGeneratedImage? get boardSelectedImage;
@@ -32,9 +33,6 @@ abstract interface class BoardControllerHost {
 
   /// 发送对话消息到 Agent 对话流 (sendAnnotationsToChat 出口)
   Future<void> sendChatMessage(String text, {List<AgentMessageImage>? images});
-
-  /// 批注模式开启时退出角色位置/水印位置等其他画布编辑模式
-  void exitOtherCanvasEditModes();
 
   /// 大画布状态消息通道 (宿主侧生成展示；当前预留)
   void onBoardStatus(String message);
@@ -63,13 +61,23 @@ abstract interface class BoardControllerHost {
 /// 迟到写入防护：dispose 后所有广播与宿主回调用 [_alive] 卫语句拦截，
 /// 异步链 (await 仓库落盘 / 字节解码) 在恢复执行前必须复查存活状态。
 class BoardController extends ChangeNotifier {
-  BoardController({required this._host, required this._repository});
+  BoardController({
+    required this._host,
+    required this._repository,
+    CanvasModeController? canvasMode,
+  }) : _canvasMode = canvasMode ?? CanvasModeController(),
+       _ownsCanvasMode = canvasMode == null {
+    _wasAnnotating = _canvasMode.isBoardAnnotating;
+    _canvasMode.addListener(_onCanvasModeChanged);
+  }
 
   final BoardControllerHost _host;
   final NovelAiRepository _repository;
+  final CanvasModeController _canvasMode;
+  final bool _ownsCanvasMode;
 
-  /// 是否正在画板上批注当前选中的图片
-  bool _isAnnotatingImage = false;
+  /// 上一次观测到的批注态（用于识别被其他画布模式抢占退出）
+  bool _wasAnnotating = false;
 
   /// 当前高亮选中的批注 ID
   String? _activeAnnotationId;
@@ -89,7 +97,17 @@ class BoardController extends ChangeNotifier {
   bool _alive = true;
 
   /// 是否正在画板上批注当前选中的图片
-  bool get isAnnotatingImage => _isAnnotatingImage;
+  bool get isAnnotatingImage => _canvasMode.isBoardAnnotating;
+
+  void _onCanvasModeChanged() {
+    final nowAnnotating = _canvasMode.isBoardAnnotating;
+    final exitedExternally = _wasAnnotating && !nowAnnotating;
+    _wasAnnotating = nowAnnotating;
+    if (exitedExternally) {
+      _activeAnnotationId = null;
+      _broadcast();
+    }
+  }
 
   /// 当前高亮选中的批注 ID (用于高亮选区与卡片定位)
   String? get activeAnnotationId => _activeAnnotationId;
@@ -210,6 +228,10 @@ class BoardController extends ChangeNotifier {
     if (hasPendingAnnotationSave) {
       unawaited(_flushAnnotationPersist());
     }
+    _canvasMode.removeListener(_onCanvasModeChanged);
+    if (_ownsCanvasMode) {
+      _canvasMode.dispose();
+    }
     super.dispose();
   }
 
@@ -221,12 +243,6 @@ class BoardController extends ChangeNotifier {
   /// 宿主关闭图片持久化时丢弃内存布局 (不删除磁盘文件，重开开关后可再恢复)
   void discardLayout() {
     _boardData = null;
-  }
-
-  /// 其他画布编辑模式 (水印位置编辑等) 开启时静默退出批注模式：
-  /// 仅置位不广播，由调用方统一 notify (行为对齐旧内联赋值路径)
-  void exitAnnotatingModeQuietly() {
-    _isAnnotatingImage = false;
   }
 
   /// 历史图片删除/清空后同步大画布：
@@ -350,6 +366,7 @@ class BoardController extends ChangeNotifier {
   /// 退出时保留大画布数据，下次进入原样恢复；仅当画布不存在或
   /// 目标主图发生变化时才重建，避免清空用户手工摆放的布局。
   void setAnnotatingImage(bool annotating, {String? targetImageId}) {
+    if (!_alive) return;
     NaiGeneratedImage? target;
     if (targetImageId != null) {
       target = _repository.history
@@ -359,12 +376,12 @@ class BoardController extends ChangeNotifier {
         _host.onBoardSelectedImageChanged(target);
       }
     }
-    if (_isAnnotatingImage == annotating && targetImageId == null) return;
-    _isAnnotatingImage = annotating;
+    if (isAnnotatingImage == annotating && targetImageId == null) return;
 
-    // 退出角色与水印位置编辑模式，避免双编辑模式冲突
+    // 经由底层 CanvasModeController 统一切换，自动互斥退出水印/角色定位模式
     if (annotating) {
-      _host.exitOtherCanvasEditModes();
+      _wasAnnotating = true;
+      _canvasMode.enter(CanvasInteractionMode.boardAnnotation);
       final bData = _boardData;
       final mainImg = target ?? _host.boardSelectedImage;
       final currentMainId = bData?.imageNodes
@@ -379,6 +396,8 @@ class BoardController extends ChangeNotifier {
       }
     } else {
       // 保留画布数据供下次进入恢复，仅清理选中高亮
+      _wasAnnotating = false;
+      _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
       _activeAnnotationId = null;
     }
     _broadcastShell();
@@ -966,15 +985,15 @@ class BoardController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    final wasAnnotating = _isAnnotatingImage;
+    final wasAnnotating = isAnnotatingImage;
     if (wasAnnotating) {
       addImageNodeToBoard(refImage, position: dropPosition);
     } else {
       // 进入批注模式展示参考图，但绝不占据主图位、不劫持当前选中图：
       // 主图仍为当前选中/最新生成图 (无历史时画布仅含参考卡片)，
       // 导入的外部图只作为纯参考卡片落位
-      _isAnnotatingImage = true;
-      _host.exitOtherCanvasEditModes();
+      _wasAnnotating = true;
+      _canvasMode.enter(CanvasInteractionMode.boardAnnotation);
       final bData = _boardData;
       final mainImg =
           _host.boardSelectedImage ??
@@ -1147,7 +1166,8 @@ class BoardController extends ChangeNotifier {
     }
 
     // 退出批注模式并发送对话
-    _isAnnotatingImage = false;
+    _wasAnnotating = false;
+    _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     _broadcastShell();
 
     await _host.sendChatMessage(
