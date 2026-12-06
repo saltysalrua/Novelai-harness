@@ -87,7 +87,11 @@ class _InpaintPageState extends State<InpaintPage> {
     return ListenableBuilder(
       // 保活隐藏页暂停表单订阅，避免在后台重复计算修复几何与提示词布局。
       listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) widget.viewModel,
+        if (TickerMode.valuesOf(context).enabled) ...[
+          widget.viewModel,
+          widget.viewModel.workbench,
+          widget.viewModel.inpaint,
+        ],
       ]),
       builder: (context, _) {
         final vm = widget.viewModel;

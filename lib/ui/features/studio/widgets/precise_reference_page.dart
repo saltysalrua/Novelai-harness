@@ -256,7 +256,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           ListenableBuilder(
             // 保活隐藏页暂停订阅，避免后台重复重建
             listenable: Listenable.merge([
-              if (TickerMode.valuesOf(context).enabled) widget.viewModel,
+              if (TickerMode.valuesOf(context).enabled) ...[
+                widget.viewModel,
+                widget.viewModel.workbench,
+              ],
             ]),
             builder: (context, _) {
               final vm = widget.viewModel;

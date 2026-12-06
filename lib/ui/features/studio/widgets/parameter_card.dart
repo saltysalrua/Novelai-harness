@@ -120,35 +120,36 @@ class _MobileUnifiedInpaintWorkspaceState
     _wasExecuting =
         widget.viewModel.isExecutingInpaint ||
         widget.viewModel.isExecutingAiEdit;
-    widget.viewModel.addListener(_onViewModelChanged);
+    widget.viewModel.inpaint.addListener(_onInpaintChanged);
   }
 
   @override
   void didUpdateWidget(covariant _MobileUnifiedInpaintWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
-      oldWidget.viewModel.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.inpaint.removeListener(_onInpaintChanged);
       _wasExecuting =
           widget.viewModel.isExecutingInpaint ||
           widget.viewModel.isExecutingAiEdit;
-      widget.viewModel.addListener(_onViewModelChanged);
+      widget.viewModel.inpaint.addListener(_onInpaintChanged);
     }
   }
 
   @override
   void dispose() {
-    widget.viewModel.removeListener(_onViewModelChanged);
+    widget.viewModel.inpaint.removeListener(_onInpaintChanged);
     super.dispose();
   }
 
-  void _onViewModelChanged() {
+  void _onInpaintChanged() {
     final isExecuting =
         widget.viewModel.isExecutingInpaint ||
         widget.viewModel.isExecutingAiEdit;
     if (!_wasExecuting && isExecuting && _paramsExpanded && mounted) {
-      setState(() => _paramsExpanded = false);
+      _paramsExpanded = false;
     }
     _wasExecuting = isExecuting;
+    if (mounted) setState(() {});
   }
 
   @override

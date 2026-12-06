@@ -172,7 +172,7 @@ mixin _StudioChatMixin on _StudioCore {
     try {
       final llmContext = resolveLibraryCharactersForMessage(
         trimmed,
-        _promptLibraryEntries,
+        library.entries,
         sanitizeText: _params.textForAgent,
         suppressedImplicitKeys: suppressedImplicitLibraryKeys,
       );
@@ -185,6 +185,7 @@ mixin _StudioChatMixin on _StudioCore {
 
       _chatSubscription = stream.listen(
         (event) {
+          if (_disposed) return;
           if (event is ThoughtDeltaEvent) {
             // 高频增量：只驱动对话气泡局部刷新 (40ms 批量)
             _streamingText.appendThoughts(event.delta);
@@ -254,10 +255,12 @@ mixin _StudioChatMixin on _StudioCore {
       _chatSubscription = null;
       _chatCompletion = null;
       _isChatStreaming = false;
-      _streamingText.reset();
-      // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
-      _notifyNow();
-      await refreshSessions();
+      if (!_disposed) {
+        _streamingText.reset();
+        // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
+        _notifyNow();
+        await refreshSessions();
+      }
     }
   }
 
@@ -273,6 +276,7 @@ mixin _StudioChatMixin on _StudioCore {
     }
     // 由正常 onDone 收尾，避免 cancel() 等待网络、且不再令 send 的 Future 永久挂起。
     await completion?.future;
+    if (_disposed) return;
     _statusMessage = vmL10n.vmChatForceAborted;
     _notifyNow();
   }
@@ -280,7 +284,6 @@ mixin _StudioChatMixin on _StudioCore {
   // ------------------------- ask_user 与付费确认 -------------------------
 
   /// 呈现 AI 提问卡片 (内嵌于 AgentCard 对话流中)
-  @override
   Future<List<String>?> _presentQuestionsToUser(
     List<AgentQuestion> questions,
   ) async {
@@ -296,12 +299,11 @@ mixin _StudioChatMixin on _StudioCore {
       return answers;
     } finally {
       _activeQuestionPrompt = null;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
   /// 付费生图申请确认 (内嵌于对话流，纯选择按钮，禁止自定义文本框)
-  @override
   Future<bool> _confirmPaidGeneration({
     required NaiGenerationParams params,
     required int estimatedCost,
@@ -336,7 +338,6 @@ mixin _StudioChatMixin on _StudioCore {
   }
 
   /// 付费超分确认 (内嵌于对话流，纯选择按钮)
-  @override
   Future<bool> _confirmPaidUpscale({
     required int estimatedCost,
     required int inputWidth,

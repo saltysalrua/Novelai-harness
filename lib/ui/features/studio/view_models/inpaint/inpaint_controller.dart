@@ -1,0 +1,627 @@
+import 'dart:async';
+import 'dart:ui' show Offset, Rect;
+
+import 'package:flutter/foundation.dart';
+
+import '../../../../../data/models/novelai_models.dart';
+import '../../../../../data/repositories/novelai_repository.dart';
+import '../../../../../data/services/anlas_calculator.dart';
+import '../../../../../data/services/config_service.dart';
+import '../../../../../data/services/inpaint_service.dart';
+import '../../../../../data/services/notification_history_service.dart';
+import '../../../../../l10n/app_localizations.dart';
+
+/// 局部修复蒙版快照 (用于撤销/重做画笔、橡皮、框选与清除操作)
+class _InpaintMaskSnapshot {
+  final Rect? selectionRect;
+  final List<InpaintBrushStroke> brushStrokes;
+  final Rect? maskBounds;
+
+  const _InpaintMaskSnapshot({
+    required this.selectionRect,
+    required this.brushStrokes,
+    required this.maskBounds,
+  });
+}
+
+/// 局部修复 / AI 整图编辑领域控制器的宿主最小接口。
+abstract interface class InpaintControllerHost {
+  AppConfig get config;
+  NaiGenerationParams get generationParams;
+  AppLocalizations get l10n;
+  NaiGeneratedImage? get selectedImage;
+  bool get isGenerating;
+  bool get isBoardAnnotating;
+
+  Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
+  void scheduleParameterSave();
+  void applyGeneratedImage(
+    NaiGeneratedImage image, {
+    required bool wasViewingLatest,
+  });
+  void setBoardAnnotating(bool annotating);
+  void switchToInpaintTab();
+  void setStatusMessage(String? message);
+  void clearErrorMessage();
+  void reportError(
+    String message, {
+    AppNoticeSource source = AppNoticeSource.inpaint,
+    bool notify = true,
+  });
+  void requestGlobalNotify();
+}
+
+/// 局部修复 / 焦点特写 / AI 整图编辑独立领域控制器。
+///
+/// 通知分级策略 (与 BoardController 对齐)：
+/// - 蒙版描边、框选、撤销/重做、滑块微调、工具切换等局部变更只触发自身
+///   `super.notifyListeners()`，由修复页与修复画板局部消费，不触发全工作台重建；
+/// - 执行态启停 (`isExecutingInpaint` / `isExecutingAiEdit`) 等需外壳同步的
+///   低频状态变更经 [_broadcastShell] 同步触发局部通知与宿主壳通知。
+class InpaintController extends ChangeNotifier {
+  InpaintController({
+    required this._host,
+    required this._repository,
+  });
+
+  static const int _maxMaskHistory = 50;
+
+  final InpaintControllerHost _host;
+  final NovelAiRepository _repository;
+
+  InpaintParams _params = const InpaintParams();
+  final List<_InpaintMaskSnapshot> _maskUndoStack = [];
+  final List<_InpaintMaskSnapshot> _maskRedoStack = [];
+  bool _isExecutingInpaint = false;
+  bool _isExecutingAiEdit = false;
+  NaiGeneratedImage? _sourceImage;
+  InpaintTool _tool = InpaintTool.rect;
+  bool _alive = true;
+
+  final ValueNotifier<Uint8List?> previewNotifier = ValueNotifier(null);
+
+  InpaintParams get params => _params;
+  bool get isExecutingInpaint => _isExecutingInpaint;
+  bool get isExecutingAiEdit => _isExecutingAiEdit;
+  InpaintTool get tool => _tool;
+  bool get canUndoMask => _maskUndoStack.isNotEmpty;
+  bool get canRedoMask => _maskRedoStack.isNotEmpty;
+
+  /// 修复执行中的中间帧预览 (仅修复画板展示，完成后清空)
+  Uint8List? get previewBytes => previewNotifier.value;
+  set _previewBytes(Uint8List? bytes) {
+    if (_alive) previewNotifier.value = bytes;
+  }
+
+  /// 当前修复底图引用（未显式指定时回退宿主选中图 / 历史首图）
+  NaiGeneratedImage? get sourceImage =>
+      _sourceImage ??
+      _host.selectedImage ??
+      (_repository.history.isNotEmpty ? _repository.history.first : null);
+
+  /// 仅当显式固定了底图时返回该引用（供宿主字节缓存按需驻留用）
+  NaiGeneratedImage? get pinnedSourceImage => _sourceImage;
+
+  /// 宿主按需加载底图字节后回写驻留副本
+  void hydratePinnedSourceBytes(String imageId, Uint8List bytes) {
+    if (_sourceImage?.id == imageId) {
+      _sourceImage = _sourceImage!.copyWith(bytes: bytes);
+    }
+  }
+
+  /// 宿主启动恢复持久化修复参数时注入（不触发二次写盘）
+  void restoreParams(InpaintParams restored) {
+    _params = restored;
+    _broadcast();
+  }
+
+  void _broadcast() {
+    if (!_alive) return;
+    super.notifyListeners();
+  }
+
+  void _broadcastShell() {
+    if (!_alive) return;
+    super.notifyListeners();
+    _host.requestGlobalNotify();
+  }
+
+  _InpaintMaskSnapshot _captureMaskSnapshot() => _InpaintMaskSnapshot(
+    selectionRect: _params.selectionRect,
+    brushStrokes: List<InpaintBrushStroke>.unmodifiable(_params.brushStrokes),
+    maskBounds: _params.maskBounds,
+  );
+
+  void _pushMaskUndoSnapshot() {
+    _maskUndoStack.add(_captureMaskSnapshot());
+    if (_maskUndoStack.length > _maxMaskHistory) {
+      _maskUndoStack.removeAt(0);
+    }
+    _maskRedoStack.clear();
+  }
+
+  void _applyMaskSnapshot(_InpaintMaskSnapshot snap) {
+    _params = _params.copyWith(
+      selectionRect: snap.selectionRect,
+      clearSelectionRect: snap.selectionRect == null,
+      brushStrokes: snap.brushStrokes,
+      clearBrushStrokes: snap.brushStrokes.isEmpty,
+      maskBounds: snap.maskBounds,
+      clearMaskBounds: snap.maskBounds == null,
+    );
+  }
+
+  void _clearMaskHistory() {
+    _maskUndoStack.clear();
+    _maskRedoStack.clear();
+  }
+
+  /// AI 整图编辑的绘图模型信息 (未配置时返回 null，修复页信息卡展示用)
+  ({String providerName, String modelName, String modelId})?
+  get imageEditModelInfo {
+    final cfg = _host.config;
+    final provider = cfg.imageEditProvider;
+    if (provider == null) return null;
+    final model = cfg.imageEditModel;
+    return (
+      providerName: provider.name,
+      modelName: model?.name ?? cfg.imageEditModelId,
+      modelId: cfg.imageEditModelId,
+    );
+  }
+
+  ({int width, int height}) _sourceDims() {
+    final src = sourceImage;
+    final genParams = _host.generationParams;
+    return (
+      width: (src?.params.width ?? 0) > 0 ? src!.params.width : genParams.width,
+      height: (src?.params.height ?? 0) > 0
+          ? src!.params.height
+          : genParams.height,
+    );
+  }
+
+  /// 计算当前生效选区 (画笔描边优先) 对应的焦点几何信息
+  InpaintGeometry get geometry {
+    final dims = _sourceDims();
+    final srcW = dims.width;
+    final srcH = dims.height;
+    final selRect = _params.effectiveSelectionRect;
+
+    if (_params.mode == InpaintMode.focus) {
+      final pixelRect = Rect.fromLTWH(
+        selRect.left * srcW,
+        selRect.top * srcH,
+        selRect.width * srcW,
+        selRect.height * srcH,
+      );
+      return InpaintService.resolveGeometry(
+        sourceWidth: srcW,
+        sourceHeight: srcH,
+        selectionRect: pixelRect,
+        contextPadding: _params.contextPadding,
+      );
+    }
+
+    final reqSize = InpaintService.resolveStandardRequestSize(srcW, srcH);
+    return InpaintGeometry(
+      focusBounds: Rect.fromLTWH(0, 0, srcW.toDouble(), srcH.toDouble()),
+      contextCrop: Rect.fromLTWH(0, 0, srcW.toDouble(), srcH.toDouble()),
+      requestWidth: reqSize.width,
+      requestHeight: reqSize.height,
+      scale: 1.0,
+    );
+  }
+
+  void updateParams(InpaintParams newParams) {
+    _params = newParams;
+    _host.scheduleParameterSave();
+    _broadcast();
+  }
+
+  void setMode(InpaintMode mode) {
+    if (_params.mode == mode) return;
+    updateParams(_params.copyWith(mode: mode));
+  }
+
+  void setTool(InpaintTool tool) {
+    if (_tool == tool) return;
+    _tool = tool;
+    _broadcast();
+  }
+
+  void setSelectionRect(Rect? rect) {
+    if (_params.selectionRect == rect &&
+        (rect == null || _params.brushStrokes.isEmpty)) {
+      return;
+    }
+    _pushMaskUndoSnapshot();
+    final clearStaleStrokes = rect != null && _params.brushStrokes.isEmpty == false;
+    _params = _params.copyWith(
+      selectionRect: rect,
+      clearSelectionRect: rect == null,
+      brushStrokes: clearStaleStrokes ? const [] : null,
+      clearBrushStrokes: clearStaleStrokes,
+      clearMaskBounds: clearStaleStrokes,
+    );
+    _broadcast();
+  }
+
+  void setContextPadding(double padding) {
+    if (_params.contextPadding == padding) return;
+    updateParams(_params.copyWith(contextPadding: padding));
+  }
+
+  void setStrength(double strength) {
+    if (_params.strength == strength) return;
+    updateParams(_params.copyWith(strength: strength));
+  }
+
+  void setNoise(double noise) {
+    if (_params.noise == noise) return;
+    updateParams(_params.copyWith(noise: noise));
+  }
+
+  void setBrushRadius(double radius) {
+    final clamped = radius.clamp(0.003, 0.25);
+    if ((_params.brushRadius - clamped).abs() < 0.0001) return;
+    updateParams(_params.copyWith(brushRadius: clamped));
+  }
+
+  void commitStroke(List<Offset> points, {bool erase = false}) {
+    if (points.isEmpty) return;
+    _pushMaskUndoSnapshot();
+    final strokes = List<InpaintBrushStroke>.from(_params.brushStrokes)
+      ..add(
+        InpaintBrushStroke(
+          points: List.unmodifiable(points),
+          radius: _params.brushRadius,
+          isEraser: erase,
+        ),
+      );
+    final bounds = InpaintService.computeStrokeMaskBounds(strokes);
+    _params = _params.copyWith(
+      brushStrokes: strokes,
+      maskBounds: bounds,
+      clearMaskBounds: bounds == null,
+    );
+    _broadcast();
+  }
+
+  void undoMask() {
+    if (_maskUndoStack.isEmpty) return;
+    _maskRedoStack.add(_captureMaskSnapshot());
+    final previous = _maskUndoStack.removeLast();
+    _applyMaskSnapshot(previous);
+    _broadcast();
+  }
+
+  void redoMask() {
+    if (_maskRedoStack.isEmpty) return;
+    _maskUndoStack.add(_captureMaskSnapshot());
+    final next = _maskRedoStack.removeLast();
+    _applyMaskSnapshot(next);
+    _broadcast();
+  }
+
+  void clearMask() {
+    if (_params.brushStrokes.isEmpty && _params.selectionRect == null) {
+      return;
+    }
+    _pushMaskUndoSnapshot();
+    _params = _params.copyWith(
+      brushStrokes: const [],
+      clearBrushStrokes: true,
+      clearSelectionRect: true,
+      clearMaskBounds: true,
+    );
+    _broadcast();
+  }
+
+  void setCustomPrompt(String prompt) {
+    updateParams(_params.copyWith(customPrompt: prompt));
+  }
+
+  void setCustomNegativePrompt(String negPrompt) {
+    updateParams(_params.copyWith(customNegativePrompt: negPrompt));
+  }
+
+  void setUseMainPrompt(bool use) {
+    if (_params.useMainPrompt == use) return;
+    updateParams(_params.copyWith(useMainPrompt: use));
+  }
+
+  void setUseMainNegative(bool use) {
+    if (_params.useMainNegative == use) return;
+    updateParams(_params.copyWith(useMainNegative: use));
+  }
+
+  void setCustomModel(NaiModel? model) {
+    updateParams(
+      _params.copyWith(customModel: model, clearCustomModel: model == null),
+    );
+  }
+
+  void setAiEditAspectRatio(String ratio) {
+    if (_params.aiEditAspectRatio == ratio) return;
+    updateParams(_params.copyWith(aiEditAspectRatio: ratio));
+  }
+
+  void setAiEditResolution(String resolution) {
+    if (_params.aiEditResolution == resolution) return;
+    updateParams(_params.copyWith(aiEditResolution: resolution));
+  }
+
+  void setSourceImage(NaiGeneratedImage? img) {
+    _sourceImage = img;
+    _broadcast();
+  }
+
+  /// 一键将画板上的批注转换为修复选区
+  void useAnnotationAsRect(ImageAnnotation annotation) {
+    if (annotation.type == AnnotationType.rect && annotation.rect != null) {
+      setSelectionRect(annotation.rect);
+      if (annotation.note.trim().isNotEmpty) {
+        setCustomPrompt(annotation.note.trim());
+        setUseMainPrompt(false);
+      }
+      _host.setStatusMessage(_host.l10n.vmInpaintConverted);
+      _broadcastShell();
+    }
+  }
+
+  /// 图片右键「发送到修复」：设为修复底图并切换到修复页签
+  void sendImage(NaiGeneratedImage image) {
+    _sourceImage = image;
+    _host.setStatusMessage(
+      _host.l10n.vmInpaintSentToBoard(image.localFilePath ?? image.id),
+    );
+    _broadcast();
+    _host.switchToInpaintTab();
+  }
+
+  /// 将外部导入图片字节设为修复底图并切换到修复页签 (不污染生图历史)
+  Future<bool> sendBytes(Uint8List bytes, {String? fileName}) async {
+    if (bytes.isEmpty) return false;
+    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+    if (!_alive) return false;
+    final genParams = _host.generationParams;
+    final imported = NaiGeneratedImage(
+      id: 'inpaint_ext_${DateTime.now().microsecondsSinceEpoch}',
+      bytes: bytes,
+      params: genParams.copyWith(
+        width: dims?.width ?? genParams.width,
+        height: dims?.height ?? genParams.height,
+      ),
+      seed: -1,
+      isOpusFree: false,
+      isImportedReference: true,
+      createdAt: DateTime.now(),
+    );
+    _sourceImage = imported;
+    _clearMaskHistory();
+    _params = _params.copyWith(
+      brushStrokes: const [],
+      clearBrushStrokes: true,
+      clearSelectionRect: true,
+      clearMaskBounds: true,
+    );
+    if (_host.isBoardAnnotating) {
+      _host.setBoardAnnotating(false);
+    }
+    _host.setStatusMessage(
+      _host.l10n.vmInpaintSentToBoard(fileName ?? imported.id),
+    );
+    _broadcast();
+    _host.switchToInpaintTab();
+    return true;
+  }
+
+  /// 批注选区右键「发送到修复」：底图 + 选区 + 批注备注一并带入修复页
+  void sendAnnotation(
+    NaiGeneratedImage sourceImage,
+    ImageAnnotation annotation,
+  ) {
+    _sourceImage = sourceImage;
+    _clearMaskHistory();
+    _params = _params.copyWith(
+      brushStrokes: const [],
+      clearBrushStrokes: true,
+      clearMaskBounds: true,
+    );
+    useAnnotationAsRect(annotation);
+    if (_host.isBoardAnnotating) {
+      _host.setBoardAnnotating(false);
+    }
+    _host.switchToInpaintTab();
+  }
+
+  /// 执行局部修复 / 焦点特写
+  Future<void> executeInpaint() async {
+    if (_params.mode == InpaintMode.aiEdit) {
+      await executeAiImageEdit();
+      return;
+    }
+
+    final target = sourceImage;
+    if (target == null) {
+      _host.reportError(_host.l10n.vmInpaintNoImage);
+      return;
+    }
+
+    if (_isExecutingInpaint || _host.isGenerating) return;
+
+    if (_params.mode == InpaintMode.focus &&
+        _params.selectionRect == null &&
+        !_params.hasEffectiveBrushMask) {
+      _host.reportError(_host.l10n.vmInpaintNoMask);
+      return;
+    }
+
+    final config = _host.config;
+    if (config.novelAiKey.trim().isEmpty) {
+      _host.reportError(_host.l10n.vmInpaintNoApiKey);
+      return;
+    }
+
+    _isExecutingInpaint = true;
+    _host.clearErrorMessage();
+    _previewBytes = null;
+    _host.setStatusMessage(_host.l10n.vmInpaintRunning);
+    _broadcastShell();
+
+    try {
+      final sourceBytes = await _host.ensureImageLoaded(target);
+      if (!_alive) return;
+      if (sourceBytes == null || sourceBytes.isEmpty) {
+        _host.reportError(_host.l10n.vmInpaintNoImage, notify: false);
+        _host.setStatusMessage(null);
+        return;
+      }
+
+      if (config.enableStreamPreview) {
+        final stream = _repository.generateInpaintStream(
+          apiKey: config.novelAiKey,
+          sourceImageBytes: sourceBytes,
+          inpaintParams: _params,
+          generationParams: _host.generationParams,
+          saveDir: config.saveDirectory,
+          enablePersistence: config.enableImagePersistence,
+          maxImages: config.maxPersistentImages,
+          stripMetadata: config.stripMetadata,
+          enableWatermark: config.enableWatermark,
+          keepOriginalImage: config.keepOriginalImage,
+          watermarkConfig: config.watermarkConfig,
+          watermarkBytes: config.watermarkConfig.imageBytes,
+          autoSave: config.autoSaveImages,
+          imageSaveTemplate: config.imageSaveTemplate,
+        );
+
+        await for (final progress in stream) {
+          if (!_alive) return;
+          if (progress.isFinal && progress.generatedImage != null) {
+            final result = progress.generatedImage!;
+            _host.applyGeneratedImage(result, wasViewingLatest: true);
+            _sourceImage = result;
+          } else if (!progress.isFinal && progress.previewImage != null) {
+            _previewBytes = progress.previewImage;
+          }
+        }
+      } else {
+        final result = await _repository.generateInpaint(
+          apiKey: config.novelAiKey,
+          sourceImageBytes: sourceBytes,
+          inpaintParams: _params,
+          generationParams: _host.generationParams,
+          saveDir: config.saveDirectory,
+          enablePersistence: config.enableImagePersistence,
+          maxImages: config.maxPersistentImages,
+          stripMetadata: config.stripMetadata,
+          enableWatermark: config.enableWatermark,
+          keepOriginalImage: config.keepOriginalImage,
+          watermarkConfig: config.watermarkConfig,
+          watermarkBytes: config.watermarkConfig.imageBytes,
+          autoSave: config.autoSaveImages,
+          imageSaveTemplate: config.imageSaveTemplate,
+        );
+        if (!_alive) return;
+        _host.applyGeneratedImage(result, wasViewingLatest: true);
+        _sourceImage = result;
+      }
+
+      _previewBytes = null;
+      _host.setStatusMessage(_host.l10n.vmInpaintDone);
+    } catch (e) {
+      if (_alive) {
+        _host.reportError(_host.l10n.vmInpaintFailed('$e'), notify: false);
+      }
+    } finally {
+      _isExecutingInpaint = false;
+      _broadcastShell();
+    }
+  }
+
+  /// 执行 AI 整图编辑
+  Future<void> executeAiImageEdit() async {
+    final target = sourceImage;
+    if (target == null) {
+      _host.reportError(_host.l10n.vmAiEditNoImage);
+      return;
+    }
+
+    if (_isExecutingAiEdit || _host.isGenerating || _isExecutingInpaint) return;
+
+    final config = _host.config;
+    final provider = config.imageEditProvider;
+    if (provider == null) {
+      _host.reportError(_host.l10n.vmAiEditNoModel);
+      return;
+    }
+    if (provider.apiKey.trim().isEmpty) {
+      _host.reportError(_host.l10n.vmAiEditNoKey(provider.name));
+      return;
+    }
+
+    final prompt = _params.useMainPrompt
+        ? _host.generationParams.prompt
+        : _params.customPrompt;
+    if (prompt.trim().isEmpty) {
+      _host.reportError(_host.l10n.vmAiEditEmptyPrompt);
+      return;
+    }
+
+    _isExecutingAiEdit = true;
+    _host.clearErrorMessage();
+    _host.setStatusMessage(_host.l10n.vmAiEditRunning);
+    _broadcastShell();
+
+    try {
+      final sourceBytes = await _host.ensureImageLoaded(target);
+      if (!_alive) return;
+      if (sourceBytes == null || sourceBytes.isEmpty) {
+        _host.reportError(_host.l10n.vmAiEditNoImage, notify: false);
+        _host.setStatusMessage(null);
+        return;
+      }
+
+      final result = await _repository.editImageAi(
+        provider: provider,
+        modelId: config.imageEditModelId,
+        prompt: prompt,
+        sourceImageBytes: sourceBytes,
+        generationParams: _host.generationParams,
+        aspectRatio: _params.aiEditAspectRatio,
+        imageResolution: _params.aiEditResolution,
+        saveDir: config.saveDirectory,
+        enablePersistence: config.enableImagePersistence,
+        maxImages: config.maxPersistentImages,
+        stripMetadata: config.stripMetadata,
+        enableWatermark: config.enableWatermark,
+        keepOriginalImage: config.keepOriginalImage,
+        watermarkConfig: config.watermarkConfig,
+        watermarkBytes: config.watermarkConfig.imageBytes,
+        autoSave: config.autoSaveImages,
+        imageSaveTemplate: config.imageSaveTemplate,
+      );
+      if (!_alive) return;
+
+      _host.applyGeneratedImage(result, wasViewingLatest: true);
+      _sourceImage = result;
+      _host.setStatusMessage(_host.l10n.vmAiEditDone);
+    } catch (e) {
+      if (_alive) {
+        _host.reportError(_host.l10n.vmAiEditFailed('$e'), notify: false);
+      }
+    } finally {
+      _isExecutingAiEdit = false;
+      _broadcastShell();
+    }
+  }
+
+  @override
+  void dispose() {
+    _alive = false;
+    previewNotifier.dispose();
+    super.dispose();
+  }
+}

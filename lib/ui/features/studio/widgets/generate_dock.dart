@@ -46,7 +46,11 @@ class GenerateDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: Listenable.merge([
+        viewModel,
+        viewModel.workbench,
+        viewModel.inpaint,
+      ]),
       builder: (context, _) {
         final colors = context.colors;
         final info = viewModel.accountInfo;

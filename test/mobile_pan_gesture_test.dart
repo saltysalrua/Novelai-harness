@@ -97,7 +97,11 @@ void main() {
             var height = 1216;
             final commits = <({int width, int height})>[];
             var notifications = 0;
-            vm.addListener(() => notifications++);
+            final ChangeNotifier targetNotifier =
+                (target == 'character-v4' || target == 'character-v5')
+                ? vm.workbench
+                : vm;
+            targetNotifier.addListener(() => notifications++);
             final Widget child = switch (target) {
               'resolution' => StatefulBuilder(
                 builder: (context, setState) => ResolutionPadPicker(

@@ -1,43 +1,58 @@
-part of 'studio_view_model.dart';
+import 'dart:async';
 
-/// 页面布局持久化 (分割线宽度防抖落盘，页签状态即时落盘)
-mixin _StudioLayoutMixin on _StudioCore {
+import 'package:flutter/foundation.dart';
+
+import '../../../../../data/services/config_service.dart';
+import '../../../../core/theme/ui_zoom_controller.dart';
+
+enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
+
+/// 布局持久化领域控制器的宿主最小接口。
+abstract interface class LayoutControllerHost {
+  void syncUiZoomInMemory(double zoom);
+  Future<void> flushChatDraftIfDirty();
+  void requestGlobalNotify();
+}
+
+/// 工作台布局与持久化偏好独立领域控制器：
+/// 集中管理三栏分割线、侧栏页签与折叠、提示词输入框高度与 UI 缩放防抖落盘。
+class LayoutController extends ChangeNotifier {
+  LayoutController({
+    required this._host,
+    required this._configService,
+  });
+
+  final LayoutControllerHost _host;
+  final ConfigService _configService;
+
+  double _splitLeftWidth = 320.0;
+  double _splitRightWidth = 400.0;
+  StudioSidebarTab _activeSidebarTab = StudioSidebarTab.parameters;
+  StudioSidebarTab _tabBeforeInpaint = StudioSidebarTab.parameters;
+  bool _promptTabbedMode = false;
+  int _promptActiveTab = 0;
+  int _deckActiveTab = 0;
+  bool _canvasHistoryOpen = false;
+  bool _leftSidebarCollapsed = false;
+
+  double _promptHeightStacked = 116.0;
+  double _negativePromptHeightStacked = 92.0;
+  double _promptHeightTabbed = 212.0;
+  double _negativePromptHeightTabbed = 212.0;
+  double _prefixPromptHeight = 88.0;
+  double _suffixPromptHeight = 64.0;
+  double _characterPromptHeight = 72.0;
+  double _characterNegativePromptHeight = 56.0;
+
+  Timer? _promptHeightsSaveTimer;
+  Timer? _splitWidthSaveTimer;
+  Timer? _uiZoomSaveTimer;
+  bool _uiZoomDirty = false;
+  bool _alive = true;
+
   double get splitLeftWidth => _splitLeftWidth;
   double get splitRightWidth => _splitRightWidth;
-
-  /// 当前全局 UI 缩放系数 (浏览器式整体缩放，单一事实源在根级控制器)
   double get uiZoom => AppUiZoomController.instance.zoom.value;
-
-  /// 步进放大 UI (Ctrl+=)，防抖落盘；返回钳制后的新值供提示展示
-  double zoomInUi() => _applyUiZoom(AppUiZoomController.step);
-
-  /// 步进缩小 UI (Ctrl+-)，防抖落盘
-  double zoomOutUi() => _applyUiZoom(-AppUiZoomController.step);
-
-  /// 重置为 100% (Ctrl+0)，立即落盘
-  void resetUiZoom() {
-    AppUiZoomController.instance.reset();
-    // 内存配置同步：设置弹窗草稿读 viewModel.config.uiZoom，避免陈旧值
-    _config = _config.copyWith(uiZoom: 1.0);
-    _uiZoomSaveTimer?.cancel();
-    _uiZoomSaveTimer = null;
-    _uiZoomDirty = false;
-    _configService.saveUiZoom(1.0);
-  }
-
-  double _applyUiZoom(double delta) {
-    final value = AppUiZoomController.instance.adjust(delta);
-    // 内存配置同步：设置弹窗草稿读 viewModel.config.uiZoom，避免陈旧值
-    _config = _config.copyWith(uiZoom: value);
-    _uiZoomDirty = true;
-    _uiZoomSaveTimer?.cancel();
-    _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {
-      _uiZoomDirty = false;
-      _configService.saveUiZoom(value);
-    });
-    return value;
-  }
-
   StudioSidebarTab get activeSidebarTab => _activeSidebarTab;
   bool get promptTabbedMode => _promptTabbedMode;
   int get promptActiveTab => _promptActiveTab;
@@ -45,7 +60,6 @@ mixin _StudioLayoutMixin on _StudioCore {
   bool get canvasHistoryOpen => _canvasHistoryOpen;
   bool get isLeftSidebarCollapsed => _leftSidebarCollapsed;
 
-  // 提示词输入框高度 Getters
   double get promptHeightStacked => _promptHeightStacked;
   double get negativePromptHeightStacked => _negativePromptHeightStacked;
   double get promptHeightTabbed => _promptHeightTabbed;
@@ -55,8 +69,103 @@ mixin _StudioLayoutMixin on _StudioCore {
   double get characterPromptHeight => _characterPromptHeight;
   double get characterNegativePromptHeight => _characterNegativePromptHeight;
 
-  /// 提示词输入框高度防抖落盘
+  void _broadcastShell() {
+    if (!_alive) return;
+    super.notifyListeners();
+    _host.requestGlobalNotify();
+  }
+
+  /// 启动恢复持久化布局偏好（不触发写盘）
+  void restoreLayout({
+    required double splitLeftWidth,
+    required double splitRightWidth,
+    required String sidebarActiveTab,
+    required bool promptTabbedMode,
+    required int promptActiveTab,
+    required int deckActiveTab,
+    required bool canvasHistoryOpen,
+    required bool leftSidebarCollapsed,
+    required double promptStacked,
+    required double negativeStacked,
+    required double promptTabbed,
+    required double negativeTabbed,
+    required double prefixHeight,
+    required double suffixHeight,
+    required double characterPromptHeight,
+    required double characterNegativeHeight,
+  }) {
+    _splitLeftWidth = splitLeftWidth;
+    _splitRightWidth = splitRightWidth;
+    _activeSidebarTab = switch (sidebarActiveTab) {
+      'prompts' => StudioSidebarTab.prompts,
+      'reference' => StudioSidebarTab.reference,
+      'inpaint' => StudioSidebarTab.inpaint,
+      'library' => StudioSidebarTab.library,
+      _ => StudioSidebarTab.parameters,
+    };
+    if (_activeSidebarTab == StudioSidebarTab.parameters ||
+        _activeSidebarTab == StudioSidebarTab.prompts ||
+        _activeSidebarTab == StudioSidebarTab.reference) {
+      _tabBeforeInpaint = _activeSidebarTab;
+    }
+
+    _promptTabbedMode = promptTabbedMode;
+    _promptActiveTab = promptActiveTab;
+    _deckActiveTab = deckActiveTab;
+    _canvasHistoryOpen = canvasHistoryOpen;
+    _leftSidebarCollapsed = leftSidebarCollapsed;
+
+    _promptHeightStacked = promptStacked;
+    _negativePromptHeightStacked = negativeStacked;
+    _promptHeightTabbed = promptTabbed;
+    _negativePromptHeightTabbed = negativeTabbed;
+    _prefixPromptHeight = prefixHeight;
+    _suffixPromptHeight = suffixHeight;
+    _characterPromptHeight = characterPromptHeight;
+    _characterNegativePromptHeight = characterNegativeHeight;
+  }
+
+  // ------------------------- UI 缩放 -------------------------
+
+  double zoomInUi() => _applyUiZoom(AppUiZoomController.step);
+
+  double zoomOutUi() => _applyUiZoom(-AppUiZoomController.step);
+
+  void resetUiZoom() {
+    AppUiZoomController.instance.reset();
+    _host.syncUiZoomInMemory(1.0);
+    _uiZoomSaveTimer?.cancel();
+    _uiZoomSaveTimer = null;
+    _uiZoomDirty = false;
+    _configService.saveUiZoom(1.0);
+  }
+
+  double _applyUiZoom(double delta) {
+    final value = AppUiZoomController.instance.adjust(delta);
+    _host.syncUiZoomInMemory(value);
+    _uiZoomDirty = true;
+    _uiZoomSaveTimer?.cancel();
+    _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {
+      _uiZoomDirty = false;
+      _configService.saveUiZoom(value);
+    });
+    return value;
+  }
+
+  Future<void> flushPendingUiZoomSave(double currentZoom) async {
+    final timer = _uiZoomSaveTimer;
+    if (_uiZoomDirty || (timer != null && timer.isActive)) {
+      timer?.cancel();
+      _uiZoomSaveTimer = null;
+      _uiZoomDirty = false;
+      await _configService.saveUiZoom(currentZoom);
+    }
+  }
+
+  // ------------------------- 提示词高度与分割线 -------------------------
+
   void _schedulePromptHeightsSave() {
+    if (!_alive) return;
     _promptHeightsSaveTimer?.cancel();
     _promptHeightsSaveTimer = Timer(const Duration(milliseconds: 300), () {
       _configService.savePromptFieldHeights(
@@ -76,60 +185,58 @@ mixin _StudioLayoutMixin on _StudioCore {
     if ((_promptHeightStacked - height).abs() < 0.5) return;
     _promptHeightStacked = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updateNegativePromptHeightStacked(double height) {
     if ((_negativePromptHeightStacked - height).abs() < 0.5) return;
     _negativePromptHeightStacked = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updatePromptHeightTabbed(double height) {
     if ((_promptHeightTabbed - height).abs() < 0.5) return;
     _promptHeightTabbed = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updateNegativePromptHeightTabbed(double height) {
     if ((_negativePromptHeightTabbed - height).abs() < 0.5) return;
     _negativePromptHeightTabbed = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updatePrefixPromptHeight(double height) {
     if ((_prefixPromptHeight - height).abs() < 0.5) return;
     _prefixPromptHeight = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updateSuffixPromptHeight(double height) {
     if ((_suffixPromptHeight - height).abs() < 0.5) return;
     _suffixPromptHeight = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updateCharacterPromptHeight(double height) {
     if ((_characterPromptHeight - height).abs() < 0.5) return;
     _characterPromptHeight = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
   void updateCharacterNegativePromptHeight(double height) {
     if ((_characterNegativePromptHeight - height).abs() < 0.5) return;
     _characterNegativePromptHeight = height;
     _schedulePromptHeightsSave();
-    notifyListeners();
+    _broadcastShell();
   }
 
-  /// 拖动分割线时指针每个帧都会回调：内存值即时更新，落盘防抖 300ms 节流，
-  /// 避免一次拖拽触发几十次 SharedPreferences 写盘
   void updateSplitWidths(double left, double right) {
     if ((_splitLeftWidth - left).abs() < 0.5 &&
         (_splitRightWidth - right).abs() < 0.5) {
@@ -143,16 +250,17 @@ mixin _StudioLayoutMixin on _StudioCore {
     });
   }
 
-  /// 立即落盘尚未到期的防抖保存 (测试与收尾共用)
   Future<void> flushPendingLayoutSave() async {
     final timer = _splitWidthSaveTimer;
     if (timer != null && timer.isActive) {
       timer.cancel();
+      _splitWidthSaveTimer = null;
       await _configService.saveSplitWidths(_splitLeftWidth, _splitRightWidth);
     }
     final heightsTimer = _promptHeightsSaveTimer;
     if (heightsTimer != null && heightsTimer.isActive) {
       heightsTimer.cancel();
+      _promptHeightsSaveTimer = null;
       await _configService.savePromptFieldHeights(
         promptStacked: _promptHeightStacked,
         negativeStacked: _negativePromptHeightStacked,
@@ -164,14 +272,11 @@ mixin _StudioLayoutMixin on _StudioCore {
         characterNegative: _characterNegativePromptHeight,
       );
     }
-    final draftTimer = _chatDraftSaveTimer;
-    if (draftTimer != null && draftTimer.isActive) {
-      draftTimer.cancel();
-      await _configService.saveChatDraft(_chatDraft);
-    }
+    await _host.flushChatDraftIfDirty();
   }
 
-  @override
+  // ------------------------- 页签与开关 -------------------------
+
   void setActiveSidebarTab(StudioSidebarTab tab, {bool expandSidebar = true}) {
     final tabChanged = _activeSidebarTab != tab;
     final shouldExpand = expandSidebar && _leftSidebarCollapsed;
@@ -194,10 +299,9 @@ mixin _StudioLayoutMixin on _StudioCore {
       _leftSidebarCollapsed = false;
       _configService.saveLeftSidebarCollapsed(false);
     }
-    notifyListeners();
+    _broadcastShell();
   }
 
-  @override
   void exitInpaintMode({bool expandSidebar = false}) {
     if (_activeSidebarTab != StudioSidebarTab.inpaint) return;
     final target =
@@ -213,38 +317,49 @@ mixin _StudioLayoutMixin on _StudioCore {
     if (_promptTabbedMode == isTabbed) return;
     _promptTabbedMode = isTabbed;
     _configService.savePromptTabbedMode(isTabbed);
-    notifyListeners();
+    _broadcastShell();
   }
 
   void setPromptActiveTab(int tab) {
     if (_promptActiveTab == tab) return;
     _promptActiveTab = tab;
     _configService.savePromptActiveTab(tab);
-    notifyListeners();
+    _broadcastShell();
   }
 
   void setDeckActiveTab(int tab) {
     if (_deckActiveTab == tab) return;
     _deckActiveTab = tab;
     _configService.saveDeckActiveTab(tab);
-    notifyListeners();
+    _broadcastShell();
   }
 
   void setCanvasHistoryOpen(bool isOpen) {
     if (_canvasHistoryOpen == isOpen) return;
     _canvasHistoryOpen = isOpen;
     _configService.saveCanvasHistoryOpen(isOpen);
-    notifyListeners();
+    _broadcastShell();
   }
 
   void setLeftSidebarCollapsed(bool collapsed) {
     if (_leftSidebarCollapsed == collapsed) return;
     _leftSidebarCollapsed = collapsed;
     _configService.saveLeftSidebarCollapsed(collapsed);
-    notifyListeners();
+    _broadcastShell();
   }
 
-  void toggleLeftSidebarCollapsed() {
-    setLeftSidebarCollapsed(!_leftSidebarCollapsed);
+  void toggleLeftSidebarCollapsed() =>
+      setLeftSidebarCollapsed(!_leftSidebarCollapsed);
+
+  @override
+  void dispose() {
+    _alive = false;
+    _splitWidthSaveTimer?.cancel();
+    _splitWidthSaveTimer = null;
+    _uiZoomSaveTimer?.cancel();
+    _uiZoomSaveTimer = null;
+    _promptHeightsSaveTimer?.cancel();
+    _promptHeightsSaveTimer = null;
+    super.dispose();
   }
 }

@@ -8,7 +8,6 @@ mixin _StudioGenerationMixin on _StudioCore {
   /// (经 onBeforeGenerate 回调) 都在发起前捕获，但完成时会叠加当时的
   /// 实时 isViewingLatest (用户生成期间滚回顶部看预览时视为正在看最新，
   /// 避免画面已跳到新图却残留“有新图”横幅与旧选中框)。
-  @override
   void _applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
@@ -140,7 +139,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
     // ComfyUI 模式：置中止标记，由轮询循环自行收尾
     if (isComfyUiMode) {
-      _requestComfyAbort();
+      comfyUi.requestAbort();
       return;
     }
     await _generationSubscription?.cancel();
@@ -161,7 +160,7 @@ mixin _StudioGenerationMixin on _StudioCore {
 
     // ComfyUI 模式：改走 PromptToolkit AI Bridge 驱动流水线
     if (isComfyUiMode) {
-      await generateImageViaComfyUi();
+      await comfyUi.generateImage();
       return;
     }
 
@@ -185,7 +184,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
 
     // 生图前预先编码尚未缓存的 V4/V4.5 Vibe，并写回内存缓存以供后续复用
-    if (!await ensurePendingVibesEncoded()) {
+    if (!await workbench.ensurePendingVibesEncoded()) {
       return;
     }
 
@@ -328,45 +327,41 @@ mixin _StudioGenerationMixin on _StudioCore {
   }
 
   /// 生图前根据种子模式更新种子 (当 timing == before 时触发)
-  @override
   void _applySeedMutationBefore() {
     switch (_params.seedMode) {
       case NaiSeedMode.random:
         final newSeed = generateRandomSeed();
-        _params = _params.copyWith(seed: newSeed);
+        workbench.replaceParamsQuietly(_params.copyWith(seed: newSeed));
         break;
       case NaiSeedMode.increase:
         final current = _params.seed;
         final next = current < 0
             ? generateRandomSeed()
             : (current + 1) % 4294967295;
-        _params = _params.copyWith(seed: next);
+        workbench.replaceParamsQuietly(_params.copyWith(seed: next));
         break;
       case NaiSeedMode.fixed:
         break;
     }
-    if (_params.seedMode != NaiSeedMode.fixed) _scheduleParameterSave();
   }
 
   /// 生图后根据种子模式更新种子 (当 timing == after 时触发)
-  @override
   void _applySeedMutationAfter(int generatedSeed) {
     switch (_params.seedMode) {
       case NaiSeedMode.random:
         final nextSeed = generateRandomSeed();
-        _params = _params.copyWith(seed: nextSeed);
+        workbench.replaceParamsQuietly(_params.copyWith(seed: nextSeed));
         break;
       case NaiSeedMode.increase:
         final base = generatedSeed >= 0
             ? generatedSeed
             : (_params.seed >= 0 ? _params.seed : 0);
         final nextSeed = (base + 1) % 4294967295;
-        _params = _params.copyWith(seed: nextSeed);
+        workbench.replaceParamsQuietly(_params.copyWith(seed: nextSeed));
         break;
       case NaiSeedMode.fixed:
         break;
     }
-    if (_params.seedMode != NaiSeedMode.fixed) _scheduleParameterSave();
   }
 
   /// 超分放大当前图片 (官方新超分模型，固定倍率输出)
@@ -520,8 +515,8 @@ mixin _StudioGenerationMixin on _StudioCore {
     if (board.isAnnotatingImage) {
       board.exitAnnotatingModeQuietly();
     }
-    if (_activeSidebarTab == StudioSidebarTab.inpaint) {
-      exitInpaintMode(expandSidebar: false);
+    if (layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+      layout.exitInpaintMode(expandSidebar: false);
     }
     _applyGeneratedImage(imported, wasViewingLatest: true);
     notifyListeners();

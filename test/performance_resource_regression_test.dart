@@ -4,9 +4,13 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -108,5 +112,77 @@ void main() {
     } finally {
       await dir.delete(recursive: true);
     }
+  });
+
+  group('ViewModel 领域控制器隔离与 updateConfig 脏检查回归', () {
+    test('updateConfig 修改无关配置时不重建 Harness/Provider', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = LlmProviderConfig(
+        id: 'p1',
+        name: 'TestProvider',
+        baseUrl: 'https://example.com/v1',
+        apiKey: 'sk-test-key',
+        models: const [LlmModelConfig(id: 'm1', name: 'M1')],
+        activeModelId: 'm1',
+      );
+      final initial = AppConfig(
+        llmProviders: [provider],
+        activeLlmProviderId: 'p1',
+      );
+      final vm = StudioViewModel(initialConfig: initial);
+      await vm.init();
+      final beforeProvider = vm.providerForTesting;
+      expect(beforeProvider, isNotNull);
+
+      await vm.updateConfig(
+        vm.config.copyWith(
+          stripMetadata: !vm.config.stripMetadata,
+          enableWatermark: !vm.config.enableWatermark,
+        ),
+      );
+      expect(identical(vm.providerForTesting, beforeProvider), isTrue);
+
+      await vm.updateConfig(
+        vm.config.copyWith(agentMaxTurns: vm.config.agentMaxTurns + 5),
+      );
+      expect(identical(vm.providerForTesting, beforeProvider), isFalse);
+
+      vm.dispose();
+    });
+
+    test('工作台参数、修复蒙版与词库排序修改仅触发各自领域控制器，不引发全局广播', () async {
+      SharedPreferences.setMockInitialValues({});
+      final vm = StudioViewModel(initialConfig: const AppConfig());
+      await vm.init();
+
+      var globalCalls = 0;
+      var workbenchCalls = 0;
+      var inpaintCalls = 0;
+      var libraryCalls = 0;
+      vm.addListener(() => globalCalls++);
+      vm.workbench.addListener(() => workbenchCalls++);
+      vm.inpaint.addListener(() => inpaintCalls++);
+      vm.library.addListener(() => libraryCalls++);
+
+      // 1. 提示词与常规生图参数变更仅通知 workbench
+      vm.updatePrompt('1girl, solo, silver hair');
+      vm.updateParams(vm.params.copyWith(steps: 24, scale: 6.5));
+      expect(workbenchCalls, 2);
+      expect(globalCalls, 0);
+
+      // 2. 修复参数/工具/描边变更仅通知 inpaint
+      vm.setInpaintStrength(0.65);
+      vm.setInpaintTool(InpaintTool.brush);
+      vm.commitInpaintStroke(const [Offset(0.2, 0.2), Offset(0.4, 0.4)]);
+      expect(inpaintCalls, 3);
+      expect(globalCalls, 0);
+
+      // 3. 词库排序变更仅通知 library
+      await vm.setPromptLibrarySortMode(PromptLibrarySortMode.titleAsc);
+      expect(libraryCalls, 1);
+      expect(globalCalls, 0);
+
+      vm.dispose();
+    });
   });
 }

@@ -568,6 +568,7 @@ class CanvasQuickGenerateButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([
         viewModel,
+        viewModel.workbench,
         viewModel.liveProgressController,
       ]),
       builder: (context, _) {

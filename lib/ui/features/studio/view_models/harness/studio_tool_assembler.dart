@@ -1,0 +1,495 @@
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../../../../../core/harness/agent_harness.dart';
+import '../../../../../core/harness/mcp/mcp_manager.dart';
+import '../../../../../core/harness/presets/agent_preset.dart';
+import '../../../../../core/harness/providers/llm_provider_factory.dart';
+import '../../../../../core/harness/providers/openai_provider.dart';
+import '../../../../../core/harness/skills/skills.dart';
+import '../../../../../core/harness/tools/agent_tool.dart';
+import '../../../../../core/harness/tools/ai_edit_image_tool.dart';
+import '../../../../../core/harness/tools/annotation_tools.dart';
+import '../../../../../core/harness/tools/anysearch_tools.dart';
+import '../../../../../core/harness/tools/ask_user_tool.dart';
+import '../../../../../core/harness/tools/canvas_view_tool.dart';
+import '../../../../../core/harness/tools/character_prompt_tools.dart';
+import '../../../../../core/harness/tools/context_memory_tool.dart';
+import '../../../../../core/harness/tools/danbooru_search_tools.dart';
+import '../../../../../core/harness/tools/describe_tools_tool.dart';
+import '../../../../../core/harness/tools/load_skill_tool.dart';
+import '../../../../../core/harness/tools/novelai_inpaint_tool.dart';
+import '../../../../../core/harness/tools/novelai_tools.dart';
+import '../../../../../core/harness/tools/pipeline_tool.dart';
+import '../../../../../core/harness/tools/prompt_library_tools.dart';
+import '../../../../../core/harness/tools/reference_guide_tools.dart';
+import '../../../../../core/harness/tools/studio_params_tool.dart';
+import '../../../../../data/models/novelai_models.dart';
+import '../../../../../data/repositories/novelai_repository.dart';
+import '../../../../../data/services/annotation_overlay_renderer.dart';
+import '../../../../../data/services/config_service.dart';
+import '../../../../../data/services/skill_package_service.dart';
+import '../board/board_controller.dart';
+import '../library/prompt_library_controller.dart';
+import '../streaming_controllers.dart';
+
+/// Harness 工具与 Provider 装配宿主接口：将庞大的工具闭包注册从
+/// StudioViewModel / _StudioCore 私有作用域中彻底解耦。
+abstract interface class StudioToolAssemblerHost {
+  AppConfig get config;
+  NaiGenerationParams get params;
+  NaiAccountInfo? get accountInfo;
+  bool get isComfyUiMode;
+  bool get isViewingLatest;
+  bool get isGenerating;
+  ThinkingEffort get currentThinkingEffort;
+
+  NovelAiRepository get repository;
+  ConfigService get configService;
+  SkillRegistry get skillRegistry;
+  SkillPackageService get skillPackageService;
+  McpManager get mcpManager;
+  ToolRegistry get toolRegistry;
+  AgentHarness get harness;
+  http.Client get llmHttpClient;
+  LiveProgressController get liveProgressController;
+  BoardController get board;
+  PromptLibraryController get library;
+
+  void setGenerating(bool value);
+  void updateParams(NaiGenerationParams newParams);
+  void setCharacterPrompts(List<NaiCharacterPrompt> characters);
+  void applySeedMutationBefore();
+  void applySeedMutationAfter(int generatedSeed);
+  void applyGeneratedImage(
+    NaiGeneratedImage image, {
+    required bool wasViewingLatest,
+  });
+  void setSelectedImage(NaiGeneratedImage image);
+  Future<void> refreshAccountInfo({bool showError = false});
+  Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
+  Future<bool> ensurePendingVibesEncoded();
+  Future<List<String>?> presentQuestionsToUser(List<AgentQuestion> questions);
+  Future<bool> confirmPaidGeneration({
+    required NaiGenerationParams params,
+    required int estimatedCost,
+  });
+  Future<bool> confirmPaidUpscale({
+    required int estimatedCost,
+    required int inputWidth,
+    required int inputHeight,
+  });
+  void addPreciseReferenceFromBytes(
+    Uint8List bytes, {
+    String? fileName,
+    NaiPreciseRefType? type,
+    bool? preferSameOutfit,
+    double? strength,
+    double? fidelity,
+    bool replace = false,
+    bool switchToTab = false,
+  });
+  void updatePreciseReference(
+    String id, {
+    NaiPreciseRefType? type,
+    bool? preferSameOutfit,
+    double? strength,
+    double? fidelity,
+    bool? enabled,
+  });
+  void removePreciseReference(String id);
+  void clearPreciseReferences();
+  Future<int> importVibeReferencesFromFile({
+    required String fileName,
+    required Uint8List bytes,
+    double? strength,
+    double? informationExtracted,
+    bool replace = false,
+    bool switchToTab = false,
+  });
+  void updateVibeReference(
+    String id, {
+    double? strength,
+    double? informationExtracted,
+    bool? enabled,
+  });
+  void removeVibeReference(String id);
+  void clearVibeReferences();
+  void setNormalizeVibeStrength(bool value);
+  void notifyHost();
+}
+
+/// 纯装配器：负责同步技能注册表、构建并注册全部内置/自定义/MCP 工具、
+/// 以及按配置重建主 LLM Provider 与后台压缩 Provider。
+class StudioToolAssembler {
+  const StudioToolAssembler._();
+
+  static bool canCreateChatProvider(LlmProviderConfig provider) =>
+      provider.apiKey.trim().isNotEmpty ||
+      OpenAiCompatibleProvider.acceptsEmptyApiKey(provider.fullEndpointUrl);
+
+  static void assemble(StudioToolAssemblerHost host) {
+    final config = host.config;
+    final harness = host.harness;
+    final registry = host.toolRegistry;
+
+    // 动态同步 SkillRegistry (先重置为内置，再注入最新自定义技能)
+    host.skillRegistry.resetToBuiltin();
+    host.skillRegistry.registerAll(config.customSkills);
+
+    // 配置更换使旧后台快照失效，并避免继续沿用旧模型用量。
+    harness.memoryChanged();
+
+    // 重置工具注册表并注册全部内置工具
+    registry.clear();
+    registry.register(ContextMemoryTool(harness));
+
+    // Agent 生图/修复/编辑共用的进度与落图回调，消除三份重复闭包
+    var agentWasViewingLatest = false;
+    void handleAgentProgress(NaiStreamProgress progress) {
+      if (progress.isFinal) {
+        host.liveProgressController.complete();
+      } else {
+        if (!host.isGenerating) {
+          host.setGenerating(true);
+          host.notifyHost();
+        }
+        host.liveProgressController.updateFrame(
+          previewBytes: progress.previewImage,
+          currentStep: progress.currentStep,
+          totalSteps: progress.totalSteps,
+          progress: progress.progress,
+        );
+      }
+    }
+
+    void handleAgentGenerated(
+      NaiGeneratedImage image, {
+      bool applySeedAfter = false,
+      bool refreshAccount = false,
+    }) {
+      host.setGenerating(false);
+      host.liveProgressController.clear();
+      host.applyGeneratedImage(
+        image,
+        wasViewingLatest: agentWasViewingLatest || host.isViewingLatest,
+      );
+      if (applySeedAfter && host.params.seedTiming == NaiSeedTiming.after) {
+        host.applySeedMutationAfter(image.seed);
+      }
+      host.notifyHost();
+      if (refreshAccount) {
+        host.refreshAccountInfo();
+      }
+    }
+
+    registry.register(
+      NovelAiGenerateTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: () {
+          agentWasViewingLatest = host.isViewingLatest;
+          if (host.params.seedTiming == NaiSeedTiming.before) {
+            host.applySeedMutationBefore();
+            host.notifyHost();
+          }
+        },
+        onProgress: handleAgentProgress,
+        onGenerated: (image) => handleAgentGenerated(
+          image,
+          applySeedAfter: true,
+          refreshAccount: true,
+        ),
+        onConfirmPaidGeneration: host.confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+        ensureVibesEncoded: host.ensurePendingVibesEncoded,
+      ),
+    );
+    registry.register(
+      NovelAiUpscaleTool(
+        repository: host.repository,
+        configService: host.configService,
+        onUpscaled: (image) {
+          host.setSelectedImage(image);
+          host.notifyHost();
+        },
+        getAccountInfo: () => host.accountInfo,
+        onConfirmPaidUpscale: host.confirmPaidUpscale,
+      ),
+    );
+    registry.register(
+      NovelAiInpaintTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
+        onProgress: handleAgentProgress,
+        onGenerated: (image) =>
+            handleAgentGenerated(image, refreshAccount: true),
+        onConfirmPaidGeneration: host.confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+      ),
+    );
+    registry.register(
+      AiEditImageTool(
+        repository: host.repository,
+        configService: host.configService,
+        onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
+        onGenerated: (image) => handleAgentGenerated(image),
+      ),
+    );
+    registry.register(
+      DanbooruTagsTool(
+        suggestTool: NovelAiSuggestTagsTool(
+          repository: host.repository,
+          configService: host.configService,
+        ),
+      ),
+    );
+    registry.register(
+      WebResearchTool(apiKeyGetter: () => host.config.anySearchApiKey),
+    );
+    registry.register(
+      NovelAiAccountInfoTool(
+        repository: host.repository,
+        configService: host.configService,
+      ),
+    );
+    registry.register(AskUserTool(onAsk: host.presentQuestionsToUser));
+    registry.register(
+      NovelAiGetStudioParamsTool(
+        getCurrentParams: () => host.params,
+        resolveEffectivePrompts: (params) =>
+            resolveStudioEffectivePrompts(params, isComfyUi: host.isComfyUiMode),
+      ),
+    );
+    registry.register(
+      NovelAiUpdateParamsTool(
+        getCurrentParams: () => host.params,
+        onUpdateParams: host.updateParams,
+        permissionChecker: (key) => harness.currentPreset.isParamModifiable(key),
+      ),
+    );
+    registry.register(
+      CharacterPromptsTool(
+        getCharacterPrompts: () => host.params.characterPrompts,
+        updateCharacterPrompts: host.setCharacterPrompts,
+        getAiPosition: () => host.params.characterAiPosition,
+        getCharacterLimit: () => host.params.model.maxCharacterPrompts,
+        sanitizeText: (text) => host.params.textForAgent(text),
+        onCustomPositionUsed: () {
+          if (host.params.characterAiPosition) {
+            host.updateParams(host.params.copyWith(characterAiPosition: false));
+          }
+        },
+      ),
+    );
+    registry.register(
+      ViewCanvasImageTool(
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.repository.loadHistoryImageBytes,
+        isModelMultimodal: () =>
+            host.config.activeLlmProvider.activeModel.isMultimodal,
+        renderOverlay: renderImageWithCharacterOverlay,
+      ),
+    );
+    registry.register(
+      ImageAnnotationsTool(
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.repository.loadHistoryImageBytes,
+        isModelMultimodal: () =>
+            host.config.activeLlmProvider.activeModel.isMultimodal,
+        renderOverlay: renderImageWithAnnotationOverlay,
+        writeAnnotations: host.board.replaceImageAnnotations,
+      ),
+    );
+    registry.register(
+      PromptLibraryTool(
+        getEntries: () => host.library.entries,
+        addEntry: host.library.addEntry,
+        updateEntry: host.library.updateEntry,
+        deleteEntry: host.library.deleteEntry,
+        getInboxItems: () => host.library.inboxItems,
+        deleteInboxItems: host.library.deleteInboxItems,
+        isModelMultimodal: () =>
+            host.config.activeLlmProvider.activeModel.isMultimodal,
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.ensureImageLoaded,
+        savePreviewBytes: host.library.savePreviewFromBytes,
+        copyPreviewFromPath: host.library.savePreviewFromPath,
+        snapshotWorkspacePrecise: host.library.snapshotWorkspacePreciseReferences,
+        snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
+        applyEntry: host.library.applyComboSelective,
+      ),
+    );
+    registry.register(
+      ReferenceGuidesTool(
+        getCurrentParams: () => host.params,
+        addPreciseReference: host.addPreciseReferenceFromBytes,
+        updatePreciseReference: host.updatePreciseReference,
+        removePreciseReference: host.removePreciseReference,
+        clearPreciseReferences: host.clearPreciseReferences,
+        importVibeFromBytes: host.importVibeReferencesFromFile,
+        updateVibeReference: host.updateVibeReference,
+        removeVibeReference: host.removeVibeReference,
+        clearVibeReferences: host.clearVibeReferences,
+        setNormalizeVibeStrength: host.setNormalizeVibeStrength,
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.ensureImageLoaded,
+        getLibraryEntries: () => host.library.entries,
+        applyLibraryReferences: (
+          entry, {
+          bool includePrecise = true,
+          bool includeVibe = true,
+          bool replace = false,
+          Set<String>? preciseRefIds,
+          Set<String>? vibeRefIds,
+        }) async {
+          final outcome = await host.library.applyComboSelective(
+            entry,
+            applyPrompt: false,
+            applyPreciseReferences: includePrecise,
+            applyVibeReferences: includeVibe,
+            replaceReferences: replace,
+            selectedPreciseRefIds: preciseRefIds,
+            selectedVibeRefIds: vibeRefIds,
+          );
+          return (
+            appliedPreciseCount: outcome.appliedPreciseCount,
+            appliedVibeCount: outcome.appliedVibeCount,
+          );
+        },
+      ),
+    );
+    registry.register(
+      LoadSkillTool(
+        skillResolver: (name) {
+          final skill = host.skillRegistry.get(name);
+          if (skill == null) return null;
+          return harness.currentPreset.enabledSkillIds.contains(skill.id)
+              ? skill
+              : null;
+        },
+        availableSkillIds: () => harness.currentPreset.enabledSkillIds.toList(),
+        readResource: host.skillPackageService.readResource,
+        isModelMultimodal: () =>
+            host.config.activeLlmProvider.activeModel.isMultimodal,
+      ),
+    );
+    registry.register(
+      RunPipelineTool(
+        registry: registry,
+        isToolAllowed: harness.isToolExecutionAllowed,
+        isCancelled: () => harness.isRunCancelled,
+      ),
+    );
+    registry.register(
+      DescribeToolsTool(
+        registry: registry,
+        isToolAllowed: harness.isToolExecutionAllowed,
+        onToolsDescribed: (described) {
+          harness.mountSecondaryTools(described.map((t) => t.name));
+        },
+      ),
+    );
+
+    // 注册自定义扩展工具
+    for (final customTool in config.customTools) {
+      registry.register(customTool);
+    }
+
+    // 注册已连接的 MCP 工具
+    for (final mcpTool in host.mcpManager.buildAgentTools(
+      isModelMultimodal: () =>
+          host.config.activeLlmProvider.activeModel.isMultimodal,
+    )) {
+      registry.register(mcpTool);
+    }
+
+    // 配置主 LLM Provider
+    final activeLlm = config.activeLlmProvider;
+    final activeModel = activeLlm.activeModel;
+    harness.providerLabel = activeLlm.name.isNotEmpty
+        ? activeLlm.name
+        : activeLlm.id;
+    harness.provider?.close();
+    if (canCreateChatProvider(activeLlm)) {
+      final supportsThinking = activeModel.supportsThinking;
+      final isReasoningActive =
+          supportsThinking && host.currentThinkingEffort != ThinkingEffort.none;
+
+      harness.provider = LlmProviderFactory.create(
+        baseUrl: activeLlm.fullEndpointUrl,
+        apiKey: activeLlm.apiKey,
+        model: activeModel.id,
+        reasoning: isReasoningActive,
+        thinkingEffort: supportsThinking
+            ? host.currentThinkingEffort.id
+            : null,
+        thinkingParamFormat: activeLlm.thinkingParamFormat.id,
+        cacheConfig: activeModel.cacheConfig,
+        promptToolUse: activeLlm.promptToolUse,
+        streaming: activeLlm.streaming,
+        client: host.llmHttpClient,
+      );
+    } else {
+      harness.provider = null;
+    }
+
+    // 动态同步当前生效预设实例到 harness
+    final targetPresetId = config.activePresetId;
+    final activePreset = config.presets.firstWhere(
+      (p) => p.id == targetPresetId,
+      orElse: () => config.presets.firstWhere(
+        (p) => p.id == harness.currentPreset.id,
+        orElse: () => config.presets.isNotEmpty
+            ? config.presets.first
+            : BuiltinPresets.v5Architect,
+      ),
+    );
+    harness.setPreset(activePreset);
+    harness.compactToolSurface = true;
+    harness.maxTurns = config.agentMaxTurns;
+    harness.contextWindowTokens = activeModel.contextWindow;
+    harness.compactionEnabled = config.agentCompactionEnabled;
+    harness.backgroundCompactionEnabled = config.agentBackgroundCompaction;
+    harness.persistentImages = config.agentPersistentImages;
+    harness.retainedHistoryImages = config.agentRetainedHistoryImages;
+
+    // 配置独立压缩模型 Provider
+    harness.compactionProvider?.close();
+    harness.compactionProvider = null;
+    harness.compactionModelWindowTokens = activeModel.contextWindow;
+    final summaryProvider = config.llmProviders
+        .where((p) => p.id == config.compactionProviderId)
+        .firstOrNull;
+    final summaryModel = summaryProvider?.models
+        .where((m) => m.id == config.compactionModelId)
+        .firstOrNull;
+    if (summaryProvider != null &&
+        summaryModel != null &&
+        canCreateChatProvider(summaryProvider)) {
+      final compactionEffort = summaryModel.supportsThinking
+          ? (summaryModel.supportsThinkingOff
+                ? ThinkingEffort.none
+                : summaryModel.defaultThinkingEffort)
+          : null;
+      harness.compactionProvider = LlmProviderFactory.create(
+        baseUrl: summaryProvider.fullEndpointUrl,
+        apiKey: summaryProvider.apiKey,
+        model: summaryModel.id,
+        reasoning:
+            compactionEffort != null && compactionEffort != ThinkingEffort.none,
+        thinkingEffort: compactionEffort?.id,
+        thinkingParamFormat: summaryProvider.thinkingParamFormat.id,
+        cacheConfig: summaryModel.cacheConfig,
+        promptToolUse: summaryProvider.promptToolUse,
+        streaming: summaryProvider.streaming,
+        client: host.llmHttpClient,
+      );
+      harness.compactionModelWindowTokens = summaryModel.contextWindow;
+    }
+  }
+}

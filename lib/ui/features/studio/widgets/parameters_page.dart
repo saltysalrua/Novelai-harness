@@ -52,7 +52,7 @@ class _ParametersPageState extends State<ParametersPage> {
     super.initState();
     final seed = widget.viewModel.params.seed;
     _seedController = TextEditingController(text: seed < 0 ? '' : '$seed');
-    widget.viewModel.addListener(_syncSeedFromViewModel);
+    widget.viewModel.workbench.addListener(_syncSeedFromViewModel);
   }
 
   void _syncSeedFromViewModel() {
@@ -70,15 +70,15 @@ class _ParametersPageState extends State<ParametersPage> {
   void didUpdateWidget(covariant ParametersPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
-      oldWidget.viewModel.removeListener(_syncSeedFromViewModel);
-      widget.viewModel.addListener(_syncSeedFromViewModel);
+      oldWidget.viewModel.workbench.removeListener(_syncSeedFromViewModel);
+      widget.viewModel.workbench.addListener(_syncSeedFromViewModel);
       _syncSeedFromViewModel();
     }
   }
 
   @override
   void dispose() {
-    widget.viewModel.removeListener(_syncSeedFromViewModel);
+    widget.viewModel.workbench.removeListener(_syncSeedFromViewModel);
     _seedController.dispose();
     super.dispose();
   }
@@ -89,7 +89,10 @@ class _ParametersPageState extends State<ParametersPage> {
     return ListenableBuilder(
       // 隐藏页暂停表单订阅；重新激活时立即读取最新参数。
       listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) widget.viewModel,
+        if (TickerMode.valuesOf(context).enabled) ...[
+          widget.viewModel,
+          widget.viewModel.workbench,
+        ],
       ]),
       builder: (context, _) {
         final viewModel = widget.viewModel;
@@ -491,7 +494,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(8),
       child: ListenableBuilder(
-        listenable: viewModel,
+        listenable: viewModel.workbench,
         builder: (context, _) {
           final params = viewModel.params;
           final l10n = context.l10n;

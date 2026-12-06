@@ -169,7 +169,10 @@ class _PromptsPageState extends State<PromptsPage> {
     return ListenableBuilder(
       // 保活隐藏页暂停订阅；切回提示词页时自动读取最新参数。
       listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) widget.viewModel,
+        if (TickerMode.valuesOf(context).enabled) ...[
+          widget.viewModel,
+          widget.viewModel.workbench,
+        ],
       ]),
       builder: (context, _) {
         final l10n = context.l10n;

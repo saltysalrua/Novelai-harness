@@ -102,7 +102,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     return KeyedSubtree(
       key: const Key('compact_prompt_popover'),
       child: ListenableBuilder(
-        listenable: viewModel,
+        listenable: Listenable.merge([viewModel, viewModel.workbench]),
         builder: (context, _) {
           _syncFromViewModel();
           final colors = context.colors;

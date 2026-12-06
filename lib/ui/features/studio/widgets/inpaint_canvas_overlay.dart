@@ -138,6 +138,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _syncTrackedImageDims(resetOnChange: false);
     _transformController.addListener(_onTransformChanged);
     widget.viewModel.addListener(_onViewModelChanged);
+    widget.viewModel.inpaint.addListener(_onViewModelChanged);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
   }
 
@@ -152,7 +153,9 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.inpaint.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
+      widget.viewModel.inpaint.addListener(_onViewModelChanged);
       _syncTrackedImageDims(resetOnChange: true);
     }
   }
@@ -161,6 +164,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     widget.viewModel.removeListener(_onViewModelChanged);
+    widget.viewModel.inpaint.removeListener(_onViewModelChanged);
     _transformController.removeListener(_onTransformChanged);
     _transformController.dispose();
     _imageLodNotifier.dispose();
@@ -938,7 +942,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: Listenable.merge([widget.viewModel, widget.viewModel.inpaint]),
       builder: (context, _) {
         final vm = widget.viewModel;
         final inpaint = vm.inpaintParams;

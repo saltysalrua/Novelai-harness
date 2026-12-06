@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show Color, Locale, Offset, Rect;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -9,34 +8,20 @@ import '../../../../core/harness/agent_harness.dart';
 import '../../../../core/harness/context_memory.dart';
 import '../../../../core/harness/mcp/mcp_manager.dart';
 import '../../../../core/harness/mcp/mcp_models.dart';
-import '../../../../core/harness/tools/context_memory_tool.dart';
 import '../../../../core/harness/presets/agent_preset.dart';
 import '../../../../core/harness/providers/llm_provider.dart';
-import '../../../../core/harness/providers/llm_provider_factory.dart';
 import '../../../../core/harness/providers/openai_provider.dart';
 import '../../../../core/harness/skills/skills.dart';
 import '../../../../core/harness/tools/agent_tool.dart';
-// AiEditImageTool 在 part 分部 studio_vm_harness.dart 中注册使用
-import '../../../../core/harness/tools/ai_edit_image_tool.dart';
+import '../../../../core/harness/tools/ask_user_tool.dart'
+    show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
+import '../../../../core/harness/tools/novelai_tools.dart'
+    show buildPaidGenerationReasons;
 import '../../../core/locale/app_locale_controller.dart';
 import '../../../core/theme/app_accent_controller.dart';
 import '../../../core/theme/frame_rate_controller.dart';
 import '../../../core/theme/theme_mode_controller.dart';
 import '../../../core/theme/ui_zoom_controller.dart';
-import '../../../../core/harness/tools/annotation_tools.dart';
-import '../../../../core/harness/tools/anysearch_tools.dart';
-import '../../../../core/harness/tools/ask_user_tool.dart';
-import '../../../../core/harness/tools/canvas_view_tool.dart';
-import '../../../../core/harness/tools/character_prompt_tools.dart';
-import '../../../../core/harness/tools/danbooru_search_tools.dart';
-import '../../../../core/harness/tools/describe_tools_tool.dart';
-import '../../../../core/harness/tools/load_skill_tool.dart';
-import '../../../../core/harness/tools/novelai_inpaint_tool.dart';
-import '../../../../core/harness/tools/novelai_tools.dart';
-import '../../../../core/harness/tools/pipeline_tool.dart';
-import '../../../../core/harness/tools/prompt_library_tools.dart';
-import '../../../../core/harness/tools/reference_guide_tools.dart';
-import '../../../../core/harness/tools/studio_params_tool.dart';
 import '../../../../core/harness/types.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/models/comfyui_models.dart';
@@ -45,53 +30,53 @@ import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/models/skill_package.dart';
 import '../../../../data/repositories/novelai_repository.dart';
 import '../../../../data/services/anlas_calculator.dart';
-import '../../../../data/services/annotation_overlay_renderer.dart';
 import '../../../../data/services/config_service.dart';
-import '../../../../data/services/comfyui_service.dart';
 import '../../../../data/services/image_file_store.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/image_save_path_service.dart';
-import '../../../../data/services/img2img_image_service.dart';
 import '../../../../data/services/media_store_service.dart';
 import '../../../../data/services/notification_history_service.dart';
 import '../../../../data/services/palette_service.dart';
 import '../../../../data/services/rtx_upscale_service.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
-import '../../../../data/services/inpaint_service.dart';
-import '../../../../data/services/vibe_transfer_service.dart';
 import '../../../../data/services/watermark_service.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../../data/services/prompt_library_service.dart';
 import '../../../../data/services/prompt_library_sync_service.dart';
 import '../../../../data/services/session_log_service.dart';
 import '../../../../data/services/skill_package_service.dart';
-import '../../../../data/services/tag_dictionary_service.dart';
 import '../../../../data/services/tag_dictionary_update_service.dart';
 import '../../../../data/services/usage_ledger_service.dart';
 import '../../../../l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
 import '../../../core/widgets/app_toast.dart';
-import 'inbox_organizer_models.dart';
-import 'param_snapshot_journal.dart';
 import 'board/board_controller.dart';
+import 'comfyui/comfyui_controller.dart';
+import 'harness/studio_tool_assembler.dart';
+import 'inbox_organizer_models.dart';
+import 'inpaint/inpaint_controller.dart';
+import 'layout/layout_controller.dart';
+import 'library/inbox_organizer_controller.dart';
+import 'library/prompt_library_controller.dart';
+import 'param_snapshot_journal.dart';
 import 'slash_command_dispatcher.dart';
 import 'streaming_controllers.dart';
+import 'workbench/workbench_controller.dart';
 
+export 'comfyui/comfyui_controller.dart';
 export 'inbox_organizer_models.dart';
+export 'inpaint/inpaint_controller.dart';
+export 'layout/layout_controller.dart';
+export 'library/inbox_organizer_controller.dart';
+export 'library/prompt_library_controller.dart';
+export 'workbench/workbench_controller.dart';
 
-part 'studio_vm_characters.dart';
 part 'studio_vm_chat.dart';
-part 'studio_vm_comfyui.dart';
+part 'studio_vm_facade.dart';
 part 'studio_vm_generation.dart';
 part 'studio_vm_harness.dart';
-part 'studio_vm_inpaint.dart';
-part 'studio_vm_layout.dart';
-part 'studio_vm_library.dart';
-part 'studio_vm_references.dart';
+part 'studio_vm_hosts.dart';
 part 'studio_vm_sessions.dart';
 part 'studio_vm_slash.dart';
-
-enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
 
 /// 核心状态 Mixin：集中声明全部状态字段、Getters 与跨分部共享的读写入口。
 ///
@@ -112,8 +97,6 @@ mixin _StudioCore on ChangeNotifier {
   late final ConfigService _configService;
   late final NovelAiRepository _repository;
   late final bool _ownsRepository;
-  PromptLibraryService _promptLibraryService = PromptLibraryService.instance;
-  late final PromptLibrarySyncService _promptLibrarySyncService;
   late final SkillPackageService _skillPackageService;
   late final McpManager _mcpManager;
   final ValueNotifier<int> mcpStateNotifier = ValueNotifier<int>(0);
@@ -127,41 +110,17 @@ mixin _StudioCore on ChangeNotifier {
   late final AgentHarness _harness;
   final http.Client _llmHttpClient = http.Client();
 
-  /// 本地词组合库条目列表
-  List<PromptComboEntry> _promptLibraryEntries = const [];
+  /// 词组合预设库独立领域控制器 (独立 ChangeNotifier，隔离词库与工作台重建)
+  late final PromptLibraryController library;
 
-  /// 词库画廊当前排序模式
-  PromptLibrarySortMode _promptLibrarySortMode = PromptLibrarySortMode.newest;
+  /// 待整理区后台整理 Agent 独立领域控制器
+  late final InboxOrganizerController inboxOrganizer;
 
-  /// 词库待整理区条目列表
-  List<PromptInboxItem> _promptInboxItems = const [];
+  /// 词库条目列表独立通知器 (兼容既有 UI 监听入口，直接指向 [library])
+  Listenable get promptLibraryNotifier => library;
 
-  /// 词库云同步状态
-  bool _isSyncingPromptLibrary = false;
-  String? _promptSyncStage;
-  DateTime? _lastPromptSyncAt;
-  PromptLibrarySyncResult? _lastPromptSyncResult;
-  String? _lastPromptSyncError;
-  Timer? _promptAutoSyncDebounceTimer;
-  Timer? _promptAutoSyncPeriodicTimer;
-  bool _pendingAutoPromptSync = false;
-  Duration _promptAutoSyncDebounceDelay = const Duration(seconds: 5);
-
-  /// 词库条目列表独立通知器：避免工作台打字、对话流或生图进度触发词库全量重建
-  final ValueNotifier<int> promptLibraryNotifier = ValueNotifier<int>(0);
-
-  /// 待整理区后台整理独立状态与实时日志通知器
-  final ValueNotifier<int> inboxOrganizerNotifier = ValueNotifier<int>(0);
-  bool _isOrganizingInbox = false;
-  String? _inboxOrganizerStatus;
-  String? _inboxOrganizerModelLabel;
-  final List<InboxOrganizerLogEntry> _inboxOrganizerLogs = [];
-  final StringBuffer _inboxOrganizerLiveThoughts = StringBuffer();
-  final StringBuffer _inboxOrganizerLiveContent = StringBuffer();
-  AgentHarness? _inboxOrganizerHarness;
-  StreamSubscription<HarnessEvent>? _inboxOrganizerSub;
-  Timer? _inboxOrganizerLogFlushTimer;
-  bool _inboxOrganizerAborted = false;
+  /// 待整理区后台整理实时日志通知器 (兼容既有 UI 监听入口，直接指向 [inboxOrganizer])
+  Listenable get inboxOrganizerNotifier => inboxOrganizer;
 
   /// 本会话内各模型 (provider/model) 的累计 Token 用量 (悬停模型选择器时展示)
   Map<String, TokenUsage> _sessionModelUsage = {};
@@ -176,7 +135,12 @@ mixin _StudioCore on ChangeNotifier {
   StreamSubscription<HarnessEvent>? _chatSubscription;
 
   AppConfig _config = const AppConfig();
-  NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
+
+  /// 工作台参数、多角色与参考引导独立领域控制器
+  /// (独立 ChangeNotifier：左栏打字/调滑块/改参考不再触发中右栏重建)
+  late final WorkbenchController workbench;
+
+  NaiGenerationParams get _params => workbench.params;
 
   /// VM 侧本地化取词入口 (阶段 4C 数据层文案解耦)：
   /// ViewModel 状态/错误/确认消息不再硬编码中文，统一经 vmL10n 生成；
@@ -214,44 +178,18 @@ mixin _StudioCore on ChangeNotifier {
   String? _statusMessage;
   String? _errorMessage;
 
-  // --- 局部修复状态 ---
-  InpaintParams _inpaintParams = const InpaintParams();
-  final List<_InpaintMaskSnapshot> _inpaintMaskUndoStack = [];
-  final List<_InpaintMaskSnapshot> _inpaintMaskRedoStack = [];
-  bool _isExecutingInpaint = false;
-  bool _isExecutingAiEdit = false;
-  NaiGeneratedImage? _inpaintSourceImage;
-  InpaintTool _inpaintTool = InpaintTool.rect;
-  bool _previewDisposed = false;
-  final ValueNotifier<Uint8List?> inpaintPreviewNotifier = ValueNotifier(null);
-  Uint8List? get _inpaintPreviewBytes => inpaintPreviewNotifier.value;
-  set _inpaintPreviewBytes(Uint8List? bytes) {
-    if (!_previewDisposed) inpaintPreviewNotifier.value = bytes;
-  }
+  /// 局部修复 / AI 整图编辑独立领域控制器 (独立 ChangeNotifier，隔离蒙版绘制与全工作台重建)
+  late final InpaintController inpaint;
 
-  // --- 页面布局持久化状态 ---
-  double _splitLeftWidth = 320.0;
-  double _splitRightWidth = 400.0;
-  StudioSidebarTab _activeSidebarTab = StudioSidebarTab.parameters;
-  StudioSidebarTab _tabBeforeInpaint = StudioSidebarTab.parameters;
-  bool _promptTabbedMode = false;
-  int _promptActiveTab = 0;
-  int _deckActiveTab = 0;
-  bool _canvasHistoryOpen = false;
-  bool _leftSidebarCollapsed = false;
+  /// 修复执行中的中间帧预览通知器 (兼容既有 UI 入口，直接指向 [inpaint.previewNotifier])
+  ValueNotifier<Uint8List?> get inpaintPreviewNotifier =>
+      inpaint.previewNotifier;
 
-  // 提示词输入框高度
-  double _promptHeightStacked = 116.0;
-  double _negativePromptHeightStacked = 92.0;
-  double _promptHeightTabbed = 212.0;
-  double _negativePromptHeightTabbed = 212.0;
-  double _prefixPromptHeight = 88.0;
-  double _suffixPromptHeight = 64.0;
-  double _characterPromptHeight = 72.0;
-  double _characterNegativePromptHeight = 56.0;
+  /// 布局持久化独立领域控制器
+  late final LayoutController layout;
 
-  /// 提示词输入框高度防抖保存计时器
-  Timer? _promptHeightsSaveTimer;
+  /// ComfyUI 模式独立领域控制器
+  late final ComfyUiController comfyUi;
 
   /// Agent 对话草稿输入文本
   String _chatDraft = '';
@@ -269,12 +207,6 @@ mixin _StudioCore on ChangeNotifier {
 
   int _composerInsertionEpoch = 0;
 
-  /// 分割线宽度防抖落盘计时器 (拖动过程每帧回调，写盘必须节流)
-  Timer? _splitWidthSaveTimer;
-
-  /// UI 缩放防抖落盘计时器 (快捷键连续步进节流)
-  Timer? _uiZoomSaveTimer;
-
   /// 实时生图预览状态 (全部委托 LiveProgressController 局部刷新)
   StreamSubscription<NaiStreamProgress>? _generationSubscription;
 
@@ -282,31 +214,19 @@ mixin _StudioCore on ChangeNotifier {
 
   AgentQuestionPrompt? _activeQuestionPrompt;
 
-  /// 是否正在画板上交互式编辑角色位置
-  bool _isEditingCharacterPositions = false;
-
   /// 是否正在画板上交互式编辑水印位置
   bool _isEditingWatermarkPosition = false;
-
-  /// 当前选中的角色 ID (用于高亮锚点及左侧卡片)
-  String? _selectedCharacterId;
 
   /// 自由大画布领域控制器 (阶段 4D 试点)：annotations 域整域迁出，
   /// 经 BoardControllerHost 最小接口回调宿主 (决策门 §7 契约)
   late final BoardController board;
 
-  /// 参数持久化防抖计时器
-  Timer? _paramSaveDebounceTimer;
-
   /// 全局配置防抖保存计时器
   Timer? _configSaveDebounceTimer;
 
-  /// 参数保存按调用顺序串行，旧快照不可晚到覆盖新值。
-  Future<void> _lastParameterSave = Future<void>.value();
+  /// 配置保存按调用顺序串行，旧快照不可晚到覆盖新值。
   Future<void> _lastConfigSave = Future<void>.value();
-  bool _paramsDirty = false;
   bool _configDirty = false;
-  bool _uiZoomDirty = false;
   bool _hasRestoredParameterState = false;
   late final AppConfig? _initialConfig;
 
@@ -347,22 +267,6 @@ mixin _StudioCore on ChangeNotifier {
   /// ComfyUI 模式开关 (开启后生图改走 PromptToolkit AI Bridge，
   /// 旁路质量词/UC 预设与 Token 上限)
   bool get isComfyUiMode => _config.comfyUiEnabled;
-
-  /// ComfyUI Bridge 连接状态 / 节点注册快照 / 最近一次错误
-  ComfyUiConnectionStatus get comfyConnectionStatus;
-  ComfyUiBridgeState? get comfyBridgeState;
-  String? get comfyLastError;
-
-  /// ComfyUI 服务器实时可用选项清单 (采样器/调度器；连接成功后拉取)
-  ComfyUiOptionCatalog? get comfyOptionCatalog;
-
-  /// ComfyUI 采样器 / 噪声调度器 (空 = 跟随工作流，不下发)
-  String get comfySampler;
-  String get comfyScheduler;
-
-  /// 设置 ComfyUI 采样器 / 调度器 (传空字符串回到跟随工作流)
-  Future<void> setComfySampler(String value);
-  Future<void> setComfyScheduler(String value);
 
   /// 当前工作台参数的预计 Anlas 消耗 (账号未加载时按非 Opus 保守估算)；
   /// ComfyUI 模式下本地不产生 Anlas 消耗，恒为 0
@@ -485,73 +389,31 @@ mixin _StudioCore on ChangeNotifier {
     );
   }
 
-  // ------------------------- 共享参数入口 -------------------------
+  // ------------------------- 共享参数入口 (转发至 workbench) -------------------------
 
   /// 更新侧边栏参数 (统一入口：UI 与 Agent 工具共用，含防抖持久化)
-  void updateParams(NaiGenerationParams newParams) {
-    if (newParams.characterAiPosition && _isEditingCharacterPositions) {
-      _isEditingCharacterPositions = false;
-    }
-    _params = newParams;
-    notifyListeners();
-
-    _scheduleParameterSave();
-  }
+  void updateParams(NaiGenerationParams newParams) =>
+      workbench.updateParams(newParams);
 
   /// UI、Agent、种子自动变更与修复偏好共用的防抖保存入口。
-  void _scheduleParameterSave() {
-    _paramsDirty = true;
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = Timer(
-      const Duration(milliseconds: 300),
-      _saveParameterSnapshot,
-    );
-  }
-
-  Future<void> _saveParameterSnapshot() {
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = null;
-    _paramsDirty = false;
-    final generation = _params;
-    final inpaint = _inpaintParams;
-    final save = _lastParameterSave.then(
-      (_) => _configService.saveStudioParameters(generation, inpaint),
-    );
-    // 防抖回调的异常被记录；显式 flush 仍返回原始 Future，使关闭流程可重试。
-    _lastParameterSave = save.catchError((Object error, StackTrace stack) {
-      _paramsDirty = true;
-      debugPrint('工作台参数保存失败: $error');
-    });
-    return save;
-  }
+  void _scheduleParameterSave() => workbench.scheduleParameterSave();
 
   /// 取消防抖并等待前序写入完成，关闭窗口及测试重启前使用；无改动时零序列化、零写盘。
-  Future<void> flushPendingParameterSave() {
-    if (_paramsDirty || (_paramSaveDebounceTimer?.isActive ?? false)) {
-      return _saveParameterSnapshot();
-    }
-    return _lastParameterSave;
-  }
+  Future<void> flushPendingParameterSave() =>
+      workbench.flushPendingParameterSave();
 
   /// 便捷更新主提示词
-  void updatePrompt(String prompt) {
-    updateParams(_params.copyWith(prompt: prompt));
-  }
+  void updatePrompt(String prompt) => workbench.updatePrompt(prompt);
 
   /// 便捷更新负面提示词
-  void updateNegativePrompt(String negativePrompt) {
-    updateParams(_params.copyWith(negativePrompt: negativePrompt));
-  }
+  void updateNegativePrompt(String negativePrompt) =>
+      workbench.updateNegativePrompt(negativePrompt);
 
   /// 便捷设置种子模式
-  void setSeedMode(NaiSeedMode mode) {
-    updateParams(_params.copyWith(seedMode: mode));
-  }
+  void setSeedMode(NaiSeedMode mode) => workbench.setSeedMode(mode);
 
   /// 便捷设置种子生成控制时机
-  void setSeedTiming(NaiSeedTiming timing) {
-    updateParams(_params.copyWith(seedTiming: timing));
-  }
+  void setSeedTiming(NaiSeedTiming timing) => workbench.setSeedTiming(timing);
 
   // ------------- 跨分部方法签名 (由各分部 Mixin 实现) -------------
 
@@ -567,31 +429,6 @@ mixin _StudioCore on ChangeNotifier {
   /// 手动快速生图
   Future<void> generateImage();
 
-  /// ComfyUI 模式生图 (经 PromptToolkit AI Bridge 驱动)
-  Future<void> generateImageViaComfyUi();
-
-  /// 刷新 ComfyUI Bridge 连接状态与节点注册快照
-  Future<void> refreshComfyUiStatus();
-
-  /// 重新拉取 ComfyUI 可用采样器/调度器清单 (失败静默保持旧值)
-  Future<void> refreshComfyUiOptions();
-
-  /// 测试钩子：直接注入模拟的采样器/调度器清单 (绕过网络)
-  @visibleForTesting
-  void setComfyOptionCatalogForTesting(ComfyUiOptionCatalog? catalog);
-
-  /// 切换 ComfyUI 模式开关
-  Future<void> setComfyUiMode(bool enabled);
-
-  /// 标记中止当前 ComfyUI 出图等待
-  void _requestComfyAbort();
-
-  /// 种子生成控制：生图前变更种子
-  void _applySeedMutationBefore();
-
-  /// 种子生成控制：生图后变更种子
-  void _applySeedMutationAfter(int generatedSeed);
-
   /// 超分放大当前图片 (官方新超分模型，固定倍率)
   Future<void> upscaleSelected();
 
@@ -604,12 +441,6 @@ mixin _StudioCore on ChangeNotifier {
   Future<Uint8List> getExportImageBytes(
     NaiGeneratedImage image, {
     bool raw = false,
-  });
-
-  /// 生成完成后统一落图 (手动生成与 Agent 工具共用)
-  void _applyGeneratedImage(
-    NaiGeneratedImage image, {
-    required bool wasViewingLatest,
   });
 
   /// 自适应取色：后台提取指定图片主色并注入主题强调色
@@ -656,169 +487,8 @@ mixin _StudioCore on ChangeNotifier {
   /// 分发斜杠指令
   Future<void> _handleSlashCommand(String command);
 
-  /// 呈现 AI 提问卡片 (ask_user / 付费确认共用)
-  Future<List<String>?> _presentQuestionsToUser(List<AgentQuestion> questions);
-
-  /// 付费生图申请确认
-  Future<bool> _confirmPaidGeneration({
-    required NaiGenerationParams params,
-    required int estimatedCost,
-  });
-
-  /// 付费超分确认
-  Future<bool> _confirmPaidUpscale({
-    required int estimatedCost,
-    required int inputWidth,
-    required int inputHeight,
-  });
-
-  /// 整体替换角色提示词列表 (Agent 工具与 UI 卡片共用入口)
-  void _setCharacterPrompts(List<NaiCharacterPrompt> characters);
-
-  /// 当前词库条目列表 (词库 Agent 工具读取)
-  List<PromptComboEntry> get promptLibraryEntries;
-
-  /// 当前词库待整理区条目列表 (词库 Agent 工具读取)
-  List<PromptInboxItem> get promptInboxItems;
-
-  /// 删除待整理区条目 (支持批量，词库 Agent 工具与 UI 共用)
-  Future<int> deletePromptInboxItems(Iterable<String> ids);
-
-  /// 新增词库条目 (词库 Agent 工具写入)
-  Future<PromptComboEntry> addPromptCombo(PromptComboEntry entry);
-
-  /// 更新词库条目 (词库 Agent 工具写入)
-  Future<void> updatePromptCombo(PromptComboEntry entry);
-
-  /// 删除词库条目 (词库 Agent 工具写入)
-  Future<void> deletePromptCombo(String id);
-
-  /// 保存预览图/参考图字节到托管目录并返回路径 (词库预览图与参考图共用)
-  Future<String?> savePromptPreviewFromBytes(
-    Uint8List bytes, {
-    String extension = 'png',
-    String prefix = 'preview',
-  });
-
-  /// 从本地路径复制预览图并返回持久化路径 (词库预览图工具)
-  Future<String?> savePromptPreviewFromPath(String path);
-
-  /// 将当前工作台精准参考图落盘为词库托管条目列表
-  Future<List<PromptLibraryPreciseRef>> snapshotWorkspacePreciseReferences();
-
-  /// 将当前工作台 Vibe Transfer 落盘为词库托管条目列表
-  Future<List<PromptLibraryVibeRef>> snapshotWorkspaceVibeReferences();
-
-  /// 选择性将词库条目的提示词/精准参考/Vibe 应用到工作台
-  Future<({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})>
-  applyPromptComboSelective(
-    PromptComboEntry combo, {
-    bool applyPrompt = true,
-    bool replacePrompt = false,
-    bool asCharacter = false,
-    bool asStyle = false,
-    bool applyPreciseReferences = false,
-    bool applyVibeReferences = false,
-    bool replaceReferences = false,
-    Set<String>? selectedPreciseRefIds,
-    Set<String>? selectedVibeRefIds,
-    bool switchToReferenceTab = false,
-  });
-
-  /// 参考引导跨分部写入口 (精准参考 & Vibe Transfer)
-  void addPreciseReferenceFromBytes(
-    Uint8List bytes, {
-    String? fileName,
-    NaiPreciseRefType? type,
-    bool? preferSameOutfit,
-    double? strength,
-    double? fidelity,
-    bool replace = false,
-    bool switchToTab = false,
-  });
-
-  void mountPreciseReferences(
-    List<NaiPreciseReference> refs, {
-    bool replace = false,
-    bool switchToTab = false,
-  });
-
-  void updatePreciseReference(
-    String id, {
-    NaiPreciseRefType? type,
-    bool? preferSameOutfit,
-    double? strength,
-    double? fidelity,
-    bool? enabled,
-  });
-
-  void removePreciseReference(String id);
-
-  void clearPreciseReferences();
-
-  Future<int> importVibeReferencesFromFile({
-    required String fileName,
-    required Uint8List bytes,
-    double? strength,
-    double? informationExtracted,
-    bool replace = false,
-    bool switchToTab = false,
-  });
-
-  void mountVibeReferences(
-    List<NaiVibeReference> vibes, {
-    bool replace = false,
-    bool switchToTab = false,
-  });
-
-  void updateVibeReference(
-    String id, {
-    double? strength,
-    double? informationExtracted,
-    bool? enabled,
-  });
-
-  void removeVibeReference(String id);
-
-  void clearVibeReferences();
-
-  void setNormalizeVibeStrength(bool value);
-
-  /// 图生图 (Img2Img) 跨分部写入口
-  Future<bool> setImg2ImgReferenceFromBytes(
-    Uint8List bytes, {
-    String? fileName,
-    double? strength,
-    double? noise,
-    bool switchToTab = false,
-  });
-
-  Future<bool> sendImageToImg2Img(NaiGeneratedImage image);
-
-  void updateImg2ImgReference({
-    double? strength,
-    double? noise,
-    bool? enabled,
-  });
-
-  void clearImg2ImgReference();
-
-  void applyImg2ImgTargetResolution();
-
-  /// 将外部图片字节直接设为局部修复底图并切换到修复页签
-  Future<bool> sendBytesToInpaint(Uint8List bytes, {String? fileName});
-
   /// 发送对话消息 (支持 Slash 命令行；[images] 为用户图片附件)
   Future<void> sendChatMessage(String text, {List<AgentMessageImage>? images});
-
-  /// 切换侧边栏激活页签 (修复分部右键发送后跳转用；expandSidebar=false 可在不展开收起栏时切页)
-  void setActiveSidebarTab(StudioSidebarTab tab, {bool expandSidebar = true});
-
-  /// 退出修复模式并切回进入修复前的主工作台页签
-  void exitInpaintMode({bool expandSidebar = false});
-
-  /// 在生图前为当前模型下尚未缓存编码的 V4/V4.5 Vibe 预先编码并写回缓存
-  Future<bool> ensurePendingVibesEncoded();
 
   /// 历史大图完整字节缓存通知器：避免大图加载逐帧触发 notifyListeners() 全局重建
   ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
@@ -829,9 +499,9 @@ mixin _StudioCore on ChangeNotifier {
     if (_selectedImage?.id == image.id && _selectedImage!.bytes.isNotEmpty) {
       return _selectedImage!.bytes;
     }
-    if (_inpaintSourceImage?.id == image.id &&
-        _inpaintSourceImage!.bytes.isNotEmpty) {
-      return _inpaintSourceImage!.bytes;
+    final pinnedInpaint = inpaint.pinnedSourceImage;
+    if (pinnedInpaint?.id == image.id && pinnedInpaint!.bytes.isNotEmpty) {
+      return pinnedInpaint.bytes;
     }
     return imageBytesNotifier.value[image.id];
   }
@@ -845,9 +515,7 @@ mixin _StudioCore on ChangeNotifier {
       if (_selectedImage?.id == image.id) {
         _selectedImage = _selectedImage!.copyWith(bytes: loaded);
       }
-      if (_inpaintSourceImage?.id == image.id) {
-        _inpaintSourceImage = _inpaintSourceImage!.copyWith(bytes: loaded);
-      }
+      inpaint.hydratePinnedSourceBytes(image.id, loaded);
     }
     return loaded;
   }
@@ -929,17 +597,12 @@ mixin _StudioCore on ChangeNotifier {
 class StudioViewModel extends ChangeNotifier
     with
         _StudioCore,
-        _StudioLayoutMixin,
+        _StudioDomainFacadeMixin,
         _StudioHarnessMixin,
-        _StudioComfyMixin,
         _StudioGenerationMixin,
         _StudioChatMixin,
         _StudioSessionsMixin,
-        _StudioCharactersMixin,
-        _StudioSlashMixin,
-        _StudioLibraryMixin,
-        _StudioInpaintMixin,
-        _StudioReferencesMixin {
+        _StudioSlashMixin {
   /// 公开入口在主类实现；本地 GPU 生命周期由生图分部管理。
   @override
   Future<void> upscaleRtx(NaiGeneratedImage image) {
@@ -965,13 +628,13 @@ class StudioViewModel extends ChangeNotifier
     }
     _ownsRepository = repository == null;
     _repository = repository ?? NovelAiRepository();
-    _promptLibraryService =
+    final resolvedLibraryService =
         promptLibraryService ?? PromptLibraryService.instance;
-    _promptLibrarySyncService =
+    final resolvedSyncService =
         promptLibrarySyncService ??
         (promptLibraryService == null
             ? PromptLibrarySyncService.instance
-            : PromptLibrarySyncService(libraryService: _promptLibraryService));
+            : PromptLibrarySyncService(libraryService: resolvedLibraryService));
     _skillPackageService = skillPackageService ?? SkillPackageService();
     _mcpManager = McpManager(
       httpClient: _llmHttpClient,
@@ -1007,6 +670,40 @@ class StudioViewModel extends ChangeNotifier
         usage: usage,
       );
     };
+    // 布局持久化独立领域控制器
+    layout = LayoutController(
+      host: _StudioLayoutHost(this),
+      configService: _configService,
+    );
+    // ComfyUI 模式独立领域控制器
+    comfyUi = ComfyUiController(
+      host: _StudioComfyUiHost(this),
+      repository: _repository,
+    );
+    // 工作台参数 / 多角色 / 参考引导独立领域控制器
+    workbench = WorkbenchController(
+      host: _StudioWorkbenchHost(this),
+      configService: _configService,
+      repository: _repository,
+    );
+    // 词组合预设库与待整理区后台整理独立领域控制器
+    library = PromptLibraryController(
+      host: _StudioPromptLibraryHost(this),
+      configService: _configService,
+      libraryService: resolvedLibraryService,
+      syncService: resolvedSyncService,
+    );
+    inboxOrganizer = InboxOrganizerController(
+      host: _StudioInboxOrganizerHost(this),
+      library: library,
+      repository: _repository,
+      llmHttpClient: _llmHttpClient,
+    );
+    // 局部修复独立领域控制器
+    inpaint = InpaintController(
+      host: _StudioInpaintHost(this),
+      repository: _repository,
+    );
     // 大画布领域控制器：宿主回调经 _StudioBoardHost 最小接口接入
     board = BoardController(
       host: _StudioBoardHost(this),
@@ -1081,42 +778,30 @@ class StudioViewModel extends ChangeNotifier
     final bootPrefs = await _configService.loadStudioBootPrefs(_config);
     if (_disposed) return;
 
-    _splitLeftWidth = bootPrefs.splitLeftWidth;
-    _splitRightWidth = bootPrefs.splitRightWidth;
-    _activeSidebarTab = switch (bootPrefs.sidebarActiveTab) {
-      'prompts' => StudioSidebarTab.prompts,
-      'reference' => StudioSidebarTab.reference,
-      'inpaint' => StudioSidebarTab.inpaint,
-      'library' => StudioSidebarTab.library,
-      _ => StudioSidebarTab.parameters,
-    };
-    if (_activeSidebarTab == StudioSidebarTab.parameters ||
-        _activeSidebarTab == StudioSidebarTab.prompts ||
-        _activeSidebarTab == StudioSidebarTab.reference) {
-      _tabBeforeInpaint = _activeSidebarTab;
-    }
-
-    _promptTabbedMode = bootPrefs.promptTabbedMode;
-    _promptActiveTab = bootPrefs.promptActiveTab;
-    _deckActiveTab = bootPrefs.deckActiveTab;
-    _canvasHistoryOpen = bootPrefs.canvasHistoryOpen;
-    _leftSidebarCollapsed = bootPrefs.leftSidebarCollapsed;
-
-    _promptHeightStacked = bootPrefs.promptStacked;
-    _negativePromptHeightStacked = bootPrefs.negativeStacked;
-    _promptHeightTabbed = bootPrefs.promptTabbed;
-    _negativePromptHeightTabbed = bootPrefs.negativeTabbed;
-    _prefixPromptHeight = bootPrefs.prefixHeight;
-    _suffixPromptHeight = bootPrefs.suffixHeight;
-    _characterPromptHeight = bootPrefs.characterPromptHeight;
-    _characterNegativePromptHeight = bootPrefs.characterNegativeHeight;
-
+    layout.restoreLayout(
+      splitLeftWidth: bootPrefs.splitLeftWidth,
+      splitRightWidth: bootPrefs.splitRightWidth,
+      sidebarActiveTab: bootPrefs.sidebarActiveTab,
+      promptTabbedMode: bootPrefs.promptTabbedMode,
+      promptActiveTab: bootPrefs.promptActiveTab,
+      deckActiveTab: bootPrefs.deckActiveTab,
+      canvasHistoryOpen: bootPrefs.canvasHistoryOpen,
+      leftSidebarCollapsed: bootPrefs.leftSidebarCollapsed,
+      promptStacked: bootPrefs.promptStacked,
+      negativeStacked: bootPrefs.negativeStacked,
+      promptTabbed: bootPrefs.promptTabbed,
+      negativeTabbed: bootPrefs.negativeTabbed,
+      prefixHeight: bootPrefs.prefixHeight,
+      suffixHeight: bootPrefs.suffixHeight,
+      characterPromptHeight: bootPrefs.characterPromptHeight,
+      characterNegativeHeight: bootPrefs.characterNegativeHeight,
+    );
     _chatDraft = bootPrefs.chatDraft;
     _currentThinkingEffort =
         _config.activeLlmProvider.activeModel.defaultThinkingEffort;
 
-    _params = bootPrefs.generation;
-    _inpaintParams = bootPrefs.inpaint;
+    workbench.restoreParams(bootPrefs.generation);
+    inpaint.restoreParams(bootPrefs.inpaint);
     _hasRestoredParameterState = true;
 
     // 参数时间轴基线：后续每轮对话发出前再各记一次快照，供回溯时回滚
@@ -1211,7 +896,7 @@ class StudioViewModel extends ChangeNotifier
     notifyListeners();
 
     // 阶段 3：首屏内容全部到位后再启动后台预热、网络查询与历史会话列表扫描。
-    unawaited(_precachePromptTokenizers());
+    unawaited(workbench.precachePromptTokenizers());
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     unawaited(_promptAndroidStoragePermissionOnce());
 
@@ -1224,7 +909,7 @@ class StudioViewModel extends ChangeNotifier
     }());
 
     // 启动自动云同步调度器（已开启且已配置凭证时后台静默执行一次双向合并）
-    _reconfigureAutoPromptSync(triggerImmediateIfEnabled: true);
+    library.reconfigureAutoSync(triggerImmediateIfEnabled: true);
 
     // 历史会话列表与账号网络查询并行执行：首屏已完成渲染，此处等待仅确保 init() 完整收敛。
     await Future.wait([
@@ -1270,6 +955,45 @@ class StudioViewModel extends ChangeNotifier
     return matched ?? const Locale('zh');
   }
 
+  /// 安全广播：宿主已 dispose 时静默忽略，防止异步尾回调触发异常。
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  static bool _jsonListChanged<T>(
+    List<T> a,
+    List<T> b,
+    Map<String, dynamic> Function(T) toJson,
+  ) {
+    if (identical(a, b)) return false;
+    if (a.length != b.length) return true;
+    return jsonEncode(a.map(toJson).toList(growable: false)) !=
+        jsonEncode(b.map(toJson).toList(growable: false));
+  }
+
+  static bool _harnessConfigChanged(AppConfig old, AppConfig next) {
+    if (old.activeLlmProviderId != next.activeLlmProviderId ||
+        old.activePresetId != next.activePresetId ||
+        old.agentMaxTurns != next.agentMaxTurns ||
+        old.agentCompactionEnabled != next.agentCompactionEnabled ||
+        old.agentBackgroundCompaction != next.agentBackgroundCompaction ||
+        old.agentPersistentImages != next.agentPersistentImages ||
+        old.agentRetainedHistoryImages != next.agentRetainedHistoryImages ||
+        old.compactionProviderId != next.compactionProviderId ||
+        old.compactionModelId != next.compactionModelId) {
+      return true;
+    }
+    return _jsonListChanged(old.llmProviders, next.llmProviders, (e) => e.toJson()) ||
+        _jsonListChanged(old.presets, next.presets, (e) => e.toJson()) ||
+        _jsonListChanged(old.customSkills, next.customSkills, (e) => e.toJson()) ||
+        _jsonListChanged(old.customTools, next.customTools, (e) => e.toJson());
+  }
+
+  static bool _mcpServersChanged(AppConfig old, AppConfig next) =>
+      _jsonListChanged(old.mcpServers, next.mcpServers, (e) => e.toJson());
+
   /// 保存全局配置
   @override
   Future<void> updateConfig(AppConfig newConfig) async {
@@ -1280,6 +1004,7 @@ class StudioViewModel extends ChangeNotifier
           newConfig.saveDirectory,
         ),
       );
+      if (_disposed) return;
     }
     _config = newConfig;
     _syncGalleryExportHook();
@@ -1309,10 +1034,9 @@ class StudioViewModel extends ChangeNotifier
     if (newConfig.comfyUiEnabled != oldConfig.comfyUiEnabled ||
         newConfig.comfyUiBaseUrl != oldConfig.comfyUiBaseUrl) {
       if (newConfig.comfyUiEnabled) {
-        unawaited(refreshComfyUiStatus());
+        unawaited(comfyUi.refreshStatus());
       } else {
-        _comfyStatus = ComfyUiConnectionStatus.disconnected;
-        _comfyBridgeState = null;
+        comfyUi.resetDisconnectedState();
       }
     }
     _applyChangedGenerationDefaults(oldConfig, newConfig);
@@ -1322,6 +1046,9 @@ class StudioViewModel extends ChangeNotifier
     _configDirty = false;
     _lastConfigSave = _configService.saveConfig(newConfig);
     await _lastConfigSave;
+    if (_disposed) return;
+
+    var needsPostSaveNotify = false;
 
     // 仅在生效供应商/模型真正变化时才重置思考强度；
     // 保存无关设置 (如存储目录) 不应吞掉用户在对话卡选定的强度
@@ -1332,14 +1059,23 @@ class StudioViewModel extends ChangeNotifier
         oldActive.activeModelId != newActive.activeModelId;
     if (llmChanged) {
       _currentThinkingEffort = newActive.activeModel.defaultThinkingEffort;
+      needsPostSaveNotify = true;
     }
-    _setupHarnessAndTools();
-    unawaited(_mcpManager.syncConfigs(_config.mcpServers));
+    // 仅在 LLM / 预设 / 技能 / 自定义工具 / 上下文策略等真正变化时重建 Harness，
+    // 避免修改水印、目录、主题或词库同步等无关配置误清上下文锚点与重建全部工具。
+    if (_harnessConfigChanged(oldConfig, newConfig)) {
+      _setupHarnessAndTools();
+      needsPostSaveNotify = true;
+    }
+    if (_mcpServersChanged(oldConfig, newConfig)) {
+      unawaited(_mcpManager.syncConfigs(_config.mcpServers));
+    }
 
     // 同步图片持久化状态与上限调整
     if (newConfig.enableImagePersistence != oldConfig.enableImagePersistence ||
         newConfig.maxPersistentImages != oldConfig.maxPersistentImages ||
         newConfig.saveDirectory != oldConfig.saveDirectory) {
+      needsPostSaveNotify = true;
       if (newConfig.enableImagePersistence &&
           newConfig.saveDirectory.isNotEmpty) {
         if (_repository.history.isEmpty) {
@@ -1347,6 +1083,7 @@ class StudioViewModel extends ChangeNotifier
             saveDir: newConfig.saveDirectory,
             maxImages: newConfig.maxPersistentImages,
           );
+          if (_disposed) return;
           if (_repository.history.isNotEmpty && _selectedImage == null) {
             _selectedImage = _repository.history.first;
             unawaited(ensureImageLoaded(_selectedImage!));
@@ -1358,6 +1095,7 @@ class StudioViewModel extends ChangeNotifier
             maxImages: newConfig.maxPersistentImages,
             enabled: true,
           );
+          if (_disposed) return;
         }
       } else if (!newConfig.enableImagePersistence &&
           newConfig.saveDirectory.isNotEmpty) {
@@ -1367,17 +1105,21 @@ class StudioViewModel extends ChangeNotifier
       }
     }
 
-    notifyListeners();
-
     // 仅在 NovelAI API Key 发生变更时刷新账号，避免调整参数/水印时频繁请求网络
     final keyChanged =
         oldConfig.novelAiKey.trim() != newConfig.novelAiKey.trim();
     if (keyChanged) {
       _accountInfo = null;
+      needsPostSaveNotify = true;
+    }
+
+    if (needsPostSaveNotify) {
       notifyListeners();
-      if (_config.novelAiKey.trim().isNotEmpty) {
-        await refreshAccountInfo(showError: true);
-      }
+    }
+
+    if (keyChanged && _config.novelAiKey.trim().isNotEmpty) {
+      await refreshAccountInfo(showError: true);
+      if (_disposed) return;
     }
 
     // 词库自动云同步配置变更时及时重建调度器
@@ -1391,7 +1133,7 @@ class StudioViewModel extends ChangeNotifier
     if (promptSyncChanged) {
       final justEnabled =
           !oldConfig.promptSyncAutoEnabled && newConfig.promptSyncAutoEnabled;
-      _reconfigureAutoPromptSync(triggerImmediateIfEnabled: justEnabled);
+      library.reconfigureAutoSync(triggerImmediateIfEnabled: justEnabled);
     }
   }
 
@@ -1455,15 +1197,12 @@ class StudioViewModel extends ChangeNotifier
     // 也不等待初始化尾部的账号网络查询才能退出。
     if (!_hasRestoredParameterState) return;
 
-    final tasks = <Future<void>>[_skillWriteQueue, flushPendingParameterSave(), flushPendingLayoutSave()];
-
-    final uiZoomTimer = _uiZoomSaveTimer;
-    if (_uiZoomDirty || (uiZoomTimer != null && uiZoomTimer.isActive)) {
-      uiZoomTimer?.cancel();
-      _uiZoomSaveTimer = null;
-      _uiZoomDirty = false;
-      tasks.add(_configService.saveUiZoom(_config.uiZoom));
-    }
+    final tasks = <Future<void>>[
+      _skillWriteQueue,
+      flushPendingParameterSave(),
+      layout.flushPendingLayoutSave(),
+      layout.flushPendingUiZoomSave(_config.uiZoom),
+    ];
 
     final configTimer = _configSaveDebounceTimer;
     if (_configDirty || (configTimer != null && configTimer.isActive)) {
@@ -1511,64 +1250,13 @@ class StudioViewModel extends ChangeNotifier
     });
   }
 
-  /// 切换 V5 Full 算力档位。已保存的步数、采样器、重缩放和排除词保持不变，
-  /// 切回通常档后恢复；其它模型没有这个开关。
-  void setEffort(NaiEffort effort) {
-    if (!_params.supportsEffort || _params.effort == effort) return;
-    updateParams(_params.copyWith(effort: effort));
-  }
+  /// 切换 V5 Full 算力档位。
+  void setEffort(NaiEffort effort) => workbench.setEffort(effort);
 
   /// 切换模型并跟随官方出厂默认值。
-  ///
-  /// CFG 与步数只在用户未手动调整 (仍停留在旧模型出厂默认) 时才跟随新模型默认，
-  /// 手动调过的一律保留；切到 v4+ 时 Native 噪声调度不合法，自动回落 Karras。
-  void selectModel(NaiModel model) {
-    final old = _params;
-    // 切到不同分词器家族时预载对应词表 (幂等)
-    if (model.tokenizerKind != old.model.tokenizerKind) {
-      unawaited(_precachePromptTokenizers(model));
-    }
-    final scaleUntouched = (old.scale - old.model.defaultScale).abs() < 0.001;
-    // 28 为本应用历史全局默认步数，视同未手动调整
-    final stepsUntouched =
-        old.steps == old.model.defaultSteps || old.steps == 28;
-    final nativeInvalid =
-        model.isV4OrAbove && old.noiseSchedule == NoiseSchedule.native;
-
-    updateParams(
-      _params.copyWith(
-        model: model,
-        scale: scaleUntouched && model.defaultScale != old.model.defaultScale
-            ? model.defaultScale
-            : null,
-        steps: stepsUntouched && model.defaultSteps != old.model.defaultSteps
-            ? model.defaultSteps
-            : null,
-        noiseSchedule: nativeInvalid ? NoiseSchedule.karras : null,
-        // 模型切换后质量词档位可能不再有效 (Light 仅 V5)
-        qualityPreset: _params.qualityPreset == 'Light' && !model.isV5
-            ? 'Standard'
-            : null,
-      ),
-    );
-  }
+  void selectModel(NaiModel model) => workbench.selectModel(model);
 
   // ------------------------- 画板选图 -------------------------
-
-  /// 预载当前 (或指定) 模型的提示词分词器；完成后通知重建，
-  /// 提示词卡片的 token 计数从启发式估算切到真分词结果。
-  Future<void> _precachePromptTokenizers([NaiModel? model]) async {
-    final target = model ?? _params.model;
-    try {
-      await PromptTokenCounterService.instance.precache(target);
-    } catch (_) {
-      // 词表资产缺失时不阻断启动，计数保持启发式估算
-      return;
-    }
-    if (!_disposed && _params.model.tokenizerKind == target.tokenizerKind) {
-      notifyListeners();
-    }
-  }
 
   /// 选择画板当前查看的图片
   void selectImage(NaiGeneratedImage image) {
@@ -1714,9 +1402,7 @@ class StudioViewModel extends ChangeNotifier
     if (_isEditingWatermarkPosition == editing) return;
     _isEditingWatermarkPosition = editing;
     if (editing) {
-      if (_isEditingCharacterPositions) {
-        _isEditingCharacterPositions = false;
-      }
+      workbench.exitCharacterPositionEditingQuietly();
       board.exitAnnotatingModeQuietly();
     }
     notifyListeners();
@@ -1797,103 +1483,7 @@ class StudioViewModel extends ChangeNotifier
   void applyMetadataToWorkbench(
     ImageMetadataResult metadata, {
     Set<MetadataImportField>? fields,
-  }) {
-    final selected = metadata.importableFields;
-    if (fields != null) selected.retainAll(fields);
-    if (selected.isEmpty) return;
-    bool includes(MetadataImportField field) => selected.contains(field);
-    NaiModel? resolvedModel;
-    if (metadata.model != null && metadata.model!.isNotEmpty) {
-      try {
-        resolvedModel = NaiModel.fromId(metadata.model!);
-      } catch (_) {}
-    }
-
-    NaiSampler? resolvedSampler;
-    if (metadata.sampler != null && metadata.sampler!.isNotEmpty) {
-      try {
-        resolvedSampler = NaiSampler.fromId(metadata.sampler!);
-      } catch (_) {}
-    }
-
-    NoiseSchedule? resolvedSchedule;
-    if (metadata.noiseSchedule != null && metadata.noiseSchedule!.isNotEmpty) {
-      try {
-        resolvedSchedule = NoiseSchedule.fromId(metadata.noiseSchedule!);
-      } catch (_) {}
-    }
-
-    // 转换角色提示词
-    List<NaiCharacterPrompt>? charPrompts;
-    if (metadata.characterPrompts.isNotEmpty) {
-      charPrompts = [];
-      for (var i = 0; i < metadata.characterPrompts.length; i++) {
-        final p = metadata.characterPrompts[i];
-        final uc = (i < metadata.characterNegativePrompts.length)
-            ? metadata.characterNegativePrompts[i]
-            : '';
-        charPrompts.add(
-          NaiCharacterPrompt(
-            id: 'char_${DateTime.now().millisecondsSinceEpoch}_$i',
-            name: vmL10n.vmCharacterDefaultName(i + 1),
-            prompt: p,
-            negativePrompt: uc,
-          ),
-        );
-      }
-    }
-
-    final newParams = _params.copyWith(
-      prompt: includes(MetadataImportField.prompt) ? metadata.prompt : null,
-      negativePrompt: includes(MetadataImportField.negativePrompt)
-          ? metadata.negativePrompt
-          : null,
-      model: includes(MetadataImportField.model) ? resolvedModel : null,
-      effort:
-          includes(MetadataImportField.model) &&
-              metadata.model != null &&
-              metadata.model!.isNotEmpty
-          ? NaiEffort.fromModelId(metadata.model!)
-          : null,
-      sampler: includes(MetadataImportField.sampler) ? resolvedSampler : null,
-      noiseSchedule: includes(MetadataImportField.noiseSchedule)
-          ? resolvedSchedule
-          : null,
-      width:
-          includes(MetadataImportField.resolution) && (metadata.width ?? 0) > 0
-          ? metadata.width
-          : null,
-      height:
-          includes(MetadataImportField.resolution) && (metadata.height ?? 0) > 0
-          ? metadata.height
-          : null,
-      steps: includes(MetadataImportField.steps) ? metadata.steps : null,
-      scale: includes(MetadataImportField.scale) ? metadata.scale : null,
-      cfgRescale: includes(MetadataImportField.cfgRescale)
-          ? metadata.cfgRescale
-          : null,
-      seed: includes(MetadataImportField.seed) ? metadata.seed : null,
-      qualityToggle: includes(MetadataImportField.quality)
-          ? metadata.qualityToggle
-          : null,
-      qualityPreset: includes(MetadataImportField.quality)
-          ? metadata.qualityPreset
-          : null,
-      ucPresetKey: includes(MetadataImportField.ucPreset)
-          ? metadata.ucPreset
-          : null,
-      transparentBg: includes(MetadataImportField.transparentBackground)
-          ? metadata.transparentBackground
-          : null,
-      characterPrompts: includes(MetadataImportField.characters)
-          ? charPrompts
-          : null,
-    );
-
-    updateParams(newParams);
-    _statusMessage = vmL10n.vmMetadataApplied;
-    notifyListeners();
-  }
+  }) => workbench.applyMetadataToWorkbench(metadata, fields: fields);
 
   // ------------------------- 杂项状态 -------------------------
 
@@ -1930,96 +1520,35 @@ class StudioViewModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
-    _previewDisposed = true;
-    inpaintPreviewNotifier.dispose();
+    inpaint.dispose();
     _rtxDisposed = true;
     if (_ownsRepository) {
       _repository.dispose();
     } else {
       _repository.cancelRtxUpscale();
     }
-    _comfyService?.close();
-    _comfyService = null;
+    comfyUi.dispose();
+    layout.dispose();
     unawaited(_mcpManager.dispose());
     mcpStateNotifier.dispose();
     _harness.dispose();
     _llmHttpClient.close();
     _generationSubscription?.cancel();
-    _paramSaveDebounceTimer?.cancel();
     _configSaveDebounceTimer?.cancel();
-    _splitWidthSaveTimer?.cancel();
-    _uiZoomSaveTimer?.cancel();
-    _promptHeightsSaveTimer?.cancel();
     _chatDraftSaveTimer?.cancel();
-    _promptAutoSyncDebounceTimer?.cancel();
-    _promptAutoSyncPeriodicTimer?.cancel();
-    _inboxOrganizerHarness?.abort();
-    _inboxOrganizerHarness?.dispose();
-    _inboxOrganizerHarness = null;
-    _inboxOrganizerSub?.cancel();
-    _inboxOrganizerSub = null;
-    _inboxOrganizerLogFlushTimer?.cancel();
     _chatSubscription?.cancel();
     // 瞬态控制器随宿主一起释放
     _streamingText.dispose();
     _liveProgressController.dispose();
     bannerController.dispose();
-    promptLibraryNotifier.dispose();
-    inboxOrganizerNotifier.dispose();
+    // 领域控制器释放 (内部各自清理定时器与子任务)
+    workbench.dispose();
+    inboxOrganizer.dispose();
+    library.dispose();
     // 大画布领域控制器：内部取消防抖并立即落盘一次 (对齐旧 dispose 契约)
     board.dispose();
     unawaited(_sessionLog.flush());
     unawaited(_notificationLog.flush());
     super.dispose();
   }
-}
-
-/// 大画布领域控制器的宿主适配器 (阶段 4D 试点，决策门 §7 契约)：
-/// 仅暴露 BoardControllerHost 最小接口，不泄漏 StudioViewModel 全貌；
-/// 共享底座 (_selectedImage/_config/字节缓存/全局广播) 经由此层单向供给。
-class _StudioBoardHost implements BoardControllerHost {
-  _StudioBoardHost(this._vm);
-
-  final StudioViewModel _vm;
-
-  @override
-  NaiGeneratedImage? get boardSelectedImage => _vm._selectedImage;
-
-  @override
-  void onBoardSelectedImageChanged(NaiGeneratedImage image) {
-    // 仅回写选中引用 (不加载字节/不广播)，行为对齐旧 annotations 分部直赋值
-    _vm._selectedImage = image;
-  }
-
-  @override
-  Future<Uint8List?> ensureBoardImageLoaded(NaiGeneratedImage image) =>
-      _vm.ensureImageLoaded(image);
-
-  @override
-  Future<void> sendChatMessage(
-    String text, {
-    List<AgentMessageImage>? images,
-  }) => _vm.sendChatMessage(text, images: images);
-
-  @override
-  void exitOtherCanvasEditModes() {
-    if (_vm._isEditingCharacterPositions) {
-      _vm._isEditingCharacterPositions = false;
-    }
-    if (_vm._isEditingWatermarkPosition) {
-      _vm._isEditingWatermarkPosition = false;
-    }
-  }
-
-  @override
-  void onBoardStatus(String message) => _vm._statusMessage = message;
-
-  @override
-  bool get boardImagePersistenceEnabled => _vm._config.enableImagePersistence;
-
-  @override
-  String get boardSaveDirectory => _vm._config.saveDirectory;
-
-  @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
 }
