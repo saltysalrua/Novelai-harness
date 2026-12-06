@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/danbooru_search_models.dart';
+import '../models/semantic_search_models.dart';
 import '../models/tag_models.dart';
+import 'danbooru_vector_index_service.dart';
 
 /// DanbooruSearch 在线语义检索服务 (SAkizuki/DanbooruSearch HF Space 公开 API)
 ///
@@ -18,25 +20,50 @@ import '../models/tag_models.dart';
 class DanbooruSearchService {
   static final DanbooruSearchService instance = DanbooruSearchService._();
 
-  DanbooruSearchService._() : _client = http.Client();
+  DanbooruSearchService._()
+    : _client = http.Client(),
+      _vectorIndex = DanbooruVectorIndexService.instance;
 
   /// 测试或自定义部署用构造
-  DanbooruSearchService.forTesting({http.Client? client, String? baseUrl})
-    : _client = client ?? http.Client() {
+  DanbooruSearchService.forTesting({
+    http.Client? client,
+    String? baseUrl,
+    this._vectorIndex,
+  }) : _client = client ?? http.Client() {
     if (baseUrl != null) _baseUrl = baseUrl;
   }
 
   final http.Client _client;
+  final DanbooruVectorIndexService? _vectorIndex;
+  SemanticSearchConfig _semanticConfig = const SemanticSearchConfig();
 
   /// 服务基址 (DanbooruSearch HF Space 的 FastAPI 层，挂载在 /api 路径)
-  String _baseUrl = 'https://sakizuki-danboorusearch.hf.space/api';
+  String _baseUrl = SemanticSearchConfig.defaultDanbooruRemoteUrl;
+
+  /// 是否允许输入框自动补全触发远程语义增强（可在设置中关闭以节省额度与电量）
+  bool autocompleteOnlineSemanticEnabled = true;
 
   String get baseUrl => _baseUrl;
 
   /// 允许运行时切换服务地址 (自建部署场景)
   set baseUrl(String value) {
     final trimmed = value.trim();
-    if (trimmed.isNotEmpty) _baseUrl = trimmed.replaceAll(RegExp(r'/+$'), '');
+    if (trimmed.isEmpty) return;
+    final next = trimmed.replaceAll(RegExp(r'/+$'), '');
+    if (next != _baseUrl) {
+      _baseUrl = next;
+      _cache.clear();
+    }
+  }
+
+  /// 从全局语义检索配置同步远程端点、补全控流开关与本地向量检索配置
+  void applyConfig(SemanticSearchConfig config) {
+    if (_semanticConfig != config) {
+      _semanticConfig = config;
+      _cache.clear();
+    }
+    baseUrl = config.effectiveDanbooruRemoteUrl;
+    autocompleteOnlineSemanticEnabled = config.enableAutocompleteOnlineSemantic;
   }
 
   static const Duration _searchTimeout = Duration(seconds: 90);
@@ -69,9 +96,39 @@ class DanbooruSearchService {
     int topK = 5,
     bool useSegmentation = true,
     List<DanbooruTagCategory>? categories,
+    bool allowRerank = true,
   }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
+
+    // 优先路由：若已启用用户自配 Embedding 且本地已安装 Danbooru 量化向量底包，
+    // 直接走本地向量扫描 + 可选免费 Rerank，彻底绕开公共 HF Space 限额与慢冷启动。
+    final localIndex = _vectorIndex;
+    if (localIndex != null &&
+        _semanticConfig.isEmbeddingReady &&
+        await localIndex.hasInstalledIndex()) {
+      final catKey = categories == null || categories.isEmpty
+          ? ''
+          : categories.map((c) => c.code).join(',');
+      final localCacheKey =
+          'local_search|${_semanticConfig.embeddingModelKey}|$allowRerank|$q|$limit|$useSegmentation|$catKey';
+      final localHit = _cache[localCacheKey];
+      if (localHit is List<DanbooruSearchResult>) return localHit;
+      try {
+        final localResults = await localIndex.search(
+          q,
+          config: _semanticConfig,
+          limit: limit,
+          categories: categories,
+          useSegmentation: useSegmentation,
+          allowRerank: allowRerank,
+        );
+        _cachePut(localCacheKey, localResults);
+        return localResults;
+      } on SemanticSearchException catch (e) {
+        throw DanbooruSearchException(e.message, statusCode: e.statusCode);
+      }
+    }
 
     final catKey = categories == null || categories.isEmpty
         ? ''

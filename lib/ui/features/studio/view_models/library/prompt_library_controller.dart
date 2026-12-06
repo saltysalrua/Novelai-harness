@@ -13,6 +13,7 @@ import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/image_metadata_service.dart';
 import '../../../../../data/services/prompt_library_service.dart';
 import '../../../../../data/services/prompt_library_sync_service.dart';
+import '../../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../../data/services/tag_dictionary_service.dart';
 import '../../../../../l10n/app_localizations.dart';
 
@@ -70,6 +71,7 @@ class PromptLibraryController extends ChangeNotifier {
   String? _lastSyncError;
   Timer? _autoSyncDebounceTimer;
   Timer? _autoSyncPeriodicTimer;
+  Timer? _vectorSyncDebounceTimer;
   bool _pendingAutoSync = false;
   Duration _autoSyncDebounceDelay = const Duration(seconds: 5);
   bool _alive = true;
@@ -143,6 +145,7 @@ class PromptLibraryController extends ChangeNotifier {
       _lastSyncAt = syncState.lastSyncAt;
       _sortMode = PromptLibrarySortMode.fromId(savedSortId);
       _broadcast();
+      scheduleVectorSync();
     } catch (_) {}
   }
 
@@ -153,6 +156,7 @@ class PromptLibraryController extends ChangeNotifier {
     // 词组合会注入标签自动补全建议，清掉查询缓存避免陈旧条目残留
     TagDictionaryService.instance.clearQueryCache();
     _broadcast();
+    scheduleVectorSync();
     return _entries;
   }
 
@@ -889,6 +893,72 @@ class PromptLibraryController extends ChangeNotifier {
     }
   }
 
+  /// 词库三段式混合检索（本地词法 + Int8 向量召回 + 可选 Rerank 精排）
+  Future<PromptLibraryHybridSearchResult> searchEntriesHybrid(
+    String query, {
+    String category = '',
+    String series = '',
+    bool allowRerank = true,
+  }) {
+    return PromptLibraryVectorService.instance.searchHybrid(
+      _entries,
+      query: query,
+      config: _host.config.semanticSearch,
+      category: category,
+      series: series,
+      allowRerank: allowRerank,
+    );
+  }
+
+  /// 立即执行个人词库向量索引同步（供设置页手动触发）
+  Future<PromptLibraryVectorSyncResult> syncVectorIndexNow({
+    SemanticSearchConfig? overrideConfig,
+    bool forceRebuild = false,
+    void Function(int completed, int total)? onProgress,
+  }) {
+    return PromptLibraryVectorService.instance.syncEntries(
+      _entries,
+      overrideConfig ?? _host.config.semanticSearch,
+      forceRebuild: forceRebuild,
+      onProgress: onProgress,
+    );
+  }
+
+  /// 查询当前个人词库向量索引覆盖状态
+  Future<PromptLibraryVectorStats> getVectorIndexStats({
+    SemanticSearchConfig? overrideConfig,
+  }) {
+    return PromptLibraryVectorService.instance.getIndexStats(
+      _entries,
+      overrideConfig ?? _host.config.semanticSearch,
+    );
+  }
+
+  /// 防抖安排后台静默增量向量同步（仅在已启用 Embedding 且有条目时触发）
+  void scheduleVectorSync() {
+    _vectorSyncDebounceTimer?.cancel();
+    if (!_alive || _entries.isEmpty) return;
+    final cfg = _host.config.semanticSearch;
+    if (!cfg.isEmbeddingReady) return;
+    _vectorSyncDebounceTimer = Timer(const Duration(seconds: 2), () {
+      if (!_alive) return;
+      final latestCfg = _host.config.semanticSearch;
+      if (!latestCfg.isEmbeddingReady || _entries.isEmpty) return;
+      unawaited(
+        PromptLibraryVectorService.instance
+            .syncEntries(_entries, latestCfg)
+            .catchError(
+              (_) => PromptLibraryVectorSyncResult(
+                totalEntries: _entries.length,
+                indexedEntries: 0,
+                updatedCount: 0,
+                removedCount: 0,
+              ),
+            ),
+      );
+    });
+  }
+
   @override
   void dispose() {
     _alive = false;
@@ -896,6 +966,8 @@ class PromptLibraryController extends ChangeNotifier {
     _autoSyncDebounceTimer = null;
     _autoSyncPeriodicTimer?.cancel();
     _autoSyncPeriodicTimer = null;
+    _vectorSyncDebounceTimer?.cancel();
+    _vectorSyncDebounceTimer = null;
     super.dispose();
   }
 }

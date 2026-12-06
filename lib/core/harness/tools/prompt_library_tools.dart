@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import '../../../data/models/novelai_models.dart';
 import '../../../data/models/prompt_library_models.dart';
 import '../../../data/services/prompt_library_search.dart';
+import '../../../data/services/prompt_library_vector_service.dart';
 import '../types.dart';
 import 'agent_tool.dart';
 import 'vision_image_codec.dart';
@@ -18,6 +19,14 @@ part 'prompt_library/prompt_library_unified_tool.dart';
 
 /// 词库条目列表读取器
 typedef PromptLibraryEntriesGetter = List<PromptComboEntry> Function();
+
+/// 词库混合语义+重排检索回调（可选，未注入时自动退回本地词法检索）
+typedef PromptLibraryHybridSearcher =
+    Future<PromptLibraryHybridSearchResult> Function(
+      String query, {
+      String category,
+      String series,
+    });
 
 /// 待整理区条目列表读取器
 typedef PromptLibraryInboxGetter = List<PromptInboxItem> Function();

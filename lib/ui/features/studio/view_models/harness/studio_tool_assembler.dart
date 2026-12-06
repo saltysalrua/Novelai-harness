@@ -322,6 +322,7 @@ class StudioToolAssembler {
         snapshotWorkspacePrecise: host.library.snapshotWorkspacePreciseReferences,
         snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
         applyEntry: host.library.applyComboSelective,
+        hybridSearch: host.library.searchEntriesHybrid,
       ),
     );
     registry.register(

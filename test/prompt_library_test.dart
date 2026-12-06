@@ -1,12 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
@@ -1064,4 +1071,203 @@ void main() {
       },
     );
   });
+
+  group('PromptLibraryVectorService 增量向量化与混合重排', () {
+    test('按 content_hash 增量同步、清理已删条目、并支持向量+Rerank 及故障降级', () async {
+      var embedBatches = 0;
+      var rerankShouldFail = false;
+
+      // 简单的确定性词袋向量：维度0=白丝/水手服，维度1=雨夜/赛博，维度2=夜晚氛围
+      List<double> fakeEmbed(String text) {
+        final t = text.toLowerCase();
+        final v0 = (t.contains('white') || t.contains('白丝') || t.contains('水手服'))
+            ? 1.0
+            : 0.05;
+        final v1 = (t.contains('cyber') || t.contains('雨夜') || t.contains('霓虹'))
+            ? 1.0
+            : 0.35;
+        final v2 = (t.contains('night') || t.contains('雨夜')) ? 0.6 : 0.05;
+        return [v0, v1, v2];
+      }
+
+      final embedSvc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          embedBatches++;
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final inputs = (body['input'] as List<dynamic>).cast<String>();
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  for (var i = 0; i < inputs.length; i++)
+                    {'index': i, 'embedding': fakeEmbed(inputs[i])},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final rerankSvc = RerankService.forTesting(
+        client: MockClient((req) async {
+          if (rerankShouldFail) {
+            return http.Response.bytes(utf8.encode('rate limited'), 429);
+          }
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final docs = (body['documents'] as List<dynamic>).cast<String>();
+          // 让含“霓虹”的条目得最高分
+          final results = [
+            for (var i = 0; i < docs.length; i++)
+              {
+                'index': i,
+                'relevance_score': docs[i].contains('霓虹') ? 0.99 : 0.25,
+              },
+          ];
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({'results': results})),
+            200,
+          );
+        }),
+      );
+
+      final vectorSvc = PromptLibraryVectorService.forTesting(
+        embeddingService: embedSvc,
+        rerankService: rerankSvc,
+        inMemory: true,
+      );
+      addTearDown(vectorSvc.dispose);
+
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.openaiCompatible,
+        embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+        embeddingApiKey: 'test-key',
+        embeddingModel: 'BAAI/bge-m3',
+        rerankEnabled: true,
+        rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
+        rerankModel: 'BAAI/bge-reranker-v2-m3',
+      );
+
+      final now = DateTime(2026, 12, 6);
+      final e1 = PromptComboEntry(
+        id: 'e1',
+        title: '清纯校园装',
+        category: '服装',
+        prompt: 'white thighhighs, serafuku',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final e2 = PromptComboEntry(
+        id: 'e2',
+        title: '霓虹街道氛围',
+        category: '环境',
+        prompt: 'cyberpunk street, rain, neon lights',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      // 1. 首次同步：全量嵌入 2 条
+      final sync1 = await vectorSvc.syncEntries(
+        [e1, e2],
+        cfg,
+        translateTag: (_) => null,
+      );
+      expect(sync1.updatedCount, 2);
+      expect(sync1.removedCount, 0);
+      expect(embedBatches, 1);
+
+      // 2. 无变更二次同步：0 次 API 调用
+      final sync2 = await vectorSvc.syncEntries(
+        [e1, e2],
+        cfg,
+        translateTag: (_) => null,
+      );
+      expect(sync2.updatedCount, 0);
+      expect(embedBatches, 1);
+
+      // 3. 纯语义查询 "雨夜"（词条中不含“雨夜”字面词，纯靠向量 + Rerank 命中 e2）
+      final res = await vectorSvc.searchHybrid(
+        [e1, e2],
+        query: '雨夜',
+        config: cfg,
+        translateTag: (_) => null,
+      );
+      expect(res.usedVector, isTrue);
+      expect(res.usedRerank, isTrue);
+      expect(res.hits.first.entry.id, 'e2');
+
+      // 4. Rerank 429 限流时优雅降级回 RRF 融合，不抛异常
+      rerankShouldFail = true;
+      final fallbackRes = await vectorSvc.searchHybrid(
+        [e1, e2],
+        query: '雨夜 霓虹',
+        config: cfg,
+        translateTag: (_) => null,
+      );
+      expect(fallbackRes.usedVector, isTrue);
+      expect(fallbackRes.usedRerank, isFalse);
+      expect(fallbackRes.hits.first.entry.id, 'e2');
+
+      // 5. 删除条目 e1 后同步自动清理
+      final sync3 = await vectorSvc.syncEntries(
+        [e2],
+        cfg,
+        translateTag: (_) => null,
+      );
+      expect(sync3.removedCount, 1);
+      final stats = await vectorSvc.getIndexStats(
+        [e2],
+        cfg,
+        translateTag: (_) => null,
+      );
+      expect(stats.indexedEntries, 1);
+      expect(stats.pendingEntries, 0);
+    });
+
+    test('SemanticSearchConfig 密钥仅通过 SecretStore 持久化，不落入公开偏好 JSON', () async {
+      final secrets = <String, String>{};
+      final memSecretStore = _MemorySecretStore(secrets);
+      final cfgSvc = ConfigService(secretStore: memSecretStore);
+
+      const semantic = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.gemini,
+        embeddingBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        embeddingApiKey: 'secret-emb-key',
+        embeddingModel: 'gemini-embedding-001',
+        embeddingDimensions: 768,
+        rerankEnabled: true,
+        rerankBaseUrl: 'https://api.cohere.com/v2/rerank',
+        rerankApiKey: 'secret-rerank-key',
+        rerankModel: 'rerank-v3.5',
+        danbooruRemoteUrl: 'https://custom.danbooru/api',
+        enableAutocompleteOnlineSemantic: false,
+      );
+      await cfgSvc.saveConfig(const AppConfig(semanticSearch: semantic));
+
+      expect(secrets.values, containsAll(['secret-emb-key', 'secret-rerank-key']));
+      final prefs = await SharedPreferences.getInstance();
+      final rawJson = prefs.getString('novelai_semantic_search_config_json') ?? '';
+      expect(rawJson, isNot(contains('secret-emb-key')));
+      expect(rawJson, isNot(contains('secret-rerank-key')));
+
+      final loaded = await cfgSvc.loadConfig();
+      expect(loaded.semanticSearch, semantic);
+    });
+  });
+}
+
+class _MemorySecretStore implements SecretStore {
+  final Map<String, String> _map;
+  _MemorySecretStore(this._map);
+
+  @override
+  Future<String?> read(String key) async => _map[key];
+
+  @override
+  Future<void> write(String key, String value) async => _map[key] = value;
+
+  @override
+  Future<void> delete(String key) async => _map.remove(key);
 }

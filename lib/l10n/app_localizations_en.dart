@@ -5684,4 +5684,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataImportToCanvas => 'Import to Canvas';
+
+  @override
+  String get settingsSectionSemanticSearch => 'Semantic Search & Rerank';
+
+  @override
+  String get settingsSemanticPresetTitle => 'Quick Preset';
+
+  @override
+  String get settingsSemanticPresetApply => 'Apply Preset';
+
+  @override
+  String get settingsSemanticEmbeddingEnable => 'Enable Library Vector Search';
+
+  @override
+  String get settingsSemanticProviderTitle => 'Embedding Protocol';
+
+  @override
+  String get settingsSemanticProviderOpenAi => 'OpenAI Compatible';
+
+  @override
+  String get settingsSemanticProviderGemini => 'Google Gemini';
+
+  @override
+  String get settingsSemanticProviderCohere => 'Cohere';
+
+  @override
+  String get settingsSemanticBaseUrlTitle => 'Embedding URL';
+
+  @override
+  String get settingsSemanticApiKeyTitle => 'Embedding API Key';
+
+  @override
+  String get settingsSemanticModelTitle => 'Embedding Model';
+
+  @override
+  String get settingsSemanticDimTitle => 'Dimensions';
+
+  @override
+  String get settingsSemanticDimHint => '0 = default';
+
+  @override
+  String get settingsSemanticTestButton => 'Test';
+
+  @override
+  String get settingsSemanticTesting => 'Testing…';
+
+  @override
+  String settingsSemanticTestOk(int dim) {
+    return 'Connected (${dim}d)';
+  }
+
+  @override
+  String get settingsSemanticRerankEnable => 'Enable Rerank';
+
+  @override
+  String get settingsSemanticRerankBaseUrlTitle => 'Rerank URL';
+
+  @override
+  String get settingsSemanticRerankApiKeyTitle => 'Rerank API Key';
+
+  @override
+  String get settingsSemanticRerankApiKeyHint =>
+      'Leave empty to reuse Embedding key';
+
+  @override
+  String get settingsSemanticRerankModelTitle => 'Rerank Model';
+
+  @override
+  String settingsSemanticRerankTestOk(String score) {
+    return 'Connected (score $score)';
+  }
+
+  @override
+  String get settingsSemanticLibraryIndexTitle => 'Library Vector Index';
+
+  @override
+  String settingsSemanticLibraryIndexStats(int indexed, int total) {
+    return 'Indexed $indexed / $total';
+  }
+
+  @override
+  String get settingsSemanticSyncNow => 'Sync Now';
+
+  @override
+  String get settingsSemanticSyncing => 'Syncing…';
+
+  @override
+  String settingsSemanticSyncDone(int updated, int removed) {
+    return 'Synced: $updated updated, $removed removed';
+  }
+
+  @override
+  String get settingsDanbooruRemoteUrlTitle => 'Danbooru Search URL';
+
+  @override
+  String get settingsTagAutocompleteOnlineTitle =>
+      'Online semantic boost in autocomplete';
+
+  @override
+  String get settingsDanbooruVectorIndexTitle => 'Danbooru Local Vector Pack';
+
+  @override
+  String get settingsDanbooruVectorIndexNone =>
+      'Not installed (uses remote search)';
+
+  @override
+  String settingsDanbooruVectorIndexInfo(
+    int count,
+    int dim,
+    String quant,
+    String sizeMb,
+  ) {
+    return '$count tags · ${dim}d · $quant · $sizeMb MB';
+  }
+
+  @override
+  String get settingsDanbooruVectorIndexUrlTitle => 'Vector Pack URL';
+
+  @override
+  String get settingsDanbooruVectorIndexImport => 'Import';
+
+  @override
+  String get settingsDanbooruVectorIndexDownload => 'Download';
+
+  @override
+  String get settingsDanbooruVectorIndexDownloading => 'Downloading…';
+
+  @override
+  String get settingsDanbooruVectorIndexRemove => 'Remove';
+
+  @override
+  String get settingsDanbooruVectorPackDialogTitle =>
+      'Download Danbooru Vector Pack';
+
+  @override
+  String get settingsDanbooruVectorPackSelectButton => 'Choose & Download';
+
+  @override
+  String get settingsDanbooruVectorPackTier50k => 'Lite 50k';
+
+  @override
+  String get settingsDanbooruVectorPackTier80k => 'Standard 80k';
+
+  @override
+  String get settingsDanbooruVectorPackTierFull => 'Full 182k';
+
+  @override
+  String get settingsDanbooruVectorPackCustomUrlHint =>
+      'Custom direct URL (.nhvec / .nhvec.gz)';
+
+  @override
+  String get settingsDanbooruVectorPackInstalledBadge => 'Installed';
 }

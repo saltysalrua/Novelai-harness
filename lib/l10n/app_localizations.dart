@@ -9782,6 +9782,275 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'放入画板'**
   String get metadataImportToCanvas;
+
+  /// No description provided for @settingsSectionSemanticSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'语义检索与重排'**
+  String get settingsSectionSemanticSearch;
+
+  /// No description provided for @settingsSemanticPresetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷预设'**
+  String get settingsSemanticPresetTitle;
+
+  /// No description provided for @settingsSemanticPresetApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'套用预设'**
+  String get settingsSemanticPresetApply;
+
+  /// No description provided for @settingsSemanticEmbeddingEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用词库向量检索'**
+  String get settingsSemanticEmbeddingEnable;
+
+  /// No description provided for @settingsSemanticProviderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Embedding 协议'**
+  String get settingsSemanticProviderTitle;
+
+  /// No description provided for @settingsSemanticProviderOpenAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'OpenAI 兼容'**
+  String get settingsSemanticProviderOpenAi;
+
+  /// No description provided for @settingsSemanticProviderGemini.
+  ///
+  /// In zh, this message translates to:
+  /// **'Google Gemini'**
+  String get settingsSemanticProviderGemini;
+
+  /// No description provided for @settingsSemanticProviderCohere.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cohere'**
+  String get settingsSemanticProviderCohere;
+
+  /// No description provided for @settingsSemanticBaseUrlTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Embedding 地址'**
+  String get settingsSemanticBaseUrlTitle;
+
+  /// No description provided for @settingsSemanticApiKeyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Embedding 密钥'**
+  String get settingsSemanticApiKeyTitle;
+
+  /// No description provided for @settingsSemanticModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Embedding 模型'**
+  String get settingsSemanticModelTitle;
+
+  /// No description provided for @settingsSemanticDimTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出维度'**
+  String get settingsSemanticDimTitle;
+
+  /// No description provided for @settingsSemanticDimHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'0 = 默认'**
+  String get settingsSemanticDimHint;
+
+  /// No description provided for @settingsSemanticTestButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试连接'**
+  String get settingsSemanticTestButton;
+
+  /// No description provided for @settingsSemanticTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试中…'**
+  String get settingsSemanticTesting;
+
+  /// No description provided for @settingsSemanticTestOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接成功 ({dim} 维)'**
+  String settingsSemanticTestOk(int dim);
+
+  /// No description provided for @settingsSemanticRerankEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 Rerank 重排'**
+  String get settingsSemanticRerankEnable;
+
+  /// No description provided for @settingsSemanticRerankBaseUrlTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Rerank 地址'**
+  String get settingsSemanticRerankBaseUrlTitle;
+
+  /// No description provided for @settingsSemanticRerankApiKeyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Rerank 密钥'**
+  String get settingsSemanticRerankApiKeyTitle;
+
+  /// No description provided for @settingsSemanticRerankApiKeyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空则复用 Embedding 密钥'**
+  String get settingsSemanticRerankApiKeyHint;
+
+  /// No description provided for @settingsSemanticRerankModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Rerank 模型'**
+  String get settingsSemanticRerankModelTitle;
+
+  /// No description provided for @settingsSemanticRerankTestOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接成功 (得分 {score})'**
+  String settingsSemanticRerankTestOk(String score);
+
+  /// No description provided for @settingsSemanticLibraryIndexTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'个人词库向量索引'**
+  String get settingsSemanticLibraryIndexTitle;
+
+  /// No description provided for @settingsSemanticLibraryIndexStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'已索引 {indexed} / {total} 条'**
+  String settingsSemanticLibraryIndexStats(int indexed, int total);
+
+  /// No description provided for @settingsSemanticSyncNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即同步'**
+  String get settingsSemanticSyncNow;
+
+  /// No description provided for @settingsSemanticSyncing.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步中…'**
+  String get settingsSemanticSyncing;
+
+  /// No description provided for @settingsSemanticSyncDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步完成：更新 {updated} 条，清理 {removed} 条'**
+  String settingsSemanticSyncDone(int updated, int removed);
+
+  /// No description provided for @settingsDanbooruRemoteUrlTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Danbooru 搜索地址'**
+  String get settingsDanbooruRemoteUrlTitle;
+
+  /// No description provided for @settingsTagAutocompleteOnlineTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'补全时启用在线语义增强'**
+  String get settingsTagAutocompleteOnlineTitle;
+
+  /// No description provided for @settingsDanbooruVectorIndexTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Danbooru 本地向量包'**
+  String get settingsDanbooruVectorIndexTitle;
+
+  /// No description provided for @settingsDanbooruVectorIndexNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'未安装（使用远程搜索）'**
+  String get settingsDanbooruVectorIndexNone;
+
+  /// No description provided for @settingsDanbooruVectorIndexInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 词 · {dim} 维 · {quant} · {sizeMb} MB'**
+  String settingsDanbooruVectorIndexInfo(
+    int count,
+    int dim,
+    String quant,
+    String sizeMb,
+  );
+
+  /// No description provided for @settingsDanbooruVectorIndexUrlTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'向量包下载地址'**
+  String get settingsDanbooruVectorIndexUrlTitle;
+
+  /// No description provided for @settingsDanbooruVectorIndexImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件'**
+  String get settingsDanbooruVectorIndexImport;
+
+  /// No description provided for @settingsDanbooruVectorIndexDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get settingsDanbooruVectorIndexDownload;
+
+  /// No description provided for @settingsDanbooruVectorIndexDownloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中…'**
+  String get settingsDanbooruVectorIndexDownloading;
+
+  /// No description provided for @settingsDanbooruVectorIndexRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除'**
+  String get settingsDanbooruVectorIndexRemove;
+
+  /// No description provided for @settingsDanbooruVectorPackDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择 Danbooru 向量包'**
+  String get settingsDanbooruVectorPackDialogTitle;
+
+  /// No description provided for @settingsDanbooruVectorPackSelectButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择下载'**
+  String get settingsDanbooruVectorPackSelectButton;
+
+  /// No description provided for @settingsDanbooruVectorPackTier50k.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻量 50k'**
+  String get settingsDanbooruVectorPackTier50k;
+
+  /// No description provided for @settingsDanbooruVectorPackTier80k.
+  ///
+  /// In zh, this message translates to:
+  /// **'进阶 80k'**
+  String get settingsDanbooruVectorPackTier80k;
+
+  /// No description provided for @settingsDanbooruVectorPackTierFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'全量 182k'**
+  String get settingsDanbooruVectorPackTierFull;
+
+  /// No description provided for @settingsDanbooruVectorPackCustomUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义直链 (.nhvec / .nhvec.gz)'**
+  String get settingsDanbooruVectorPackCustomUrlHint;
+
+  /// No description provided for @settingsDanbooruVectorPackInstalledBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前已安装'**
+  String get settingsDanbooruVectorPackInstalledBadge;
 }
 
 class _AppLocalizationsDelegate

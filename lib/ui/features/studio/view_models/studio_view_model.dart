@@ -31,6 +31,7 @@ import '../../../../data/models/skill_package.dart';
 import '../../../../data/repositories/novelai_repository.dart';
 import '../../../../data/services/anlas_calculator.dart';
 import '../../../../data/services/config_service.dart';
+import '../../../../data/services/danbooru_search_service.dart';
 import '../../../../data/services/image_file_store.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/image_save_path_service.dart';
@@ -764,6 +765,7 @@ class StudioViewModel extends ChangeNotifier
     if (_disposed) return;
 
     _syncVmLocale();
+    DanbooruSearchService.instance.applyConfig(_config.semanticSearch);
     if (storageDegraded) {
       reportError(
         vmL10n.bootStorageFallbackBanner,
@@ -1037,6 +1039,13 @@ class StudioViewModel extends ChangeNotifier
         unawaited(comfyUi.refreshStatus());
       } else {
         comfyUi.resetDisconnectedState();
+      }
+    }
+    // 同步 Danbooru 远程地址/补全控流及词库增量向量化
+    if (newConfig.semanticSearch != oldConfig.semanticSearch) {
+      DanbooruSearchService.instance.applyConfig(newConfig.semanticSearch);
+      if (newConfig.semanticSearch.isEmbeddingReady) {
+        library.scheduleVectorSync();
       }
     }
     _applyChangedGenerationDefaults(oldConfig, newConfig);

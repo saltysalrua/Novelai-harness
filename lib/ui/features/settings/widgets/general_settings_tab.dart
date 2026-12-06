@@ -8,6 +8,7 @@ import '../../../../data/models/nai_generation_params.dart';
 import '../../../../data/services/image_save_path_service.dart';
 import '../../../../data/services/media_store_service.dart';
 import '../../../../data/services/prompt_library_sync_service.dart';
+import '../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../data/services/tag_dictionary_service.dart';
 import '../../../../data/services/tag_dictionary_update_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -26,6 +27,7 @@ import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import 'settings_shared.dart';
 import 'image_save_template_settings.dart';
+import 'semantic_search_settings_section.dart';
 
 /// General 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
 class GeneralSettingsDraft {
@@ -100,7 +102,11 @@ class GeneralSettingsDraft {
       androidExportTreeUri = config.androidExportTreeUri,
       androidExportFolderName = '',
       comfyUiEnabled = config.comfyUiEnabled,
-      rtxUpscaleScale = config.rtxUpscaleScale {
+      rtxUpscaleScale = config.rtxUpscaleScale,
+      semanticSearch = SemanticSearchDraft(
+        config.semanticSearch,
+        onChanged: onChanged,
+      ) {
     for (final controller in _textControllers) {
       controller.addListener(notifyChanged);
     }
@@ -166,6 +172,7 @@ class GeneralSettingsDraft {
   int promptSyncAutoIntervalMinutes;
   bool comfyUiEnabled;
   int rtxUpscaleScale;
+  final SemanticSearchDraft semanticSearch;
 
   /// 主题模式偏好 (跟随系统/亮色/深色)，保存时由 SettingsDialog 聚合进 AppConfig
   AppThemeModePreference themeMode;
@@ -215,6 +222,7 @@ class GeneralSettingsDraft {
   String androidExportFolderName;
 
   void dispose() {
+    semanticSearch.dispose();
     for (final controller in _textControllers) {
       controller.removeListener(notifyChanged);
       controller.dispose();
@@ -232,8 +240,20 @@ class GeneralSettingsDraft {
 /// 按 4A 边界决策原样透传，不在本批翻译。
 class GeneralSettingsTab extends StatefulWidget {
   final GeneralSettingsDraft draft;
+  final Future<PromptLibraryVectorStats> Function(SemanticSearchConfig config)?
+  loadLibraryVectorStats;
+  final Future<PromptLibraryVectorSyncResult> Function(
+    SemanticSearchConfig config,
+    void Function(int completed, int total) onProgress,
+  )?
+  syncLibraryVectors;
 
-  const GeneralSettingsTab({super.key, required this.draft});
+  const GeneralSettingsTab({
+    super.key,
+    required this.draft,
+    this.loadLibraryVectorStats,
+    this.syncLibraryVectors,
+  });
 
   @override
   State<GeneralSettingsTab> createState() => _GeneralSettingsTabState();
@@ -1036,12 +1056,49 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
                 ),
               ),
               const SizedBox(height: 12),
+              SemanticSearchSettingsSection(
+                draft: _draft.semanticSearch,
+                loadVectorStats: widget.loadLibraryVectorStats,
+                syncLibraryVectors: widget.syncLibraryVectors,
+              ),
+              const SizedBox(height: 12),
               AppSectionHeader(title: l10n.settingsSectionTagAutocomplete),
               AppSettingTile.switchTile(
                 title: l10n.settingsTagAutocompleteTitle,
                 value: _draft.enableTagAutocomplete,
                 onChanged: (val) =>
                     _mutateDraft(() => _draft.enableTagAutocomplete = val),
+              ),
+              AppSettingTile.switchTile(
+                title: l10n.settingsTagAutocompleteOnlineTitle,
+                value: _draft.semanticSearch.enableAutocompleteOnlineSemantic,
+                onChanged: (val) => _mutateDraft(
+                  () => _draft.semanticSearch.enableAutocompleteOnlineSemantic =
+                      val,
+                ),
+              ),
+              AppSettingTile(
+                title: l10n.settingsDanbooruRemoteUrlTitle,
+                control: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: SizedBox(
+                    height: 36,
+                    child: TextField(
+                      controller:
+                          _draft.semanticSearch.danbooruRemoteUrlController,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: settingsSoftInputDecoration(
+                        context,
+                        hintText: SemanticSearchConfig.defaultDanbooruRemoteUrl,
+                        fillColor: context.colors.cardBackground,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               AppSettingTile(
                 title: l10n.settingsDictUpdateTitle,

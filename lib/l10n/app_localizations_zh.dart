@@ -5331,4 +5331,152 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataImportToCanvas => '放入画板';
+
+  @override
+  String get settingsSectionSemanticSearch => '语义检索与重排';
+
+  @override
+  String get settingsSemanticPresetTitle => '快捷预设';
+
+  @override
+  String get settingsSemanticPresetApply => '套用预设';
+
+  @override
+  String get settingsSemanticEmbeddingEnable => '启用词库向量检索';
+
+  @override
+  String get settingsSemanticProviderTitle => 'Embedding 协议';
+
+  @override
+  String get settingsSemanticProviderOpenAi => 'OpenAI 兼容';
+
+  @override
+  String get settingsSemanticProviderGemini => 'Google Gemini';
+
+  @override
+  String get settingsSemanticProviderCohere => 'Cohere';
+
+  @override
+  String get settingsSemanticBaseUrlTitle => 'Embedding 地址';
+
+  @override
+  String get settingsSemanticApiKeyTitle => 'Embedding 密钥';
+
+  @override
+  String get settingsSemanticModelTitle => 'Embedding 模型';
+
+  @override
+  String get settingsSemanticDimTitle => '输出维度';
+
+  @override
+  String get settingsSemanticDimHint => '0 = 默认';
+
+  @override
+  String get settingsSemanticTestButton => '测试连接';
+
+  @override
+  String get settingsSemanticTesting => '测试中…';
+
+  @override
+  String settingsSemanticTestOk(int dim) {
+    return '连接成功 ($dim 维)';
+  }
+
+  @override
+  String get settingsSemanticRerankEnable => '启用 Rerank 重排';
+
+  @override
+  String get settingsSemanticRerankBaseUrlTitle => 'Rerank 地址';
+
+  @override
+  String get settingsSemanticRerankApiKeyTitle => 'Rerank 密钥';
+
+  @override
+  String get settingsSemanticRerankApiKeyHint => '留空则复用 Embedding 密钥';
+
+  @override
+  String get settingsSemanticRerankModelTitle => 'Rerank 模型';
+
+  @override
+  String settingsSemanticRerankTestOk(String score) {
+    return '连接成功 (得分 $score)';
+  }
+
+  @override
+  String get settingsSemanticLibraryIndexTitle => '个人词库向量索引';
+
+  @override
+  String settingsSemanticLibraryIndexStats(int indexed, int total) {
+    return '已索引 $indexed / $total 条';
+  }
+
+  @override
+  String get settingsSemanticSyncNow => '立即同步';
+
+  @override
+  String get settingsSemanticSyncing => '同步中…';
+
+  @override
+  String settingsSemanticSyncDone(int updated, int removed) {
+    return '同步完成：更新 $updated 条，清理 $removed 条';
+  }
+
+  @override
+  String get settingsDanbooruRemoteUrlTitle => 'Danbooru 搜索地址';
+
+  @override
+  String get settingsTagAutocompleteOnlineTitle => '补全时启用在线语义增强';
+
+  @override
+  String get settingsDanbooruVectorIndexTitle => 'Danbooru 本地向量包';
+
+  @override
+  String get settingsDanbooruVectorIndexNone => '未安装（使用远程搜索）';
+
+  @override
+  String settingsDanbooruVectorIndexInfo(
+    int count,
+    int dim,
+    String quant,
+    String sizeMb,
+  ) {
+    return '$count 词 · $dim 维 · $quant · $sizeMb MB';
+  }
+
+  @override
+  String get settingsDanbooruVectorIndexUrlTitle => '向量包下载地址';
+
+  @override
+  String get settingsDanbooruVectorIndexImport => '导入文件';
+
+  @override
+  String get settingsDanbooruVectorIndexDownload => '下载';
+
+  @override
+  String get settingsDanbooruVectorIndexDownloading => '下载中…';
+
+  @override
+  String get settingsDanbooruVectorIndexRemove => '移除';
+
+  @override
+  String get settingsDanbooruVectorPackDialogTitle => '选择 Danbooru 向量包';
+
+  @override
+  String get settingsDanbooruVectorPackSelectButton => '选择下载';
+
+  @override
+  String get settingsDanbooruVectorPackTier50k => '轻量 50k';
+
+  @override
+  String get settingsDanbooruVectorPackTier80k => '进阶 80k';
+
+  @override
+  String get settingsDanbooruVectorPackTierFull => '全量 182k';
+
+  @override
+  String get settingsDanbooruVectorPackCustomUrlHint =>
+      '自定义直链 (.nhvec / .nhvec.gz)';
+
+  @override
+  String get settingsDanbooruVectorPackInstalledBadge => '当前已安装';
 }

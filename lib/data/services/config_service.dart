@@ -12,8 +12,10 @@ import 'image_storage_directory_service.dart';
 import 'secret_store.dart';
 
 import '../models/app_config.dart';
+import '../models/semantic_search_models.dart';
 
 export '../models/app_config.dart';
+export '../models/semantic_search_models.dart';
 
 part 'config_service_studio_prefs.dart';
 
@@ -120,6 +122,14 @@ abstract class _ConfigServiceCore {
       'novelai_prompt_sync_auto_enabled';
   static const String _keyPromptSyncAutoIntervalMinutes =
       'novelai_prompt_sync_auto_interval_minutes';
+
+  // 语义检索与重排持久化 Keys (密钥独立走 SecretStore)
+  static const String _keySemanticSearchConfig =
+      'novelai_semantic_search_config_json';
+  static const String _keySemanticEmbeddingApiKey =
+      'novelai_semantic_embedding_api_key';
+  static const String _keySemanticRerankApiKey =
+      'novelai_semantic_rerank_api_key';
   static const String _keyInboxOrganizerProviderId =
       'novelai_inbox_organizer_provider_id';
   static const String _keyInboxOrganizerModelId =
@@ -510,6 +520,23 @@ abstract class _ConfigServiceCore {
         prefs.getBool(_keyPromptSyncAutoEnabled) ?? false;
     final int promptSyncAutoIntervalMinutes =
         prefs.getInt(_keyPromptSyncAutoIntervalMinutes) ?? 0;
+    final String semanticEmbeddingKey =
+        await _secretStore.read(_keySemanticEmbeddingApiKey) ?? '';
+    final String semanticRerankKey =
+        await _secretStore.read(_keySemanticRerankApiKey) ?? '';
+    Map<String, dynamic>? semanticJson;
+    final rawSemanticJson = prefs.getString(_keySemanticSearchConfig);
+    if (rawSemanticJson != null && rawSemanticJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawSemanticJson);
+        if (decoded is Map<String, dynamic>) semanticJson = decoded;
+      } catch (_) {}
+    }
+    final semanticSearch = SemanticSearchConfig.fromPublicJson(
+      semanticJson,
+      embeddingApiKey: semanticEmbeddingKey,
+      rerankApiKey: semanticRerankKey,
+    );
 
     return AppConfig(
       novelAiKey: naiKey,
@@ -577,6 +604,7 @@ abstract class _ConfigServiceCore {
       promptSyncNamespace: promptSyncNamespace,
       promptSyncAutoEnabled: promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes: promptSyncAutoIntervalMinutes,
+      semanticSearch: semanticSearch,
       llmProviders: providers,
       activeLlmProviderId: activeProviderId,
       imageEditProviderId: imageEditProviderId,
@@ -672,6 +700,8 @@ abstract class _ConfigServiceCore {
       _keyNovelAiKey: config.novelAiKey,
       _keyAnySearchApiKey: config.anySearchApiKey,
       _keyPromptSyncToken: config.promptSyncToken,
+      _keySemanticEmbeddingApiKey: config.semanticSearch.embeddingApiKey,
+      _keySemanticRerankApiKey: config.semanticSearch.rerankApiKey,
     };
     for (final entry in secrets.entries) {
       await _saveChangedSecret(entry.key, entry.value);
@@ -728,6 +758,9 @@ abstract class _ConfigServiceCore {
       _keyPromptSyncNamespace: config.promptSyncNamespace,
       _keyPromptSyncAutoEnabled: config.promptSyncAutoEnabled,
       _keyPromptSyncAutoIntervalMinutes: config.promptSyncAutoIntervalMinutes,
+      _keySemanticSearchConfig: jsonEncode(
+        config.semanticSearch.toPublicJson(),
+      ),
       _keyLlmProviders: providersJson,
       _keyActiveLlmProviderId: config.activeLlmProviderId,
       _keyImageEditProviderId: config.imageEditProviderId,

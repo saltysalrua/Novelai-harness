@@ -1,11 +1,20 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
+import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// DanbooruSearch HF Space API 真实返回结构样例 (节选自实测响应)
 const searchResponse = {
@@ -305,6 +314,605 @@ void main() {
       // 空串不覆盖
       svc.baseUrl = '  ';
       expect(svc.baseUrl, 'https://example.com/api');
+    });
+
+    test('applyConfig 同步远程端点与补全控流开关', () {
+      final svc = DanbooruSearchService.forTesting();
+      svc.applyConfig(
+        const SemanticSearchConfig(
+          danbooruRemoteUrl: 'https://selfhost.example/api/',
+          enableAutocompleteOnlineSemantic: false,
+        ),
+      );
+      expect(svc.baseUrl, 'https://selfhost.example/api');
+      expect(svc.autocompleteOnlineSemanticEnabled, isFalse);
+    });
+  });
+
+  group('VectorQuantizer 量化精度与 RRF 融合', () {
+    test('Int8 / Int4 / Binary 量化保持高精度余弦排序', () {
+      final rng = math.Random(42);
+      final rawQuery = List<double>.generate(
+        256,
+        (_) => rng.nextDouble() * 2 - 1,
+      );
+      final query = VectorQuantizer.l2Normalize(rawQuery);
+      // 构造近邻向量与反方向向量（在归一化前叠加小幅扰动，保持高余弦相似度）
+      final near = VectorQuantizer.l2Normalize(
+        List<double>.generate(
+          256,
+          (i) => rawQuery[i] + (rng.nextDouble() * 2 - 1) * 0.15,
+        ),
+      );
+      final far = VectorQuantizer.l2Normalize(
+        List<double>.generate(256, (i) => -rawQuery[i]),
+      );
+
+      final exactNear = VectorQuantizer.dotFloat32(query, near);
+      final exactFar = VectorQuantizer.dotFloat32(query, far);
+
+      final q8Near = VectorQuantizer.quantizeInt8(near);
+      final q8Far = VectorQuantizer.quantizeInt8(far);
+      final sim8Near = VectorQuantizer.dotFloat32Int8(
+        query,
+        q8Near.data,
+        q8Near.scale,
+      );
+      final sim8Far = VectorQuantizer.dotFloat32Int8(
+        query,
+        q8Far.data,
+        q8Far.scale,
+      );
+      expect((sim8Near - exactNear).abs(), lessThan(0.02));
+      expect(sim8Near, greaterThan(sim8Far));
+
+      final q4Near = VectorQuantizer.quantizeInt4(near);
+      final q4Far = VectorQuantizer.quantizeInt4(far);
+      final sim4Near = VectorQuantizer.dotFloat32Int4(
+        query,
+        q4Near.packed,
+        q4Near.dimensions,
+        q4Near.scale,
+      );
+      final sim4Far = VectorQuantizer.dotFloat32Int4(
+        query,
+        q4Far.packed,
+        q4Far.dimensions,
+        q4Far.scale,
+      );
+      expect((sim4Near - exactNear).abs(), lessThan(0.08));
+      expect(sim4Near, greaterThan(sim4Far));
+
+      final qBinQuery = VectorQuantizer.quantizeBinary(query);
+      final qBinNear = VectorQuantizer.quantizeBinary(near);
+      final qBinFar = VectorQuantizer.quantizeBinary(far);
+      final simBinNear = VectorQuantizer.hammingSimilarityBinary(
+        qBinQuery,
+        qBinNear,
+        256,
+      );
+      final simBinFar = VectorQuantizer.hammingSimilarityBinary(
+        qBinQuery,
+        qBinFar,
+        256,
+      );
+      expect(simBinNear, greaterThan(0.6));
+      expect(simBinFar, lessThan(-0.9));
+      expect(exactNear, greaterThan(exactFar));
+    });
+
+    test('RRF 正确融合多路排序并将双路共同命中置顶', () {
+      final fused = VectorQuantizer.rrfFuse<String>(
+        [
+          ['a', 'b', 'c'],
+          ['c', 'b', 'd'],
+        ],
+        (s) => s,
+      );
+      expect(fused.first.item, anyOf('b', 'c'));
+      expect(fused.map((e) => e.item).toList(), containsAll(['a', 'b', 'c', 'd']));
+      expect(fused.last.item, 'd');
+    });
+  });
+
+  group('EmbeddingService 三协议编解码', () {
+    test('OpenAI 兼容协议按 index 排序并支持 Query 缓存', () async {
+      var calls = 0;
+      late Map<String, dynamic> capturedBody;
+      final svc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          calls++;
+          expect(req.url.toString(), 'https://api.siliconflow.cn/v1/embeddings');
+          expect(req.headers['Authorization'], 'Bearer sf-key');
+          capturedBody = jsonDecode(req.body) as Map<String, dynamic>;
+          final inputs = capturedBody['input'] as List<dynamic>;
+          if (inputs.length == 2) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'data': [
+                    {'index': 1, 'embedding': [0.0, 3.0, 4.0]},
+                    {'index': 0, 'embedding': [3.0, 4.0, 0.0]},
+                  ],
+                }),
+              ),
+              200,
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  {'index': 0, 'embedding': [1.0, 0.0, 0.0]},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.openaiCompatible,
+        embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+        embeddingApiKey: 'sf-key',
+        embeddingModel: 'BAAI/bge-m3',
+      );
+
+      final docs = await svc.embedTexts(['first', 'second'], config: cfg);
+      expect(docs.length, 2);
+      expect(docs[0][0], closeTo(0.6, 1e-5));
+      expect(docs[1][2], closeTo(0.8, 1e-5));
+
+      final q1 = await svc.embedQuery('白丝少女', config: cfg);
+      final q2 = await svc.embedQuery('白丝少女', config: cfg);
+      expect(q1, orderedEquals(q2));
+      expect(calls, 2); // 第二次 query 命中 LRU 缓存
+    });
+
+    test('Google Gemini 协议支持单条 embedContent 与批量 batchEmbedContents', () async {
+      final urls = <String>[];
+      final svc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          urls.add(req.url.toString());
+          expect(req.headers['x-goog-api-key'], 'gm-key');
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          if (req.url.path.endsWith(':batchEmbedContents')) {
+            final reqs = body['requests'] as List<dynamic>;
+            expect(reqs.length, 2);
+            expect((reqs.first as Map)['taskType'], 'RETRIEVAL_DOCUMENT');
+            expect((reqs.first as Map)['outputDimensionality'], 768);
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'embeddings': [
+                    {'values': [1.0, 0.0]},
+                    {'values': [0.0, 1.0]},
+                  ],
+                }),
+              ),
+              200,
+            );
+          }
+          expect(body['taskType'], 'RETRIEVAL_QUERY');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'embedding': {
+                  'values': [0.6, 0.8],
+                },
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.gemini,
+        embeddingBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        embeddingApiKey: 'gm-key',
+        embeddingModel: 'gemini-embedding-001',
+        embeddingDimensions: 768,
+      );
+
+      final batch = await svc.embedTexts(['doc1', 'doc2'], config: cfg);
+      expect(batch.length, 2);
+      final q = await svc.embedQuery('rainy night', config: cfg);
+      expect(q[0], closeTo(0.6, 1e-5));
+      expect(urls[0], endsWith('/models/gemini-embedding-001:batchEmbedContents'));
+      expect(urls[1], endsWith('/models/gemini-embedding-001:embedContent'));
+    });
+
+    test('Cohere v2 协议传递 input_type 并解析 embeddings.float', () async {
+      final svc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          expect(req.url.toString(), 'https://api.cohere.com/v2/embed');
+          expect(req.headers['Authorization'], 'Bearer co-key');
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          expect(body['input_type'], 'search_query');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'embeddings': {
+                  'float': [
+                    [0.0, 1.0],
+                  ],
+                },
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.cohere,
+        embeddingBaseUrl: 'https://api.cohere.com/v2',
+        embeddingApiKey: 'co-key',
+        embeddingModel: 'embed-v4.0',
+      );
+
+      final q = await svc.embedQuery('school uniform', config: cfg);
+      expect(q[1], closeTo(1.0, 1e-5));
+    });
+  });
+
+  group('RerankService Cohere 兼容协议', () {
+    test('支持复用 Embedding Key、按 relevance_score 降序并缓存', () async {
+      var calls = 0;
+      final svc = RerankService.forTesting(
+        client: MockClient((req) async {
+          calls++;
+          expect(req.url.toString(), 'https://api.siliconflow.cn/v1/rerank');
+          expect(req.headers['Authorization'], 'Bearer shared-key');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'results': [
+                  {'index': 0, 'relevance_score': 0.2},
+                  {'index': 1, 'relevance_score': 0.95},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      const cfg = SemanticSearchConfig(
+        embeddingApiKey: 'shared-key',
+        rerankEnabled: true,
+        rerankBaseUrl: 'https://api.siliconflow.cn/v1',
+        rerankApiKey: '',
+        rerankModel: 'BAAI/bge-reranker-v2-m3',
+      );
+
+      final r1 = await svc.rerank(
+        query: '白丝',
+        documents: const ['mecha', 'white thighhighs'],
+        config: cfg,
+      );
+      final r2 = await svc.rerank(
+        query: '白丝',
+        documents: const ['mecha', 'white thighhighs'],
+        config: cfg,
+      );
+      expect(r1.first.index, 1);
+      expect(r1.first.relevanceScore, closeTo(0.95, 1e-6));
+      expect(r2.length, 2);
+      expect(calls, 1);
+    });
+  });
+
+  group('NhvecCodec 与 DanbooruVectorIndexService 本地检索', () {
+    test('NHVEC1 编解码支持 Int8 / Int4 / Binary 及 GZip 自动解压', () {
+      final entries = [
+        (
+          tag: 'white_thighhighs',
+          count: 150000,
+          category: DanbooruTagCategory.general,
+          zh: '白丝',
+        ),
+        (
+          tag: 'cyberpunk',
+          count: 42000,
+          category: DanbooruTagCategory.general,
+          zh: '赛博朋克',
+        ),
+      ];
+      final vecs = [
+        Float32List.fromList([1.0, 0.0, 0.2, -0.3]),
+        Float32List.fromList([-0.2, 1.0, 0.1, 0.4]),
+      ];
+
+      for (final q in VectorQuantizationType.values) {
+        final raw = NhvecCodec.encode(
+          entries: entries,
+          vectors: vecs,
+          quantization: q,
+          model: 'BAAI/bge-m3',
+        );
+        final gz = Uint8List.fromList(GZipCodec().encode(raw));
+        final info = NhvecCodec.parseHeaderOnly(gz);
+        expect(info.count, 2);
+        expect(info.dimensions, 4);
+        expect(info.quantization, q);
+        expect(info.model, 'BAAI/bge-m3');
+      }
+
+      expect(
+        () => NhvecCodec.parseHeaderOnly(Uint8List.fromList([1, 2, 3, 4])),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('DanbooruSearchService 优先路由本地向量包、支持 Rerank 与 allowRerank 控流', () async {
+      var remoteCalls = 0;
+      var rerankCalls = 0;
+
+      final entries = [
+        (
+          tag: 'white_thighhighs',
+          count: 150000,
+          category: DanbooruTagCategory.general,
+          zh: '白丝',
+        ),
+        (
+          tag: 'neon_lights',
+          count: 80000,
+          category: DanbooruTagCategory.general,
+          zh: '霓虹灯',
+        ),
+        (
+          tag: 'hatsune_miku',
+          count: 500000,
+          category: DanbooruTagCategory.character,
+          zh: '初音未来',
+        ),
+      ];
+      final vecs = [
+        Float32List.fromList([1.0, 0.2, 0.0, 0.0]),
+        Float32List.fromList([0.2, 1.0, 0.0, 0.0]),
+        Float32List.fromList([0.0, 0.2, 1.0, 0.0]),
+      ];
+      final packBytes = NhvecCodec.encode(
+        entries: entries,
+        vectors: vecs,
+        quantization: VectorQuantizationType.int4,
+        model: 'BAAI/bge-m3',
+      );
+
+      final embSvc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  {'index': 0, 'embedding': [0.3, 0.95, 0.0, 0.0]},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      final rerankSvc = RerankService.forTesting(
+        client: MockClient((req) async {
+          rerankCalls++;
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final docs = (body['documents'] as List<dynamic>).cast<String>();
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'results': [
+                  for (var i = 0; i < docs.length; i++)
+                    {
+                      'index': i,
+                      'relevance_score': docs[i].contains('白丝') ? 0.98 : 0.4,
+                    },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final localIndex = DanbooruVectorIndexService.forTesting(
+        embeddingService: embSvc,
+        rerankService: rerankSvc,
+        preloadedBytes: packBytes,
+      );
+      addTearDown(localIndex.dispose);
+
+      final svc = DanbooruSearchService.forTesting(
+        baseUrl: 'http://remote-hf/api',
+        vectorIndex: localIndex,
+        client: MockClient((req) async {
+          remoteCalls++;
+          return http.Response('should not hit remote', 500);
+        }),
+      );
+      svc.applyConfig(
+        const SemanticSearchConfig(
+          embeddingEnabled: true,
+          embeddingProvider: EmbeddingProviderType.openaiCompatible,
+          embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+          embeddingApiKey: 'sf-key',
+          embeddingModel: 'BAAI/bge-m3',
+          rerankEnabled: true,
+          rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
+          rerankModel: 'BAAI/bge-reranker-v2-m3',
+        ),
+      );
+
+      // 1. 补全模式 allowRerank: false -> 走本地 Int4 向量，0 次远程 HF、0 次 Rerank
+      final acResults = await svc.searchTags(
+        '雨夜街道',
+        limit: 5,
+        useSegmentation: false,
+        allowRerank: false,
+      );
+      expect(remoteCalls, 0);
+      expect(rerankCalls, 0);
+      expect(acResults.first.tag, 'neon_lights');
+
+      // 2. Agent 模式 allowRerank: true -> 本地向量粗排 + Rerank 精排提权，仍 0 次远程 HF
+      final agentResults = await svc.searchTags(
+        '白丝少女',
+        limit: 5,
+        useSegmentation: false,
+        allowRerank: true,
+      );
+      expect(remoteCalls, 0);
+      expect(rerankCalls, 1);
+      expect(agentResults.first.tag, 'white_thighhighs');
+
+      // 3. 分类过滤仅查 Character
+      final charOnly = await svc.searchTags(
+        '歌姬',
+        limit: 5,
+        categories: const [DanbooruTagCategory.character],
+        allowRerank: false,
+      );
+      expect(charOnly.length, 1);
+      expect(charOnly.first.tag, 'hatsune_miku');
+    });
+
+    test('维度不匹配时抛出清晰可读的 SemanticSearchException', () async {
+      final packBytes = NhvecCodec.encode(
+        entries: [
+          (
+            tag: '1girl',
+            count: 100000,
+            category: DanbooruTagCategory.general,
+            zh: '单人女性',
+          ),
+        ],
+        vectors: [Float32List.fromList([1.0, 0.0, 0.0, 0.0])],
+        quantization: VectorQuantizationType.binary,
+        model: 'BAAI/bge-m3',
+      );
+      final embSvc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  {'index': 0, 'embedding': [1.0, 0.0]},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      final localIndex = DanbooruVectorIndexService.forTesting(
+        embeddingService: embSvc,
+        rerankService: RerankService.forTesting(),
+        preloadedBytes: packBytes,
+      );
+      addTearDown(localIndex.dispose);
+
+      await expectLater(
+        localIndex.search(
+          '少女',
+          config: const SemanticSearchConfig(
+            embeddingEnabled: true,
+            embeddingApiKey: 'k',
+          ),
+          allowRerank: false,
+        ),
+        throwsA(
+          isA<SemanticSearchException>().having(
+            (e) => e.message,
+            'message',
+            contains('维度不匹配'),
+          ),
+        ),
+      );
+    });
+
+    test('DanbooruVectorPackCatalog 解析 manifest 且 installFromUrl 校验 SHA-256', () async {
+      final parsed = DanbooruVectorPackCatalog.parseManifestJson(
+        jsonEncode({
+          'packs': [
+            {
+              'file': 'danbooru_bge_m3_50k_binary.nhvec.gz',
+              'tier': '50k',
+              'count': 50000,
+              'dimensions': 1024,
+              'quantization': 'binary',
+              'model': 'BAAI/bge-m3',
+              'provider': 'openai_compatible',
+              'sizeBytes': 7512424,
+              'sha256': 'abc123',
+            },
+          ],
+        }),
+        baseReleaseUrl: 'https://example.com/rel',
+      );
+      expect(parsed.length, 1);
+      expect(
+        parsed.first.downloadUrl,
+        'https://example.com/rel/danbooru_bge_m3_50k_binary.nhvec.gz',
+      );
+      expect(parsed.first.quantization, VectorQuantizationType.binary);
+
+      // 构造一份合法 gzip 向量包测试 SHA-256 校验通过与篡改拦截
+      final raw = NhvecCodec.encode(
+        entries: [
+          (
+            tag: '1girl',
+            count: 100000,
+            category: DanbooruTagCategory.general,
+            zh: '单人女性',
+          ),
+        ],
+        vectors: [Float32List.fromList([1.0, 0.0, 0.0, 0.0])],
+        quantization: VectorQuantizationType.int4,
+      );
+      final gz = Uint8List.fromList(GZipCodec().encode(raw));
+      final goodHash = sha256.convert(gz).toString();
+
+      final tmpDir = Directory.systemTemp.createTempSync('nhvec_dl_test_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+      final svc = DanbooruVectorIndexService.forTesting(
+        embeddingService: EmbeddingService.forTesting(),
+        rerankService: RerankService.forTesting(),
+        indexPath: '${tmpDir.path}/danbooru_index.nhvec',
+        httpClient: MockClient.streaming((req, bodyStream) async {
+          return http.StreamedResponse(
+            Stream.value(gz),
+            200,
+            contentLength: gz.length,
+          );
+        }),
+      );
+      addTearDown(svc.dispose);
+
+      // 篡改哈希必须拦截
+      await expectLater(
+        svc.installFromUrl(
+          'https://example.com/pack.nhvec.gz',
+          expectedSha256: '0000deadbeef',
+        ),
+        throwsA(
+          isA<SemanticSearchException>().having(
+            (e) => e.message,
+            'message',
+            contains('SHA-256'),
+          ),
+        ),
+      );
+
+      // 正确哈希通过并落盘
+      final info = await svc.installFromUrl(
+        'https://example.com/pack.nhvec.gz',
+        expectedSha256: goodHash,
+      );
+      expect(info.count, 1);
+      expect(await svc.hasInstalledIndex(), isTrue);
     });
   });
 }

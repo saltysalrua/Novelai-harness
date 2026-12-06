@@ -4,8 +4,13 @@
 class SearchPromptLibraryTool extends AgentTool {
   final PromptLibraryEntriesGetter getEntries;
   final PromptTagTranslator? translateTag;
+  final PromptLibraryHybridSearcher? hybridSearch;
 
-  SearchPromptLibraryTool({required this.getEntries, this.translateTag})
+  SearchPromptLibraryTool({
+    required this.getEntries,
+    this.translateTag,
+    this.hybridSearch,
+  })
     : super(
         name: 'search_prompt_library',
         label: '搜索词库',
@@ -136,13 +141,23 @@ class SearchPromptLibraryTool extends AgentTool {
     final series = (args['series'] as String?)?.trim() ?? '';
     final includePreview = args['include_prompt_preview'] == true;
 
-    final hits = PromptLibrarySearchService.searchEntries(
-      entries,
-      query: rawQuery,
-      category: category,
-      series: series,
-      translateTag: translateTag,
-    );
+    List<PromptLibrarySearchHit> hits;
+    if (rawQuery.isNotEmpty && hybridSearch != null) {
+      final hybrid = await hybridSearch!(
+        rawQuery,
+        category: category,
+        series: series,
+      );
+      hits = hybrid.hits;
+    } else {
+      hits = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: rawQuery,
+        category: category,
+        series: series,
+        translateTag: translateTag,
+      );
+    }
 
     if (hits.isEmpty) {
       if (entries.isEmpty) {

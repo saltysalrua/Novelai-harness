@@ -2400,5 +2400,79 @@
   "inpaintImportImage": "Import Image",
   "pasteActionImportToCanvas": "Import to Canvas",
   "canvasImportedToCanvas": "Imported to canvas",
-  "metadataImportToCanvas": "Import to Canvas"
+  "metadataImportToCanvas": "Import to Canvas",
+  "settingsSectionSemanticSearch": "Semantic Search & Rerank",
+  "settingsSemanticPresetTitle": "Quick Preset",
+  "settingsSemanticPresetApply": "Apply Preset",
+  "settingsSemanticEmbeddingEnable": "Enable Library Vector Search",
+  "settingsSemanticProviderTitle": "Embedding Protocol",
+  "settingsSemanticProviderOpenAi": "OpenAI Compatible",
+  "settingsSemanticProviderGemini": "Google Gemini",
+  "settingsSemanticProviderCohere": "Cohere",
+  "settingsSemanticBaseUrlTitle": "Embedding URL",
+  "settingsSemanticApiKeyTitle": "Embedding API Key",
+  "settingsSemanticModelTitle": "Embedding Model",
+  "settingsSemanticDimTitle": "Dimensions",
+  "settingsSemanticDimHint": "0 = default",
+  "settingsSemanticTestButton": "Test",
+  "settingsSemanticTesting": "Testing…",
+  "settingsSemanticTestOk": "Connected ({dim}d)",
+  "@settingsSemanticTestOk": {
+    "placeholders": {
+      "dim": {"type": "int"}
+    }
+  },
+  "settingsSemanticRerankEnable": "Enable Rerank",
+  "settingsSemanticRerankBaseUrlTitle": "Rerank URL",
+  "settingsSemanticRerankApiKeyTitle": "Rerank API Key",
+  "settingsSemanticRerankApiKeyHint": "Leave empty to reuse Embedding key",
+  "settingsSemanticRerankModelTitle": "Rerank Model",
+  "settingsSemanticRerankTestOk": "Connected (score {score})",
+  "@settingsSemanticRerankTestOk": {
+    "placeholders": {
+      "score": {"type": "String"}
+    }
+  },
+  "settingsSemanticLibraryIndexTitle": "Library Vector Index",
+  "settingsSemanticLibraryIndexStats": "Indexed {indexed} / {total}",
+  "@settingsSemanticLibraryIndexStats": {
+    "placeholders": {
+      "indexed": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "settingsSemanticSyncNow": "Sync Now",
+  "settingsSemanticSyncing": "Syncing…",
+  "settingsSemanticSyncDone": "Synced: {updated} updated, {removed} removed",
+  "@settingsSemanticSyncDone": {
+    "placeholders": {
+      "updated": {"type": "int"},
+      "removed": {"type": "int"}
+    }
+  },
+  "settingsDanbooruRemoteUrlTitle": "Danbooru Search URL",
+  "settingsTagAutocompleteOnlineTitle": "Online semantic boost in autocomplete",
+  "settingsDanbooruVectorIndexTitle": "Danbooru Local Vector Pack",
+  "settingsDanbooruVectorIndexNone": "Not installed (uses remote search)",
+  "settingsDanbooruVectorIndexInfo": "{count} tags · {dim}d · {quant} · {sizeMb} MB",
+  "@settingsDanbooruVectorIndexInfo": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "dim": {"type": "int"},
+      "quant": {"type": "String"},
+      "sizeMb": {"type": "String"}
+    }
+  },
+  "settingsDanbooruVectorIndexUrlTitle": "Vector Pack URL",
+  "settingsDanbooruVectorIndexImport": "Import",
+  "settingsDanbooruVectorIndexDownload": "Download",
+  "settingsDanbooruVectorIndexDownloading": "Downloading…",
+  "settingsDanbooruVectorIndexRemove": "Remove",
+  "settingsDanbooruVectorPackDialogTitle": "Download Danbooru Vector Pack",
+  "settingsDanbooruVectorPackSelectButton": "Choose & Download",
+  "settingsDanbooruVectorPackTier50k": "Lite 50k",
+  "settingsDanbooruVectorPackTier80k": "Standard 80k",
+  "settingsDanbooruVectorPackTierFull": "Full 182k",
+  "settingsDanbooruVectorPackCustomUrlHint": "Custom direct URL (.nhvec / .nhvec.gz)",
+  "settingsDanbooruVectorPackInstalledBadge": "Installed"
 }

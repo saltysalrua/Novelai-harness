@@ -123,7 +123,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     // 每页自行包裹滚动容器，弹窗壳不再统一包 SingleChildScrollView
     _tabBuilders = [
-      () => GeneralSettingsTab(draft: _generalDraft),
+      () => GeneralSettingsTab(
+        draft: _generalDraft,
+        loadLibraryVectorStats: (cfg) =>
+            widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
+        syncLibraryVectors: (cfg, onProgress) =>
+            widget.viewModel.library.syncVectorIndexNow(
+              overrideConfig: cfg,
+              onProgress: onProgress,
+            ),
+      ),
       () => ModelsSettingsTab(viewModel: widget.viewModel, draft: _modelsDraft),
       () => PresetsSettingsTab(
         viewModel: widget.viewModel,
@@ -253,7 +262,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
             base.promptSyncToken.trim() ||
         normalizedSyncNamespace != baseSyncNamespace ||
         _generalDraft.promptSyncAutoEnabled != base.promptSyncAutoEnabled ||
-        _generalDraft.promptSyncAutoIntervalMinutes != baseSyncInterval) {
+        _generalDraft.promptSyncAutoIntervalMinutes != baseSyncInterval ||
+        _generalDraft.semanticSearch.toConfig() != base.semanticSearch) {
       return true;
     }
 
@@ -395,6 +405,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       promptSyncAutoEnabled: _generalDraft.promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes:
           _generalDraft.promptSyncAutoIntervalMinutes,
+      semanticSearch: _generalDraft.semanticSearch.toConfig(),
       llmProviders: _modelsDraft.providers,
       activeLlmProviderId: _modelsDraft.selectedProviderId,
       imageEditProviderId: _modelsDraft.imageEditProviderId,

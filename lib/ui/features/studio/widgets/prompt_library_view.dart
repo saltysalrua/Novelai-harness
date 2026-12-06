@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
@@ -87,6 +88,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   Map<String, int> _cachedCategoryCounts = const {};
   List<PromptComboEntry> _cachedFilteredEntries = const [];
 
+  // 语义+重排防抖异步增强状态（先立即展示本地词法命中，停顿后平滑升级排序）
+  Timer? _semanticDebounceTimer;
+  int _semanticSearchEpoch = 0;
+  String? _semanticMatchedQuery;
+  String? _semanticMatchedCategory;
+  String? _semanticMatchedSeries;
+  List<PromptComboEntry>? _semanticEntries;
+
   @override
   void initState() {
     super.initState();
@@ -106,12 +115,51 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   void _onSearchControllerChanged() {
     final q = _searchController.text.trim();
     if (q != _searchQuery) {
+      _semanticDebounceTimer?.cancel();
+      _semanticSearchEpoch++;
+      _semanticEntries = null;
+      _semanticMatchedQuery = null;
       setState(() => _searchQuery = q);
+      _scheduleSemanticSearch(q);
     }
+  }
+
+  void _scheduleSemanticSearch(String query) {
+    _semanticDebounceTimer?.cancel();
+    final q = query.trim();
+    if (q.length < 2) return;
+    final cfg = widget.viewModel.config.semanticSearch;
+    if (!cfg.isEmbeddingReady && !cfg.isRerankReady) return;
+    final epoch = ++_semanticSearchEpoch;
+    final category = _selectedCategory == '全部' ? '' : _selectedCategory;
+    final series = _activeSeriesFilter?.trim() ?? '';
+    _semanticDebounceTimer = Timer(const Duration(milliseconds: 450), () async {
+      if (!mounted || epoch != _semanticSearchEpoch) return;
+      try {
+        final result = await widget.viewModel.library.searchEntriesHybrid(
+          q,
+          category: category,
+          series: series,
+          allowRerank: true,
+        );
+        if (!mounted || epoch != _semanticSearchEpoch) return;
+        if (!result.usedVector && !result.usedRerank) return;
+        setState(() {
+          _semanticMatchedQuery = q;
+          _semanticMatchedCategory = category;
+          _semanticMatchedSeries = series;
+          _semanticEntries = result.hits
+              .map((h) => h.entry)
+              .toList(growable: false);
+          _cachedQueryFilter = null;
+        });
+      } catch (_) {}
+    });
   }
 
   @override
   void dispose() {
+    _semanticDebounceTimer?.cancel();
     _gridScrollController.removeListener(_onGridScrolled);
     _gridScrollController.dispose();
     _scrollBucket.dispose();
@@ -149,14 +197,29 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
 
       List<PromptComboEntry> filtered;
+      final currentCat = filterByCategory ? _selectedCategory : '';
+      final currentSeries = filterBySeries ? _activeSeriesFilter!.trim() : '';
+      final hasMatchingSemantic =
+          filterByQuery &&
+          _semanticEntries != null &&
+          _semanticMatchedQuery == q &&
+          _semanticMatchedCategory == currentCat &&
+          _semanticMatchedSeries == currentSeries;
+
       if (!filterByCategory && !filterByQuery && !filterBySeries) {
         filtered = entries;
+      } else if (hasMatchingSemantic) {
+        final liveById = {for (final e in entries) e.id: e};
+        filtered = [
+          for (final item in _semanticEntries!)
+            if (liveById.containsKey(item.id)) liveById[item.id]!,
+        ];
       } else {
         filtered = PromptLibrarySearchService.searchEntries(
           entries,
           query: q,
-          category: filterByCategory ? _selectedCategory : '',
-          series: filterBySeries ? _activeSeriesFilter! : '',
+          category: currentCat,
+          series: currentSeries,
         ).map((hit) => hit.entry).toList(growable: false);
       }
 

@@ -3,6 +3,7 @@ import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
 import '../../core/harness/tools/agent_tool.dart';
 import 'novelai_models.dart';
+import 'semantic_search_models.dart';
 
 /// 主题模式偏好 (跟随系统 / 亮色 / 深色)
 ///
@@ -251,6 +252,9 @@ class AppConfig {
   final bool promptSyncAutoEnabled;
   final int promptSyncAutoIntervalMinutes;
 
+  // 语义向量检索与重排设置 (Embedding / Rerank / Danbooru 控流)
+  final SemanticSearchConfig semanticSearch;
+
   // LLM 设置 (多供应商配置)
   final List<LlmProviderConfig> llmProviders;
   final String activeLlmProviderId;
@@ -398,6 +402,7 @@ class AppConfig {
     this.promptSyncNamespace = 'default',
     this.promptSyncAutoEnabled = false,
     this.promptSyncAutoIntervalMinutes = 0,
+    this.semanticSearch = const SemanticSearchConfig(),
     this.llmProviders = const [],
     this.activeLlmProviderId = 'deepseek',
     this.imageEditProviderId = '',
@@ -481,6 +486,7 @@ class AppConfig {
     String? promptSyncNamespace,
     bool? promptSyncAutoEnabled,
     int? promptSyncAutoIntervalMinutes,
+    SemanticSearchConfig? semanticSearch,
     List<LlmProviderConfig>? llmProviders,
     String? activeLlmProviderId,
     String? imageEditProviderId,
@@ -574,6 +580,7 @@ class AppConfig {
           promptSyncAutoEnabled ?? this.promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes:
           promptSyncAutoIntervalMinutes ?? this.promptSyncAutoIntervalMinutes,
+      semanticSearch: semanticSearch ?? this.semanticSearch,
       llmProviders: updatedProviders,
       activeLlmProviderId: targetActiveId,
       anySearchApiKey: anySearchApiKey ?? this.anySearchApiKey,

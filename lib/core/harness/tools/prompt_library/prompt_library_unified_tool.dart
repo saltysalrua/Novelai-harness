@@ -30,11 +30,13 @@ class PromptLibraryTool extends AgentTool {
     PromptLibraryWorkspaceVibeSnapshot? snapshotWorkspaceVibe,
     this.applyEntry,
     PromptTagTranslator? translateTag,
+    PromptLibraryHybridSearcher? hybridSearch,
   }) : _getEntries = getEntries,
        _getInboxItems = getInboxItems,
        _searchTool = SearchPromptLibraryTool(
          getEntries: getEntries,
          translateTag: translateTag,
+         hybridSearch: hybridSearch,
        ),
        _addTool = AddPromptLibraryEntryTool(
          getEntries: getEntries,

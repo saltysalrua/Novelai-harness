@@ -185,8 +185,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     //    - 英文查询：离线结果不足 3 条时用语义搜词兜底 (拼写容错)
     final isCjk = onlineService.isCjkQuery(query);
     final wantsOnline =
-        (isCjk && query.trim().length >= 2) ||
-        (!isCjk && query.trim().length >= 4 && offline.length < 3);
+        onlineService.autocompleteOnlineSemanticEnabled &&
+        ((isCjk && query.trim().length >= 2) ||
+            (!isCjk && query.trim().length >= 4 && offline.length < 3));
 
     if (offline.isEmpty) {
       if (!wantsOnline) {
@@ -219,6 +220,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         query,
         limit: 8,
         useSegmentation: false,
+        allowRerank: false,
       );
       if (!_isCurrentSearch(epoch)) return;
 

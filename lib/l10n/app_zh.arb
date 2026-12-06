@@ -2400,5 +2400,79 @@
   "inpaintImportImage": "导入图片",
   "pasteActionImportToCanvas": "放入画板",
   "canvasImportedToCanvas": "已放入画板",
-  "metadataImportToCanvas": "放入画板"
+  "metadataImportToCanvas": "放入画板",
+  "settingsSectionSemanticSearch": "语义检索与重排",
+  "settingsSemanticPresetTitle": "快捷预设",
+  "settingsSemanticPresetApply": "套用预设",
+  "settingsSemanticEmbeddingEnable": "启用词库向量检索",
+  "settingsSemanticProviderTitle": "Embedding 协议",
+  "settingsSemanticProviderOpenAi": "OpenAI 兼容",
+  "settingsSemanticProviderGemini": "Google Gemini",
+  "settingsSemanticProviderCohere": "Cohere",
+  "settingsSemanticBaseUrlTitle": "Embedding 地址",
+  "settingsSemanticApiKeyTitle": "Embedding 密钥",
+  "settingsSemanticModelTitle": "Embedding 模型",
+  "settingsSemanticDimTitle": "输出维度",
+  "settingsSemanticDimHint": "0 = 默认",
+  "settingsSemanticTestButton": "测试连接",
+  "settingsSemanticTesting": "测试中…",
+  "settingsSemanticTestOk": "连接成功 ({dim} 维)",
+  "@settingsSemanticTestOk": {
+    "placeholders": {
+      "dim": {"type": "int"}
+    }
+  },
+  "settingsSemanticRerankEnable": "启用 Rerank 重排",
+  "settingsSemanticRerankBaseUrlTitle": "Rerank 地址",
+  "settingsSemanticRerankApiKeyTitle": "Rerank 密钥",
+  "settingsSemanticRerankApiKeyHint": "留空则复用 Embedding 密钥",
+  "settingsSemanticRerankModelTitle": "Rerank 模型",
+  "settingsSemanticRerankTestOk": "连接成功 (得分 {score})",
+  "@settingsSemanticRerankTestOk": {
+    "placeholders": {
+      "score": {"type": "String"}
+    }
+  },
+  "settingsSemanticLibraryIndexTitle": "个人词库向量索引",
+  "settingsSemanticLibraryIndexStats": "已索引 {indexed} / {total} 条",
+  "@settingsSemanticLibraryIndexStats": {
+    "placeholders": {
+      "indexed": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "settingsSemanticSyncNow": "立即同步",
+  "settingsSemanticSyncing": "同步中…",
+  "settingsSemanticSyncDone": "同步完成：更新 {updated} 条，清理 {removed} 条",
+  "@settingsSemanticSyncDone": {
+    "placeholders": {
+      "updated": {"type": "int"},
+      "removed": {"type": "int"}
+    }
+  },
+  "settingsDanbooruRemoteUrlTitle": "Danbooru 搜索地址",
+  "settingsTagAutocompleteOnlineTitle": "补全时启用在线语义增强",
+  "settingsDanbooruVectorIndexTitle": "Danbooru 本地向量包",
+  "settingsDanbooruVectorIndexNone": "未安装（使用远程搜索）",
+  "settingsDanbooruVectorIndexInfo": "{count} 词 · {dim} 维 · {quant} · {sizeMb} MB",
+  "@settingsDanbooruVectorIndexInfo": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "dim": {"type": "int"},
+      "quant": {"type": "String"},
+      "sizeMb": {"type": "String"}
+    }
+  },
+  "settingsDanbooruVectorIndexUrlTitle": "向量包下载地址",
+  "settingsDanbooruVectorIndexImport": "导入文件",
+  "settingsDanbooruVectorIndexDownload": "下载",
+  "settingsDanbooruVectorIndexDownloading": "下载中…",
+  "settingsDanbooruVectorIndexRemove": "移除",
+  "settingsDanbooruVectorPackDialogTitle": "选择 Danbooru 向量包",
+  "settingsDanbooruVectorPackSelectButton": "选择下载",
+  "settingsDanbooruVectorPackTier50k": "轻量 50k",
+  "settingsDanbooruVectorPackTier80k": "进阶 80k",
+  "settingsDanbooruVectorPackTierFull": "全量 182k",
+  "settingsDanbooruVectorPackCustomUrlHint": "自定义直链 (.nhvec / .nhvec.gz)",
+  "settingsDanbooruVectorPackInstalledBadge": "当前已安装"
 }
