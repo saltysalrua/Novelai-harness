@@ -739,7 +739,11 @@ void main() {
         // Trigger merge sync inside dialog (runAsync lets SharedPreferences + File I/O complete)
         await tester.runAsync(() async {
           await tester.tap(find.text('立即云同步 (双向合并)'));
-          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          while (vm.promptLibraryEntries.isEmpty &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
         });
         await tester.pump();
         await tester.pump(const Duration(seconds: 4));
@@ -826,7 +830,11 @@ void main() {
         await tester.ensureVisible(confirmBtn);
         await tester.runAsync(() async {
           await tester.tap(confirmBtn);
-          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          while (vm.promptLibraryEntries.isEmpty &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
         });
         await tester.pump();
         await tester.pump(const Duration(seconds: 4));
