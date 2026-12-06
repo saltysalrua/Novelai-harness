@@ -2550,5 +2550,80 @@
     }
   },
   "cloudSyncSelectAllScopes": "All",
-  "cloudSyncSelectDefaultScopes": "Recommended"
+  "cloudSyncSelectDefaultScopes": "Recommended",
+  "cloudSyncDiffTitle": "Sync Diff Preview",
+  "cloudSyncDiffConfirmButton": "Confirm Sync",
+  "cloudSyncDiffFilterAll": "All ({count})",
+  "@cloudSyncDiffFilterAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterConflict": "Conflicts ({count})",
+  "@cloudSyncDiffFilterConflict": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterUpload": "Upload ({count})",
+  "@cloudSyncDiffFilterUpload": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterDownload": "Download ({count})",
+  "@cloudSyncDiffFilterDownload": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterDelete": "Delete ({count})",
+  "@cloudSyncDiffFilterDelete": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterSkipped": "Skipped ({count})",
+  "@cloudSyncDiffFilterSkipped": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffActionUpload": "Upload",
+  "cloudSyncDiffActionDownload": "Download",
+  "cloudSyncDiffActionDeleteLocal": "Del Local",
+  "cloudSyncDiffActionDeleteRemote": "Del Remote",
+  "cloudSyncDiffActionConflict": "Conflict",
+  "cloudSyncDiffKeepLocal": "Keep Local",
+  "cloudSyncDiffKeepRemote": "Keep Cloud",
+  "cloudSyncDiffApply": "Apply",
+  "cloudSyncDiffSkip": "Skip",
+  "cloudSyncDiffBulkKeepLocal": "Conflicts: All Local",
+  "cloudSyncDiffBulkKeepRemote": "Conflicts: All Cloud",
+  "cloudSyncDiffLocalSide": "Local",
+  "cloudSyncDiffRemoteSide": "Cloud",
+  "cloudSyncDiffFooterSummary": "Upload {upload} · Download {download} · Delete {delete} · Skip {skip}",
+  "@cloudSyncDiffFooterSummary": {
+    "placeholders": {
+      "upload": {"type": "int"},
+      "download": {"type": "int"},
+      "delete": {"type": "int"},
+      "skip": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffNoMatchingItems": "No changes match this filter",
+  "cloudSyncHistoryButton": "Sync History",
+  "cloudSyncHistoryTitle": "Cloud Sync History",
+  "cloudSyncHistoryEmpty": "No sync history yet",
+  "cloudSyncHistoryModeAuto": "Auto",
+  "cloudSyncHistoryModeManual": "Manual",
+  "cloudSyncHistoryModeForcePush": "Force Push",
+  "cloudSyncHistoryModeForcePull": "Force Pull",
+  "cloudSyncPendingConflictsBanner": "{count} conflicts skipped during auto-sync; review and choose which side to keep",
+  "@cloudSyncPendingConflictsBanner": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncResolveConflictsButton": "Resolve"
 }

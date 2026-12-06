@@ -5982,4 +5982,121 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncSelectDefaultScopes => 'Recommended';
+
+  @override
+  String get cloudSyncDiffTitle => 'Sync Diff Preview';
+
+  @override
+  String get cloudSyncDiffConfirmButton => 'Confirm Sync';
+
+  @override
+  String cloudSyncDiffFilterAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterConflict(int count) {
+    return 'Conflicts ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterUpload(int count) {
+    return 'Upload ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterDownload(int count) {
+    return 'Download ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterDelete(int count) {
+    return 'Delete ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterSkipped(int count) {
+    return 'Skipped ($count)';
+  }
+
+  @override
+  String get cloudSyncDiffActionUpload => 'Upload';
+
+  @override
+  String get cloudSyncDiffActionDownload => 'Download';
+
+  @override
+  String get cloudSyncDiffActionDeleteLocal => 'Del Local';
+
+  @override
+  String get cloudSyncDiffActionDeleteRemote => 'Del Remote';
+
+  @override
+  String get cloudSyncDiffActionConflict => 'Conflict';
+
+  @override
+  String get cloudSyncDiffKeepLocal => 'Keep Local';
+
+  @override
+  String get cloudSyncDiffKeepRemote => 'Keep Cloud';
+
+  @override
+  String get cloudSyncDiffApply => 'Apply';
+
+  @override
+  String get cloudSyncDiffSkip => 'Skip';
+
+  @override
+  String get cloudSyncDiffBulkKeepLocal => 'Conflicts: All Local';
+
+  @override
+  String get cloudSyncDiffBulkKeepRemote => 'Conflicts: All Cloud';
+
+  @override
+  String get cloudSyncDiffLocalSide => 'Local';
+
+  @override
+  String get cloudSyncDiffRemoteSide => 'Cloud';
+
+  @override
+  String cloudSyncDiffFooterSummary(
+    int upload,
+    int download,
+    int delete,
+    int skip,
+  ) {
+    return 'Upload $upload · Download $download · Delete $delete · Skip $skip';
+  }
+
+  @override
+  String get cloudSyncDiffNoMatchingItems => 'No changes match this filter';
+
+  @override
+  String get cloudSyncHistoryButton => 'Sync History';
+
+  @override
+  String get cloudSyncHistoryTitle => 'Cloud Sync History';
+
+  @override
+  String get cloudSyncHistoryEmpty => 'No sync history yet';
+
+  @override
+  String get cloudSyncHistoryModeAuto => 'Auto';
+
+  @override
+  String get cloudSyncHistoryModeManual => 'Manual';
+
+  @override
+  String get cloudSyncHistoryModeForcePush => 'Force Push';
+
+  @override
+  String get cloudSyncHistoryModeForcePull => 'Force Pull';
+
+  @override
+  String cloudSyncPendingConflictsBanner(int count) {
+    return '$count conflicts skipped during auto-sync; review and choose which side to keep';
+  }
+
+  @override
+  String get cloudSyncResolveConflictsButton => 'Resolve';
 }

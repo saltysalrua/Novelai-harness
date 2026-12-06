@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
@@ -11,6 +12,7 @@ import '../../settings/views/settings_dialog.dart';
 import '../../settings/widgets/cloud_sync_settings_tab.dart';
 import '../../settings/widgets/settings_shared.dart';
 import '../view_models/studio_view_model.dart';
+import 'cloud_sync_diff_dialog.dart';
 
 /// 全局云同步快捷浮窗（从侧边栏 / 移动端顶栏 / 词库顶栏打开）
 ///
@@ -34,10 +36,12 @@ class CloudSyncQuickDialog extends StatelessWidget {
   Future<void> _syncNow(BuildContext context) async {
     final l10n = context.l10n;
     try {
-      final result = await viewModel.syncCloudData(
+      final result = await runInteractiveCloudSync(
+        context,
+        viewModel: viewModel,
         mode: PromptLibrarySyncMode.merge,
       );
-      if (!context.mounted) return;
+      if (!context.mounted || result == null) return;
       showAppToast(
         context,
         message: formatCloudSyncSummary(l10n, result),
@@ -55,6 +59,12 @@ class CloudSyncQuickDialog extends StatelessWidget {
         duration: const Duration(seconds: 3),
       );
     }
+  }
+
+  Future<void> _openHistory(BuildContext context) async {
+    final history = await viewModel.loadCloudSyncHistory();
+    if (!context.mounted) return;
+    await CloudSyncHistoryDialog.show(context, history: history);
   }
 
   @override
@@ -142,6 +152,43 @@ class CloudSyncQuickDialog extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (ctrl.hasPendingConflicts) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.warning.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            border: Border.all(
+                              color: colors.warning.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 15,
+                                color: colors.warning,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  l10n.cloudSyncPendingConflictsBanner(
+                                    ctrl.pendingConflictCount,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (ctrl.lastSyncError != null &&
                           ctrl.lastSyncError!.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -155,6 +202,12 @@ class CloudSyncQuickDialog extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          footerLeading: AppActionButton(
+            icon: Icons.history_rounded,
+            label: l10n.cloudSyncHistoryButton,
+            variant: AppActionButtonVariant.ghost,
+            onPressed: syncing ? null : () => _openHistory(context),
           ),
           actions: [
             AppActionButton(
@@ -177,7 +230,9 @@ class CloudSyncQuickDialog extends StatelessWidget {
               icon: Icons.cloud_sync_outlined,
               label: syncing
                   ? l10n.librarySyncingLabel
-                  : l10n.cloudSyncQuickSyncNow,
+                  : (ctrl.hasPendingConflicts
+                        ? l10n.cloudSyncResolveConflictsButton
+                        : l10n.cloudSyncQuickSyncNow),
               variant: AppActionButtonVariant.primary,
               isLoading: syncing,
               onPressed: (!isReady || syncing || !cfg.hasAnyEnabledScope)

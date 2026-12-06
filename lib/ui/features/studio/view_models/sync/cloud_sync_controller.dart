@@ -37,6 +37,9 @@ class CloudSyncController extends ChangeNotifier {
   int _lastWorkerProtocolVersion = 0;
   int _consecutiveAutoFailures = 0;
   DateTime? _autoBackoffUntil;
+  int _pendingConflictCount = 0;
+  int _remoteConfigApplyEpoch = 0;
+  List<CloudSyncHistoryRecord> _history = const [];
 
   Timer? _autoSyncDebounceTimer;
   Timer? _autoSyncPeriodicTimer;
@@ -63,6 +66,10 @@ class CloudSyncController extends ChangeNotifier {
   int get dailyRequestsUsed => _dailyRequestsUsed;
   int get dailyRequestBudget => syncConfig.normalizedDailyRequestBudget;
   int get lastWorkerProtocolVersion => _lastWorkerProtocolVersion;
+  int get pendingConflictCount => _pendingConflictCount;
+  bool get hasPendingConflicts => _pendingConflictCount > 0;
+  int get remoteConfigApplyEpoch => _remoteConfigApplyEpoch;
+  List<CloudSyncHistoryRecord> get history => List.unmodifiable(_history);
   bool get isBudgetExhausted => _dailyRequestsUsed >= dailyRequestBudget;
   bool get isAutoPausedByFailures => _consecutiveAutoFailures >= 3;
 
@@ -86,12 +93,27 @@ class CloudSyncController extends ChangeNotifier {
   Future<void> loadState() async {
     try {
       final state = await _libraryService.loadCloudSyncState();
+      final history = await _libraryService.loadCloudSyncHistory();
       if (!_alive) return;
       _lastSyncAt = state.lastSyncAt;
       _dailyRequestsUsed = state.requestsUsedToday();
       _lastWorkerProtocolVersion = state.lastWorkerProtocolVersion;
+      _history = history;
       _broadcast();
     } catch (_) {}
+  }
+
+  Future<List<CloudSyncHistoryRecord>> loadHistory() async {
+    try {
+      final history = await _libraryService.loadCloudSyncHistory();
+      if (_alive) {
+        _history = history;
+        _broadcast();
+      }
+      return history;
+    } catch (_) {
+      return _history;
+    }
   }
 
   Future<void> saveConfig(CloudSyncConfig config) async {
@@ -159,6 +181,120 @@ class CloudSyncController extends ChangeNotifier {
     }
   }
 
+  /// 阶段一：预览云端变更与冲突，返回供 Diff 界面展示与裁决的 [CloudSyncPlan]
+  Future<CloudSyncPlan> previewSync({
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    CloudSyncConfig? overrideConfig,
+  }) async {
+    final cfg = overrideConfig ?? syncConfig;
+    _isSyncing = true;
+    _syncStage = null;
+    _lastSyncError = null;
+    _broadcast();
+
+    try {
+      final plan = await _syncService.previewSync(
+        cfg,
+        adapter: _adapter,
+        mode: mode,
+        isAuto: false,
+        onStatus: (stage) {
+          if (!_alive) return;
+          _syncStage = stage;
+          _broadcast();
+        },
+      );
+      if (_alive) {
+        _dailyRequestsUsed = plan.dailyRequestsUsed;
+        if (plan.workerProtocolVersion > 0) {
+          _lastWorkerProtocolVersion = plan.workerProtocolVersion;
+        }
+        if (!plan.hasChanges && !plan.skippedByBudget) {
+          _lastSyncAt = plan.generatedAt;
+          _pendingConflictCount = 0;
+        }
+      }
+      return plan;
+    } catch (e) {
+      if (_alive) {
+        _lastSyncError = e.toString();
+      }
+      rethrow;
+    } finally {
+      if (_alive) {
+        _isSyncing = false;
+        _syncStage = null;
+        _broadcast();
+      }
+    }
+  }
+
+  /// 阶段二：按用户在 Diff 界面裁决的 [resolutions] 应用同步计划（零重复 pull）
+  Future<CloudSyncResult> applySyncPlan(
+    CloudSyncPlan plan, {
+    Map<String, CloudSyncResolution> resolutions = const {},
+    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+  }) async {
+    _isSyncing = true;
+    _syncStage = null;
+    _lastSyncError = null;
+    _broadcast();
+
+    final guardedAdapter = _GuardedRemoteApplyAdapter(
+      _adapter,
+      onApplyingChanged: (applying) => _isApplyingRemote = applying,
+      onConfigApplied: () => _remoteConfigApplyEpoch++,
+    );
+
+    try {
+      final result = await _syncService.applySyncPlan(
+        plan,
+        adapter: guardedAdapter,
+        resolutions: resolutions,
+        conflictPolicy: conflictPolicy,
+        onStatus: (stage) {
+          if (!_alive) return;
+          _syncStage = stage;
+          _broadcast();
+        },
+      );
+      if (!_alive) return result;
+      _applyResultState(result);
+      _history = await _libraryService.loadCloudSyncHistory();
+      return result;
+    } catch (e) {
+      if (_alive) {
+        _lastSyncError = e.toString();
+      }
+      rethrow;
+    } finally {
+      if (_alive) {
+        _isSyncing = false;
+        _syncStage = null;
+        _broadcast();
+        if (_pendingAutoSync && canRunAutoSync && !isAutoPausedByFailures) {
+          _pendingAutoSync = false;
+          scheduleAutoSync();
+        }
+      }
+    }
+  }
+
+  void _applyResultState(CloudSyncResult result) {
+    _lastSyncResult = result;
+    _dailyRequestsUsed = result.dailyRequestsUsed;
+    if (result.workerProtocolVersion > 0) {
+      _lastWorkerProtocolVersion = result.workerProtocolVersion;
+    }
+    if (!result.skippedByBudget) {
+      _lastSyncAt = result.syncedAt;
+      _lastSyncError = null;
+      _consecutiveAutoFailures = 0;
+      _autoBackoffUntil = null;
+      _pendingConflictCount = result.skippedConflicts;
+    }
+  }
+
   Future<CloudSyncResult> sync({
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     CloudSyncConfig? overrideConfig,
@@ -175,6 +311,7 @@ class CloudSyncController extends ChangeNotifier {
     final guardedAdapter = _GuardedRemoteApplyAdapter(
       _adapter,
       onApplyingChanged: (applying) => _isApplyingRemote = applying,
+      onConfigApplied: () => _remoteConfigApplyEpoch++,
     );
 
     try {
@@ -191,17 +328,8 @@ class CloudSyncController extends ChangeNotifier {
       );
       if (!_alive) return result;
 
-      _lastSyncResult = result;
-      _dailyRequestsUsed = result.dailyRequestsUsed;
-      if (result.workerProtocolVersion > 0) {
-        _lastWorkerProtocolVersion = result.workerProtocolVersion;
-      }
-      if (!result.skippedByBudget) {
-        _lastSyncAt = result.syncedAt;
-        _lastSyncError = null;
-        _consecutiveAutoFailures = 0;
-        _autoBackoffUntil = null;
-      }
+      _applyResultState(result);
+      _history = await _libraryService.loadCloudSyncHistory();
       return result;
     } catch (e) {
       if (_alive) {
@@ -304,10 +432,15 @@ class CloudSyncController extends ChangeNotifier {
 }
 
 class _GuardedRemoteApplyAdapter implements CloudSyncLocalAdapter {
-  _GuardedRemoteApplyAdapter(this._inner, {required this.onApplyingChanged});
+  _GuardedRemoteApplyAdapter(
+    this._inner, {
+    required this.onApplyingChanged,
+    required this.onConfigApplied,
+  });
 
   final CloudSyncLocalAdapter _inner;
   final void Function(bool applying) onApplyingChanged;
+  final VoidCallback onConfigApplied;
 
   @override
   AppConfig readConfig() => _inner.readConfig();
@@ -317,6 +450,7 @@ class _GuardedRemoteApplyAdapter implements CloudSyncLocalAdapter {
     onApplyingChanged(true);
     try {
       await _inner.applyConfig(nextConfig);
+      onConfigApplied();
     } finally {
       onApplyingChanged(false);
     }

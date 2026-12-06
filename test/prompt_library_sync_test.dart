@@ -1835,6 +1835,532 @@ void main() {
         expect(billB.requests, 3200);
       },
     );
+
+    test(
+      'granular provider_profiles & agent_bundle sync bidirectionally between PC and Phone without wiping local API keys',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-bidi');
+        final rootPc = await Directory.systemTemp.createTemp('cs_pc_');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_phone_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPc.delete(recursive: true);
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-bidi',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.providerProfiles,
+            CloudSyncScope.agentBundle,
+          },
+          syncSecretsE2ee: false,
+        );
+
+        final pcAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(
+            novelAiKey: 'pst-pc-only',
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+                apiKey: 'sk-pc-deepseek',
+              ),
+              const LlmProviderConfig(
+                id: 'provider_pc_1',
+                name: 'PC Relay',
+                baseUrl: 'https://pc-relay.example/v1',
+                apiKey: 'sk-pc-relay',
+                activeModelId: 'gpt-4o',
+                models: [LlmModelConfig(id: 'gpt-4o', name: 'GPT-4o')],
+              ),
+            ],
+            presets: [
+              ...BuiltinPresets.all,
+              const AgentPreset(
+                id: 'preset_pc_1',
+                name: 'PC Preset',
+                description: 'from pc',
+                systemPrompt: 'pc prompt',
+                isBuiltin: false,
+              ),
+            ],
+          ),
+        );
+
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(
+            novelAiKey: 'pst-phone-only',
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+                apiKey: 'sk-phone-deepseek',
+              ),
+              const LlmProviderConfig(
+                id: 'provider_phone_1',
+                name: 'Phone Relay',
+                baseUrl: 'https://phone-relay.example/v1',
+                apiKey: 'sk-phone-relay',
+                activeModelId: 'claude-sonnet-5',
+                models: [
+                  LlmModelConfig(id: 'claude-sonnet-5', name: 'Claude 5'),
+                ],
+              ),
+            ],
+            presets: [
+              ...BuiltinPresets.all,
+              const AgentPreset(
+                id: 'preset_phone_1',
+                name: 'Phone Preset',
+                description: 'from phone',
+                systemPrompt: 'phone prompt',
+                isBuiltin: false,
+              ),
+            ],
+          ),
+        );
+
+        // 1. PC pushes first
+        lib.setCustomStorageDirectory(rootPc.path);
+        final svcPc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        // 2. Phone syncs: must pull PC items, upload Phone items, and NEVER wipe Phone API keys!
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final svcPhone = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        final phonePlan = await svcPhone.previewSync(
+          syncCfg,
+          adapter: phoneAdapter,
+        );
+        expect(
+          phonePlan.items.any(
+            (i) =>
+                i.itemKey == 'llm_provider:provider_phone_1' &&
+                i.action == CloudSyncDiffAction.upload,
+          ),
+          isTrue,
+        );
+        expect(
+          phonePlan.items.any(
+            (i) =>
+                i.itemKey == 'llm_provider:provider_pc_1' &&
+                i.action == CloudSyncDiffAction.download,
+          ),
+          isTrue,
+        );
+        expect(
+          phonePlan.items.any(
+            (i) =>
+                i.itemKey == 'preset:preset_phone_1' &&
+                i.action == CloudSyncDiffAction.upload,
+          ),
+          isTrue,
+        );
+        expect(
+          phonePlan.items.any(
+            (i) =>
+                i.itemKey == 'preset:preset_pc_1' &&
+                i.action == CloudSyncDiffAction.download,
+          ),
+          isTrue,
+        );
+        await svcPhone.applySyncPlan(phonePlan, adapter: phoneAdapter);
+
+        expect(phoneAdapter.config.novelAiKey, 'pst-phone-only');
+        final phoneDs = phoneAdapter.config.llmProviders.firstWhere(
+          (p) => p.id == 'deepseek',
+        );
+        expect(phoneDs.apiKey, 'sk-phone-deepseek');
+        final phoneRelay = phoneAdapter.config.llmProviders.firstWhere(
+          (p) => p.id == 'provider_phone_1',
+        );
+        expect(phoneRelay.apiKey, 'sk-phone-relay');
+        expect(
+          phoneAdapter.config.llmProviders.any((p) => p.id == 'provider_pc_1'),
+          isTrue,
+        );
+        expect(
+          phoneAdapter.config.presets.any((p) => p.id == 'preset_pc_1'),
+          isTrue,
+        );
+        expect(
+          phoneAdapter.config.presets.any((p) => p.id == 'preset_phone_1'),
+          isTrue,
+        );
+
+        // 3. PC syncs again: must receive Phone's preset and Phone's provider without losing PC keys!
+        lib.setCustomStorageDirectory(rootPc.path);
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        expect(pcAdapter.config.novelAiKey, 'pst-pc-only');
+        expect(
+          pcAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'deepseek')
+              .apiKey,
+          'sk-pc-deepseek',
+        );
+        expect(
+          pcAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'provider_pc_1')
+              .apiKey,
+          'sk-pc-relay',
+        );
+        expect(
+          pcAdapter.config.llmProviders.any((p) => p.id == 'provider_phone_1'),
+          isTrue,
+        );
+        expect(
+          pcAdapter.config.presets.any((p) => p.id == 'preset_phone_1'),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'E2EE per-slot secret merge preserves unique keys on both devices and surfaces masked conflict for differing keys',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-e2ee');
+        final rootPc = await Directory.systemTemp.createTemp('cs_e2ee_pc_');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_e2ee_ph_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPc.delete(recursive: true);
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-e2ee',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'shared-strong-pass',
+        );
+
+        final pcAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(
+            novelAiKey: 'pst-pc-secret-1111',
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+                apiKey: 'sk-pc-ds-2222',
+              ),
+              LlmProviderConfig.defaultProviders[1].copyWith(apiKey: ''),
+            ],
+          ),
+        );
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(
+            novelAiKey: 'pst-phone-secret-9999',
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(apiKey: ''),
+              LlmProviderConfig.defaultProviders[1].copyWith(
+                apiKey: 'sk-phone-openai-8888',
+              ),
+            ],
+          ),
+        );
+
+        lib.setCustomStorageDirectory(rootPc.path);
+        final svcPc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final svcPhone = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        final plan = await svcPhone.previewSync(syncCfg, adapter: phoneAdapter);
+
+        final naiConflict = plan.items.firstWhere(
+          (i) => i.itemKey == 'secret:novelAiKey',
+        );
+        expect(naiConflict.action, CloudSyncDiffAction.conflict);
+        expect(naiConflict.isSecret, isTrue);
+        // Raw plaintext secrets must never appear in diff summaries or fields
+        expect(naiConflict.localSummary, isNot(contains('secret-9999')));
+        expect(naiConflict.remoteSummary, isNot(contains('secret-1111')));
+
+        expect(
+          plan.items.any(
+            (i) =>
+                i.itemKey == 'secret:llm:deepseek' &&
+                i.action == CloudSyncDiffAction.download,
+          ),
+          isTrue,
+        );
+        expect(
+          plan.items.any(
+            (i) =>
+                i.itemKey == 'secret:llm:openai' &&
+                i.action == CloudSyncDiffAction.upload,
+          ),
+          isTrue,
+        );
+
+        // User chooses keepLocal for novelAiKey on Phone -> both unique keys merge too
+        await svcPhone.applySyncPlan(
+          plan,
+          adapter: phoneAdapter,
+          resolutions: {naiConflict.id: CloudSyncResolution.keepLocal},
+        );
+        expect(phoneAdapter.config.novelAiKey, 'pst-phone-secret-9999');
+        expect(
+          phoneAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'deepseek')
+              .apiKey,
+          'sk-pc-ds-2222',
+        );
+        expect(
+          phoneAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'openai')
+              .apiKey,
+          'sk-phone-openai-8888',
+        );
+
+        // PC syncs and receives the resolved novelAiKey + Phone's OpenAI key
+        lib.setCustomStorageDirectory(rootPc.path);
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+        expect(pcAdapter.config.novelAiKey, 'pst-phone-secret-9999');
+        expect(
+          pcAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'openai')
+              .apiKey,
+          'sk-phone-openai-8888',
+        );
+      },
+    );
+
+    test(
+      '3-way conflict detection supports keepLocal override, auto-sync skips conflicts safely, and history persists diff items',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-conflict');
+        final rootPc = await Directory.systemTemp.createTemp('cs_cf_pc_');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_cf_ph_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPc.delete(recursive: true);
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-conflict',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.agentBundle},
+        );
+
+        const basePreset = AgentPreset(
+          id: 'shared_preset',
+          name: 'Shared V1',
+          description: 'base',
+          systemPrompt: 'v1 prompt',
+          isBuiltin: false,
+        );
+        final pcAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(presets: [...BuiltinPresets.all, basePreset]),
+        );
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(presets: [...BuiltinPresets.all]),
+        );
+
+        // Initial sync establishes common base digest on both devices
+        lib.setCustomStorageDirectory(rootPc.path);
+        final svcPc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final svcPhone = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        // Both devices edit the same preset independently
+        pcAdapter.config = pcAdapter.config.copyWith(
+          presets: [
+            ...BuiltinPresets.all,
+            basePreset.copyWith(name: 'PC Edit', systemPrompt: 'pc prompt v2'),
+          ],
+        );
+        lib.setCustomStorageDirectory(rootPc.path);
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        phoneAdapter.config = phoneAdapter.config.copyWith(
+          presets: [
+            ...BuiltinPresets.all,
+            basePreset.copyWith(
+              name: 'Phone Edit',
+              systemPrompt: 'phone prompt v2',
+            ),
+          ],
+        );
+        lib.setCustomStorageDirectory(rootPhone.path);
+
+        // Auto-sync must skip the conflict without clobbering Phone's edit
+        final autoRes = await svcPhone.sync(
+          syncCfg,
+          adapter: phoneAdapter,
+          isAuto: true,
+        );
+        expect(autoRes.skippedConflicts, 1);
+        expect(
+          phoneAdapter.config.presets
+              .firstWhere((p) => p.id == 'shared_preset')
+              .name,
+          'Phone Edit',
+        );
+
+        // Manual preview still detects the unresolved conflict with field diffs
+        final plan = await svcPhone.previewSync(syncCfg, adapter: phoneAdapter);
+        expect(plan.hasConflicts, isTrue);
+        final cfItem = plan.items.firstWhere(
+          (i) => i.itemKey == 'preset:shared_preset',
+        );
+        expect(cfItem.action, CloudSyncDiffAction.conflict);
+        expect(cfItem.fieldDiffs.any((f) => f.field == '预设名称'), isTrue);
+
+        // User explicitly picks keepLocal -> overrides remote cleanly & records history
+        final applied = await svcPhone.applySyncPlan(
+          plan,
+          adapter: phoneAdapter,
+          resolutions: {cfItem.id: CloudSyncResolution.keepLocal},
+        );
+        expect(applied.skippedConflicts, 0);
+
+        final history = await lib.loadCloudSyncHistory();
+        expect(history, isNotEmpty);
+        expect(
+          history.first.items.any(
+            (i) =>
+                i.itemKey == 'preset:shared_preset' &&
+                i.appliedResolution == CloudSyncResolution.keepLocal,
+          ),
+          isTrue,
+        );
+
+        // PC syncs and receives Phone's winning resolution
+        lib.setCustomStorageDirectory(rootPc.path);
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+        expect(
+          pcAdapter.config.presets
+              .firstWhere((p) => p.id == 'shared_preset')
+              .name,
+          'Phone Edit',
+        );
+      },
+    );
+
+    test(
+      'legacy singleton profiles doc migrates cleanly to granular provider sync without wiping Phone API keys',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-legacy');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_leg_ph_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        // Pre-populate server with legacy singleton `profiles` document from an older PC build
+        server.scopeRevs['default::provider_profiles'] = 1;
+        server.docsByNsScope['default::provider_profiles'] = {
+          'profiles': {
+            'docKey': 'profiles',
+            'payload': CloudSyncCodecs.extractRedactedProviderProfiles(
+              AppConfig(
+                llmProviders: [
+                  LlmProviderConfig.defaultDeepSeekProvider,
+                  const LlmProviderConfig(
+                    id: 'provider_legacy_pc',
+                    name: 'Legacy PC Relay',
+                    baseUrl: 'https://legacy-pc.example/v1',
+                    apiKey: 'sk-should-be-redacted',
+                    activeModelId: 'gpt-4o',
+                    models: [LlmModelConfig(id: 'gpt-4o', name: 'GPT-4o')],
+                  ),
+                ],
+              ),
+            ),
+            'blobHashes': <String>[],
+            'updatedAt': DateTime.utc(2026, 12, 5, 10, 0).toIso8601String(),
+            'deletedAt': null,
+            'revision': 1,
+          },
+        };
+
+        final lib = PromptLibraryService.instance;
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: AppConfig(
+            llmProviders: [
+              LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+                apiKey: 'sk-phone-ds-keep',
+              ),
+              const LlmProviderConfig(
+                id: 'provider_phone_custom',
+                name: 'Phone Custom',
+                baseUrl: 'https://phone-only.example/v1',
+                apiKey: 'sk-phone-custom-keep',
+                activeModelId: 'm1',
+                models: [LlmModelConfig(id: 'm1', name: 'M1')],
+              ),
+            ],
+          ),
+        );
+
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-legacy',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+        );
+        final svc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svc.sync(syncCfg, adapter: phoneAdapter);
+
+        expect(
+          phoneAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'deepseek')
+              .apiKey,
+          'sk-phone-ds-keep',
+        );
+        expect(
+          phoneAdapter.config.llmProviders
+              .firstWhere((p) => p.id == 'provider_phone_custom')
+              .apiKey,
+          'sk-phone-custom-keep',
+        );
+        expect(
+          phoneAdapter.config.llmProviders.any(
+            (p) => p.id == 'provider_legacy_pc',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }
 

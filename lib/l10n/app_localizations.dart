@@ -10290,6 +10290,203 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'推荐'**
   String get cloudSyncSelectDefaultScopes;
+
+  /// No description provided for @cloudSyncDiffTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步变更预览'**
+  String get cloudSyncDiffTitle;
+
+  /// No description provided for @cloudSyncDiffConfirmButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认同步'**
+  String get cloudSyncDiffConfirmButton;
+
+  /// No description provided for @cloudSyncDiffFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部 ({count})'**
+  String cloudSyncDiffFilterAll(int count);
+
+  /// No description provided for @cloudSyncDiffFilterConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'冲突 ({count})'**
+  String cloudSyncDiffFilterConflict(int count);
+
+  /// No description provided for @cloudSyncDiffFilterUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传 ({count})'**
+  String cloudSyncDiffFilterUpload(int count);
+
+  /// No description provided for @cloudSyncDiffFilterDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载 ({count})'**
+  String cloudSyncDiffFilterDownload(int count);
+
+  /// No description provided for @cloudSyncDiffFilterDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 ({count})'**
+  String cloudSyncDiffFilterDelete(int count);
+
+  /// No description provided for @cloudSyncDiffFilterSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过 ({count})'**
+  String cloudSyncDiffFilterSkipped(int count);
+
+  /// No description provided for @cloudSyncDiffActionUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传'**
+  String get cloudSyncDiffActionUpload;
+
+  /// No description provided for @cloudSyncDiffActionDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get cloudSyncDiffActionDownload;
+
+  /// No description provided for @cloudSyncDiffActionDeleteLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'删本地'**
+  String get cloudSyncDiffActionDeleteLocal;
+
+  /// No description provided for @cloudSyncDiffActionDeleteRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'删云端'**
+  String get cloudSyncDiffActionDeleteRemote;
+
+  /// No description provided for @cloudSyncDiffActionConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'冲突'**
+  String get cloudSyncDiffActionConflict;
+
+  /// No description provided for @cloudSyncDiffKeepLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留本地'**
+  String get cloudSyncDiffKeepLocal;
+
+  /// No description provided for @cloudSyncDiffKeepRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留云端'**
+  String get cloudSyncDiffKeepRemote;
+
+  /// No description provided for @cloudSyncDiffApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行'**
+  String get cloudSyncDiffApply;
+
+  /// No description provided for @cloudSyncDiffSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过'**
+  String get cloudSyncDiffSkip;
+
+  /// No description provided for @cloudSyncDiffBulkKeepLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'冲突全留本地'**
+  String get cloudSyncDiffBulkKeepLocal;
+
+  /// No description provided for @cloudSyncDiffBulkKeepRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'冲突全留云端'**
+  String get cloudSyncDiffBulkKeepRemote;
+
+  /// No description provided for @cloudSyncDiffLocalSide.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地'**
+  String get cloudSyncDiffLocalSide;
+
+  /// No description provided for @cloudSyncDiffRemoteSide.
+  ///
+  /// In zh, this message translates to:
+  /// **'云端'**
+  String get cloudSyncDiffRemoteSide;
+
+  /// No description provided for @cloudSyncDiffFooterSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传 {upload} · 下载 {download} · 删除 {delete} · 跳过 {skip}'**
+  String cloudSyncDiffFooterSummary(
+    int upload,
+    int download,
+    int delete,
+    int skip,
+  );
+
+  /// No description provided for @cloudSyncDiffNoMatchingItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前筛选下无变更项'**
+  String get cloudSyncDiffNoMatchingItems;
+
+  /// No description provided for @cloudSyncHistoryButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步记录'**
+  String get cloudSyncHistoryButton;
+
+  /// No description provided for @cloudSyncHistoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步记录'**
+  String get cloudSyncHistoryTitle;
+
+  /// No description provided for @cloudSyncHistoryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无同步记录'**
+  String get cloudSyncHistoryEmpty;
+
+  /// No description provided for @cloudSyncHistoryModeAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get cloudSyncHistoryModeAuto;
+
+  /// No description provided for @cloudSyncHistoryModeManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动'**
+  String get cloudSyncHistoryModeManual;
+
+  /// No description provided for @cloudSyncHistoryModeForcePush.
+  ///
+  /// In zh, this message translates to:
+  /// **'覆盖云端'**
+  String get cloudSyncHistoryModeForcePush;
+
+  /// No description provided for @cloudSyncHistoryModeForcePull.
+  ///
+  /// In zh, this message translates to:
+  /// **'覆盖本地'**
+  String get cloudSyncHistoryModeForcePull;
+
+  /// No description provided for @cloudSyncPendingConflictsBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步检测到 {count} 处冲突已暂停覆盖，点击核对并选择保留哪边'**
+  String cloudSyncPendingConflictsBanner(int count);
+
+  /// No description provided for @cloudSyncResolveConflictsButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理冲突'**
+  String get cloudSyncResolveConflictsButton;
 }
 
 class _AppLocalizationsDelegate

@@ -5617,4 +5617,121 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSyncSelectDefaultScopes => '推荐';
+
+  @override
+  String get cloudSyncDiffTitle => '同步变更预览';
+
+  @override
+  String get cloudSyncDiffConfirmButton => '确认同步';
+
+  @override
+  String cloudSyncDiffFilterAll(int count) {
+    return '全部 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterConflict(int count) {
+    return '冲突 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterUpload(int count) {
+    return '上传 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterDownload(int count) {
+    return '下载 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterDelete(int count) {
+    return '删除 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffFilterSkipped(int count) {
+    return '跳过 ($count)';
+  }
+
+  @override
+  String get cloudSyncDiffActionUpload => '上传';
+
+  @override
+  String get cloudSyncDiffActionDownload => '下载';
+
+  @override
+  String get cloudSyncDiffActionDeleteLocal => '删本地';
+
+  @override
+  String get cloudSyncDiffActionDeleteRemote => '删云端';
+
+  @override
+  String get cloudSyncDiffActionConflict => '冲突';
+
+  @override
+  String get cloudSyncDiffKeepLocal => '保留本地';
+
+  @override
+  String get cloudSyncDiffKeepRemote => '保留云端';
+
+  @override
+  String get cloudSyncDiffApply => '执行';
+
+  @override
+  String get cloudSyncDiffSkip => '跳过';
+
+  @override
+  String get cloudSyncDiffBulkKeepLocal => '冲突全留本地';
+
+  @override
+  String get cloudSyncDiffBulkKeepRemote => '冲突全留云端';
+
+  @override
+  String get cloudSyncDiffLocalSide => '本地';
+
+  @override
+  String get cloudSyncDiffRemoteSide => '云端';
+
+  @override
+  String cloudSyncDiffFooterSummary(
+    int upload,
+    int download,
+    int delete,
+    int skip,
+  ) {
+    return '上传 $upload · 下载 $download · 删除 $delete · 跳过 $skip';
+  }
+
+  @override
+  String get cloudSyncDiffNoMatchingItems => '当前筛选下无变更项';
+
+  @override
+  String get cloudSyncHistoryButton => '同步记录';
+
+  @override
+  String get cloudSyncHistoryTitle => '云同步记录';
+
+  @override
+  String get cloudSyncHistoryEmpty => '暂无同步记录';
+
+  @override
+  String get cloudSyncHistoryModeAuto => '自动';
+
+  @override
+  String get cloudSyncHistoryModeManual => '手动';
+
+  @override
+  String get cloudSyncHistoryModeForcePush => '覆盖云端';
+
+  @override
+  String get cloudSyncHistoryModeForcePull => '覆盖本地';
+
+  @override
+  String cloudSyncPendingConflictsBanner(int count) {
+    return '自动同步检测到 $count 处冲突已暂停覆盖，点击核对并选择保留哪边';
+  }
+
+  @override
+  String get cloudSyncResolveConflictsButton => '处理冲突';
 }

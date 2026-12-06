@@ -17,6 +17,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../../studio/widgets/cloud_sync_diff_dialog.dart';
 import 'settings_shared.dart';
 
 /// 格式化一次全域云同步的结果摘要文案
@@ -232,11 +233,13 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
     if (!mounted) return;
 
     try {
-      final result = await widget.viewModel.syncCloudData(
+      final result = await runInteractiveCloudSync(
+        context,
+        viewModel: widget.viewModel,
         mode: mode,
         overrideConfig: cfg,
       );
-      if (!mounted) return;
+      if (!mounted || result == null) return;
       final summary = formatCloudSyncSummary(l10n, result);
       final warningSuffix = result.warnings.isNotEmpty
           ? '\n${result.warnings.join('\n')}'
@@ -268,6 +271,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
         duration: const Duration(seconds: 3),
       );
     }
+  }
+
+  Future<void> _handleOpenHistory() async {
+    final history = await widget.viewModel.loadCloudSyncHistory();
+    if (!mounted) return;
+    await CloudSyncHistoryDialog.show(context, history: history);
   }
 
   Future<void> _handleRunGc() async {
@@ -349,9 +358,18 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                   // 1. 状态与操作概览
                   AppSectionHeader(
                     title: l10n.cloudSyncStatusSection,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    trailing: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
+                        AppActionButton(
+                          key: const Key('cloud_sync_history_button'),
+                          icon: Icons.history_rounded,
+                          label: l10n.cloudSyncHistoryButton,
+                          variant: AppActionButtonVariant.ghost,
+                          height: SettingsMetrics.toolbarHeight,
+                          onPressed: busy ? null : _handleOpenHistory,
+                        ),
                         AppActionButton(
                           key: const Key('cloud_sync_test_button'),
                           icon: Icons.network_check_rounded,
@@ -364,7 +382,6 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                               ? null
                               : _handleTestConnection,
                         ),
-                        const SizedBox(width: 8),
                         AppActionButton(
                           key: const Key('cloud_sync_now_button'),
                           icon: Icons.cloud_sync_outlined,
@@ -426,6 +443,54 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                             ),
                           ],
                         ),
+                        if (ctrl.hasPendingConflicts) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.warning.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: colors.warning.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 16,
+                                  color: colors.warning,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.cloudSyncPendingConflictsBanner(
+                                      ctrl.pendingConflictCount,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                AppActionButton(
+                                  label: l10n.cloudSyncResolveConflictsButton,
+                                  variant: AppActionButtonVariant.outlined,
+                                  height: 28,
+                                  onPressed: (!isReady || busy)
+                                      ? null
+                                      : () => _handleSync(
+                                          PromptLibrarySyncMode.merge,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (_statusMessage.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           SettingsStatusBanner(

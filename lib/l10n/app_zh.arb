@@ -2550,5 +2550,80 @@
     }
   },
   "cloudSyncSelectAllScopes": "全选",
-  "cloudSyncSelectDefaultScopes": "推荐"
+  "cloudSyncSelectDefaultScopes": "推荐",
+  "cloudSyncDiffTitle": "同步变更预览",
+  "cloudSyncDiffConfirmButton": "确认同步",
+  "cloudSyncDiffFilterAll": "全部 ({count})",
+  "@cloudSyncDiffFilterAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterConflict": "冲突 ({count})",
+  "@cloudSyncDiffFilterConflict": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterUpload": "上传 ({count})",
+  "@cloudSyncDiffFilterUpload": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterDownload": "下载 ({count})",
+  "@cloudSyncDiffFilterDownload": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterDelete": "删除 ({count})",
+  "@cloudSyncDiffFilterDelete": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffFilterSkipped": "跳过 ({count})",
+  "@cloudSyncDiffFilterSkipped": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffActionUpload": "上传",
+  "cloudSyncDiffActionDownload": "下载",
+  "cloudSyncDiffActionDeleteLocal": "删本地",
+  "cloudSyncDiffActionDeleteRemote": "删云端",
+  "cloudSyncDiffActionConflict": "冲突",
+  "cloudSyncDiffKeepLocal": "保留本地",
+  "cloudSyncDiffKeepRemote": "保留云端",
+  "cloudSyncDiffApply": "执行",
+  "cloudSyncDiffSkip": "跳过",
+  "cloudSyncDiffBulkKeepLocal": "冲突全留本地",
+  "cloudSyncDiffBulkKeepRemote": "冲突全留云端",
+  "cloudSyncDiffLocalSide": "本地",
+  "cloudSyncDiffRemoteSide": "云端",
+  "cloudSyncDiffFooterSummary": "上传 {upload} · 下载 {download} · 删除 {delete} · 跳过 {skip}",
+  "@cloudSyncDiffFooterSummary": {
+    "placeholders": {
+      "upload": {"type": "int"},
+      "download": {"type": "int"},
+      "delete": {"type": "int"},
+      "skip": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffNoMatchingItems": "当前筛选下无变更项",
+  "cloudSyncHistoryButton": "同步记录",
+  "cloudSyncHistoryTitle": "云同步记录",
+  "cloudSyncHistoryEmpty": "暂无同步记录",
+  "cloudSyncHistoryModeAuto": "自动",
+  "cloudSyncHistoryModeManual": "手动",
+  "cloudSyncHistoryModeForcePush": "覆盖云端",
+  "cloudSyncHistoryModeForcePull": "覆盖本地",
+  "cloudSyncPendingConflictsBanner": "自动同步检测到 {count} 处冲突已暂停覆盖，点击核对并选择保留哪边",
+  "@cloudSyncPendingConflictsBanner": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncResolveConflictsButton": "处理冲突"
 }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../../core/harness/mcp/mcp_models.dart';
 import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
 import '../../core/harness/tools/agent_tool.dart';
@@ -22,6 +23,8 @@ import 'prompt_library_vector_service.dart';
 import 'session_log_service.dart';
 import 'skill_package_service.dart';
 import 'usage_ledger_service.dart';
+
+part 'cloud_sync_plan_helpers.dart';
 
 /// 全域云同步本地数据宿主适配器（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
 abstract interface class CloudSyncLocalAdapter {
@@ -76,11 +79,18 @@ class _CountingHttpClient {
 
 /// 全域云同步核心服务 (Cloudflare Workers + D1, Protocol v2)
 ///
-/// 免费额度防爆保障：
-/// - 单次同步通过 POST /api/v2/sync/pull + POST /api/v2/sync/push 合并所有已勾选模块
-/// - 无本地及远端变动时仅消耗 1 次 Worker 请求与极少 D1 行读
-/// - 全模块二进制共享 1 次 POST /api/blobs/check，按 SHA-256 全局去重
-/// - 自动同步内置每日请求预算软上限，达标立即熔断零请求返回
+/// 两阶段安全同步架构：
+/// 1. [previewSync]：仅发起 1 次批量 pull，执行 3-way 变更与冲突分析，零写入零副作用，
+///    输出可供 Diff 界面展示与逐项裁决的 [CloudSyncPlan]。
+/// 2. [applySyncPlan]：复用预览结果直接执行 Blob 去重传输、单次批量 push 与本地落盘，
+///    不重复 pull，不浪费免费请求额度，并持久化本次同步明细到历史记录。
+///
+/// 安全保障：
+/// - `provider_profiles` 按单供应商 / 单 HTTP MCP / 语义检索 / 激活选择细粒度同步，
+///   彻底杜绝整表覆盖导致的本地供应商丢失与 API Key 清空。
+/// - E2EE 密钥按单槽位（NovelAI / AnySearch / 各 LLM / 各 MCP）双向合并与冲突检测，
+///   空远端值绝不擦除本地已有密钥。
+/// - 用户显式选择“保留本地”覆盖冲突时自动递增推送时间戳，保证 Worker v2 无条件接受。
 class CloudSyncService {
   CloudSyncService({
     PromptLibraryService? libraryService,
@@ -119,7 +129,11 @@ class CloudSyncService {
       final data = _decodeJsonResponse(resp);
       final health = CloudSyncHealth.fromJson(data);
       final state = await _library.loadCloudSyncState();
-      await _recordDailyRequests(state, client.requestCount, protocolVersion: health.protocolVersion);
+      await _recordDailyRequests(
+        state,
+        client.requestCount,
+        protocolVersion: health.protocolVersion,
+      );
       return health;
     });
   }
@@ -146,30 +160,12 @@ class CloudSyncService {
     });
   }
 
-  /// 执行全域云同步（单飞锁防并发重入）
-  Future<CloudSyncResult> sync(
+  /// 阶段一：拉取云端增量并构建差异与冲突预览计划（零本地写入、零远端写入）
+  Future<CloudSyncPlan> previewSync(
     CloudSyncConfig config, {
     required CloudSyncLocalAdapter adapter,
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     bool isAuto = false,
-    void Function(String stage)? onStatus,
-  }) {
-    final active = _inFlightSync;
-    if (active != null) return active;
-    return _inFlightSync = _performSync(
-      config,
-      adapter: adapter,
-      mode: mode,
-      isAuto: isAuto,
-      onStatus: onStatus,
-    ).whenComplete(() => _inFlightSync = null);
-  }
-
-  Future<CloudSyncResult> _performSync(
-    CloudSyncConfig config, {
-    required CloudSyncLocalAdapter adapter,
-    required PromptLibrarySyncMode mode,
-    required bool isAuto,
     void Function(String stage)? onStatus,
   }) async {
     _validateConfig(config);
@@ -182,21 +178,19 @@ class CloudSyncService {
     final state = await _library.loadCloudSyncState();
     final budget = config.normalizedDailyRequestBudget;
     final usedToday = state.requestsUsedToday();
+    final nowUtc = DateTime.now().toUtc();
 
-    // 自动同步触达每日预算软上限时立即熔断，零网络请求返回
     if (isAuto && usedToday >= budget) {
-      return CloudSyncResult(
+      return CloudSyncPlan(
         mode: mode,
-        scopes: const {},
-        uploadedBlobs: 0,
-        downloadedBlobs: 0,
+        items: const [],
+        warnings: ['今日自动同步请求已达上限 ($usedToday/$budget)，已暂停自动同步以保护免费额度'],
+        workerProtocolVersion: state.lastWorkerProtocolVersion,
         httpRequests: 0,
         dailyRequestsUsed: usedToday,
         dailyRequestBudget: budget,
-        workerProtocolVersion: state.lastWorkerProtocolVersion,
         skippedByBudget: true,
-        warnings: ['今日自动同步请求已达上限 ($usedToday/$budget)，已暂停自动同步以保护免费额度'],
-        syncedAt: DateTime.now().toUtc(),
+        generatedAt: nowUtc,
       );
     }
 
@@ -205,16 +199,37 @@ class CloudSyncService {
           .where(config.isScopeEnabled)
           .toList(growable: false);
 
-      // 1. 尝试调用 v2 批量拉取接口 (单次 HTTP 请求检查全部已选模块)
       status('正在批量检查云端变更...');
       final pullUri = config.resolveApiUri('/api/v2/sync/pull')!;
       final cursors = <String, int>{};
       final fullScopes = <String>[];
+      final localConfigForCursor = adapter.readConfig();
       for (final scope in enabledList) {
         final rev = state.scopeRevisions[scope.id];
+        final needsProviderGranularMigration =
+            scope == CloudSyncScope.providerProfiles &&
+            (state.pushedDocDigests[scope.id]?.containsKey(
+                  CloudSyncCodecs.legacyProfilesDocKey,
+                ) ??
+                false) &&
+            !(state.pushedDocDigests[scope.id]?.keys.any(
+                  CloudSyncCodecs.isGranularProviderDocKey,
+                ) ??
+                false);
+        // 若开启了 E2EE 且本机密钥相对上次同步发生变动，拉取完整 provider_profiles 以便与远端 secrets_e2ee 逐槽位无损合并
+        final localSecretsChangedForE2ee =
+            scope == CloudSyncScope.providerProfiles &&
+            config.canSyncSecretsE2ee &&
+            _hasLocalSecretSlotChanges(
+              localConfigForCursor,
+              state.pushedDocDigests[scope.id] ?? const {},
+            );
         if (mode == PromptLibrarySyncMode.forcePull ||
+            mode == PromptLibrarySyncMode.forcePush ||
             rev == null ||
-            rev <= 0) {
+            rev <= 0 ||
+            needsProviderGranularMigration ||
+            localSecretsChangedForE2ee) {
           fullScopes.add(scope.id);
         } else {
           cursors[scope.id] = rev;
@@ -235,15 +250,43 @@ class CloudSyncService {
         }),
       );
 
-      // 兼容旧版 v1 Worker：优雅回退并提醒升级
       if (pullResp.statusCode == 404) {
-        return _fallbackLegacyV1Sync(
-          config: config,
-          adapter: adapter,
+        await _recordDailyRequests(state, client.requestCount, protocolVersion: 1);
+        final usedAfter = (await _library.loadCloudSyncState()).requestsUsedToday();
+        return CloudSyncPlan(
           mode: mode,
-          state: state,
-          initialRequests: client.requestCount,
-          status: status,
+          items: [
+            CloudSyncDiffItem(
+              id: 'legacy_v1::prompt_library',
+              scope: CloudSyncScope.promptLibrary,
+              itemKey: 'legacy_v1',
+              title: '词组合预设库 (Worker v1 兼容模式)',
+              subtitle: '检测到旧版 Worker，仅同步词库条目',
+              action: mode == PromptLibrarySyncMode.forcePush
+                  ? CloudSyncDiffAction.upload
+                  : CloudSyncDiffAction.download,
+              defaultResolution: mode == PromptLibrarySyncMode.forcePush
+                  ? CloudSyncResolution.keepLocal
+                  : CloudSyncResolution.keepRemote,
+            ),
+          ],
+          warnings: const [
+            '当前云端 Worker 仍为旧版 v1，本次仅同步词库条目；请重新执行 npm run deploy 升级到 v2',
+          ],
+          workerProtocolVersion: 1,
+          httpRequests: client.requestCount,
+          dailyRequestsUsed: usedAfter,
+          dailyRequestBudget: budget,
+          generatedAt: nowUtc,
+          executionContext: _PreparedSyncContext(
+            config: config,
+            mode: mode,
+            isAuto: isAuto,
+            initialState: state,
+            workerProtocolVersion: 1,
+            preparedAtUtc: nowUtc,
+            isLegacyV1Fallback: true,
+          ),
         );
       }
 
@@ -253,9 +296,258 @@ class CloudSyncService {
           ? Map<String, dynamic>.from(pullJson['scopes'] as Map)
           : <String, dynamic>{};
 
-      final nowUtc = DateTime.now().toUtc();
+      await _recordDailyRequests(
+        state,
+        client.requestCount,
+        protocolVersion: workerProto,
+      );
+      final updatedStateAfterPull = await _library.loadCloudSyncState();
+
       final warnings = <String>[];
+      final allDiffItems = <CloudSyncDiffItem>[];
+      final localConfig = adapter.readConfig();
+
+      // A. 词库 (prompt_library)
+      _PreparedPromptLibraryScope? preparedPromptLib;
+      if (config.isScopeEnabled(CloudSyncScope.promptLibrary)) {
+        preparedPromptLib = await _preparePromptLibraryScope(
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.promptLibrary.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.promptLibrary.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.promptLibrary.id]),
+          state: state,
+        );
+        for (final item in preparedPromptLib.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // B. 待整理区 (prompt_inbox)
+      _PreparedDocScope? preparedInbox;
+      if (config.isScopeEnabled(CloudSyncScope.promptInbox)) {
+        preparedInbox = await _prepareInboxScope(
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.promptInbox.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.promptInbox.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.promptInbox.id]),
+          state: state,
+        );
+        for (final item in preparedInbox.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // C. 通用偏好 & 默认参数 (preferences)
+      _PreparedPreferencesScope? preparedPrefs;
+      if (config.isScopeEnabled(CloudSyncScope.preferences)) {
+        preparedPrefs = await _preparePreferencesScope(
+          mode: mode,
+          prevCursor: state.scopeRevisions[CloudSyncScope.preferences.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.preferences.id]),
+          localConfig: localConfig,
+          state: state,
+          nowUtc: nowUtc,
+        );
+        if (preparedPrefs.item != null) {
+          allDiffItems.add(preparedPrefs.item!.diffItem);
+        }
+      }
+
+      // D. Agent 预设 / 自定义工具 / 自定义技能包 (agent_bundle)
+      _PreparedDocScope? preparedAgentBundle;
+      if (config.isScopeEnabled(CloudSyncScope.agentBundle)) {
+        preparedAgentBundle = await _prepareAgentBundleScope(
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.agentBundle.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.agentBundle.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.agentBundle.id]),
+          localConfig: localConfig,
+          skillPkgSvc: adapter.skillPackageService,
+          state: state,
+          nowUtc: nowUtc,
+        );
+        for (final item in preparedAgentBundle.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // E. Token 账单账本 (usage_ledger)
+      _PreparedUsageLedgerScope? preparedLedger;
+      if (config.isScopeEnabled(CloudSyncScope.usageLedger) &&
+          adapter.usageLedger != null) {
+        preparedLedger = _prepareUsageLedgerScope(
+          mode: mode,
+          prevCursor: state.scopeRevisions[CloudSyncScope.usageLedger.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.usageLedger.id]),
+          ledger: adapter.usageLedger!,
+          state: state,
+        );
+        for (final item in preparedLedger.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // F. 供应商/MCP/语义搜索档案 + 可选 E2EE 逐槽位密钥 (provider_profiles)
+      _PreparedProviderProfilesScope? preparedProviders;
+      if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
+        preparedProviders = _prepareProviderProfilesScope(
+          config: config,
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.providerProfiles.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.providerProfiles.id],
+          remoteScope: _mapOf(
+            remoteScopesRaw[CloudSyncScope.providerProfiles.id],
+          ),
+          localConfig: localConfig,
+          state: state,
+          nowUtc: nowUtc,
+          warnings: warnings,
+        );
+        for (final item in preparedProviders.profileItems) {
+          allDiffItems.add(item.diffItem);
+        }
+        for (final item in preparedProviders.secretItems) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // G. Agent 对话会话历史 (sessions)
+      _PreparedDocScope? preparedSessions;
+      if (config.isScopeEnabled(CloudSyncScope.sessions) &&
+          adapter.sessionLog != null &&
+          adapter.sessionLog!.isInitialized) {
+        preparedSessions = await _prepareSessionsScope(
+          config: config,
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.sessions.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.sessions.id],
+          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.sessions.id]),
+          sessionLog: adapter.sessionLog!,
+          state: state,
+          warnings: warnings,
+        );
+        for (final item in preparedSessions.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      // H. 个人词库语义向量缓存 (library_vectors)
+      _PreparedDocScope? preparedVectors;
+      if (config.isScopeEnabled(CloudSyncScope.libraryVectors) &&
+          adapter.vectorService != null) {
+        preparedVectors = await _prepareVectorsScope(
+          mode: mode,
+          usedCursor: cursors.containsKey(CloudSyncScope.libraryVectors.id),
+          prevCursor: state.scopeRevisions[CloudSyncScope.libraryVectors.id],
+          remoteScope: _mapOf(
+            remoteScopesRaw[CloudSyncScope.libraryVectors.id],
+          ),
+          vectorSvc: adapter.vectorService!,
+          state: state,
+          nowUtc: nowUtc,
+          warnings: warnings,
+        );
+        for (final item in preparedVectors.items) {
+          allDiffItems.add(item.diffItem);
+        }
+      }
+
+      return CloudSyncPlan(
+        mode: mode,
+        items: List.unmodifiable(allDiffItems),
+        warnings: List.unmodifiable(warnings),
+        workerProtocolVersion: workerProto,
+        httpRequests: client.requestCount,
+        dailyRequestsUsed: updatedStateAfterPull.requestsUsedToday(nowUtc),
+        dailyRequestBudget: budget,
+        generatedAt: nowUtc,
+        executionContext: _PreparedSyncContext(
+          config: config,
+          mode: mode,
+          isAuto: isAuto,
+          initialState: updatedStateAfterPull,
+          workerProtocolVersion: workerProto,
+          preparedAtUtc: nowUtc,
+          warnings: warnings,
+          promptLibrary: preparedPromptLib,
+          promptInbox: preparedInbox,
+          preferences: preparedPrefs,
+          agentBundle: preparedAgentBundle,
+          usageLedger: preparedLedger,
+          providerProfiles: preparedProviders,
+          sessions: preparedSessions,
+          libraryVectors: preparedVectors,
+        ),
+      );
+    });
+  }
+
+  /// 阶段二：按用户（或策略）裁决后的 [resolutions] 执行同步计划，不重复 pull
+  Future<CloudSyncResult> applySyncPlan(
+    CloudSyncPlan plan, {
+    required CloudSyncLocalAdapter adapter,
+    Map<String, CloudSyncResolution> resolutions = const {},
+    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+    void Function(String stage)? onStatus,
+  }) async {
+    if (plan.skippedByBudget) {
+      return CloudSyncResult(
+        mode: plan.mode,
+        scopes: const {},
+        uploadedBlobs: 0,
+        downloadedBlobs: 0,
+        httpRequests: 0,
+        dailyRequestsUsed: plan.dailyRequestsUsed,
+        dailyRequestBudget: plan.dailyRequestBudget,
+        workerProtocolVersion: plan.workerProtocolVersion,
+        skippedByBudget: true,
+        warnings: plan.warnings,
+        syncedAt: plan.generatedAt,
+      );
+    }
+
+    final ctx = plan.executionContext;
+    if (ctx is! _PreparedSyncContext) {
+      throw const PromptLibrarySyncException('同步计划已失效，请重新检查变更');
+    }
+
+    void status(String msg) => onStatus?.call(msg);
+
+    if (ctx.isLegacyV1Fallback) {
+      return _fallbackLegacyV1Sync(
+        config: ctx.config,
+        adapter: adapter,
+        mode: ctx.mode,
+        state: ctx.initialState,
+        initialRequests: plan.httpRequests,
+        status: status,
+      );
+    }
+
+    CloudSyncResolution resolveFor(CloudSyncDiffItem item) {
+      final explicit = resolutions[item.id];
+      if (explicit != null) return explicit;
+      if (item.isConflict) {
+        return switch (conflictPolicy) {
+          CloudSyncConflictPolicy.skipConflicts => CloudSyncResolution.skip,
+          CloudSyncConflictPolicy.preferLocal => CloudSyncResolution.keepLocal,
+          CloudSyncConflictPolicy.preferRemote =>
+            CloudSyncResolution.keepRemote,
+          CloudSyncConflictPolicy.autoMerge => item.defaultResolution,
+        };
+      }
+      return item.defaultResolution;
+    }
+
+    return _withClient((client) async {
+      final config = ctx.config;
+      final mode = ctx.mode;
+      final state = ctx.initialState;
+      final nowUtc = DateTime.now().toUtc();
+      final warnings = List<String>.from(ctx.warnings);
       final scopeSummaries = <CloudSyncScope, CloudSyncScopeSummary>{};
+      final recordedItems = <CloudSyncDiffItem>[];
+      var skippedConflicts = 0;
 
       final nextRevisions = Map<String, int>.from(state.scopeRevisions);
       final nextTombstones = <String, Map<String, DateTime>>{
@@ -273,9 +565,9 @@ class CloudSyncService {
       List<RemotePromptEntryRecord>? pendingPromptPushEntries;
       var promptPushRequested = false;
 
-      // 各模块延迟应用回调（等所有必要 Blob 下载完成后统一落盘）
-      final neededDownloadBlobs = <String, String>{}; // hash -> extHint
-      final postDownloadApplies = <Future<void> Function(Map<String, Uint8List>)>[];
+      final neededDownloadBlobs = <String, String>{};
+      final postDownloadApplies =
+          <Future<void> Function(Map<String, Uint8List>)>[];
       var workingConfig = adapter.readConfig();
       var configChanged = false;
       var promptLibraryChanged = false;
@@ -284,470 +576,347 @@ class CloudSyncService {
       var ledgerChanged = false;
       var vectorsChanged = false;
 
-      // -------------------- A. 词库 (prompt_library) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.promptLibrary)) {
-        final remoteScope = _mapOf(remoteScopesRaw[CloudSyncScope.promptLibrary.id]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final unchanged = remoteScope['unchanged'] == true;
-        final rawEntries = remoteScope['entries'] is List
-            ? (remoteScope['entries'] as List)
-            : const [];
-        final remoteRecords = <RemotePromptEntryRecord>[
-          for (final item in rawEntries)
-            if (item is Map)
-              RemotePromptEntryRecord.fromJson(Map<String, dynamic>.from(item)),
-        ];
+      // -------------------- A. 应用词库 (prompt_library) --------------------
+      if (ctx.promptLibrary != null) {
+        final pl = ctx.promptLibrary!;
+        final scopeId = CloudSyncScope.promptLibrary.id;
+        final toPush = <RemotePromptEntryRecord>[];
+        final pulledActive = <RemotePromptEntryRecord>[];
+        final deletedLocalIds = <String>{};
+        var deletedRemoteCount = 0;
+        var hadSkippedRemote = false;
 
-        final localEntries = await _library.loadEntries();
-        final legacyState = await _library.loadSyncState();
-        final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
-          legacyState.previewHashCache,
+        final nextPromptTombs = Map<String, DateTime>.from(
+          pl.legacyState.tombstones,
+        )..addAll(pl.passiveRemoteTombstones);
+        final updatedDigests = Map<String, String>.from(
+          mode == PromptLibrarySyncMode.forcePull
+              ? const <String, String>{}
+              : pl.prevDigests,
         );
-        final localPathHashes = await _collectLocalPathHashes(
-          localEntries.expand((e) => e.managedImagePaths).toSet(),
-          hashCache,
-        );
-        final localPreviewById = <String, LocalPreviewHashInfo>{
-          for (final e in localEntries)
-            if (e.previewImagePath != null &&
-                localPathHashes.containsKey(e.previewImagePath!.trim()))
-              e.id: localPathHashes[e.previewImagePath!.trim()]!,
-        };
-        final hashToLocalPath = _buildHashToLocalPath(localPathHashes, hashCache);
+        // 保留未变动的本地条目摘要
+        if (mode != PromptLibrarySyncMode.forcePull) {
+          updatedDigests.addAll(pl.currentDigests);
+        }
 
-        final prevPromptDigests = Map<String, String>.from(
-          nextDigests[CloudSyncScope.promptLibrary.id] ?? const {},
-        );
-        final currentPromptDigests = <String, String>{};
-        for (final entry in localEntries) {
-          final rec = RemotePromptEntryRecord.fromLocalEntry(
-            entry,
-            previewHash: localPreviewById[entry.id]?.hash,
-            previewExt: localPreviewById[entry.id]?.ext,
-            pathHashes: localPathHashes,
-          );
-          currentPromptDigests[entry.id] = CloudSyncCodecs.stableJsonDigest(
-            rec.toJson(),
+        for (final pItem in pl.items) {
+          final res = resolveFor(pItem.diffItem);
+          recordedItems.add(pItem.diffItem.copyWith(appliedResolution: res));
+          if (res == CloudSyncResolution.skip) {
+            if (pItem.diffItem.isConflict) skippedConflicts++;
+            if (pItem.remoteRecord != null) hadSkippedRemote = true;
+            continue;
+          }
+          if (res == CloudSyncResolution.keepLocal) {
+            if (pItem.localRecord != null) {
+              final pushRec = pItem.diffItem.isConflict
+                  ? RemotePromptEntryRecord.fromLocalEntry(
+                      pItem.localEntry!.copyWith(
+                        updatedAt: _ensurePushTimestampBeatsRemote(
+                          nowUtc,
+                          pItem.remoteRecord?.effectiveTimestamp,
+                        ),
+                      ),
+                      previewHash: pItem.localRecord!.previewHash,
+                      previewExt: pItem.localRecord!.previewExt,
+                      pathHashes: pl.localPathHashes,
+                    )
+                  : pItem.localRecord!;
+              toPush.add(pushRec);
+              nextPromptTombs.remove(pItem.entryId);
+              if (pItem.localDigest != null) {
+                updatedDigests[pItem.entryId] = pItem.localDigest!;
+              }
+            } else {
+              final delTs = _ensurePushTimestampBeatsRemote(
+                pItem.localTombstone ?? nowUtc,
+                pItem.remoteRecord?.effectiveTimestamp,
+              );
+              toPush.add(
+                RemotePromptEntryRecord.tombstone(
+                  id: pItem.entryId,
+                  deletedAt: delTs,
+                ),
+              );
+              deletedRemoteCount++;
+              nextPromptTombs[pItem.entryId] = delTs;
+              updatedDigests.remove(pItem.entryId);
+            }
+          } else {
+            // keepRemote
+            final remote = pItem.remoteRecord;
+            if (remote != null && !remote.isDeleted) {
+              pulledActive.add(remote);
+              nextPromptTombs.remove(pItem.entryId);
+            } else {
+              if (pItem.localEntry != null) {
+                deletedLocalIds.add(pItem.entryId);
+              }
+              if (remote?.deletedAt != null) {
+                nextPromptTombs[pItem.entryId] = remote!.deletedAt!;
+              }
+              updatedDigests.remove(pItem.entryId);
+            }
+          }
+        }
+
+        if (toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
+          pendingPromptPushEntries = toPush;
+          promptPushRequested = true;
+          await _collectFileBlobsForHashes(
+            toPush
+                .where((e) => !e.isDeleted)
+                .expand((e) => e.allReferencedImageHashes),
+            pl.localPathHashes,
+            pendingUploadBlobs,
           );
         }
 
-        if (mode == PromptLibrarySyncMode.forcePush) {
-          final allRecords = [
-            for (final e in localEntries)
-              RemotePromptEntryRecord.fromLocalEntry(
-                e,
-                previewHash: localPreviewById[e.id]?.hash,
-                previewExt: localPreviewById[e.id]?.ext,
-                pathHashes: localPathHashes,
-              ),
-          ];
-          pendingPromptPushEntries = allRecords;
-          promptPushRequested = true;
-          await _collectFileBlobsForHashes(
-            allRecords.expand((r) => r.allReferencedImageHashes),
-            localPathHashes,
-            pendingUploadBlobs,
-          );
-          nextRevisions[CloudSyncScope.promptLibrary.id] = remoteRev;
-          nextDigests[CloudSyncScope.promptLibrary.id] = currentPromptDigests;
-          scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
-            scope: CloudSyncScope.promptLibrary,
-            pushed: allRecords.length,
-            revision: remoteRev,
-          );
-          postDownloadApplies.add((_) async {
-            await _library.saveSyncState(
-              PromptLibrarySyncState(
-                lastSyncAt: nowUtc,
-                lastRevision: nextRevisions[CloudSyncScope.promptLibrary.id] ?? remoteRev,
-                tombstones: const {},
-                previewHashCache: _pruneHashCache(hashCache, localEntries),
-              ),
-            );
-          });
-        } else if (mode == PromptLibrarySyncMode.forcePull) {
-          final activeRemote = remoteRecords
-              .where((r) => !r.isDeleted)
-              .toList(growable: false);
-          final remoteTombs = <String, DateTime>{
-            for (final r in remoteRecords)
-              if (r.isDeleted) r.id: r.deletedAt!,
-          };
-          for (final r in activeRemote) {
-            for (final h in r.allReferencedImageHashes) {
-              if (!hashToLocalPath.containsKey(h)) {
-                neededDownloadBlobs.putIfAbsent(
-                  h,
-                  () => r.extHintForHash(h) ?? 'png',
-                );
-              }
+        final needImgs = [...pulledActive, ...pl.repairPreviews];
+        for (final r in needImgs) {
+          for (final h in r.allReferencedImageHashes) {
+            if (!pl.hashToLocalPath.containsKey(h)) {
+              neededDownloadBlobs.putIfAbsent(
+                h,
+                () => r.extHintForHash(h) ?? 'png',
+              );
             }
           }
-          nextRevisions[CloudSyncScope.promptLibrary.id] = remoteRev;
-          scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
-            scope: CloudSyncScope.promptLibrary,
-            pulled: activeRemote.length,
-            deletedLocal: localEntries.length,
-            revision: remoteRev,
-          );
-          promptLibraryChanged = true;
+        }
+
+        if (!hadSkippedRemote) {
+          nextRevisions[scopeId] = pl.remoteRev;
+        }
+        final pushedActive = toPush.where((e) => !e.isDeleted).length;
+        scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
+          scope: CloudSyncScope.promptLibrary,
+          pushed: pushedActive,
+          pulled: pulledActive.length,
+          deletedLocal: deletedLocalIds.length,
+          deletedRemote: deletedRemoteCount,
+          revision: hadSkippedRemote
+              ? (pl.prevCursor ?? 0)
+              : pl.remoteRev,
+          unchanged:
+              pushedActive == 0 &&
+              pulledActive.isEmpty &&
+              deletedLocalIds.isEmpty &&
+              deletedRemoteCount == 0 &&
+              pl.repairPreviews.isEmpty,
+        );
+
+        final needsLocalApply =
+            pulledActive.isNotEmpty ||
+            pl.repairPreviews.isNotEmpty ||
+            deletedLocalIds.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePull ||
+            mode == PromptLibrarySyncMode.forcePush;
+        if (needsLocalApply) {
+          promptLibraryChanged =
+              pulledActive.isNotEmpty ||
+              pl.repairPreviews.isNotEmpty ||
+              deletedLocalIds.isNotEmpty ||
+              mode == PromptLibrarySyncMode.forcePull;
           postDownloadApplies.add((downloadedMap) async {
-            final pathMap = Map<String, String>.from(hashToLocalPath);
-            for (final h in activeRemote.expand((r) => r.allReferencedImageHashes).toSet()) {
+            final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
+              pl.hashCache,
+            );
+            final pathMap = Map<String, String>.from(pl.hashToLocalPath);
+            for (final h
+                in needImgs.expand((r) => r.allReferencedImageHashes).toSet()) {
               if (pathMap.containsKey(h)) continue;
               final bytes = downloadedMap[h];
               if (bytes == null || bytes.isEmpty) continue;
               final ext = _detectExt(bytes, neededDownloadBlobs[h]);
-              final saved = await _library.savePreviewImageBytes(bytes, extension: ext);
+              final saved = await _library.savePreviewImageBytes(
+                bytes,
+                extension: ext,
+              );
               if (saved != null) {
                 pathMap[h] = saved;
                 _recordHashCache(hashCache, saved, h, ext);
               }
             }
-            final finalEntries = [
-              for (final r in activeRemote)
+
+            if (mode == PromptLibrarySyncMode.forcePush) {
+              nextDigests[scopeId] = pl.currentDigests;
+              await _library.saveSyncState(
+                PromptLibrarySyncState(
+                  lastSyncAt: nowUtc,
+                  lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
+                  tombstones: const {},
+                  previewHashCache: _pruneHashCache(hashCache, pl.localEntries),
+                ),
+              );
+              return;
+            }
+
+            final pulledById = {for (final r in pulledActive) r.id: r};
+            final repairById = {for (final r in pl.repairPreviews) r.id: r};
+            final merged = <PromptComboEntry>[];
+            final existingIds = <String>{};
+
+            for (final local in pl.localEntries) {
+              if (deletedLocalIds.contains(local.id)) continue;
+              existingIds.add(local.id);
+              final pulled = pulledById[local.id];
+              if (pulled != null) {
+                merged.add(
+                  pulled.toLocalEntry(
+                    previewImagePath: pulled.previewHash != null
+                        ? pathMap[pulled.previewHash!]
+                        : null,
+                    resolveImagePath: (h) => pathMap[h],
+                  ),
+                );
+                continue;
+              }
+              final repaired = repairById[local.id];
+              if (repaired != null) {
+                final previewPath = repaired.previewHash != null
+                    ? (pathMap[repaired.previewHash!] ?? local.previewImagePath)
+                    : local.previewImagePath;
+                final hydrated = repaired.toLocalEntry(
+                  previewImagePath: previewPath,
+                  resolveImagePath: (h) => pathMap[h],
+                );
+                merged.add(
+                  local.copyWith(
+                    series: hydrated.series.isNotEmpty
+                        ? hydrated.series
+                        : local.series,
+                    previewImagePath: previewPath,
+                    characterPrompts: hydrated.characterPrompts.isNotEmpty
+                        ? hydrated.characterPrompts
+                        : local.characterPrompts,
+                    linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
+                        ? hydrated.linkedEntryIds
+                        : local.linkedEntryIds,
+                    preciseReferences: hydrated.preciseReferences.isNotEmpty
+                        ? hydrated.preciseReferences
+                        : local.preciseReferences,
+                    vibeReferences: hydrated.vibeReferences.isNotEmpty
+                        ? hydrated.vibeReferences
+                        : local.vibeReferences,
+                  ),
+                );
+                continue;
+              }
+              merged.add(local);
+            }
+
+            final newFromRemote = pulledActive
+                .where((r) => !existingIds.contains(r.id))
+                .toList()
+              ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+            final prepended = [
+              for (final r in newFromRemote)
                 r.toLocalEntry(
-                  previewImagePath: r.previewHash != null ? pathMap[r.previewHash!] : null,
+                  previewImagePath: r.previewHash != null
+                      ? pathMap[r.previewHash!]
+                      : null,
                   resolveImagePath: (h) => pathMap[h],
                 ),
             ];
-            nextDigests[CloudSyncScope.promptLibrary.id] = {
-              for (final r in activeRemote)
-                r.id: CloudSyncCodecs.stableJsonDigest(r.toJson()),
-            };
+            final finalEntries = [...prepended, ...merged];
+            final finalPathHashes = await _collectLocalPathHashes(
+              finalEntries.expand((e) => e.managedImagePaths).toSet(),
+              hashCache,
+            );
+            final recomputed = <String, String>{};
+            for (final e in finalEntries) {
+              final wasSkipped = pl.items.any(
+                (i) =>
+                    i.entryId == e.id &&
+                    resolveFor(i.diffItem) == CloudSyncResolution.skip,
+              );
+              if (wasSkipped && pl.prevDigests.containsKey(e.id)) {
+                recomputed[e.id] = pl.prevDigests[e.id]!;
+                continue;
+              }
+              recomputed[e.id] = CloudSyncCodecs.stableJsonDigest(
+                RemotePromptEntryRecord.fromLocalEntry(
+                  e,
+                  previewHash: e.previewImagePath != null
+                      ? finalPathHashes[e.previewImagePath!.trim()]?.hash
+                      : null,
+                  previewExt: e.previewImagePath != null
+                      ? finalPathHashes[e.previewImagePath!.trim()]?.ext
+                      : null,
+                  pathHashes: finalPathHashes,
+                ).toJson(),
+              );
+            }
+            nextDigests[scopeId] = recomputed;
             await _library.applySyncOutcome(
               entries: finalEntries,
               syncState: PromptLibrarySyncState(
                 lastSyncAt: nowUtc,
-                lastRevision: remoteRev,
-                tombstones: remoteTombs,
+                lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
+                tombstones: nextPromptTombs,
                 previewHashCache: _pruneHashCache(hashCache, finalEntries),
               ),
             );
           });
-        } else {
-          // merge 模式
-          if (unchanged && remoteRecords.isEmpty) {
-            // 远端无变化：仅比较本地摘要与本地墓碑，零增量拉取
-            final localToPush = <RemotePromptEntryRecord>[];
-            var deletedRemote = 0;
-            for (final entry in localEntries) {
-              if (prevPromptDigests[entry.id] != currentPromptDigests[entry.id]) {
-                localToPush.add(
-                  RemotePromptEntryRecord.fromLocalEntry(
-                    entry,
-                    previewHash: localPreviewById[entry.id]?.hash,
-                    previewExt: localPreviewById[entry.id]?.ext,
-                    pathHashes: localPathHashes,
-                  ),
-                );
-              }
-            }
-            for (final tEntry in legacyState.tombstones.entries) {
-              if (prevPromptDigests.containsKey(tEntry.key)) {
-                localToPush.add(
-                  RemotePromptEntryRecord.tombstone(
-                    id: tEntry.key,
-                    deletedAt: tEntry.value,
-                  ),
-                );
-                deletedRemote++;
-              }
-            }
-            if (localToPush.isNotEmpty) {
-              pendingPromptPushEntries = localToPush;
-              promptPushRequested = true;
-              await _collectFileBlobsForHashes(
-                localToPush
-                    .where((e) => !e.isDeleted)
-                    .expand((e) => e.allReferencedImageHashes),
-                localPathHashes,
-                pendingUploadBlobs,
-              );
-              nextDigests[CloudSyncScope.promptLibrary.id] = currentPromptDigests;
-            }
-            nextRevisions[CloudSyncScope.promptLibrary.id] = remoteRev;
-            scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
-              scope: CloudSyncScope.promptLibrary,
-              pushed: localToPush.where((e) => !e.isDeleted).length,
-              deletedRemote: deletedRemote,
-              revision: remoteRev,
-              unchanged: localToPush.isEmpty,
-            );
-          } else {
-            // 远端有变化：计算增量或全量双向合并计划
-            final plan = planPromptLibraryMerge(
-              localEntries: localEntries,
-              localImageHashes: localPreviewById,
-              localPathHashes: localPathHashes,
-              localTombstones: legacyState.tombstones,
-              remoteRecords: remoteRecords,
-            );
-            // 若本次是增量拉取（remoteRev > cursor 且使用了 cursor），仅对本地确实相对上次有修改的条目推送，
-            // 防止增量 pull 未包含的未变动本地条目被 plan 当成“仅本地存在”全量重推！
-            final usedIncrementalCursor = cursors.containsKey(
-              CloudSyncScope.promptLibrary.id,
-            );
-            final remoteIds = {for (final r in remoteRecords) r.id};
-            final filteredPush = usedIncrementalCursor
-                ? plan.toPush
-                      .where(
-                        (r) =>
-                            remoteIds.contains(r.id) ||
-                            r.isDeleted ||
-                            prevPromptDigests[r.id] != currentPromptDigests[r.id],
-                      )
-                      .toList(growable: false)
-                : plan.toPush;
-
-            if (filteredPush.isNotEmpty) {
-              pendingPromptPushEntries = filteredPush;
-              promptPushRequested = true;
-              await _collectFileBlobsForHashes(
-                filteredPush
-                    .where((e) => !e.isDeleted)
-                    .expand((e) => e.allReferencedImageHashes),
-                localPathHashes,
-                pendingUploadBlobs,
-              );
-            }
-
-            final needImgs = [...plan.pulledActive, ...plan.repairPreview];
-            for (final r in needImgs) {
-              for (final h in r.allReferencedImageHashes) {
-                if (!hashToLocalPath.containsKey(h)) {
-                  neededDownloadBlobs.putIfAbsent(
-                    h,
-                    () => r.extHintForHash(h) ?? 'png',
-                  );
-                }
-              }
-            }
-
-            nextRevisions[CloudSyncScope.promptLibrary.id] = remoteRev;
-            final pushedActive = filteredPush.where((e) => !e.isDeleted).length;
-            scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
-              scope: CloudSyncScope.promptLibrary,
-              pushed: pushedActive,
-              pulled: plan.pulledActive.length,
-              deletedLocal: plan.deletedLocalIds.length,
-              deletedRemote: plan.deletedRemoteCount,
-              revision: remoteRev,
-              unchanged:
-                  pushedActive == 0 &&
-                  plan.pulledActive.isEmpty &&
-                  plan.deletedLocalIds.isEmpty &&
-                  plan.deletedRemoteCount == 0 &&
-                  plan.repairPreview.isEmpty,
-            );
-
-            if (plan.pulledActive.isNotEmpty ||
-                plan.repairPreview.isNotEmpty ||
-                plan.deletedLocalIds.isNotEmpty ||
-                filteredPush.isNotEmpty) {
-              promptLibraryChanged =
-                  plan.pulledActive.isNotEmpty ||
-                  plan.repairPreview.isNotEmpty ||
-                  plan.deletedLocalIds.isNotEmpty;
-              postDownloadApplies.add((downloadedMap) async {
-                final pathMap = Map<String, String>.from(hashToLocalPath);
-                for (final h in needImgs.expand((r) => r.allReferencedImageHashes).toSet()) {
-                  if (pathMap.containsKey(h)) continue;
-                  final bytes = downloadedMap[h];
-                  if (bytes == null || bytes.isEmpty) continue;
-                  final ext = _detectExt(bytes, neededDownloadBlobs[h]);
-                  final saved = await _library.savePreviewImageBytes(bytes, extension: ext);
-                  if (saved != null) {
-                    pathMap[h] = saved;
-                    _recordHashCache(hashCache, saved, h, ext);
-                  }
-                }
-                final pulledById = {for (final r in plan.pulledActive) r.id: r};
-                final repairById = {for (final r in plan.repairPreview) r.id: r};
-                final merged = <PromptComboEntry>[];
-                final existingIds = <String>{};
-                for (final local in localEntries) {
-                  if (plan.deletedLocalIds.contains(local.id)) continue;
-                  existingIds.add(local.id);
-                  final pulled = pulledById[local.id];
-                  if (pulled != null) {
-                    merged.add(
-                      pulled.toLocalEntry(
-                        previewImagePath: pulled.previewHash != null
-                            ? pathMap[pulled.previewHash!]
-                            : null,
-                        resolveImagePath: (h) => pathMap[h],
-                      ),
-                    );
-                    continue;
-                  }
-                  final repaired = repairById[local.id];
-                  if (repaired != null) {
-                    final previewPath = repaired.previewHash != null
-                        ? (pathMap[repaired.previewHash!] ?? local.previewImagePath)
-                        : local.previewImagePath;
-                    final hydrated = repaired.toLocalEntry(
-                      previewImagePath: previewPath,
-                      resolveImagePath: (h) => pathMap[h],
-                    );
-                    merged.add(
-                      local.copyWith(
-                        series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
-                        previewImagePath: previewPath,
-                        characterPrompts: hydrated.characterPrompts.isNotEmpty
-                            ? hydrated.characterPrompts
-                            : local.characterPrompts,
-                        linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
-                            ? hydrated.linkedEntryIds
-                            : local.linkedEntryIds,
-                        preciseReferences: hydrated.preciseReferences.isNotEmpty
-                            ? hydrated.preciseReferences
-                            : local.preciseReferences,
-                        vibeReferences: hydrated.vibeReferences.isNotEmpty
-                            ? hydrated.vibeReferences
-                            : local.vibeReferences,
-                      ),
-                    );
-                    continue;
-                  }
-                  merged.add(local);
-                }
-                final newFromRemote = plan.pulledActive
-                    .where((r) => !existingIds.contains(r.id))
-                    .toList()
-                  ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-                final prepended = [
-                  for (final r in newFromRemote)
-                    r.toLocalEntry(
-                      previewImagePath: r.previewHash != null ? pathMap[r.previewHash!] : null,
-                      resolveImagePath: (h) => pathMap[h],
-                    ),
-                ];
-                final finalEntries = [...prepended, ...merged];
-                final finalPathHashes = await _collectLocalPathHashes(
-                  finalEntries.expand((e) => e.managedImagePaths).toSet(),
-                  hashCache,
-                );
-                nextDigests[CloudSyncScope.promptLibrary.id] = {
-                  for (final e in finalEntries)
-                    e.id: CloudSyncCodecs.stableJsonDigest(
-                      RemotePromptEntryRecord.fromLocalEntry(
-                        e,
-                        previewHash: e.previewImagePath != null
-                            ? finalPathHashes[e.previewImagePath!.trim()]?.hash
-                            : null,
-                        previewExt: e.previewImagePath != null
-                            ? finalPathHashes[e.previewImagePath!.trim()]?.ext
-                            : null,
-                        pathHashes: finalPathHashes,
-                      ).toJson(),
-                    ),
-                };
-                await _library.applySyncOutcome(
-                  entries: finalEntries,
-                  syncState: PromptLibrarySyncState(
-                    lastSyncAt: nowUtc,
-                    lastRevision: nextRevisions[CloudSyncScope.promptLibrary.id] ?? remoteRev,
-                    tombstones: plan.nextTombstones,
-                    previewHashCache: _pruneHashCache(hashCache, finalEntries),
-                  ),
-                );
-              });
-            }
-          }
+        } else if (toPush.isNotEmpty) {
+          nextDigests[scopeId] = updatedDigests;
         }
       }
 
-      // -------------------- B. 词库待整理区 (prompt_inbox) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.promptInbox)) {
+      // -------------------- B. 应用待整理区 (prompt_inbox) --------------------
+      if (ctx.promptInbox != null) {
+        final ib = ctx.promptInbox!;
         final scopeId = CloudSyncScope.promptInbox.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final usedCursor = cursors.containsKey(scopeId);
-
-        final localInbox = await _library.loadInboxItems();
-        final legacyState = await _library.loadSyncState();
-        final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
-          legacyState.previewHashCache,
-        );
-        final localPathHashes = await _collectLocalPathHashes(
-          localInbox.expand((i) => i.managedImagePaths).toSet(),
-          hashCache,
-        );
-        final hashToLocalPath = _buildHashToLocalPath(localPathHashes, hashCache);
-
-        final localDocs = <String, CloudSyncDocumentRecord>{};
-        final currentDigests = <String, String>{};
-        for (final item in localInbox) {
-          final imgPath = item.imagePath?.trim();
-          final imgInfo = imgPath != null ? localPathHashes[imgPath] : null;
-          final payload = CloudSyncCodecs.encodeInboxItem(
-            item,
-            imageHash: imgInfo?.hash,
-            imageExt: imgInfo?.ext,
-          );
-          final doc = CloudSyncDocumentRecord(
-            docKey: item.id,
-            payload: payload,
-            blobHashes: imgInfo != null ? [imgInfo.hash] : const [],
-            updatedAt: item.updatedAt.toUtc(),
-          );
-          localDocs[item.id] = doc;
-          currentDigests[item.id] = CloudSyncCodecs.stableJsonDigest(payload);
-        }
-
-        final mergePlan = _planDocumentScopeMerge(
+        final resolved = _resolveDocScope(
+          scope: ib,
           mode: mode,
-          usedCursor: usedCursor,
-          localDocs: localDocs,
-          localDigests: currentDigests,
-          prevDigests: nextDigests[scopeId] ?? const {},
-          localTombstones: nextTombstones[scopeId] ?? const {},
-          remoteDocs: remoteDocs,
+          nowUtc: nowUtc,
+          resolveFor: resolveFor,
+          recordedItems: recordedItems,
+          onSkippedConflict: () => skippedConflicts++,
         );
-
-        if (mergePlan.toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
-          pendingPushDocs[scopeId] = mergePlan.toPush;
+        if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = resolved.toPush;
           await _collectFileBlobsForHashes(
-            mergePlan.toPush.expand((d) => d.blobHashes),
-            localPathHashes,
+            resolved.toPush.expand((d) => d.blobHashes),
+            ib.localPathHashes,
             pendingUploadBlobs,
           );
         }
-        for (final doc in mergePlan.pulledActive) {
+        for (final doc in resolved.pulledActive) {
           final h = doc.payload['imageHash'] as String?;
-          if (h != null && h.length == 64 && !hashToLocalPath.containsKey(h)) {
+          if (h != null &&
+              h.length == 64 &&
+              !ib.hashToLocalPath.containsKey(h)) {
             neededDownloadBlobs.putIfAbsent(
               h,
               () => (doc.payload['imageExt'] as String?) ?? 'png',
             );
           }
         }
-
-        nextRevisions[scopeId] = remoteRev;
-        nextTombstones[scopeId] = mergePlan.nextTombstones;
+        if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ib.remoteRev;
+        nextTombstones[scopeId] = resolved.nextTombstones;
         scopeSummaries[CloudSyncScope.promptInbox] = CloudSyncScopeSummary(
           scope: CloudSyncScope.promptInbox,
-          pushed: mergePlan.toPush.where((d) => !d.isDeleted).length,
-          pulled: mergePlan.pulledActive.length,
-          deletedLocal: mergePlan.deletedLocalKeys.length,
-          deletedRemote: mergePlan.deletedRemoteCount,
-          revision: remoteRev,
-          unchanged: mergePlan.isNoop,
+          pushed: resolved.pushedActiveCount,
+          pulled: resolved.pulledActive.length,
+          deletedLocal: resolved.deletedLocalKeys.length,
+          deletedRemote: resolved.deletedRemoteCount,
+          revision: resolved.hadSkippedRemote ? (ib.prevCursor ?? 0) : ib.remoteRev,
+          unchanged: resolved.isNoop,
         );
-
-        if (mode == PromptLibrarySyncMode.forcePush) {
-          nextDigests[scopeId] = currentDigests;
-        } else if (mergePlan.pulledActive.isNotEmpty ||
-            mergePlan.deletedLocalKeys.isNotEmpty ||
+        if (resolved.pulledActive.isNotEmpty ||
+            resolved.deletedLocalKeys.isNotEmpty ||
             mode == PromptLibrarySyncMode.forcePull) {
           inboxChanged = true;
           postDownloadApplies.add((downloadedMap) async {
-            final pathMap = Map<String, String>.from(hashToLocalPath);
-            for (final doc in mergePlan.pulledActive) {
+            final pathMap = Map<String, String>.from(ib.hashToLocalPath);
+            for (final doc in resolved.pulledActive) {
               final h = doc.payload['imageHash'] as String?;
-              if (h == null || h.length != 64 || pathMap.containsKey(h)) continue;
+              if (h == null || h.length != 64 || pathMap.containsKey(h)) {
+                continue;
+              }
               final bytes = downloadedMap[h];
               if (bytes == null || bytes.isEmpty) continue;
               final ext = _detectExt(bytes, neededDownloadBlobs[h]);
@@ -758,29 +927,28 @@ class CloudSyncService {
               );
               if (saved != null) pathMap[h] = saved;
             }
-
-            final pulledMap = {for (final d in mergePlan.pulledActive) d.docKey: d};
+            final pulledMap = {
+              for (final d in resolved.pulledActive) d.docKey: d,
+            };
             final finalItems = <PromptInboxItem>[];
             final seenIds = <String>{};
-            if (mode != PromptLibrarySyncMode.forcePull) {
-              for (final local in localInbox) {
-                if (mergePlan.deletedLocalKeys.contains(local.id)) continue;
-                seenIds.add(local.id);
-                final pulled = pulledMap[local.id];
-                if (pulled != null) {
-                  final h = pulled.payload['imageHash'] as String?;
-                  finalItems.add(
-                    CloudSyncCodecs.decodeInboxItem(
-                      pulled.payload,
-                      resolvedImagePath: h != null ? pathMap[h] : null,
-                    ),
-                  );
-                } else {
-                  finalItems.add(local);
-                }
+            for (final local in ib.localInbox) {
+              if (resolved.deletedLocalKeys.contains(local.id)) continue;
+              seenIds.add(local.id);
+              final pulled = pulledMap[local.id];
+              if (pulled != null) {
+                final h = pulled.payload['imageHash'] as String?;
+                finalItems.add(
+                  CloudSyncCodecs.decodeInboxItem(
+                    pulled.payload,
+                    resolvedImagePath: h != null ? pathMap[h] : null,
+                  ),
+                );
+              } else {
+                finalItems.add(local);
               }
             }
-            for (final d in mergePlan.pulledActive) {
+            for (final d in resolved.pulledActive) {
               if (!seenIds.add(d.docKey)) continue;
               final h = d.payload['imageHash'] as String?;
               finalItems.insert(
@@ -792,372 +960,215 @@ class CloudSyncService {
               );
             }
             await _library.applyInboxSyncOutcome(finalItems);
-            nextDigests[scopeId] = {
-              for (final item in finalItems)
-                item.id: CloudSyncCodecs.stableJsonDigest(
-                  CloudSyncCodecs.encodeInboxItem(
-                    item,
-                    imageHash: item.imagePath != null
-                        ? localPathHashes[item.imagePath!.trim()]?.hash ??
-                              pulledMap[item.id]?.payload['imageHash'] as String?
-                        : null,
-                    imageExt: item.imagePath != null
-                        ? localPathHashes[item.imagePath!.trim()]?.ext ??
-                              pulledMap[item.id]?.payload['imageExt'] as String?
-                        : null,
-                  ),
-                ),
-            };
+            nextDigests[scopeId] = resolved.nextDigests;
           });
-        } else if (mergePlan.toPush.isNotEmpty) {
-          nextDigests[scopeId] = currentDigests;
+        } else if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          nextDigests[scopeId] = resolved.nextDigests;
         }
       }
 
-      // -------------------- C. 通用偏好 & 默认参数 (preferences) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.preferences)) {
+      // -------------------- C. 应用通用偏好 (preferences) --------------------
+      if (ctx.preferences != null) {
+        final pref = ctx.preferences!;
         final scopeId = CloudSyncScope.preferences.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final remoteDoc = remoteDocs.where((d) => d.docKey == 'main').firstOrNull;
+        var pushed = 0;
+        var pulled = 0;
+        var hadSkippedRemote = false;
 
-        String? wmHash;
-        String? wmExt;
-        CloudPendingBlob? wmBlob;
-        final wmPath = workingConfig.watermarkConfig.imagePath?.trim();
-        if (wmPath != null && wmPath.isNotEmpty && File(wmPath).existsSync()) {
-          try {
-            final bytes = await File(wmPath).readAsBytes();
-            if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
-              wmHash = CloudSyncCodecs.sha256Bytes(bytes);
-              wmExt = _detectExt(bytes, p.extension(wmPath));
-              wmBlob = CloudPendingBlob(
-                hash: wmHash,
-                bytes: bytes,
-                ext: wmExt,
-                mimeType: _mimeFromExt(wmExt),
+        if (pref.item != null) {
+          final res = resolveFor(pref.item!.diffItem);
+          recordedItems.add(pref.item!.diffItem.copyWith(appliedResolution: res));
+          if (res == CloudSyncResolution.skip) {
+            if (pref.item!.diffItem.isConflict) skippedConflicts++;
+            if (pref.remoteDoc != null) hadSkippedRemote = true;
+          } else if (res == CloudSyncResolution.keepLocal) {
+            final pushTs = _ensurePushTimestampBeatsRemote(
+              nowUtc,
+              pref.remoteDoc?.updatedAt,
+            );
+            pendingPushDocs[scopeId] = [
+              CloudSyncDocumentRecord(
+                docKey: 'main',
+                payload: pref.localPayload,
+                blobHashes: pref.wmHash != null ? [pref.wmHash!] : const [],
+                updatedAt: pushTs,
+              ),
+            ];
+            if (pref.wmBlob != null) {
+              pendingUploadBlobs[pref.wmBlob!.hash] = pref.wmBlob!;
+            }
+            nextDigests[scopeId] = {'main': pref.localDigest};
+            nextUpdatedAt['$scopeId:main'] = pushTs.toIso8601String();
+            pushed = 1;
+          } else if (res == CloudSyncResolution.keepRemote &&
+              pref.remoteDoc != null &&
+              !pref.remoteDoc!.isDeleted) {
+            final remoteDoc = pref.remoteDoc!;
+            final remoteWmHash = remoteDoc.payload['watermarkConfig'] is Map
+                ? (remoteDoc.payload['watermarkConfig']['imageHash'] as String?)
+                : null;
+            final remoteWmExt = remoteDoc.payload['watermarkConfig'] is Map
+                ? (remoteDoc.payload['watermarkConfig']['imageExt'] as String?)
+                : null;
+            if (remoteWmHash != null &&
+                remoteWmHash.length == 64 &&
+                remoteWmHash != pref.wmHash) {
+              neededDownloadBlobs.putIfAbsent(
+                remoteWmHash,
+                () => remoteWmExt ?? 'png',
               );
             }
-          } catch (_) {}
-        }
-
-        final localPayload = CloudSyncCodecs.extractSyncablePreferences(
-          workingConfig,
-          watermarkImageHash: wmHash,
-          watermarkImageExt: wmExt,
-        );
-        final localDigest = CloudSyncCodecs.stableJsonDigest(localPayload);
-        final prevDigest = (nextDigests[scopeId] ?? const {})['main'];
-        final localChanged = prevDigest != localDigest;
-        final localUpdatedAt = localChanged
-            ? nowUtc
-            : (DateTime.tryParse(nextUpdatedAt['$scopeId:main'] ?? '')?.toUtc() ??
-                  state.lastSyncAt ??
-                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
-
-        final decision = _decideSingletonDoc(
-          mode: mode,
-          localDigest: localDigest,
-          prevDigest: prevDigest,
-          localUpdatedAt: localUpdatedAt,
-          remoteDoc: remoteDoc,
-        );
-
-        nextRevisions[scopeId] = remoteRev;
-        if (decision == _SingletonDecision.push) {
-          pendingPushDocs[scopeId] = [
-            CloudSyncDocumentRecord(
-              docKey: 'main',
-              payload: localPayload,
-              blobHashes: wmHash != null ? [wmHash] : const [],
-              updatedAt: nowUtc,
-            ),
-          ];
-          if (wmBlob != null) {
-            pendingUploadBlobs[wmBlob.hash] = wmBlob;
-          }
-          nextDigests[scopeId] = {'main': localDigest};
-          nextUpdatedAt['$scopeId:main'] = nowUtc.toIso8601String();
-          scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
-            scope: CloudSyncScope.preferences,
-            pushed: 1,
-            revision: remoteRev,
-          );
-        } else if (decision == _SingletonDecision.pull &&
-            remoteDoc != null &&
-            !remoteDoc.isDeleted) {
-          final remoteWmHash =
-              (remoteDoc.payload['watermarkConfig'] is Map)
-              ? (remoteDoc.payload['watermarkConfig']['imageHash'] as String?)
-              : null;
-          final remoteWmExt =
-              (remoteDoc.payload['watermarkConfig'] is Map)
-              ? (remoteDoc.payload['watermarkConfig']['imageExt'] as String?)
-              : null;
-          if (remoteWmHash != null &&
-              remoteWmHash.length == 64 &&
-              remoteWmHash != wmHash) {
-            neededDownloadBlobs.putIfAbsent(
-              remoteWmHash,
-              () => remoteWmExt ?? 'png',
-            );
-          }
-          configChanged = true;
-          scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
-            scope: CloudSyncScope.preferences,
-            pulled: 1,
-            revision: remoteRev,
-          );
-          postDownloadApplies.add((downloadedMap) async {
-            String? savedWmPath;
-            Uint8List? savedWmBytes;
-            if (remoteWmHash != null && remoteWmHash.length == 64) {
-              if (remoteWmHash == wmHash && wmPath != null) {
-                savedWmPath = wmPath;
-                savedWmBytes = wmBlob?.bytes;
-              } else {
-                final bytes = downloadedMap[remoteWmHash];
-                if (bytes != null && bytes.isNotEmpty) {
-                  final ext = _detectExt(bytes, remoteWmExt);
-                  savedWmPath = await _saveSyncedBlobFile(
-                    'watermark',
-                    remoteWmHash,
-                    ext,
-                    bytes,
-                  );
-                  savedWmBytes = bytes;
+            configChanged = true;
+            pulled = 1;
+            postDownloadApplies.add((downloadedMap) async {
+              String? savedWmPath;
+              Uint8List? savedWmBytes;
+              if (remoteWmHash != null && remoteWmHash.length == 64) {
+                if (remoteWmHash == pref.wmHash && pref.wmPath != null) {
+                  savedWmPath = pref.wmPath;
+                  savedWmBytes = pref.wmBlob?.bytes;
+                } else {
+                  final bytes = downloadedMap[remoteWmHash];
+                  if (bytes != null && bytes.isNotEmpty) {
+                    final ext = _detectExt(bytes, remoteWmExt);
+                    savedWmPath = await _saveSyncedBlobFile(
+                      'watermark',
+                      remoteWmHash,
+                      ext,
+                      bytes,
+                    );
+                    savedWmBytes = bytes;
+                  }
                 }
               }
-            }
-            workingConfig = CloudSyncCodecs.applySyncedPreferences(
-              workingConfig,
-              remoteDoc.payload,
-              resolvedWatermarkImagePath: savedWmPath,
-              resolvedWatermarkImageBytes: savedWmBytes,
-            );
-            nextDigests[scopeId] = {
-              'main': CloudSyncCodecs.stableJsonDigest(remoteDoc.payload),
-            };
-            nextUpdatedAt['$scopeId:main'] = remoteDoc.updatedAt.toIso8601String();
-          });
-        } else {
-          scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
-            scope: CloudSyncScope.preferences,
-            revision: remoteRev,
-            unchanged: true,
-          );
+              workingConfig = CloudSyncCodecs.applySyncedPreferences(
+                workingConfig,
+                remoteDoc.payload,
+                resolvedWatermarkImagePath: savedWmPath,
+                resolvedWatermarkImageBytes: savedWmBytes,
+              );
+              nextDigests[scopeId] = {
+                'main': CloudSyncCodecs.stableJsonDigest(remoteDoc.payload),
+              };
+              nextUpdatedAt['$scopeId:main'] = remoteDoc.updatedAt
+                  .toIso8601String();
+            });
+          }
         }
+        if (!hadSkippedRemote) nextRevisions[scopeId] = pref.remoteRev;
+        scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
+          scope: CloudSyncScope.preferences,
+          pushed: pushed,
+          pulled: pulled,
+          revision: hadSkippedRemote ? (pref.prevCursor ?? 0) : pref.remoteRev,
+          unchanged: pushed == 0 && pulled == 0,
+        );
       }
 
-      // -------------------- D. Agent 预设 / 工具 / 技能包 (agent_bundle) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.agentBundle)) {
+      // -------------------- D. 应用 Agent 预设 / 工具 / 技能包 (agent_bundle) --------------------
+      if (ctx.agentBundle != null) {
+        final ab = ctx.agentBundle!;
         final scopeId = CloudSyncScope.agentBundle.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final usedCursor = cursors.containsKey(scopeId);
         final skillPkgSvc = adapter.skillPackageService;
-
-        final localDocs = <String, CloudSyncDocumentRecord>{};
-        final currentDigests = <String, String>{};
-        final localSkillBlobs = <String, CloudPendingBlob>{};
-        final prevDigests = nextDigests[scopeId] ?? const <String, String>{};
-
-        for (final preset in workingConfig.presets) {
-          if (preset.isBuiltin) continue;
-          final key = 'preset:${preset.id}';
-          final payload = preset.toJson();
-          final digest = CloudSyncCodecs.stableJsonDigest(payload);
-          final changed = prevDigests[key] != digest;
-          final ts = changed
-              ? nowUtc
-              : (DateTime.tryParse(nextUpdatedAt['$scopeId:$key'] ?? '')?.toUtc() ??
-                    state.lastSyncAt ??
-                    nowUtc);
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: payload,
-            updatedAt: ts,
-          );
-          currentDigests[key] = digest;
-        }
-
-        for (final tool in workingConfig.customTools) {
-          final key = 'tool:${tool.name}';
-          final payload = tool.toJson();
-          final digest = CloudSyncCodecs.stableJsonDigest(payload);
-          final changed = prevDigests[key] != digest;
-          final ts = changed
-              ? nowUtc
-              : (DateTime.tryParse(nextUpdatedAt['$scopeId:$key'] ?? '')?.toUtc() ??
-                    state.lastSyncAt ??
-                    nowUtc);
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: payload,
-            updatedAt: ts,
-          );
-          currentDigests[key] = digest;
-        }
-
-        for (final skill in workingConfig.customSkills) {
-          if (skill.isBuiltin) continue;
-          final key = 'skill:${skill.id}';
-          final resourceHashes = <String, String>{};
-          if (skillPkgSvc != null &&
-              skill.packageId != null &&
-              skill.resourcePaths.isNotEmpty) {
-            for (final relPath in skill.resourcePaths) {
-              try {
-                final bytes = await skillPkgSvc.readResource(skill, relPath);
-                if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
-                  final h = CloudSyncCodecs.sha256Bytes(bytes);
-                  resourceHashes[relPath] = h;
-                  final ext = p.extension(relPath).replaceAll('.', '').toLowerCase();
-                  localSkillBlobs[h] = CloudPendingBlob(
-                    hash: h,
-                    bytes: bytes,
-                    ext: ext.isNotEmpty ? ext : 'bin',
-                    mimeType: _mimeFromExt(ext),
-                  );
-                }
-              } catch (_) {}
-            }
-          }
-          final payload = CloudSyncCodecs.encodeCustomSkillDoc(
-            skill,
-            resourceBlobHashes: resourceHashes,
-          );
-          final digest = CloudSyncCodecs.stableJsonDigest(payload);
-          final changed = prevDigests[key] != digest;
-          final ts = changed
-              ? nowUtc
-              : (DateTime.tryParse(nextUpdatedAt['$scopeId:$key'] ?? '')?.toUtc() ??
-                    state.lastSyncAt ??
-                    nowUtc);
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: payload,
-            blobHashes: resourceHashes.values.toSet().toList(growable: false),
-            updatedAt: ts,
-          );
-          currentDigests[key] = digest;
-        }
-
-        // 自动检测本地已删除项并记录墓碑（对比 prevDigests）
-        final effectiveTombs = Map<String, DateTime>.from(
-          nextTombstones[scopeId] ?? const {},
-        );
-        for (final prevKey in prevDigests.keys) {
-          if (!localDocs.containsKey(prevKey) && !effectiveTombs.containsKey(prevKey)) {
-            effectiveTombs[prevKey] = nowUtc;
-          }
-        }
-        for (final activeKey in localDocs.keys) {
-          effectiveTombs.remove(activeKey);
-        }
-
-        final mergePlan = _planDocumentScopeMerge(
+        final resolved = _resolveDocScope(
+          scope: ab,
           mode: mode,
-          usedCursor: usedCursor,
-          localDocs: localDocs,
-          localDigests: currentDigests,
-          prevDigests: prevDigests,
-          localTombstones: effectiveTombs,
-          remoteDocs: remoteDocs,
+          nowUtc: nowUtc,
+          resolveFor: resolveFor,
+          recordedItems: recordedItems,
+          onSkippedConflict: () => skippedConflicts++,
         );
 
-        if (mergePlan.toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
-          pendingPushDocs[scopeId] = mergePlan.toPush;
-          for (final d in mergePlan.toPush) {
-            nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt.toIso8601String();
+        if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = resolved.toPush;
+          for (final d in resolved.toPush) {
+            nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt
+                .toIso8601String();
             for (final h in d.blobHashes) {
-              final blob = localSkillBlobs[h];
+              final blob = ab.localBlobs[h];
               if (blob != null) pendingUploadBlobs[h] = blob;
             }
           }
         }
-
-        for (final doc in mergePlan.pulledActive) {
+        for (final doc in resolved.pulledActive) {
           if (!doc.docKey.startsWith('skill:')) continue;
           for (final h in doc.blobHashes) {
-            if (!localSkillBlobs.containsKey(h)) {
+            if (!ab.localBlobs.containsKey(h)) {
               neededDownloadBlobs.putIfAbsent(h, () => 'bin');
             }
           }
         }
 
-        nextRevisions[scopeId] = remoteRev;
-        nextTombstones[scopeId] = mergePlan.nextTombstones;
+        if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ab.remoteRev;
+        nextTombstones[scopeId] = resolved.nextTombstones;
         scopeSummaries[CloudSyncScope.agentBundle] = CloudSyncScopeSummary(
           scope: CloudSyncScope.agentBundle,
-          pushed: mergePlan.toPush.where((d) => !d.isDeleted).length,
-          pulled: mergePlan.pulledActive.length,
-          deletedLocal: mergePlan.deletedLocalKeys.length,
-          deletedRemote: mergePlan.deletedRemoteCount,
-          revision: remoteRev,
-          unchanged: mergePlan.isNoop,
+          pushed: resolved.pushedActiveCount,
+          pulled: resolved.pulledActive.length,
+          deletedLocal: resolved.deletedLocalKeys.length,
+          deletedRemote: resolved.deletedRemoteCount,
+          revision: resolved.hadSkippedRemote ? (ab.prevCursor ?? 0) : ab.remoteRev,
+          unchanged: resolved.isNoop,
         );
 
-        if (mode == PromptLibrarySyncMode.forcePush) {
-          nextDigests[scopeId] = currentDigests;
-        } else if (mergePlan.pulledActive.isNotEmpty ||
-            mergePlan.deletedLocalKeys.isNotEmpty ||
+        if (resolved.pulledActive.isNotEmpty ||
+            resolved.deletedLocalKeys.isNotEmpty ||
             mode == PromptLibrarySyncMode.forcePull) {
           configChanged = true;
           postDownloadApplies.add((downloadedMap) async {
             final customPresetsMap = <String, AgentPreset>{
-              if (mode != PromptLibrarySyncMode.forcePull)
-                for (final pItem in workingConfig.presets)
-                  if (!pItem.isBuiltin &&
-                      !mergePlan.deletedLocalKeys.contains('preset:${pItem.id}'))
-                    pItem.id: pItem,
+              for (final pItem in workingConfig.presets)
+                if (!pItem.isBuiltin &&
+                    !resolved.deletedLocalKeys.contains('preset:${pItem.id}'))
+                  pItem.id: pItem,
             };
             final customToolsMap = <String, CustomAgentTool>{
-              if (mode != PromptLibrarySyncMode.forcePull)
-                for (final tItem in workingConfig.customTools)
-                  if (!mergePlan.deletedLocalKeys.contains('tool:${tItem.name}'))
-                    tItem.name: tItem,
+              for (final tItem in workingConfig.customTools)
+                if (!resolved.deletedLocalKeys.contains('tool:${tItem.name}'))
+                  tItem.name: tItem,
             };
             final customSkillsMap = <String, Skill>{
-              if (mode != PromptLibrarySyncMode.forcePull)
-                for (final sItem in workingConfig.customSkills)
-                  if (!sItem.isBuiltin &&
-                      !mergePlan.deletedLocalKeys.contains('skill:${sItem.id}'))
-                    sItem.id: sItem,
+              for (final sItem in workingConfig.customSkills)
+                if (!sItem.isBuiltin &&
+                    !resolved.deletedLocalKeys.contains('skill:${sItem.id}'))
+                  sItem.id: sItem,
             };
 
-            final updatedDigests = Map<String, String>.from(
-              mode == PromptLibrarySyncMode.forcePull ? const {} : currentDigests,
-            );
-            for (final k in mergePlan.deletedLocalKeys) {
-              updatedDigests.remove(k);
-            }
-
-            for (final doc in mergePlan.pulledActive) {
-              updatedDigests[doc.docKey] = CloudSyncCodecs.stableJsonDigest(doc.payload);
-              nextUpdatedAt['$scopeId:${doc.docKey}'] = doc.updatedAt.toIso8601String();
+            for (final doc in resolved.pulledActive) {
+              nextUpdatedAt['$scopeId:${doc.docKey}'] = doc.updatedAt
+                  .toIso8601String();
               if (doc.docKey.startsWith('preset:')) {
                 try {
-                  final parsed = AgentPreset.fromJson(doc.payload).copyWith(isBuiltin: false);
+                  final parsed = AgentPreset.fromJson(
+                    doc.payload,
+                  ).copyWith(isBuiltin: false);
                   customPresetsMap[parsed.id] = parsed;
                 } catch (_) {}
               } else if (doc.docKey.startsWith('tool:')) {
                 try {
-                  final parsed = CloudSyncCodecs.decodeCustomToolDoc(doc.payload);
+                  final parsed = CloudSyncCodecs.decodeCustomToolDoc(
+                    doc.payload,
+                  );
                   customToolsMap[parsed.name] = parsed;
                 } catch (_) {}
               } else if (doc.docKey.startsWith('skill:')) {
                 try {
-                  final decoded = CloudSyncCodecs.decodeCustomSkillDoc(doc.payload);
+                  final decoded = CloudSyncCodecs.decodeCustomSkillDoc(
+                    doc.payload,
+                  );
                   var skill = decoded.skill;
-                  if (skillPkgSvc != null && decoded.resourceBlobHashes.isNotEmpty) {
+                  if (skillPkgSvc != null &&
+                      decoded.resourceBlobHashes.isNotEmpty) {
                     final files = <String, Uint8List>{
-                      'SKILL.md': Uint8List.fromList(utf8.encode(skill.toSkillMd())),
+                      'SKILL.md': Uint8List.fromList(
+                        utf8.encode(skill.toSkillMd()),
+                      ),
                     };
                     for (final e in decoded.resourceBlobHashes.entries) {
-                      final bytes = downloadedMap[e.value] ?? localSkillBlobs[e.value]?.bytes;
+                      final bytes =
+                          downloadedMap[e.value] ?? ab.localBlobs[e.value]?.bytes;
                       if (bytes != null) {
                         files[e.key] = bytes;
                       }
@@ -1180,63 +1191,77 @@ class CloudSyncService {
               }
             }
 
-            workingConfig = workingConfig.copyWith(
-              presets: CloudSyncCodecs.mergeCustomPresets(
-                currentPresets: workingConfig.presets,
-                incomingCustomPresets: customPresetsMap.values.toList(growable: false),
+            final mergedPresets = CloudSyncCodecs.mergeCustomPresets(
+              currentPresets: workingConfig.presets,
+              incomingCustomPresets: customPresetsMap.values.toList(
+                growable: false,
               ),
+            );
+            final activePresetValid = mergedPresets.any(
+              (p) => p.id == workingConfig.activePresetId,
+            );
+            workingConfig = workingConfig.copyWith(
+              presets: mergedPresets,
+              activePresetId: activePresetValid
+                  ? workingConfig.activePresetId
+                  : mergedPresets.first.id,
               customTools: customToolsMap.values.toList(growable: false),
               customSkills: customSkillsMap.values.toList(growable: false),
             );
-            nextDigests[scopeId] = updatedDigests;
+            nextDigests[scopeId] = resolved.nextDigests;
           });
-        } else if (mergePlan.toPush.isNotEmpty) {
-          nextDigests[scopeId] = currentDigests;
+        } else if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          nextDigests[scopeId] = resolved.nextDigests;
         }
       }
 
-      // -------------------- E. Token 账单账本 (usage_ledger) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.usageLedger) &&
-          adapter.usageLedger != null) {
+      // -------------------- E. 应用账单账本 (usage_ledger) --------------------
+      if (ctx.usageLedger != null && adapter.usageLedger != null) {
+        final ul = ctx.usageLedger!;
         final scopeId = CloudSyncScope.usageLedger.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
         final ledger = adapter.usageLedger!;
-        final localBuckets = ledger.exportMonthlyBuckets();
-        final prevDigests = nextDigests[scopeId] ?? const <String, String>{};
-
-        // 1. 分离内联月度桶与 Blob 压缩月度桶（大月份自动走 gzip Blob 规避 512 KiB 行限制）
-        final inlineRemoteBuckets = <String, Map<String, dynamic>>{};
+        final inlineToMerge = <String, Map<String, dynamic>>{};
         final remoteBlobDocs = <String, CloudSyncDocumentRecord>{};
-        final remoteDigests = <String, String>{};
-        for (final doc in remoteDocs) {
-          if (doc.isDeleted || !doc.docKey.startsWith('month:')) continue;
-          final month = doc.docKey.substring('month:'.length);
-          if (doc.payload['inline'] == false) {
-            final archHash = doc.payload['archiveBlobHash'] as String?;
-            final contentDigest = doc.payload['contentDigest'] as String?;
-            if (contentDigest != null && contentDigest.isNotEmpty) {
-              remoteDigests[doc.docKey] = contentDigest;
+        final monthsToPush = <String>{};
+        var hadSkippedRemote = false;
+
+        for (final mItem in ul.items) {
+          final res = resolveFor(mItem.diffItem);
+          recordedItems.add(mItem.diffItem.copyWith(appliedResolution: res));
+          if (res == CloudSyncResolution.skip) {
+            if (mItem.remoteInlineBucket != null || mItem.remoteBlobDoc != null) {
+              hadSkippedRemote = true;
             }
-            if (archHash != null && archHash.length == 64) {
-              remoteBlobDocs[month] = doc;
-              neededDownloadBlobs.putIfAbsent(archHash, () => 'gz');
+            continue;
+          }
+          if (res == CloudSyncResolution.keepRemote ||
+              mode == PromptLibrarySyncMode.merge) {
+            if (mItem.remoteInlineBucket != null) {
+              inlineToMerge[mItem.month] = mItem.remoteInlineBucket!;
             }
-          } else {
-            inlineRemoteBuckets[month] = doc.payload;
-            remoteDigests[doc.docKey] = CloudSyncCodecs.stableJsonDigest(
-              doc.payload,
-            );
+            if (mItem.remoteBlobDoc != null) {
+              remoteBlobDocs[mItem.month] = mItem.remoteBlobDoc!;
+              final h =
+                  mItem.remoteBlobDoc!.payload['archiveBlobHash'] as String?;
+              if (h != null && h.length == 64) {
+                neededDownloadBlobs.putIfAbsent(h, () => 'gz');
+              }
+            }
+          }
+          if (res == CloudSyncResolution.keepLocal ||
+              (mode == PromptLibrarySyncMode.merge &&
+                  mItem.needsPushAfterMerge)) {
+            monthsToPush.add(mItem.month);
           }
         }
 
         var pulledRecords = 0;
-        if (inlineRemoteBuckets.isNotEmpty ||
+        if (inlineToMerge.isNotEmpty ||
             (mode == PromptLibrarySyncMode.forcePull &&
                 remoteBlobDocs.isEmpty)) {
           pulledRecords = await ledger.mergeMonthlyBuckets(
-            inlineRemoteBuckets,
+            inlineToMerge,
             replaceAll: mode == PromptLibrarySyncMode.forcePull,
           );
           if (pulledRecords > 0 || mode == PromptLibrarySyncMode.forcePull) {
@@ -1244,23 +1269,24 @@ class CloudSyncService {
           }
         }
 
-        // 2. 合并后重新导出本地月度桶，仅推送与远端/上次指纹不同的月份（超 128 KiB 自动 gzip 走 Blob）
         final mergedBuckets = mode == PromptLibrarySyncMode.forcePush
-            ? localBuckets
+            ? ul.localBuckets
             : ledger.exportMonthlyBuckets();
         final toPushMonths = <CloudSyncDocumentRecord>[];
-        final nextMonthDigests = <String, String>{};
+        final nextMonthDigests = Map<String, String>.from(ul.prevDigests);
+
         for (final entry in mergedBuckets.entries) {
           final key = 'month:${entry.key}';
           final digest = CloudSyncCodecs.stableJsonDigest(entry.value);
-          nextMonthDigests[key] = digest;
+          final wasSkipped = ul.items.any(
+            (i) =>
+                i.month == entry.key &&
+                resolveFor(i.diffItem) == CloudSyncResolution.skip,
+          );
+          if (!wasSkipped) nextMonthDigests[key] = digest;
           if (mode == PromptLibrarySyncMode.forcePull) continue;
-          final changedFromPrev = prevDigests[key] != digest;
-          final differsFromRemote =
-              remoteDigests.containsKey(key) && remoteDigests[key] != digest;
           if (mode == PromptLibrarySyncMode.forcePush ||
-              changedFromPrev ||
-              differsFromRemote) {
+              monthsToPush.contains(entry.key)) {
             final rawLen = utf8.encode(jsonEncode(entry.value)).length;
             if (rawLen <= _inlineLedgerLimitBytes) {
               toPushMonths.add(
@@ -1299,17 +1325,18 @@ class CloudSyncService {
             }
           }
         }
-        if (toPushMonths.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
+        if (toPushMonths.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
           pendingPushDocs[scopeId] = toPushMonths;
         }
 
-        // 3. 若远端有 gzip Blob 压缩的大月份，待统一下载完成后解压合入本地账本
         if (remoteBlobDocs.isNotEmpty) {
           ledgerChanged = true;
           postDownloadApplies.add((downloadedMap) async {
             final unpackedBuckets = <String, Map<String, dynamic>>{};
             for (final entry in remoteBlobDocs.entries) {
-              final archHash = entry.value.payload['archiveBlobHash'] as String?;
+              final archHash =
+                  entry.value.payload['archiveBlobHash'] as String?;
               final gzBytes = archHash != null ? downloadedMap[archHash] : null;
               if (gzBytes == null) continue;
               final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
@@ -1320,7 +1347,7 @@ class CloudSyncService {
             if (unpackedBuckets.isNotEmpty ||
                 mode == PromptLibrarySyncMode.forcePull) {
               await ledger.mergeMonthlyBuckets(
-                {...inlineRemoteBuckets, ...unpackedBuckets},
+                {...inlineToMerge, ...unpackedBuckets},
                 replaceAll: mode == PromptLibrarySyncMode.forcePull,
               );
               final finalBuckets = ledger.exportMonthlyBuckets();
@@ -1332,327 +1359,368 @@ class CloudSyncService {
           });
         }
 
-        nextRevisions[scopeId] = remoteRev;
+        if (!hadSkippedRemote) nextRevisions[scopeId] = ul.remoteRev;
         nextDigests[scopeId] = nextMonthDigests;
         final pulledMonthsCount =
-            (pulledRecords > 0 ? inlineRemoteBuckets.length : 0) +
+            (pulledRecords > 0 ? inlineToMerge.length : 0) +
             remoteBlobDocs.length;
         scopeSummaries[CloudSyncScope.usageLedger] = CloudSyncScopeSummary(
           scope: CloudSyncScope.usageLedger,
           pushed: toPushMonths.length,
           pulled: pulledMonthsCount,
-          revision: remoteRev,
+          revision: hadSkippedRemote ? (ul.prevCursor ?? 0) : ul.remoteRev,
           unchanged: toPushMonths.isEmpty && pulledMonthsCount == 0,
         );
       }
 
-      // -------------------- F. 供应商/MCP/语义搜索档案 + 可选 E2EE 密钥 (provider_profiles) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
+      // -------------------- F. 应用供应商/MCP/语义搜索 + E2EE 逐槽位密钥 (provider_profiles) --------------------
+      if (ctx.providerProfiles != null) {
+        final pp = ctx.providerProfiles!;
         final scopeId = CloudSyncScope.providerProfiles.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final remoteProfilesDoc = remoteDocs
-            .where((d) => d.docKey == 'profiles')
-            .firstOrNull;
-        final remoteSecretsDoc = remoteDocs
-            .where((d) => d.docKey == 'secrets_e2ee')
-            .firstOrNull;
-
-        final localProfiles = CloudSyncCodecs.extractRedactedProviderProfiles(
-          workingConfig,
-        );
-        final localProfilesDigest = CloudSyncCodecs.stableJsonDigest(localProfiles);
-        final prevProfilesDigest = (nextDigests[scopeId] ?? const {})['profiles'];
-        final localProfilesUpdatedAt = prevProfilesDigest != localProfilesDigest
-            ? nowUtc
-            : (DateTime.tryParse(nextUpdatedAt['$scopeId:profiles'] ?? '')?.toUtc() ??
-                  state.lastSyncAt ??
-                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
-
-        final profilesDecision = _decideSingletonDoc(
-          mode: mode,
-          localDigest: localProfilesDigest,
-          prevDigest: prevProfilesDigest,
-          localUpdatedAt: localProfilesUpdatedAt,
-          remoteDoc: remoteProfilesDoc,
-        );
-
         final docsToPush = <CloudSyncDocumentRecord>[];
+        final pulledProviders = <String, Map<String, dynamic>>{};
+        final deletedProviderIds = <String>{};
+        final pulledHttpMcp = <String, Map<String, dynamic>>{};
+        final deletedMcpIds = <String>{};
+        Map<String, dynamic>? pulledSemantic;
+        Map<String, dynamic>? pulledSelection;
+
         var pushedCount = 0;
         var pulledCount = 0;
-        final nextScopeDigests = Map<String, String>.from(
-          nextDigests[scopeId] ?? const {},
-        );
+        var deletedLocalCount = 0;
+        var deletedRemoteCount = 0;
+        var hadSkippedRemote = false;
 
-        if (profilesDecision == _SingletonDecision.push) {
-          docsToPush.add(
-            CloudSyncDocumentRecord(
-              docKey: 'profiles',
-              payload: localProfiles,
-              updatedAt: nowUtc,
-            ),
-          );
-          nextScopeDigests['profiles'] = localProfilesDigest;
-          nextUpdatedAt['$scopeId:profiles'] = nowUtc.toIso8601String();
-          pushedCount++;
-        } else if (profilesDecision == _SingletonDecision.pull &&
-            remoteProfilesDoc != null &&
-            !remoteProfilesDoc.isDeleted) {
-          configChanged = true;
-          pulledCount++;
-          postDownloadApplies.add((_) async {
-            workingConfig = CloudSyncCodecs.applyRedactedProviderProfiles(
-              workingConfig,
-              remoteProfilesDoc.payload,
+        final nextScopeDigests = Map<String, String>.from(pp.prevDigests)
+          ..remove(CloudSyncCodecs.legacyProfilesDocKey);
+        final nextScopeTombs = Map<String, DateTime>.from(pp.baseTombstones)
+          ..addAll(pp.passiveRemoteTombstones);
+
+        // 对未变更项保持最新摘要基线（避免新迁移设备重复推送）
+        if (mode != PromptLibrarySyncMode.forcePull) {
+          for (final entry in pp.currentDigests.entries) {
+            final hasPendingDiff = pp.profileItems.any(
+              (i) => i.docKey == entry.key,
             );
-            nextScopeDigests['profiles'] = CloudSyncCodecs.stableJsonDigest(
-              remoteProfilesDoc.payload,
-            );
-            nextUpdatedAt['$scopeId:profiles'] = remoteProfilesDoc.updatedAt
-                .toIso8601String();
-          });
+            if (!hasPendingDiff) {
+              nextScopeDigests[entry.key] = entry.value;
+            }
+          }
         }
 
-        // 可选 E2EE 加密密钥同步（绝不以明文上传；口令为空则完全跳过）
-        if (config.canSyncSecretsE2ee) {
-          final localSecrets = CloudSyncCodecs.extractSecretsBundle(workingConfig);
-          final localSecretsDigest = CloudSyncCodecs.stableJsonDigest(localSecrets);
-          final prevSecretsDigest = nextScopeDigests['secrets_e2ee'];
-          final localSecretsUpdatedAt = prevSecretsDigest != localSecretsDigest
-              ? nowUtc
-              : (DateTime.tryParse(
-                        nextUpdatedAt['$scopeId:secrets_e2ee'] ?? '',
-                      )?.toUtc() ??
-                    state.lastSyncAt ??
-                    DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
+        // 1) 逐项应用供应商/MCP/语义搜索/激活选择
+        for (final item in pp.profileItems) {
+          final res = resolveFor(item.diffItem);
+          recordedItems.add(item.diffItem.copyWith(appliedResolution: res));
+          if (res == CloudSyncResolution.skip) {
+            if (item.diffItem.isConflict) skippedConflicts++;
+            if (item.remoteDoc != null) hadSkippedRemote = true;
+            continue;
+          }
+          if (res == CloudSyncResolution.keepLocal) {
+            if (item.localDoc != null) {
+              final pushTs = _ensurePushTimestampBeatsRemote(
+                nowUtc,
+                item.remoteDoc?.effectiveTimestamp,
+              );
+              docsToPush.add(
+                CloudSyncDocumentRecord(
+                  docKey: item.docKey,
+                  payload: item.localDoc!.payload,
+                  updatedAt: pushTs,
+                ),
+              );
+              pushedCount++;
+              nextScopeTombs.remove(item.docKey);
+              if (item.localDigest != null) {
+                nextScopeDigests[item.docKey] = item.localDigest!;
+              }
+              nextUpdatedAt['$scopeId:${item.docKey}'] = pushTs
+                  .toIso8601String();
+            } else {
+              final delTs = _ensurePushTimestampBeatsRemote(
+                item.localTombstone ?? nowUtc,
+                item.remoteDoc?.effectiveTimestamp,
+              );
+              docsToPush.add(
+                CloudSyncDocumentRecord.tombstone(
+                  docKey: item.docKey,
+                  deletedAt: delTs,
+                ),
+              );
+              deletedRemoteCount++;
+              nextScopeTombs[item.docKey] = delTs;
+              nextScopeDigests.remove(item.docKey);
+            }
+          } else {
+            // keepRemote
+            final remote = item.remoteDoc;
+            if (remote != null && !remote.isDeleted) {
+              pulledCount++;
+              nextScopeTombs.remove(item.docKey);
+              nextScopeDigests[item.docKey] = CloudSyncCodecs.stableJsonDigest(
+                remote.payload,
+              );
+              nextUpdatedAt['$scopeId:${item.docKey}'] = remote.updatedAt
+                  .toIso8601String();
+              if (item.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+                pulledProviders[item.docKey.substring(
+                  CloudSyncCodecs.llmProviderDocPrefix.length,
+                )] = remote.payload;
+              } else if (item.docKey.startsWith(
+                CloudSyncCodecs.mcpHttpDocPrefix,
+              )) {
+                pulledHttpMcp[item.docKey.substring(
+                  CloudSyncCodecs.mcpHttpDocPrefix.length,
+                )] = remote.payload;
+              } else if (item.docKey == CloudSyncCodecs.semanticSearchDocKey) {
+                pulledSemantic = remote.payload;
+              } else if (item.docKey ==
+                  CloudSyncCodecs.providerSelectionDocKey) {
+                pulledSelection = remote.payload;
+              }
+            } else {
+              deletedLocalCount++;
+              if (remote?.deletedAt != null) {
+                nextScopeTombs[item.docKey] = remote!.deletedAt!;
+              }
+              nextScopeDigests.remove(item.docKey);
+              if (item.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+                deletedProviderIds.add(
+                  item.docKey.substring(
+                    CloudSyncCodecs.llmProviderDocPrefix.length,
+                  ),
+                );
+              } else if (item.docKey.startsWith(
+                CloudSyncCodecs.mcpHttpDocPrefix,
+              )) {
+                deletedMcpIds.add(
+                  item.docKey.substring(
+                    CloudSyncCodecs.mcpHttpDocPrefix.length,
+                  ),
+                );
+              }
+            }
+          }
+        }
 
-          final secretsDecision = _decideSingletonDoc(
-            mode: mode,
-            localDigest: localSecretsDigest,
-            prevDigest: prevSecretsDigest,
-            localUpdatedAt: localSecretsUpdatedAt,
-            remoteDoc: remoteSecretsDoc,
-          );
-
-          if (secretsDecision == _SingletonDecision.push) {
-            final encrypted = CloudSyncCrypto.encryptJson(
-              localSecrets,
-              passphrase: config.e2eePassphrase,
-            );
+        // 若是 forcePush 且存在未改动的本地细粒度文档，同样全部纳入推送
+        if (mode == PromptLibrarySyncMode.forcePush) {
+          final pushedKeys = {for (final d in docsToPush) d.docKey};
+          for (final entry in pp.localDocs.entries) {
+            if (pushedKeys.contains(entry.key)) continue;
             docsToPush.add(
               CloudSyncDocumentRecord(
-                docKey: 'secrets_e2ee',
-                payload: encrypted,
+                docKey: entry.key,
+                payload: entry.value.payload,
                 updatedAt: nowUtc,
               ),
             );
-            nextScopeDigests['secrets_e2ee'] = localSecretsDigest;
-            nextUpdatedAt['$scopeId:secrets_e2ee'] = nowUtc.toIso8601String();
+            nextScopeDigests[entry.key] = pp.currentDigests[entry.key]!;
             pushedCount++;
-          } else if (secretsDecision == _SingletonDecision.pull &&
-              remoteSecretsDoc != null &&
-              !remoteSecretsDoc.isDeleted) {
-            try {
-              final decrypted = CloudSyncCrypto.decryptJson(
-                remoteSecretsDoc.payload,
-                passphrase: config.e2eePassphrase,
-              );
-              configChanged = true;
-              pulledCount++;
-              postDownloadApplies.add((_) async {
-                workingConfig = CloudSyncCodecs.applySecretsBundle(
-                  workingConfig,
-                  decrypted,
-                );
-                nextScopeDigests['secrets_e2ee'] =
-                    CloudSyncCodecs.stableJsonDigest(decrypted);
-                nextUpdatedAt['$scopeId:secrets_e2ee'] = remoteSecretsDoc
-                    .updatedAt
-                    .toIso8601String();
-              });
-            } on CloudSyncCryptoException catch (e) {
-              warnings.add('密钥解密失败：${e.message}');
+          }
+        }
+
+        // 2) E2EE 逐槽位密钥双向合并与冲突裁决（绝不因空远端值擦除本地密钥）
+        final finalLocalSlots = Map<String, String>.from(pp.localSecretSlots);
+        final mergedRemoteSlots = Map<String, String>.from(pp.remoteSecretSlots);
+        var localSecretsChanged = false;
+        var remoteSecretsChanged = false;
+
+        if (pp.e2eeEnabled) {
+          for (final sItem in pp.secretItems) {
+            final res = resolveFor(sItem.diffItem);
+            recordedItems.add(sItem.diffItem.copyWith(appliedResolution: res));
+            if (res == CloudSyncResolution.skip) {
+              if (sItem.diffItem.isConflict) skippedConflicts++;
+              if (sItem.remoteValue != null) hadSkippedRemote = true;
+              continue;
+            }
+            if (res == CloudSyncResolution.keepLocal) {
+              if (sItem.localValue != null && sItem.localValue!.isNotEmpty) {
+                mergedRemoteSlots[sItem.slotKey] = sItem.localValue!;
+                nextScopeDigests['secret_slot:${sItem.slotKey}'] =
+                    CloudSyncCodecs.stableJsonDigest(sItem.localValue);
+              } else {
+                mergedRemoteSlots.remove(sItem.slotKey);
+                nextScopeDigests.remove('secret_slot:${sItem.slotKey}');
+              }
+              remoteSecretsChanged = true;
+              pushedCount++;
+            } else {
+              // keepRemote
+              if (sItem.remoteValue != null && sItem.remoteValue!.isNotEmpty) {
+                finalLocalSlots[sItem.slotKey] = sItem.remoteValue!;
+                nextScopeDigests['secret_slot:${sItem.slotKey}'] =
+                    CloudSyncCodecs.stableJsonDigest(sItem.remoteValue);
+                localSecretsChanged = true;
+                pulledCount++;
+              } else {
+                finalLocalSlots.remove(sItem.slotKey);
+                nextScopeDigests.remove('secret_slot:${sItem.slotKey}');
+                localSecretsChanged = true;
+                deletedLocalCount++;
+              }
             }
           }
+
+          // 将未发生变化的共同密钥也写入摘要基线
+          for (final entry in finalLocalSlots.entries) {
+            final hasItem = pp.secretItems.any((i) => i.slotKey == entry.key);
+            if (!hasItem && pp.remoteSecretSlots[entry.key] == entry.value) {
+              nextScopeDigests['secret_slot:${entry.key}'] =
+                  CloudSyncCodecs.stableJsonDigest(entry.value);
+            }
+          }
+
+          if (remoteSecretsChanged ||
+              (mode == PromptLibrarySyncMode.forcePush &&
+                  finalLocalSlots.isNotEmpty)) {
+            final bundleToPush = CloudSyncCodecs.buildSecretsBundleFromSlots(
+              mode == PromptLibrarySyncMode.forcePush
+                  ? finalLocalSlots
+                  : mergedRemoteSlots,
+            );
+            final encrypted = CloudSyncCrypto.encryptJson(
+              bundleToPush,
+              passphrase: config.e2eePassphrase,
+            );
+            final pushTs = _ensurePushTimestampBeatsRemote(
+              nowUtc,
+              pp.remoteSecretsDoc?.updatedAt,
+            );
+            docsToPush.add(
+              CloudSyncDocumentRecord(
+                docKey: CloudSyncCodecs.secretsE2eeDocKey,
+                payload: encrypted,
+                updatedAt: pushTs,
+              ),
+            );
+            nextScopeDigests[CloudSyncCodecs.secretsE2eeDocKey] =
+                CloudSyncCodecs.stableJsonDigest(bundleToPush);
+            nextUpdatedAt['$scopeId:${CloudSyncCodecs.secretsE2eeDocKey}'] =
+                pushTs.toIso8601String();
+          }
+        }
+
+        final needsProfileLocalApply =
+            pulledProviders.isNotEmpty ||
+            deletedProviderIds.isNotEmpty ||
+            pulledHttpMcp.isNotEmpty ||
+            deletedMcpIds.isNotEmpty ||
+            pulledSemantic != null ||
+            pulledSelection != null ||
+            localSecretsChanged;
+
+        if (needsProfileLocalApply) {
+          configChanged = true;
+          postDownloadApplies.add((_) async {
+            if (pulledProviders.isNotEmpty ||
+                deletedProviderIds.isNotEmpty ||
+                pulledHttpMcp.isNotEmpty ||
+                deletedMcpIds.isNotEmpty ||
+                pulledSemantic != null ||
+                pulledSelection != null) {
+              workingConfig = CloudSyncCodecs.applyGranularProviderProfiles(
+                workingConfig,
+                pulledProviders: pulledProviders,
+                deletedProviderIds: deletedProviderIds,
+                pulledHttpMcp: pulledHttpMcp,
+                deletedMcpIds: deletedMcpIds,
+                pulledSemanticSearch: pulledSemantic,
+                pulledSelection: pulledSelection,
+                replaceAll: mode == PromptLibrarySyncMode.forcePull,
+              );
+            }
+            if (localSecretsChanged) {
+              workingConfig = CloudSyncCodecs.applySecretsBundle(
+                workingConfig,
+                CloudSyncCodecs.buildSecretsBundleFromSlots(finalLocalSlots),
+              );
+            }
+          });
         }
 
         if (docsToPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
           pendingPushDocs[scopeId] = docsToPush;
         }
-        nextRevisions[scopeId] = remoteRev;
+        if (!hadSkippedRemote) nextRevisions[scopeId] = pp.remoteRev;
+        nextTombstones[scopeId] = nextScopeTombs;
         nextDigests[scopeId] = nextScopeDigests;
         scopeSummaries[CloudSyncScope.providerProfiles] = CloudSyncScopeSummary(
           scope: CloudSyncScope.providerProfiles,
           pushed: pushedCount,
           pulled: pulledCount,
-          revision: remoteRev,
-          unchanged: pushedCount == 0 && pulledCount == 0,
+          deletedLocal: deletedLocalCount,
+          deletedRemote: deletedRemoteCount,
+          revision: hadSkippedRemote ? (pp.prevCursor ?? 0) : pp.remoteRev,
+          unchanged:
+              pushedCount == 0 &&
+              pulledCount == 0 &&
+              deletedLocalCount == 0 &&
+              deletedRemoteCount == 0,
         );
       }
 
-      // -------------------- G. Agent 对话会话历史 (sessions) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.sessions) &&
-          adapter.sessionLog != null &&
-          adapter.sessionLog!.isInitialized) {
+      // -------------------- G. 应用会话历史 (sessions) --------------------
+      if (ctx.sessions != null && adapter.sessionLog != null) {
+        final ss = ctx.sessions!;
         final scopeId = CloudSyncScope.sessions.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final usedCursor = cursors.containsKey(scopeId);
         final sessionLog = adapter.sessionLog!;
-
-        final sessions = await sessionLog.listSessions();
-        final prevDigests = nextDigests[scopeId] ?? const <String, String>{};
-        final localDocs = <String, CloudSyncDocumentRecord>{};
-        final currentDigests = <String, String>{};
-        final localSessionBlobs = <String, CloudPendingBlob>{};
-
-        for (final info in sessions) {
-          final exported = await sessionLog.exportSessionFiles(info.id);
-          if (exported == null) continue;
-          final processed = CloudSyncCodecs.processSessionImages(
-            exported.jsonl,
-            includeImages: config.includeSessionImages,
-          );
-          final blobHashes = <String>[];
-          for (final b in processed.blobs) {
-            if (b.bytes.length <= _maxBlobBytes) {
-              localSessionBlobs[b.hash] = b;
-              blobHashes.add(b.hash);
-            }
-          }
-
-          final archiveContent = <String, dynamic>{
-            'fileName': exported.fileName,
-            'jsonl': processed.jsonl,
-            if (exported.contextJson != null) 'contextJson': exported.contextJson,
-          };
-          final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
-          Map<String, dynamic> payload;
-          if (rawJsonLen <= _inlineSessionLimitBytes) {
-            payload = {
-              'sessionId': info.id,
-              'fileName': exported.fileName,
-              'inline': true,
-              'jsonl': processed.jsonl,
-              if (exported.contextJson != null) 'contextJson': exported.contextJson,
-            };
-          } else {
-            final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
-            if (gzBytes.length > _maxBlobBytes) {
-              warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
-              continue;
-            }
-            final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
-            localSessionBlobs[gzHash] = CloudPendingBlob(
-              hash: gzHash,
-              bytes: gzBytes,
-              ext: 'gz',
-              mimeType: 'application/gzip',
-            );
-            blobHashes.add(gzHash);
-            payload = {
-              'sessionId': info.id,
-              'fileName': exported.fileName,
-              'inline': false,
-              'archiveBlobHash': gzHash,
-            };
-          }
-
-          final key = 'session:${info.id}';
-          final digest = CloudSyncCodecs.stableJsonDigest({
-            'payload': payload,
-            'blobs': blobHashes,
-          });
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: payload,
-            blobHashes: blobHashes.toSet().toList(growable: false),
-            updatedAt: exported.modifiedAt,
-          );
-          currentDigests[key] = digest;
-        }
-
-        final mergePlan = _planDocumentScopeMerge(
+        final resolved = _resolveDocScope(
+          scope: ss,
           mode: mode,
-          usedCursor: usedCursor,
-          localDocs: localDocs,
-          localDigests: currentDigests,
-          prevDigests: prevDigests,
-          localTombstones: nextTombstones[scopeId] ?? const {},
-          remoteDocs: remoteDocs,
+          nowUtc: nowUtc,
+          resolveFor: resolveFor,
+          recordedItems: recordedItems,
+          onSkippedConflict: () => skippedConflicts++,
         );
 
-        if (mergePlan.toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
-          pendingPushDocs[scopeId] = mergePlan.toPush;
-          for (final d in mergePlan.toPush) {
+        if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = resolved.toPush;
+          for (final d in resolved.toPush) {
             for (final h in d.blobHashes) {
-              final blob = localSessionBlobs[h];
+              final blob = ss.localBlobs[h];
               if (blob != null) pendingUploadBlobs[h] = blob;
             }
           }
         }
-
-        for (final doc in mergePlan.pulledActive) {
+        for (final doc in resolved.pulledActive) {
           for (final h in doc.blobHashes) {
-            if (!localSessionBlobs.containsKey(h)) {
+            if (!ss.localBlobs.containsKey(h)) {
               neededDownloadBlobs.putIfAbsent(h, () => 'bin');
             }
           }
         }
 
-        nextRevisions[scopeId] = remoteRev;
-        nextTombstones[scopeId] = mergePlan.nextTombstones;
+        if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ss.remoteRev;
+        nextTombstones[scopeId] = resolved.nextTombstones;
         scopeSummaries[CloudSyncScope.sessions] = CloudSyncScopeSummary(
           scope: CloudSyncScope.sessions,
-          pushed: mergePlan.toPush.where((d) => !d.isDeleted).length,
-          pulled: mergePlan.pulledActive.length,
-          deletedLocal: mergePlan.deletedLocalKeys.length,
-          deletedRemote: mergePlan.deletedRemoteCount,
-          revision: remoteRev,
-          unchanged: mergePlan.isNoop,
+          pushed: resolved.pushedActiveCount,
+          pulled: resolved.pulledActive.length,
+          deletedLocal: resolved.deletedLocalKeys.length,
+          deletedRemote: resolved.deletedRemoteCount,
+          revision: resolved.hadSkippedRemote ? (ss.prevCursor ?? 0) : ss.remoteRev,
+          unchanged: resolved.isNoop,
         );
 
-        if (mode == PromptLibrarySyncMode.forcePush) {
-          nextDigests[scopeId] = currentDigests;
-        } else if (mergePlan.pulledActive.isNotEmpty ||
-            mergePlan.deletedLocalKeys.isNotEmpty ||
+        if (resolved.pulledActive.isNotEmpty ||
+            resolved.deletedLocalKeys.isNotEmpty ||
             mode == PromptLibrarySyncMode.forcePull) {
           sessionsChanged = true;
           postDownloadApplies.add((downloadedMap) async {
-            if (mode == PromptLibrarySyncMode.forcePull) {
-              final keepIds = {
-                for (final d in mergePlan.pulledActive)
-                  (d.payload['sessionId'] as String?) ??
-                      d.docKey.replaceFirst('session:', ''),
-              };
-              for (final existing in sessions) {
-                if (!keepIds.contains(existing.id)) {
-                  await sessionLog.deleteSession(existing.id);
-                }
-              }
-            } else {
-              for (final delKey in mergePlan.deletedLocalKeys) {
-                await sessionLog.deleteSession(
-                  delKey.replaceFirst('session:', ''),
-                );
-              }
+            for (final delKey in resolved.deletedLocalKeys) {
+              await sessionLog.deleteSession(
+                delKey.replaceFirst('session:', ''),
+              );
             }
-
             final allBlobs = <String, Uint8List>{
-              for (final e in localSessionBlobs.entries) e.key: e.value.bytes,
+              for (final e in ss.localBlobs.entries) e.key: e.value.bytes,
               ...downloadedMap,
             };
-
-            final updatedDigests = Map<String, String>.from(
-              mode == PromptLibrarySyncMode.forcePull ? const {} : currentDigests,
-            );
-            for (final k in mergePlan.deletedLocalKeys) {
-              updatedDigests.remove(k);
-            }
-
-            for (final doc in mergePlan.pulledActive) {
+            for (final doc in resolved.pulledActive) {
               final sessionId =
                   (doc.payload['sessionId'] as String?)?.trim() ??
                   doc.docKey.replaceFirst('session:', '');
@@ -1676,133 +1744,74 @@ class CloudSyncService {
                 }
               }
               if (jsonl == null) continue;
-              final restored = CloudSyncCodecs.restoreSessionImages(jsonl, allBlobs);
+              final restored = CloudSyncCodecs.restoreSessionImages(
+                jsonl,
+                allBlobs,
+              );
               await sessionLog.importSessionFiles(
                 sessionId: sessionId,
                 fileName: fileName ?? '$sessionId.jsonl',
                 jsonlContent: restored,
                 contextJsonContent: ctxJson,
               );
-              updatedDigests[doc.docKey] = CloudSyncCodecs.stableJsonDigest({
-                'payload': doc.payload,
-                'blobs': doc.blobHashes,
-              });
             }
-            nextDigests[scopeId] = updatedDigests;
+            nextDigests[scopeId] = resolved.nextDigests;
           });
-        } else if (mergePlan.toPush.isNotEmpty) {
-          nextDigests[scopeId] = currentDigests;
+        } else if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          nextDigests[scopeId] = resolved.nextDigests;
         }
       }
 
-      // -------------------- H. 个人词库语义向量缓存 (library_vectors) --------------------
-      if (config.isScopeEnabled(CloudSyncScope.libraryVectors) &&
-          adapter.vectorService != null) {
+      // -------------------- H. 应用向量缓存 (library_vectors) --------------------
+      if (ctx.libraryVectors != null && adapter.vectorService != null) {
+        final lv = ctx.libraryVectors!;
         final scopeId = CloudSyncScope.libraryVectors.id;
-        final remoteScope = _mapOf(remoteScopesRaw[scopeId]);
-        final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-        final remoteDocs = _parseDocs(remoteScope['documents']);
-        final usedCursor = cursors.containsKey(scopeId);
         final vectorSvc = adapter.vectorService!;
-
-        final localModelVectors = await vectorSvc.exportAllModelVectors();
-        final prevDigests = nextDigests[scopeId] ?? const <String, String>{};
-        final localDocs = <String, CloudSyncDocumentRecord>{};
-        final currentDigests = <String, String>{};
-        final localVecBlobs = <String, CloudPendingBlob>{};
-
-        for (final entry in localModelVectors.entries) {
-          final modelKey = entry.key;
-          final records = entry.value;
-          if (records.isEmpty) continue;
-          final docKey = CloudSyncCodecs.modelKeyDocKey(modelKey);
-          final contentDigest = CloudSyncCodecs.stableJsonDigest(records);
-          final gzBytes = CloudSyncCodecs.gzipJson({
-            'modelKey': modelKey,
-            'records': records,
-          });
-          if (gzBytes.length > _maxBlobBytes) {
-            warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
-            continue;
-          }
-          final blobHash = CloudSyncCodecs.sha256Bytes(gzBytes);
-          localVecBlobs[blobHash] = CloudPendingBlob(
-            hash: blobHash,
-            bytes: gzBytes,
-            ext: 'gz',
-            mimeType: 'application/gzip',
-          );
-          final latestTsMs = records.fold<int>(
-            0,
-            (maxTs, r) => ((r['updatedAt'] as num?)?.toInt() ?? 0) > maxTs
-                ? ((r['updatedAt'] as num?)?.toInt() ?? 0)
-                : maxTs,
-          );
-          final updatedAt = latestTsMs > 0
-              ? DateTime.fromMillisecondsSinceEpoch(latestTsMs, isUtc: true)
-              : nowUtc;
-          final payload = {
-            'modelKey': modelKey,
-            'count': records.length,
-            'blobHash': blobHash,
-            'contentDigest': contentDigest,
-          };
-          localDocs[docKey] = CloudSyncDocumentRecord(
-            docKey: docKey,
-            payload: payload,
-            blobHashes: [blobHash],
-            updatedAt: updatedAt,
-          );
-          currentDigests[docKey] = contentDigest;
-        }
-
-        final mergePlan = _planDocumentScopeMerge(
+        final resolved = _resolveDocScope(
+          scope: lv,
           mode: mode,
-          usedCursor: usedCursor,
-          localDocs: localDocs,
-          localDigests: currentDigests,
-          prevDigests: prevDigests,
-          localTombstones: nextTombstones[scopeId] ?? const {},
-          remoteDocs: remoteDocs,
+          nowUtc: nowUtc,
+          resolveFor: resolveFor,
+          recordedItems: recordedItems,
+          onSkippedConflict: () => skippedConflicts++,
         );
 
-        if (mergePlan.toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
-          pendingPushDocs[scopeId] = mergePlan.toPush;
-          for (final d in mergePlan.toPush) {
+        if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = resolved.toPush;
+          for (final d in resolved.toPush) {
             for (final h in d.blobHashes) {
-              final blob = localVecBlobs[h];
+              final blob = lv.localBlobs[h];
               if (blob != null) pendingUploadBlobs[h] = blob;
             }
           }
         }
-        for (final doc in mergePlan.pulledActive) {
+        for (final doc in resolved.pulledActive) {
           final h = doc.payload['blobHash'] as String?;
-          if (h != null && h.length == 64 && !localVecBlobs.containsKey(h)) {
+          if (h != null && h.length == 64 && !lv.localBlobs.containsKey(h)) {
             neededDownloadBlobs.putIfAbsent(h, () => 'gz');
           }
         }
 
-        nextRevisions[scopeId] = remoteRev;
-        nextTombstones[scopeId] = mergePlan.nextTombstones;
+        if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = lv.remoteRev;
+        nextTombstones[scopeId] = resolved.nextTombstones;
         scopeSummaries[CloudSyncScope.libraryVectors] = CloudSyncScopeSummary(
           scope: CloudSyncScope.libraryVectors,
-          pushed: mergePlan.toPush.where((d) => !d.isDeleted).length,
-          pulled: mergePlan.pulledActive.length,
-          revision: remoteRev,
-          unchanged: mergePlan.isNoop,
+          pushed: resolved.pushedActiveCount,
+          pulled: resolved.pulledActive.length,
+          revision: resolved.hadSkippedRemote ? (lv.prevCursor ?? 0) : lv.remoteRev,
+          unchanged: resolved.isNoop,
         );
 
-        if (mode == PromptLibrarySyncMode.forcePush) {
-          nextDigests[scopeId] = currentDigests;
-        } else if (mergePlan.pulledActive.isNotEmpty) {
+        if (resolved.pulledActive.isNotEmpty) {
           vectorsChanged = true;
           postDownloadApplies.add((downloadedMap) async {
-            final updatedDigests = Map<String, String>.from(currentDigests);
-            for (final doc in mergePlan.pulledActive) {
+            for (final doc in resolved.pulledActive) {
               final modelKey = doc.payload['modelKey'] as String? ?? '';
               final h = doc.payload['blobHash'] as String?;
               if (modelKey.isEmpty || h == null) continue;
-              final gzBytes = downloadedMap[h] ?? localVecBlobs[h]?.bytes;
+              final gzBytes = downloadedMap[h] ?? lv.localBlobs[h]?.bytes;
               if (gzBytes == null) continue;
               final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
               final rawRecs = unpacked?['records'];
@@ -1816,13 +1825,12 @@ class CloudSyncService {
                 recs,
                 replaceModel: mode == PromptLibrarySyncMode.forcePull,
               );
-              final digest = doc.payload['contentDigest'] as String?;
-              if (digest != null) updatedDigests[doc.docKey] = digest;
             }
-            nextDigests[scopeId] = updatedDigests;
+            nextDigests[scopeId] = resolved.nextDigests;
           });
-        } else if (mergePlan.toPush.isNotEmpty) {
-          nextDigests[scopeId] = currentDigests;
+        } else if (resolved.toPush.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePush) {
+          nextDigests[scopeId] = resolved.nextDigests;
         }
       }
 
@@ -1856,7 +1864,6 @@ class CloudSyncService {
         if (promptList != null &&
             modeStr != 'replace' &&
             promptList.length > _pushPromptBatchSize) {
-          // 词条极大时仅对词条切片，最后一包顺带捎上文档表
           for (var i = 0; i < promptList.length; i += _pushPromptBatchSize) {
             final end = (i + _pushPromptBatchSize < promptList.length)
                 ? i + _pushPromptBatchSize
@@ -1869,7 +1876,12 @@ class CloudSyncService {
               promptEntries: promptList.sublist(i, end),
               documentsByScope: isLast ? pendingPushDocs : const {},
             );
-            nextRevisions.addAll(pushedRevs);
+            // 仅对未跳过远端冲突的作用域推进游标
+            for (final e in pushedRevs.entries) {
+              if (!_scopeHadSkippedConflict(e.key, recordedItems)) {
+                nextRevisions[e.key] = e.value;
+              }
+            }
           }
         } else {
           final pushedRevs = await _pushV2Batch(
@@ -1879,7 +1891,11 @@ class CloudSyncService {
             promptEntries: promptPushRequested ? (promptList ?? const []) : null,
             documentsByScope: pendingPushDocs,
           );
-          nextRevisions.addAll(pushedRevs);
+          for (final e in pushedRevs.entries) {
+            if (!_scopeHadSkippedConflict(e.key, recordedItems)) {
+              nextRevisions[e.key] = e.value;
+            }
+          }
         }
       }
 
@@ -1922,14 +1938,14 @@ class CloudSyncService {
         await adapter.onVectorsApplied();
       }
 
-      // 更新本地持久化同步状态与当日请求计数
+      // 6. 更新本地持久化状态与当日请求计数（preview 阶段的请求已计入 state）
       final today = CloudSyncState.todayUtcDateKey(nowUtc);
       final nextDailyCount =
           (state.dailyRequestDate == today ? state.dailyRequestCount : 0) +
           client.requestCount;
       final nextState = CloudSyncState(
         lastSyncAt: nowUtc,
-        lastWorkerProtocolVersion: workerProto,
+        lastWorkerProtocolVersion: ctx.workerProtocolVersion,
         scopeRevisions: nextRevisions,
         scopeTombstones: nextTombstones,
         pushedDocDigests: nextDigests,
@@ -1939,19 +1955,1792 @@ class CloudSyncService {
       );
       await _library.saveCloudSyncState(nextState);
 
-      return CloudSyncResult(
+      final result = CloudSyncResult(
         mode: mode,
         scopes: scopeSummaries,
         uploadedBlobs: uploadedBlobs,
         downloadedBlobs: downloadedBlobs,
-        httpRequests: client.requestCount,
+        httpRequests: plan.httpRequests + client.requestCount,
         dailyRequestsUsed: nextDailyCount,
-        dailyRequestBudget: budget,
-        workerProtocolVersion: workerProto,
+        dailyRequestBudget: config.normalizedDailyRequestBudget,
+        workerProtocolVersion: ctx.workerProtocolVersion,
         warnings: warnings,
+        items: List.unmodifiable(recordedItems),
+        skippedConflicts: skippedConflicts,
         syncedAt: nowUtc,
       );
+
+      // 7. 持久化本次同步明细记录（仅记录有变动、有警告或手动触发的同步，避免无变动自动轮询刷屏）
+      if (!ctx.isAuto ||
+          result.hasChanges ||
+          recordedItems.isNotEmpty ||
+          warnings.isNotEmpty) {
+        final conflictResolved = recordedItems
+            .where(
+              (i) =>
+                  i.isConflict &&
+                  i.appliedResolution != null &&
+                  i.appliedResolution != CloudSyncResolution.skip,
+            )
+            .length;
+        final skippedCount = recordedItems
+            .where((i) => i.appliedResolution == CloudSyncResolution.skip)
+            .length;
+        await _library.appendCloudSyncHistory(
+          CloudSyncHistoryRecord(
+            id: 'sync_${nowUtc.millisecondsSinceEpoch}',
+            syncedAt: nowUtc,
+            mode: mode,
+            isAuto: ctx.isAuto,
+            httpRequests: result.httpRequests,
+            uploadedBlobs: uploadedBlobs,
+            downloadedBlobs: downloadedBlobs,
+            pushedCount: result.totalPushed,
+            pulledCount: result.totalPulled,
+            deletedLocalCount: result.totalDeletedLocal,
+            deletedRemoteCount: result.totalDeletedRemote,
+            conflictResolvedCount: conflictResolved,
+            skippedCount: skippedCount,
+            warnings: warnings,
+            items: List.unmodifiable(recordedItems),
+          ),
+        );
+      }
+
+      return result;
     });
+  }
+
+  /// 一步式全域云同步（单飞锁防并发重入，内部组合 previewSync + applySyncPlan）
+  Future<CloudSyncResult> sync(
+    CloudSyncConfig config, {
+    required CloudSyncLocalAdapter adapter,
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    bool isAuto = false,
+    CloudSyncConflictPolicy? conflictPolicy,
+    void Function(String stage)? onStatus,
+  }) {
+    final active = _inFlightSync;
+    if (active != null) return active;
+    final effectivePolicy =
+        conflictPolicy ??
+        (isAuto
+            ? CloudSyncConflictPolicy.skipConflicts
+            : CloudSyncConflictPolicy.autoMerge);
+    return _inFlightSync = () async {
+      final plan = await previewSync(
+        config,
+        adapter: adapter,
+        mode: mode,
+        isAuto: isAuto,
+        onStatus: onStatus,
+      );
+      return applySyncPlan(
+        plan,
+        adapter: adapter,
+        conflictPolicy: effectivePolicy,
+        onStatus: onStatus,
+      );
+    }().whenComplete(() => _inFlightSync = null);
+  }
+
+  bool _hasLocalSecretSlotChanges(
+    AppConfig localConfig,
+    Map<String, String> prevDigests,
+  ) {
+    final currentSlots = CloudSyncCodecs.extractSecretSlots(localConfig);
+    final prevSlotKeys = prevDigests.keys
+        .where((k) => k.startsWith('secret_slot:'))
+        .map((k) => k.substring('secret_slot:'.length))
+        .toSet();
+    final allKeys = {...currentSlots.keys, ...prevSlotKeys};
+    for (final slot in allKeys) {
+      final val = currentSlots[slot];
+      final curDigest = val != null ? CloudSyncCodecs.stableJsonDigest(val) : null;
+      if (prevDigests['secret_slot:$slot'] != curDigest) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _scopeHadSkippedConflict(
+    String scopeId,
+    List<CloudSyncDiffItem> recordedItems,
+  ) {
+    for (final item in recordedItems) {
+      if (item.scope.id == scopeId &&
+          item.appliedResolution == CloudSyncResolution.skip &&
+          item.remoteSummary != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ------------------------- 各作用域预览构建器 -------------------------
+
+  Future<_PreparedPromptLibraryScope> _preparePromptLibraryScope({
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required CloudSyncState state,
+  }) async {
+    final scopeId = CloudSyncScope.promptLibrary.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final rawEntries = remoteScope['entries'] is List
+        ? (remoteScope['entries'] as List)
+        : const [];
+    final remoteRecords = <RemotePromptEntryRecord>[
+      for (final item in rawEntries)
+        if (item is Map)
+          RemotePromptEntryRecord.fromJson(Map<String, dynamic>.from(item)),
+    ];
+
+    final localEntries = await _library.loadEntries();
+    final legacyState = await _library.loadSyncState();
+    final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
+      legacyState.previewHashCache,
+    );
+    final localPathHashes = await _collectLocalPathHashes(
+      localEntries.expand((e) => e.managedImagePaths).toSet(),
+      hashCache,
+    );
+    final localPreviewById = <String, LocalPreviewHashInfo>{
+      for (final e in localEntries)
+        if (e.previewImagePath != null &&
+            localPathHashes.containsKey(e.previewImagePath!.trim()))
+          e.id: localPathHashes[e.previewImagePath!.trim()]!,
+    };
+    final hashToLocalPath = _buildHashToLocalPath(localPathHashes, hashCache);
+
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final localEntryById = <String, PromptComboEntry>{};
+    final localRecById = <String, RemotePromptEntryRecord>{};
+    final currentDigests = <String, String>{};
+    for (final entry in localEntries) {
+      localEntryById[entry.id] = entry;
+      final rec = RemotePromptEntryRecord.fromLocalEntry(
+        entry,
+        previewHash: localPreviewById[entry.id]?.hash,
+        previewExt: localPreviewById[entry.id]?.ext,
+        pathHashes: localPathHashes,
+      );
+      localRecById[entry.id] = rec;
+      currentDigests[entry.id] = CloudSyncCodecs.stableJsonDigest(rec.toJson());
+    }
+
+    final remoteById = {for (final r in remoteRecords) r.id: r};
+    final allIds = <String>{
+      ...localRecById.keys,
+      ...legacyState.tombstones.keys,
+      ...remoteById.keys,
+    };
+
+    final items = <_PreparedPromptItem>[];
+    final repairPreviews = <RemotePromptEntryRecord>[];
+    final passiveRemoteTombstones = <String, DateTime>{};
+
+    for (final id in allIds) {
+      final localEntry = localEntryById[id];
+      final localRec = localRecById[id];
+      final localTomb = localRec == null ? legacyState.tombstones[id] : null;
+      final remote = remoteById[id];
+
+      if (localRec == null && localTomb == null && remote != null && remote.isDeleted) {
+        passiveRemoteTombstones[id] = remote.deletedAt!;
+        continue;
+      }
+
+      // 兼容同时间戳但远端补全预览图/精准参考/Vibe/多角色的无冲突修复
+      if (mode == PromptLibrarySyncMode.merge &&
+          localRec != null &&
+          remote != null &&
+          !remote.isDeleted &&
+          localRec.updatedAt.toUtc().millisecondsSinceEpoch ==
+              remote.updatedAt.toUtc().millisecondsSinceEpoch) {
+        final needsRepair =
+            (remote.previewHash != null && localRec.previewHash == null) ||
+            (remote.series.isNotEmpty && localRec.series.isEmpty) ||
+            (remote.characterPrompts.isNotEmpty &&
+                localRec.characterPrompts.isEmpty) ||
+            (remote.linkedEntryIds.isNotEmpty &&
+                localRec.linkedEntryIds.isEmpty) ||
+            (remote.preciseReferences.isNotEmpty &&
+                localRec.preciseReferences.isEmpty) ||
+            (remote.vibeReferences.isNotEmpty &&
+                localRec.vibeReferences.isEmpty);
+        if (needsRepair) {
+          repairPreviews.add(remote);
+          continue;
+        }
+      }
+
+      final remoteDigest = remote != null && !remote.isDeleted
+          ? CloudSyncCodecs.stableJsonDigest(remote.toJson())
+          : null;
+      final outcome = _classifyThreeWay(
+        mode: mode,
+        usedCursor: usedCursor,
+        hasLocal: localRec != null,
+        localDigest: currentDigests[id],
+        localTombstone: localTomb,
+        hasRemote: remote != null,
+        remoteDigest: remoteDigest,
+        remoteDeleted: remote?.isDeleted ?? false,
+        prevDigest: prevDigests[id],
+      );
+      if (outcome == _ThreeWayOutcome.noop) continue;
+
+      final title = (localRec?.title.trim().isNotEmpty == true)
+          ? localRec!.title.trim()
+          : ((remote?.title.trim().isNotEmpty == true)
+                ? remote!.title.trim()
+                : id);
+      final cat = (localRec?.category.trim().isNotEmpty == true)
+          ? localRec!.category
+          : (remote?.category ?? '词条');
+      final action = _outcomeToDiffAction(outcome);
+      final defRes = _defaultResolutionForOutcome(
+        outcome: outcome,
+        localUpdatedAt: localRec?.updatedAt ?? localTomb,
+        remoteUpdatedAt: remote?.effectiveTimestamp,
+        hasLocal: localRec != null,
+        remoteDeleted: remote?.isDeleted ?? false,
+      );
+
+      items.add(
+        _PreparedPromptItem(
+          entryId: id,
+          localEntry: localEntry,
+          localRecord: localRec,
+          localDigest: currentDigests[id],
+          localTombstone: localTomb,
+          remoteRecord: remote,
+          diffItem: CloudSyncDiffItem(
+            id: _diffItemId(CloudSyncScope.promptLibrary, id),
+            scope: CloudSyncScope.promptLibrary,
+            itemKey: id,
+            title: title,
+            subtitle: '词库 · $cat',
+            action: action,
+            localSummary: localRec != null
+                ? '${localRec.category} · ${localRec.prompt.length} 字'
+                : (localTomb != null ? '本地已删除' : null),
+            remoteSummary: remote == null
+                ? null
+                : (remote.isDeleted
+                      ? '云端已删除'
+                      : '${remote.category} · ${remote.prompt.length} 字'),
+            fieldDiffs: CloudSyncCodecs.diffPromptEntry(
+              localRec,
+              (remote != null && !remote.isDeleted) ? remote : null,
+            ),
+            localUpdatedAt: localRec?.updatedAt.toUtc() ?? localTomb,
+            remoteUpdatedAt: remote?.effectiveTimestamp,
+            defaultResolution: defRes,
+          ),
+        ),
+      );
+    }
+
+    return _PreparedPromptLibraryScope(
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localEntries: localEntries,
+      legacyState: legacyState,
+      hashCache: hashCache,
+      localPathHashes: localPathHashes,
+      hashToLocalPath: hashToLocalPath,
+      prevDigests: prevDigests,
+      currentDigests: currentDigests,
+      items: items,
+      repairPreviews: repairPreviews,
+      passiveRemoteTombstones: passiveRemoteTombstones,
+    );
+  }
+
+  Future<_PreparedDocScope> _prepareInboxScope({
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required CloudSyncState state,
+  }) async {
+    final scopeId = CloudSyncScope.promptInbox.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final localInbox = await _library.loadInboxItems();
+    final legacyState = await _library.loadSyncState();
+    final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
+      legacyState.previewHashCache,
+    );
+    final localPathHashes = await _collectLocalPathHashes(
+      localInbox.expand((i) => i.managedImagePaths).toSet(),
+      hashCache,
+    );
+    final hashToLocalPath = _buildHashToLocalPath(localPathHashes, hashCache);
+
+    final localDocs = <String, CloudSyncDocumentRecord>{};
+    final currentDigests = <String, String>{};
+    for (final item in localInbox) {
+      final imgPath = item.imagePath?.trim();
+      final imgInfo = imgPath != null ? localPathHashes[imgPath] : null;
+      final payload = CloudSyncCodecs.encodeInboxItem(
+        item,
+        imageHash: imgInfo?.hash,
+        imageExt: imgInfo?.ext,
+      );
+      localDocs[item.id] = CloudSyncDocumentRecord(
+        docKey: item.id,
+        payload: payload,
+        blobHashes: imgInfo != null ? [imgInfo.hash] : const [],
+        updatedAt: item.updatedAt.toUtc(),
+      );
+      currentDigests[item.id] = CloudSyncCodecs.stableJsonDigest(payload);
+    }
+
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final baseTombs = Map<String, DateTime>.from(
+      state.scopeTombstones[scopeId] ?? const {},
+    );
+    return _buildPreparedDocScope(
+      scope: CloudSyncScope.promptInbox,
+      mode: mode,
+      usedCursor: usedCursor,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: baseTombs,
+      remoteDocs: remoteDocs,
+      localPathHashes: localPathHashes,
+      hashToLocalPath: hashToLocalPath,
+      localInbox: localInbox,
+      describeItem: (key, local, remote) {
+        final rawPrompt =
+            (local?.payload['prompt'] as String?) ??
+            (remote?.payload['prompt'] as String?) ??
+            '';
+        final snippet = rawPrompt.trim().isEmpty
+            ? key
+            : (rawPrompt.trim().length > 36
+                  ? '${rawPrompt.trim().substring(0, 36)}…'
+                  : rawPrompt.trim());
+        return (
+          title: snippet,
+          subtitle: '待整理区条目',
+          localSummary: local != null
+              ? '${(local.payload['prompt'] as String? ?? '').length} 字'
+              : null,
+          remoteSummary: remote != null && !remote.isDeleted
+              ? '${(remote.payload['prompt'] as String? ?? '').length} 字'
+              : null,
+          fieldDiffs: CloudSyncCodecs.diffInboxItem(
+            local?.payload,
+            (remote != null && !remote.isDeleted) ? remote.payload : null,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<_PreparedPreferencesScope> _preparePreferencesScope({
+    required PromptLibrarySyncMode mode,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required AppConfig localConfig,
+    required CloudSyncState state,
+    required DateTime nowUtc,
+  }) async {
+    final scopeId = CloudSyncScope.preferences.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final remoteDoc = remoteDocs.where((d) => d.docKey == 'main').firstOrNull;
+
+    String? wmHash;
+    String? wmExt;
+    CloudPendingBlob? wmBlob;
+    final wmPath = localConfig.watermarkConfig.imagePath?.trim();
+    if (wmPath != null && wmPath.isNotEmpty && File(wmPath).existsSync()) {
+      try {
+        final bytes = await File(wmPath).readAsBytes();
+        if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
+          wmHash = CloudSyncCodecs.sha256Bytes(bytes);
+          wmExt = _detectExt(bytes, p.extension(wmPath));
+          wmBlob = CloudPendingBlob(
+            hash: wmHash,
+            bytes: bytes,
+            ext: wmExt,
+            mimeType: _mimeFromExt(wmExt),
+          );
+        }
+      } catch (_) {}
+    }
+
+    final localPayload = CloudSyncCodecs.extractSyncablePreferences(
+      localConfig,
+      watermarkImageHash: wmHash,
+      watermarkImageExt: wmExt,
+    );
+    final localDigest = CloudSyncCodecs.stableJsonDigest(localPayload);
+    final prevDigest = (state.pushedDocDigests[scopeId] ?? const {})['main'];
+    final localChanged = prevDigest != localDigest;
+    final localUpdatedAt = localChanged
+        ? nowUtc
+        : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:main'] ?? '')
+                  ?.toUtc() ??
+              state.lastSyncAt ??
+              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
+    final remoteDigest = remoteDoc != null && !remoteDoc.isDeleted
+        ? CloudSyncCodecs.stableJsonDigest(remoteDoc.payload)
+        : null;
+
+    final outcome = _classifyThreeWay(
+      mode: mode,
+      usedCursor: prevCursor != null && prevCursor > 0,
+      hasLocal: true,
+      localDigest: localDigest,
+      isLocalFactoryDefault: CloudSyncCodecs.isFactoryDefaultPreferences(
+        localPayload,
+      ),
+      hasRemote: remoteDoc != null,
+      remoteDigest: remoteDigest,
+      remoteDeleted: remoteDoc?.isDeleted ?? false,
+      prevDigest: prevDigest,
+    );
+
+    _PreparedDocItem? preparedItem;
+    if (outcome != _ThreeWayOutcome.noop) {
+      final diffs = CloudSyncCodecs.diffPreferences(
+        localPayload,
+        (remoteDoc != null && !remoteDoc.isDeleted) ? remoteDoc.payload : null,
+      );
+      final action = _outcomeToDiffAction(outcome);
+      final defRes = _defaultResolutionForOutcome(
+        outcome: outcome,
+        localUpdatedAt: localUpdatedAt,
+        remoteUpdatedAt: remoteDoc?.updatedAt,
+        preferRemoteOnTie: prevDigest == null,
+      );
+      preparedItem = _PreparedDocItem(
+        docKey: 'main',
+        localDoc: CloudSyncDocumentRecord(
+          docKey: 'main',
+          payload: localPayload,
+          blobHashes: wmHash != null ? [wmHash] : const [],
+          updatedAt: localUpdatedAt,
+        ),
+        localDigest: localDigest,
+        remoteDoc: remoteDoc,
+        diffItem: CloudSyncDiffItem(
+          id: _diffItemId(CloudSyncScope.preferences, 'main'),
+          scope: CloudSyncScope.preferences,
+          itemKey: 'main',
+          title: '通用偏好、默认参数与主题水印',
+          subtitle: '${diffs.length} 项配置差异',
+          action: action,
+          localSummary: '模型 ${localConfig.defaultModel.id} · 步数 ${localConfig.defaultSteps}',
+          remoteSummary: remoteDoc != null && !remoteDoc.isDeleted
+              ? '模型 ${remoteDoc.payload['defaultModel'] ?? '-'} · 步数 ${remoteDoc.payload['defaultSteps'] ?? '-'}'
+              : null,
+          fieldDiffs: diffs,
+          localUpdatedAt: localUpdatedAt,
+          remoteUpdatedAt: remoteDoc?.updatedAt,
+          defaultResolution: defRes,
+        ),
+      );
+    }
+
+    return _PreparedPreferencesScope(
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localPayload: localPayload,
+      localDigest: localDigest,
+      wmHash: wmHash,
+      wmExt: wmExt,
+      wmPath: wmPath,
+      wmBlob: wmBlob,
+      remoteDoc: remoteDoc,
+      item: preparedItem,
+    );
+  }
+
+  Future<_PreparedDocScope> _prepareAgentBundleScope({
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required AppConfig localConfig,
+    required SkillPackageService? skillPkgSvc,
+    required CloudSyncState state,
+    required DateTime nowUtc,
+  }) async {
+    final scopeId = CloudSyncScope.agentBundle.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final localDocs = <String, CloudSyncDocumentRecord>{};
+    final currentDigests = <String, String>{};
+    final localSkillBlobs = <String, CloudPendingBlob>{};
+
+    for (final preset in localConfig.presets) {
+      if (preset.isBuiltin) continue;
+      final key = 'preset:${preset.id}';
+      final payload = preset.toJson();
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    for (final tool in localConfig.customTools) {
+      final key = 'tool:${tool.name}';
+      final payload = tool.toJson();
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    for (final skill in localConfig.customSkills) {
+      if (skill.isBuiltin) continue;
+      final key = 'skill:${skill.id}';
+      final resourceHashes = <String, String>{};
+      if (skillPkgSvc != null &&
+          skill.packageId != null &&
+          skill.resourcePaths.isNotEmpty) {
+        for (final relPath in skill.resourcePaths) {
+          try {
+            final bytes = await skillPkgSvc.readResource(skill, relPath);
+            if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
+              final h = CloudSyncCodecs.sha256Bytes(bytes);
+              resourceHashes[relPath] = h;
+              final ext = p
+                  .extension(relPath)
+                  .replaceAll('.', '')
+                  .toLowerCase();
+              localSkillBlobs[h] = CloudPendingBlob(
+                hash: h,
+                bytes: bytes,
+                ext: ext.isNotEmpty ? ext : 'bin',
+                mimeType: _mimeFromExt(ext),
+              );
+            }
+          } catch (_) {}
+        }
+      }
+      final payload = CloudSyncCodecs.encodeCustomSkillDoc(
+        skill,
+        resourceBlobHashes: resourceHashes,
+      );
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        blobHashes: resourceHashes.values.toSet().toList(growable: false),
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    final effectiveTombs = Map<String, DateTime>.from(
+      state.scopeTombstones[scopeId] ?? const {},
+    );
+    for (final prevKey in prevDigests.keys) {
+      if (!localDocs.containsKey(prevKey) &&
+          !effectiveTombs.containsKey(prevKey)) {
+        effectiveTombs[prevKey] = nowUtc;
+      }
+    }
+    for (final activeKey in localDocs.keys) {
+      effectiveTombs.remove(activeKey);
+    }
+
+    return _buildPreparedDocScope(
+      scope: CloudSyncScope.agentBundle,
+      mode: mode,
+      usedCursor: usedCursor,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: effectiveTombs,
+      remoteDocs: remoteDocs,
+      localBlobs: localSkillBlobs,
+      describeItem: (key, local, remote) {
+        final activeRemote = (remote != null && !remote.isDeleted)
+            ? remote
+            : null;
+        if (key.startsWith('preset:')) {
+          final name =
+              (local?.payload['name'] as String?) ??
+              (activeRemote?.payload['name'] as String?) ??
+              key.substring(7);
+          return (
+            title: name,
+            subtitle: 'Agent 自定义预设',
+            localSummary: local != null
+                ? '提示词 ${(local.payload['systemPrompt'] as String? ?? '').length} 字'
+                : null,
+            remoteSummary: activeRemote != null
+                ? '提示词 ${(activeRemote.payload['systemPrompt'] as String? ?? '').length} 字'
+                : null,
+            fieldDiffs: CloudSyncCodecs.diffAgentPreset(
+              local?.payload,
+              activeRemote?.payload,
+            ),
+          );
+        }
+        if (key.startsWith('tool:')) {
+          final name =
+              (local?.payload['label'] as String?) ??
+              (activeRemote?.payload['label'] as String?) ??
+              key.substring(5);
+          return (
+            title: name,
+            subtitle: '自定义工具',
+            localSummary: local != null ? (local.payload['name'] as String?) : null,
+            remoteSummary: activeRemote != null
+                ? (activeRemote.payload['name'] as String?)
+                : null,
+            fieldDiffs: CloudSyncCodecs.diffCustomTool(
+              local?.payload,
+              activeRemote?.payload,
+            ),
+          );
+        }
+        final name =
+            (local?.payload['name'] as String?) ??
+            (activeRemote?.payload['name'] as String?) ??
+            key.replaceFirst('skill:', '');
+        return (
+          title: name,
+          subtitle: '自定义技能包',
+          localSummary: local != null
+              ? '${local.blobHashes.length} 个资源文件'
+              : null,
+          remoteSummary: activeRemote != null
+              ? '${activeRemote.blobHashes.length} 个资源文件'
+              : null,
+          fieldDiffs: CloudSyncCodecs.diffCustomSkill(
+            local?.payload,
+            activeRemote?.payload,
+          ),
+        );
+      },
+    );
+  }
+
+  _PreparedUsageLedgerScope _prepareUsageLedgerScope({
+    required PromptLibrarySyncMode mode,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required UsageLedgerService ledger,
+    required CloudSyncState state,
+  }) {
+    final scopeId = CloudSyncScope.usageLedger.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final localBuckets = ledger.exportMonthlyBuckets();
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+
+    final inlineRemote = <String, Map<String, dynamic>>{};
+    final blobRemote = <String, CloudSyncDocumentRecord>{};
+    final remoteDigests = <String, String>{};
+    for (final doc in remoteDocs) {
+      if (doc.isDeleted || !doc.docKey.startsWith('month:')) continue;
+      final month = doc.docKey.substring('month:'.length);
+      if (doc.payload['inline'] == false) {
+        final contentDigest = doc.payload['contentDigest'] as String?;
+        if (contentDigest != null && contentDigest.isNotEmpty) {
+          remoteDigests[doc.docKey] = contentDigest;
+        }
+        blobRemote[month] = doc;
+      } else {
+        inlineRemote[month] = doc.payload;
+        remoteDigests[doc.docKey] = CloudSyncCodecs.stableJsonDigest(
+          doc.payload,
+        );
+      }
+    }
+
+    final allMonths = <String>{
+      ...localBuckets.keys,
+      ...inlineRemote.keys,
+      ...blobRemote.keys,
+    }.toList()..sort();
+
+    final items = <_PreparedLedgerMonthItem>[];
+    for (final month in allMonths) {
+      final key = 'month:$month';
+      final local = localBuckets[month];
+      final localDigest = local != null
+          ? CloudSyncCodecs.stableJsonDigest(local)
+          : null;
+      final rInline = inlineRemote[month];
+      final rBlob = blobRemote[month];
+      final hasRemote = rInline != null || rBlob != null;
+      final rDigest = remoteDigests[key];
+
+      final localChanged = localDigest != null && prevDigests[key] != localDigest;
+      final remoteDiffers = hasRemote && rDigest != localDigest;
+      final needsPush =
+          mode == PromptLibrarySyncMode.forcePush ||
+          (mode == PromptLibrarySyncMode.merge &&
+              local != null &&
+              (localChanged || remoteDiffers));
+      final needsPull =
+          (mode == PromptLibrarySyncMode.forcePull && hasRemote) ||
+          (mode == PromptLibrarySyncMode.merge && remoteDiffers);
+
+      if (!needsPush && !needsPull) continue;
+
+      final localCount = _ledgerRecordCount(local);
+      final remoteCount = rInline != null ? _ledgerRecordCount(rInline) : null;
+      final action = needsPull && !needsPush
+          ? CloudSyncDiffAction.download
+          : CloudSyncDiffAction.upload;
+      final defRes = action == CloudSyncDiffAction.download
+          ? CloudSyncResolution.keepRemote
+          : CloudSyncResolution.keepLocal;
+
+      items.add(
+        _PreparedLedgerMonthItem(
+          month: month,
+          localBucket: local,
+          remoteInlineBucket: rInline,
+          remoteBlobDoc: rBlob,
+          remoteDigest: rDigest,
+          needsPushAfterMerge: needsPush,
+          diffItem: CloudSyncDiffItem(
+            id: _diffItemId(CloudSyncScope.usageLedger, key),
+            scope: CloudSyncScope.usageLedger,
+            itemKey: key,
+            title: '用量账单 · $month',
+            subtitle: needsPull && needsPush ? '按月幂等双向合并' : '月度账单分桶',
+            action: action,
+            localSummary: local != null ? '$localCount 条请求记录' : null,
+            remoteSummary: hasRemote
+                ? (remoteCount != null ? '$remoteCount 条请求记录' : '云端压缩归档')
+                : null,
+            defaultResolution: defRes,
+          ),
+        ),
+      );
+    }
+
+    return _PreparedUsageLedgerScope(
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localBuckets: localBuckets,
+      prevDigests: prevDigests,
+      items: items,
+    );
+  }
+
+  int _ledgerRecordCount(Map<String, dynamic>? bucket) {
+    if (bucket == null) return 0;
+    final recs = bucket['records'];
+    if (recs is Map) return recs.length;
+    if (recs is List) return recs.length;
+    return bucket.length;
+  }
+
+  _PreparedProviderProfilesScope _prepareProviderProfilesScope({
+    required CloudSyncConfig config,
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required AppConfig localConfig,
+    required CloudSyncState state,
+    required DateTime nowUtc,
+    required List<String> warnings,
+  }) {
+    final scopeId = CloudSyncScope.providerProfiles.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+
+    // 1. 构造本地细粒度文档（供应商 / HTTP MCP / 语义检索 / 选中项）
+    final localDocs = <String, CloudSyncDocumentRecord>{};
+    final currentDigests = <String, String>{};
+    final factoryDefaultKeys = <String>{};
+    final providerNamesById = <String, String>{};
+    final mcpNamesById = <String, String>{};
+
+    for (final provider in localConfig.llmProviders) {
+      providerNamesById[provider.id] = provider.name;
+      final key = '${CloudSyncCodecs.llmProviderDocPrefix}${provider.id}';
+      final payload = CloudSyncCodecs.extractRedactedLlmProvider(provider);
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      if (CloudSyncCodecs.isFactoryDefaultLlmProvider(provider)) {
+        factoryDefaultKeys.add(key);
+      }
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    for (final server in localConfig.mcpServers) {
+      if (server.transport != McpTransportType.http) continue;
+      mcpNamesById[server.id] = server.name;
+      final key = '${CloudSyncCodecs.mcpHttpDocPrefix}${server.id}';
+      final payload = CloudSyncCodecs.extractRedactedHttpMcp(server);
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    {
+      const key = CloudSyncCodecs.semanticSearchDocKey;
+      final payload = localConfig.semanticSearch.toPublicJson();
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      if (digest ==
+          CloudSyncCodecs.stableJsonDigest(
+            const AppConfig().semanticSearch.toPublicJson(),
+          )) {
+        factoryDefaultKeys.add(key);
+      }
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    {
+      const key = CloudSyncCodecs.providerSelectionDocKey;
+      final payload = CloudSyncCodecs.extractProviderSelection(localConfig);
+      final digest = CloudSyncCodecs.stableJsonDigest(payload);
+      if (digest ==
+          CloudSyncCodecs.stableJsonDigest(
+            CloudSyncCodecs.extractProviderSelection(const AppConfig()),
+          )) {
+        factoryDefaultKeys.add(key);
+      }
+      final changed = prevDigests[key] != digest;
+      final ts = changed
+          ? nowUtc
+          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
+                    ?.toUtc() ??
+                state.lastSyncAt ??
+                nowUtc);
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        updatedAt: ts,
+      );
+      currentDigests[key] = digest;
+    }
+
+    // 2. 兼容解析远端细粒度文档或旧版单体 profiles 文档
+    final remoteSecretsDoc = remoteDocs
+        .where((d) => d.docKey == CloudSyncCodecs.secretsE2eeDocKey)
+        .firstOrNull;
+    final hasGranularRemote = remoteDocs.any(
+      (d) => CloudSyncCodecs.isGranularProviderDocKey(d.docKey),
+    );
+    final remoteProfileDocsMap = <String, CloudSyncDocumentRecord>{};
+    var migratedFromLegacy = false;
+    if (hasGranularRemote) {
+      for (final d in remoteDocs) {
+        if (CloudSyncCodecs.isGranularProviderDocKey(d.docKey)) {
+          remoteProfileDocsMap[d.docKey] = d;
+        }
+      }
+    } else {
+      final legacyDoc = remoteDocs
+          .where((d) => d.docKey == CloudSyncCodecs.legacyProfilesDocKey)
+          .firstOrNull;
+      if (legacyDoc != null && !legacyDoc.isDeleted) {
+        remoteProfileDocsMap.addAll(
+          CloudSyncCodecs.unpackLegacyProviderProfiles(legacyDoc),
+        );
+        migratedFromLegacy = true;
+      }
+    }
+
+    for (final d in remoteProfileDocsMap.values) {
+      if (d.isDeleted) continue;
+      if (d.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+        final id = d.docKey.substring(
+          CloudSyncCodecs.llmProviderDocPrefix.length,
+        );
+        final name = (d.payload['name'] as String?)?.trim() ?? '';
+        if (name.isNotEmpty) providerNamesById.putIfAbsent(id, () => name);
+      } else if (d.docKey.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
+        final id = d.docKey.substring(CloudSyncCodecs.mcpHttpDocPrefix.length);
+        final name = (d.payload['name'] as String?)?.trim() ?? '';
+        if (name.isNotEmpty) mcpNamesById.putIfAbsent(id, () => name);
+      }
+    }
+
+    // 仅对细粒度供应商/MCP 键自动检测本地已删除项
+    final baseTombs = Map<String, DateTime>.from(
+      state.scopeTombstones[scopeId] ?? const {},
+    );
+    for (final prevKey in prevDigests.keys) {
+      if (!prevKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix) &&
+          !prevKey.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
+        continue;
+      }
+      if (!localDocs.containsKey(prevKey) && !baseTombs.containsKey(prevKey)) {
+        baseTombs[prevKey] = nowUtc;
+      }
+    }
+    for (final activeKey in localDocs.keys) {
+      baseTombs.remove(activeKey);
+    }
+
+    final passiveRemoteTombstones = <String, DateTime>{};
+    final profileItems = <_PreparedDocItem>[];
+    final allKeys = <String>{
+      ...localDocs.keys,
+      ...baseTombs.keys,
+      ...remoteProfileDocsMap.keys,
+    };
+
+    for (final key in allKeys) {
+      final local = localDocs[key];
+      final localTomb = local == null ? baseTombs[key] : null;
+      final remote = remoteProfileDocsMap[key];
+
+      if (local == null &&
+          localTomb == null &&
+          remote != null &&
+          remote.isDeleted) {
+        passiveRemoteTombstones[key] = remote.deletedAt!;
+        continue;
+      }
+
+      final remoteDigest = remote != null && !remote.isDeleted
+          ? CloudSyncCodecs.stableJsonDigest(remote.payload)
+          : null;
+      final outcome = _classifyThreeWay(
+        mode: mode,
+        usedCursor: usedCursor && !migratedFromLegacy,
+        hasLocal: local != null,
+        localDigest: currentDigests[key],
+        localTombstone: localTomb,
+        isLocalFactoryDefault: factoryDefaultKeys.contains(key),
+        hasRemote: remote != null,
+        remoteDigest: remoteDigest,
+        remoteDeleted: remote?.isDeleted ?? false,
+        prevDigest: prevDigests[key],
+      );
+      if (outcome == _ThreeWayOutcome.noop) continue;
+
+      final activeRemote = (remote != null && !remote.isDeleted) ? remote : null;
+      final action = _outcomeToDiffAction(outcome);
+      final defRes = _defaultResolutionForOutcome(
+        outcome: outcome,
+        localUpdatedAt: local?.updatedAt ?? localTomb,
+        remoteUpdatedAt: remote?.effectiveTimestamp,
+        hasLocal: local != null,
+        remoteDeleted: remote?.isDeleted ?? false,
+        preferRemoteOnTie:
+            prevDigests[key] == null && factoryDefaultKeys.contains(key),
+      );
+
+      late final String title;
+      late final String subtitle;
+      String? localSummary;
+      String? remoteSummary;
+      List<CloudSyncFieldDiff> fieldDiffs = const [];
+
+      if (key.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+        final id = key.substring(CloudSyncCodecs.llmProviderDocPrefix.length);
+        title =
+            (local?.payload['name'] as String?) ??
+            (activeRemote?.payload['name'] as String?) ??
+            id;
+        subtitle = 'LLM 供应商档案 (密钥本地保留)';
+        if (local != null) {
+          final models = local.payload['models'] is List
+              ? (local.payload['models'] as List).length
+              : 0;
+          localSummary =
+              '${local.payload['baseUrl'] ?? ''} · $models 个模型';
+        } else if (localTomb != null) {
+          localSummary = '本地已删除';
+        }
+        if (activeRemote != null) {
+          final models = activeRemote.payload['models'] is List
+              ? (activeRemote.payload['models'] as List).length
+              : 0;
+          remoteSummary =
+              '${activeRemote.payload['baseUrl'] ?? ''} · $models 个模型';
+        } else if (remote?.isDeleted == true) {
+          remoteSummary = '云端已删除';
+        }
+        fieldDiffs = CloudSyncCodecs.diffLlmProvider(
+          local?.payload,
+          activeRemote?.payload,
+        );
+      } else if (key.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
+        final id = key.substring(CloudSyncCodecs.mcpHttpDocPrefix.length);
+        title =
+            (local?.payload['name'] as String?) ??
+            (activeRemote?.payload['name'] as String?) ??
+            id;
+        subtitle = 'HTTP MCP 服务';
+        localSummary = local != null
+            ? (local.payload['url'] as String? ?? '')
+            : (localTomb != null ? '本地已删除' : null);
+        remoteSummary = activeRemote != null
+            ? (activeRemote.payload['url'] as String? ?? '')
+            : (remote?.isDeleted == true ? '云端已删除' : null);
+        fieldDiffs = CloudSyncCodecs.diffHttpMcp(
+          local?.payload,
+          activeRemote?.payload,
+        );
+      } else if (key == CloudSyncCodecs.semanticSearchDocKey) {
+        title = '语义检索与重排配置';
+        subtitle = '语义搜索档案';
+        localSummary = local != null
+            ? '${local.payload['embeddingModel'] ?? '未配置'}'
+            : null;
+        remoteSummary = activeRemote != null
+            ? '${activeRemote.payload['embeddingModel'] ?? '未配置'}'
+            : null;
+        fieldDiffs = CloudSyncCodecs.diffGenericMap(
+          local?.payload,
+          activeRemote?.payload,
+        );
+      } else {
+        title = '当前生效供应商与编辑模型';
+        subtitle = '激活选择';
+        localSummary = local != null
+            ? '当前: ${providerNamesById[local.payload['activeLlmProviderId']] ?? local.payload['activeLlmProviderId']}'
+            : null;
+        remoteSummary = activeRemote != null
+            ? '当前: ${providerNamesById[activeRemote.payload['activeLlmProviderId']] ?? activeRemote.payload['activeLlmProviderId']}'
+            : null;
+        fieldDiffs = CloudSyncCodecs.diffProviderSelection(
+          local?.payload,
+          activeRemote?.payload,
+        );
+      }
+
+      profileItems.add(
+        _PreparedDocItem(
+          docKey: key,
+          localDoc: local,
+          localDigest: currentDigests[key],
+          localTombstone: localTomb,
+          remoteDoc: remote,
+          diffItem: CloudSyncDiffItem(
+            id: _diffItemId(CloudSyncScope.providerProfiles, key),
+            scope: CloudSyncScope.providerProfiles,
+            itemKey: key,
+            title: title,
+            subtitle: subtitle,
+            action: action,
+            localSummary: localSummary,
+            remoteSummary: remoteSummary,
+            fieldDiffs: fieldDiffs,
+            localUpdatedAt: local?.updatedAt ?? localTomb,
+            remoteUpdatedAt: remote?.effectiveTimestamp,
+            defaultResolution: defRes,
+          ),
+        ),
+      );
+    }
+
+    // 3. E2EE 逐槽位密钥差异分析（绝不清空本地已有密钥）
+    final localSecretSlots = config.canSyncSecretsE2ee
+        ? CloudSyncCodecs.extractSecretSlots(localConfig)
+        : const <String, String>{};
+    var remoteSecretSlots = const <String, String>{};
+    final secretItems = <_PreparedSecretSlotItem>[];
+
+    if (config.canSyncSecretsE2ee) {
+      var decryptFailed = false;
+      if (remoteSecretsDoc != null && !remoteSecretsDoc.isDeleted) {
+        try {
+          final decrypted = CloudSyncCrypto.decryptJson(
+            remoteSecretsDoc.payload,
+            passphrase: config.e2eePassphrase,
+          );
+          remoteSecretSlots = CloudSyncCodecs.extractSecretSlotsFromBundle(
+            decrypted,
+          );
+        } on CloudSyncCryptoException catch (e) {
+          decryptFailed = true;
+          warnings.add('密钥解密失败：${e.message}');
+        }
+      }
+
+      if (!decryptFailed) {
+        // 当使用增量游标且远端未返回 secrets_e2ee（即云端密钥自上次同步以来未变动），
+        // 且本机密钥槽位也无变化时，零变更短路，绝不误报冲突或重复推送。
+        final remoteSecretsOmittedByCursor =
+            usedCursor &&
+            remoteSecretsDoc == null &&
+            mode == PromptLibrarySyncMode.merge;
+        final allSlots = <String>{
+          ...localSecretSlots.keys,
+          ...remoteSecretSlots.keys,
+        }.toList()..sort();
+
+        for (final slot in allSlots) {
+          final lv = localSecretSlots[slot];
+          final rv = remoteSecretSlots[slot];
+          if (lv == rv) continue;
+
+          final lDigest = lv != null
+              ? CloudSyncCodecs.stableJsonDigest(lv)
+              : null;
+          final rDigest = rv != null
+              ? CloudSyncCodecs.stableJsonDigest(rv)
+              : null;
+          final prevSlotDigest = prevDigests['secret_slot:$slot'];
+
+          if (remoteSecretsOmittedByCursor &&
+              lv != null &&
+              prevSlotDigest == lDigest) {
+            continue;
+          }
+
+          late final _ThreeWayOutcome outcome;
+          late final CloudSyncResolution defRes;
+
+          if (mode == PromptLibrarySyncMode.forcePush) {
+            outcome = lv != null
+                ? _ThreeWayOutcome.upload
+                : _ThreeWayOutcome.deleteRemote;
+            defRes = CloudSyncResolution.keepLocal;
+          } else if (mode == PromptLibrarySyncMode.forcePull) {
+            outcome = rv != null
+                ? _ThreeWayOutcome.download
+                : _ThreeWayOutcome.deleteLocal;
+            defRes = CloudSyncResolution.keepRemote;
+          } else if (lv != null && rv == null) {
+            // 本地有密钥而云端为空：绝不静默清空本地！
+            if (prevSlotDigest != null && prevSlotDigest == lDigest) {
+              outcome = _ThreeWayOutcome.conflict;
+              defRes = CloudSyncResolution.keepLocal;
+            } else {
+              outcome = _ThreeWayOutcome.upload;
+              defRes = CloudSyncResolution.keepLocal;
+            }
+          } else if (lv == null && rv != null) {
+            if (prevSlotDigest != null && prevSlotDigest == rDigest) {
+              // 本地曾同步过该密钥，如今本地被清空 -> 作为冲突让用户确认
+              outcome = _ThreeWayOutcome.conflict;
+              defRes = CloudSyncResolution.keepRemote;
+            } else {
+              outcome = _ThreeWayOutcome.download;
+              defRes = CloudSyncResolution.keepRemote;
+            }
+          } else {
+            // 两端均有非空密钥且不同
+            if (prevSlotDigest != null && prevSlotDigest == rDigest) {
+              outcome = _ThreeWayOutcome.upload;
+              defRes = CloudSyncResolution.keepLocal;
+            } else if (prevSlotDigest != null && prevSlotDigest == lDigest) {
+              outcome = _ThreeWayOutcome.download;
+              defRes = CloudSyncResolution.keepRemote;
+            } else {
+              outcome = _ThreeWayOutcome.conflict;
+              defRes = CloudSyncResolution.keepLocal;
+            }
+          }
+
+          final maskedLocal = lv != null ? CloudSyncCodecs.maskSecret(lv) : null;
+          final maskedRemote = rv != null
+              ? CloudSyncCodecs.maskSecret(rv)
+              : null;
+          final title = _secretSlotTitle(
+            slot,
+            providerNamesById,
+            mcpNamesById,
+          );
+          secretItems.add(
+            _PreparedSecretSlotItem(
+              slotKey: slot,
+              localValue: lv,
+              remoteValue: rv,
+              diffItem: CloudSyncDiffItem(
+                id: _diffItemId(
+                  CloudSyncScope.providerProfiles,
+                  'secret:$slot',
+                ),
+                scope: CloudSyncScope.providerProfiles,
+                itemKey: 'secret:$slot',
+                title: title,
+                subtitle: 'API 密钥 (E2EE 加密)',
+                action: _outcomeToDiffAction(outcome),
+                localSummary: maskedLocal ?? '(本地未配置)',
+                remoteSummary: maskedRemote ?? '(云端未配置)',
+                fieldDiffs: [
+                  CloudSyncFieldDiff(
+                    field: '密钥指纹 (已脱敏)',
+                    localValue: maskedLocal ?? '(未配置)',
+                    remoteValue: maskedRemote ?? '(未配置)',
+                  ),
+                ],
+                remoteUpdatedAt: remoteSecretsDoc?.updatedAt,
+                defaultResolution: defRes,
+                isSecret: true,
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    return _PreparedProviderProfilesScope(
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      migratedFromLegacySingleton: migratedFromLegacy,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: baseTombs,
+      passiveRemoteTombstones: passiveRemoteTombstones,
+      profileItems: profileItems,
+      e2eeEnabled: config.canSyncSecretsE2ee,
+      remoteSecretsDoc: remoteSecretsDoc,
+      localSecretSlots: localSecretSlots,
+      remoteSecretSlots: remoteSecretSlots,
+      secretItems: secretItems,
+    );
+  }
+
+  Future<_PreparedDocScope> _prepareSessionsScope({
+    required CloudSyncConfig config,
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required SessionLogService sessionLog,
+    required CloudSyncState state,
+    required List<String> warnings,
+  }) async {
+    final scopeId = CloudSyncScope.sessions.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final sessions = await sessionLog.listSessions();
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final localDocs = <String, CloudSyncDocumentRecord>{};
+    final currentDigests = <String, String>{};
+    final localSessionBlobs = <String, CloudPendingBlob>{};
+    final sessionTitles = <String, String>{};
+
+    for (final info in sessions) {
+      sessionTitles['session:${info.id}'] = info.title;
+      final exported = await sessionLog.exportSessionFiles(info.id);
+      if (exported == null) continue;
+      final processed = CloudSyncCodecs.processSessionImages(
+        exported.jsonl,
+        includeImages: config.includeSessionImages,
+      );
+      final blobHashes = <String>[];
+      for (final b in processed.blobs) {
+        if (b.bytes.length <= _maxBlobBytes) {
+          localSessionBlobs[b.hash] = b;
+          blobHashes.add(b.hash);
+        }
+      }
+      final archiveContent = <String, dynamic>{
+        'fileName': exported.fileName,
+        'jsonl': processed.jsonl,
+        if (exported.contextJson != null) 'contextJson': exported.contextJson,
+      };
+      final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
+      Map<String, dynamic> payload;
+      if (rawJsonLen <= _inlineSessionLimitBytes) {
+        payload = {
+          'sessionId': info.id,
+          'fileName': exported.fileName,
+          'inline': true,
+          'jsonl': processed.jsonl,
+          if (exported.contextJson != null) 'contextJson': exported.contextJson,
+        };
+      } else {
+        final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
+        if (gzBytes.length > _maxBlobBytes) {
+          warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+          continue;
+        }
+        final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+        localSessionBlobs[gzHash] = CloudPendingBlob(
+          hash: gzHash,
+          bytes: gzBytes,
+          ext: 'gz',
+          mimeType: 'application/gzip',
+        );
+        blobHashes.add(gzHash);
+        payload = {
+          'sessionId': info.id,
+          'fileName': exported.fileName,
+          'inline': false,
+          'archiveBlobHash': gzHash,
+        };
+      }
+      final key = 'session:${info.id}';
+      final digest = CloudSyncCodecs.stableJsonDigest({
+        'payload': payload,
+        'blobs': blobHashes,
+      });
+      localDocs[key] = CloudSyncDocumentRecord(
+        docKey: key,
+        payload: payload,
+        blobHashes: blobHashes.toSet().toList(growable: false),
+        updatedAt: exported.modifiedAt,
+      );
+      currentDigests[key] = digest;
+    }
+
+    return _buildPreparedDocScope(
+      scope: CloudSyncScope.sessions,
+      mode: mode,
+      usedCursor: usedCursor,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: Map<String, DateTime>.from(
+        state.scopeTombstones[scopeId] ?? const {},
+      ),
+      remoteDocs: remoteDocs,
+      localBlobs: localSessionBlobs,
+      localSessions: sessions,
+      remoteDigestOf: (d) => CloudSyncCodecs.stableJsonDigest({
+        'payload': d.payload,
+        'blobs': d.blobHashes,
+      }),
+      describeItem: (key, local, remote) {
+        final title =
+            sessionTitles[key] ??
+            (local?.payload['fileName'] as String?) ??
+            (remote?.payload['fileName'] as String?) ??
+            key.replaceFirst('session:', '');
+        return (
+          title: title,
+          subtitle: 'Agent 对话会话',
+          localSummary: local != null ? '本地会话' : null,
+          remoteSummary: remote != null && !remote.isDeleted ? '云端会话' : null,
+          fieldDiffs: const [],
+        );
+      },
+    );
+  }
+
+  Future<_PreparedDocScope> _prepareVectorsScope({
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int? prevCursor,
+    required Map<String, dynamic> remoteScope,
+    required PromptLibraryVectorService vectorSvc,
+    required CloudSyncState state,
+    required DateTime nowUtc,
+    required List<String> warnings,
+  }) async {
+    final scopeId = CloudSyncScope.libraryVectors.id;
+    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteDocs = _parseDocs(remoteScope['documents']);
+    final localModelVectors = await vectorSvc.exportAllModelVectors();
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final localDocs = <String, CloudSyncDocumentRecord>{};
+    final currentDigests = <String, String>{};
+    final localVecBlobs = <String, CloudPendingBlob>{};
+
+    for (final entry in localModelVectors.entries) {
+      final modelKey = entry.key;
+      final records = entry.value;
+      if (records.isEmpty) continue;
+      final docKey = CloudSyncCodecs.modelKeyDocKey(modelKey);
+      final contentDigest = CloudSyncCodecs.stableJsonDigest(records);
+      final gzBytes = CloudSyncCodecs.gzipJson({
+        'modelKey': modelKey,
+        'records': records,
+      });
+      if (gzBytes.length > _maxBlobBytes) {
+        warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
+        continue;
+      }
+      final blobHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+      localVecBlobs[blobHash] = CloudPendingBlob(
+        hash: blobHash,
+        bytes: gzBytes,
+        ext: 'gz',
+        mimeType: 'application/gzip',
+      );
+      final latestTsMs = records.fold<int>(
+        0,
+        (maxTs, r) => ((r['updatedAt'] as num?)?.toInt() ?? 0) > maxTs
+            ? ((r['updatedAt'] as num?)?.toInt() ?? 0)
+            : maxTs,
+      );
+      final updatedAt = latestTsMs > 0
+          ? DateTime.fromMillisecondsSinceEpoch(latestTsMs, isUtc: true)
+          : nowUtc;
+      localDocs[docKey] = CloudSyncDocumentRecord(
+        docKey: docKey,
+        payload: {
+          'modelKey': modelKey,
+          'count': records.length,
+          'blobHash': blobHash,
+          'contentDigest': contentDigest,
+        },
+        blobHashes: [blobHash],
+        updatedAt: updatedAt,
+      );
+      currentDigests[docKey] = contentDigest;
+    }
+
+    return _buildPreparedDocScope(
+      scope: CloudSyncScope.libraryVectors,
+      mode: mode,
+      usedCursor: usedCursor,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: Map<String, DateTime>.from(
+        state.scopeTombstones[scopeId] ?? const {},
+      ),
+      remoteDocs: remoteDocs,
+      localBlobs: localVecBlobs,
+      remoteDigestOf: (d) =>
+          (d.payload['contentDigest'] as String?) ??
+          CloudSyncCodecs.stableJsonDigest(d.payload),
+      describeItem: (key, local, remote) {
+        final mk =
+            (local?.payload['modelKey'] as String?) ??
+            (remote?.payload['modelKey'] as String?) ??
+            key;
+        return (
+          title: mk,
+          subtitle: '语义向量索引',
+          localSummary: local != null ? '${local.payload['count'] ?? 0} 条向量' : null,
+          remoteSummary: remote != null && !remote.isDeleted
+              ? '${remote.payload['count'] ?? 0} 条向量'
+              : null,
+          fieldDiffs: const [],
+        );
+      },
+    );
+  }
+
+  _PreparedDocScope _buildPreparedDocScope({
+    required CloudSyncScope scope,
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required int remoteRev,
+    required int? prevCursor,
+    required Map<String, CloudSyncDocumentRecord> localDocs,
+    required Map<String, String> currentDigests,
+    required Map<String, String> prevDigests,
+    required Map<String, DateTime> baseTombstones,
+    required List<CloudSyncDocumentRecord> remoteDocs,
+    Map<String, CloudPendingBlob> localBlobs = const {},
+    Map<String, LocalPreviewHashInfo> localPathHashes = const {},
+    Map<String, String> hashToLocalPath = const {},
+    List<PromptInboxItem> localInbox = const [],
+    List<SessionInfo> localSessions = const [],
+    String Function(CloudSyncDocumentRecord)? remoteDigestOf,
+    required ({
+      String title,
+      String subtitle,
+      String? localSummary,
+      String? remoteSummary,
+      List<CloudSyncFieldDiff> fieldDiffs,
+    }) Function(
+      String key,
+      CloudSyncDocumentRecord? local,
+      CloudSyncDocumentRecord? remote,
+    )
+    describeItem,
+  }) {
+    final remoteMap = {for (final d in remoteDocs) d.docKey: d};
+    final allKeys = <String>{
+      ...localDocs.keys,
+      ...baseTombstones.keys,
+      ...remoteMap.keys,
+    };
+    final items = <_PreparedDocItem>[];
+    final passiveRemoteTombstones = <String, DateTime>{};
+
+    for (final key in allKeys) {
+      final local = localDocs[key];
+      final localTomb = local == null ? baseTombstones[key] : null;
+      final remote = remoteMap[key];
+
+      if (local == null &&
+          localTomb == null &&
+          remote != null &&
+          remote.isDeleted) {
+        passiveRemoteTombstones[key] = remote.deletedAt!;
+        continue;
+      }
+
+      final remoteDigest = remote != null && !remote.isDeleted
+          ? (remoteDigestOf != null
+                ? remoteDigestOf(remote)
+                : CloudSyncCodecs.stableJsonDigest(remote.payload))
+          : null;
+      final outcome = _classifyThreeWay(
+        mode: mode,
+        usedCursor: usedCursor,
+        hasLocal: local != null,
+        localDigest: currentDigests[key],
+        localTombstone: localTomb,
+        hasRemote: remote != null,
+        remoteDigest: remoteDigest,
+        remoteDeleted: remote?.isDeleted ?? false,
+        prevDigest: prevDigests[key],
+      );
+      if (outcome == _ThreeWayOutcome.noop) continue;
+
+      final desc = describeItem(key, local, remote);
+      final action = _outcomeToDiffAction(outcome);
+      final defRes = _defaultResolutionForOutcome(
+        outcome: outcome,
+        localUpdatedAt: local?.updatedAt ?? localTomb,
+        remoteUpdatedAt: remote?.effectiveTimestamp,
+        hasLocal: local != null,
+        remoteDeleted: remote?.isDeleted ?? false,
+      );
+
+      items.add(
+        _PreparedDocItem(
+          docKey: key,
+          localDoc: local,
+          localDigest: currentDigests[key],
+          localTombstone: localTomb,
+          remoteDoc: remote,
+          diffItem: CloudSyncDiffItem(
+            id: _diffItemId(scope, key),
+            scope: scope,
+            itemKey: key,
+            title: desc.title,
+            subtitle: desc.subtitle,
+            action: action,
+            localSummary: desc.localSummary ?? (localTomb != null ? '本地已删除' : null),
+            remoteSummary:
+                desc.remoteSummary ?? (remote?.isDeleted == true ? '云端已删除' : null),
+            fieldDiffs: desc.fieldDiffs,
+            localUpdatedAt: local?.updatedAt ?? localTomb,
+            remoteUpdatedAt: remote?.effectiveTimestamp,
+            defaultResolution: defRes,
+          ),
+        ),
+      );
+    }
+
+    return _PreparedDocScope(
+      scope: scope,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localDocs,
+      currentDigests: currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: baseTombstones,
+      passiveRemoteTombstones: passiveRemoteTombstones,
+      items: items,
+      localBlobs: localBlobs,
+      localPathHashes: localPathHashes,
+      hashToLocalPath: hashToLocalPath,
+      localInbox: localInbox,
+      localSessions: localSessions,
+    );
+  }
+
+  _ResolvedDocScope _resolveDocScope({
+    required _PreparedDocScope scope,
+    required PromptLibrarySyncMode mode,
+    required DateTime nowUtc,
+    required CloudSyncResolution Function(CloudSyncDiffItem) resolveFor,
+    required List<CloudSyncDiffItem> recordedItems,
+    required VoidCallback onSkippedConflict,
+  }) {
+    final toPush = <CloudSyncDocumentRecord>[];
+    final pulledActive = <CloudSyncDocumentRecord>[];
+    final deletedLocalKeys = <String>{};
+    var deletedRemoteCount = 0;
+    var hadSkippedRemote = false;
+
+    final nextTombs = Map<String, DateTime>.from(scope.baseTombstones)
+      ..addAll(scope.passiveRemoteTombstones);
+    final nextDigests = Map<String, String>.from(
+      mode == PromptLibrarySyncMode.forcePull
+          ? const <String, String>{}
+          : scope.prevDigests,
+    );
+    if (mode != PromptLibrarySyncMode.forcePull) {
+      for (final entry in scope.currentDigests.entries) {
+        final hasItem = scope.items.any((i) => i.docKey == entry.key);
+        if (!hasItem) nextDigests[entry.key] = entry.value;
+      }
+    }
+
+    for (final item in scope.items) {
+      final res = resolveFor(item.diffItem);
+      recordedItems.add(item.diffItem.copyWith(appliedResolution: res));
+      if (res == CloudSyncResolution.skip) {
+        if (item.diffItem.isConflict) onSkippedConflict();
+        if (item.remoteDoc != null) hadSkippedRemote = true;
+        continue;
+      }
+      if (res == CloudSyncResolution.keepLocal) {
+        if (item.localDoc != null) {
+          final pushTs = item.diffItem.isConflict
+              ? _ensurePushTimestampBeatsRemote(
+                  nowUtc,
+                  item.remoteDoc?.effectiveTimestamp,
+                )
+              : item.localDoc!.updatedAt;
+          toPush.add(
+            CloudSyncDocumentRecord(
+              docKey: item.docKey,
+              payload: item.localDoc!.payload,
+              blobHashes: item.localDoc!.blobHashes,
+              updatedAt: pushTs,
+            ),
+          );
+          nextTombs.remove(item.docKey);
+          if (item.localDigest != null) {
+            nextDigests[item.docKey] = item.localDigest!;
+          }
+        } else {
+          final delTs = _ensurePushTimestampBeatsRemote(
+            item.localTombstone ?? nowUtc,
+            item.remoteDoc?.effectiveTimestamp,
+          );
+          toPush.add(
+            CloudSyncDocumentRecord.tombstone(
+              docKey: item.docKey,
+              deletedAt: delTs,
+            ),
+          );
+          deletedRemoteCount++;
+          nextTombs[item.docKey] = delTs;
+          nextDigests.remove(item.docKey);
+        }
+      } else {
+        // keepRemote
+        final remote = item.remoteDoc;
+        if (remote != null && !remote.isDeleted) {
+          pulledActive.add(remote);
+          nextTombs.remove(item.docKey);
+          nextDigests[item.docKey] = scope.scope == CloudSyncScope.libraryVectors
+              ? ((remote.payload['contentDigest'] as String?) ??
+                    CloudSyncCodecs.stableJsonDigest(remote.payload))
+              : scope.scope == CloudSyncScope.sessions
+              ? CloudSyncCodecs.stableJsonDigest({
+                  'payload': remote.payload,
+                  'blobs': remote.blobHashes,
+                })
+              : CloudSyncCodecs.stableJsonDigest(remote.payload);
+        } else {
+          if (item.localDoc != null) deletedLocalKeys.add(item.docKey);
+          if (remote?.deletedAt != null) {
+            nextTombs[item.docKey] = remote!.deletedAt!;
+          }
+          nextDigests.remove(item.docKey);
+        }
+      }
+    }
+
+    if (mode == PromptLibrarySyncMode.forcePush) {
+      final pushedKeys = {for (final d in toPush) d.docKey};
+      for (final entry in scope.localDocs.entries) {
+        if (pushedKeys.contains(entry.key)) continue;
+        toPush.add(entry.value);
+        nextDigests[entry.key] = scope.currentDigests[entry.key]!;
+      }
+      nextTombs.clear();
+    }
+
+    return _ResolvedDocScope(
+      toPush: toPush,
+      pulledActive: pulledActive,
+      deletedLocalKeys: deletedLocalKeys,
+      deletedRemoteCount: deletedRemoteCount,
+      nextTombstones: nextTombs,
+      nextDigests: nextDigests,
+      hadSkippedRemote: hadSkippedRemote,
+    );
   }
 
   /// 旧版 v1 Worker 优雅降级同步
@@ -1980,8 +3769,7 @@ class CloudSyncService {
     final totalReqs = initialRequests + 2;
     final today = CloudSyncState.todayUtcDateKey(nowUtc);
     final nextDailyCount =
-        (state.dailyRequestDate == today ? state.dailyRequestCount : 0) +
-        totalReqs;
+        (state.dailyRequestDate == today ? state.dailyRequestCount : 0) + 2;
     await _library.saveCloudSyncState(
       state.copyWith(
         lastSyncAt: nowUtc,
@@ -2014,176 +3802,6 @@ class CloudSyncService {
       ],
       syncedAt: nowUtc,
     );
-  }
-
-  // ------------------------- 通用文档合并规划 -------------------------
-
-  _DocumentMergePlan _planDocumentScopeMerge({
-    required PromptLibrarySyncMode mode,
-    required bool usedCursor,
-    required Map<String, CloudSyncDocumentRecord> localDocs,
-    required Map<String, String> localDigests,
-    required Map<String, String> prevDigests,
-    required Map<String, DateTime> localTombstones,
-    required List<CloudSyncDocumentRecord> remoteDocs,
-  }) {
-    if (mode == PromptLibrarySyncMode.forcePush) {
-      return _DocumentMergePlan(
-        toPush: localDocs.values.toList(growable: false),
-        pulledActive: const [],
-        deletedLocalKeys: const {},
-        deletedRemoteCount: 0,
-        nextTombstones: const {},
-      );
-    }
-    if (mode == PromptLibrarySyncMode.forcePull) {
-      final active = remoteDocs.where((d) => !d.isDeleted).toList(growable: false);
-      final tombs = {
-        for (final d in remoteDocs)
-          if (d.isDeleted) d.docKey: d.deletedAt!,
-      };
-      return _DocumentMergePlan(
-        toPush: const [],
-        pulledActive: active,
-        deletedLocalKeys: const {},
-        deletedRemoteCount: 0,
-        nextTombstones: tombs,
-      );
-    }
-
-    final remoteMap = {for (final d in remoteDocs) d.docKey: d};
-    final allKeys = <String>{
-      ...localDocs.keys,
-      ...localTombstones.keys,
-      ...remoteMap.keys,
-    };
-
-    final toPush = <CloudSyncDocumentRecord>[];
-    final pulledActive = <CloudSyncDocumentRecord>[];
-    final deletedLocalKeys = <String>{};
-    var deletedRemoteCount = 0;
-    final nextTombstones = <String, DateTime>{};
-
-    for (final key in allKeys) {
-      final local = localDocs[key];
-      final localTomb = local == null ? localTombstones[key] : null;
-      final remote = remoteMap[key];
-
-      if (remote == null) {
-        if (local != null) {
-          if (!usedCursor || prevDigests[key] != localDigests[key]) {
-            toPush.add(local);
-          }
-        } else if (localTomb != null) {
-          if (usedCursor && prevDigests.containsKey(key)) {
-            toPush.add(
-              CloudSyncDocumentRecord.tombstone(
-                docKey: key,
-                deletedAt: localTomb,
-              ),
-            );
-            deletedRemoteCount++;
-          }
-          nextTombstones[key] = localTomb;
-        }
-        continue;
-      }
-
-      if (local == null && localTomb == null) {
-        if (remote.isDeleted) {
-          nextTombstones[key] = remote.deletedAt!;
-        } else {
-          pulledActive.add(remote);
-        }
-        continue;
-      }
-
-      final localMs = (local?.updatedAt ?? localTomb!)
-          .toUtc()
-          .millisecondsSinceEpoch;
-      final remoteMs = remote.effectiveTimestamp.millisecondsSinceEpoch;
-
-      if (localMs > remoteMs) {
-        if (local != null) {
-          if (localDigests[key] != CloudSyncCodecs.stableJsonDigest(remote.payload) ||
-              remote.isDeleted) {
-            toPush.add(local);
-          }
-        } else if (localTomb != null) {
-          if (!remote.isDeleted) {
-            toPush.add(
-              CloudSyncDocumentRecord.tombstone(
-                docKey: key,
-                deletedAt: localTomb,
-              ),
-            );
-            deletedRemoteCount++;
-          }
-          nextTombstones[key] = localTomb;
-        }
-      } else if (remoteMs > localMs) {
-        if (remote.isDeleted) {
-          if (local != null) deletedLocalKeys.add(key);
-          nextTombstones[key] = remote.deletedAt!;
-        } else {
-          pulledActive.add(remote);
-        }
-      } else {
-        if (local != null && remote.isDeleted) {
-          deletedLocalKeys.add(key);
-          nextTombstones[key] = remote.deletedAt!;
-        } else if (local == null && localTomb != null) {
-          if (!remote.isDeleted) {
-            toPush.add(
-              CloudSyncDocumentRecord.tombstone(
-                docKey: key,
-                deletedAt: localTomb,
-              ),
-            );
-            deletedRemoteCount++;
-          }
-          nextTombstones[key] = localTomb;
-        }
-      }
-    }
-
-    return _DocumentMergePlan(
-      toPush: toPush,
-      pulledActive: pulledActive,
-      deletedLocalKeys: deletedLocalKeys,
-      deletedRemoteCount: deletedRemoteCount,
-      nextTombstones: nextTombstones,
-    );
-  }
-
-  _SingletonDecision _decideSingletonDoc({
-    required PromptLibrarySyncMode mode,
-    required String localDigest,
-    required String? prevDigest,
-    required DateTime localUpdatedAt,
-    required CloudSyncDocumentRecord? remoteDoc,
-  }) {
-    if (mode == PromptLibrarySyncMode.forcePush) return _SingletonDecision.push;
-    if (mode == PromptLibrarySyncMode.forcePull) {
-      return remoteDoc != null && !remoteDoc.isDeleted
-          ? _SingletonDecision.pull
-          : _SingletonDecision.noop;
-    }
-    if (remoteDoc == null || remoteDoc.isDeleted) {
-      if (prevDigest != localDigest) return _SingletonDecision.push;
-      return _SingletonDecision.noop;
-    }
-    final remoteDigest = CloudSyncCodecs.stableJsonDigest(remoteDoc.payload);
-    if (remoteDigest == localDigest) return _SingletonDecision.noop;
-    // 本机从未同步过该单例文档而云端已有数据时，优先拉取云端配置，
-    // 防止新设备用出厂默认值反手覆盖云端已保存的偏好或供应商档案。
-    if (prevDigest == null) return _SingletonDecision.pull;
-    final localChanged = prevDigest != localDigest;
-    if (!localChanged) return _SingletonDecision.pull;
-    return localUpdatedAt.millisecondsSinceEpoch >=
-            remoteDoc.updatedAt.toUtc().millisecondsSinceEpoch
-        ? _SingletonDecision.push
-        : _SingletonDecision.pull;
   }
 
   // ------------------------- HTTP & Blob 工具 -------------------------
@@ -2279,7 +3897,9 @@ class CloudSyncService {
     CloudPendingBlob blob,
   ) async {
     if (blob.bytes.length > _maxBlobBytes) {
-      throw PromptLibrarySyncException('文件超过 8 MiB 上传限制 (${blob.hash.substring(0, 8)})');
+      throw PromptLibrarySyncException(
+        '文件超过 8 MiB 上传限制 (${blob.hash.substring(0, 8)})',
+      );
     }
     final uri = config.resolveApiUri('/api/blobs/${blob.hash}')!;
     final resp = await client.put(
@@ -2402,7 +4022,10 @@ class CloudSyncService {
     if (!dir.existsSync()) dir.createSync(recursive: true);
     final safeExt = ext.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
     final file = File(
-      p.join(dir.path, '${hash.substring(0, 16)}.${safeExt.isEmpty ? 'bin' : safeExt}'),
+      p.join(
+        dir.path,
+        '${hash.substring(0, 16)}.${safeExt.isEmpty ? 'bin' : safeExt}',
+      ),
     );
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
@@ -2519,9 +4142,8 @@ class CloudSyncService {
     } catch (_) {}
   }
 
-  static Map<String, dynamic> _mapOf(Object? raw) => raw is Map
-      ? Map<String, dynamic>.from(raw)
-      : const <String, dynamic>{};
+  static Map<String, dynamic> _mapOf(Object? raw) =>
+      raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
 
   static List<CloudSyncDocumentRecord> _parseDocs(Object? raw) {
     if (raw is! List) return const [];
@@ -2588,25 +4210,29 @@ class CloudSyncService {
   };
 }
 
-enum _SingletonDecision { noop, push, pull }
-
-class _DocumentMergePlan {
+class _ResolvedDocScope {
   final List<CloudSyncDocumentRecord> toPush;
   final List<CloudSyncDocumentRecord> pulledActive;
   final Set<String> deletedLocalKeys;
   final int deletedRemoteCount;
   final Map<String, DateTime> nextTombstones;
+  final Map<String, String> nextDigests;
+  final bool hadSkippedRemote;
 
-  const _DocumentMergePlan({
+  const _ResolvedDocScope({
     required this.toPush,
     required this.pulledActive,
     required this.deletedLocalKeys,
     required this.deletedRemoteCount,
     required this.nextTombstones,
+    required this.nextDigests,
+    required this.hadSkippedRemote,
   });
 
+  int get pushedActiveCount => toPush.where((d) => !d.isDeleted).length;
+
   bool get isNoop =>
-      toPush.isEmpty &&
+      pushedActiveCount == 0 &&
       pulledActive.isEmpty &&
       deletedLocalKeys.isEmpty &&
       deletedRemoteCount == 0;

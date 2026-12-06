@@ -7,8 +7,10 @@ import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
 import '../../core/harness/tools/agent_tool.dart';
 import '../models/app_config.dart';
+import '../models/cloud_sync_models.dart';
 import '../models/novelai_models.dart';
 import '../models/prompt_library_models.dart';
+import '../models/prompt_library_sync_models.dart';
 import '../models/semantic_search_models.dart';
 
 /// 待上传的二进制块载荷（供各模块统一走 SHA-256 去重上传）
@@ -414,28 +416,200 @@ class CloudSyncCodecs {
     };
   }
 
-  /// 应用云端脱敏档案：自动保留本机已填写的 API Key、敏感 Header 与桌面端 stdio MCP
+  static const String llmProviderDocPrefix = 'llm_provider:';
+  static const String mcpHttpDocPrefix = 'mcp_http:';
+  static const String semanticSearchDocKey = 'semantic_search';
+  static const String providerSelectionDocKey = 'provider_selection';
+  static const String legacyProfilesDocKey = 'profiles';
+  static const String secretsE2eeDocKey = 'secrets_e2ee';
+
+  static String normalizeBaseUrl(String raw) {
+    var s = raw.trim().toLowerCase();
+    while (s.endsWith('/')) {
+      s = s.substring(0, s.length - 1);
+    }
+    return s;
+  }
+
+  static String providerEndpointSignature(String baseUrl, String protocolId) =>
+      '${protocolId.trim().toLowerCase()}|${normalizeBaseUrl(baseUrl)}';
+
+  /// 安全脱敏密钥展示（用于 Diff 界面与同步日志，绝不暴露明文密钥）
+  static String maskSecret(String? raw) {
+    final clean = raw?.trim() ?? '';
+    if (clean.isEmpty) return '(未配置)';
+    if (clean.length <= 6) return '••••••';
+    if (clean.length <= 10) {
+      return '${clean.substring(0, 2)}••••${clean.substring(clean.length - 2)}';
+    }
+    return '${clean.substring(0, 4)}••••${clean.substring(clean.length - 4)}';
+  }
+
+  /// 提取单个脱敏 LLM 供应商文档（绝不含 apiKey）
+  static Map<String, dynamic> extractRedactedLlmProvider(
+    LlmProviderConfig provider,
+  ) {
+    final json = Map<String, dynamic>.from(provider.toJson());
+    json['apiKey'] = '';
+    return json;
+  }
+
+  /// 提取单个脱敏 HTTP MCP 文档（过滤敏感 Header）
+  static Map<String, dynamic> extractRedactedHttpMcp(McpServerConfig server) {
+    final json = Map<String, dynamic>.from(server.toJson());
+    final safeHeaders = <String, String>{};
+    for (final e in server.headers.entries) {
+      if (!isSensitiveHeaderKey(e.key)) {
+        safeHeaders[e.key] = e.value;
+      }
+    }
+    json['headers'] = safeHeaders;
+    return json;
+  }
+
+  /// 提取供应商/生图编辑激活选择文档
+  static Map<String, dynamic> extractProviderSelection(AppConfig config) {
+    return {
+      'activeLlmProviderId': config.activeLlmProviderId,
+      'imageEditProviderId': config.imageEditProviderId,
+      'imageEditModelId': config.imageEditModelId,
+    };
+  }
+
+  /// 判断供应商是否与出厂默认模板完全一致（忽略 apiKey），避免新设备首次同步误报无意义冲突
+  static bool isFactoryDefaultLlmProvider(LlmProviderConfig provider) {
+    for (final def in LlmProviderConfig.defaultProviders) {
+      if (def.id != provider.id) continue;
+      return stableJsonDigest(extractRedactedLlmProvider(def)) ==
+          stableJsonDigest(extractRedactedLlmProvider(provider));
+    }
+    return false;
+  }
+
+  static final String _factoryDefaultPreferencesDigest = stableJsonDigest(
+    extractSyncablePreferences(const AppConfig()),
+  );
+
+  /// 判断通用偏好是否与出厂默认值完全一致
+  static bool isFactoryDefaultPreferences(Map<String, dynamic> payload) =>
+      stableJsonDigest(payload) == _factoryDefaultPreferencesDigest;
+
+  /// 判断是否为新版细粒度 provider_profiles 文档键
+  static bool isGranularProviderDocKey(String docKey) =>
+      docKey.startsWith(llmProviderDocPrefix) ||
+      docKey.startsWith(mcpHttpDocPrefix) ||
+      docKey == semanticSearchDocKey ||
+      docKey == providerSelectionDocKey;
+
+  /// 将旧版单体 `profiles` 文档无损拆分为细粒度虚拟文档，保障旧数据平滑升级且不丢失本地项
+  static Map<String, CloudSyncDocumentRecord> unpackLegacyProviderProfiles(
+    CloudSyncDocumentRecord legacyDoc,
+  ) {
+    final out = <String, CloudSyncDocumentRecord>{};
+    if (legacyDoc.isDeleted) return out;
+    final payload = legacyDoc.payload;
+    final rawProviders = payload['llmProviders'];
+    if (rawProviders is List) {
+      for (final item in rawProviders) {
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        final id = (map['id'] as String?)?.trim() ?? '';
+        if (id.isEmpty) continue;
+        map['apiKey'] = '';
+        out['$llmProviderDocPrefix$id'] = CloudSyncDocumentRecord(
+          docKey: '$llmProviderDocPrefix$id',
+          payload: map,
+          updatedAt: legacyDoc.updatedAt,
+          revision: legacyDoc.revision,
+        );
+      }
+    }
+    final rawHttpMcp = payload['httpMcpServers'];
+    if (rawHttpMcp is List) {
+      for (final item in rawHttpMcp) {
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        final id = (map['id'] as String?)?.trim() ?? '';
+        if (id.isEmpty) continue;
+        out['$mcpHttpDocPrefix$id'] = CloudSyncDocumentRecord(
+          docKey: '$mcpHttpDocPrefix$id',
+          payload: map,
+          updatedAt: legacyDoc.updatedAt,
+          revision: legacyDoc.revision,
+        );
+      }
+    }
+    final rawSemantic = payload['semanticSearch'];
+    if (rawSemantic is Map) {
+      out[semanticSearchDocKey] = CloudSyncDocumentRecord(
+        docKey: semanticSearchDocKey,
+        payload: Map<String, dynamic>.from(rawSemantic),
+        updatedAt: legacyDoc.updatedAt,
+        revision: legacyDoc.revision,
+      );
+    }
+    if (payload.containsKey('activeLlmProviderId') ||
+        payload.containsKey('imageEditProviderId') ||
+        payload.containsKey('imageEditModelId')) {
+      out[providerSelectionDocKey] = CloudSyncDocumentRecord(
+        docKey: providerSelectionDocKey,
+        payload: {
+          'activeLlmProviderId': (payload['activeLlmProviderId'] as String?) ?? '',
+          'imageEditProviderId': (payload['imageEditProviderId'] as String?) ?? '',
+          'imageEditModelId': (payload['imageEditModelId'] as String?) ?? '',
+        },
+        updatedAt: legacyDoc.updatedAt,
+        revision: legacyDoc.revision,
+      );
+    }
+    return out;
+  }
+
+  /// 应用云端脱敏档案：自动保留本机已填写的 API Key（支持按 ID 与同端点回退匹配）、敏感 Header 与桌面端 stdio MCP
   static AppConfig applyRedactedProviderProfiles(
     AppConfig base,
-    Map<String, dynamic> payload,
-  ) {
+    Map<String, dynamic> payload, {
+    bool keepUnmatchedLocalProviders = false,
+  }) {
     final localKeysByProviderId = <String, String>{
       for (final p in base.llmProviders)
         if (p.apiKey.trim().isNotEmpty) p.id: p.apiKey,
+    };
+    final localKeysBySignature = <String, String>{
+      for (final p in base.llmProviders)
+        if (p.apiKey.trim().isNotEmpty)
+          providerEndpointSignature(p.baseUrl, p.protocol.id): p.apiKey,
     };
 
     var nextProviders = base.llmProviders;
     final rawProviders = payload['llmProviders'];
     if (rawProviders is List && rawProviders.isNotEmpty) {
       final parsed = <LlmProviderConfig>[];
+      final seenIds = <String>{};
       for (final item in rawProviders) {
         if (item is! Map) continue;
         try {
           final map = Map<String, dynamic>.from(item);
           final id = (map['id'] as String?)?.trim() ?? '';
-          map['apiKey'] = localKeysByProviderId[id] ?? '';
-          parsed.add(LlmProviderConfig.fromJson(map));
+          final sig = providerEndpointSignature(
+            (map['baseUrl'] as String?) ?? '',
+            (map['protocol'] as String?) ?? 'openai',
+          );
+          final preservedKey =
+              localKeysByProviderId[id] ?? localKeysBySignature[sig] ?? '';
+          map['apiKey'] = preservedKey;
+          final provider = LlmProviderConfig.fromJson(map);
+          if (seenIds.add(provider.id)) {
+            parsed.add(provider);
+          }
         } catch (_) {}
+      }
+      if (keepUnmatchedLocalProviders) {
+        for (final local in base.llmProviders) {
+          if (seenIds.add(local.id)) {
+            parsed.add(local);
+          }
+        }
       }
       if (parsed.isNotEmpty) {
         nextProviders = parsed;
@@ -454,6 +628,7 @@ class CloudSyncCodecs {
     final rawHttpMcp = payload['httpMcpServers'];
     if (rawHttpMcp is List) {
       final parsedHttp = <McpServerConfig>[];
+      final seenMcpIds = <String>{};
       for (final item in rawHttpMcp) {
         if (item is! Map) continue;
         try {
@@ -469,8 +644,18 @@ class CloudSyncCodecs {
               }
             }
           }
-          parsedHttp.add(server.copyWith(headers: mergedHeaders));
+          if (seenMcpIds.add(server.id)) {
+            parsedHttp.add(server.copyWith(headers: mergedHeaders));
+          }
         } catch (_) {}
+      }
+      if (keepUnmatchedLocalProviders) {
+        for (final local in base.mcpServers) {
+          if (local.transport == McpTransportType.http &&
+              seenMcpIds.add(local.id)) {
+            parsedHttp.add(local);
+          }
+        }
       }
       nextMcp = [...localStdioServers, ...parsedHttp];
     }
@@ -485,10 +670,18 @@ class CloudSyncCodecs {
       );
     }
 
+    final requestedActiveId = payload['activeLlmProviderId'] as String?;
+    final resolvedActiveId =
+        requestedActiveId != null &&
+            nextProviders.any((p) => p.id == requestedActiveId)
+        ? requestedActiveId
+        : (nextProviders.any((p) => p.id == base.activeLlmProviderId)
+              ? base.activeLlmProviderId
+              : nextProviders.first.id);
+
     return base.copyWith(
       llmProviders: nextProviders,
-      activeLlmProviderId:
-          payload['activeLlmProviderId'] as String? ?? base.activeLlmProviderId,
+      activeLlmProviderId: resolvedActiveId,
       imageEditProviderId:
           payload['imageEditProviderId'] as String? ?? base.imageEditProviderId,
       imageEditModelId:
@@ -496,6 +689,283 @@ class CloudSyncCodecs {
       mcpServers: nextMcp,
       semanticSearch: nextSemantic,
     );
+  }
+
+  /// 按单文档细粒度合并供应商/MCP/语义搜索/选中项（绝不误删本地独有供应商，绝不清空本地已填 API Key）
+  static AppConfig applyGranularProviderProfiles(
+    AppConfig base, {
+    required Map<String, Map<String, dynamic>> pulledProviders,
+    required Set<String> deletedProviderIds,
+    required Map<String, Map<String, dynamic>> pulledHttpMcp,
+    required Set<String> deletedMcpIds,
+    Map<String, dynamic>? pulledSemanticSearch,
+    Map<String, dynamic>? pulledSelection,
+    bool replaceAll = false,
+  }) {
+    final localKeysById = <String, String>{
+      for (final p in base.llmProviders)
+        if (p.apiKey.trim().isNotEmpty) p.id: p.apiKey,
+    };
+    final localKeysBySig = <String, String>{
+      for (final p in base.llmProviders)
+        if (p.apiKey.trim().isNotEmpty)
+          providerEndpointSignature(p.baseUrl, p.protocol.id): p.apiKey,
+    };
+
+    final nextProviders = <LlmProviderConfig>[];
+    final seenProviderIds = <String>{};
+
+    if (!replaceAll) {
+      for (final local in base.llmProviders) {
+        if (deletedProviderIds.contains(local.id)) continue;
+        final incoming = pulledProviders[local.id];
+        if (incoming != null) {
+          try {
+            final map = Map<String, dynamic>.from(incoming);
+            map['id'] = local.id;
+            final sig = providerEndpointSignature(
+              (map['baseUrl'] as String?) ?? '',
+              (map['protocol'] as String?) ?? 'openai',
+            );
+            map['apiKey'] =
+                localKeysById[local.id] ?? localKeysBySig[sig] ?? local.apiKey;
+            nextProviders.add(LlmProviderConfig.fromJson(map));
+            seenProviderIds.add(local.id);
+            continue;
+          } catch (_) {}
+        }
+        nextProviders.add(local);
+        seenProviderIds.add(local.id);
+      }
+    }
+
+    for (final entry in pulledProviders.entries) {
+      if (seenProviderIds.contains(entry.key)) continue;
+      try {
+        final map = Map<String, dynamic>.from(entry.value);
+        map['id'] = entry.key;
+        final sig = providerEndpointSignature(
+          (map['baseUrl'] as String?) ?? '',
+          (map['protocol'] as String?) ?? 'openai',
+        );
+        map['apiKey'] = localKeysById[entry.key] ?? localKeysBySig[sig] ?? '';
+        nextProviders.add(LlmProviderConfig.fromJson(map));
+        seenProviderIds.add(entry.key);
+      } catch (_) {}
+    }
+
+    final safeProviders = nextProviders.isNotEmpty
+        ? nextProviders
+        : base.llmProviders;
+
+    final localHeadersByMcpId = <String, Map<String, String>>{
+      for (final s in base.mcpServers)
+        if (s.transport == McpTransportType.http) s.id: s.headers,
+    };
+    final localStdioServers = base.mcpServers
+        .where((s) => s.transport == McpTransportType.stdio)
+        .toList(growable: false);
+
+    final nextHttpMcp = <McpServerConfig>[];
+    final seenMcpIds = <String>{};
+
+    McpServerConfig? parseHttpWithLocalSecrets(
+      String id,
+      Map<String, dynamic> raw,
+    ) {
+      try {
+        final map = Map<String, dynamic>.from(raw);
+        map['id'] = id;
+        final server = McpServerConfig.fromJson(map);
+        if (server.transport != McpTransportType.http) return null;
+        final mergedHeaders = Map<String, String>.from(server.headers);
+        final localHeaders = localHeadersByMcpId[id];
+        if (localHeaders != null) {
+          for (final h in localHeaders.entries) {
+            if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
+              mergedHeaders[h.key] = h.value;
+            }
+          }
+        }
+        return server.copyWith(headers: mergedHeaders);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    if (!replaceAll) {
+      for (final local in base.mcpServers) {
+        if (local.transport != McpTransportType.http) continue;
+        if (deletedMcpIds.contains(local.id)) continue;
+        final incoming = pulledHttpMcp[local.id];
+        if (incoming != null) {
+          final parsed = parseHttpWithLocalSecrets(local.id, incoming);
+          if (parsed != null) {
+            nextHttpMcp.add(parsed);
+            seenMcpIds.add(local.id);
+            continue;
+          }
+        }
+        nextHttpMcp.add(local);
+        seenMcpIds.add(local.id);
+      }
+    }
+
+    for (final entry in pulledHttpMcp.entries) {
+      if (seenMcpIds.contains(entry.key)) continue;
+      final parsed = parseHttpWithLocalSecrets(entry.key, entry.value);
+      if (parsed != null) {
+        nextHttpMcp.add(parsed);
+        seenMcpIds.add(entry.key);
+      }
+    }
+
+    var nextSemantic = base.semanticSearch;
+    if (pulledSemanticSearch != null) {
+      nextSemantic = SemanticSearchConfig.fromPublicJson(
+        pulledSemanticSearch,
+        embeddingApiKey: base.semanticSearch.embeddingApiKey,
+        rerankApiKey: base.semanticSearch.rerankApiKey,
+      );
+    }
+
+    var activeProviderId = base.activeLlmProviderId;
+    var imageEditProviderId = base.imageEditProviderId;
+    var imageEditModelId = base.imageEditModelId;
+    if (pulledSelection != null) {
+      final candidateActive = pulledSelection['activeLlmProviderId'] as String?;
+      if (candidateActive != null &&
+          candidateActive.isNotEmpty &&
+          safeProviders.any((p) => p.id == candidateActive)) {
+        activeProviderId = candidateActive;
+      }
+      if (pulledSelection['imageEditProviderId'] is String) {
+        imageEditProviderId = pulledSelection['imageEditProviderId'] as String;
+      }
+      if (pulledSelection['imageEditModelId'] is String) {
+        imageEditModelId = pulledSelection['imageEditModelId'] as String;
+      }
+    }
+    if (safeProviders.isNotEmpty &&
+        !safeProviders.any((p) => p.id == activeProviderId)) {
+      activeProviderId = safeProviders.first.id;
+    }
+
+    return base.copyWith(
+      llmProviders: safeProviders,
+      activeLlmProviderId: activeProviderId,
+      imageEditProviderId: imageEditProviderId,
+      imageEditModelId: imageEditModelId,
+      mcpServers: [...localStdioServers, ...nextHttpMcp],
+      semanticSearch: nextSemantic,
+    );
+  }
+
+  /// 将本地密钥扁平化为逐槽位 Map（供 E2EE 逐键双向合并与冲突检测使用）
+  static Map<String, String> extractSecretSlots(AppConfig config) {
+    final slots = <String, String>{};
+    if (config.novelAiKey.trim().isNotEmpty) {
+      slots['novelAiKey'] = config.novelAiKey.trim();
+    }
+    if (config.anySearchApiKey.trim().isNotEmpty) {
+      slots['anySearchApiKey'] = config.anySearchApiKey.trim();
+    }
+    if (config.semanticSearch.embeddingApiKey.trim().isNotEmpty) {
+      slots['semanticEmbeddingApiKey'] =
+          config.semanticSearch.embeddingApiKey.trim();
+    }
+    if (config.semanticSearch.rerankApiKey.trim().isNotEmpty) {
+      slots['semanticRerankApiKey'] = config.semanticSearch.rerankApiKey.trim();
+    }
+    for (final p in config.llmProviders) {
+      final key = p.apiKey.trim();
+      if (key.isNotEmpty) {
+        slots['llm:${p.id}'] = key;
+      }
+    }
+    for (final s in config.mcpServers) {
+      if (s.transport != McpTransportType.http) continue;
+      for (final h in s.headers.entries) {
+        if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
+          slots['mcp:${s.id}:${h.key}'] = h.value;
+        }
+      }
+    }
+    return slots;
+  }
+
+  /// 将解密后的 E2EE 密钥包扁平化为逐槽位 Map
+  static Map<String, String> extractSecretSlotsFromBundle(
+    Map<String, dynamic> bundle,
+  ) {
+    final slots = <String, String>{};
+    void putNonEmpty(String slot, Object? raw) {
+      final clean = raw?.toString().trim() ?? '';
+      if (clean.isNotEmpty) slots[slot] = clean;
+    }
+
+    putNonEmpty('novelAiKey', bundle['novelAiKey']);
+    putNonEmpty('anySearchApiKey', bundle['anySearchApiKey']);
+    putNonEmpty('semanticEmbeddingApiKey', bundle['semanticEmbeddingApiKey']);
+    putNonEmpty('semanticRerankApiKey', bundle['semanticRerankApiKey']);
+
+    final rawProviderKeys = bundle['llmProviderApiKeys'];
+    if (rawProviderKeys is Map) {
+      for (final e in rawProviderKeys.entries) {
+        final id = e.key.toString().trim();
+        final val = e.value?.toString().trim() ?? '';
+        if (id.isNotEmpty && val.isNotEmpty) {
+          slots['llm:$id'] = val;
+        }
+      }
+    }
+    final rawMcpHeaders = bundle['mcpHttpHeaders'];
+    if (rawMcpHeaders is Map) {
+      for (final e in rawMcpHeaders.entries) {
+        final sid = e.key.toString().trim();
+        if (sid.isEmpty || e.value is! Map) continue;
+        for (final h in (e.value as Map).entries) {
+          final hk = h.key.toString().trim();
+          final hv = h.value?.toString().trim() ?? '';
+          if (hk.isNotEmpty && hv.isNotEmpty) {
+            slots['mcp:$sid:$hk'] = hv;
+          }
+        }
+      }
+    }
+    return slots;
+  }
+
+  /// 将逐槽位密钥 Map 还原为标准 E2EE 密钥包格式（与旧版 100% 兼容）
+  static Map<String, dynamic> buildSecretsBundleFromSlots(
+    Map<String, String> slots,
+  ) {
+    final providerKeys = <String, String>{};
+    final mcpHeaders = <String, Map<String, String>>{};
+    for (final e in slots.entries) {
+      final val = e.value.trim();
+      if (val.isEmpty) continue;
+      if (e.key.startsWith('llm:')) {
+        providerKeys[e.key.substring(4)] = val;
+      } else if (e.key.startsWith('mcp:')) {
+        final rest = e.key.substring(4);
+        final sep = rest.indexOf(':');
+        if (sep > 0 && sep < rest.length - 1) {
+          final sid = rest.substring(0, sep);
+          final hk = rest.substring(sep + 1);
+          mcpHeaders.putIfAbsent(sid, () => <String, String>{})[hk] = val;
+        }
+      }
+    }
+    return {
+      'novelAiKey': (slots['novelAiKey'] ?? '').trim(),
+      'anySearchApiKey': (slots['anySearchApiKey'] ?? '').trim(),
+      'semanticEmbeddingApiKey':
+          (slots['semanticEmbeddingApiKey'] ?? '').trim(),
+      'semanticRerankApiKey': (slots['semanticRerankApiKey'] ?? '').trim(),
+      'llmProviderApiKeys': providerKeys,
+      'mcpHttpHeaders': mcpHeaders,
+    };
   }
 
   /// 提取待端到端加密的敏感密钥包（仅在开启 E2EE 时经加密后上传，绝不明文落库）
@@ -803,4 +1273,341 @@ class CloudSyncCodecs {
     } catch (_) {}
     return null;
   }
+
+  // ------------------------- 6. 人类可读字段级 Diff 构造器 -------------------------
+
+  static String _clipText(String? raw, {int maxChars = 140}) {
+    if (raw == null) return '(无)';
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '(空)';
+    final singleLine = trimmed.replaceAll(RegExp(r'\s+'), ' ');
+    if (singleLine.length <= maxChars) return singleLine;
+    return '${singleLine.substring(0, maxChars)}… (${trimmed.length} 字)';
+  }
+
+  static String _formatListSummary(Object? raw) {
+    if (raw is! List || raw.isEmpty) return '(空)';
+    final items = raw.map((e) => e.toString()).toList(growable: false);
+    if (items.length <= 5) return items.join(', ');
+    return '${items.take(5).join(', ')} … 共 ${items.length} 项';
+  }
+
+  static String _formatModelsSummary(Object? raw) {
+    if (raw is! List || raw.isEmpty) return '(0 个模型)';
+    final names = <String>[];
+    for (final item in raw) {
+      if (item is Map) {
+        final id = (item['id'] as String?)?.trim() ?? '';
+        if (id.isNotEmpty) names.add(id);
+      }
+    }
+    if (names.isEmpty) return '${raw.length} 个模型';
+    if (names.length <= 4) return '${names.length} 个 (${names.join(', ')})';
+    return '${names.length} 个 (${names.take(4).join(', ')} …)';
+  }
+
+  static List<CloudSyncFieldDiff> diffLlmProvider(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    void cmp(String label, String key, [String Function(Object?)? fmt]) {
+      final lv = local?[key];
+      final rv = remote?[key];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) return;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: label,
+          localValue: local == null
+              ? null
+              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
+          remoteValue: remote == null
+              ? null
+              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
+        ),
+      );
+    }
+
+    cmp('名称', 'name');
+    cmp('接口地址', 'baseUrl');
+    cmp('协议', 'protocol');
+    cmp('当前模型', 'activeModelId');
+    cmp('模型列表', 'models', _formatModelsSummary);
+    cmp('思考格式', 'thinkingParamFormat');
+    cmp('提示词工具调用', 'promptToolUse');
+    cmp('流式输出', 'streaming');
+    cmp('默认缓存策略', 'defaultCacheConfig', (v) => _clipText(jsonEncode(v)));
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffHttpMcp(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    void cmp(String label, String key, [String Function(Object?)? fmt]) {
+      final lv = local?[key];
+      final rv = remote?[key];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) return;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: label,
+          localValue: local == null
+              ? null
+              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
+          remoteValue: remote == null
+              ? null
+              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
+        ),
+      );
+    }
+
+    cmp('名称', 'name');
+    cmp('地址', 'url');
+    cmp('启用状态', 'enabled');
+    cmp('请求头', 'headers', (v) => _clipText(jsonEncode(v)));
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffAgentPreset(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    void cmp(String label, String key, [String Function(Object?)? fmt]) {
+      final lv = local?[key];
+      final rv = remote?[key];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) return;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: label,
+          localValue: local == null
+              ? null
+              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
+          remoteValue: remote == null
+              ? null
+              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
+        ),
+      );
+    }
+
+    cmp('预设名称', 'name');
+    cmp('简介', 'description');
+    cmp('系统提示词', 'systemPrompt', (v) => _clipText(v?.toString(), maxChars: 180));
+    cmp('可用技能', 'enabledSkillIds', _formatListSummary);
+    cmp('常驻技能', 'pinnedSkillIds', _formatListSummary);
+    cmp('开放工具', 'enabledToolNames', _formatListSummary);
+    cmp('可改参数', 'allowedModifiableParams', _formatListSummary);
+    cmp('允许 MCP 工具', 'allowMcpTools');
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffCustomTool(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    for (final pair in const [
+      ('显示名', 'label'),
+      ('描述', 'description'),
+      ('输出模板', 'outputTemplate'),
+      ('参数定义', 'parameters'),
+    ]) {
+      final lv = local?[pair.$2];
+      final rv = remote?[pair.$2];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) continue;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: pair.$1,
+          localValue: local == null ? null : _clipText(lv is String ? lv : jsonEncode(lv)),
+          remoteValue: remote == null ? null : _clipText(rv is String ? rv : jsonEncode(rv)),
+        ),
+      );
+    }
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffCustomSkill(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    for (final pair in const [
+      ('技能名称', 'name'),
+      ('描述', 'description'),
+      ('指令正文', 'systemPrompt'),
+      ('包内资源', 'resourceBlobHashes'),
+    ]) {
+      final lv = local?[pair.$2];
+      final rv = remote?[pair.$2];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) continue;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: pair.$1,
+          localValue: local == null
+              ? null
+              : (lv is Map
+                    ? '${lv.length} 个资源文件'
+                    : _clipText(lv?.toString(), maxChars: 160)),
+          remoteValue: remote == null
+              ? null
+              : (rv is Map
+                    ? '${rv.length} 个资源文件'
+                    : _clipText(rv?.toString(), maxChars: 160)),
+        ),
+      );
+    }
+    return diffs;
+  }
+
+  static const Map<String, String> _prefLabels = {
+    'defaultModel': '默认模型',
+    'defaultSampler': '默认采样器',
+    'defaultNoiseSchedule': '默认噪声调度',
+    'defaultResolution': '默认分辨率',
+    'customWidth': '自定义宽度',
+    'customHeight': '自定义高度',
+    'defaultSteps': '默认步数',
+    'defaultScale': '默认 CFG',
+    'defaultCfgRescale': '默认 CFG Rescale',
+    'opusFreeMode': 'Opus 免点保护',
+    'themeMode': '主题模式',
+    'accentMode': '强调色模式',
+    'accentVariant': '强调色方案',
+    'accentSeedColor': '手动强调色',
+    'backgroundMode': '背景色模式',
+    'localePreference': '界面语言',
+    'prefixPrompt': '固定前缀提示词',
+    'suffixPrompt': '固定后缀提示词',
+    'negativePrompt': '默认负向提示词',
+    'imageSaveTemplate': '保存路径模板',
+    'stripMetadata': '导出剥离元数据',
+    'enableWatermark': '启用水印',
+    'keepOriginalImage': '保留原图副本',
+    'watermarkConfig': '水印配置',
+    'agentMaxTurns': 'Agent 最大轮次',
+    'agentCompactionEnabled': '自动上下文压缩',
+    'agentBackgroundCompaction': '后台上下文压缩',
+    'agentPersistentImages': '图片持久发送',
+    'activePresetId': '当前激活预设',
+  };
+
+  static List<CloudSyncFieldDiff> diffGenericMap(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote, {
+    Map<String, String> labels = const {},
+  }) {
+    final keys = <String>{
+      if (local != null) ...local.keys,
+      if (remote != null) ...remote.keys,
+    }.toList()..sort();
+    final diffs = <CloudSyncFieldDiff>[];
+    for (final k in keys) {
+      final lv = local?[k];
+      final rv = remote?[k];
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) continue;
+      String fmt(Object? v) {
+        if (v == null) return '(空)';
+        if (v is String) return _clipText(v);
+        if (v is List) return _formatListSummary(v);
+        if (v is Map) return _clipText(jsonEncode(v));
+        return v.toString();
+      }
+
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: labels[k] ?? k,
+          localValue: local == null ? null : fmt(lv),
+          remoteValue: remote == null ? null : fmt(rv),
+        ),
+      );
+    }
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffPreferences(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) => diffGenericMap(local, remote, labels: _prefLabels);
+
+  static List<CloudSyncFieldDiff> diffProviderSelection(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) => diffGenericMap(
+    local,
+    remote,
+    labels: const {
+      'activeLlmProviderId': '当前 LLM 供应商',
+      'imageEditProviderId': 'AI 整图编辑供应商',
+      'imageEditModelId': 'AI 整图编辑模型',
+    },
+  );
+
+  static List<CloudSyncFieldDiff> diffPromptEntry(
+    RemotePromptEntryRecord? local,
+    RemotePromptEntryRecord? remote,
+  ) {
+    final diffs = <CloudSyncFieldDiff>[];
+    void cmp(String label, Object? lv, Object? rv, [String Function(Object?)? fmt]) {
+      if (stableJsonDigest(lv) == stableJsonDigest(rv)) return;
+      diffs.add(
+        CloudSyncFieldDiff(
+          field: label,
+          localValue: local == null
+              ? null
+              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
+          remoteValue: remote == null
+              ? null
+              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
+        ),
+      );
+    }
+
+    cmp('标题', local?.title, remote?.title);
+    cmp('分类', local?.category, remote?.category);
+    cmp('系列', local?.series, remote?.series);
+    cmp('正向词', local?.prompt, remote?.prompt, (v) => _clipText(v?.toString(), maxChars: 160));
+    cmp('负向词', local?.negativePrompt, remote?.negativePrompt);
+    cmp('前缀词', local?.prefixPrompt, remote?.prefixPrompt);
+    cmp('后缀词', local?.suffixPrompt, remote?.suffixPrompt);
+    cmp('标签', local?.tags, remote?.tags, _formatListSummary);
+    cmp('收藏', local?.isFavorite, remote?.isFavorite);
+    cmp(
+      '预览图',
+      local?.previewHash,
+      remote?.previewHash,
+      (v) => v == null ? '(无)' : '已设置 (${v.toString().substring(0, 8)})',
+    );
+    cmp(
+      '角色数',
+      local?.characterPrompts.length,
+      remote?.characterPrompts.length,
+    );
+    cmp(
+      '精准参考数',
+      local?.preciseReferences.length,
+      remote?.preciseReferences.length,
+    );
+    cmp(
+      'Vibe 参考数',
+      local?.vibeReferences.length,
+      remote?.vibeReferences.length,
+    );
+    return diffs;
+  }
+
+  static List<CloudSyncFieldDiff> diffInboxItem(
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+  ) => diffGenericMap(
+    local,
+    remote,
+    labels: const {
+      'prompt': '提示词',
+      'negativePrompt': '负向词',
+      'note': '备注',
+      'imageHash': '预览图哈希',
+      'characterPrompts': '角色列表',
+    },
+  );
 }

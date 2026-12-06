@@ -334,10 +334,25 @@ mixin _StudioDomainFacadeMixin on _StudioCore {
   Future<CloudSyncHealth> testCloudSyncConnection([
     CloudSyncConfig? overrideConfig,
   ]) => cloudSync.testConnection(overrideConfig);
+  Future<CloudSyncPlan> previewCloudSync({
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    CloudSyncConfig? overrideConfig,
+  }) => cloudSync.previewSync(mode: mode, overrideConfig: overrideConfig);
+  Future<CloudSyncResult> applyCloudSyncPlan(
+    CloudSyncPlan plan, {
+    Map<String, CloudSyncResolution> resolutions = const {},
+    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+  }) => cloudSync.applySyncPlan(
+    plan,
+    resolutions: resolutions,
+    conflictPolicy: conflictPolicy,
+  );
   Future<CloudSyncResult> syncCloudData({
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     CloudSyncConfig? overrideConfig,
   }) => cloudSync.sync(mode: mode, overrideConfig: overrideConfig);
+  Future<List<CloudSyncHistoryRecord>> loadCloudSyncHistory() =>
+      cloudSync.loadHistory();
   Future<int> runCloudSyncGarbageCollection([CloudSyncConfig? overrideConfig]) =>
       cloudSync.runGarbageCollection(overrideConfig);
 

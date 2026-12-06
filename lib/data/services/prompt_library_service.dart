@@ -26,6 +26,7 @@ class PromptLibraryService {
   List<PromptInboxItem>? _cachedInboxItems;
   PromptLibrarySyncState? _cachedSyncState;
   CloudSyncState? _cachedCloudSyncState;
+  List<CloudSyncHistoryRecord>? _cachedCloudSyncHistory;
 
   /// 获取当前已加载的词库条目内存缓存 (未显式加载时视为空)
   List<PromptComboEntry> get cachedEntries => _cachedEntries ?? const [];
@@ -43,6 +44,7 @@ class PromptLibraryService {
     _cachedInboxItems = null;
     _cachedSyncState = null;
     _cachedCloudSyncState = null;
+    _cachedCloudSyncHistory = null;
   }
 
   /// 获取存储词库数据的目标文件
@@ -83,6 +85,16 @@ class PromptLibraryService {
       dir.createSync(recursive: true);
     }
     return File(p.join(baseDir, 'cloud_sync_state.json'));
+  }
+
+  /// 获取全域云同步历史记录文件 (最近 N 次同步明细 Diff)
+  Future<File> _getCloudSyncHistoryFile() async {
+    final baseDir = _customStorageDir ?? (await _getAppSupportDir()).path;
+    final dir = Directory(baseDir);
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    return File(p.join(baseDir, 'cloud_sync_history.json'));
   }
 
   /// 获取本地预览图存储目录
@@ -293,6 +305,55 @@ class PromptLibraryService {
     _cachedCloudSyncState = state;
     final file = await _getCloudSyncStateFile();
     await _atomicWriteString(file, jsonEncode(state.toJson()));
+  }
+
+  /// 加载全域云同步历史记录（按时间倒序，最多保留最近 20 条）
+  Future<List<CloudSyncHistoryRecord>> loadCloudSyncHistory() async {
+    if (_cachedCloudSyncHistory != null) {
+      return List.unmodifiable(_cachedCloudSyncHistory!);
+    }
+    final file = await _getCloudSyncHistoryFile();
+    if (!file.existsSync()) {
+      _cachedCloudSyncHistory = const [];
+      return const [];
+    }
+    try {
+      final raw = await file.readAsString();
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final parsed = [
+          for (final item in decoded)
+            if (item is Map)
+              CloudSyncHistoryRecord.fromJson(Map<String, dynamic>.from(item)),
+        ];
+        _cachedCloudSyncHistory = parsed;
+        return List.unmodifiable(parsed);
+      }
+    } catch (_) {}
+    _cachedCloudSyncHistory = const [];
+    return const [];
+  }
+
+  /// 追加一条云同步历史记录并裁剪上限（默认保留最近 20 条）
+  Future<List<CloudSyncHistoryRecord>> appendCloudSyncHistory(
+    CloudSyncHistoryRecord record, {
+    int maxRecords = 20,
+  }) async {
+    final existing = await loadCloudSyncHistory();
+    final next = <CloudSyncHistoryRecord>[
+      record,
+      ...existing.where((r) => r.id != record.id),
+    ];
+    final trimmed = next.length > maxRecords
+        ? next.sublist(0, maxRecords)
+        : next;
+    _cachedCloudSyncHistory = trimmed;
+    final file = await _getCloudSyncHistoryFile();
+    await _atomicWriteString(
+      file,
+      jsonEncode([for (final r in trimmed) r.toJson()]),
+    );
+    return List.unmodifiable(trimmed);
   }
 
   /// 记录指定作用域下的删除墓碑（如待整理区条目删除）

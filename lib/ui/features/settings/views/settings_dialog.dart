@@ -106,6 +106,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   int _activeTabIndex = 0;
   int _draftGeneration = 0;
+  int _syncedDraftGeneration = 0;
+  int _lastSyncedConfigEpoch = 0;
+  Listenable? _attachedCloudSyncNotifier;
+  final List<VoidCallback> _deferredDisposers = [];
   final ValueNotifier<bool> _hasUnsavedChangesNotifier = ValueNotifier<bool>(
     false,
   );
@@ -138,7 +142,61 @@ class _SettingsDialogState extends State<SettingsDialog> {
       0,
       _settingsTabIcons.length - 1,
     );
+    try {
+      _lastSyncedConfigEpoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
+      final notifier = widget.viewModel.cloudSyncNotifier;
+      notifier.addListener(_onCloudSyncStateChanged);
+      _attachedCloudSyncNotifier = notifier;
+    } on NoSuchMethodError {
+      // 极简测试替身未实现 cloudSync 时安全跳过监听
+    }
     _initDrafts();
+  }
+
+  /// 云同步拉取远端配置落盘后，立即刷新其余设置页草稿，
+  /// 防止切回“模型/预设/常规”页仍看到同步前的旧缓存，或在点击“保存设置”时用旧草稿覆盖同步产物。
+  void _onCloudSyncStateChanged() {
+    if (!mounted) return;
+    final epoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
+    if (epoch == _lastSyncedConfigEpoch) return;
+    _lastSyncedConfigEpoch = epoch;
+    _reloadSyncedDrafts();
+  }
+
+  void _reloadSyncedDrafts() {
+    if (!mounted) return;
+    final cfg = widget.viewModel.config;
+    _ensureBaseCache(cfg);
+    // 隐藏在 IndexedStack 中的旧页签仍可能持有旧 TextEditingController 引用，延后至弹窗关闭时统一释放
+    final oldGeneral = _generalDraft;
+    final oldModels = _modelsDraft;
+    final oldPresets = _presetsDraft;
+    _deferredDisposers.add(() {
+      oldGeneral.dispose();
+      oldModels.dispose();
+      oldPresets.dispose();
+    });
+    _generalDirty = false;
+    _modelsDirty = false;
+    _presetsDirty = false;
+    _defaultsDirty = false;
+    _generalDraft = GeneralSettingsDraft(
+      cfg,
+      onChanged: _onGeneralDraftChanged,
+    );
+    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
+    _presetsDraft = PresetsSettingsDraft(
+      cfg,
+      onChanged: _onPresetsDraftChanged,
+    );
+    _defaultsDraft = DefaultsSettingsDraft(
+      cfg,
+      onChanged: _onDefaultsDraftChanged,
+    );
+    _cloudSyncDirty = _cloudSyncDraft.isDirtyAgainst(cfg);
+    _syncUnsavedNotifier();
+    _syncedDraftGeneration++;
+    setState(() {});
   }
 
   void _initDrafts() {
@@ -171,6 +229,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     // 每页自行包裹滚动容器，弹窗壳不再统一包 SingleChildScrollView
     _tabBuilders = [
       () => GeneralSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
         draft: _generalDraft,
         loadLibraryVectorStats: (cfg) =>
             widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
@@ -180,17 +239,24 @@ class _SettingsDialogState extends State<SettingsDialog> {
               onProgress: onProgress,
             ),
       ),
-      () => ModelsSettingsTab(viewModel: widget.viewModel, draft: _modelsDraft),
+      () => ModelsSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
+        viewModel: widget.viewModel,
+        draft: _modelsDraft,
+      ),
       () => PresetsSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
         draft: _presetsDraft,
         onOpenExtensionsTab: () => setState(() => _activeTabIndex = 3),
       ),
       () => ExtensionsSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
         presetsDraft: _presetsDraft,
       ),
       () => DefaultsSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
         draft: _defaultsDraft,
         getProviders: () => _modelsDraft.providers,
         getActiveProviderId: () => _modelsDraft.selectedProviderId,
@@ -209,6 +275,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _modelsDraft.dispose();
     _presetsDraft.dispose();
     _cloudSyncDraft.dispose();
+    for (final fn in _deferredDisposers) {
+      fn();
+    }
+    _deferredDisposers.clear();
   }
 
   void _syncUnsavedNotifier() {
@@ -458,6 +528,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   @override
   void dispose() {
+    _attachedCloudSyncNotifier?.removeListener(_onCloudSyncStateChanged);
     _hasUnsavedChangesNotifier.dispose();
     _disposeDrafts();
     super.dispose();
