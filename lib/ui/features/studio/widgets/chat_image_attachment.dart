@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -175,7 +176,10 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
 /// 对话图片附件缩略图：输入栏待发送预览与用户消息历史渲染共用。
 /// 传入 [onRemove] 时右上角叠加关闭按钮；传入 [onTap] 时可点击 (历史消息中放大查看)。
 class ChatImageThumbnail extends StatelessWidget {
-  final Uint8List bytes;
+  final Uint8List? bytes;
+
+  /// 外置附件文件路径：非空时优先走 Image.file，避免整张 PNG 字节常驻 RAM
+  final String? filePath;
 
   /// 点击右上角关闭按钮移除附件 (仅输入栏待发送预览使用)
   final VoidCallback? onRemove;
@@ -187,7 +191,8 @@ class ChatImageThumbnail extends StatelessWidget {
 
   const ChatImageThumbnail({
     super.key,
-    required this.bytes,
+    this.bytes,
+    this.filePath,
     this.onRemove,
     this.onTap,
     this.size = 64,
@@ -200,11 +205,21 @@ class ChatImageThumbnail extends StatelessWidget {
     final thumbCacheWidth = (size * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(32, 512);
+    final path = filePath;
     Widget thumb = SizedBox(
       width: size,
       height: size,
       child: AppThumbnailCard(
-        imageBytes: bytes,
+        imageBytes: (path == null || path.isEmpty) ? bytes : null,
+        imageWidget: (path != null && path.isNotEmpty)
+            ? Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                cacheWidth: thumbCacheWidth,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              )
+            : null,
         radius: AppRadius.sm,
         cacheWidth: thumbCacheWidth,
         onTap: onTap,

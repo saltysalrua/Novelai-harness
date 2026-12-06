@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../models/novelai_models.dart';
 import 'image_metadata_service.dart';
 import 'isolated_compute.dart';
+import 'prompt_image_probe.dart';
 import 'rgba_pixel_ops.dart';
 import 'skia_image_codec.dart';
 
@@ -312,13 +313,20 @@ class WatermarkService {
     required double marginPercent,
     Uint8List? watermarkBytes,
   }) async {
-    final image = await decodeToRawRgba(imageBytes);
+    // 选位算法本身仅需 480px 精度：先在解码阶段一步降采样，避免 Impeller 下 4K 纹理全量 GPU 回读
+    final image = await decodeToRawRgbaResized(imageBytes, maxSide: 480);
     if (image == null) return (1.0, 1.0);
     var aspect = 1.0;
     if (watermarkBytes != null) {
-      final wm = await decodeToRawRgba(watermarkBytes);
-      if (wm != null && wm.width > 0) {
-        aspect = wm.height / wm.width;
+      // 优先仅读文件头获取水印宽高比，避免整图解码
+      final ratio = PromptImageProbe.probeBytes(watermarkBytes);
+      if (ratio != null && ratio > 0) {
+        aspect = 1.0 / ratio;
+      } else {
+        final wm = await decodeToRawRgba(watermarkBytes);
+        if (wm != null && wm.width > 0) {
+          aspect = wm.height / wm.width;
+        }
       }
     }
     final shortSide = math.min(image.width, image.height).toDouble();

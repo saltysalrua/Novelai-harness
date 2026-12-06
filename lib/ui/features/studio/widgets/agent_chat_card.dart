@@ -611,12 +611,14 @@ class AgentChatCardState extends State<AgentChatCard> {
     }
   }
 
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) widget.viewModel,
-      ]),
+      listenable: TickerMode.valuesOf(context).enabled
+          ? widget.viewModel
+          : _emptyListenable,
       builder: (context, _) {
         // ViewModel 就地变更，不能比较 oldWidget.viewModel（它是同一个实例）。
         final sessionId = widget.viewModel.currentSessionId;
@@ -1112,6 +1114,8 @@ class _ViewSwitchEntrance extends StatefulWidget {
 class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacityAnim;
   double _direction = 1.0;
   GlobalKey _childKey = GlobalKey();
 
@@ -1127,6 +1131,11 @@ class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
           setState(() {});
         }
       });
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.smoothOut,
+    );
+    _opacityAnim = Tween<double>(begin: 0.4, end: 1.0).animate(_curved);
   }
 
   @override
@@ -1145,6 +1154,7 @@ class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -1154,21 +1164,19 @@ class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
     final keyedChild = KeyedSubtree(key: _childKey, child: widget.child);
     if (_controller.isCompleted) return keyedChild;
     return ClipRect(
-      child: AnimatedBuilder(
-        animation: _controller,
-        child: keyedChild,
-        builder: (context, child) {
-          final t = AppMotionCurves.smoothOut
-              .transform(_controller.value)
-              .clamp(0.0, 1.0);
-          return Opacity(
-            opacity: 0.4 + 0.6 * t,
-            child: Transform.translate(
+      child: FadeTransition(
+        opacity: _opacityAnim,
+        child: AnimatedBuilder(
+          animation: _curved,
+          child: keyedChild,
+          builder: (context, child) {
+            final t = _curved.value.clamp(0.0, 1.0);
+            return Transform.translate(
               offset: Offset(_direction * AppMotionDistances.base * (1.0 - t), 0),
               child: child,
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

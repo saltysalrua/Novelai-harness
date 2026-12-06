@@ -58,6 +58,10 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
       ValueNotifier<BoardWireDragState?>(null);
   final ValueNotifier<BoardLiveOverrides> _liveOverlays =
       ValueNotifier<BoardLiveOverrides>(BoardLiveOverrides.empty);
+  late final Listenable _wireRepaintListenable = Listenable.merge([
+    _liveOverlays,
+    _wireDrag,
+  ]);
   late final BoardLiveApi _liveApi = BoardLiveApi(_liveOverlays);
   bool _isSpacePressed = false;
   bool _isBoardDragging = false;
@@ -497,28 +501,35 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                               width: kBoardCanvasSize,
                               height: kBoardCanvasSize,
                               color: colors.canvasBackground,
-                              child: CustomPaint(
-                                // 网格点阵画在卡片之下，与前景连线分离，避免拖拽节点/连线时重复重绘网格
-                                isComplex: true,
-                                painter: BoardGridPainter(
-                                  dotColor: colors.borderHover,
-                                ),
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    // 背景保留单指漫游 → 加指捏合的连续手势。
-                                    // 节点上的双指则交给上层 multitouchOnly 入口；
-                                    // 二者通过竞技场互斥，不重复写入矩阵。
-                                    Positioned.fill(
-                                      child: AppScaleGestureRegion(
-                                        onTap: () => viewModel.board
-                                            .selectAnnotationId(null),
-                                        onScaleStart: _handleBoardScaleStart,
-                                        onScaleUpdate: _handleBoardScaleUpdate,
-                                        onScaleEnd: _handleBoardScaleEnd,
-                                        child: const SizedBox.expand(),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  // 网格点阵放入独立 RepaintBoundary 兄弟层，拖拽/缩放卡片时不再标脏重绘网格
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: RepaintBoundary(
+                                        child: CustomPaint(
+                                          isComplex: true,
+                                          painter: BoardGridPainter(
+                                            dotColor: colors.borderHover,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                  ),
+                                  // 背景保留单指漫游 → 加指捏合的连续手势。
+                                  // 节点上的双指则交给上层 multitouchOnly 入口；
+                                  // 二者通过竞技场互斥，不重复写入矩阵。
+                                  Positioned.fill(
+                                    child: AppScaleGestureRegion(
+                                      onTap: () => viewModel.board
+                                          .selectAnnotationId(null),
+                                      onScaleStart: _handleBoardScaleStart,
+                                      onScaleUpdate: _handleBoardScaleUpdate,
+                                      onScaleEnd: _handleBoardScaleEnd,
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
 
                                     ValueListenableBuilder<
                                       ({Rect bounds, double scale})
@@ -591,6 +602,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                               liveOverlays: _liveOverlays,
                                               wireDrag: _wireDrag,
                                               dragColor: colors.primary,
+                                              repaint: _wireRepaintListenable,
                                             ),
                                           ),
                                         ),
@@ -598,7 +610,6 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                     ),
                                   ],
                                 ),
-                              ),
                             ),
                           ),
                         ),

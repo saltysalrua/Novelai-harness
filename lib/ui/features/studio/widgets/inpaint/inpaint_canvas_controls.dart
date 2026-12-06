@@ -46,7 +46,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       return AppFloatingDock(
         radius: dockRadius,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        enableBlur: true,
+        enableBlur: false,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: AppIconLabel(
@@ -103,7 +103,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
             AppFloatingDock(
               radius: dockRadius,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              enableBlur: true,
+              enableBlur: false,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -176,7 +176,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                     horizontal: 9,
                     vertical: 2,
                   ),
-                  enableBlur: true,
+                  enableBlur: false,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -256,7 +256,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
             key: const ValueKey('inpaint-status'),
             radius: dockRadius,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            enableBlur: true,
+            enableBlur: false,
             child: AppIconLabel(
               leading: SizedBox(
                 width: 13,
@@ -358,7 +358,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
         AppFloatingDock(
           radius: dockRadius,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-          enableBlur: true,
+          enableBlur: false,
           child: ValueListenableBuilder<Matrix4>(
             valueListenable: _transformController,
             builder: (context, _, _) {
@@ -450,7 +450,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
             key: const ValueKey('inpaint-history-dock'),
             radius: dockRadius,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            enableBlur: true,
+            enableBlur: false,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -516,7 +516,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     return AppFloatingDock(
       radius: dockRadius,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      enableBlur: true,
+      enableBlur: false,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

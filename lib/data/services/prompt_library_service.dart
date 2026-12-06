@@ -9,6 +9,8 @@ import '../models/cloud_sync_models.dart';
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import '../models/tag_models.dart';
+import 'atomic_file_writer.dart';
+import 'novelai_service.dart' show AsyncLock;
 import 'prompt_image_probe.dart';
 
 /// 词组合预设库持久化与管理服务
@@ -19,6 +21,7 @@ class PromptLibraryService {
   factory PromptLibraryService() => instance;
 
   String? _customStorageDir;
+  final AsyncLock _writeLock = AsyncLock();
   List<PromptComboEntry>? _cachedEntries;
   List<PromptInboxItem>? _cachedInboxItems;
   PromptLibrarySyncState? _cachedSyncState;
@@ -137,15 +140,8 @@ class PromptLibraryService {
     return [];
   }
 
-  Future<void> _atomicWriteString(File file, String content) async {
-    final parent = file.parent;
-    if (!parent.existsSync()) {
-      parent.createSync(recursive: true);
-    }
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(content, flush: true);
-    await tmp.rename(file.path);
-  }
+  Future<void> _atomicWriteString(File file, String content) =>
+      _writeLock.runExclusive(() => AtomicFileWriter.writeString(file, content));
 
   /// 持久化保存词组合列表
   Future<void> saveEntries(List<PromptComboEntry> entries) async {
@@ -657,10 +653,12 @@ class PromptLibraryService {
       final previewDir = await _getPreviewDir();
       final hash = md5.convert(bytes).toString().substring(0, 12);
       final safePrefix = prefix.trim().isEmpty ? 'preview' : prefix.trim();
-      final filename =
-          '${safePrefix}_${DateTime.now().millisecondsSinceEpoch}_$hash.$extension';
+      // 按内容哈希命名自动去重：同图不重复落盘，降低托管目录体积膨胀
+      final filename = '${safePrefix}_$hash.$extension';
       final file = File(p.join(previewDir.path, filename));
-      await file.writeAsBytes(bytes);
+      if (!await file.exists()) {
+        await AtomicFileWriter.writeBytes(file, bytes);
+      }
       PromptImageProbe.recordBytes(file.path, bytes);
       return file.path;
     } catch (_) {
@@ -716,6 +714,12 @@ class PromptLibraryService {
       await saveEntries(imported);
       await _recordTombstones(removedIds);
       await _clearTombstonesForIds(importedIds);
+      final inboxItems = await loadInboxItems();
+      final activePaths = <String>{
+        ...imported.expand((e) => e.managedImagePaths),
+        ...inboxItems.expand((i) => i.managedImagePaths),
+      };
+      unawaited(pruneOrphanedManagedPreviews(activePaths));
       return imported.length;
     } else {
       final currentList = await loadEntries();

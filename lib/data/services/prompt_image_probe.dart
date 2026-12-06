@@ -5,9 +5,26 @@ import 'dart:typed_data';
 /// 轻量级图片宽高比探测器：只读取文件头字节解析真实分辨率，
 /// 不解码完整像素，供词库瀑布流以零留白、零裁切方式展示完整图片。
 abstract final class PromptImageProbe {
+  static const int _maxCacheEntries = 2000;
   static final Map<String, double> _aspectCache = {};
   static final Set<String> _missingOrInvalid = {};
   static final Map<String, Future<double?>> _inFlight = {};
+
+  static void _putAspect(String key, double ratio) {
+    _aspectCache.remove(key);
+    if (_aspectCache.length >= _maxCacheEntries) {
+      _aspectCache.remove(_aspectCache.keys.first);
+    }
+    _aspectCache[key] = ratio;
+  }
+
+  static void _markMissing(String key) {
+    _missingOrInvalid.remove(key);
+    if (_missingOrInvalid.length >= _maxCacheEntries) {
+      _missingOrInvalid.remove(_missingOrInvalid.first);
+    }
+    _missingOrInvalid.add(key);
+  }
 
   /// 同步读取内存缓存的宽高比 (无磁盘 I/O；未命中返回 null)
   static double? getCachedAspectRatio(String? path) {
@@ -30,7 +47,7 @@ abstract final class PromptImageProbe {
     final ratio = probeBytes(bytes);
     if (ratio != null && ratio > 0) {
       _missingOrInvalid.remove(key);
-      _aspectCache[key] = ratio;
+      _putAspect(key, ratio);
     }
   }
 
@@ -78,7 +95,7 @@ abstract final class PromptImageProbe {
       try {
         final file = File(key);
         if (!await file.exists()) {
-          _missingOrInvalid.add(key);
+          _markMissing(key);
           return null;
         }
         final raf = await file.open();
@@ -92,7 +109,7 @@ abstract final class PromptImageProbe {
             ratio = probeBytes(larger);
           }
           if (ratio != null && ratio > 0) {
-            _aspectCache[key] = ratio;
+            _putAspect(key, ratio);
             return ratio;
           }
           return null;

@@ -457,17 +457,12 @@ abstract class _ConfigServiceCore {
     if (presets.isEmpty) {
       presets = List.of(BuiltinPresets.all);
     } else {
-      // 内置预设以代码定义为唯一事实来源：按 id 用当前出厂定义覆盖磁盘上的
-      // 旧副本 (否则新版本新增的工具/参数白名单永远进不了已保存的预设)，
-      // 不存在的自动补充；用户自定义预设保持原样，修改内置预设请先复制。
-      for (final builtin in BuiltinPresets.all) {
-        final idx = presets.indexWhere((p) => p.id == builtin.id);
-        if (idx >= 0) {
-          presets[idx] = builtin;
-        } else {
-          presets.add(builtin);
-        }
-      }
+      // 内置预设以代码定义为唯一事实来源，始终置前并保留自定义预设
+      final builtinIds = {for (final b in BuiltinPresets.all) b.id};
+      final customOnly = presets
+          .where((p) => !p.isBuiltin && !builtinIds.contains(p.id))
+          .toList();
+      presets = [...BuiltinPresets.all, ...customOnly];
     }
 
     final activePresetId =
@@ -723,8 +718,12 @@ abstract class _ConfigServiceCore {
     final providersJson = jsonEncode(
       config.llmProviders.map((p) => p.toJson()).toList(),
     );
+    // 仅持久化用户自定义预设，内置预设由代码定义单一事实源提供，大幅缩小偏好文件体积
     final presetsJson = jsonEncode(
-      config.presets.map((p) => p.toJson()).toList(),
+      config.presets
+          .where((p) => !p.isBuiltin)
+          .map((p) => p.toJson())
+          .toList(),
     );
     final customSkillsJson = jsonEncode(
       config.customSkills.map((s) => s.toJson()).toList(),

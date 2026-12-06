@@ -310,8 +310,17 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   }
 
   Widget _buildPreviewImage(BuildContext context) {
-    final image = MemoryImage(widget.imageBytes!);
-    final imgWidget = Image(image: image, fit: BoxFit.contain);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final screenW = MediaQuery.sizeOf(context).width;
+    // 元数据预览弹窗限制解码上限（兼顾放大检视清晰度与 4K 图纹理内存）
+    final maxDecodeWidth = (screenW * dpr * 1.5).round().clamp(512, 2048);
+    final rawImage = MemoryImage(widget.imageBytes!);
+    final image = ResizeImage.resizeIfNeeded(maxDecodeWidth, null, rawImage);
+    final imgWidget = Image(
+      image: image,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+    );
     final ratio = _imageAspectRatio;
     final framed = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.lg),

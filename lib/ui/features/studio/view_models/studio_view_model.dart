@@ -227,6 +227,11 @@ mixin _StudioCore on ChangeNotifier {
 
   AgentQuestionPrompt? _activeQuestionPrompt;
 
+  /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层，
+  /// 不广播根 StudioViewModel。
+  late final ValueNotifier<WatermarkConfig> watermarkNotifier =
+      ValueNotifier<WatermarkConfig>(_config.watermarkConfig);
+
   /// 是否正在画板上交互式编辑水印位置
   bool _isEditingWatermarkPosition = false;
 
@@ -638,6 +643,7 @@ class StudioViewModel extends ChangeNotifier
     _initialConfig = initialConfig;
     if (initialConfig != null) {
       _config = initialConfig;
+      watermarkNotifier.value = initialConfig.watermarkConfig;
       _syncVmLocale();
     }
     _ownsRepository = repository == null;
@@ -795,6 +801,7 @@ class StudioViewModel extends ChangeNotifier
     }
     if (_disposed) return;
 
+    watermarkNotifier.value = _config.watermarkConfig;
     _syncVmLocale();
     DanbooruSearchService.instance.applyConfig(_config.semanticSearch);
     if (storageDegraded) {
@@ -1045,6 +1052,9 @@ class StudioViewModel extends ChangeNotifier
       if (_disposed) return;
     }
     _config = newConfig;
+    if (watermarkNotifier.value != newConfig.watermarkConfig) {
+      watermarkNotifier.value = newConfig.watermarkConfig;
+    }
     _syncGalleryExportHook();
     // 主题模式即时生效：MaterialApp 根节点监听全局控制器局部刷新，
     // 200ms 平滑切色，不走 notifyListeners 全局重绘
@@ -1495,7 +1505,7 @@ class StudioViewModel extends ChangeNotifier
 
   void updateWatermarkConfig(WatermarkConfig watermarkConfig) {
     _config = _config.copyWith(watermarkConfig: watermarkConfig);
-    notifyListeners();
+    watermarkNotifier.value = watermarkConfig;
     _debounceSaveConfig();
   }
 
@@ -1532,14 +1542,14 @@ class StudioViewModel extends ChangeNotifier
       imagePath: path,
     );
     _config = _config.copyWith(watermarkConfig: updated);
-    notifyListeners();
+    watermarkNotifier.value = updated;
     _debounceSaveConfig();
   }
 
   Future<void> clearWatermarkImage() async {
     final updated = _config.watermarkConfig.copyWith(clearImage: true);
     _config = _config.copyWith(watermarkConfig: updated);
-    notifyListeners();
+    watermarkNotifier.value = updated;
     _debounceSaveConfig();
   }
 
@@ -1584,36 +1594,50 @@ class StudioViewModel extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
-    inpaint.dispose();
     _rtxDisposed = true;
+    // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
+    final activeQuestion = _activeQuestionPrompt;
+    _activeQuestionPrompt = null;
+    if (activeQuestion != null && !activeQuestion.completer.isCompleted) {
+      activeQuestion.completer.complete(null);
+    }
+    final chatCompletion = _chatCompletion;
+    _chatCompletion = null;
+    if (chatCompletion != null && !chatCompletion.isCompleted) {
+      chatCompletion.complete();
+    }
+    // 取消定时与订阅
+    _generationSubscription?.cancel();
+    _configSaveDebounceTimer?.cancel();
+    _chatDraftSaveTimer?.cancel();
+    _chatSubscription?.cancel();
+    // 按依赖拓扑：先销毁上层领域控制器与 Harness，再销毁底层共享客户端与仓储
+    inboxOrganizer.dispose();
+    cloudSync.dispose();
+    board.dispose();
+    inpaint.dispose();
+    workbench.dispose();
+    comfyUi.dispose();
+    library.dispose();
+    layout.dispose();
+    _harness.dispose();
+    unawaited(_mcpManager.dispose());
+    mcpStateNotifier.dispose();
+    // 瞬态控制器随宿主一起释放
+    _streamingText.dispose();
+    _liveProgressController.dispose();
+    bannerController.dispose();
+    watermarkNotifier.dispose();
+    // 底层共享客户端与仓储最后关闭
+    _llmHttpClient.close();
     if (_ownsRepository) {
       _repository.dispose();
     } else {
       _repository.cancelRtxUpscale();
     }
-    comfyUi.dispose();
-    layout.dispose();
-    unawaited(_mcpManager.dispose());
-    mcpStateNotifier.dispose();
-    _harness.dispose();
-    _llmHttpClient.close();
-    _generationSubscription?.cancel();
-    _configSaveDebounceTimer?.cancel();
-    _chatDraftSaveTimer?.cancel();
-    _chatSubscription?.cancel();
-    // 瞬态控制器随宿主一起释放
-    _streamingText.dispose();
-    _liveProgressController.dispose();
-    bannerController.dispose();
-    // 领域控制器释放 (内部各自清理定时器与子任务)
-    cloudSync.dispose();
-    workbench.dispose();
-    inboxOrganizer.dispose();
-    library.dispose();
-    // 大画布领域控制器：内部取消防抖并立即落盘一次 (对齐旧 dispose 契约)
-    board.dispose();
     unawaited(_sessionLog.flush());
     unawaited(_notificationLog.flush());
+    unawaited(_usageLedger.flush());
     super.dispose();
   }
 }

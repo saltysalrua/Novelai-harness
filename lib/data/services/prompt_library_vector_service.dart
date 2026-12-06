@@ -206,10 +206,13 @@ class PromptLibraryVectorService {
     } else {
       final path = _customDbPath ?? await _defaultDbPath();
       final dir = Directory(p.dirname(path));
-      if (!dir.existsSync()) {
-        dir.createSync(recursive: true);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
       }
       db = sqlite3.open(path);
+      try {
+        db.execute('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
+      } catch (_) {}
     }
     db.execute('''
       CREATE TABLE IF NOT EXISTS entry_vectors (
@@ -245,8 +248,8 @@ class PromptLibraryVectorService {
   Future<Map<String, _StoredInt8Vector>> _loadModelVectors(
     String modelKey,
   ) async {
-    _touchIdleTimer();
     if (_loadedModelKey == modelKey && _memoryCache != null) {
+      if (_memoryCache!.isNotEmpty) _touchIdleTimer();
       return _memoryCache!;
     }
     final db = await _openDb();
@@ -266,9 +269,8 @@ class PromptLibraryVectorService {
         continue;
       }
       if (blob.length != dim) continue;
-      final int8 = Int8List.fromList(
-        List<int>.generate(dim, (i) => blob[i] >= 128 ? blob[i] - 256 : blob[i]),
-      );
+      // 零装箱直接按字节位模式转为独立 Int8List
+      final int8 = Int8List.fromList(Int8List.sublistView(blob));
       map[id] = _StoredInt8Vector(
         contentHash: hash,
         dim: dim,
@@ -278,6 +280,7 @@ class PromptLibraryVectorService {
     }
     _loadedModelKey = modelKey;
     _memoryCache = map;
+    if (map.isNotEmpty) _touchIdleTimer();
     return map;
   }
 
@@ -749,12 +752,17 @@ class PromptLibraryVectorService {
     return imported;
   }
 
-  /// 清空内存缓存并关闭数据库连接（测试清理用）
-  void dispose() {
+  /// 释放内存向量缓存并取消空闲回收定时器（保留底层 SQLite 连接）
+  void releaseMemoryCache() {
     _idleEvictTimer?.cancel();
     _idleEvictTimer = null;
     _memoryCache = null;
     _loadedModelKey = null;
+  }
+
+  /// 清空内存缓存并关闭数据库连接（测试清理用）
+  void dispose() {
+    releaseMemoryCache();
     _db?.dispose();
     _db = null;
   }

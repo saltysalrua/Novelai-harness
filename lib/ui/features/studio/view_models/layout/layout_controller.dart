@@ -69,6 +69,11 @@ class LayoutController extends ChangeNotifier {
   double get characterPromptHeight => _characterPromptHeight;
   double get characterNegativePromptHeight => _characterNegativePromptHeight;
 
+  void _broadcastLocal() {
+    if (!_alive) return;
+    super.notifyListeners();
+  }
+
   void _broadcastShell() {
     if (!_alive) return;
     super.notifyListeners();
@@ -185,56 +190,56 @@ class LayoutController extends ChangeNotifier {
     if ((_promptHeightStacked - height).abs() < 0.5) return;
     _promptHeightStacked = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateNegativePromptHeightStacked(double height) {
     if ((_negativePromptHeightStacked - height).abs() < 0.5) return;
     _negativePromptHeightStacked = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updatePromptHeightTabbed(double height) {
     if ((_promptHeightTabbed - height).abs() < 0.5) return;
     _promptHeightTabbed = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateNegativePromptHeightTabbed(double height) {
     if ((_negativePromptHeightTabbed - height).abs() < 0.5) return;
     _negativePromptHeightTabbed = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updatePrefixPromptHeight(double height) {
     if ((_prefixPromptHeight - height).abs() < 0.5) return;
     _prefixPromptHeight = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateSuffixPromptHeight(double height) {
     if ((_suffixPromptHeight - height).abs() < 0.5) return;
     _suffixPromptHeight = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateCharacterPromptHeight(double height) {
     if ((_characterPromptHeight - height).abs() < 0.5) return;
     _characterPromptHeight = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateCharacterNegativePromptHeight(double height) {
     if ((_characterNegativePromptHeight - height).abs() < 0.5) return;
     _characterNegativePromptHeight = height;
     _schedulePromptHeightsSave();
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void updateSplitWidths(double left, double right) {
@@ -317,28 +322,44 @@ class LayoutController extends ChangeNotifier {
     if (_promptTabbedMode == isTabbed) return;
     _promptTabbedMode = isTabbed;
     _configService.savePromptTabbedMode(isTabbed);
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void setPromptActiveTab(int tab) {
     if (_promptActiveTab == tab) return;
     _promptActiveTab = tab;
     _configService.savePromptActiveTab(tab);
-    _broadcastShell();
+    _broadcastLocal();
+  }
+
+  /// 合并切换提示词堆叠/标签模式与激活页签，避免连发两次局部通知
+  void setPromptTabState({required bool isTabbed, required int activeTab}) {
+    final modeChanged = _promptTabbedMode != isTabbed;
+    final tabChanged = _promptActiveTab != activeTab;
+    if (!modeChanged && !tabChanged) return;
+    if (modeChanged) {
+      _promptTabbedMode = isTabbed;
+      _configService.savePromptTabbedMode(isTabbed);
+    }
+    if (tabChanged) {
+      _promptActiveTab = activeTab;
+      _configService.savePromptActiveTab(activeTab);
+    }
+    _broadcastLocal();
   }
 
   void setDeckActiveTab(int tab) {
     if (_deckActiveTab == tab) return;
     _deckActiveTab = tab;
     _configService.saveDeckActiveTab(tab);
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void setCanvasHistoryOpen(bool isOpen) {
     if (_canvasHistoryOpen == isOpen) return;
     _canvasHistoryOpen = isOpen;
     _configService.saveCanvasHistoryOpen(isOpen);
-    _broadcastShell();
+    _broadcastLocal();
   }
 
   void setLeftSidebarCollapsed(bool collapsed) {

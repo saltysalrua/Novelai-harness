@@ -179,11 +179,30 @@ abstract class _NovelAiRepositoryCore {
     }
   }
 
+  static NaiGenerationParams _stripHeavyReferences(NaiGenerationParams params) {
+    if (params.preciseReferences.isEmpty &&
+        params.vibeReferences.isEmpty &&
+        params.img2imgReference == null) {
+      return params;
+    }
+    return params.copyWith(
+      preciseReferences: const [],
+      vibeReferences: const [],
+      clearImg2ImgReference: true,
+    );
+  }
+
   NaiGeneratedImage _historySnapshot(NaiGeneratedImage image) {
     final path = image.displayFilePath;
-    return path == null || path.isEmpty
-        ? image
-        : image.copyWith(bytes: Uint8List(0));
+    final lightParams = _stripHeavyReferences(image.params);
+    final clearBytes = path != null && path.isNotEmpty && image.bytes.isNotEmpty;
+    if (!clearBytes && identical(lightParams, image.params)) {
+      return image;
+    }
+    return image.copyWith(
+      bytes: clearBytes ? Uint8List(0) : null,
+      params: lightParams,
+    );
   }
 
   /// 大画布布局持久化文件名 (与图片历史同目录)
@@ -277,19 +296,21 @@ abstract class _NovelAiRepositoryCore {
     if (changes % 4 != 0) onUpdated?.call();
   }
 
+  final AsyncLock _historyPersistLock = AsyncLock();
+
   /// 将当前历史记录保存至本地存储目录 (自动裁剪至 maxImages)。
   /// [enabled] 为 false 时删除持久化文件 (设置页关闭持久化时调用)。
   Future<void> savePersistedHistory({
     required String saveDir,
     int maxImages = 50,
     bool enabled = true,
-  }) async {
+  }) => _historyPersistLock.runExclusive(() async {
     if (saveDir.isEmpty) return;
     final historyFile = File(p.join(saveDir, 'image_history.json'));
     if (!enabled) {
-      if (historyFile.existsSync()) {
+      if (await historyFile.exists()) {
         try {
-          historyFile.deleteSync();
+          await historyFile.delete();
         } catch (_) {}
       }
       return;
@@ -313,9 +334,10 @@ abstract class _NovelAiRepositoryCore {
 
     try {
       final jsonList = _history.map((img) => img.toJson()).toList();
-      await BoardLayoutStore.atomicWriteString(historyFile, jsonEncode(jsonList));
+      final encoded = await runIsolated(_encodeHistoryJson, jsonList);
+      await BoardLayoutStore.atomicWriteString(historyFile, encoded);
     } catch (_) {}
-  }
+  });
 
   /// 确保保存目录存在并写入图片文件，返回落盘路径 (目录为空或写入失败返回 null)
   Future<String?> _writeImageFile(
@@ -624,7 +646,7 @@ abstract class _NovelAiRepositoryCore {
         final now = DateTime.now();
         final timeStr = DateFormat('yyyyMMdd_HHmmss').format(now);
         final rawFinal = ImageMetadataService.embedNovelAiMetadata(
-          pngBytes: Uint8List.fromList(progress.finalImage!),
+          pngBytes: progress.finalImage!,
           params: requestParams,
           seed: effectiveSeed,
         );
@@ -699,7 +721,7 @@ abstract class _NovelAiRepositoryCore {
 
     for (var i = 0; i < imageBytesList.length; i++) {
       final rawWithMeta = ImageMetadataService.embedNovelAiMetadata(
-        pngBytes: Uint8List.fromList(imageBytesList[i]),
+        pngBytes: imageBytesList[i],
         params: requestParams,
         seed: effectiveSeed,
       );
@@ -782,6 +804,18 @@ class NovelAiRepository extends _NovelAiRepositoryCore
   Future<CanvasBoardData?> loadBoardLayout({required String saveDir}) =>
       BoardLayoutStore.loadBoardLayout(saveDir: saveDir, history: _history);
 
+  Future<String?> writeBoardReferenceImageAsync(
+    List<int> bytes, {
+    required String saveDir,
+    required String imageId,
+    String ext = '.png',
+  }) => BoardLayoutStore.writeBoardReferenceImageAsync(
+    bytes,
+    saveDir: saveDir,
+    imageId: imageId,
+    ext: ext,
+  );
+
   String? writeBoardReferenceImage(
     List<int> bytes, {
     required String saveDir,
@@ -803,3 +837,5 @@ class NovelAiRepository extends _NovelAiRepositoryCore
     }
   }
 }
+
+String _encodeHistoryJson(List<Map<String, dynamic>> list) => jsonEncode(list);

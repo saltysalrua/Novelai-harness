@@ -1,14 +1,12 @@
-import 'dart:async' show unawaited;
-
 import 'package:flutter/widgets.dart';
 
 /// 平滑滚轮滚动控制器：重写 [ScrollPosition.pointerScroll]，
-/// 把 Windows 桌面端鼠标滚轮默认的"逐格瞬移"改为短时长 animateTo 滑动。
+/// 把 Windows 桌面端鼠标滚轮默认的"逐格瞬移"改为连续平滑滑行。
 ///
-/// 原理：Scrollable 收到 PointerScrollEvent 后调用 position.pointerScroll，
-/// 默认实现直接 forcePixels 瞬移一格 (~53px)。本控制器替换为 160ms
-/// easeOutCubic 滑动；连续滚动时从"当前滑行目标"累加并重新发起新滑动，
-/// 得到连续滑行手感。拖拽滚动条等手势不受影响 (DragScrollActivity 时回退默认)。
+/// 原理：使用单一可复用的 [_SmoothWheelGlideActivity]，连续滚轮到达时直接
+/// `retarget` 新累计目标而不调用 `goIdle()` 拆建活动，避免高刷滚轮初速重置
+/// 与每格翻转 `isScrollingNotifier` 引发的通知风暴；外部 animateTo/jumpTo/拖拽
+/// 顶替活动时自动失效旧目标，杜绝幻影瞬移。
 class SmoothWheelScrollController extends ScrollController {
   SmoothWheelScrollController({super.initialScrollOffset, super.debugLabel});
 
@@ -46,21 +44,13 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
   /// 单次滚轮滑动的时长与曲线
   static const Duration _glideDuration = Duration(milliseconds: 160);
 
-  /// 本控制器发起的滚轮滑行活动与累计目标 (成对记录)。
-  /// 活动一旦被外部 animateTo/jumpTo 顶替，配对立即失效，
-  /// 防止把过期目标误当滚轮基准造成视口瞬移。
-  ScrollActivity? _glideActivity;
-
-  /// 上次滚轮滑行的累计目标像素 (仅在 [_glideActivity] 存活期间有效)
-  double? _wheelTarget;
+  /// 当前由本控制器驱动的滑行活动；外部 animateTo/jumpTo/拖拽顶替时立刻失效
+  _SmoothWheelGlideActivity? _glideActivity;
 
   @override
   void beginActivity(ScrollActivity? newActivity) {
-    // 任何新活动 (外部 animateTo/jumpTo/拖拽/惯性或滑行自然结束后的空闲)
-    // 顶替旧配对时立即清理，杜绝废弃引用与幻影目标残留
     if (!identical(newActivity, _glideActivity)) {
       _glideActivity = null;
-      _wheelTarget = null;
     }
     super.beginActivity(newActivity);
   }
@@ -81,32 +71,130 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
       return;
     }
 
-    // 仅在「本控制器先前发起的滚轮滑行」尚未结束时才从累计目标续加。
-    // 外部 animateTo (如发送消息后的底部跟随动画) 同样表现为
-    // DrivenScrollActivity，误认会沿用早已过期的 _wheelTarget 幻影目标，
-    // 把视口瞬移到完全无关的位置
-    final bool gliding =
-        activity is DrivenScrollActivity && identical(activity, _glideActivity);
-    final pendingDistance = gliding ? (_wheelTarget ?? pixels) - pixels : 0.0;
-    // 反向滚轮立即以当前位置为基准，丢弃尚未完成的旧方向位移，
-    // 否则快速回拨仍会朝旧方向滑动，产生粘滞与输入延迟感。
+    final activeGlide = identical(activity, _glideActivity)
+        ? _glideActivity
+        : null;
+    final gliding = activeGlide != null && activeGlide.isScrolling;
+    final pendingDistance = gliding ? activeGlide.target - pixels : 0.0;
+    // 反向滚轮立即以当前位置为基准，丢弃尚未完成的旧方向位移
     final reversing = pendingDistance * delta < 0;
-    final double base = gliding && !reversing
-        ? (_wheelTarget ?? pixels)
-        : pixels;
+    final double base = gliding && !reversing ? activeGlide.target : pixels;
     final double target = (base + delta)
         .clamp(minScrollExtent, maxScrollExtent)
         .toDouble();
 
     if (!gliding && target == pixels) return;
 
-    goIdle();
-    unawaited(
-      animateTo(target, duration: _glideDuration, curve: Curves.easeOutCubic),
+    if (gliding) {
+      // 复用同一滑行活动动态改标，不触发 goIdle() 与 ScrollEnd/Start 抖动
+      activeGlide.retarget(
+        from: pixels,
+        to: target,
+        duration: _glideDuration,
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+
+    final nextGlide = _SmoothWheelGlideActivity(
+      this,
+      from: pixels,
+      to: target,
+      duration: _glideDuration,
+      curve: Curves.easeOutCubic,
+      vsync: context.vsync,
     );
-    // animateTo 同步 beginActivity (会先把旧配对清为 null)，因此在调用后
-    // 重新登记本次配对：滑行身份令牌 + 累计目标二者必须同写同清
-    _wheelTarget = target;
-    _glideActivity = activity;
+    _glideActivity = nextGlide;
+    beginActivity(nextGlide);
+    nextGlide.start(_glideDuration);
+  }
+}
+
+/// 可动态 retarget 的平滑滚轮滑行活动：连续滚轮复用单一 AnimationController。
+class _SmoothWheelGlideActivity extends ScrollActivity {
+  _SmoothWheelGlideActivity(
+    super.delegate, {
+    required this._from,
+    required this._to,
+    required Duration duration,
+    required this._curve,
+    required TickerProvider vsync,
+  }) {
+    _controller = AnimationController(vsync: vsync, duration: duration)
+      ..addListener(_tick);
+  }
+
+  late final AnimationController _controller;
+  double _from;
+  double _to;
+  Curve _curve;
+  int _runToken = 0;
+  bool _suppressTick = false;
+  bool _disposed = false;
+
+  double get target => _to;
+
+  void start(Duration duration) {
+    if (_disposed) return;
+    _startGlide(duration);
+  }
+
+  void retarget({
+    required double from,
+    required double to,
+    required Duration duration,
+    required Curve curve,
+  }) {
+    if (_disposed) return;
+    _from = from;
+    _to = to;
+    _curve = curve;
+    if ((_to - _from).abs() < 1e-6) {
+      _runToken++;
+      delegate.setPixels(_to);
+      delegate.goIdle();
+      return;
+    }
+    _startGlide(duration);
+  }
+
+  void _startGlide(Duration duration) {
+    final token = ++_runToken;
+    _controller.duration = duration;
+    _suppressTick = true;
+    _controller.value = 0.0;
+    _suppressTick = false;
+    // 与 Flutter 原生 DrivenScrollActivity 一致：在 TickerFuture 完成后再 goIdle，
+    // 避免在 AnimationController.notifyStatusListeners() 同步回调栈内 dispose 自身。
+    _controller.forward().whenComplete(() {
+      if (_disposed || token != _runToken) return;
+      delegate.setPixels(_to);
+      delegate.goIdle();
+    });
+  }
+
+  void _tick() {
+    if (_disposed || _suppressTick) return;
+    final t = _curve.transform(_controller.value.clamp(0.0, 1.0));
+    final nextPixels = _from + (_to - _from) * t;
+    delegate.setPixels(nextPixels);
+  }
+
+  @override
+  bool get shouldIgnorePointer => false;
+
+  @override
+  bool get isScrolling => !_disposed;
+
+  @override
+  double get velocity => _disposed ? 0.0 : (_to - _from) * _controller.velocity;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _runToken++;
+    _controller.removeListener(_tick);
+    _controller.dispose();
+    super.dispose();
   }
 }

@@ -69,18 +69,24 @@ class AppFloatingDock extends StatelessWidget {
         color: enableBlur ? effectiveBg.withValues(alpha: 0.88) : effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: effectiveShadows,
+        boxShadow: enableBlur ? null : effectiveShadows,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
 
     if (enableBlur) {
       content = RepaintBoundary(
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-            child: content,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            boxShadow: effectiveShadows,
+          ),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: content,
+            ),
           ),
         ),
       );

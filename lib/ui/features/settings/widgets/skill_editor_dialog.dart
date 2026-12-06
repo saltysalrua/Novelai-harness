@@ -433,6 +433,14 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                                     _previewResourceImage!,
                                     fit: BoxFit.contain,
                                     height: 116,
+                                    cacheHeight:
+                                        (116 *
+                                                MediaQuery.devicePixelRatioOf(
+                                                  context,
+                                                ))
+                                            .round()
+                                            .clamp(116, 512),
+                                    gaplessPlayback: true,
                                   ),
                                 )
                               : SingleChildScrollView(

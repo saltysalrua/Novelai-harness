@@ -369,8 +369,17 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     bool enablePersistence = true,
     bool autoSave = false,
   }) async {
-    if (saveDir != null && saveDir.isNotEmpty && !autoSave) {
-      await BoardLayoutStore.deleteIfExists(Directory(NovelAiRepository.cacheDirOf(saveDir)));
+    if (saveDir != null && saveDir.isNotEmpty) {
+      if (!autoSave) {
+        await BoardLayoutStore.deleteIfExists(
+          Directory(NovelAiRepository.cacheDirOf(saveDir)),
+        );
+      } else {
+        // 自动保存开启时保留 cache/ 下可能存留的原始图，仅清理派生的缩略图缓存
+        await BoardLayoutStore.deleteIfExists(
+          Directory(NovelAiRepository.thumbnailDirOf(saveDir)),
+        );
+      }
     }
     clearHistory(saveDir: (enablePersistence ? saveDir : null));
   }

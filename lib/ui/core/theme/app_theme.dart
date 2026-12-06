@@ -381,21 +381,23 @@ class _AppPageTransitionsBuilder extends PageTransitionsBuilder {
     if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, innerChild) {
-        final t = AppMotionCurves.smoothOut
-            .transform(animation.value)
-            .clamp(0.0, 1.0);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: AppMotionCurves.smoothOut,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: AnimatedBuilder(
+        animation: curved,
+        builder: (context, innerChild) {
+          final t = curved.value.clamp(0.0, 1.0);
+          return Transform.translate(
             offset: Offset(AppMotionDistances.base * (1.0 - t), 0),
             child: innerChild,
-          ),
-        );
-      },
-      child: child,
+          );
+        },
+        child: child,
+      ),
     );
   }
 }

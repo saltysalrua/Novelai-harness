@@ -152,8 +152,10 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
     final colors = context.colors;
     final l10n = context.l10n;
     final imgPath = widget.item.imagePath?.trim();
-    final hasFile =
-        imgPath != null && imgPath.isNotEmpty && File(imgPath).existsSync();
+    final hasPath = imgPath != null && imgPath.isNotEmpty;
+    final previewCacheHeight = (240 * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(240, 1440);
 
     return AppDialogScaffold(
       title: l10n.libraryInboxDetailTitle,
@@ -166,7 +168,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (hasFile) ...[
+            if (hasPath) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 child: ConstrainedBox(
@@ -177,6 +179,9 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       File(imgPath),
                       fit: BoxFit.contain,
                       width: double.infinity,
+                      cacheHeight: previewCacheHeight,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
                 ),

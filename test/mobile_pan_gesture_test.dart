@@ -97,10 +97,11 @@ void main() {
             var height = 1216;
             final commits = <({int width, int height})>[];
             var notifications = 0;
-            final ChangeNotifier targetNotifier =
-                (target == 'character-v4' || target == 'character-v5')
-                ? vm.workbench
-                : vm;
+            final ChangeNotifier targetNotifier = switch (target) {
+              'character-v4' || 'character-v5' => vm.workbench,
+              'watermark' || 'watermark-resize' => vm.watermarkNotifier,
+              _ => vm,
+            };
             targetNotifier.addListener(() => notifications++);
             final Widget child = switch (target) {
               'resolution' => StatefulBuilder(

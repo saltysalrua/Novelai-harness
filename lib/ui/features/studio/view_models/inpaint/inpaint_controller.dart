@@ -357,16 +357,22 @@ class InpaintController extends ChangeNotifier {
     _broadcast();
   }
 
-  /// 一键将画板上的批注转换为修复选区
-  void useAnnotationAsRect(ImageAnnotation annotation) {
+  /// 一键将画板上的批注转换为修复选区（合并单次通知，避免连续多发）
+  void useAnnotationAsRect(
+    ImageAnnotation annotation, {
+    bool notify = true,
+  }) {
     if (annotation.type == AnnotationType.rect && annotation.rect != null) {
-      setSelectionRect(annotation.rect);
-      if (annotation.note.trim().isNotEmpty) {
-        setCustomPrompt(annotation.note.trim());
-        setUseMainPrompt(false);
-      }
+      final trimmedNote = annotation.note.trim();
+      _params = _params.copyWith(
+        selectionRect: annotation.rect,
+        customPrompt: trimmedNote.isNotEmpty ? trimmedNote : null,
+        useMainPrompt: trimmedNote.isNotEmpty ? false : null,
+      );
       _host.setStatusMessage(_host.l10n.vmInpaintConverted);
-      _broadcastShell();
+      if (notify) {
+        _broadcastShell();
+      }
     }
   }
 

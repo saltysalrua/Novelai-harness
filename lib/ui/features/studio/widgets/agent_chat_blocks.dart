@@ -159,15 +159,17 @@ class _CollapsibleTileState extends State<CollapsibleTile>
           SelectionContainer.disabled(
             child: AnimatedBuilder(
               animation: _curved,
-              builder: (context, _) {
+              builder: (context, child) {
                 final t = _curved.value.clamp(0.0, 1.0);
                 if (t <= 0.0 && !expanded) {
                   return const SizedBox.shrink();
                 }
-                final bodyContent = Padding(
-                  padding: widget.bodyPadding,
-                  child: widget.bodyBuilder?.call(context) ?? widget.body,
-                );
+                final bodyContent =
+                    child ??
+                    Padding(
+                      padding: widget.bodyPadding,
+                      child: widget.bodyBuilder?.call(context) ?? widget.body,
+                    );
                 if (t >= 1.0 && expanded) {
                   return bodyContent;
                 }
@@ -177,11 +179,21 @@ class _CollapsibleTileState extends State<CollapsibleTile>
                     child: Align(
                       alignment: Alignment.topLeft,
                       heightFactor: t,
-                      child: Opacity(opacity: t, child: bodyContent),
+                      child: FadeTransition(
+                        opacity: _curved,
+                        child: bodyContent,
+                      ),
                     ),
                   ),
                 );
               },
+              // 展开或动画期间构建一次并缓存 child，避免 250ms 展开帧循环重复执行 bodyBuilder (如 JSON 格式化)
+              child: (expanded || !_controller.isDismissed)
+                  ? Padding(
+                      padding: widget.bodyPadding,
+                      child: widget.bodyBuilder?.call(context) ?? widget.body,
+                    )
+                  : null,
             ),
           ),
       ],

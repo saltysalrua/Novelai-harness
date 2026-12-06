@@ -89,25 +89,61 @@ class AppCard extends StatefulWidget {
 
 class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
   bool _isHovered = false;
+  bool _observingLifecycle = false;
   ScrollPosition? _scrollPosition;
 
   bool get _isInteractive =>
       widget.onTap != null || widget.onContextMenu != null;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
+  void _attachHoverObservers() {
+    if (!_observingLifecycle) {
+      WidgetsBinding.instance.addObserver(this);
+      _observingLifecycle = true;
+    }
+    final next = Scrollable.maybeOf(context)?.position;
+    if (!identical(_scrollPosition, next)) {
+      _scrollPosition?.isScrollingNotifier.removeListener(_handleScrollState);
+      _scrollPosition = next;
+      _scrollPosition?.isScrollingNotifier.addListener(_handleScrollState);
+    }
+  }
+
+  void _detachHoverObservers() {
+    if (_scrollPosition != null) {
+      _scrollPosition!.isScrollingNotifier.removeListener(_handleScrollState);
+      _scrollPosition = null;
+    }
+    if (_observingLifecycle) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observingLifecycle = false;
+    }
+  }
+
+  void _setHovered(bool hovered) {
+    if (_isHovered == hovered) return;
+    if (hovered) {
+      _attachHoverObservers();
+    } else {
+      _detachHoverObservers();
+    }
+    if (mounted) {
+      setState(() => _isHovered = hovered);
+    } else {
+      _isHovered = hovered;
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _attachScrollListener();
+    if (!_isHovered) return;
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
     final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-    if ((!tickerEnabled || !routeCurrent) && _isHovered) {
+    if (!tickerEnabled || !routeCurrent) {
+      _detachHoverObservers();
       _isHovered = false;
+    } else {
+      _attachHoverObservers();
     }
   }
 
@@ -115,37 +151,27 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
   void didUpdateWidget(covariant AppCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_isInteractive && _isHovered) {
+      _detachHoverObservers();
       _isHovered = false;
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _isHovered && mounted) {
-      setState(() => _isHovered = false);
+    if (state != AppLifecycleState.resumed && _isHovered) {
+      _setHovered(false);
     }
   }
 
-  void _attachScrollListener() {
-    final next = Scrollable.maybeOf(context)?.position;
-    if (identical(_scrollPosition, next)) return;
-    _scrollPosition?.isScrollingNotifier.removeListener(_handleScrollState);
-    _scrollPosition = next;
-    _scrollPosition?.isScrollingNotifier.addListener(_handleScrollState);
-  }
-
   void _handleScrollState() {
-    if ((_scrollPosition?.isScrollingNotifier.value ?? false) &&
-        _isHovered &&
-        mounted) {
-      setState(() => _isHovered = false);
+    if ((_scrollPosition?.isScrollingNotifier.value ?? false) && _isHovered) {
+      _setHovered(false);
     }
   }
 
   @override
   void dispose() {
-    _scrollPosition?.isScrollingNotifier.removeListener(_handleScrollState);
-    WidgetsBinding.instance.removeObserver(this);
+    _detachHoverObservers();
     super.dispose();
   }
 
@@ -220,12 +246,8 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     if (isInteractive) {
       content = MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) {
-          if (!_isHovered) setState(() => _isHovered = true);
-        },
-        onExit: (_) {
-          if (_isHovered) setState(() => _isHovered = false);
-        },
+        onEnter: (_) => _setHovered(true),
+        onExit: (_) => _setHovered(false),
         child: StudioContextMenuRegion(
           onShow: widget.onContextMenu,
           child: GestureDetector(

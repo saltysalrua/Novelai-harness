@@ -158,6 +158,14 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   @override
   void didUpdateWidget(covariant AgentChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      oldWidget.viewModel.promptLibraryNotifier.removeListener(
+        _onPromptLibraryChanged,
+      );
+      widget.viewModel.promptLibraryNotifier.addListener(
+        _onPromptLibraryChanged,
+      );
+    }
     final restore = widget.viewModel.composerRestore;
     if (restore != null && restore.epoch != _appliedRestoreEpoch) {
       // 回溯发生在本栏已挂载时 (例如 /undo)：等本帧布局结束后再改控制器，
@@ -194,7 +202,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       return;
     }
 
-    if (widget.viewModel.chatDraft != oldWidget.viewModel.chatDraft &&
+    if (!identical(oldWidget.viewModel, widget.viewModel) &&
         widget.viewModel.chatDraft != _inputController.toSerializedText()) {
       _inputController.setSerializedText(widget.viewModel.chatDraft);
     }
@@ -265,8 +273,14 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     super.dispose();
   }
 
+  String? _lastSerializedDraft;
+
   void _handleDraftChanged() {
-    widget.viewModel.updateChatDraft(_inputController.toSerializedText());
+    final serialized = _inputController.toSerializedText();
+    // 仅在文本内容真正变化时同步草稿并执行全词库隐式匹配，移动光标零扫描
+    if (serialized == _lastSerializedDraft) return;
+    _lastSerializedDraft = serialized;
+    widget.viewModel.updateChatDraft(serialized);
     _refreshImplicitMatches();
   }
 

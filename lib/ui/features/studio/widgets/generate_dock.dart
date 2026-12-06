@@ -50,6 +50,7 @@ class GenerateDock extends StatelessWidget {
         viewModel,
         viewModel.workbench,
         viewModel.inpaint,
+        viewModel.comfyUi,
       ]),
       builder: (context, _) {
         final colors = context.colors;

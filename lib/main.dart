@@ -31,6 +31,11 @@ void main() async {
           defaultTargetPlatform == TargetPlatform.linux ||
           defaultTargetPlatform == TargetPlatform.macOS);
 
+  // 按平台差异化设置 Flutter 全局 ImageCache 预算，避免多张 2K/4K 纹理和流式预览把内存撑爆。
+  final imageCache = PaintingBinding.instance.imageCache;
+  imageCache.maximumSize = isDesktop ? 250 : 120;
+  imageCache.maximumSizeBytes = isDesktop ? (128 << 20) : (64 << 20);
+
   // 启动阶段并行初始化窗口插件、读取窗口几何与全局配置，
   // 避免先 show 空白窗再串行 loadConfig，也避免在 StudioViewModel.init() 重复解析第二遍。
   final bootConfigFuture = _loadAndSyncBootConfig();

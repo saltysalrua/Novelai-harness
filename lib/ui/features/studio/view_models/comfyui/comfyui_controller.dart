@@ -69,8 +69,9 @@ class ComfyUiController extends ChangeNotifier {
 
   void _broadcastShell() {
     if (!_alive) return;
+    // ComfyUI 连接探测与选项列表刷新仅由订阅 viewModel.comfyUi 的局部面板消费，
+    // 不再反向回传全局 StudioViewModel，避免无关面板重建。
     super.notifyListeners();
-    _host.requestGlobalNotify();
   }
 
   Future<void> setSampler(String value) =>

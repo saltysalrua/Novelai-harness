@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'presets/agent_preset.dart';
 import 'providers/llm_provider.dart';
@@ -83,6 +84,7 @@ class AgentHarness {
   final SessionRecorder? recorder;
 
   final List<AgentMessage> _messages = [];
+  late final List<AgentMessage> _messagesView = UnmodifiableListView(_messages);
 
   /// 当前发送轮次计数：每调用一次 send 自增。
   /// 只有本轮新产生的图片会真正发给模型 (一次性展示)，
@@ -120,7 +122,7 @@ class AgentHarness {
     this.retryBaseDelay = const Duration(seconds: 1),
   }) : _currentPreset = initialPreset ?? BuiltinPresets.v5Architect;
 
-  List<AgentMessage> get messages => List.unmodifiable(_messages);
+  List<AgentMessage> get messages => _messagesView;
 
   /// 是否已处于压缩状态 (上下文中存在摘要替身)
   bool get isCompacted => _compactionSummary != null;

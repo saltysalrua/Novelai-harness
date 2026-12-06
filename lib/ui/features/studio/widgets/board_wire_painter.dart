@@ -327,7 +327,8 @@ class BoardWirePainter extends CustomPainter {
     required this.liveOverlays,
     required this.wireDrag,
     required this.dragColor,
-  }) : super(repaint: Listenable.merge([liveOverlays, wireDrag]));
+    Listenable? repaint,
+  }) : super(repaint: repaint ?? Listenable.merge([liveOverlays, wireDrag]));
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -100,7 +100,6 @@ class _StudioViewState extends State<StudioView> {
         _viewModel.selectedImage ??
         (_viewModel.gallery.isNotEmpty ? _viewModel.gallery.first : null);
     return (
-      _viewModel.errorMessage,
       _viewModel.unreadNotificationCount,
       _viewModel.activeSidebarTab,
       _viewModel.isLeftSidebarCollapsed,
@@ -109,6 +108,7 @@ class _StudioViewState extends State<StudioView> {
       _viewModel.isEditingWatermarkPosition,
       _viewModel.isGenerating,
       _viewModel.isChatStreaming,
+      _viewModel.isExecutingInpaint || _viewModel.isExecutingAiEdit,
       !_viewModel.isComfyUiMode &&
           _viewModel.hasActiveReferenceGuide,
       selected?.id,
@@ -458,7 +458,7 @@ class _StudioViewState extends State<StudioView> {
                     children: [
                       // Page 0: 生图工作台面板 (参数 / 提示词 / 同屏局部修复 + 底部生成坞)
                       AppKeepAlivePage(
-                        active: _mobilePageIndex == 0,
+                        active: !isLibraryTab && _mobilePageIndex == 0,
                         child: ParameterCard(
                           compact: true,
                           viewModel: _viewModel,
@@ -468,7 +468,7 @@ class _StudioViewState extends State<StudioView> {
                       ),
                       // Page 1: 画板面板 (窄屏模式启用统一底栏与 ActionSheet)
                       AppKeepAlivePage(
-                        active: _mobilePageIndex == 1,
+                        active: !isLibraryTab && _mobilePageIndex == 1,
                         child: ImageCanvasCard(
                           compact: true,
                           viewModel: _viewModel,
@@ -477,7 +477,7 @@ class _StudioViewState extends State<StudioView> {
                       ),
                       // Page 2: AI 助手面板 (批注模式依然保活助手，不替换为桌面拖拽历史条)
                       AppKeepAlivePage(
-                        active: _mobilePageIndex == 2,
+                        active: !isLibraryTab && _mobilePageIndex == 2,
                         child: KeyedSubtree(
                           key: const ValueKey<String>('narrow_page_chat'),
                           child: AgentChatCard(

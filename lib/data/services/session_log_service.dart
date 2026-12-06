@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'atomic_file_writer.dart';
 import 'isolated_compute.dart';
 import '../../core/harness/session_recorder.dart';
 import '../../core/harness/types.dart';
@@ -290,16 +292,12 @@ class SessionLogService implements SessionRecorder {
     switch (message.role) {
       case AgentRole.user:
         msg['role'] = 'user';
-        // 用户消息内容块: text + 可选 image (内嵌 base64，恢复时原样回读)
+        // 用户消息内容块: text + 可选 image (按 SHA-256 外置至 attachments/ 避免 JSONL 膨胀)
         final userParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
         ];
         for (final img in message.images) {
-          userParts.add({
-            'type': 'image',
-            'mimeType': img.mimeType,
-            'data': img.base64,
-          });
+          userParts.add(_encodeImagePart(img.base64, img.mimeType));
         }
         msg['content'] = userParts;
         if (message.llmContext != null && message.llmContext!.isNotEmpty) {
@@ -355,16 +353,14 @@ class SessionLogService implements SessionRecorder {
         msg['role'] = 'toolResult';
         msg['toolCallId'] = message.toolCallId ?? '';
         msg['toolName'] = message.toolName ?? '';
-        // 工具结果附带的图片 (如查看画板图片工具) 作为 image 内容块一并落盘，
-        // 与用户消息的图片块同构，恢复时原样回读不再丢失
+        // 工具结果附带的图片 (如查看画板图片工具) 外置到 attachments/，恢复时按路径懒加载零常驻内存
         final toolParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
-          if (message.imageBase64 != null && message.imageBase64!.isNotEmpty)
-            {
-              'type': 'image',
-              'mimeType': message.imageMimeType,
-              'data': message.imageBase64,
-            },
+          if (message.hasToolImage)
+            _encodeImagePart(
+              message.imageBase64 ?? '',
+              message.imageMimeType,
+            ),
         ];
         msg['content'] = toolParts;
         msg['isError'] = message.isError;
@@ -700,7 +696,11 @@ class SessionLogService implements SessionRecorder {
     final file = _findSessionFileById(sessionId);
     if (file == null || !file.existsSync()) return null;
     final stat = await file.stat();
-    final jsonl = await file.readAsString();
+    final rawJsonl = await file.readAsString();
+    final jsonl = _inlineExternalAttachmentsForExport(
+      rawJsonl,
+      _baseDir!.path,
+    );
     final ctxFile = File('${file.path}.context.json');
     String? ctxJson;
     if (ctxFile.existsSync()) {
@@ -778,44 +778,25 @@ class SessionLogService implements SessionRecorder {
 
   static void _renameSessionFile(({String path, String title}) task) {
     final file = File(task.path);
-    final trimmedTitle = task.title;
-    List<String> lines;
-    try {
-      lines = file.readAsLinesSync();
-    } catch (_) {
-      return;
-    }
-    if (lines.isEmpty) return;
-
-    // 1. 更新第一行 header 的 title
-    try {
-      final header = jsonDecode(lines.first) as Map<String, dynamic>;
-      header['title'] = trimmedTitle;
-      lines[0] = jsonEncode(header);
-    } catch (_) {}
-
-    // 2. 写入/更新 session_info 条目 (Pi 标准)
+    if (!file.existsSync()) return;
+    // O(1) 纯追加 Pi 标准 session_info 条目（listSessions/loadSession 均以尾部为准），
+    // 避免改名时整份读取与重写数十 MB 含图 JSONL。
     final infoEntry = <String, dynamic>{
       'type': 'session_info',
-      'title': trimmedTitle,
+      'title': task.title,
       'timestamp': DateTime.now().toUtc().toIso8601String(),
     };
-    lines.add(jsonEncode(infoEntry));
-
-    _atomicWriteStringSync(task.path, '${lines.join('\n')}\n');
+    try {
+      file.writeAsStringSync(
+        '${jsonEncode(infoEntry)}\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (_) {}
   }
 
   static void _atomicWriteStringSync(String path, String content) {
-    final temp = File('$path.tmp');
-    try {
-      temp.writeAsStringSync(content, flush: true);
-      temp.renameSync(path);
-    } catch (e) {
-      try {
-        if (temp.existsSync()) temp.deleteSync();
-      } catch (_) {}
-      rethrow;
-    }
+    AtomicFileWriter.writeStringSync(File(path), content);
   }
 
   // ---------------------------------------------------------------------------
@@ -1029,7 +1010,7 @@ class SessionLogService implements SessionRecorder {
       lastEntryId = entry['id'] as String? ?? lastEntryId;
       switch (type) {
         case 'message':
-          final msg = _parseMessageEntry(entry);
+          final msg = _parseMessageEntry(entry, baseDirPath: file.parent.path);
           if (msg != null) {
             messages.add(msg);
             if (msg.role == AgentRole.assistant &&
@@ -1172,7 +1153,122 @@ class SessionLogService implements SessionRecorder {
     }
   }
 
-  static AgentMessage? _parseMessageEntry(Map<String, dynamic> entry) {
+  static const String kAttachmentsDirName = 'attachments';
+
+  /// 超过此原始字节数的图片自动外置到 `attachments/<sha256>.<ext>`，
+  /// 避免真实大图把 `.jsonl` 撑到数十 MB 并常驻内存；极小图片保持内联兼容。
+  static const int kExternalAttachmentThresholdBytes = 8 * 1024;
+
+  Map<String, dynamic> _encodeImagePart(String b64, String mimeType) {
+    final baseDir = _baseDir;
+    // Base64 长度约 4/3 倍原始字节，仅当超过阈值时外置落盘
+    if (baseDir != null &&
+        b64.length >= (kExternalAttachmentThresholdBytes * 4) ~/ 3) {
+      final refName = _saveAttachmentSync(baseDir.path, b64, mimeType);
+      if (refName != null) {
+        return {
+          'type': 'image',
+          'mimeType': mimeType,
+          'attachment': refName,
+        };
+      }
+    }
+    return {
+      'type': 'image',
+      'mimeType': mimeType,
+      'data': b64,
+    };
+  }
+
+  static String? _saveAttachmentSync(
+    String baseDirPath,
+    String b64,
+    String mimeType,
+  ) {
+    try {
+      final bytes = base64Decode(b64);
+      if (bytes.isEmpty) return null;
+      final hash = sha256.convert(bytes).toString();
+      final ext = switch (mimeType.toLowerCase()) {
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        _ => 'png',
+      };
+      final fileName = '$hash.$ext';
+      final file = File(p.join(baseDirPath, kAttachmentsDirName, fileName));
+      if (!file.existsSync()) {
+        AtomicFileWriter.writeBytesSync(file, bytes);
+      }
+      return fileName;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _resolveAttachmentPath(
+    String? attachmentName,
+    String? baseDirPath,
+  ) {
+    if (attachmentName == null ||
+        attachmentName.isEmpty ||
+        baseDirPath == null ||
+        baseDirPath.isEmpty) {
+      return null;
+    }
+    // 严格防止路径穿越，只允许单段文件名
+    if (p.basename(attachmentName) != attachmentName) return null;
+    final fullPath = p.join(baseDirPath, kAttachmentsDirName, attachmentName);
+    return File(fullPath).existsSync() ? fullPath : null;
+  }
+
+  /// 云同步导出时将外置 attachment 引用透明展开为标准 data Base64，
+  /// 使 CloudSyncCodecs.processSessionImages 无缝按用户开关剥离或去重上传。
+  static String _inlineExternalAttachmentsForExport(
+    String jsonl,
+    String baseDirPath,
+  ) {
+    if (!jsonl.contains('"attachment"')) return jsonl;
+    final lines = jsonl.split('\n');
+    var changed = false;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (!line.contains('"attachment"')) continue;
+      final trimmed = line.trim();
+      if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is! Map<String, dynamic>) continue;
+        final msg = decoded['message'];
+        if (msg is! Map<String, dynamic>) continue;
+        final content = msg['content'];
+        if (content is! List) continue;
+        var lineChanged = false;
+        for (final part in content) {
+          if (part is! Map<String, dynamic>) continue;
+          if (part['type'] != 'image') continue;
+          final att = part['attachment'] as String?;
+          final path = _resolveAttachmentPath(att, baseDirPath);
+          if (path == null) continue;
+          final bytes = File(path).readAsBytesSync();
+          if (bytes.isEmpty) continue;
+          part.remove('attachment');
+          part['data'] = base64Encode(bytes);
+          lineChanged = true;
+        }
+        if (lineChanged) {
+          lines[i] = jsonEncode(decoded);
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    return changed ? lines.join('\n') : jsonl;
+  }
+
+  static AgentMessage? _parseMessageEntry(
+    Map<String, dynamic> entry, {
+    String? baseDirPath,
+  }) {
     final msg = entry['message'] as Map<String, dynamic>?;
     if (msg == null) return null;
 
@@ -1198,9 +1294,23 @@ class SessionLogService implements SessionRecorder {
               case 'text':
                 userText += part['text'] as String? ?? '';
               case 'image':
-                final restored = AgentMessageImage.fromJson(part);
-                if (restored.base64.isNotEmpty) {
-                  restoredImages.add(restored);
+                final attPath = _resolveAttachmentPath(
+                  part['attachment'] as String?,
+                  baseDirPath,
+                );
+                if (attPath != null) {
+                  restoredImages.add(
+                    AgentMessageImage(
+                      base64: '',
+                      mimeType: part['mimeType'] as String? ?? 'image/png',
+                      filePath: attPath,
+                    ),
+                  );
+                } else {
+                  final restored = AgentMessageImage.fromJson(part);
+                  if (restored.hasImage) {
+                    restoredImages.add(restored);
+                  }
                 }
             }
           }
@@ -1281,15 +1391,33 @@ class SessionLogService implements SessionRecorder {
         );
 
       case 'toolResult':
-        // 正文 text 块 + 可选 image 内容块 (工具结果附带图片)
+        // 正文 text 块 + 可选 image 内容块 (优先外置文件路径懒加载，兼容旧版内联 base64)
         String? toolImageBase64;
+        String? toolImageFilePath;
         var toolImageMimeType = 'image/png';
         final toolContent = msg['content'];
         if (toolContent is List) {
           for (final part in toolContent) {
             if (part is Map<String, dynamic> && part['type'] == 'image') {
-              toolImageBase64 = part['data'] as String?;
-              toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
+              final attPath = _resolveAttachmentPath(
+                part['attachment'] as String?,
+                baseDirPath,
+              );
+              if (attPath != null) {
+                toolImageFilePath = attPath;
+                toolImageBase64 = null;
+                toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
+              } else {
+                final rawData = part['data'] as String?;
+                if (rawData != null &&
+                    rawData.isNotEmpty &&
+                    !rawData.startsWith('cloud_omitted_image://') &&
+                    !rawData.startsWith('cloud_blob://') &&
+                    !rawData.startsWith('cloud_blob_raw://')) {
+                  toolImageBase64 = rawData;
+                  toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
+                }
+              }
             }
           }
         }
@@ -1301,6 +1429,7 @@ class SessionLogService implements SessionRecorder {
           toolName: msg['toolName'] as String?,
           isError: msg['isError'] as bool? ?? false,
           imageBase64: toolImageBase64,
+          imageFilePath: toolImageFilePath,
           imageMimeType: toolImageMimeType,
           createdAt: createdAt,
         );

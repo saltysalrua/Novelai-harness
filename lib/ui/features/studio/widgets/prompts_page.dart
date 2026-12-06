@@ -172,6 +172,7 @@ class _PromptsPageState extends State<PromptsPage> {
         if (TickerMode.valuesOf(context).enabled) ...[
           widget.viewModel,
           widget.viewModel.workbench,
+          widget.viewModel.layout,
         ],
       ]),
       builder: (context, _) {
@@ -286,8 +287,10 @@ class _PromptsPageState extends State<PromptsPage> {
                       _isTabbedMode = true;
                       _activeTab = 1;
                     });
-                    viewModel.setPromptTabbedMode(true);
-                    viewModel.setPromptActiveTab(1);
+                    viewModel.layout.setPromptTabState(
+                      isTabbed: true,
+                      activeTab: 1,
+                    );
                   },
                 ),
               ],

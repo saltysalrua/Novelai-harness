@@ -295,7 +295,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 保存侧边栏激活标签
   Future<void> saveSidebarActiveTab(String tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ConfigServiceCore._keySidebarActiveTab, tab);
+    await _saveChangedPreference(prefs, _ConfigServiceCore._keySidebarActiveTab, tab);
   });
 
   /// 加载提示词管理模式 (true: 标签页, false: 垂直堆叠)
@@ -307,7 +307,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 保存提示词管理模式
   Future<void> savePromptTabbedMode(bool isTabbed) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_ConfigServiceCore._keyPromptTabbedMode, isTabbed);
+    await _saveChangedPreference(prefs, _ConfigServiceCore._keyPromptTabbedMode, isTabbed);
   });
 
   /// 加载提示词标签页激活项 (0: Prompt, 1: Undesired Content)
@@ -319,7 +319,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 保存提示词标签页激活项
   Future<void> savePromptActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_ConfigServiceCore._keyPromptActiveTab, tab);
+    await _saveChangedPreference(prefs, _ConfigServiceCore._keyPromptActiveTab, tab);
   });
 
   /// 加载提示词扩展甲板激活项 (0: Character Prompts, 1: Fixed Affixes)
@@ -331,7 +331,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 保存提示词扩展甲板激活项
   Future<void> saveDeckActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_ConfigServiceCore._keyDeckActiveTab, tab);
+    await _saveChangedPreference(prefs, _ConfigServiceCore._keyDeckActiveTab, tab);
   });
 
   /// 加载画板历史侧栏展开状态
@@ -343,7 +343,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 保存画板历史侧栏展开状态
   Future<void> saveCanvasHistoryOpen(bool isOpen) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_ConfigServiceCore._keyCanvasHistoryOpen, isOpen);
+    await _saveChangedPreference(prefs, _ConfigServiceCore._keyCanvasHistoryOpen, isOpen);
   });
 
   /// 加载左侧边栏收起状态
@@ -356,7 +356,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   Future<void> saveLeftSidebarCollapsed(bool isCollapsed) =>
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(_ConfigServiceCore._keyLeftSidebarCollapsed, isCollapsed);
+        await _saveChangedPreference(prefs, _ConfigServiceCore._keyLeftSidebarCollapsed, isCollapsed);
       });
 
   /// 加载词库排序模式
@@ -371,7 +371,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   Future<void> savePromptLibrarySortMode(String modeId) =>
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_ConfigServiceCore._keyPromptLibrarySortMode, modeId);
+        await _saveChangedPreference(prefs, _ConfigServiceCore._keyPromptLibrarySortMode, modeId);
       });
 
   /// 加载提示词输入框高度
@@ -560,6 +560,10 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   Future<void> markAndroidStoragePermissionPrompted() =>
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(_ConfigServiceCore._keyAndroidStoragePermissionPrompted, true);
+        await _saveChangedPreference(
+          prefs,
+          _ConfigServiceCore._keyAndroidStoragePermissionPrompted,
+          true,
+        );
       });
 }

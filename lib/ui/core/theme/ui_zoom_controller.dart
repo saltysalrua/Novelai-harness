@@ -77,8 +77,23 @@ class AppUiZoomScope extends StatelessWidget {
         final scaledWidth = constraints.maxWidth / zoom;
         final scaledHeight = constraints.maxHeight / zoom;
         final mq = MediaQuery.of(context);
+        EdgeInsets scaleInsets(EdgeInsets insets) => EdgeInsets.fromLTRB(
+          insets.left / zoom,
+          insets.top / zoom,
+          insets.right / zoom,
+          insets.bottom / zoom,
+        );
         return MediaQuery(
-          data: mq.copyWith(size: Size(scaledWidth, scaledHeight)),
+          data: mq.copyWith(
+            size: Size(scaledWidth, scaledHeight),
+            // 同步缩放 dpr 与安全区/软键盘边距，保证 FittedBox 放大后图片按真实物理像素锐利解码，
+            // 且 SafeArea/键盘高度不会被额外放大 zoom 倍。
+            devicePixelRatio: mq.devicePixelRatio * zoom,
+            padding: scaleInsets(mq.padding),
+            viewPadding: scaleInsets(mq.viewPadding),
+            viewInsets: scaleInsets(mq.viewInsets),
+            systemGestureInsets: scaleInsets(mq.systemGestureInsets),
+          ),
           // FittedBox 给子树无约束布局空间，内层 SizedBox 固定缩小后的逻辑尺寸；
           // 外层 SizedBox 锁定父级完整可用尺寸，确保 FittedBox 将子树等比放大 zoom 倍铺满容器，
           // 杜绝在宽松约束 (如 SafeArea) 下 FittedBox 自收缩为缩小尺寸导致右侧与底部大面积空白。

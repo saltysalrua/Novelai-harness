@@ -155,6 +155,11 @@ class _AppStaggerRevealState extends State<AppStaggerReveal>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
+        if (!widget.visible && _controller.isDismissed) {
+          return const SizedBox.shrink();
+        }
+        // 注：保持动画中与完成态的 Element 树深度一致，避免子组件 State 在完成瞬间被卸载重挂载；
+        // Opacity 在 opacity == 1.0 时于 RenderOpacity 自动短路零 saveLayer。
         if (_exiting) {
           final fade = Curves.easeOut
               .transform(_controller.value)

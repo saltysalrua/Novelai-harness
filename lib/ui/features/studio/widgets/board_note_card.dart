@@ -201,7 +201,11 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                             border: InputBorder.none,
                           ),
                           onChanged: (val) {
-                            viewModel.board.updateNoteNode(note.id, text: val);
+                            viewModel.board.updateNoteNode(
+                              note.id,
+                              text: val,
+                              broadcast: false,
+                            );
                           },
                         ),
                       ),

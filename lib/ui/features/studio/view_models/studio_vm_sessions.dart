@@ -4,13 +4,15 @@ part of 'studio_view_model.dart';
 mixin _StudioSessionsMixin on _StudioCore {
   int _sessionNavigationEpoch = 0;
 
-  /// 刷新会话列表
+  /// 刷新会话列表（[notify] 为 false 时由组合调用方在末尾统一触发一次通知）
   @override
-  Future<void> refreshSessions() async {
+  Future<void> refreshSessions({bool notify = true}) async {
     if (_disposed || !_sessionLog.isInitialized) return;
     _sessions = await _sessionLog.listSessions();
     if (_disposed) return;
-    notifyListeners();
+    if (notify) {
+      notifyListeners();
+    }
   }
 
   /// 切换至指定会话
@@ -52,7 +54,7 @@ mixin _StudioSessionsMixin on _StudioCore {
     // 新时间线：以当前工作台参数为基线重新起算
     _paramJournal.reset(_params);
     _composerRestore = null;
-    await refreshSessions();
+    await refreshSessions(notify: false);
     notifyListeners();
   }
 
@@ -72,7 +74,7 @@ mixin _StudioSessionsMixin on _StudioCore {
     _paramJournal.reset(_params);
     _composerRestore = null;
     _statusMessage = vmL10n.vmSessionCreated;
-    await refreshSessions();
+    await refreshSessions(notify: false);
     notifyListeners();
   }
 
@@ -105,7 +107,7 @@ mixin _StudioSessionsMixin on _StudioCore {
         await createNewSession();
       }
     } else {
-      await refreshSessions();
+      await refreshSessions(notify: false);
     }
     _statusMessage = vmL10n.vmSessionDeleted;
     notifyListeners();
@@ -116,7 +118,6 @@ mixin _StudioSessionsMixin on _StudioCore {
   Future<void> renameSession(String sessionId, String newTitle) async {
     await _sessionLog.renameSession(sessionId, newTitle);
     await refreshSessions();
-    notifyListeners();
   }
 
   // ------------------------- 历史回溯 -------------------------

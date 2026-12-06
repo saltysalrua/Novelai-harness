@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'atomic_file_writer.dart';
+
 /// 通知严重级别
 enum AppNoticeLevel {
   error,
@@ -276,9 +278,7 @@ class NotificationHistoryService {
           'records': [for (final r in _records) r.toJson()],
         };
         final encoded = await Isolate.run(() => jsonEncode(payload));
-        final tmp = File('${file.path}.tmp');
-        await tmp.writeAsString('$encoded\n', flush: true);
-        await tmp.rename(file.path);
+        await AtomicFileWriter.writeString(file, '$encoded\n');
       } catch (_) {
         // 写盘失败不影响内存中的实时通知历史展示。
       }

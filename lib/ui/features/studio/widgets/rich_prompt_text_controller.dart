@@ -95,8 +95,21 @@ class RichPromptTextController extends TextEditingController {
       showCategoryColors = categoryColors;
       changed = true;
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      _cachedTextSpan = null;
+      notifyListeners();
+    }
   }
+
+  // 最终 TextSpan 缓存：光标移动或选区变化时 O(1) 直接返回，避免长提示词反复重建数百个 TextSpan
+  TextSpan? _cachedTextSpan;
+  String? _cachedSpanText;
+  int _cachedSpanDictRevision = -1;
+  bool _cachedSpanShowCategory = true;
+  TextStyle? _cachedSpanStyle;
+  Color? _cachedSpanPrimary;
+  Color? _cachedSpanTextPrimary;
+  TextRange _cachedSpanComposing = TextRange.empty;
 
   @override
   TextSpan buildTextSpan({
@@ -111,11 +124,32 @@ class RichPromptTextController extends TextEditingController {
         TextStyle(fontSize: 14, height: 1.48, color: colors.textPrimary);
 
     final rawText = text;
+    final composing = withComposing && value.isComposingRangeValid
+        ? value.composing
+        : TextRange.empty;
+
     if (!enableHighlight || rawText.isEmpty) {
+      if (composing.isValid && !composing.isCollapsed) {
+        return super.buildTextSpan(
+          context: context,
+          style: baseStyle,
+          withComposing: withComposing,
+        );
+      }
       return TextSpan(text: rawText, style: baseStyle);
     }
 
     final dictRevision = TagDictionaryService.instance.revision;
+    if (_cachedTextSpan != null &&
+        _cachedSpanText == rawText &&
+        _cachedSpanDictRevision == dictRevision &&
+        _cachedSpanShowCategory == showCategoryColors &&
+        _cachedSpanStyle == baseStyle &&
+        _cachedSpanPrimary == colors.primary &&
+        _cachedSpanTextPrimary == colors.textPrimary &&
+        _cachedSpanComposing == composing) {
+      return _cachedTextSpan!;
+    }
     final List<NaiPromptToken> tokens;
     final List<_WeightRegion> weightRegions;
     if (_cachedParsedText == rawText && _cachedDictRevision == dictRevision) {
@@ -148,9 +182,27 @@ class RichPromptTextController extends TextEditingController {
       return colors.textMuted.withValues(alpha: 0.0);
     }
 
+    // 双指针单趟查询有序 weightRegions，将 O(T × R) 降为 O(T + R)
+    var regionCursor = 0;
     _WeightRegion? regionAt(int pos) {
-      for (final region in weightRegions) {
-        if (region.contains(pos)) return region;
+      while (regionCursor < weightRegions.length &&
+          weightRegions[regionCursor].end <= pos) {
+        regionCursor++;
+      }
+      if (regionCursor < weightRegions.length &&
+          weightRegions[regionCursor].contains(pos)) {
+        return weightRegions[regionCursor];
+      }
+      return null;
+    }
+
+    _WeightRegion? regionOverlapping(int start, int end) {
+      var idx = regionCursor;
+      while (idx < weightRegions.length && weightRegions[idx].end <= start) {
+        idx++;
+      }
+      if (idx < weightRegions.length && weightRegions[idx].overlaps(start, end)) {
+        return weightRegions[idx];
       }
       return null;
     }
@@ -163,13 +215,8 @@ class RichPromptTextController extends TextEditingController {
       //    落在权重区域内的分隔符同步染上区域底色，保证跨逗号染色连续
       if (tok.segStart > lastIndex) {
         final separatorText = rawText.substring(lastIndex, tok.segStart);
-        Color? separatorBg;
-        for (final region in weightRegions) {
-          if (region.overlaps(lastIndex, tok.segStart)) {
-            separatorBg = regionBg(region);
-            break;
-          }
-        }
+        final sepRegion = regionOverlapping(lastIndex, tok.segStart);
+        final separatorBg = sepRegion != null ? regionBg(sepRegion) : null;
         spans.add(
           TextSpan(
             text: separatorText,
@@ -282,13 +329,8 @@ class RichPromptTextController extends TextEditingController {
 
     // 4. 尾部剩余字符：落在权重区域内时同步染上区域底色
     if (lastIndex < rawText.length) {
-      Color? tailBg;
-      for (final region in weightRegions) {
-        if (region.overlaps(lastIndex, rawText.length)) {
-          tailBg = regionBg(region);
-          break;
-        }
-      }
+      final tailRegion = regionOverlapping(lastIndex, rawText.length);
+      final tailBg = tailRegion != null ? regionBg(tailRegion) : null;
       spans.add(
         TextSpan(
           text: rawText.substring(lastIndex),
@@ -300,6 +342,68 @@ class RichPromptTextController extends TextEditingController {
       );
     }
 
-    return TextSpan(children: spans, style: baseStyle);
+    // 5. 若存在有效中文/日文 IME 组合区间，对覆盖到的子段叠加下划线反馈
+    final finalSpans = (composing.isValid && !composing.isCollapsed)
+        ? _applyComposingUnderline(spans, composing)
+        : spans;
+    final built = TextSpan(children: finalSpans, style: baseStyle);
+    _cachedTextSpan = built;
+    _cachedSpanText = rawText;
+    _cachedSpanDictRevision = dictRevision;
+    _cachedSpanShowCategory = showCategoryColors;
+    _cachedSpanStyle = baseStyle;
+    _cachedSpanPrimary = colors.primary;
+    _cachedSpanTextPrimary = colors.textPrimary;
+    _cachedSpanComposing = composing;
+    return built;
+  }
+
+  static List<InlineSpan> _applyComposingUnderline(
+    List<InlineSpan> spans,
+    TextRange composing,
+  ) {
+    final result = <InlineSpan>[];
+    var offset = 0;
+    for (final span in spans) {
+      if (span is! TextSpan || span.text == null || span.text!.isEmpty) {
+        result.add(span);
+        continue;
+      }
+      final text = span.text!;
+      final start = offset;
+      final end = offset + text.length;
+      offset = end;
+      if (end <= composing.start || start >= composing.end) {
+        result.add(span);
+        continue;
+      }
+      final overlapStart = composing.start > start ? composing.start - start : 0;
+      final overlapEnd = composing.end < end ? composing.end - start : text.length;
+      if (overlapStart > 0) {
+        result.add(
+          TextSpan(text: text.substring(0, overlapStart), style: span.style),
+        );
+      }
+      final underlinedStyle = (span.style ?? const TextStyle()).copyWith(
+        decoration: span.style?.decoration != null
+            ? TextDecoration.combine([
+                span.style!.decoration!,
+                TextDecoration.underline,
+              ])
+            : TextDecoration.underline,
+      );
+      result.add(
+        TextSpan(
+          text: text.substring(overlapStart, overlapEnd),
+          style: underlinedStyle,
+        ),
+      );
+      if (overlapEnd < text.length) {
+        result.add(
+          TextSpan(text: text.substring(overlapEnd), style: span.style),
+        );
+      }
+    }
+    return result;
   }
 }

@@ -92,6 +92,7 @@ class _ParametersPageState extends State<ParametersPage> {
         if (TickerMode.valuesOf(context).enabled) ...[
           widget.viewModel,
           widget.viewModel.workbench,
+          widget.viewModel.comfyUi,
         ],
       ]),
       builder: (context, _) {
@@ -713,10 +714,14 @@ class _AdvancedSettingsSection extends StatelessWidget {
             enableBlur: false,
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: WatermarkPadPicker(
-                config: viewModel.watermarkConfig,
-                onChanged: (newCfg) => viewModel.updateWatermarkConfig(newCfg),
-                viewModel: viewModel,
+              child: ValueListenableBuilder<WatermarkConfig>(
+                valueListenable: viewModel.watermarkNotifier,
+                builder: (context, wmConfig, _) => WatermarkPadPicker(
+                  config: wmConfig,
+                  onChanged: (newCfg) =>
+                      viewModel.updateWatermarkConfig(newCfg),
+                  viewModel: viewModel,
+                ),
               ),
             ),
           ),

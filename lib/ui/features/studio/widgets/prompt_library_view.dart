@@ -101,7 +101,6 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     super.initState();
     _gridScrollController = SmoothWheelScrollController()
       ..addListener(_onGridScrolled);
-    _searchController.addListener(_onSearchControllerChanged);
   }
 
   void _onGridScrolled() {
@@ -112,8 +111,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
   }
 
-  void _onSearchControllerChanged() {
-    final q = _searchController.text.trim();
+  void _applySearchQuery(String raw) {
+    final q = raw.trim();
     if (q != _searchQuery) {
       _semanticDebounceTimer?.cancel();
       _semanticSearchEpoch++;
@@ -163,7 +162,6 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     _gridScrollController.removeListener(_onGridScrolled);
     _gridScrollController.dispose();
     _scrollBucket.dispose();
-    _searchController.removeListener(_onSearchControllerChanged);
     _searchController.dispose();
     super.dispose();
   }

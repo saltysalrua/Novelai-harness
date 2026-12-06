@@ -2,11 +2,43 @@
 
 /// 词库瀑布流画廊、待整理区瀑布流与空状态视图分部
 extension _PromptLibraryGalleries on _PromptLibraryViewState {
+  /// 超过该阈值时启用每列窗口虚拟化（小词库直出确保零高度跳动与轻量查找）
+  static const int _kMasonryVirtualizeThreshold = 40;
+
+  static List<PromptComboEntry> _resolveLinkedFromMap(
+    PromptComboEntry target,
+    Map<String, PromptComboEntry> byId,
+  ) {
+    if (target.linkedEntryIds.isEmpty || byId.isEmpty) return const [];
+    final result = <PromptComboEntry>[];
+    final seen = <String>{target.id};
+    for (final id in target.linkedEntryIds) {
+      final found = byId[id];
+      if (found != null && seen.add(found.id)) {
+        result.add(found);
+      }
+    }
+    return result;
+  }
+
   Widget _buildMasonryGallery(
     List<PromptComboEntry> entries,
     List<PromptComboEntry> allEntries,
   ) {
     final galleryItems = _buildGalleryItems(entries);
+    // 单次构建 O(1) 索引表，避免每张卡片在每次滚动时重复构造 N 项 byId Map
+    final entryById = <String, PromptComboEntry>{
+      for (final e in allEntries)
+        if (e.id.isNotEmpty) e.id: e,
+    };
+    final linkedEntriesById = <String, List<PromptComboEntry>>{
+      for (final item in galleryItems)
+        if (!item.isSeries && item.entry!.linkedEntryIds.isNotEmpty)
+          item.entry!.id: _resolveLinkedFromMap(item.entry!, entryById),
+    };
+    final useVirtualization =
+        galleryItems.length > _kMasonryVirtualizeThreshold;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 600;
@@ -71,124 +103,150 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
               final approxOffset = bucket * 320.0;
               final visibleTop = approxOffset - 900.0;
               final visibleBottom = approxOffset + viewportH + 900.0;
+              final renderTop = approxOffset - 1200.0;
+              final renderBottom = approxOffset + viewportH + 1200.0;
+
+              Widget buildSlotWidget(_MasonrySlot slot) {
+                final loadImage =
+                    slot.bottomY >= visibleTop && slot.topY <= visibleBottom;
+                if (slot.item.isSeries) {
+                  final group = slot.item.series!;
+                  return RepaintBoundary(
+                    key: ValueKey('series_${group.name}'),
+                    child: PromptSeriesCard(
+                      group: group,
+                      compact: isCompactCard,
+                      loadImage: loadImage,
+                      onOpen: () => _openSeries(group.name),
+                      onSendToAgent: () => _sendSeriesToAgent(group.name),
+                      onManageMembers: () => _manageSeriesMembers(
+                        initialSeriesName: group.name,
+                      ),
+                      onRename: () => _renameSeries(group.name),
+                      onDissolve: () => _confirmDissolveSeries(group.name),
+                    ),
+                  );
+                }
+                final entry = slot.item.entry!;
+                return RepaintBoundary(
+                  key: ValueKey(entry.id),
+                  child: PromptComboCard(
+                    combo: entry,
+                    linkedEntries: linkedEntriesById[entry.id] ?? const [],
+                    onTapLinkedEntry: (linked) {
+                      PromptComboEditDialog.show(
+                        context,
+                        viewModel: widget.viewModel,
+                        initialEntry: linked,
+                      );
+                    },
+                    onTapSeries: entry.hasSeries
+                        ? () => _openSeries(entry.series)
+                        : null,
+                    onAssignSeries: () => _assignSingleEntryToSeries(entry),
+                    compact: isCompactCard,
+                    loadImage: loadImage,
+                    onApply: (replace, asChar) => _applyCombo(
+                      entry,
+                      replace: replace,
+                      asCharacter: asChar,
+                    ),
+                    onApplyStyle: entry.isStyle
+                        ? (replace) =>
+                              _applyStyleCombo(entry, replace: replace)
+                        : null,
+                    onSelectiveApply: entry.hasReferenceGuides
+                        ? () => _handleSelectiveApply(entry)
+                        : null,
+                    onAddCharacterSelective:
+                        entry.isCharacter && entry.hasReferenceGuides
+                        ? () => _handleSelectiveApply(
+                            entry,
+                            initialAsCharacter: true,
+                          )
+                        : null,
+                    onApplyPreciseRefsOnly: entry.hasPreciseReferences
+                        ? () => _applyReferencesOnly(
+                            entry,
+                            precise: true,
+                            vibe: false,
+                          )
+                        : null,
+                    onApplyVibesOnly: entry.hasVibeReferences
+                        ? () => _applyReferencesOnly(
+                            entry,
+                            precise: false,
+                            vibe: true,
+                          )
+                        : null,
+                    onSendToAgent: () => _sendComboToAgent(entry),
+                    onEdit: () {
+                      PromptComboEditDialog.show(
+                        context,
+                        viewModel: widget.viewModel,
+                        initialEntry: entry,
+                      );
+                    },
+                    onDelete: () => _confirmDelete(entry),
+                  ),
+                );
+              }
+
+              Widget buildColumn(List<_MasonrySlot> col) {
+                if (col.isEmpty) return const SizedBox.shrink();
+                if (!useVirtualization) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < col.length; i++) ...[
+                        if (i > 0) SizedBox(height: spacing),
+                        buildSlotWidget(col[i]),
+                      ],
+                    ],
+                  );
+                }
+                final totalH = col.last.bottomY;
+                var firstIdx = 0;
+                while (firstIdx < col.length &&
+                    col[firstIdx].bottomY < renderTop) {
+                  firstIdx++;
+                }
+                var lastIdx = col.length - 1;
+                while (lastIdx >= firstIdx &&
+                    col[lastIdx].topY > renderBottom) {
+                  lastIdx--;
+                }
+                if (firstIdx > lastIdx) {
+                  return SizedBox(height: totalH);
+                }
+                final topSpacer = firstIdx > 0 ? col[firstIdx].topY : 0.0;
+                final bottomSpacer = lastIdx < col.length - 1
+                    ? (totalH - col[lastIdx].bottomY).clamp(
+                        0.0,
+                        double.infinity,
+                      )
+                    : 0.0;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (topSpacer > 0) SizedBox(height: topSpacer),
+                    for (var i = firstIdx; i <= lastIdx; i++) ...[
+                      if (i > firstIdx) SizedBox(height: spacing),
+                      buildSlotWidget(col[i]),
+                    ],
+                    if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
+                  ],
+                );
+              }
 
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var c = 0; c < columnCount; c++) ...[
                     if (c > 0) SizedBox(width: spacing),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < columns[c].length; i++) ...[
-                            if (i > 0) SizedBox(height: spacing),
-                            Builder(
-                              builder: (context) {
-                                final slot = columns[c][i];
-                                final loadImage =
-                                    slot.bottomY >= visibleTop &&
-                                    slot.topY <= visibleBottom;
-                                if (slot.item.isSeries) {
-                                  final group = slot.item.series!;
-                                  return RepaintBoundary(
-                                    key: ValueKey('series_${group.name}'),
-                                    child: PromptSeriesCard(
-                                      group: group,
-                                      compact: isCompactCard,
-                                      loadImage: loadImage,
-                                      onOpen: () => _openSeries(group.name),
-                                      onSendToAgent: () =>
-                                          _sendSeriesToAgent(group.name),
-                                      onManageMembers: () =>
-                                          _manageSeriesMembers(
-                                            initialSeriesName: group.name,
-                                          ),
-                                      onRename: () => _renameSeries(group.name),
-                                      onDissolve: () =>
-                                          _confirmDissolveSeries(group.name),
-                                    ),
-                                  );
-                                }
-                                final entry = slot.item.entry!;
-                                return RepaintBoundary(
-                                  key: ValueKey(entry.id),
-                                  child: PromptComboCard(
-                                    combo: entry,
-                                    linkedEntries: resolveLinkedLibraryEntries(
-                                      entry,
-                                      allEntries,
-                                    ),
-                                    onTapLinkedEntry: (linked) {
-                                      PromptComboEditDialog.show(
-                                        context,
-                                        viewModel: widget.viewModel,
-                                        initialEntry: linked,
-                                      );
-                                    },
-                                    onTapSeries: entry.hasSeries
-                                        ? () => _openSeries(entry.series)
-                                        : null,
-                                    onAssignSeries: () =>
-                                        _assignSingleEntryToSeries(entry),
-                                    compact: isCompactCard,
-                                    loadImage: loadImage,
-                                    onApply: (replace, asChar) => _applyCombo(
-                                      entry,
-                                      replace: replace,
-                                      asCharacter: asChar,
-                                    ),
-                                    onApplyStyle: entry.isStyle
-                                        ? (replace) => _applyStyleCombo(
-                                            entry,
-                                            replace: replace,
-                                          )
-                                        : null,
-                                    onSelectiveApply: entry.hasReferenceGuides
-                                        ? () => _handleSelectiveApply(entry)
-                                        : null,
-                                    onAddCharacterSelective:
-                                        entry.isCharacter &&
-                                            entry.hasReferenceGuides
-                                        ? () => _handleSelectiveApply(
-                                            entry,
-                                            initialAsCharacter: true,
-                                          )
-                                        : null,
-                                    onApplyPreciseRefsOnly:
-                                        entry.hasPreciseReferences
-                                        ? () => _applyReferencesOnly(
-                                            entry,
-                                            precise: true,
-                                            vibe: false,
-                                          )
-                                        : null,
-                                    onApplyVibesOnly: entry.hasVibeReferences
-                                        ? () => _applyReferencesOnly(
-                                            entry,
-                                            precise: false,
-                                            vibe: true,
-                                          )
-                                        : null,
-                                    onSendToAgent: () =>
-                                        _sendComboToAgent(entry),
-                                    onEdit: () {
-                                      PromptComboEditDialog.show(
-                                        context,
-                                        viewModel: widget.viewModel,
-                                        initialEntry: entry,
-                                      );
-                                    },
-                                    onDelete: () => _confirmDelete(entry),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    Expanded(child: buildColumn(columns[c])),
                   ],
                 ],
               );
@@ -280,6 +338,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         final viewportH = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : 800.0;
+        final useVirtualization = items.length > _kMasonryVirtualizeThreshold;
 
         return SingleChildScrollView(
           controller: _gridScrollController,
@@ -290,44 +349,82 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
               final approxOffset = bucket * 320.0;
               final visibleTop = approxOffset - 900.0;
               final visibleBottom = approxOffset + viewportH + 900.0;
+              final renderTop = approxOffset - 1200.0;
+              final renderBottom = approxOffset + viewportH + 1200.0;
+
+              Widget buildInboxSlot(_InboxMasonrySlot slot) {
+                return RepaintBoundary(
+                  key: ValueKey(slot.item.id),
+                  child: PromptInboxCard(
+                    item: slot.item,
+                    compact: isCompactCard,
+                    loadImage:
+                        slot.bottomY >= visibleTop &&
+                        slot.topY <= visibleBottom,
+                    onInspect: () => _inspectInboxItem(slot.item),
+                    onOrganizeWithAgent: () =>
+                        _askAgentToOrganizeInbox(item: slot.item),
+                    onManualConvert: () => _manualConvertInboxItem(slot.item),
+                    onDelete: () => _deleteInboxItem(slot.item),
+                  ),
+                );
+              }
+
+              Widget buildInboxColumn(List<_InboxMasonrySlot> col) {
+                if (col.isEmpty) return const SizedBox.shrink();
+                if (!useVirtualization) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < col.length; i++) ...[
+                        if (i > 0) SizedBox(height: spacing),
+                        buildInboxSlot(col[i]),
+                      ],
+                    ],
+                  );
+                }
+                final totalH = col.last.bottomY;
+                var firstIdx = 0;
+                while (firstIdx < col.length &&
+                    col[firstIdx].bottomY < renderTop) {
+                  firstIdx++;
+                }
+                var lastIdx = col.length - 1;
+                while (lastIdx >= firstIdx &&
+                    col[lastIdx].topY > renderBottom) {
+                  lastIdx--;
+                }
+                if (firstIdx > lastIdx) {
+                  return SizedBox(height: totalH);
+                }
+                final topSpacer = firstIdx > 0 ? col[firstIdx].topY : 0.0;
+                final bottomSpacer = lastIdx < col.length - 1
+                    ? (totalH - col[lastIdx].bottomY).clamp(
+                        0.0,
+                        double.infinity,
+                      )
+                    : 0.0;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (topSpacer > 0) SizedBox(height: topSpacer),
+                    for (var i = firstIdx; i <= lastIdx; i++) ...[
+                      if (i > firstIdx) SizedBox(height: spacing),
+                      buildInboxSlot(col[i]),
+                    ],
+                    if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
+                  ],
+                );
+              }
 
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var c = 0; c < columnCount; c++) ...[
                     if (c > 0) SizedBox(width: spacing),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < columns[c].length; i++) ...[
-                            if (i > 0) SizedBox(height: spacing),
-                            RepaintBoundary(
-                              key: ValueKey(columns[c][i].item.id),
-                              child: PromptInboxCard(
-                                item: columns[c][i].item,
-                                compact: isCompactCard,
-                                loadImage:
-                                    columns[c][i].bottomY >= visibleTop &&
-                                    columns[c][i].topY <= visibleBottom,
-                                onInspect: () =>
-                                    _inspectInboxItem(columns[c][i].item),
-                                onOrganizeWithAgent: () =>
-                                    _askAgentToOrganizeInbox(
-                                      item: columns[c][i].item,
-                                    ),
-                                onManualConvert: () => _manualConvertInboxItem(
-                                  columns[c][i].item,
-                                ),
-                                onDelete: () =>
-                                    _deleteInboxItem(columns[c][i].item),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    Expanded(child: buildInboxColumn(columns[c])),
                   ],
                 ],
               );

@@ -115,19 +115,23 @@ class _BrushCursorPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final pillRect = Rect.fromCenter(
-        center: Offset(center.dx, center.dy + r + 16),
-        width: tp.width + 12,
-        height: tp.height + 6,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(pillRect, const Radius.circular(8)),
-        Paint()..color = Colors.black.withValues(alpha: 0.72),
-      );
-      tp.paint(
-        canvas,
-        Offset(pillRect.left + 6, pillRect.top + 3),
-      );
+      try {
+        final pillRect = Rect.fromCenter(
+          center: Offset(center.dx, center.dy + r + 16),
+          width: tp.width + 12,
+          height: tp.height + 6,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(pillRect, const Radius.circular(8)),
+          Paint()..color = Colors.black.withValues(alpha: 0.72),
+        );
+        tp.paint(
+          canvas,
+          Offset(pillRect.left + 6, pillRect.top + 3),
+        );
+      } finally {
+        tp.dispose();
+      }
     }
   }
 
@@ -154,7 +158,6 @@ class _InpaintMaskPainter extends CustomPainter {
   final ValueNotifier<Rect?> liveSelection;
   final bool hasEffectiveBrushMask;
   final ValueNotifier<bool> maskVisible;
-  final TransformationController transformController;
   final bool isFocus;
   final double contextPadding;
   final int srcW;
@@ -178,7 +181,6 @@ class _InpaintMaskPainter extends CustomPainter {
     required this.liveSelection,
     required this.hasEffectiveBrushMask,
     required this.maskVisible,
-    required this.transformController,
     required this.isFocus,
     required this.contextPadding,
     required this.srcW,
@@ -221,12 +223,6 @@ class _InpaintMaskPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (!maskVisible.value) return;
 
-    final showRect =
-        tool == InpaintTool.rect &&
-        (!hasEffectiveBrushMask || liveSelection.value != null);
-    final selectionRect = showRect
-        ? (liveSelection.value ?? baseSelectionRect)
-        : null;
     final dim = isFocus
         ? computeCropNorm(_resolveLiveEffectiveSelection())
         : null;
@@ -308,30 +304,6 @@ class _InpaintMaskPainter extends CustomPainter {
         canvas.restore();
       }
     }
-
-    // 4. 矩形选区框 (边框线宽反缩放，任意倍率保持清晰 2px)
-    final sel = selectionRect;
-    if (sel != null && !sel.isEmpty && sel.width > 0 && sel.height > 0) {
-      final rawScale = transformController.value.entry(0, 0);
-      final viewScale = (rawScale.isFinite && rawScale > 0) ? rawScale : 1.0;
-      final r = Rect.fromLTWH(
-        sel.left * size.width,
-        sel.top * size.height,
-        sel.width * size.width,
-        sel.height * size.height,
-      );
-      canvas.drawRect(
-        r,
-        Paint()
-          ..color = selectionColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0 / viewScale,
-      );
-      canvas.drawRect(
-        r,
-        Paint()..color = selectionColor.withValues(alpha: 0.10),
-      );
-    }
   }
 
   @override
@@ -348,5 +320,60 @@ class _InpaintMaskPainter extends CustomPainter {
       old.contextPadding != contextPadding ||
       old.srcW != srcW ||
       old.srcH != srcH ||
+      old.selectionColor != selectionColor;
+}
+
+/// 独立轻量矩形选区描边层：仅在矩形模式下绘制 2 个矩形并按当前视口缩放反算 2px 线宽，
+/// 与 [_InpaintMaskPainter] 分离，确保画布平移/缩放时不会触发蒙版整层重绘或 saveLayer。
+class _InpaintSelectionBorderPainter extends CustomPainter {
+  final Rect? baseSelectionRect;
+  final ValueNotifier<Rect?> liveSelection;
+  final bool hasEffectiveBrushMask;
+  final ValueNotifier<bool> maskVisible;
+  final TransformationController transformController;
+  final Color selectionColor;
+
+  _InpaintSelectionBorderPainter({
+    required Listenable repaint,
+    required this.baseSelectionRect,
+    required this.liveSelection,
+    required this.hasEffectiveBrushMask,
+    required this.maskVisible,
+    required this.transformController,
+    required this.selectionColor,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!maskVisible.value) return;
+    if (hasEffectiveBrushMask && liveSelection.value == null) return;
+    final sel = liveSelection.value ?? baseSelectionRect;
+    if (sel == null || sel.isEmpty || sel.width <= 0 || sel.height <= 0) return;
+
+    final rawScale = transformController.value.entry(0, 0);
+    final viewScale = (rawScale.isFinite && rawScale > 0) ? rawScale : 1.0;
+    final r = Rect.fromLTWH(
+      sel.left * size.width,
+      sel.top * size.height,
+      sel.width * size.width,
+      sel.height * size.height,
+    );
+    canvas.drawRect(
+      r,
+      Paint()
+        ..color = selectionColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0 / viewScale,
+    );
+    canvas.drawRect(
+      r,
+      Paint()..color = selectionColor.withValues(alpha: 0.10),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _InpaintSelectionBorderPainter old) =>
+      old.baseSelectionRect != baseSelectionRect ||
+      old.hasEffectiveBrushMask != hasEffectiveBrushMask ||
       old.selectionColor != selectionColor;
 }

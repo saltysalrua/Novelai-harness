@@ -195,11 +195,21 @@ class BoardController extends ChangeNotifier {
   @override
   void dispose() {
     _alive = false;
-    // 大画布布局与待刷新的批注持久化：取消防抖并立即落盘一次
+    // 仅当存在未落盘的大画布/批注防抖修改时立即冲刷，避免无修改或已 flush 后重复写盘
+    final hasPendingBoardSave = _boardSaveDebounceTimer?.isActive ?? false;
     _boardSaveDebounceTimer?.cancel();
+    _boardSaveDebounceTimer = null;
+    final hasPendingAnnotationSave =
+        (_annotationPersistDebounceTimer?.isActive ?? false) ||
+        _pendingAnnotationPersist != null;
     _annotationPersistDebounceTimer?.cancel();
-    unawaited(_flushBoardSave());
-    unawaited(_flushAnnotationPersist());
+    _annotationPersistDebounceTimer = null;
+    if (hasPendingBoardSave) {
+      unawaited(_flushBoardSave());
+    }
+    if (hasPendingAnnotationSave) {
+      unawaited(_flushAnnotationPersist());
+    }
     super.dispose();
   }
 
@@ -707,6 +717,9 @@ class BoardController extends ChangeNotifier {
   }
 
   /// 更新便利贴 (文本内容、位置、尺寸、颜色或连接关系)
+  ///
+  /// [broadcast] 为 false 时仅静默更新内存模型与防抖落盘（适用于便利贴内输入框打字，
+  /// 避免每次击键重建整张大画布）。
   void updateNoteNode(
     String noteId, {
     String? text,
@@ -717,6 +730,7 @@ class BoardController extends ChangeNotifier {
     String? targetImageId,
     String? targetAnnotationId,
     bool clearConnection = false,
+    bool broadcast = true,
   }) {
     if (_boardData == null) return;
     final updated = _boardData!.noteNodes.map((node) {
@@ -762,7 +776,9 @@ class BoardController extends ChangeNotifier {
       }
     }
 
-    _broadcast();
+    if (broadcast) {
+      _broadcast();
+    }
     _scheduleBoardSave();
   }
 
@@ -928,7 +944,7 @@ class BoardController extends ChangeNotifier {
         ? fileName.substring(fileName.lastIndexOf('.'))
         : '.png';
     final refFilePath = _host.boardImagePersistenceEnabled
-        ? _repository.writeBoardReferenceImage(
+        ? await _repository.writeBoardReferenceImageAsync(
             bytes,
             saveDir: _host.boardSaveDirectory,
             imageId: refId,

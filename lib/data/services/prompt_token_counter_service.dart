@@ -292,8 +292,11 @@ class PromptTokenCounterService {
   int _countSingle(NaiModel model, String text) {
     final kind = model.tokenizerKind;
     final cacheKey = (kind, text);
-    final cached = _singleCountCache[cacheKey];
-    if (cached != null) return cached;
+    final cached = _singleCountCache.remove(cacheKey);
+    if (cached != null) {
+      _singleCountCache[cacheKey] = cached;
+      return cached;
+    }
 
     final int count;
     switch (kind) {

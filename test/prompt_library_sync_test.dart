@@ -1433,9 +1433,10 @@ void main() {
       final mergedHttp = merged.mcpServers.firstWhere((s) => s.id == 'remote_http');
       expect(mergedHttp.headers['Authorization'], 'Bearer secret-token');
 
-      // Session image extraction and lossless restoration
+      // Session image extraction and lossless restoration (both data: URI and Pi raw base64 blocks)
       final samplePng = _samplePngBytes(0x77);
-      final jsonl = '{"image_url":"data:image/png;base64,${base64Encode(samplePng)}"}';
+      final sampleB64 = base64Encode(samplePng);
+      final jsonl = '{"image_url":"data:image/png;base64,$sampleB64"}';
       final extracted = CloudSyncCodecs.processSessionImages(
         jsonl,
         includeImages: true,
@@ -1447,6 +1448,35 @@ void main() {
         {extracted.blobs.first.hash: extracted.blobs.first.bytes},
       );
       expect(restoredJsonl, jsonl);
+
+      // Pi JSONL raw base64 image content blocks
+      final piJsonl =
+          '{"type":"message","id":"m1","message":{"role":"user","content":['
+          '{"type":"text","text":"look"},'
+          '{"type":"image","mimeType":"image/png","data":"$sampleB64"}]}}';
+      final piOmitted = CloudSyncCodecs.processSessionImages(
+        piJsonl,
+        includeImages: false,
+      );
+      expect(piOmitted.blobs, isEmpty);
+      expect(piOmitted.jsonl, isNot(contains(sampleB64)));
+      expect(piOmitted.jsonl, contains('cloud_omitted_image://image/png'));
+
+      final piExtracted = CloudSyncCodecs.processSessionImages(
+        piJsonl,
+        includeImages: true,
+      );
+      expect(piExtracted.blobs.length, 1);
+      expect(piExtracted.jsonl, contains('cloud_blob_raw://'));
+      expect(
+        CloudSyncCodecs.extractSessionBlobHashes(piExtracted.jsonl),
+        contains(piExtracted.blobs.first.hash),
+      );
+      final piRestored = CloudSyncCodecs.restoreSessionImages(
+        piExtracted.jsonl,
+        {piExtracted.blobs.first.hash: piExtracted.blobs.first.bytes},
+      );
+      expect(piRestored, piJsonl);
     });
 
     test(

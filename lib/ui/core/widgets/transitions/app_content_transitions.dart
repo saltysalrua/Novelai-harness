@@ -247,7 +247,7 @@ class AppNumberPopIn extends StatefulWidget {
     this.distance = AppMotionDistances.base,
     this.direction = const Offset(0, 1),
     this.blurSigma = AppMotionBlurs.small,
-    this.enableBlur = true,
+    this.enableBlur = false,
     this.spatialCurve = AppMotionCurves.digitPop,
     this.staggerTrailingOnly = true,
     this.animateOnMount = false,
@@ -346,6 +346,10 @@ class _AppNumberPopInState extends State<AppNumberPopIn>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
+        // 动画完成后直接坍缩为单个 Text，避免常驻 Row 与逐字 Opacity 包装
+        if (_controller.isCompleted) {
+          return Text(widget.value, style: widget.style);
+        }
         return Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -489,7 +493,7 @@ class AppPanelReveal extends StatefulWidget {
     this.curve = AppMotionCurves.smoothOut,
     this.slideOffset = AppMotionDistances.large,
     this.blurSigma = AppMotionBlurs.small,
-    this.enableBlur = true,
+    this.enableBlur = false,
     this.animateSize = true,
     this.maintainState = false,
     this.axis = Axis.vertical,
@@ -503,6 +507,7 @@ class AppPanelReveal extends StatefulWidget {
 class _AppPanelRevealState extends State<AppPanelReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late CurvedAnimation _curved;
   bool _reduceMotion = false;
 
   @override
@@ -514,6 +519,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
       reverseDuration: widget.closeDuration,
       value: widget.visible ? 1.0 : 0.0,
     );
+    _curved = CurvedAnimation(parent: _controller, curve: widget.curve);
   }
 
   @override
@@ -530,6 +536,10 @@ class _AppPanelRevealState extends State<AppPanelReveal>
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.openDuration;
     _controller.reverseDuration = widget.closeDuration;
+    if (oldWidget.curve != widget.curve) {
+      _curved.dispose();
+      _curved = CurvedAnimation(parent: _controller, curve: widget.curve);
+    }
     if (oldWidget.visible != widget.visible) {
       if (_reduceMotion) {
         _controller.value = widget.visible ? 1.0 : 0.0;
@@ -543,6 +553,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -573,14 +584,15 @@ class _AppPanelRevealState extends State<AppPanelReveal>
           );
         }
 
-        final t = widget.curve.transform(_controller.value).clamp(0.0, 1.0);
+        // FadeTransition 在 opacity == 1.0 时自动零 saveLayer，且保持 Element 树结构稳定不卸载子 State
+        final t = _curved.value.clamp(0.0, 1.0);
         final offset = widget.axis == Axis.vertical
             ? Offset(0, widget.slideOffset * (1.0 - t))
             : Offset(widget.slideOffset * (1.0 - t), 0);
         final sigma = widget.blurSigma * (1.0 - t);
 
-        Widget result = Opacity(
-          opacity: t,
+        Widget result = FadeTransition(
+          opacity: _curved,
           child: Transform.translate(
             offset: offset,
             child: _maybeBlur(

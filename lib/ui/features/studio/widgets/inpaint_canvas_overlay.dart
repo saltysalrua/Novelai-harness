@@ -114,6 +114,20 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 画笔交互状态 (使用局部 notifier 驱动重绘，拖拽期间零整树 setState)
   final List<Offset> _liveStrokePoints = [];
   final ValueNotifier<int> _livePaintRevision = ValueNotifier<int>(0);
+  // 蒙版本体层只监听笔迹/选区/显隐变化，与视口平移缩放彻底解耦：
+  // 画布平移或缩放时直接复用 GPU 缓存图层，避免带橡皮擦笔迹时每帧触发 saveLayer。
+  late final Listenable _maskLayerListenable = Listenable.merge([
+    _livePaintRevision,
+    _liveSelectionNotifier,
+    _maskVisibleNotifier,
+  ]);
+  // 矩形选区描边层单独监听视口缩放以做 2px 反缩放描边，仅 2 个 drawRect 零 saveLayer
+  late final Listenable _selectionBorderListenable = Listenable.merge([
+    _liveSelectionNotifier,
+    _maskVisibleNotifier,
+    _transformController,
+  ]);
+  // 焦点模式视口空间上下文外延框监听集合 (与蒙版本体层解耦)
   late final Listenable _viewportOverlayListenable = Listenable.merge([
     _livePaintRevision,
     _liveSelectionNotifier,
@@ -1157,7 +1171,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                     ),
                                   ),
 
-                                  // 2. 蒙版层：外延框外压暗 + 已提交描边 Picture + 实时描边 + 选区框
+                                  // 2. 蒙版层：外延框外压暗 + 已提交描边 Picture + 实时描边 (与视口平移/缩放解耦)
                                   if (!isAiEdit)
                                     Positioned.fromRect(
                                       key: const ValueKey('inpaint-mask'),
@@ -1166,8 +1180,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                         child: RepaintBoundary(
                                           child: CustomPaint(
                                             painter: _InpaintMaskPainter(
-                                              repaint:
-                                                  _viewportOverlayListenable,
+                                              repaint: _maskLayerListenable,
                                               committedPicture:
                                                   committedPicture,
                                               committedRevision:
@@ -1192,8 +1205,6 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                               hasEffectiveBrushMask:
                                                   inpaint.hasEffectiveBrushMask,
                                               maskVisible: _maskVisibleNotifier,
-                                              transformController:
-                                                  _transformController,
                                               isFocus: isFocus,
                                               contextPadding:
                                                   inpaint.contextPadding,
@@ -1209,6 +1220,33 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                                   context.colors.primary,
                                             ),
                                           ),
+                                        ),
+                                      ),
+                                    ),
+
+                                  // 2b. 独立轻量矩形选区边框层 (仅 2 个 drawRect，随缩放反算 2px 线宽，不牵连蒙版 saveLayer)
+                                  if (!isAiEdit && tool == InpaintTool.rect)
+                                    Positioned.fromRect(
+                                      rect: imageRect,
+                                      child: IgnorePointer(
+                                        child: CustomPaint(
+                                          painter:
+                                              _InpaintSelectionBorderPainter(
+                                                repaint:
+                                                    _selectionBorderListenable,
+                                                baseSelectionRect:
+                                                    inpaint.selectionRect,
+                                                liveSelection:
+                                                    _liveSelectionNotifier,
+                                                hasEffectiveBrushMask: inpaint
+                                                    .hasEffectiveBrushMask,
+                                                maskVisible:
+                                                    _maskVisibleNotifier,
+                                                transformController:
+                                                    _transformController,
+                                                selectionColor:
+                                                    context.colors.primary,
+                                              ),
                                         ),
                                       ),
                                     ),
@@ -1453,26 +1491,29 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
                                 ),
                               ),
 
-                            // 6b. 画笔 / 橡皮实时圆形光标与滑条大小预览层
+                            // 6b. 画笔 / 橡皮实时圆形光标与滑条大小预览层 (独立 RepaintBoundary，鼠标移动零波及底图)
                             if (!isExecuting && !isAiEdit)
                               Positioned.fill(
                                 child: IgnorePointer(
-                                  child: CustomPaint(
-                                    painter: _BrushCursorPainter(
-                                      repaint: _cursorVisualListenable,
-                                      hoverPos: _hoverCanvasPosNotifier,
-                                      sliderPreviewRadius:
-                                          _brushSliderPreviewNotifier,
-                                      transformController: _transformController,
-                                      isSpacePressed: _isSpacePressedNotifier,
-                                      isPanMode: _isPanModeNotifier,
-                                      isActivelyPanning:
-                                          _isActivelyPanningNotifier,
-                                      tool: tool,
-                                      brushRadius: inpaint.brushRadius,
-                                      imageRect: imageRect,
-                                      srcW: srcW,
-                                      srcH: srcH,
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: _BrushCursorPainter(
+                                        repaint: _cursorVisualListenable,
+                                        hoverPos: _hoverCanvasPosNotifier,
+                                        sliderPreviewRadius:
+                                            _brushSliderPreviewNotifier,
+                                        transformController:
+                                            _transformController,
+                                        isSpacePressed: _isSpacePressedNotifier,
+                                        isPanMode: _isPanModeNotifier,
+                                        isActivelyPanning:
+                                            _isActivelyPanningNotifier,
+                                        tool: tool,
+                                        brushRadius: inpaint.brushRadius,
+                                        imageRect: imageRect,
+                                        srcW: srcW,
+                                        srcH: srcH,
+                                      ),
                                     ),
                                   ),
                                 ),

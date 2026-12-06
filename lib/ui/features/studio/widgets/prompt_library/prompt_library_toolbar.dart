@@ -64,15 +64,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
           controller: _searchController,
           hintText: l10n.librarySearchHint,
           debounceDuration: const Duration(milliseconds: 150),
-          onChanged: (val) {
-            final q = val.trim();
-            if (q != _searchQuery) {
-              _mutateState(() => _searchQuery = q);
-            }
-          },
-          onClear: () {
-            _mutateState(() => _searchQuery = '');
-          },
+          onChanged: _applySearchQuery,
+          onClear: () => _applySearchQuery(''),
         );
 
         // 移动端紧凑壳层：顶部栏已展示「词库」标题，此处合并为单行搜索+操作条释放纵向空间

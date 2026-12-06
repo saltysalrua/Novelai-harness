@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -69,6 +70,7 @@ Future<void> copyImageToClipboard(
     } else if (raw) {
       // 原图复制走临时文件路径，保留完整 PNG Chunks 元数据 (位图化会丢失元数据)
       final tempDir = await getTemporaryDirectory();
+      unawaited(_pruneOldClipboardRawFiles(tempDir));
       final tempFile = File(
         p.join(
           tempDir.path,
@@ -92,6 +94,30 @@ Future<void> copyImageToClipboard(
     success ? label : l10n.canvasCopyImageFailed,
     tone: success ? AppToastTone.success : AppToastTone.error,
   );
+}
+
+Future<void> _pruneOldClipboardRawFiles(Directory tempDir) async {
+  try {
+    final files = <({File file, DateTime modified})>[];
+    await for (final entity in tempDir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (!name.startsWith('nai_clipboard_raw_') || !name.endsWith('.png')) {
+        continue;
+      }
+      try {
+        final stat = await entity.stat();
+        files.add((file: entity, modified: stat.modified));
+      } catch (_) {}
+    }
+    if (files.length <= 2) return;
+    files.sort((a, b) => b.modified.compareTo(a.modified));
+    for (final stale in files.skip(2)) {
+      try {
+        await stale.file.delete();
+      } catch (_) {}
+    }
+  } catch (_) {}
 }
 
 Future<Uint8List?> _readPickedFileBytes(PlatformFile file) async {

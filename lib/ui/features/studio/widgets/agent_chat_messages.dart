@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -671,7 +672,8 @@ class UserMessageRow extends StatelessWidget {
                       children: [
                         for (final img in images)
                           ChatImageThumbnail(
-                            bytes: img.bytes,
+                            filePath: img.filePath,
+                            bytes: img.filePath == null ? img.bytes : null,
                             size: 72,
                             onTap: () =>
                                 showImageLightboxBytes(context, img.bytes),
@@ -1021,9 +1023,14 @@ class ToolCallBlock extends StatelessWidget {
             ],
           ),
         ),
-        if (pairedResult?.imageBase64 != null &&
-            pairedResult!.imageBase64!.isNotEmpty)
-          _ToolOutputImagePreview(bytes: pairedResult.imageBytes!),
+        if (pairedResult?.hasToolImage ?? false)
+          _ToolOutputImagePreview(
+            filePath: pairedResult!.imageFilePath,
+            bytes: pairedResult.imageFilePath == null
+                ? pairedResult.imageBytes
+                : null,
+            loadBytes: () => pairedResult.imageBytes,
+          ),
       ],
     );
   }
@@ -1106,23 +1113,39 @@ class ToolResultBlock extends StatelessWidget {
               ),
             ),
           ),
-          if (message.imageBase64 != null && message.imageBase64!.isNotEmpty)
-            _ToolOutputImagePreview(bytes: message.imageBytes!),
+          if (message.hasToolImage)
+            _ToolOutputImagePreview(
+              filePath: message.imageFilePath,
+              bytes: message.imageFilePath == null ? message.imageBytes : null,
+              loadBytes: () => message.imageBytes,
+            ),
         ],
       ),
     );
   }
 }
 
-/// 工具结果附带的图片预览：按面板宽度缓存解码尺寸，并用文件头尺寸预留 AspectRatio 高度。
+/// 工具结果附带的图片预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸。
 class _ToolOutputImagePreview extends StatelessWidget {
-  final Uint8List bytes;
+  final Uint8List? bytes;
+  final String? filePath;
+  final Uint8List? Function()? loadBytes;
 
-  const _ToolOutputImagePreview({required this.bytes});
+  const _ToolOutputImagePreview({
+    this.bytes,
+    this.filePath,
+    this.loadBytes,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final path = filePath;
+    final hasFile = path != null && path.isNotEmpty;
+    final memBytes = bytes;
+    if (!hasFile && (memBytes == null || memBytes.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: LayoutBuilder(
@@ -1135,24 +1158,41 @@ class _ToolOutputImagePreview extends StatelessWidget {
             320,
             1600,
           );
-          final image = GestureDetector(
-            onTap: () => showImageLightboxBytes(context, bytes),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.zoomIn,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Image.memory(
-                  bytes,
+          final imageWidget = hasFile
+              ? Image.file(
+                  File(path),
                   fit: BoxFit.contain,
                   cacheWidth: cacheWidth,
                   filterQuality: FilterQuality.medium,
                   gaplessPlayback: true,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
+                )
+              : Image.memory(
+                  memBytes!,
+                  fit: BoxFit.contain,
+                  cacheWidth: cacheWidth,
+                  filterQuality: FilterQuality.medium,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                );
+          final image = GestureDetector(
+            onTap: () {
+              final raw = memBytes ?? loadBytes?.call();
+              if (raw != null && raw.isNotEmpty) {
+                showImageLightboxBytes(context, raw);
+              }
+            },
+            child: MouseRegion(
+              cursor: SystemMouseCursors.zoomIn,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: imageWidget,
               ),
             ),
           );
-          final probed = probeImageHeaderSize(bytes);
+          final probed = memBytes != null
+              ? probeImageHeaderSize(memBytes)
+              : null;
           if (probed == null) {
             return SizedBox(width: double.infinity, child: image);
           }
@@ -1660,11 +1700,14 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   Widget? _stableRendered;
   int _tailBlockIndex = 0;
 
+  MarkdownStyleSheet? _cachedStyleSheet;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rendered = null;
     _stableRendered = null;
+    _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
   }
 
   @override
@@ -1673,7 +1716,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     if (oldWidget.data != widget.data ||
         oldWidget.isStreaming != widget.isStreaming) {
       _rendered = null;
-      if (!widget.isStreaming) {
+      if (!widget.isStreaming && oldWidget.data != widget.data) {
         _stablePrefix = '';
         _stableRendered = null;
         _tailBlockIndex = 0;
@@ -1713,12 +1756,29 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
         selectable: false,
         softLineBreak: true,
         builders: {'pre': _AgentCodeBlockBuilder()},
-        styleSheet: buildAgentMarkdownStyleSheet(context),
+        styleSheet: _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(context),
       );
 
   @override
   Widget build(BuildContext context) {
     if (!widget.isStreaming) {
+      // 流式收尾时若稳定前缀缓存仍命中当前全文前缀，直接复用稳定块 + 终态尾块，避免收尾帧重解析整篇长文
+      if (_stableRendered != null &&
+          _stablePrefix.isNotEmpty &&
+          widget.data.startsWith(_stablePrefix)) {
+        final tail = widget.data.substring(_stablePrefix.length).trimLeft();
+        return _rendered ??= Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RepaintBoundary(child: _stableRendered!),
+            if (tail.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _buildMarkdown(context, tail),
+            ],
+          ],
+        );
+      }
       return _rendered ??= _buildMarkdown(context, widget.data);
     }
 

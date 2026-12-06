@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
 import '../models/novelai_models.dart';
+import '../services/atomic_file_writer.dart';
+import '../services/novelai_service.dart' show AsyncLock;
 
 /// 自由大画布布局与外部参考图持久化存储服务：
 /// 负责 `canvas_board.json` 原子读写、节点图片还原、`board_refs/` 参考图落盘与孤立文件清理。
@@ -13,6 +16,8 @@ class BoardLayoutStore {
 
   static const String kBoardLayoutFileName = 'canvas_board.json';
   static const String kBoardRefsDirName = 'board_refs';
+  static final AsyncLock _writeLock = AsyncLock();
+  static String? _lastPrunedRefsSignature;
 
   /// 将大画布布局 (节点位置尺寸/便利贴/连线/视口) 写入 canvas_board.json。
   /// [enabled] 为 false 时删除布局文件与 board_refs 目录 (关闭持久化时调用)。
@@ -20,19 +25,37 @@ class BoardLayoutStore {
     CanvasBoardData data, {
     required String saveDir,
     bool enabled = true,
-  }) async {
+  }) => _writeLock.runExclusive(() async {
     if (saveDir.isEmpty) return;
     final layoutFile = File(p.join(saveDir, kBoardLayoutFileName));
     if (!enabled) {
+      _lastPrunedRefsSignature = null;
       await deleteIfExists(layoutFile);
       await deleteIfExists(Directory(p.join(saveDir, kBoardRefsDirName)));
       return;
     }
 
     try {
-      await atomicWriteString(layoutFile, jsonEncode(data.toJson()));
-      await _pruneBoardRefs(data, saveDir);
+      final jsonMap = data.toJson();
+      final encoded = await Isolate.run(() => jsonEncode(jsonMap));
+      await atomicWriteString(layoutFile, encoded);
+      // 仅当参考图节点集合相对上次发生变化时才扫描 board_refs/，视口平移缩放跳过目录枚举
+      final sig = _refsSignature(data, saveDir);
+      if (sig != _lastPrunedRefsSignature) {
+        _lastPrunedRefsSignature = sig;
+        await _pruneBoardRefs(data, saveDir);
+      }
     } catch (_) {}
+  });
+
+  static String _refsSignature(CanvasBoardData data, String saveDir) {
+    final paths = <String>[
+      for (final node in data.imageNodes)
+        if (node.image.localFilePath != null &&
+            node.image.localFilePath!.isNotEmpty)
+          node.image.localFilePath!,
+    ]..sort();
+    return '$saveDir|${paths.join(',')}';
   }
 
   /// 从 canvas_board.json 恢复大画布布局。
@@ -99,7 +122,28 @@ class BoardLayoutStore {
     }
   }
 
-  /// 把参考图字节写入 board_refs 子目录 (纯画布卡片，不进生图历史)
+  /// 异步将参考图字节原子写入 board_refs 子目录 (不阻塞主 Isolate)
+  static Future<String?> writeBoardReferenceImageAsync(
+    List<int> bytes, {
+    required String saveDir,
+    required String imageId,
+    String ext = '.png',
+  }) async {
+    if (saveDir.isEmpty || bytes.isEmpty) return null;
+    final refsDir = Directory(p.join(saveDir, kBoardRefsDirName));
+    final safeId = imageId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final normalizedExt = ext.startsWith('.') ? ext : '.$ext';
+    final filePath = p.join(refsDir.path, '$safeId$normalizedExt');
+    try {
+      await AtomicFileWriter.writeBytes(File(filePath), bytes);
+      _lastPrunedRefsSignature = null;
+      return filePath;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 把参考图字节写入 board_refs 子目录 (同步兼容入口)
   static String? writeBoardReferenceImage(
     List<int> bytes, {
     required String saveDir,
@@ -108,34 +152,25 @@ class BoardLayoutStore {
   }) {
     if (saveDir.isEmpty || bytes.isEmpty) return null;
     final refsDir = Directory(p.join(saveDir, kBoardRefsDirName));
-    if (!refsDir.existsSync()) {
-      refsDir.createSync(recursive: true);
-    }
     final safeId = imageId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final normalizedExt = ext.startsWith('.') ? ext : '.$ext';
     final filePath = p.join(refsDir.path, '$safeId$normalizedExt');
     try {
-      File(filePath).writeAsBytesSync(bytes);
+      AtomicFileWriter.writeBytesSync(File(filePath), bytes);
+      _lastPrunedRefsSignature = null;
       return filePath;
     } catch (_) {
       return null;
     }
   }
 
-  /// 原子写入文本文件 (先写同目录 `.tmp` 并 flush，再原子重命名覆盖目标)
-  static Future<void> atomicWriteString(File file, String content) async {
-    final parent = file.parent;
-    if (!parent.existsSync()) {
-      await parent.create(recursive: true);
-    }
-    final tmpFile = File('${file.path}.tmp');
-    await tmpFile.writeAsString(content, flush: true);
-    await tmpFile.rename(file.path);
-  }
+  /// 原子写入文本文件 (唯一临时后缀 + flush + 原子重命名覆盖)
+  static Future<void> atomicWriteString(File file, String content) =>
+      AtomicFileWriter.writeString(file, content);
 
   static Future<void> deleteIfExists(FileSystemEntity entity) async {
     try {
-      if (entity.existsSync()) {
+      if (await entity.exists()) {
         await entity.delete(recursive: true);
       }
     } catch (_) {}

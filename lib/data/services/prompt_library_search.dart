@@ -198,6 +198,12 @@ class PromptLibrarySearchService {
   static final RegExp _weightWrapRegex = RegExp(
     r'^-?\d+(?:\.\d+)?::|::$|(?<=:)\s*-?\d+(?:\.\d+)?$',
   );
+  static final RegExp _standaloneNumberRegex = RegExp(
+    r'(?:^|\s)-?\d+(?:\.\d+)?(?=\s|$)',
+  );
+  static final RegExp _edgeCurlySquareBracketsRegex = RegExp(
+    r'^[\{\[]+|[\}\]]+$',
+  );
   static final RegExp _outerBracketsRegex = RegExp(r'^[\{\[\(]+|[\}\]\)]+$');
   static final RegExp _querySplitRegex = RegExp(r'[\s,，、/|;；]+');
   static final RegExp _tagSplitRegex = RegExp(r'[,，、\n\r]+');
@@ -223,7 +229,7 @@ class PromptLibrarySearchService {
     if (s.isEmpty) return '';
     // 清理 NAI 权重语法 (如 1.2::fox ears::) 与常见括号包裹
     s = s.replaceAll('::', ' ');
-    s = s.replaceAll(RegExp(r'(?:^|\s)-?\d+(?:\.\d+)?(?=\s|$)'), ' ');
+    s = s.replaceAll(_standaloneNumberRegex, ' ');
     while (s.isNotEmpty) {
       final trimmed = s.trim();
       if ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
@@ -235,7 +241,7 @@ class PromptLibrarySearchService {
       }
     }
     s = s.replaceAll(_weightWrapRegex, '');
-    s = s.replaceAll(RegExp(r'^[\{\[]+|[\}\]]+$'), '');
+    s = s.replaceAll(_edgeCurlySquareBracketsRegex, '');
     return normalizeText(s);
   }
 

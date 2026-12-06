@@ -95,17 +95,13 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
     if (reduceMotion || AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, innerChild) {
-        final t = curve.transform(animation.value).clamp(0.0, 1.0);
-        final scale = startScale + (1.0 - startScale) * t;
-        return Opacity(
-          opacity: t,
-          child: Transform.scale(scale: scale, child: innerChild),
-        );
-      },
-      child: child,
+    final curved = CurvedAnimation(parent: animation, curve: curve);
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: startScale, end: 1.0).animate(curved),
+        child: child,
+      ),
     );
   }
 }
@@ -192,17 +188,13 @@ class AppModalPageRoute<T> extends PageRoute<T> {
     if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, innerChild) {
-        final t = curve.transform(animation.value).clamp(0.0, 1.0);
-        final scale = startScale + (1.0 - startScale) * t;
-        return Opacity(
-          opacity: t,
-          child: Transform.scale(scale: scale, child: innerChild),
-        );
-      },
-      child: child,
+    final curved = CurvedAnimation(parent: animation, curve: curve);
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: startScale, end: 1.0).animate(curved),
+        child: child,
+      ),
     );
   }
 }

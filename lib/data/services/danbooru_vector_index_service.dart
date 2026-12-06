@@ -512,10 +512,8 @@ class NhvecCodec {
     if (cursor + expectedVecBytes > bytes.length) {
       throw const FormatException('NHVEC1 向量数据区截断');
     }
-    // 复制紧凑切片，释放原始大 buffer（特别是 gzip 解压后的临时字节）
-    final vecSlice = Uint8List.fromList(
-      bytes.sublist(cursor, cursor + expectedVecBytes),
-    );
+    // sublist 已分配独立紧凑切片，释放原始大 buffer（特别是 gzip 解压后的临时字节）
+    final vecSlice = bytes.sublist(cursor, cursor + expectedVecBytes);
     final int8View = info.quantization == VectorQuantizationType.int8
         ? Int8List.view(vecSlice.buffer, vecSlice.offsetInBytes, vecSlice.length)
         : null;
@@ -539,6 +537,46 @@ _LoadedDanbooruIndex _decodeIndexFromFileIsolate(String filePath) {
   final file = File(filePath);
   final raw = file.readAsBytesSync();
   return NhvecCodec._decode(raw, fileSizeBytes: raw.length);
+}
+
+/// 后台 Isolate 校验、解压并原子落盘 `.nhvec` 索引文件（避免主线程冻结）
+_LoadedDanbooruIndex _installIndexFileIsolate(
+  ({String sourcePath, String targetPath}) args,
+) {
+  final raw = File(args.sourcePath).readAsBytesSync();
+  final plain = NhvecCodec.maybeGunzip(raw);
+  final decoded = NhvecCodec._decode(plain, fileSizeBytes: plain.length);
+
+  final targetDir = Directory(p.dirname(args.targetPath));
+  if (!targetDir.existsSync()) {
+    targetDir.createSync(recursive: true);
+  }
+  final tmpPath =
+      '${args.targetPath}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp';
+  final tmpFile = File(tmpPath);
+  try {
+    tmpFile.writeAsBytesSync(plain, flush: true);
+    // 直接原子重命名覆盖目标文件，不先删旧文件避免崩溃丢库
+    tmpFile.renameSync(args.targetPath);
+  } catch (_) {
+    try {
+      if (tmpFile.existsSync()) tmpFile.deleteSync();
+    } catch (_) {}
+    rethrow;
+  }
+  return decoded;
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) {
+    value = data;
+  }
+
+  @override
+  void close() {}
 }
 
 /// 本地 Danbooru 量化向量索引服务
@@ -638,11 +676,10 @@ class DanbooruVectorIndexService {
   /// 从本地文件导入 `.nhvec` 或 `.nhvec.gz` 向量底包
   Future<DanbooruVectorIndexInfo> installFromLocalFile(String sourcePath) async {
     final src = File(sourcePath);
-    if (!src.existsSync()) {
+    if (!await src.exists()) {
       throw const SemanticSearchException('所选向量底包文件不存在');
     }
-    final raw = await src.readAsBytes();
-    return _validateAndInstallBytes(raw);
+    return _validateAndInstallFromFile(sourcePath);
   }
 
   /// 在线拉取 GitHub Releases 向量包清单（超时或网络异常自动回退内置清单）
@@ -693,44 +730,62 @@ class DanbooruVectorIndexService {
       );
     }
     final total = resp.contentLength;
-    final builder = BytesBuilder(copy: false);
-    var received = 0;
-    await for (final chunk in resp.stream.timeout(const Duration(seconds: 45))) {
-      builder.add(chunk);
-      received += chunk.length;
-      onProgress?.call(received, total);
-    }
-    final downloaded = builder.takeBytes();
-    final expectHash = expectedSha256?.trim().toLowerCase() ?? '';
-    if (expectHash.isNotEmpty) {
-      final actualHash = sha256.convert(downloaded).toString().toLowerCase();
-      if (actualHash != expectHash) {
-        throw const SemanticSearchException('向量包 SHA-256 校验失败，请重试下载');
-      }
-    }
-    return _validateAndInstallBytes(downloaded);
-  }
-
-  Future<DanbooruVectorIndexInfo> _validateAndInstallBytes(
-    Uint8List raw,
-  ) async {
-    // 若是 gzip 则解压后落盘成未压缩 .nhvec，后续按需加载更快且支持 8KB 读头
-    final plain = NhvecCodec.maybeGunzip(raw);
-    final decoded = NhvecCodec._decode(plain, fileSizeBytes: plain.length);
-
     final targetPath = await _resolveIndexPath();
     final targetDir = Directory(p.dirname(targetPath));
-    if (!targetDir.existsSync()) {
-      targetDir.createSync(recursive: true);
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
     }
-    final tmpFile = File('$targetPath.tmp');
-    await tmpFile.writeAsBytes(plain, flush: true);
-    final targetFile = File(targetPath);
-    if (targetFile.existsSync()) {
-      await targetFile.delete();
-    }
-    await tmpFile.rename(targetPath);
+    final downloadTmp = File(
+      '$targetPath.dl.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
+    final expectHash = expectedSha256?.trim().toLowerCase() ?? '';
+    final digestSink = _DigestSink();
+    final hashInput = expectHash.isNotEmpty
+        ? sha256.startChunkedConversion(digestSink)
+        : null;
+    final fileSink = downloadTmp.openWrite();
+    var received = 0;
+    try {
+      await for (final chunk
+          in resp.stream.timeout(const Duration(seconds: 45))) {
+        fileSink.add(chunk);
+        hashInput?.add(chunk);
+        received += chunk.length;
+        onProgress?.call(received, total);
+      }
+      await fileSink.flush();
+      await fileSink.close();
+      hashInput?.close();
 
+      if (expectHash.isNotEmpty) {
+        final actualHash = digestSink.value?.toString().toLowerCase() ?? '';
+        if (actualHash != expectHash) {
+          throw const SemanticSearchException('向量包 SHA-256 校验失败，请重试下载');
+        }
+      }
+      return await _validateAndInstallFromFile(downloadTmp.path);
+    } catch (_) {
+      try {
+        await fileSink.close();
+      } catch (_) {}
+      rethrow;
+    } finally {
+      try {
+        if (await downloadTmp.exists()) {
+          await downloadTmp.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<DanbooruVectorIndexInfo> _validateAndInstallFromFile(
+    String sourcePath,
+  ) async {
+    final targetPath = await _resolveIndexPath();
+    final decoded = await compute(
+      _installIndexFileIsolate,
+      (sourcePath: sourcePath, targetPath: targetPath),
+    );
     _loaded = decoded;
     _headerCache = decoded.info;
     _touchIdleTimer();
@@ -956,32 +1011,28 @@ class DanbooruVectorIndexService {
       switch (quant) {
         case VectorQuantizationType.int8:
           final offset = i * rowBytes;
-          final slice = Int8List.sublistView(int8View!, offset, offset + dim);
-          rawSim = VectorQuantizer.dotFloat32Int8(queryVec, slice, scales![i]);
+          rawSim = VectorQuantizer.dotFloat32Int8(
+            queryVec,
+            int8View!,
+            scales![i],
+            offset: offset,
+          );
         case VectorQuantizationType.int4:
           final offset = i * rowBytes;
-          final slice = Uint8List.sublistView(
-            vecBytes,
-            offset,
-            offset + rowBytes,
-          );
           rawSim = VectorQuantizer.dotFloat32Int4(
             queryVec,
-            slice,
+            vecBytes,
             dim,
             scales![i],
+            offset: offset,
           );
         case VectorQuantizationType.binary:
           final offset = i * rowBytes;
-          final slice = Uint8List.sublistView(
-            vecBytes,
-            offset,
-            offset + rowBytes,
-          );
           rawSim = VectorQuantizer.hammingSimilarityBinary(
             queryBinary!,
-            slice,
+            vecBytes,
             dim,
+            bOffset: offset,
           );
       }
 

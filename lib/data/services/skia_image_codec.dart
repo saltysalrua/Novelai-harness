@@ -55,7 +55,55 @@ Future<RawRgbaImage?> decodeToRawRgba(Uint8List bytes) async {
   }
 }
 
-/// 把裸 RGBA 编码为 PNG 字节 (Skia 无损编码)。
+/// 解码图片并一步缩放到最长边不超过 [maxSide] 的裸 RGBA。
+///
+/// 在 Impeller 下通过 `ui.instantiateImageCodecWithSize` 先在解码阶段降采样，
+/// 避免把 4K 原图上传成 64MB GPU 纹理后再整帧回读到 CPU。
+Future<RawRgbaImage?> decodeToRawRgbaResized(
+  Uint8List bytes, {
+  required int maxSide,
+}) async {
+  if (bytes.isEmpty || maxSide <= 0) return null;
+  ui.Codec? codec;
+  try {
+    // instantiateImageCodecWithSize 内部通过 ImageDescriptor.encoded 接管并释放 buffer
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (width, height) {
+        final longest = width > height ? width : height;
+        if (longest <= maxSide) {
+          return ui.TargetImageSize(width: width, height: height);
+        }
+        final scale = maxSide / longest;
+        return ui.TargetImageSize(
+          width: (width * scale).round().clamp(1, maxSide),
+          height: (height * scale).round().clamp(1, maxSide),
+        );
+      },
+    );
+    final frame = await codec.getNextFrame();
+    try {
+      final data = await frame.image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (data == null || data.lengthInBytes == 0) return null;
+      return RawRgbaImage(
+        rgba: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        width: frame.image.width,
+        height: frame.image.height,
+      );
+    } finally {
+      frame.image.dispose();
+    }
+  } catch (_) {
+    return null;
+  } finally {
+    codec?.dispose();
+  }
+}
+
+/// 把裸 RGBA 编码为 PNG 字节 (无损编码)。
 ///
 /// 仅限根 isolate 调用。内部输入恒为有效像素缓冲 (调用方保证长度匹配)，
 /// 编码失败抛 [StateError]。

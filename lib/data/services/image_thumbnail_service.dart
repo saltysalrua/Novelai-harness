@@ -15,6 +15,8 @@ abstract final class ImageThumbnailService {
     if (bytes.isEmpty) return null;
     ui.Codec? codec;
     try {
+      // 注：ui.instantiateImageCodecWithSize 内部通过 ImageDescriptor.encoded 接管并自动释放 ImmutableBuffer，
+      // 二次调用 buffer.dispose() 会触发 dart:ui 断言异常。
       final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       codec = await ui.instantiateImageCodecWithSize(
         buffer,

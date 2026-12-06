@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
+import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/prompt_image_probe.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/widgets/app_pan_gesture_region.dart';
@@ -80,10 +81,18 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
     final colors = context.colors;
     final l10n = context.l10n;
     final viewModel = widget.viewModel;
-    final config = viewModel.watermarkConfig;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    return ValueListenableBuilder<WatermarkConfig>(
+      valueListenable: viewModel.watermarkNotifier,
+      builder: (context, config, _) {
+        if (config.imageBytes != _lastImageBytes) {
+          _lastImageBytes = config.imageBytes;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _resolveImageAspect();
+          });
+        }
+        return LayoutBuilder(
+          builder: (context, constraints) {
         final canvasSize = constraints.biggest;
         if (canvasSize.width <= 0 || canvasSize.height <= 0) {
           return const SizedBox.shrink();
@@ -253,28 +262,37 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                 ),
                               ],
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: Opacity(
-                                opacity: config.opacity.clamp(0.1, 1.0),
-                                child:
-                                    config.imageBytes != null &&
-                                        config.imageBytes!.isNotEmpty
-                                    ? Image.memory(
-                                        config.imageBytes!,
-                                        fit: BoxFit.contain,
-                                        gaplessPlayback: true,
-                                      )
-                                    : Container(
-                                        color: colors.cardBackground,
-                                        child: Center(
-                                          child: Icon(
-                                            Icons.branding_watermark,
-                                            size: 28,
-                                            color: colors.primary,
+                            child: RepaintBoundary(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: Opacity(
+                                  opacity: config.opacity.clamp(0.1, 1.0),
+                                  child:
+                                      config.imageBytes != null &&
+                                          config.imageBytes!.isNotEmpty
+                                      ? Image.memory(
+                                          config.imageBytes!,
+                                          fit: BoxFit.contain,
+                                          gaplessPlayback: true,
+                                          cacheWidth:
+                                              (canvasSize.width *
+                                                      MediaQuery.devicePixelRatioOf(
+                                                        context,
+                                                      ))
+                                                  .round()
+                                                  .clamp(128, 1024),
+                                        )
+                                      : Container(
+                                          color: colors.cardBackground,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.branding_watermark,
+                                              size: 28,
+                                              color: colors.primary,
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                ),
                               ),
                             ),
                           ),
@@ -437,6 +455,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                 ),
               ),
           ],
+        );
+          },
         );
       },
     );

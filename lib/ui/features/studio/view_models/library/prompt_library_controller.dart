@@ -996,6 +996,7 @@ class PromptLibraryController extends ChangeNotifier {
     _autoSyncPeriodicTimer = null;
     _vectorSyncDebounceTimer?.cancel();
     _vectorSyncDebounceTimer = null;
+    PromptLibraryVectorService.instance.releaseMemoryCache();
     super.dispose();
   }
 }

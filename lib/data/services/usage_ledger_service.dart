@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../core/harness/types.dart';
+import 'atomic_file_writer.dart';
 
 /// 账单统计周期
 /// 账单统计周期 (纯结构化枚举，UI 文案由 l10n billPeriod* 词条接管)
@@ -52,10 +54,20 @@ class UsageLedgerService {
 
   File? _ledgerFile;
   Future<void>? _pendingWrite;
+  Timer? _debounceTimer;
   bool _dirty = false;
+
+  static const Duration _persistDebounce = Duration(seconds: 2);
 
   /// 退出和测试时等待最新账本落盘；记账本身只更新内存，不阻塞 UI。
   Future<void> flush() async {
+    if (_debounceTimer != null) {
+      _debounceTimer!.cancel();
+      _debounceTimer = null;
+      if (_dirty) {
+        _startPersistNow();
+      }
+    }
     while (_pendingWrite != null) {
       await _pendingWrite;
     }
@@ -437,6 +449,15 @@ class UsageLedgerService {
   }
 
   void _schedulePersist() {
+    if (_pendingWrite != null) return;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_persistDebounce, () {
+      _debounceTimer = null;
+      if (_dirty) _startPersistNow();
+    });
+  }
+
+  void _startPersistNow() {
     _pendingWrite ??= _persist().whenComplete(() {
       _pendingWrite = null;
       if (_dirty) _schedulePersist();
@@ -452,9 +473,7 @@ class UsageLedgerService {
         // isolate 消息复制得到此时的快照，编码期间的新记录由下一次循环保存。
         final data = _data;
         final encoded = await Isolate.run(() => jsonEncode(data));
-        final tmp = File('${file.path}.tmp');
-        await tmp.writeAsString('$encoded\n', flush: true);
-        await tmp.rename(file.path);
+        await AtomicFileWriter.writeString(file, '$encoded\n');
       } catch (_) {
         // 落盘失败不影响主流程，内存数据仍可用于本会话统计。
       }

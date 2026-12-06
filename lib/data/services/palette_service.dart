@@ -37,8 +37,11 @@ class PaletteService {
   /// 同一张图重复查看调色盘/自适应取色零开销。
   Future<ImagePalette?> extract(Uint8List bytes, {String? cacheKey}) async {
     if (cacheKey != null) {
-      final cached = _cache[cacheKey];
-      if (cached != null) return cached;
+      final cached = _cache.remove(cacheKey);
+      if (cached != null) {
+        _cache[cacheKey] = cached;
+        return cached;
+      }
     }
     if (bytes.isEmpty) return null;
 

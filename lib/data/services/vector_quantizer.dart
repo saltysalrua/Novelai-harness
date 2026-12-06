@@ -118,17 +118,20 @@ class VectorQuantizer {
     return Int8QuantizedVector(data: data, scale: scale);
   }
 
-  /// 非对称点积：高精度 Float32 Query × Int8 存储向量
+  /// 非对称点积：高精度 Float32 Query × Int8 存储向量（支持偏移零拷贝切片）
   static double dotFloat32Int8(
     Float32List query,
     Int8List quantized,
-    double scale,
-  ) {
+    double scale, {
+    int offset = 0,
+  }) {
     if (scale == 0.0) return 0.0;
-    final len = math.min(query.length, quantized.length);
+    final avail = quantized.length - offset;
+    if (avail <= 0) return 0.0;
+    final len = math.min(query.length, avail);
     var sum = 0.0;
     for (var i = 0; i < len; i++) {
-      sum += query[i] * quantized[i];
+      sum += query[i] * quantized[offset + i];
     }
     return sum * scale;
   }
@@ -161,25 +164,27 @@ class VectorQuantizer {
     return Int4QuantizedVector(packed: packed, dimensions: n, scale: scale);
   }
 
-  /// 非对称点积：高精度 Float32 Query × Int4 打包向量
+  /// 非对称点积：高精度 Float32 Query × Int4 打包向量（支持偏移零拷贝切片）
   static double dotFloat32Int4(
     Float32List query,
     Uint8List packed,
     int dimensions,
-    double scale,
-  ) {
+    double scale, {
+    int offset = 0,
+  }) {
     if (scale == 0.0) return 0.0;
     final len = math.min(query.length, dimensions);
     var sum = 0.0;
-    var byteIdx = 0;
+    var byteIdx = offset;
+    final maxByte = packed.length;
     var i = 0;
-    for (; i + 1 < len; i += 2, byteIdx++) {
+    for (; i + 1 < len && byteIdx < maxByte; i += 2, byteIdx++) {
       final b = packed[byteIdx];
       final q0 = (b & 0x0F) - 8;
       final q1 = ((b >> 4) & 0x0F) - 8;
       sum += query[i] * q0 + query[i + 1] * q1;
     }
-    if (i < len && byteIdx < packed.length) {
+    if (i < len && byteIdx < maxByte) {
       final q0 = (packed[byteIdx] & 0x0F) - 8;
       sum += query[i] * q0;
     }
@@ -200,18 +205,21 @@ class VectorQuantizer {
     return packed;
   }
 
-  /// 二值向量归一化汉明相似度（范围 [-1.0, 1.0]，1.0 表示完全一致）
+  /// 二值向量归一化汉明相似度（范围 [-1.0, 1.0]，1.0 表示完全一致；支持偏移零拷贝）
   static double hammingSimilarityBinary(
     Uint8List a,
     Uint8List b,
-    int dimensions,
-  ) {
+    int dimensions, {
+    int bOffset = 0,
+  }) {
     if (dimensions <= 0) return 0.0;
-    final byteCount = math.min(math.min(a.length, b.length), (dimensions + 7) >> 3);
+    final bAvail = b.length - bOffset;
+    if (bAvail <= 0) return 0.0;
+    final byteCount = math.min(math.min(a.length, bAvail), (dimensions + 7) >> 3);
     var diffBits = 0;
     final table = _popcountTable;
     for (var i = 0; i < byteCount; i++) {
-      diffBits += table[a[i] ^ b[i]];
+      diffBits += table[a[i] ^ b[bOffset + i]];
     }
     // 将汉明距离 d ∈ [0, D] 映射到近似余弦范围 [-1, 1]：1 - 2*d/D
     return 1.0 - (2.0 * diffBits) / dimensions;

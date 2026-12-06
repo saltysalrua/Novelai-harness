@@ -145,23 +145,28 @@ class _AppSkeletonBoxState extends State<AppSkeletonBox>
         Color.lerp(colors.mutedBackground, colors.borderDefault, 0.45) ??
         colors.mutedBackground;
 
-    final box = SizedBox(
+    final resolvedBorderRadius = widget.shape == BoxShape.circle
+        ? null
+        : (widget.borderRadius ?? BorderRadius.circular(widget.radius));
+
+    Widget buildBox(double opacity) => SizedBox(
       width: widget.width,
       height: widget.height,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: resolvedColor,
+          // 直接调制纯色 alpha，彻底避免 Opacity 触发 GPU saveLayer
+          color: resolvedColor.withValues(
+            alpha: (resolvedColor.a * opacity).clamp(0.0, 1.0),
+          ),
           shape: widget.shape,
-          borderRadius: widget.shape == BoxShape.circle
-              ? null
-              : (widget.borderRadius ?? BorderRadius.circular(widget.radius)),
+          borderRadius: resolvedBorderRadius,
         ),
       ),
     );
 
     if (!_shouldAnimate) {
       final staticOpacity = ((1.0 + widget.minOpacity) * 0.5).clamp(0.0, 1.0);
-      return Opacity(opacity: staticOpacity, child: box);
+      return buildBox(staticOpacity);
     }
 
     final minOp = widget.minOpacity.clamp(0.0, 1.0);
@@ -169,13 +174,12 @@ class _AppSkeletonBoxState extends State<AppSkeletonBox>
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (context, child) {
+        builder: (context, _) {
           // 0 -> 0.5 -> 1.0 平滑余弦呼吸 (1.0 -> minOp -> 1.0)
           final wave = 0.5 + 0.5 * math.cos(_controller.value * 2.0 * math.pi);
           final opacity = (minOp + (1.0 - minOp) * wave).clamp(0.0, 1.0);
-          return Opacity(opacity: opacity, child: child);
+          return buildBox(opacity);
         },
-        child: box,
       ),
     );
   }

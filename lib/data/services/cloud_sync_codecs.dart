@@ -40,6 +40,8 @@ class SessionImageExtractResult {
 /// 全域云同步各模块纯数据编解码、脱敏与合并助手（无网络依赖，便于纯 Dart 单元测试）
 class CloudSyncCodecs {
   static const String sessionBlobPrefix = 'cloud_blob://';
+  static const String sessionRawBlobPrefix = 'cloud_blob_raw://';
+  static const String sessionOmittedImagePrefix = 'cloud_omitted_image://';
 
   static final RegExp _sensitiveHeaderKeyPattern = RegExp(
     r'(auth|token|key|secret|cookie|password|credential|session)',
@@ -51,7 +53,7 @@ class CloudSyncCodecs {
   );
 
   static final RegExp _cloudBlobRefPattern = RegExp(
-    r'cloud_blob://([a-f0-9]{64})/([a-zA-Z0-9._+-]+/[a-zA-Z0-9._+-]+)',
+    r'cloud_blob(_raw)?://([a-f0-9]{64})/([a-zA-Z0-9._+-]+/[a-zA-Z0-9._+-]+)',
   );
 
   /// 计算稳定内容 SHA-256 摘要（对 Map 键递归排序，避免键序抖动导致误判本地变更）
@@ -644,41 +646,114 @@ class CloudSyncCodecs {
 
   // ------------------------- 5. 会话历史图片剥离与 gzip 打包 -------------------------
 
-  /// 剥离或提取 JSONL 中的 `data:image/...;base64,...` 内嵌大图
+  static String _extractOrOmitBase64Image({
+    required String mime,
+    required String b64,
+    required bool includeImages,
+    required String blobPrefix,
+    required Map<String, CloudPendingBlob> blobsByHash,
+  }) {
+    if (!includeImages || b64.isEmpty) {
+      return '$sessionOmittedImagePrefix$mime';
+    }
+    try {
+      final bytes = Uint8List.fromList(base64Decode(b64));
+      if (bytes.isEmpty) return '$sessionOmittedImagePrefix$mime';
+      final hash = sha256Bytes(bytes);
+      final ext = switch (mime.toLowerCase()) {
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        _ => 'png',
+      };
+      blobsByHash.putIfAbsent(
+        hash,
+        () => CloudPendingBlob(
+          hash: hash,
+          bytes: bytes,
+          ext: ext,
+          mimeType: mime,
+        ),
+      );
+      return '$blobPrefix$hash/$mime';
+    } catch (_) {
+      return '$sessionOmittedImagePrefix$mime';
+    }
+  }
+
+  /// 剥离或提取 JSONL 中的内嵌图片（兼容 Pi JSONL 裸 Base64 `type == "image"` 块与 `data:image/...;base64,...` URI）
   static SessionImageExtractResult processSessionImages(
     String jsonl, {
     required bool includeImages,
   }) {
     final blobsByHash = <String, CloudPendingBlob>{};
-    final processed = jsonl.replaceAllMapped(_dataImageUriPattern, (match) {
+    String stage1 = jsonl;
+
+    // 1) 处理 Pi JSONL 中的结构化裸 Base64 图片块: {"type":"image","mimeType":"image/png","data":"<raw b64>"}
+    if (jsonl.contains('"image"')) {
+      final lines = jsonl.split('\n');
+      var changedAnyLine = false;
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (!line.contains('"image"')) continue;
+        final trimmed = line.trim();
+        if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
+        try {
+          final decoded = jsonDecode(trimmed);
+          if (decoded is! Map<String, dynamic>) continue;
+          final msg = decoded['message'];
+          if (msg is! Map<String, dynamic>) continue;
+          final content = msg['content'];
+          if (content is! List) continue;
+          var lineModified = false;
+          for (final part in content) {
+            if (part is! Map<String, dynamic>) continue;
+            if (part['type'] != 'image') continue;
+            final data = part['data'];
+            if (data is! String || data.isEmpty) continue;
+            if (data.startsWith(sessionBlobPrefix) ||
+                data.startsWith(sessionRawBlobPrefix) ||
+                data.startsWith(sessionOmittedImagePrefix) ||
+                data.startsWith('data:')) {
+              continue;
+            }
+            final mime = (part['mimeType'] as String?)?.trim();
+            final effectiveMime = (mime != null && mime.isNotEmpty)
+                ? mime
+                : 'image/png';
+            part['data'] = _extractOrOmitBase64Image(
+              mime: effectiveMime,
+              b64: data,
+              includeImages: includeImages,
+              blobPrefix: sessionRawBlobPrefix,
+              blobsByHash: blobsByHash,
+            );
+            lineModified = true;
+          }
+          if (lineModified) {
+            lines[i] = jsonEncode(decoded);
+            changedAnyLine = true;
+          }
+        } catch (_) {
+          // 非法 JSON 行保持原样，继续后续处理
+        }
+      }
+      if (changedAnyLine) {
+        stage1 = lines.join('\n');
+      }
+    }
+
+    // 2) 兼容处理文本/JSON 中可能出现的 data:image/...;base64,... URI
+    final processed = stage1.replaceAllMapped(_dataImageUriPattern, (match) {
       final mime = match.group(1) ?? 'image/png';
       final b64 = match.group(2) ?? '';
-      if (!includeImages || b64.isEmpty) {
-        return 'cloud_omitted_image://$mime';
-      }
-      try {
-        final bytes = Uint8List.fromList(base64Decode(b64));
-        if (bytes.isEmpty) return 'cloud_omitted_image://$mime';
-        final hash = sha256Bytes(bytes);
-        final ext = switch (mime.toLowerCase()) {
-          'image/jpeg' => 'jpg',
-          'image/webp' => 'webp',
-          'image/gif' => 'gif',
-          _ => 'png',
-        };
-        blobsByHash.putIfAbsent(
-          hash,
-          () => CloudPendingBlob(
-            hash: hash,
-            bytes: bytes,
-            ext: ext,
-            mimeType: mime,
-          ),
-        );
-        return '$sessionBlobPrefix$hash/$mime';
-      } catch (_) {
-        return 'cloud_omitted_image://$mime';
-      }
+      return _extractOrOmitBase64Image(
+        mime: mime,
+        b64: b64,
+        includeImages: includeImages,
+        blobPrefix: sessionBlobPrefix,
+        blobsByHash: blobsByHash,
+      );
     });
     return SessionImageExtractResult(
       jsonl: processed,
@@ -690,25 +765,27 @@ class CloudSyncCodecs {
   static List<String> extractSessionBlobHashes(String jsonl) {
     final hashes = <String>{};
     for (final m in _cloudBlobRefPattern.allMatches(jsonl)) {
-      final h = m.group(1);
+      final h = m.group(2);
       if (h != null && h.length == 64) hashes.add(h);
     }
     return hashes.toList(growable: false);
   }
 
-  /// 将会话 JSONL 中的 `cloud_blob://<sha256>/<mime>` 还原为 `data:<mime>;base64,...`
+  /// 将会话 JSONL 中的 `cloud_blob://` / `cloud_blob_raw://` 还原为对应 data URI 或裸 Base64
   static String restoreSessionImages(
     String jsonl,
     Map<String, Uint8List> blobMap,
   ) {
     return jsonl.replaceAllMapped(_cloudBlobRefPattern, (match) {
-      final hash = match.group(1) ?? '';
-      final mime = match.group(2) ?? 'image/png';
+      final isRaw = match.group(1) == '_raw';
+      final hash = match.group(2) ?? '';
+      final mime = match.group(3) ?? 'image/png';
       final bytes = blobMap[hash];
       if (bytes == null || bytes.isEmpty) {
-        return 'cloud_omitted_image://$mime';
+        return '$sessionOmittedImagePrefix$mime';
       }
-      return 'data:$mime;base64,${base64Encode(bytes)}';
+      final b64 = base64Encode(bytes);
+      return isRaw ? b64 : 'data:$mime;base64,$b64';
     });
   }
 

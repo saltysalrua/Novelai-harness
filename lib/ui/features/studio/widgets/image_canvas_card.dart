@@ -45,6 +45,9 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   bool _tickerEnabled = true;
   bool _targetShowSidebar = false;
 
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+  late Listenable _cardListenable;
+
   late final CanvasStreamController _stream = CanvasStreamController();
   late final AnimationController _historyController;
   late final AnimationController _buttonController;
@@ -84,7 +87,12 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       reverseCurve: AppMotionCurves.closeEase,
     );
 
+    _cardListenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.layout,
+    ]);
     widget.viewModel.addListener(_onViewModelChanged);
+    widget.viewModel.layout.addListener(_onViewModelChanged);
   }
 
   @override
@@ -102,7 +110,13 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.layout.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
+      widget.viewModel.layout.addListener(_onViewModelChanged);
+      _cardListenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.layout,
+      ]);
     }
     if (_lastVmHistoryOpen != widget.viewModel.canvasHistoryOpen) {
       _lastVmHistoryOpen = widget.viewModel.canvasHistoryOpen;
@@ -117,6 +131,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   @override
   void dispose() {
     widget.viewModel.removeListener(_onViewModelChanged);
+    widget.viewModel.layout.removeListener(_onViewModelChanged);
     _historyController.removeListener(_onHistoryControllerChanged);
     _historyCurve.dispose();
     _buttonCurve.dispose();
@@ -258,9 +273,9 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) widget.viewModel,
-      ]),
+      listenable: TickerMode.valuesOf(context).enabled
+          ? _cardListenable
+          : _emptyListenable,
       builder: (context, _) {
         final viewModel = widget.viewModel;
         if (_lastVmHistoryOpen != viewModel.canvasHistoryOpen) {
@@ -600,7 +615,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       ),
                     );
                   },
-                  child: sidebarChild,
+                  child: RepaintBoundary(child: sidebarChild),
                 ),
               ),
 

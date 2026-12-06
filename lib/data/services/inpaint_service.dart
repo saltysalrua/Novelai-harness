@@ -894,7 +894,8 @@ abstract final class InpaintService {
             reqH,
           );
 
-    final out = Uint8List.fromList(origRgba);
+    // origRgba 由 task.orig.materialize() 独占取得，原地合成省去一整帧 RGBA 拷贝
+    final out = origRgba;
 
     final maskValid =
         maskRgba != null && task.maskWidth == origW && task.maskHeight == origH;
@@ -1040,7 +1041,8 @@ abstract final class InpaintService {
         ? maskRgba
         : resizeRgbaNearest(maskRgba, task.maskWidth, task.maskHeight, w, h);
 
-    final out = Uint8List.fromList(origRgba);
+    // origRgba 由 task.orig.materialize() 独占取得，原地合成省去一整帧 RGBA 拷贝
+    final out = origRgba;
     for (var i = 0; i < w * h * 4; i += 4) {
       final m =
           (0.299 * resizedMask[i] +

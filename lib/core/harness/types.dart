@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 /// Pi 用量口径：input 仅含未缓存输入，缓存读写独立计数。
@@ -202,29 +203,62 @@ class ToolCall {
   }
 }
 
-/// 对话消息内嵌图片 (用户上传/粘贴的图片附件，base64 + MIME)
+/// 对话消息内嵌图片 (用户上传/粘贴的图片附件，base64 或外置文件路径 + MIME)
 class AgentMessageImage {
-  /// 图片字节 base64 (不含 data: 前缀)
-  final String base64;
+  final String _base64;
 
   /// 图片 MIME 类型 (默认 image/png)
   final String mimeType;
+
+  /// 外置内容寻址附件路径（由 SessionLogService 恢复时注入，UI 直接走 Image.file 零 RAM 驻留）
+  final String? filePath;
 
   static final Expando<Uint8List> _bytesCache = Expando<Uint8List>(
     'agent_message_image_bytes',
   );
 
-  const AgentMessageImage({required this.base64, this.mimeType = 'image/png'});
+  const AgentMessageImage({
+    required this._base64,
+    this.mimeType = 'image/png',
+    this.filePath,
+  });
 
-  /// 解码后的二进制字节（惰性只读缓存）
+  /// 图片字节 base64 (不含 data: 前缀)；若为外置文件则按需临时编码，平时不驻留内存
+  String get base64 {
+    if (_base64.isNotEmpty) return _base64;
+    final path = filePath;
+    if (path == null || path.isEmpty) return '';
+    final raw = bytes;
+    return raw.isEmpty ? '' : base64Encode(raw);
+  }
+
+  /// 是否持有有效图片（内存 base64 或外置文件路径）
+  bool get hasImage =>
+      _base64.isNotEmpty || (filePath != null && filePath!.isNotEmpty);
+
+  /// 解码后的二进制字节（惰性只读缓存；外置附件按需从磁盘读取）
   Uint8List get bytes {
     final cached = _bytesCache[this];
     if (cached != null) return cached;
-    final decoded = base64.isEmpty
-        ? Uint8List(0)
-        : Uint8List.fromList(base64Decode(base64));
-    _bytesCache[this] = decoded;
-    return decoded;
+    if (_base64.isNotEmpty) {
+      final decoded = Uint8List.fromList(base64Decode(_base64));
+      _bytesCache[this] = decoded;
+      return decoded;
+    }
+    final path = filePath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final file = File(path);
+        if (file.existsSync()) {
+          final raw = file.readAsBytesSync();
+          _bytesCache[this] = raw;
+          return raw;
+        }
+      } catch (_) {}
+    }
+    final empty = Uint8List(0);
+    _bytesCache[this] = empty;
+    return empty;
   }
 
   /// 预注入解码缓存（如由原始 Uint8List 编码构建时）
@@ -236,10 +270,12 @@ class AgentMessageImage {
   factory AgentMessageImage.fromBytes({
     required Uint8List bytes,
     String mimeType = 'image/png',
+    String? filePath,
   }) {
     final image = AgentMessageImage(
       base64: base64Encode(bytes),
       mimeType: mimeType,
+      filePath: filePath,
     );
     _bytesCache[image] = bytes;
     return image;
@@ -248,16 +284,27 @@ class AgentMessageImage {
   /// OpenAI 多模态 image_url 填充用 data URL
   String get dataUrl => 'data:$mimeType;base64,$base64';
 
-  Map<String, dynamic> toJson() => {'mimeType': mimeType, 'data': base64};
+  Map<String, dynamic> toJson() => {
+    'mimeType': mimeType,
+    'data': base64,
+    if (filePath != null && filePath!.isNotEmpty) 'filePath': filePath,
+  };
 
   factory AgentMessageImage.fromJson(dynamic json) {
     if (json is! Map) return const AgentMessageImage(base64: '');
     final data = json['data'] as String? ?? '';
-    if (data.isEmpty) return const AgentMessageImage(base64: '');
-    return AgentMessageImage(
-      base64: data,
-      mimeType: json['mimeType'] as String? ?? 'image/png',
-    );
+    final path = json['filePath'] as String?;
+    final mime = json['mimeType'] as String? ?? 'image/png';
+    if (data.isEmpty ||
+        data.startsWith('cloud_omitted_image://') ||
+        data.startsWith('cloud_blob://') ||
+        data.startsWith('cloud_blob_raw://')) {
+      if (path != null && path.isNotEmpty) {
+        return AgentMessageImage(base64: '', mimeType: mime, filePath: path);
+      }
+      return const AgentMessageImage(base64: '');
+    }
+    return AgentMessageImage(base64: data, mimeType: mime, filePath: path);
   }
 }
 
@@ -493,8 +540,11 @@ class AgentMessage {
   /// 中段系统指令动态移除的函数工具名列表 (仅 role == system，Interactions API)
   final List<String> removedToolNames;
 
-  /// 工具结果附带的图片 (base64，仅 role == tool，不落盘会话记录)
-  final String? imageBase64;
+  /// 工具结果附带的图片 (base64，仅 role == tool)
+  final String? _imageBase64;
+
+  /// 工具结果附带的外置图片文件路径（从历史恢复时避免 Base64 常驻内存）
+  final String? imageFilePath;
 
   /// 工具结果附带图片的 MIME 类型 (默认 image/png)
   final String imageMimeType;
@@ -518,10 +568,37 @@ class AgentMessage {
   /// 工具结果附带图片的解码二进制字节缓存
   Uint8List? _imageBytes;
 
-  /// 工具结果附带图片的解码二进制字节（惰性只读缓存）
+  /// 工具结果附带的图片 base64（外置附件按需临时编码，平时零 RAM 驻留）
+  String? get imageBase64 {
+    if (_imageBase64 != null && _imageBase64.isNotEmpty) return _imageBase64;
+    final path = imageFilePath;
+    if (path == null || path.isEmpty) return _imageBase64;
+    final raw = imageBytes;
+    return (raw == null || raw.isEmpty) ? null : base64Encode(raw);
+  }
+
+  /// 是否携带工具结果附带图片（内存 base64 或外置文件路径）
+  bool get hasToolImage =>
+      (_imageBase64 != null && _imageBase64.isNotEmpty) ||
+      (imageFilePath != null && imageFilePath!.isNotEmpty);
+
+  /// 工具结果附带图片的解码二进制字节（惰性只读缓存；外置附件按需读取）
   Uint8List? get imageBytes {
-    if (imageBase64 == null || imageBase64!.isEmpty) return null;
-    return _imageBytes ??= Uint8List.fromList(base64Decode(imageBase64!));
+    if (_imageBytes != null) return _imageBytes;
+    if (_imageBase64 != null && _imageBase64.isNotEmpty) {
+      return _imageBytes = Uint8List.fromList(base64Decode(_imageBase64));
+    }
+    final path = imageFilePath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final file = File(path);
+        if (file.existsSync()) {
+          final raw = file.readAsBytesSync();
+          if (raw.isNotEmpty) return _imageBytes = raw;
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// "provider/model" 聚合键 (用量统计用)
@@ -555,7 +632,8 @@ class AgentMessage {
     this.model,
     this.addedTools = const [],
     this.removedToolNames = const [],
-    this.imageBase64,
+    this._imageBase64,
+    this.imageFilePath,
     this.imageMimeType = 'image/png',
     this.images = const [],
     this.llmContext,
@@ -584,12 +662,14 @@ class AgentMessage {
     bool? isStreaming,
     DateTime? createdAt,
     String? imageBase64,
+    String? imageFilePath,
     String? imageMimeType,
     List<AgentMessageImage>? images,
     String? llmContext,
     int? imageEpoch,
   }) {
-    final nextImageBase64 = imageBase64 ?? this.imageBase64;
+    final nextImageBase64 = imageBase64 ?? _imageBase64;
+    final nextImageFilePath = imageFilePath ?? this.imageFilePath;
     final copy = AgentMessage(
       id: id ?? this.id,
       role: role ?? this.role,
@@ -608,6 +688,7 @@ class AgentMessage {
       addedTools: addedTools ?? this.addedTools,
       removedToolNames: removedToolNames ?? this.removedToolNames,
       imageBase64: nextImageBase64,
+      imageFilePath: nextImageFilePath,
       imageMimeType: imageMimeType ?? this.imageMimeType,
       images: images ?? this.images,
       llmContext: llmContext ?? this.llmContext,
@@ -615,7 +696,8 @@ class AgentMessage {
       isStreaming: isStreaming ?? this.isStreaming,
       createdAt: createdAt ?? this.createdAt,
     );
-    if (nextImageBase64 == this.imageBase64) {
+    if (nextImageBase64 == _imageBase64 &&
+        nextImageFilePath == this.imageFilePath) {
       copy._imageBytes = _imageBytes;
     }
     return copy;
@@ -623,10 +705,8 @@ class AgentMessage {
 
   /// 是否携带供视觉模型查看的图片数据 (用户附件或工具结果附带)
   bool get hasVisionImages =>
-      (role == AgentRole.user && images.isNotEmpty) ||
-      (role == AgentRole.tool &&
-          imageBase64 != null &&
-          imageBase64!.isNotEmpty);
+      (role == AgentRole.user && images.any((i) => i.hasImage)) ||
+      (role == AgentRole.tool && hasToolImage);
 
   /// 生成"图片已折叠"的请求替身：清除全部图片数据，正文末尾附加固定占位符。
   /// 仅用于构建 LLM 请求 (UI 展示与会话落盘仍保留原消息)，占位文本必须
