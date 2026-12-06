@@ -2404,7 +2404,7 @@
   "settingsSectionSemanticSearch": "语义检索与重排",
   "settingsSemanticPresetTitle": "快捷预设",
   "settingsSemanticPresetApply": "套用预设",
-  "settingsSemanticEmbeddingEnable": "启用词库向量检索",
+  "settingsSemanticEmbeddingEnable": "启用 Embedding 向量检索",
   "settingsSemanticProviderTitle": "Embedding 协议",
   "settingsSemanticProviderOpenAi": "OpenAI 兼容",
   "settingsSemanticProviderGemini": "Google Gemini",
@@ -2451,7 +2451,11 @@
     }
   },
   "settingsDanbooruRemoteUrlTitle": "Danbooru 搜索地址",
-  "settingsTagAutocompleteOnlineTitle": "补全时启用在线语义增强",
+  "settingsTagAutocompleteOnlineTitle": "补全时启用语义增强",
+  "settingsTagAutocompleteSemanticRouteLocal": "当前优先走本地向量包 (Embedding)",
+  "settingsTagAutocompleteSemanticRouteRemote": "当前走远程 Danbooru 搜索",
+  "settingsDanbooruRemoteUrlSubtitleLocalFirst": "搜词优先走本地向量包；此地址用于关联标签与画师推荐",
+  "settingsDanbooruRemoteUrlSubtitleRemote": "用于 Danbooru 语义搜词、关联标签与画师推荐",
   "settingsDanbooruVectorIndexTitle": "Danbooru 本地向量包",
   "settingsDanbooruVectorIndexNone": "未安装（使用远程搜索）",
   "settingsDanbooruVectorIndexInfo": "{count} 词 · {dim} 维 · {quant} · {sizeMb} MB",
@@ -2474,5 +2478,6 @@
   "settingsDanbooruVectorPackTier80k": "进阶 80k",
   "settingsDanbooruVectorPackTierFull": "全量 182k",
   "settingsDanbooruVectorPackCustomUrlHint": "自定义直链 (.nhvec / .nhvec.gz)",
-  "settingsDanbooruVectorPackInstalledBadge": "当前已安装"
+  "settingsDanbooruVectorPackInstalledBadge": "当前已安装",
+  "settingsSectionImageStorage": "图片存储与导出"
 }

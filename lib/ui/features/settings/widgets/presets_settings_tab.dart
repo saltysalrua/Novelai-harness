@@ -386,31 +386,16 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
   bool _copiedPrompt = false;
   Timer? _copyPromptTimer;
 
-  void _syncSelectedAndRebuild() {
-    if (!mounted) return;
-    setState(() => _draft.syncFromForm(context.l10n.presetDefaultCustomName));
-  }
-
-  void _onFilterChanged() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void initState() {
     super.initState();
     _scrollController = SmoothWheelScrollController();
-    _draft.nameController.addListener(_syncSelectedAndRebuild);
-    _skillSearchController.addListener(_onFilterChanged);
-    _toolSearchController.addListener(_onFilterChanged);
   }
 
   @override
   void dispose() {
     _copyPromptTimer?.cancel();
     _scrollController.dispose();
-    _draft.nameController.removeListener(_syncSelectedAndRebuild);
-    _skillSearchController.removeListener(_onFilterChanged);
-    _toolSearchController.removeListener(_onFilterChanged);
     _skillSearchController.dispose();
     _toolSearchController.dispose();
     super.dispose();
@@ -827,30 +812,6 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
         .where((t) => !t.name.startsWith('mcp_'))
         .toList();
 
-    final skillQuery = _skillSearchController.text.trim().toLowerCase();
-    final filteredSkills = skillQuery.isEmpty
-        ? availableSkills
-        : availableSkills
-              .where(
-                (s) =>
-                    s.name.toLowerCase().contains(skillQuery) ||
-                    s.id.toLowerCase().contains(skillQuery) ||
-                    s.description.toLowerCase().contains(skillQuery),
-              )
-              .toList();
-
-    final toolQuery = _toolSearchController.text.trim().toLowerCase();
-    final filteredTools = toolQuery.isEmpty
-        ? availableTools
-        : availableTools
-              .where(
-                (t) =>
-                    t.label.toLowerCase().contains(toolQuery) ||
-                    t.name.toLowerCase().contains(toolQuery) ||
-                    t.description.toLowerCase().contains(toolQuery),
-              )
-              .toList();
-
     final enabledSkillCount = availableSkills
         .where((s) => currentPreset.enabledSkillIds.contains(s.id))
         .length;
@@ -868,7 +829,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
             : (outerConstraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 24),
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -881,6 +842,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                     AppActionButton(
                       icon: Icons.add_rounded,
                       label: l10n.presetNewButton,
+                      variant: AppActionButtonVariant.primary,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: () => setState(
                         () => _draft.addNewPreset(
                           widget.viewModel.availableTools
@@ -899,6 +862,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                       icon: Icons.copy_rounded,
                       label: l10n.copy,
                       iconSize: 14,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: () => setState(
                         () => _draft.duplicatePreset(
                           currentPreset,
@@ -912,11 +876,13 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                     AppActionButton(
                       icon: Icons.file_open_outlined,
                       label: l10n.presetImportButton,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: _importPresets,
                     ),
                     AppActionButton(
                       icon: Icons.download_outlined,
                       label: l10n.presetExportButton,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: _exportPreset,
                     ),
                   ],
@@ -926,17 +892,35 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _draft.presets.map((p) {
-                  return _PresetPill(
-                    preset: p,
-                    isSelected: p.id == _draft.selectedPresetId,
-                    isActiveDefault: p.id == _draft.activePresetId,
-                    defaultBadgeLabel: l10n.presetBadgeActiveDefault,
-                    onTap: () => setState(
-                      () => _draft.switchPreset(
-                        p.id,
-                        l10n.presetDefaultCustomName,
+                  final isSelected = p.id == _draft.selectedPresetId;
+                  if (!isSelected || p.isBuiltin) {
+                    return _PresetPill(
+                      preset: p,
+                      isSelected: isSelected,
+                      isActiveDefault: p.id == _draft.activePresetId,
+                      defaultBadgeLabel: l10n.presetBadgeActiveDefault,
+                      onTap: () => setState(
+                        () => _draft.switchPreset(
+                          p.id,
+                          l10n.presetDefaultCustomName,
+                        ),
                       ),
-                    ),
+                    );
+                  }
+                  return ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _draft.nameController,
+                    builder: (context, value, _) {
+                      final liveName = value.text.trim().isEmpty
+                          ? l10n.presetDefaultCustomName
+                          : value.text;
+                      return _PresetPill(
+                        preset: p.copyWith(name: liveName),
+                        isSelected: true,
+                        isActiveDefault: p.id == _draft.activePresetId,
+                        defaultBadgeLabel: l10n.presetBadgeActiveDefault,
+                        onTap: () {},
+                      );
+                    },
                   );
                 }).toList(),
               ),
@@ -961,6 +945,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                         icon: Icons.check_circle_outline_rounded,
                         label: l10n.presetSetAsActiveDefault,
                         iconSize: 14,
+                        height: SettingsMetrics.toolbarHeight,
                         onPressed: () => setState(
                           () => _draft.setActivePreset(currentPreset.id),
                         ),
@@ -969,7 +954,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                       AppIconButton(
                         icon: Icons.delete_outline_rounded,
                         iconSize: 17,
-                        size: 30,
+                        size: SettingsMetrics.toolbarHeight,
                         variant: AppIconButtonVariant.ghost,
                         iconColor: colors.error,
                         tooltip: l10n.presetDeleteTooltip,
@@ -1107,21 +1092,13 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        TextField(
+                        SettingsTextField(
                           controller: _draft.promptController,
+                          minLines: 7,
                           maxLines: 7,
+                          monospace: true,
                           readOnly: currentPreset.isBuiltin,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                            height: 1.48,
-                          ),
-                          decoration: settingsSoftInputDecoration(
-                            context,
-                            hintText: l10n.presetSystemPromptHint,
-                            readOnly: currentPreset.isBuiltin,
-                            contentPadding: const EdgeInsets.all(12),
-                          ),
+                          hintText: l10n.presetSystemPromptHint,
                         ),
                       ],
                     );
@@ -1143,17 +1120,20 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                         icon: Icons.extension_outlined,
                         label: l10n.skillManageLibraryButton,
                         iconSize: 14,
+                        height: SettingsMetrics.toolbarHeight,
                         onPressed: widget.onOpenExtensionsTab,
                       ),
                     AppActionButton(
                       icon: Icons.file_upload_outlined,
                       label: l10n.presetImportSkill,
                       iconSize: 14,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: _openImportSkillDialog,
                     ),
                     AppActionButton(
                       icon: Icons.add_rounded,
                       label: l10n.presetNewSkill,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: _openNewSkillDialog,
                     ),
                   ],
@@ -1180,60 +1160,78 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
                 const SizedBox(height: 10),
               ],
-              if (filteredSkills.isEmpty)
-                AppEmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: l10n.skillNoMatching,
-                  isCompact: true,
-                )
-              else
-                _buildResponsiveGrid(
-                  itemCount: filteredSkills.length,
-                  itemBuilder: (index, cardWidth) {
-                    final skill = filteredSkills[index];
-                    final isEnabled = currentPreset.enabledSkillIds.contains(
-                      skill.id,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _skillSearchController,
+                builder: (context, value, _) {
+                  final skillQuery = value.text.trim().toLowerCase();
+                  final filteredSkills = skillQuery.isEmpty
+                      ? availableSkills
+                      : availableSkills
+                            .where(
+                              (s) =>
+                                  s.name.toLowerCase().contains(skillQuery) ||
+                                  s.id.toLowerCase().contains(skillQuery) ||
+                                  s.description.toLowerCase().contains(
+                                    skillQuery,
+                                  ),
+                            )
+                            .toList();
+                  if (filteredSkills.isEmpty) {
+                    return AppEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: l10n.skillNoMatching,
+                      isCompact: true,
                     );
-                    final isPinned = currentPreset.pinnedSkillIds.contains(
-                      skill.id,
-                    );
-                    final isOverridden = widget.viewModel
-                        .isBuiltinSkillOverridden(skill.id);
-                    return SkillCard(
-                      width: cardWidth,
-                      skill: skill,
-                      isEnabled: isEnabled,
-                      isPinned: isPinned,
-                      isOverridden: isOverridden,
-                      onToggle: currentPreset.isBuiltin
-                          ? null
-                          : (val) => setState(
-                              () => _draft.toggleSkill(
-                                skill.id,
-                                val,
-                                l10n.presetDefaultCustomName,
+                  }
+                  return _buildResponsiveGrid(
+                    itemCount: filteredSkills.length,
+                    itemBuilder: (index, cardWidth) {
+                      final skill = filteredSkills[index];
+                      final isEnabled = currentPreset.enabledSkillIds.contains(
+                        skill.id,
+                      );
+                      final isPinned = currentPreset.pinnedSkillIds.contains(
+                        skill.id,
+                      );
+                      final isOverridden = widget.viewModel
+                          .isBuiltinSkillOverridden(skill.id);
+                      return SkillCard(
+                        width: cardWidth,
+                        skill: skill,
+                        isEnabled: isEnabled,
+                        isPinned: isPinned,
+                        isOverridden: isOverridden,
+                        onToggle: currentPreset.isBuiltin
+                            ? null
+                            : (val) => setState(
+                                () => _draft.toggleSkill(
+                                  skill.id,
+                                  val,
+                                  l10n.presetDefaultCustomName,
+                                ),
                               ),
-                            ),
-                      onTogglePin: currentPreset.isBuiltin
-                          ? null
-                          : (val) => setState(
-                              () => _draft.togglePinnedSkill(
-                                skill.id,
-                                val,
-                                l10n.presetDefaultCustomName,
+                        onTogglePin: currentPreset.isBuiltin
+                            ? null
+                            : (val) => setState(
+                                () => _draft.togglePinnedSkill(
+                                  skill.id,
+                                  val,
+                                  l10n.presetDefaultCustomName,
+                                ),
                               ),
-                            ),
-                      onEdit: _openEditSkillDialog,
-                      onExport: _exportSkillPackage,
-                      onResetDefault: isOverridden
-                          ? () => _resetBuiltinSkill(skill)
-                          : null,
-                      onDelete: !skill.isBuiltin
-                          ? () => _deleteSkill(skill)
-                          : null,
-                    );
-                  },
-                ),
+                        onEdit: _openEditSkillDialog,
+                        onExport: _exportSkillPackage,
+                        onResetDefault: isOverridden
+                            ? () => _resetBuiltinSkill(skill)
+                            : null,
+                        onDelete: !skill.isBuiltin
+                            ? () => _deleteSkill(skill)
+                            : null,
+                      );
+                    },
+                  );
+                },
+              ),
 
               const SizedBox(height: 22),
 
@@ -1244,6 +1242,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 trailing: AppActionButton(
                   icon: Icons.add_rounded,
                   label: l10n.presetNewCustomTool,
+                  height: SettingsMetrics.toolbarHeight,
                   onPressed: _openNewToolDialog,
                 ),
               ),
@@ -1275,8 +1274,6 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                     const SizedBox(width: 10),
                     AppSwitch(
                       value: currentPreset.allowMcpTools,
-                      width: 36,
-                      height: 20,
                       onChanged: currentPreset.isBuiltin
                           ? null
                           : (val) => setState(
@@ -1309,41 +1306,59 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (filteredTools.isEmpty)
-                AppEmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: l10n.toolNoMatching,
-                  isCompact: true,
-                )
-              else
-                _buildResponsiveGrid(
-                  itemCount: filteredTools.length,
-                  itemBuilder: (index, cardWidth) {
-                    final tool = filteredTools[index];
-                    final isEnabled = currentPreset.isToolEnabled(tool.name);
-                    return ToolCard(
-                      width: cardWidth,
-                      tool: tool,
-                      isEnabled: isEnabled,
-                      onToggle: currentPreset.isBuiltin
-                          ? null
-                          : (val) => setState(
-                              () => _draft.toggleTool(
-                                tool.name,
-                                val,
-                                l10n.presetDefaultCustomName,
-                              ),
-                            ),
-                      onInspectSchema: _openInspectToolSchemaDialog,
-                      onEditCustomTool: tool is CustomAgentTool
-                          ? _openEditToolDialog
-                          : null,
-                      onDelete: !tool.isBuiltin
-                          ? () => _deleteTool(tool)
-                          : null,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _toolSearchController,
+                builder: (context, value, _) {
+                  final toolQuery = value.text.trim().toLowerCase();
+                  final filteredTools = toolQuery.isEmpty
+                      ? availableTools
+                      : availableTools
+                            .where(
+                              (t) =>
+                                  t.label.toLowerCase().contains(toolQuery) ||
+                                  t.name.toLowerCase().contains(toolQuery) ||
+                                  t.description.toLowerCase().contains(
+                                    toolQuery,
+                                  ),
+                            )
+                            .toList();
+                  if (filteredTools.isEmpty) {
+                    return AppEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: l10n.toolNoMatching,
+                      isCompact: true,
                     );
-                  },
-                ),
+                  }
+                  return _buildResponsiveGrid(
+                    itemCount: filteredTools.length,
+                    itemBuilder: (index, cardWidth) {
+                      final tool = filteredTools[index];
+                      final isEnabled = currentPreset.isToolEnabled(tool.name);
+                      return ToolCard(
+                        width: cardWidth,
+                        tool: tool,
+                        isEnabled: isEnabled,
+                        onToggle: currentPreset.isBuiltin
+                            ? null
+                            : (val) => setState(
+                                () => _draft.toggleTool(
+                                  tool.name,
+                                  val,
+                                  l10n.presetDefaultCustomName,
+                                ),
+                              ),
+                        onInspectSchema: _openInspectToolSchemaDialog,
+                        onEditCustomTool: tool is CustomAgentTool
+                            ? _openEditToolDialog
+                            : null,
+                        onDelete: !tool.isBuiltin
+                            ? () => _deleteTool(tool)
+                            : null,
+                      );
+                    },
+                  );
+                },
+              ),
 
               const SizedBox(height: 22),
 
@@ -1446,7 +1461,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
           child: AppSearchField(
             controller: controller,
             hintText: searchHint,
-            height: 32,
+            height: SettingsMetrics.toolbarHeight,
             fontSize: 12,
             debounceDuration: Duration.zero,
             onChanged: (_) {},
@@ -1515,18 +1530,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
       children: [
         SettingsFieldLabel(label: label),
         const SizedBox(height: 6),
-        SizedBox(
-          height: 36,
-          child: TextField(
-            controller: controller,
-            readOnly: readOnly,
-            style: const TextStyle(fontSize: 12),
-            decoration: settingsSoftInputDecoration(
-              context,
-              hintText: hintText,
-              readOnly: readOnly,
-            ),
-          ),
+        SettingsTextField(
+          controller: controller,
+          hintText: hintText,
+          readOnly: readOnly,
         ),
       ],
     );

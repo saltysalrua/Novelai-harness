@@ -10,6 +10,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_number_slider.dart';
 import '../../../core/widgets/app_section_header.dart';
+import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_setting_tile.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_transitions.dart';
@@ -72,10 +73,10 @@ class DefaultsSettingsDraft {
 
 enum _ImageRetentionMode { perTurn, recentCache, always }
 
-/// Defaults 页：启动出厂默认生图模型、采样算法与步数引导
-///
-/// 阶段 3 垂直切片：旧 SettingsCard/SettingsDropdown/步进器/散落 Slider
-/// 全部替换为原子组件 (AppSettingTile + AppDropdown + AppNumberSlider)。
+/// Defaults 页：按三大逻辑域拆分为独立状态子区块，避免滑块拖动或输入触发整页重建：
+/// 1. 默认生图参数 (模型/采样器/噪声调度 + 默认步数/CFG)
+/// 2. Agent 运行与上下文 (最大工具轮数 + 自动压缩及其子项 + 历史图片保留策略)
+/// 3. 词库后台整理 (服务商/模型/思考强度 + 预设/自动重跑/分类/指令)
 class DefaultsSettingsTab extends StatefulWidget {
   final DefaultsSettingsDraft draft;
 
@@ -96,18 +97,342 @@ class DefaultsSettingsTab extends StatefulWidget {
 }
 
 class _DefaultsSettingsTabState extends State<DefaultsSettingsTab> {
-  DefaultsSettingsDraft get _draft => widget.draft;
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
-  late final TextEditingController _organizerInstructionsController =
-      TextEditingController(text: _draft.inboxOrganizerCustomInstructions);
 
-  void _mutateDraft(VoidCallback fn) {
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final providers =
+        widget.getProviders?.call() ?? const <LlmProviderConfig>[];
+    final presets = widget.getPresets?.call() ?? const <AgentPreset>[];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hPad = constraints.maxWidth > 984
+            ? (constraints.maxWidth - 920) / 2
+            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        return SingleChildScrollView(
+          controller: _scrollController,
+          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 76),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DefaultGenerationSection(draft: widget.draft),
+              const SizedBox(height: AppSpacing.lg),
+              _AgentRuntimeSection(draft: widget.draft, providers: providers),
+              const SizedBox(height: AppSpacing.lg),
+              _InboxOrganizerSection(
+                draft: widget.draft,
+                providers: providers,
+                presets: presets,
+                getActiveProviderId: widget.getActiveProviderId,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 1. 出厂默认生图参数区块
+class _DefaultGenerationSection extends StatefulWidget {
+  final DefaultsSettingsDraft draft;
+
+  const _DefaultGenerationSection({required this.draft});
+
+  @override
+  State<_DefaultGenerationSection> createState() =>
+      _DefaultGenerationSectionState();
+}
+
+class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
+  DefaultsSettingsDraft get _draft => widget.draft;
+
+  void _mutate(VoidCallback fn) {
     setState(fn);
     _draft.notifyChanged();
   }
 
-  /// 解析当前实际用于后台整理的模型配置（未指定时回落到当前主模型）。
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(title: l10n.settingsSectionModelAndSampler),
+        AppSettingTile(
+          title: l10n.settingsDefaultModelTitle,
+          control: AppDropdown.simple(
+            value: _draft.model,
+            items: NaiModel.values,
+            labelOf: (m) => m.label,
+            width: SettingsMetrics.dropdownWidth,
+            height: SettingsMetrics.controlHeight,
+            onChanged: (m) => _mutate(() => _draft.model = m),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsDefaultSamplerTitle,
+          control: AppDropdown.simple(
+            value: _draft.sampler,
+            items: NaiSampler.values,
+            labelOf: (s) => s.label,
+            width: SettingsMetrics.dropdownWidth,
+            height: SettingsMetrics.controlHeight,
+            onChanged: (s) => _mutate(() => _draft.sampler = s),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsDefaultNoiseScheduleTitle,
+          control: AppDropdown.simple(
+            value: _draft.noiseSchedule,
+            items: NoiseSchedule.values,
+            labelOf: (n) => n.label,
+            width: SettingsMetrics.dropdownWidth,
+            height: SettingsMetrics.controlHeight,
+            onChanged: (n) => _mutate(() => _draft.noiseSchedule = n),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppSectionHeader(title: l10n.settingsSectionDefaultStepsAndScale),
+        AppSettingTile(
+          title: l10n.settingsDefaultStepsTitle,
+          control: const SizedBox.shrink(),
+          bottomChild: AppNumberSlider.integer(
+            value: _draft.steps,
+            min: 1,
+            max: 50,
+            onChanged: (v) => _mutate(() => _draft.steps = v),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsDefaultScaleTitle,
+          control: const SizedBox.shrink(),
+          bottomChild: AppNumberSlider(
+            value: _draft.scale,
+            min: 1.0,
+            max: 20.0,
+            fractionDigits: 1,
+            step: 0.5,
+            onChanged: (v) => _mutate(() => _draft.scale = v),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 2. Agent 循环与上下文管理区块：
+/// 压缩开关下统一嵌套「后台压缩 + 摘要服务商 + 摘要模型」，
+/// 历史图片保留策略独立排列，逻辑关系一目了然。
+class _AgentRuntimeSection extends StatefulWidget {
+  final DefaultsSettingsDraft draft;
+  final List<LlmProviderConfig> providers;
+
+  const _AgentRuntimeSection({
+    required this.draft,
+    required this.providers,
+  });
+
+  @override
+  State<_AgentRuntimeSection> createState() => _AgentRuntimeSectionState();
+}
+
+class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
+  DefaultsSettingsDraft get _draft => widget.draft;
+
+  void _mutate(VoidCallback fn) {
+    setState(fn);
+    _draft.notifyChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final providers = widget.providers;
+    final summaryProvider = providers
+        .where((p) => p.id == _draft.compactionProviderId)
+        .firstOrNull;
+    final models = summaryProvider?.models ?? const <LlmModelConfig>[];
+
+    final retentionMode = _draft.persistentImages
+        ? _ImageRetentionMode.always
+        : (_draft.retainedHistoryImages > 0
+              ? _ImageRetentionMode.recentCache
+              : _ImageRetentionMode.perTurn);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(title: l10n.settingsSectionAgentLoop),
+        AppSettingTile(
+          title: l10n.settingsAgentMaxTurnsTitle,
+          control: const SizedBox.shrink(),
+          bottomChild: AppNumberSlider.integer(
+            value: _draft.agentMaxTurns,
+            min: 1,
+            max: 100,
+            onChanged: (v) => _mutate(() => _draft.agentMaxTurns = v),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppSectionHeader(title: l10n.settingsSectionContextManagement),
+        AppSettingTile.switchTile(
+          title: l10n.settingsAutoCompaction,
+          value: _draft.compactionEnabled,
+          onChanged: (v) => _mutate(() => _draft.compactionEnabled = v),
+        ),
+        AppPanelReveal(
+          visible: _draft.compactionEnabled,
+          enableBlur: false,
+          child: SettingsNestedGroup(
+            child: Column(
+              children: [
+                AppSettingTile.switchTile(
+                  title: l10n.settingsBackgroundCompaction,
+                  value: _draft.backgroundCompaction,
+                  onChanged: (v) =>
+                      _mutate(() => _draft.backgroundCompaction = v),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsCompactionProvider,
+                  control: AppDropdown.simple(
+                    value: summaryProvider?.id ?? '',
+                    items: ['', ...providers.map((p) => p.id)],
+                    width: SettingsMetrics.dropdownWidth,
+                    height: SettingsMetrics.controlHeight,
+                    labelOf: (id) => id.isEmpty
+                        ? l10n.settingsFollowMainModel
+                        : providers.firstWhere((p) => p.id == id).name,
+                    onChanged: (id) => _mutate(() {
+                      _draft.compactionProviderId = id;
+                      _draft.compactionModelId = '';
+                    }),
+                  ),
+                ),
+                AppPanelReveal(
+                  visible: summaryProvider != null,
+                  enableBlur: false,
+                  child: SettingsNestedGroup(
+                    child: AppSettingTile(
+                      title: l10n.settingsCompactionModel,
+                      control: AppDropdown.simple(
+                        value:
+                            models.any((m) => m.id == _draft.compactionModelId)
+                            ? _draft.compactionModelId
+                            : '',
+                        items: ['', ...models.map((m) => m.id)],
+                        width: SettingsMetrics.dropdownWidth,
+                        height: SettingsMetrics.controlHeight,
+                        labelOf: (id) => id.isEmpty
+                            ? l10n.settingsFollowMainModel
+                            : models.firstWhere((m) => m.id == id).name,
+                        onChanged: (id) =>
+                            _mutate(() => _draft.compactionModelId = id),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsAgentImageRetentionTitle,
+          control: SettingsSegmentedControl<_ImageRetentionMode>(
+            selectedValue: retentionMode,
+            items: [
+              AppSegmentedItem(
+                value: _ImageRetentionMode.perTurn,
+                label: l10n.settingsAgentImageRetentionPerTurn,
+              ),
+              AppSegmentedItem(
+                value: _ImageRetentionMode.recentCache,
+                label: l10n.settingsAgentImageRetentionRecentCache,
+              ),
+              AppSegmentedItem(
+                value: _ImageRetentionMode.always,
+                label: l10n.settingsAgentImageRetentionAlways,
+              ),
+            ],
+            onValueChanged: (mode) => _mutate(() {
+              switch (mode) {
+                case _ImageRetentionMode.perTurn:
+                  _draft.persistentImages = false;
+                  _draft.retainedHistoryImages = 0;
+                case _ImageRetentionMode.recentCache:
+                  _draft.persistentImages = false;
+                  if (_draft.retainedHistoryImages <= 0) {
+                    _draft.retainedHistoryImages = 3;
+                  }
+                case _ImageRetentionMode.always:
+                  _draft.persistentImages = true;
+              }
+            }),
+          ),
+        ),
+        AppPanelReveal(
+          visible: !_draft.persistentImages && _draft.retainedHistoryImages > 0,
+          enableBlur: false,
+          child: SettingsNestedGroup(
+            child: AppSettingTile(
+              title: l10n.settingsAgentRetainedImageCountTitle,
+              control: const SizedBox.shrink(),
+              bottomChild: AppNumberSlider.integer(
+                value: _draft.retainedHistoryImages.clamp(1, 10),
+                min: 1,
+                max: 10,
+                onChanged: (v) =>
+                    _mutate(() => _draft.retainedHistoryImages = v),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 3. 词库后台整理区块
+class _InboxOrganizerSection extends StatefulWidget {
+  final DefaultsSettingsDraft draft;
+  final List<LlmProviderConfig> providers;
+  final List<AgentPreset> presets;
+  final String Function()? getActiveProviderId;
+
+  const _InboxOrganizerSection({
+    required this.draft,
+    required this.providers,
+    required this.presets,
+    this.getActiveProviderId,
+  });
+
+  @override
+  State<_InboxOrganizerSection> createState() => _InboxOrganizerSectionState();
+}
+
+class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
+  DefaultsSettingsDraft get _draft => widget.draft;
+  late final TextEditingController _instructionsController =
+      TextEditingController(text: _draft.inboxOrganizerCustomInstructions);
+
+  @override
+  void dispose() {
+    _instructionsController.dispose();
+    super.dispose();
+  }
+
+  void _mutate(VoidCallback fn) {
+    setState(fn);
+    _draft.notifyChanged();
+  }
+
   LlmModelConfig? _resolveEffectiveOrganizerModel(
     List<LlmProviderConfig> providers,
   ) {
@@ -124,35 +449,22 @@ class _DefaultsSettingsTabState extends State<DefaultsSettingsTab> {
       if (matchedModel != null) return matchedModel;
     }
     final activeProviderId = widget.getActiveProviderId?.call() ?? '';
-    final activeProvider = providers
-        .where((p) => p.id == activeProviderId)
-        .firstOrNull ??
+    final activeProvider =
+        providers.where((p) => p.id == activeProviderId).firstOrNull ??
         providers.first;
     return activeProvider.activeModel;
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    _organizerInstructionsController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
-    final providers =
-        widget.getProviders?.call() ?? const <LlmProviderConfig>[];
-    final presets = widget.getPresets?.call() ?? const <AgentPreset>[];
+    final providers = widget.providers;
+    final presets = widget.presets;
     final validOrganizerPresetId =
         presets.any((p) => p.id == _draft.inboxOrganizerPresetId)
         ? _draft.inboxOrganizerPresetId
         : '';
-    final summaryProvider = providers
-        .where((p) => p.id == _draft.compactionProviderId)
-        .firstOrNull;
-    final models = summaryProvider?.models ?? const <LlmModelConfig>[];
     final organizerProvider = providers
         .where((p) => p.id == _draft.inboxOrganizerProviderId)
         .firstOrNull;
@@ -168,197 +480,37 @@ class _DefaultsSettingsTabState extends State<DefaultsSettingsTab> {
         )
         ? _draft.inboxOrganizerThinkingEffort
         : '';
-    final defaultEffortLabel = effectiveOrganizerModel != null &&
+    final defaultEffortLabel =
+        effectiveOrganizerModel != null &&
             effectiveOrganizerModel.supportsThinking
         ? '${l10n.libraryInboxOrganizerThinkingEffortDefault} (${thinkingEffortLabelOf(l10n, effectiveOrganizerModel.defaultThinkingEffort)})'
         : l10n.libraryInboxOrganizerThinkingEffortDefault;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 984
-            ? (constraints.maxWidth - 920) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        return SingleChildScrollView(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 76),
-          child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppSectionHeader(title: l10n.settingsSectionModelAndSampler),
-          AppSettingTile(
-            title: l10n.settingsDefaultModelTitle,
-            control: AppDropdown.simple(
-              value: _draft.model,
-              items: NaiModel.values,
-              labelOf: (m) => m.label,
-              width: 170,
-              onChanged: (m) => _mutateDraft(() => _draft.model = m),
-            ),
-          ),
-          AppSettingTile(
-            title: l10n.settingsDefaultSamplerTitle,
-            control: AppDropdown.simple(
-              value: _draft.sampler,
-              items: NaiSampler.values,
-              labelOf: (s) => s.label,
-              width: 170,
-              onChanged: (s) => _mutateDraft(() => _draft.sampler = s),
-            ),
-          ),
-          AppSettingTile(
-            title: l10n.settingsDefaultNoiseScheduleTitle,
-            control: AppDropdown.simple(
-              value: _draft.noiseSchedule,
-              items: NoiseSchedule.values,
-              labelOf: (n) => n.label,
-              width: 170,
-              onChanged: (n) => _mutateDraft(() => _draft.noiseSchedule = n),
-            ),
-          ),
 
-          const SizedBox(height: AppSpacing.lg),
-          AppSectionHeader(title: l10n.settingsSectionDefaultStepsAndScale),
-          AppSettingTile(
-            title: l10n.settingsDefaultStepsTitle,
-            control: const SizedBox.shrink(),
-            bottomChild: AppNumberSlider.integer(
-              value: _draft.steps,
-              min: 1,
-              max: 50,
-              onChanged: (v) => _mutateDraft(() => _draft.steps = v),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSectionHeader(title: l10n.settingsSectionInboxOrganizer),
+        AppSettingTile(
+          title: l10n.libraryInboxOrganizerProviderTitle,
+          control: AppDropdown.simple(
+            value: organizerProvider?.id ?? '',
+            items: ['', ...providers.map((p) => p.id)],
+            width: SettingsMetrics.dropdownWidth,
+            height: SettingsMetrics.controlHeight,
+            labelOf: (id) => id.isEmpty
+                ? l10n.settingsFollowMainModel
+                : providers.firstWhere((p) => p.id == id).name,
+            onChanged: (id) => _mutate(() {
+              _draft.inboxOrganizerProviderId = id;
+              _draft.inboxOrganizerModelId = '';
+              _draft.inboxOrganizerThinkingEffort = '';
+            }),
           ),
-          AppSettingTile(
-            title: l10n.settingsDefaultScaleTitle,
-            control: const SizedBox.shrink(),
-            bottomChild: AppNumberSlider(
-              value: _draft.scale,
-              min: 1.0,
-              max: 20.0,
-              fractionDigits: 1,
-              step: 0.5,
-              onChanged: (v) => _mutateDraft(() => _draft.scale = v),
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-          AppSectionHeader(title: l10n.settingsSectionContextManagement),
-          AppSettingTile.switchTile(
-            title: l10n.settingsAutoCompaction,
-            value: _draft.compactionEnabled,
-            onChanged: (v) => _mutateDraft(() => _draft.compactionEnabled = v),
-          ),
-          AppSettingTile.switchTile(
-            title: l10n.settingsBackgroundCompaction,
-            value: _draft.backgroundCompaction,
-            onChanged: _draft.compactionEnabled
-                ? (v) => _mutateDraft(() => _draft.backgroundCompaction = v)
-                : null,
-          ),
-          AppSettingTile(
-            title: l10n.settingsAgentImageRetentionTitle,
-            control: AppDropdown<_ImageRetentionMode>.simple(
-              value: _draft.persistentImages
-                  ? _ImageRetentionMode.always
-                  : (_draft.retainedHistoryImages > 0
-                        ? _ImageRetentionMode.recentCache
-                        : _ImageRetentionMode.perTurn),
-              items: _ImageRetentionMode.values,
-              width: 190,
-              labelOf: (mode) => switch (mode) {
-                _ImageRetentionMode.perTurn =>
-                  l10n.settingsAgentImageRetentionPerTurn,
-                _ImageRetentionMode.recentCache =>
-                  l10n.settingsAgentImageRetentionRecentCache,
-                _ImageRetentionMode.always =>
-                  l10n.settingsAgentImageRetentionAlways,
-              },
-              onChanged: (mode) => _mutateDraft(() {
-                switch (mode) {
-                  case _ImageRetentionMode.perTurn:
-                    _draft.persistentImages = false;
-                    _draft.retainedHistoryImages = 0;
-                  case _ImageRetentionMode.recentCache:
-                    _draft.persistentImages = false;
-                    if (_draft.retainedHistoryImages <= 0) {
-                      _draft.retainedHistoryImages = 3;
-                    }
-                  case _ImageRetentionMode.always:
-                    _draft.persistentImages = true;
-                }
-              }),
-            ),
-          ),
-          AppPanelReveal(
-            visible:
-                !_draft.persistentImages && _draft.retainedHistoryImages > 0,
-            enableBlur: false,
-            child: AppSettingTile(
-              title: l10n.settingsAgentRetainedImageCountTitle,
-              control: const SizedBox.shrink(),
-              bottomChild: AppNumberSlider.integer(
-                value: _draft.retainedHistoryImages.clamp(1, 10),
-                min: 1,
-                max: 10,
-                onChanged: (v) =>
-                    _mutateDraft(() => _draft.retainedHistoryImages = v),
-              ),
-            ),
-          ),
-          AppSettingTile(
-            title: l10n.settingsCompactionProvider,
-            control: AppDropdown.simple(
-              value: summaryProvider?.id ?? '',
-              items: ['', ...providers.map((p) => p.id)],
-              width: 170,
-              labelOf: (id) => id.isEmpty
-                  ? l10n.settingsFollowMainModel
-                  : providers.firstWhere((p) => p.id == id).name,
-              onChanged: (id) => _mutateDraft(() {
-                _draft.compactionProviderId = id;
-                _draft.compactionModelId = '';
-              }),
-            ),
-          ),
-          AppPanelReveal(
-            visible: summaryProvider != null,
-            enableBlur: false,
-            child: AppSettingTile(
-              title: l10n.settingsCompactionModel,
-              control: AppDropdown.simple(
-                value: models.any((m) => m.id == _draft.compactionModelId)
-                    ? _draft.compactionModelId
-                    : '',
-                items: ['', ...models.map((m) => m.id)],
-                width: 170,
-                labelOf: (id) => id.isEmpty
-                    ? l10n.settingsFollowMainModel
-                    : models.firstWhere((m) => m.id == id).name,
-                onChanged: (id) =>
-                    _mutateDraft(() => _draft.compactionModelId = id),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppSectionHeader(title: l10n.settingsSectionInboxOrganizer),
-          AppSettingTile(
-            title: l10n.libraryInboxOrganizerProviderTitle,
-            control: AppDropdown.simple(
-              value: organizerProvider?.id ?? '',
-              items: ['', ...providers.map((p) => p.id)],
-              width: 170,
-              labelOf: (id) => id.isEmpty
-                  ? l10n.settingsFollowMainModel
-                  : providers.firstWhere((p) => p.id == id).name,
-              onChanged: (id) => _mutateDraft(() {
-                _draft.inboxOrganizerProviderId = id;
-                _draft.inboxOrganizerModelId = '';
-                _draft.inboxOrganizerThinkingEffort = '';
-              }),
-            ),
-          ),
-          AppPanelReveal(
-            visible: organizerProvider != null,
-            enableBlur: false,
+        ),
+        AppPanelReveal(
+          visible: organizerProvider != null,
+          enableBlur: false,
+          child: SettingsNestedGroup(
             child: AppSettingTile(
               title: l10n.libraryInboxOrganizerModelTitle,
               control: AppDropdown.simple(
@@ -369,11 +521,12 @@ class _DefaultsSettingsTabState extends State<DefaultsSettingsTab> {
                     ? _draft.inboxOrganizerModelId
                     : '',
                 items: ['', ...organizerModels.map((m) => m.id)],
-                width: 170,
+                width: SettingsMetrics.dropdownWidth,
+                height: SettingsMetrics.controlHeight,
                 labelOf: (id) => id.isEmpty
                     ? l10n.settingsFollowMainModel
                     : organizerModels.firstWhere((m) => m.id == id).name,
-                onChanged: (id) => _mutateDraft(() {
+                onChanged: (id) => _mutate(() {
                   _draft.inboxOrganizerModelId = id;
                   final nextModel = _resolveEffectiveOrganizerModel(providers);
                   if (nextModel == null ||
@@ -386,117 +539,95 @@ class _DefaultsSettingsTabState extends State<DefaultsSettingsTab> {
               ),
             ),
           ),
-          AppPanelReveal(
-            visible: organizerThinkingLevels.isNotEmpty,
-            enableBlur: false,
+        ),
+        AppPanelReveal(
+          visible: organizerThinkingLevels.isNotEmpty,
+          enableBlur: false,
+          child: SettingsNestedGroup(
             child: AppSettingTile(
               title: l10n.libraryInboxOrganizerThinkingEffortTitle,
               control: AppDropdown<String>.simple(
                 value: validOrganizerEffortId,
                 items: ['', ...organizerThinkingLevels.map((e) => e.id)],
-                width: 170,
+                width: SettingsMetrics.dropdownWidth,
+                height: SettingsMetrics.controlHeight,
                 labelOf: (id) => id.isEmpty
                     ? defaultEffortLabel
                     : thinkingEffortLabelOf(l10n, ThinkingEffort.fromId(id)),
-                onChanged: (id) => _mutateDraft(
-                  () => _draft.inboxOrganizerThinkingEffort = id,
-                ),
+                onChanged: (id) =>
+                    _mutate(() => _draft.inboxOrganizerThinkingEffort = id),
               ),
             ),
           ),
-          AppSettingTile.switchTile(
-            title: l10n.libraryInboxOrganizerAutoRerunTitle,
-            subtitle: l10n.libraryInboxOrganizerAutoRerunSubtitle,
-            value: _draft.inboxAutoRerunPreview,
-            onChanged: (v) =>
-                _mutateDraft(() => _draft.inboxAutoRerunPreview = v),
+        ),
+        AppSettingTile(
+          title: l10n.libraryInboxOrganizerPresetTitle,
+          control: AppDropdown.simple(
+            value: validOrganizerPresetId,
+            items: ['', ...presets.map((p) => p.id)],
+            width: SettingsMetrics.dropdownWidth,
+            height: SettingsMetrics.controlHeight,
+            labelOf: (id) => id.isEmpty
+                ? l10n.libraryInboxOrganizerPresetDefault
+                : presets.firstWhere((p) => p.id == id).name,
+            onChanged: (id) =>
+                _mutate(() => _draft.inboxOrganizerPresetId = id),
           ),
-          AppSettingTile(
-            title: l10n.libraryInboxOrganizerCategoriesTitle,
-            subtitle: l10n.libraryInboxOrganizerCategoriesHint,
-            control: const SizedBox.shrink(),
-            bottomChild: PromptOrganizerCategorySelector(
-              excludedCategories: _draft.inboxOrganizerExcludedCategories
-                  .toSet(),
-              onToggleCategory: (category) {
-                final next = _draft.inboxOrganizerExcludedCategories.toSet();
-                if (next.contains(category)) {
-                  next.remove(category);
-                } else {
-                  final remaining = PromptComboCategories.defaults
-                      .where((c) => !next.contains(c) && c != category)
-                      .length;
-                  if (remaining == 0) {
-                    showAppToast(
-                      context,
-                      message: l10n.libraryInboxOrganizerAtLeastOneCategory,
-                      tone: AppToastTone.warning,
-                    );
-                    return;
-                  }
-                  next.add(category);
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.libraryInboxOrganizerAutoRerunTitle,
+          subtitle: l10n.libraryInboxOrganizerAutoRerunSubtitle,
+          value: _draft.inboxAutoRerunPreview,
+          onChanged: (v) => _mutate(() => _draft.inboxAutoRerunPreview = v),
+        ),
+        AppSettingTile(
+          title: l10n.libraryInboxOrganizerCategoriesTitle,
+          subtitle: l10n.libraryInboxOrganizerCategoriesHint,
+          control: const SizedBox.shrink(),
+          bottomChild: PromptOrganizerCategorySelector(
+            excludedCategories: _draft.inboxOrganizerExcludedCategories.toSet(),
+            onToggleCategory: (category) {
+              final next = _draft.inboxOrganizerExcludedCategories.toSet();
+              if (next.contains(category)) {
+                next.remove(category);
+              } else {
+                final remaining = PromptComboCategories.defaults
+                    .where((c) => !next.contains(c) && c != category)
+                    .length;
+                if (remaining == 0) {
+                  showAppToast(
+                    context,
+                    message: l10n.libraryInboxOrganizerAtLeastOneCategory,
+                    tone: AppToastTone.warning,
+                  );
+                  return;
                 }
-                _mutateDraft(
-                  () => _draft.inboxOrganizerExcludedCategories = next.toList(
-                    growable: false,
-                  ),
-                );
-              },
-            ),
+                next.add(category);
+              }
+              _mutate(
+                () => _draft.inboxOrganizerExcludedCategories = next.toList(
+                  growable: false,
+                ),
+              );
+            },
           ),
-          AppSettingTile(
-            title: l10n.libraryInboxOrganizerPresetTitle,
-            control: AppDropdown.simple(
-              value: validOrganizerPresetId,
-              items: ['', ...presets.map((p) => p.id)],
-              width: 170,
-              labelOf: (id) => id.isEmpty
-                  ? l10n.libraryInboxOrganizerPresetDefault
-                  : presets.firstWhere((p) => p.id == id).name,
-              onChanged: (id) =>
-                  _mutateDraft(() => _draft.inboxOrganizerPresetId = id),
-            ),
+        ),
+        AppSettingTile(
+          title: l10n.libraryInboxOrganizerCustomInstructionsTitle,
+          control: const SizedBox.shrink(),
+          bottomChild: SettingsTextField(
+            controller: _instructionsController,
+            minLines: 2,
+            maxLines: 5,
+            hintText: l10n.libraryInboxOrganizerCustomInstructionsHint,
+            fillColor: colors.cardBackground,
+            onChanged: (val) {
+              _draft.inboxOrganizerCustomInstructions = val.trim();
+              _draft.notifyChanged();
+            },
           ),
-          AppSettingTile(
-            title: l10n.libraryInboxOrganizerCustomInstructionsTitle,
-            control: const SizedBox.shrink(),
-            bottomChild: TextField(
-              controller: _organizerInstructionsController,
-              minLines: 2,
-              maxLines: 5,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: colors.textPrimary,
-              ),
-              decoration: settingsSoftInputDecoration(
-                context,
-                hintText: l10n.libraryInboxOrganizerCustomInstructionsHint,
-                fillColor: colors.cardBackground,
-                contentPadding: const EdgeInsets.all(10),
-              ),
-              onChanged: (val) {
-                _draft.inboxOrganizerCustomInstructions = val.trim();
-                _draft.notifyChanged();
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppSectionHeader(title: l10n.settingsSectionAgentLoop),
-          AppSettingTile(
-            title: l10n.settingsAgentMaxTurnsTitle,
-            control: const SizedBox.shrink(),
-            bottomChild: AppNumberSlider.integer(
-              value: _draft.agentMaxTurns,
-              min: 1,
-              max: 100,
-              onChanged: (v) => _mutateDraft(() => _draft.agentMaxTurns = v),
-            ),
-          ),
-        ],
-      ),
-    );
-      },
+        ),
+      ],
     );
   }
 }

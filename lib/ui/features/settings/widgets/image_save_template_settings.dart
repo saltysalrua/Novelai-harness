@@ -72,10 +72,14 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
             children: [
               AppDropdown<String>(
                 value: '',
-                width: 190,
+                variant: AppDropdownVariant.compact,
+                width: 170,
+                height: SettingsMetrics.toolbarHeight,
+                menuWidth: 210,
                 items: [
                   AppDropdownItem(
                     value: '',
+                    icon: Icons.auto_fix_high_outlined,
                     label: l10n.settingsImageSavePreset,
                   ),
                   AppDropdownItem(
@@ -97,7 +101,9 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
               ),
               AppDropdown.simple(
                 value: '',
-                width: 150,
+                variant: AppDropdownVariant.compact,
+                width: 140,
+                height: SettingsMetrics.toolbarHeight,
                 menuWidth: 230,
                 items: const [
                   '',
@@ -106,6 +112,8 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                   'date:yyyy-MM',
                   'date:HHmmss_SSS',
                 ],
+                iconOf: (value) =>
+                    value.isEmpty ? Icons.data_object_rounded : null,
                 labelOf: (value) => value.isEmpty
                     ? l10n.settingsImageSaveInsertMacro
                     : '{$value}',
@@ -116,19 +124,15 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
           const SizedBox(height: 10),
           AppErrorShake(
             trigger: _errorShakeTrigger,
-            child: TextField(
-              key: const ValueKey('image-save-template'),
+            child: SettingsTextField(
+              fieldKey: const ValueKey('image-save-template'),
               controller: widget.controller,
               minLines: 1,
               maxLines: 3,
-              style: const TextStyle(fontSize: 12),
-              decoration: settingsSoftInputDecoration(
-                context,
-                hintText: ImageSavePathService.defaultTemplate,
-                errorText: errorText,
-                fillColor: context.colors.cardBackground,
-                contentPadding: const EdgeInsets.all(10),
-              ).copyWith(errorMaxLines: 4),
+              hintText: ImageSavePathService.defaultTemplate,
+              errorText: errorText,
+              errorMaxLines: 4,
+              fillColor: context.colors.cardBackground,
             ),
           ),
           if (widget.error == null) ...[

@@ -1,21 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_action_button.dart';
+import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_transitions.dart';
 
-/// Notion 极简软框输入装饰 (无外框、柔底填充、聚焦描边)，
-/// 对齐 MetadataReaderDialog / PromptComboEditDialog 的低噪质感。
+/// 设置页统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
+/// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。
+abstract final class SettingsMetrics {
+  /// 设置行主控高度：单行输入框 / 密钥框 / 行内下拉框 / 行内操作钮 / 分段单选条
+  static const double controlHeight = 36.0;
+
+  /// 工具栏与小节标题尾部的紧凑控件高度：搜索框 / 排序下拉 / 筛选芯片 / 标题栏按钮
+  static const double toolbarHeight = 34.0;
+
+  /// 标准下拉框宽度 (常规设置、默认参数等单下拉行)
+  static const double dropdownWidth = 180.0;
+
+  /// 较宽下拉框宽度 (长模型名等场景)
+  static const double dropdownWidthWide = 220.0;
+
+  /// 标准文本/密钥/地址输入框宽度
+  static const double fieldWidth = 260.0;
+
+  /// 短字段输入框宽度 (维度、命名空间等)
+  static const double fieldWidthCompact = 120.0;
+
+  /// 「输入框 + 右侧操作钮」组合行最大宽度
+  static const double inputActionWidth = 340.0;
+}
+
+/// 统一设置输入框装饰 (圆角 8px、轻描边与 AppDropdown / AppActionButton 保持一致、聚焦主色高亮)。
+///
+/// [singleLine] 为 true 且无错误文案时锁定 36px 精确高度，与同行按钮/下拉框严格齐平。
 InputDecoration settingsSoftInputDecoration(
   BuildContext context, {
   String? hintText,
   String? errorText,
   bool readOnly = false,
+  bool outlined = true,
+  bool singleLine = false,
   Color? fillColor,
-  EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(
-    horizontal: 11,
-    vertical: 9,
-  ),
+  EdgeInsetsGeometry? contentPadding,
   Widget? suffixIcon,
+  BoxConstraints? suffixIconConstraints,
+  int? errorMaxLines,
 }) {
   final colors = context.colors;
   final resolvedFill =
@@ -23,30 +53,49 @@ InputDecoration settingsSoftInputDecoration(
       (readOnly
           ? colors.mutedBackground.withValues(alpha: 0.65)
           : colors.elevatedBackground);
+  final idleSide = outlined
+      ? BorderSide(
+          color: readOnly ? colors.borderSubtle : colors.borderDefault,
+          width: 1,
+        )
+      : BorderSide.none;
   return InputDecoration(
     isDense: true,
     hintText: hintText != null && hintText.isNotEmpty ? hintText : null,
     hintStyle: TextStyle(fontSize: 12, color: colors.textMuted),
     errorText: errorText,
-    errorStyle: const TextStyle(fontSize: 10, height: 1.1),
+    errorStyle: const TextStyle(fontSize: 10.5, height: 1.15),
+    errorMaxLines: errorMaxLines,
     filled: true,
     fillColor: resolvedFill,
     hoverColor: readOnly
         ? resolvedFill
-        : colors.mutedBackground.withValues(alpha: 0.7),
-    contentPadding: contentPadding,
+        : colors.mutedBackground.withValues(alpha: 0.55),
+    contentPadding:
+        contentPadding ??
+        (singleLine
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 9)
+            : const EdgeInsets.symmetric(horizontal: 11, vertical: 9)),
     suffixIcon: suffixIcon,
+    suffixIconConstraints:
+        suffixIconConstraints ??
+        (suffixIcon != null
+            ? const BoxConstraints.tightFor(
+                width: 34,
+                height: SettingsMetrics.controlHeight,
+              )
+            : null),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: BorderSide.none,
+      borderSide: idleSide,
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: BorderSide.none,
+      borderSide: idleSide,
     ),
     disabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: colors.borderSubtle, width: 1),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -64,6 +113,340 @@ InputDecoration settingsSoftInputDecoration(
       borderSide: BorderSide(color: colors.error, width: 1.5),
     ),
   );
+}
+
+/// 统一设置文本输入框：单行默认精确 36px 高度且垂直居中，
+/// 彻底统一普通文本、等宽代码、数字与密钥框的视觉尺寸与描边风格。
+class SettingsTextField extends StatelessWidget {
+  final Key? fieldKey;
+  final TextEditingController controller;
+  final String? hintText;
+  final String? errorText;
+  final bool readOnly;
+  final bool enabled;
+  final bool obscureText;
+  final bool monospace;
+  final double? width;
+  final double? maxWidth;
+  final int? minLines;
+  final int? maxLines;
+  final Color? fillColor;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+  final Widget? suffixIcon;
+  final int? errorMaxLines;
+
+  const SettingsTextField({
+    super.key,
+    this.fieldKey,
+    required this.controller,
+    this.hintText,
+    this.errorText,
+    this.readOnly = false,
+    this.enabled = true,
+    this.obscureText = false,
+    this.monospace = false,
+    this.width,
+    this.maxWidth,
+    this.minLines,
+    this.maxLines = 1,
+    this.fillColor,
+    this.inputFormatters,
+    this.keyboardType,
+    this.onChanged,
+    this.suffixIcon,
+    this.errorMaxLines,
+  });
+
+  bool get _isSingleLine =>
+      (maxLines == 1) && (minLines == null || minLines == 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final singleLine = _isSingleLine;
+    Widget field = TextField(
+      key: fieldKey,
+      controller: controller,
+      readOnly: readOnly,
+      enabled: enabled,
+      obscureText: obscureText,
+      minLines: singleLine ? null : minLines,
+      maxLines: maxLines,
+      expands: false,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      onChanged: onChanged,
+      textAlignVertical: singleLine
+          ? TextAlignVertical.center
+          : TextAlignVertical.top,
+      strutStyle: singleLine
+          ? const StrutStyle(
+              fontSize: 12,
+              height: 1.5,
+              leadingDistribution: TextLeadingDistribution.even,
+              forceStrutHeight: true,
+            )
+          : null,
+      style: TextStyle(
+        fontSize: 12,
+        height: singleLine ? 1.5 : 1.45,
+        leadingDistribution: TextLeadingDistribution.even,
+        fontFamily: monospace ? 'monospace' : null,
+        color: enabled ? colors.textPrimary : colors.textMuted,
+      ),
+      decoration: settingsSoftInputDecoration(
+        context,
+        hintText: hintText,
+        errorText: errorText,
+        readOnly: readOnly,
+        singleLine: singleLine,
+        fillColor: fillColor,
+        suffixIcon: suffixIcon,
+        errorMaxLines: errorMaxLines,
+        contentPadding: singleLine
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 9)
+            : const EdgeInsets.all(10),
+      ),
+    );
+
+    if (singleLine) {
+      field = Theme(
+        data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+        child: field,
+      );
+    }
+
+    if (width != null) {
+      return SizedBox(width: width, child: field);
+    }
+    if (maxWidth != null) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth!),
+        child: field,
+      );
+    }
+    return field;
+  }
+}
+
+/// 带可见性切换的密钥输入框 (与 [SettingsTextField] 完全等高 36px)
+class SettingsKeyField extends StatefulWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final double? width;
+  final bool soft;
+  final Color? fillColor;
+
+  const SettingsKeyField({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    this.width = SettingsMetrics.fieldWidth,
+    this.soft = true,
+    this.fillColor,
+  });
+
+  @override
+  State<SettingsKeyField> createState() => _SettingsKeyFieldState();
+}
+
+class _SettingsKeyFieldState extends State<SettingsKeyField> {
+  bool _obscure = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final suffix = IconButton(
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(
+        width: 34,
+        height: SettingsMetrics.controlHeight,
+      ),
+      splashRadius: 16,
+      icon: AppIconSwap(
+        swapKey: _obscure,
+        enableBlur: false,
+        child: Icon(
+          _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          key: ValueKey<bool>(_obscure),
+          size: 15,
+          color: colors.textMuted,
+        ),
+      ),
+      onPressed: () => setState(() => _obscure = !_obscure),
+    );
+
+    return SettingsTextField(
+      controller: widget.controller,
+      hintText: widget.hintText,
+      obscureText: _obscure,
+      maxWidth: widget.width,
+      fillColor: widget.fillColor,
+      suffixIcon: suffix,
+    );
+  }
+}
+
+/// 等高对齐的「输入框 + 行动按钮」组合行 (两者严格锁定 36px 高度与中轴对齐)
+class SettingsInputActionRow extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final bool readOnly;
+  final bool enabled;
+  final bool monospace;
+  final Color? fillColor;
+  final double? maxWidth;
+  final String? actionLabel;
+  final IconData? actionIcon;
+  final AppActionButtonVariant actionVariant;
+  final bool actionLoading;
+  final VoidCallback? onActionPressed;
+  final bool showAction;
+
+  const SettingsInputActionRow({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    this.readOnly = false,
+    this.enabled = true,
+    this.monospace = false,
+    this.fillColor,
+    this.maxWidth = SettingsMetrics.inputActionWidth,
+    this.actionLabel,
+    this.actionIcon,
+    this.actionVariant = AppActionButtonVariant.outlined,
+    this.actionLoading = false,
+    this.onActionPressed,
+    this.showAction = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: SettingsTextField(
+            controller: controller,
+            hintText: hintText,
+            readOnly: readOnly,
+            enabled: enabled,
+            monospace: monospace,
+            fillColor: fillColor,
+          ),
+        ),
+        if (showAction && actionLabel != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          AppActionButton(
+            icon: actionIcon,
+            label: actionLabel!,
+            variant: actionVariant,
+            height: SettingsMetrics.controlHeight,
+            isLoading: actionLoading,
+            onPressed: onActionPressed,
+          ),
+        ],
+      ],
+    );
+
+    if (maxWidth == null) return row;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth!),
+      child: row,
+    );
+  }
+}
+
+/// 设置行专用分段单选条：精确校准 36px 高度，用于 2~3 个短互斥枚举
+/// (如主题模式 / 强调色来源 / 背景色模式 / RTX 倍率 / 历史图片保留策略)，
+/// 让「少选项直接切换」的形式与功能精准匹配，免去多余的下拉弹层点击。
+class SettingsSegmentedControl<T> extends StatelessWidget {
+  final T selectedValue;
+  final List<AppSegmentedItem<T>> items;
+  final ValueChanged<T>? onValueChanged;
+
+  const SettingsSegmentedControl({
+    super.key,
+    required this.selectedValue,
+    required this.items,
+    required this.onValueChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSegmentedCardBar<T>(
+      items: items,
+      selectedValue: selectedValue,
+      onValueChanged: onValueChanged,
+      scrollable: true,
+      radius: AppRadius.md,
+      fontSize: 12,
+      iconSize: 13.5,
+      minHeight: 28,
+      trackPadding: const EdgeInsets.all(3),
+      itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    );
+  }
+}
+
+/// 逻辑子项缩进容器：用轻量左缩进表达「父开关/模式 → 依赖子项」的从属层级，
+/// 保持 Notion 极简低噪观感，不叠加彩色竖线装饰。
+class SettingsNestedGroup extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  const SettingsNestedGroup({
+    super.key,
+    required this.child,
+    this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding ?? const EdgeInsets.only(left: 16),
+      child: child,
+    );
+  }
+}
+
+/// 统一内联状态反馈条 (连接测试 / 索引同步 / 错误提示复用)
+class SettingsStatusBanner extends StatelessWidget {
+  final bool isSuccess;
+  final String message;
+
+  const SettingsStatusBanner({
+    super.key,
+    required this.isSuccess,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final color = isSuccess ? colors.success : colors.error;
+    return Row(
+      children: [
+        Icon(
+          isSuccess
+              ? Icons.check_circle_outline_rounded
+              : Icons.error_outline_rounded,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(fontSize: 12, color: color),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// 表单小节 / 字段标题行 (11.5px 半粗 muted 文字 + 可选右侧快捷操作)
@@ -164,83 +547,6 @@ class SettingsInlineLink extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 带可见性切换的密钥输入框 (NovelAI Key / LLM Key 复用)
-class SettingsKeyField extends StatefulWidget {
-  final TextEditingController controller;
-  final String hintText;
-  final double? width;
-  final bool soft;
-  final Color? fillColor;
-
-  const SettingsKeyField({
-    super.key,
-    required this.controller,
-    required this.hintText,
-    this.width = 250,
-    this.soft = false,
-    this.fillColor,
-  });
-
-  @override
-  State<SettingsKeyField> createState() => _SettingsKeyFieldState();
-}
-
-class _SettingsKeyFieldState extends State<SettingsKeyField> {
-  bool _obscure = true;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final suffix = IconButton(
-      icon: AppIconSwap(
-        swapKey: _obscure,
-        enableBlur: false,
-        child: Icon(
-          _obscure ? Icons.visibility_off : Icons.visibility,
-          key: ValueKey<bool>(_obscure),
-          size: 15,
-          color: colors.textMuted,
-        ),
-      ),
-      onPressed: () => setState(() => _obscure = !_obscure),
-    );
-
-    final field = SizedBox(
-      height: 36,
-      child: TextField(
-        controller: widget.controller,
-        obscureText: _obscure,
-        style: const TextStyle(fontSize: 12),
-        decoration: widget.soft
-            ? settingsSoftInputDecoration(
-                context,
-                hintText: widget.hintText,
-                fillColor: widget.fillColor,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 8,
-                ),
-                suffixIcon: suffix,
-              )
-            : InputDecoration(
-                hintText: widget.hintText,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                suffixIcon: suffix,
-              ),
-      ),
-    );
-
-    if (widget.width == null) return field;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: widget.width!),
-      child: field,
     );
   }
 }

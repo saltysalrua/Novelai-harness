@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_action_button.dart';
 import 'app_toggle_controls.dart';
 
 /// 统一设置项/开关卡片组件 (用于设置弹窗与参数高级选项)
@@ -73,31 +74,11 @@ class AppSettingTile extends StatefulWidget {
       title: title,
       subtitle: subtitle,
       bottomChild: bottomChild,
-      control: Builder(
-        builder: (context) {
-          final colors = context.colors;
-          final buttonStyle = OutlinedButton.styleFrom(
-            foregroundColor: colors.textPrimary,
-            side: BorderSide(color: colors.borderDefault),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-          );
-          // 无图标时不拼 SizedBox.shrink() 占位，避免按钮内多出一段空隙
-          return buttonIcon != null
-              ? OutlinedButton.icon(
-                  icon: Icon(buttonIcon, size: 14),
-                  label: Text(buttonLabel),
-                  style: buttonStyle,
-                  onPressed: onPressed,
-                )
-              : OutlinedButton(
-                  style: buttonStyle,
-                  onPressed: onPressed,
-                  child: Text(buttonLabel),
-                );
-        },
+      control: AppActionButton(
+        icon: buttonIcon,
+        label: buttonLabel,
+        height: 36,
+        onPressed: onPressed,
       ),
     );
   }

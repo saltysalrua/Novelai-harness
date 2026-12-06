@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +26,7 @@ import '../widgets/general_settings_tab.dart';
 import '../widgets/image_save_template_settings.dart';
 import '../widgets/models_settings_tab.dart';
 import '../widgets/presets_settings_tab.dart';
+import '../widgets/settings_shared.dart';
 
 /// 全局设置整页视图：柔和圆润画布 + 左侧无框导航 + 右侧圆角卡片详情 + 按需悬浮保存坞
 ///
@@ -92,7 +92,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   int _activeTabIndex = 0;
   int _draftGeneration = 0;
-  final ValueNotifier<int> _draftRevision = ValueNotifier<int>(0);
+  final ValueNotifier<bool> _hasUnsavedChangesNotifier = ValueNotifier<bool>(
+    false,
+  );
 
   late GeneralSettingsDraft _generalDraft;
   late ModelsSettingsDraft _modelsDraft;
@@ -103,10 +105,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late List<Widget Function()> _tabBuilders;
 
   AppConfig? _cachedBaseConfig;
-  String _cachedBaseProvidersJson = '';
-  String _cachedBasePresetsJson = '';
+  List<LlmProviderConfig> _cachedBaseProviders = const [];
+  List<AgentPreset> _cachedBasePresets = const [];
   String _cachedBaseActiveProviderId = '';
   String _cachedBaseActivePresetId = '';
+
+  bool _generalDirty = false;
+  bool _modelsDirty = false;
+  bool _presetsDirty = false;
+  bool _defaultsDirty = false;
 
   @override
   void initState() {
@@ -116,10 +123,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   void _initDrafts() {
     final cfg = widget.viewModel.config;
-    _generalDraft = GeneralSettingsDraft(cfg, onChanged: _onDraftChanged);
-    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onDraftChanged);
-    _presetsDraft = PresetsSettingsDraft(cfg, onChanged: _onDraftChanged);
-    _defaultsDraft = DefaultsSettingsDraft(cfg, onChanged: _onDraftChanged);
+    _ensureBaseCache(cfg);
+    _generalDirty = false;
+    _modelsDirty = false;
+    _presetsDirty = false;
+    _defaultsDirty = false;
+    _generalDraft = GeneralSettingsDraft(
+      cfg,
+      onChanged: _onGeneralDraftChanged,
+    );
+    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
+    _presetsDraft = PresetsSettingsDraft(
+      cfg,
+      onChanged: _onPresetsDraftChanged,
+    );
+    _defaultsDraft = DefaultsSettingsDraft(
+      cfg,
+      onChanged: _onDefaultsDraftChanged,
+    );
+    _hasUnsavedChangesNotifier.value = false;
 
     // 每页自行包裹滚动容器，弹窗壳不再统一包 SingleChildScrollView
     _tabBuilders = [
@@ -159,9 +181,36 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _presetsDraft.dispose();
   }
 
-  void _onDraftChanged() {
+  void _syncUnsavedNotifier() {
+    final next =
+        _generalDirty || _modelsDirty || _presetsDirty || _defaultsDirty;
+    if (_hasUnsavedChangesNotifier.value != next) {
+      _hasUnsavedChangesNotifier.value = next;
+    }
+  }
+
+  void _onGeneralDraftChanged() {
     if (!mounted) return;
-    _draftRevision.value++;
+    _generalDirty = _isGeneralDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onModelsDraftChanged() {
+    if (!mounted) return;
+    _modelsDirty = _isModelsDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onPresetsDraftChanged() {
+    if (!mounted) return;
+    _presetsDirty = _isPresetsDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onDefaultsDraftChanged() {
+    if (!mounted) return;
+    _defaultsDirty = _isDefaultsDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
   }
 
   void _handleDiscardChanges() {
@@ -170,40 +219,28 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _draftGeneration++;
     _initDrafts();
     setState(() {});
-    _draftRevision.value++;
   }
 
-  void _ensureBaseJsonCache(AppConfig base) {
+  void _ensureBaseCache(AppConfig base) {
     if (identical(_cachedBaseConfig, base)) return;
     _cachedBaseConfig = base;
-    final baseProviders = base.llmProviders.isNotEmpty
+    _cachedBaseProviders = base.llmProviders.isNotEmpty
         ? base.llmProviders
         : LlmProviderConfig.defaultProviders;
     _cachedBaseActiveProviderId =
-        baseProviders.any((p) => p.id == base.activeLlmProviderId)
+        _cachedBaseProviders.any((p) => p.id == base.activeLlmProviderId)
         ? base.activeLlmProviderId
-        : baseProviders.first.id;
-    _cachedBaseProvidersJson = jsonEncode(
-      baseProviders.map((p) => p.toJson()).toList(growable: false),
-    );
-    final basePresets = base.presets.isNotEmpty
+        : _cachedBaseProviders.first.id;
+    _cachedBasePresets = base.presets.isNotEmpty
         ? base.presets
         : BuiltinPresets.all;
     _cachedBaseActivePresetId =
-        basePresets.any((p) => p.id == base.activePresetId)
+        _cachedBasePresets.any((p) => p.id == base.activePresetId)
         ? base.activePresetId
-        : basePresets.first.id;
-    _cachedBasePresetsJson = jsonEncode(
-      basePresets.map((p) => p.toJson()).toList(growable: false),
-    );
+        : _cachedBasePresets.first.id;
   }
 
-  /// 检测四个草稿页是否存在尚未保存的改动（与最新持久化 AppConfig 对比）。
-  bool _hasUnsavedChanges() {
-    final base = widget.viewModel.config;
-    _ensureBaseJsonCache(base);
-
-    // 1. General
+  bool _isGeneralDirty(AppConfig base) {
     final normalizedSyncNamespace =
         _generalDraft.promptSyncNamespaceController.text.trim().isEmpty
         ? 'default'
@@ -214,7 +251,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final baseSyncInterval = PromptLibrarySyncConfig(
       autoSyncIntervalMinutes: base.promptSyncAutoIntervalMinutes,
     ).normalizedAutoSyncIntervalMinutes;
-    if (_generalDraft.naiKeyController.text.trim() != base.novelAiKey.trim() ||
+    return _generalDraft.naiKeyController.text.trim() !=
+            base.novelAiKey.trim() ||
         _generalDraft.anySearchKeyController.text.trim() !=
             base.anySearchApiKey.trim() ||
         _generalDraft.saveDirController.text.trim() !=
@@ -263,12 +301,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
         normalizedSyncNamespace != baseSyncNamespace ||
         _generalDraft.promptSyncAutoEnabled != base.promptSyncAutoEnabled ||
         _generalDraft.promptSyncAutoIntervalMinutes != baseSyncInterval ||
-        _generalDraft.semanticSearch.toConfig() != base.semanticSearch) {
-      return true;
-    }
+        _generalDraft.semanticSearch.toConfig() != base.semanticSearch;
+  }
 
-    // 2. Defaults
-    if (_defaultsDraft.model != base.defaultModel ||
+  bool _isDefaultsDirty(AppConfig base) {
+    return _defaultsDraft.model != base.defaultModel ||
         _defaultsDraft.sampler != base.defaultSampler ||
         _defaultsDraft.noiseSchedule != base.defaultNoiseSchedule ||
         _defaultsDraft.steps != base.defaultSteps ||
@@ -294,46 +331,111 @@ class _SettingsDialogState extends State<SettingsDialog> {
         ) ||
         _defaultsDraft.inboxOrganizerPresetId != base.inboxOrganizerPresetId ||
         _defaultsDraft.inboxOrganizerCustomInstructions !=
-            base.inboxOrganizerCustomInstructions) {
-      return true;
-    }
+            base.inboxOrganizerCustomInstructions;
+  }
 
-    // 3. Models
+  bool _isModelsDirty(AppConfig base) {
+    _ensureBaseCache(base);
     if (_modelsDraft.selectedProviderId != _cachedBaseActiveProviderId ||
         _modelsDraft.imageEditProviderId != base.imageEditProviderId ||
         _modelsDraft.imageEditModelId != base.imageEditModelId) {
       return true;
     }
-    final candidateProvidersJson = jsonEncode(
-      _modelsDraft
-          .snapshotProviders()
-          .map((p) => p.toJson())
-          .toList(growable: false),
+    return !_providersEqual(
+      _modelsDraft.snapshotProviders(),
+      _cachedBaseProviders,
     );
-    if (candidateProvidersJson != _cachedBaseProvidersJson) {
-      return true;
-    }
+  }
 
-    // 4. Presets
+  bool _isPresetsDirty(AppConfig base) {
+    _ensureBaseCache(base);
     if (_presetsDraft.activePresetId != _cachedBaseActivePresetId) {
       return true;
     }
-    final candidatePresetsJson = jsonEncode(
-      _presetsDraft
-          .snapshotPresets()
-          .map((p) => p.toJson())
-          .toList(growable: false),
-    );
-    if (candidatePresetsJson != _cachedBasePresetsJson) {
-      return true;
-    }
+    return !_presetsEqual(_presetsDraft.snapshotPresets(), _cachedBasePresets);
+  }
 
-    return false;
+  static bool _modelsEqual(List<LlmModelConfig> a, List<LlmModelConfig> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final ma = a[i];
+      final mb = b[i];
+      if (identical(ma, mb)) continue;
+      if (ma.id != mb.id ||
+          ma.name != mb.name ||
+          ma.reasoning != mb.reasoning ||
+          ma.preferredThinkingEffort != mb.preferredThinkingEffort ||
+          ma.supportsThinkingOff != mb.supportsThinkingOff ||
+          ma.contextWindow != mb.contextWindow ||
+          ma.maxTokens != mb.maxTokens ||
+          ma.temperature != mb.temperature ||
+          ma.imageOutput != mb.imageOutput ||
+          ma.cacheConfig != mb.cacheConfig ||
+          !listEquals(ma.input, mb.input) ||
+          !listEquals(
+            ma.supportedThinkingLevels,
+            mb.supportedThinkingLevels,
+          )) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _providersEqual(
+    List<LlmProviderConfig> a,
+    List<LlmProviderConfig> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final pa = a[i];
+      final pb = b[i];
+      if (identical(pa, pb)) continue;
+      if (pa.id != pb.id ||
+          pa.name != pb.name ||
+          pa.baseUrl != pb.baseUrl ||
+          pa.protocol != pb.protocol ||
+          pa.apiKey != pb.apiKey ||
+          pa.activeModelId != pb.activeModelId ||
+          pa.thinkingParamFormat != pb.thinkingParamFormat ||
+          pa.promptToolUse != pb.promptToolUse ||
+          pa.streaming != pb.streaming ||
+          pa.defaultCacheConfig != pb.defaultCacheConfig ||
+          !_modelsEqual(pa.models, pb.models)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _presetsEqual(List<AgentPreset> a, List<AgentPreset> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final pa = a[i];
+      final pb = b[i];
+      if (identical(pa, pb)) continue;
+      if (pa.id != pb.id ||
+          pa.name != pb.name ||
+          pa.description != pb.description ||
+          pa.systemPrompt != pb.systemPrompt ||
+          pa.allowMcpTools != pb.allowMcpTools ||
+          pa.isBuiltin != pb.isBuiltin ||
+          !listEquals(pa.enabledSkillIds, pb.enabledSkillIds) ||
+          !listEquals(pa.pinnedSkillIds, pb.pinnedSkillIds) ||
+          !listEquals(pa.enabledToolNames, pb.enabledToolNames) ||
+          !listEquals(pa.allowedModifiableParams, pb.allowedModifiableParams)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
   void dispose() {
-    _draftRevision.dispose();
+    _hasUnsavedChangesNotifier.dispose();
     _disposeDrafts();
     super.dispose();
   }
@@ -711,10 +813,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
     return Positioned(
       right: isNarrow ? 20 : 28,
       bottom: isNarrow ? 20 : 22,
-      child: ValueListenableBuilder<int>(
-        valueListenable: _draftRevision,
-        builder: (context, _, _) {
-          final hasChanges = _hasUnsavedChanges();
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hasUnsavedChangesNotifier,
+        builder: (context, hasChanges, _) {
           return IgnorePointer(
             ignoring: !hasChanges,
             child: AnimatedSlide(
@@ -744,10 +845,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         label: l10n.settingsDiscardChanges,
                         variant: AppActionButtonVariant.ghost,
                         radius: AppRadius.pill,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
+                        height: SettingsMetrics.controlHeight,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         onPressed: hasChanges ? _handleDiscardChanges : null,
                       ),
                       const SizedBox(width: 6),
@@ -755,10 +854,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         label: l10n.settingsSaveButton,
                         variant: AppActionButtonVariant.primary,
                         radius: AppRadius.pill,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 9,
-                        ),
+                        height: SettingsMetrics.controlHeight,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
                         onPressed: hasChanges ? _handleSave : null,
                       ),
                     ],

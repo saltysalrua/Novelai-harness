@@ -462,22 +462,13 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   void initState() {
     super.initState();
     _scrollController = SmoothWheelScrollController();
-    _draft.nameController.addListener(_onProviderNameChanged);
   }
 
   @override
   void dispose() {
-    _draft.nameController.removeListener(_onProviderNameChanged);
     _scrollController.dispose();
     _modelFetcher.close();
     super.dispose();
-  }
-
-  void _onProviderNameChanged() {
-    if (!mounted) return;
-    setState(() {
-      _draft.syncFromForm(context.l10n.settingsCustomProviderDefaultName);
-    });
   }
 
   /// 编辑单个模型档案
@@ -644,6 +635,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           trailing: AppActionButton(
             icon: Icons.add_rounded,
             label: l10n.settingsNewProviderButton,
+            height: SettingsMetrics.toolbarHeight,
             onPressed: () => setState(
               () => _draft.addNewProvider(
                 defaultName: l10n.settingsNewProviderDefaultName(
@@ -659,16 +651,32 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           runSpacing: 8,
           children: _draft.providers.map((p) {
             final isSelected = p.id == _draft.selectedProviderId;
-            return _ProviderPill(
-              name: p.name,
-              modelCount: p.models.length,
-              isSelected: isSelected,
-              onTap: () => setState(
-                () => _draft.switchProvider(
-                  p.id,
-                  l10n.settingsCustomProviderDefaultName,
+            if (!isSelected) {
+              return _ProviderPill(
+                name: p.name,
+                modelCount: p.models.length,
+                isSelected: false,
+                onTap: () => setState(
+                  () => _draft.switchProvider(
+                    p.id,
+                    l10n.settingsCustomProviderDefaultName,
+                  ),
                 ),
-              ),
+              );
+            }
+            return ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _draft.nameController,
+              builder: (context, value, _) {
+                final liveName = value.text.trim().isEmpty
+                    ? l10n.settingsCustomProviderDefaultName
+                    : value.text.trim();
+                return _ProviderPill(
+                  name: liveName,
+                  modelCount: p.models.length,
+                  isSelected: true,
+                  onTap: () {},
+                );
+              },
             );
           }).toList(),
         ),
@@ -682,7 +690,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               ? AppIconButton(
                   icon: Icons.delete_outline_rounded,
                   iconSize: 17,
-                  size: 30,
+                  size: SettingsMetrics.toolbarHeight,
                   variant: AppIconButtonVariant.ghost,
                   iconColor: colors.error,
                   tooltip: l10n.settingsDeleteCurrentProviderTooltip,
@@ -702,16 +710,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 children: [
                   SettingsFieldLabel(label: l10n.settingsProviderName),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    height: 36,
-                    child: TextField(
-                      controller: _draft.nameController,
-                      style: const TextStyle(fontSize: 12),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: l10n.settingsProviderNameHint,
-                      ),
-                    ),
+                  SettingsTextField(
+                    controller: _draft.nameController,
+                    hintText: l10n.settingsProviderNameHint,
                   ),
                 ],
               );
@@ -725,7 +726,6 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     controller: _draft.apiKeyController,
                     hintText: 'sk-...',
                     width: null,
-                    soft: true,
                   ),
                 ],
               );
@@ -735,19 +735,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 children: [
                   SettingsFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    height: 36,
-                    child: TextField(
-                      controller: _draft.baseUrlController,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                      ),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: 'https://api.deepseek.com/v1',
-                      ),
-                    ),
+                  SettingsTextField(
+                    controller: _draft.baseUrlController,
+                    hintText: 'https://api.deepseek.com/v1',
+                    monospace: true,
                   ),
                 ],
               );
@@ -759,6 +750,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   const SizedBox(height: 6),
                   AppDropdown<ThinkingParamFormat>(
                     value: _draft.thinkingParamFormat,
+                    height: SettingsMetrics.controlHeight,
                     isExpanded: true,
                     items: ThinkingParamFormat.values
                         .map(
@@ -778,6 +770,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
               final protocolSelect = AppDropdown<LlmProtocol>(
                 value: _draft.protocol,
+                height: SettingsMetrics.controlHeight,
                 isExpanded: true,
                 items: LlmProtocol.values
                     .map(
@@ -796,7 +789,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final behaviorToggles = SettingsSoftContainer(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 9,
+                  vertical: 7,
                 ),
                 child: twoCol
                     ? Row(
@@ -1060,10 +1053,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                       label: l10n.settingsProviderCacheSyncAll,
                                       icon: Icons.done_all_rounded,
                                       iconSize: 14,
+                                      height: SettingsMetrics.toolbarHeight,
                                       variant: AppActionButtonVariant.primary,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
-                                        vertical: 6,
                                       ),
                                       onPressed: () {
                                         final count = _draft
@@ -1100,61 +1093,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
         const SizedBox(height: 18),
 
-        // 3. AI 整图编辑绘图模型 (独立于对话 LLM 的供应商与模型选择)
-        AppSectionHeader(title: l10n.settingsSectionImageEdit),
-        AppSettingTile(
-          title: l10n.settingsImageEditModelTitle,
-          control: AppControlFlow(
-            alignment: WrapAlignment.end,
-            children: [
-              AppDropdown<String>(
-                value: _draft.imageEditProviderId,
-                width: 190,
-                items: [
-                  AppDropdownItem(
-                    value: '',
-                    label: l10n.settingsDropdownNotConfigured,
-                  ),
-                  ..._draft.providers.map(
-                    (p) => AppDropdownItem(value: p.id, label: p.name),
-                  ),
-                ],
-                onChanged: (val) =>
-                    setState(() => _draft.setImageEditProvider(val)),
-              ),
-              AppDropdown<String>(
-                value: _draft.imageEditModelId,
-                width: 230,
-                items: [
-                  AppDropdownItem(
-                    value: '',
-                    label: l10n.settingsDropdownNoModelSelected,
-                  ),
-                  ..._draft.imageEditProviderModels.map(
-                    (m) => AppDropdownItem(value: m.id, label: m.name),
-                  ),
-                  // 防悬挂兜底：当前选中的模型被改掉能力或删除时仍保留下拉项
-                  if (_draft.imageEditModelId.isNotEmpty &&
-                      !_draft.imageEditProviderModels.any(
-                        (m) => m.id == _draft.imageEditModelId,
-                      ))
-                    AppDropdownItem(
-                      value: _draft.imageEditModelId,
-                      label: l10n.settingsImageEditUnrecognizedModel(
-                        _draft.imageEditModelId,
-                      ),
-                    ),
-                ],
-                onChanged: (val) =>
-                    setState(() => _draft.setImageEditModel(val)),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // 4. 模型列表与在线拉取
+        // 3. 当前供应商模型列表与在线拉取 (与上方当前供应商配置保持连续)
         AppSectionHeader(
           title: l10n.settingsSectionModels,
           trailing: AppControlFlow(
@@ -1165,6 +1104,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     ? l10n.settingsFetchingModels
                     : l10n.settingsFetchModelsOnline,
                 iconSize: 14,
+                height: SettingsMetrics.toolbarHeight,
                 isLoading: _draft.isFetchingModels,
                 onPressed: _draft.isFetchingModels
                     ? null
@@ -1174,6 +1114,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 icon: Icons.add_rounded,
                 label: l10n.settingsAddModel,
                 iconSize: 14,
+                height: SettingsMetrics.toolbarHeight,
                 onPressed: _addModel,
               ),
             ],
@@ -1247,6 +1188,71 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     );
   }
 
+  /// 跨供应商全局配置：AI 整图编辑绘图模型 (位于当前供应商模型列表下方，避免打断当前供应商上下文)
+  Widget _buildImageEditSection(AppLocalizations l10n) {
+    final providers = _draft.snapshotProviders(
+      l10n.settingsCustomProviderDefaultName,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        AppSectionHeader(title: l10n.settingsSectionImageEdit),
+        AppSettingTile(
+          title: l10n.settingsImageEditModelTitle,
+          control: AppControlFlow(
+            alignment: WrapAlignment.end,
+            children: [
+              AppDropdown<String>(
+                value: _draft.imageEditProviderId,
+                width: SettingsMetrics.dropdownWidth,
+                height: SettingsMetrics.controlHeight,
+                items: [
+                  AppDropdownItem(
+                    value: '',
+                    label: l10n.settingsDropdownNotConfigured,
+                  ),
+                  ...providers.map(
+                    (p) => AppDropdownItem(value: p.id, label: p.name),
+                  ),
+                ],
+                onChanged: (val) =>
+                    setState(() => _draft.setImageEditProvider(val)),
+              ),
+              AppDropdown<String>(
+                value: _draft.imageEditModelId,
+                width: SettingsMetrics.dropdownWidthWide,
+                height: SettingsMetrics.controlHeight,
+                items: [
+                  AppDropdownItem(
+                    value: '',
+                    label: l10n.settingsDropdownNoModelSelected,
+                  ),
+                  ..._draft.imageEditProviderModels.map(
+                    (m) => AppDropdownItem(value: m.id, label: m.name),
+                  ),
+                  // 防悬挂兜底：当前选中的模型被改掉能力或删除时仍保留下拉项
+                  if (_draft.imageEditModelId.isNotEmpty &&
+                      !_draft.imageEditProviderModels.any(
+                        (m) => m.id == _draft.imageEditModelId,
+                      ))
+                    AppDropdownItem(
+                      value: _draft.imageEditModelId,
+                      label: l10n.settingsImageEditUnrecognizedModel(
+                        _draft.imageEditModelId,
+                      ),
+                    ),
+                ],
+                onChanged: (val) =>
+                    setState(() => _draft.setImageEditModel(val)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -1263,7 +1269,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               sliver: SliverToBoxAdapter(child: _buildHeaderSections(l10n)),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 76),
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
               sliver: _ModelGridSection(
                 key: ValueKey<String>(_draft.selectedProviderId),
                 provider: _draft.currentProvider,
@@ -1272,6 +1278,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 onEdit: _editModel,
                 onDelete: _deleteModel,
               ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 76),
+              sliver: SliverToBoxAdapter(child: _buildImageEditSection(l10n)),
             ),
           ],
         );
@@ -1443,6 +1453,12 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
   /// 仅显示绘图模型 (图像输出能力) 过滤开关
   bool _imageOnly = false;
 
+  List<LlmModelConfig>? _cachedSourceModels;
+  String? _cachedQuery;
+  ModelSortMode? _cachedSortMode;
+  bool? _cachedImageOnly;
+  List<LlmModelConfig> _cachedVisible = const [];
+
   @override
   void initState() {
     super.initState();
@@ -1460,12 +1476,19 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     if (mounted) setState(() {});
   }
 
-  /// 按搜索词过滤 + 绘图过滤 + 按排序模式整理后的可见模型列表
+  /// 按搜索词过滤 + 绘图过滤 + 按排序模式整理后的可见模型列表 (带缓存避免无关重建重复排序)
   List<LlmModelConfig> get _visibleModels {
+    final source = widget.provider.models;
     final query = _searchController.text.trim().toLowerCase();
+    if (identical(_cachedSourceModels, source) &&
+        _cachedQuery == query &&
+        _cachedSortMode == _sortMode &&
+        _cachedImageOnly == _imageOnly) {
+      return _cachedVisible;
+    }
     var filtered = query.isEmpty
-        ? widget.provider.models
-        : widget.provider.models.where(
+        ? source
+        : source.where(
             (m) =>
                 m.name.toLowerCase().contains(query) ||
                 m.id.toLowerCase().contains(query),
@@ -1473,7 +1496,12 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     if (_imageOnly) {
       filtered = filtered.where((m) => m.imageOutput);
     }
-    return sortLlmModels(filtered.toList(), _sortMode);
+    _cachedSourceModels = source;
+    _cachedQuery = query;
+    _cachedSortMode = _sortMode;
+    _cachedImageOnly = _imageOnly;
+    _cachedVisible = sortLlmModels(filtered.toList(), _sortMode);
+    return _cachedVisible;
   }
 
   String _sortModeLabel(AppLocalizations l10n, ModelSortMode mode) =>
@@ -1510,6 +1538,8 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       child: AppSearchField(
         controller: _searchController,
         hintText: l10n.settingsSearchModelHint,
+        height: SettingsMetrics.toolbarHeight,
+        fontSize: 12,
         debounceDuration: Duration.zero,
         onChanged: (_) {},
       ),
@@ -1518,6 +1548,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       value: _sortMode,
       variant: AppDropdownVariant.compact,
       width: 164,
+      height: SettingsMetrics.toolbarHeight,
       menuWidth: 204,
       searchable: false,
       items: ModelSortMode.values
@@ -1534,10 +1565,15 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     final imageOnlyChip = AppToolChip(
       icon: Icons.auto_awesome,
       iconSize: 13,
-      fontSize: 11,
+      fontSize: 12,
+      height: SettingsMetrics.toolbarHeight,
+      radius: AppRadius.md,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       label: l10n.settingsFilterImageOnly,
       isSelected: _imageOnly,
       variant: AppToolChipVariant.tinted,
+      unselectedBackgroundColor: colors.cardBackground,
+      borderColor: colors.borderDefault,
       tooltip: l10n.settingsFilterImageOnlyTooltip,
       onTap: () => setState(() => _imageOnly = !_imageOnly),
     );

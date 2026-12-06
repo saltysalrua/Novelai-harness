@@ -484,6 +484,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           AppActionButton(
             label: l10n.skillCopySkillMd,
             icon: _copiedSkillMd ? Icons.check_rounded : Icons.copy_rounded,
+            height: SettingsMetrics.controlHeight,
             onPressed: () => _copySkillMd(l10n),
           ),
           if (isBuiltin &&
@@ -493,6 +494,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             AppActionButton(
               label: l10n.skillResetDefault,
               icon: Icons.restart_alt_rounded,
+              height: SettingsMetrics.controlHeight,
               variant: AppActionButtonVariant.ghost,
               onPressed: _saving ? null : _handleResetDefault,
             ),
@@ -502,12 +504,14 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
         const SizedBox(width: 8),
         AppActionButton(
           label: l10n.skillSave,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           isLoading: _saving,
           onPressed: _saving ? null : _save,
@@ -532,19 +536,12 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                   children: [
                     SettingsFieldLabel(label: l10n.skillFieldId),
                     const SizedBox(height: 6),
-                    TextField(
+                    SettingsTextField(
                       controller: _idController,
                       enabled: !isBuiltin,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: isBuiltin ? colors.textMuted : colors.textPrimary,
-                      ),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: l10n.skillFieldIdHint,
-                        readOnly: isBuiltin,
-                      ),
+                      readOnly: isBuiltin,
+                      monospace: true,
+                      hintText: l10n.skillFieldIdHint,
                     ),
                   ],
                 ),
@@ -556,13 +553,9 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                   children: [
                     SettingsFieldLabel(label: l10n.skillFieldName),
                     const SizedBox(height: 6),
-                    TextField(
+                    SettingsTextField(
                       controller: _nameController,
-                      style: const TextStyle(fontSize: 12),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: l10n.skillFieldNameHint,
-                      ),
+                      hintText: l10n.skillFieldNameHint,
                     ),
                   ],
                 ),

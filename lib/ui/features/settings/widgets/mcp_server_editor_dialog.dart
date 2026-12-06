@@ -205,13 +205,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   children: [
                     SettingsFieldLabel(label: l10n.mcpFieldName),
                     const SizedBox(height: 6),
-                    TextField(
+                    SettingsTextField(
                       controller: _nameController,
-                      style: const TextStyle(fontSize: 12),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: l10n.mcpFieldNameHint,
-                      ),
+                      hintText: l10n.mcpFieldNameHint,
                     ),
                   ],
                 );
@@ -220,16 +216,10 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   children: [
                     SettingsFieldLabel(label: l10n.mcpFieldId),
                     const SizedBox(height: 6),
-                    TextField(
+                    SettingsTextField(
                       controller: _idController,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                      ),
-                      decoration: settingsSoftInputDecoration(
-                        context,
-                        hintText: l10n.mcpFieldIdHint,
-                      ),
+                      hintText: l10n.mcpFieldIdHint,
+                      monospace: true,
                     ),
                   ],
                 );
@@ -252,78 +242,48 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
             if (_transport == McpTransportType.http) ...[
               SettingsFieldLabel(label: l10n.mcpFieldUrl),
               const SizedBox(height: 6),
-              TextField(
+              SettingsTextField(
                 controller: _urlController,
-                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                decoration: settingsSoftInputDecoration(
-                  context,
-                  hintText: l10n.mcpFieldUrlHint,
-                ),
+                hintText: l10n.mcpFieldUrlHint,
+                monospace: true,
               ),
               const SizedBox(height: 12),
               SettingsFieldLabel(label: l10n.mcpFieldHeaders),
               const SizedBox(height: 6),
-              TextField(
+              SettingsTextField(
                 controller: _headersController,
                 minLines: 3,
                 maxLines: 5,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  height: 1.45,
-                ),
-                decoration: settingsSoftInputDecoration(
-                  context,
-                  hintText: l10n.mcpFieldHeadersHint,
-                  contentPadding: const EdgeInsets.all(10),
-                ),
+                monospace: true,
+                hintText: l10n.mcpFieldHeadersHint,
               ),
             ] else ...[
               SettingsFieldLabel(label: l10n.mcpFieldCommand),
               const SizedBox(height: 6),
-              TextField(
+              SettingsTextField(
                 controller: _commandController,
-                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                decoration: settingsSoftInputDecoration(
-                  context,
-                  hintText: l10n.mcpFieldCommandHint,
-                ),
+                hintText: l10n.mcpFieldCommandHint,
+                monospace: true,
               ),
               const SizedBox(height: 12),
               SettingsFieldLabel(label: l10n.mcpFieldArgs),
               const SizedBox(height: 6),
-              TextField(
+              SettingsTextField(
                 controller: _argsController,
                 minLines: 3,
                 maxLines: 6,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  height: 1.45,
-                ),
-                decoration: settingsSoftInputDecoration(
-                  context,
-                  hintText: l10n.mcpFieldArgsHint,
-                  contentPadding: const EdgeInsets.all(10),
-                ),
+                monospace: true,
+                hintText: l10n.mcpFieldArgsHint,
               ),
               const SizedBox(height: 12),
               SettingsFieldLabel(label: l10n.mcpFieldEnv),
               const SizedBox(height: 6),
-              TextField(
+              SettingsTextField(
                 controller: _envController,
                 minLines: 2,
                 maxLines: 4,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontFamily: 'monospace',
-                  height: 1.45,
-                ),
-                decoration: settingsSoftInputDecoration(
-                  context,
-                  hintText: l10n.mcpFieldEnvHint,
-                  contentPadding: const EdgeInsets.all(10),
-                ),
+                monospace: true,
+                hintText: l10n.mcpFieldEnvHint,
               ),
             ],
             const SizedBox(height: 12),
@@ -334,18 +294,12 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 children: [
                   SettingsFieldLabel(label: l10n.mcpFieldTimeout),
                   const SizedBox(height: 6),
-                  TextField(
+                  SettingsTextField(
                     controller: _timeoutController,
+                    hintText: '30',
+                    monospace: true,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFamily: 'monospace',
-                    ),
-                    decoration: settingsSoftInputDecoration(
-                      context,
-                      hintText: '30',
-                    ),
                   ),
                 ],
               ),
@@ -356,12 +310,14 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         const SizedBox(width: 8),
         AppActionButton(
           label: l10n.save,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _save,
         ),
@@ -432,12 +388,14 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         const SizedBox(width: 8),
         AppActionButton(
           label: l10n.mcpImportJson,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _import,
         ),

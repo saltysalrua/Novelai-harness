@@ -2404,7 +2404,7 @@
   "settingsSectionSemanticSearch": "Semantic Search & Rerank",
   "settingsSemanticPresetTitle": "Quick Preset",
   "settingsSemanticPresetApply": "Apply Preset",
-  "settingsSemanticEmbeddingEnable": "Enable Library Vector Search",
+  "settingsSemanticEmbeddingEnable": "Enable Embedding Vector Search",
   "settingsSemanticProviderTitle": "Embedding Protocol",
   "settingsSemanticProviderOpenAi": "OpenAI Compatible",
   "settingsSemanticProviderGemini": "Google Gemini",
@@ -2451,7 +2451,11 @@
     }
   },
   "settingsDanbooruRemoteUrlTitle": "Danbooru Search URL",
-  "settingsTagAutocompleteOnlineTitle": "Online semantic boost in autocomplete",
+  "settingsTagAutocompleteOnlineTitle": "Semantic boost in autocomplete",
+  "settingsTagAutocompleteSemanticRouteLocal": "Active route: Local vector pack (Embedding)",
+  "settingsTagAutocompleteSemanticRouteRemote": "Active route: Remote Danbooru search",
+  "settingsDanbooruRemoteUrlSubtitleLocalFirst": "Tag search uses local vector pack first; used for related tags & artists",
+  "settingsDanbooruRemoteUrlSubtitleRemote": "Used for Danbooru semantic tag search, related tags & artists",
   "settingsDanbooruVectorIndexTitle": "Danbooru Local Vector Pack",
   "settingsDanbooruVectorIndexNone": "Not installed (uses remote search)",
   "settingsDanbooruVectorIndexInfo": "{count} tags · {dim}d · {quant} · {sizeMb} MB",
@@ -2474,5 +2478,6 @@
   "settingsDanbooruVectorPackTier80k": "Standard 80k",
   "settingsDanbooruVectorPackTierFull": "Full 182k",
   "settingsDanbooruVectorPackCustomUrlHint": "Custom direct URL (.nhvec / .nhvec.gz)",
-  "settingsDanbooruVectorPackInstalledBadge": "Installed"
+  "settingsDanbooruVectorPackInstalledBadge": "Installed",
+  "settingsSectionImageStorage": "Image Storage & Export"
 }

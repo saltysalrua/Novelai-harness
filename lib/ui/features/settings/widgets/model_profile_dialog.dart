@@ -323,43 +323,25 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
         },
       ),
       footerLeading: (!widget.isNew && widget.canDelete)
-          ? InkWell(
+          ? SettingsInlineLink(
+              icon: Icons.delete_outline_rounded,
+              label: l10n.settingsDeleteModel,
+              color: colors.error,
               onTap: () =>
                   Navigator.of(context).pop(const ModelProfileResult.deleted()),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.delete_outline_rounded,
-                      size: 15,
-                      color: colors.error,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      l10n.settingsDeleteModel,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.error,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             )
           : null,
       actions: [
         AppActionButton(
           label: l10n.cancel,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         const SizedBox(width: 8),
         AppActionButton(
           label: widget.isNew ? l10n.settingsAdd : l10n.save,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _save,
         ),
@@ -499,22 +481,16 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     bool digitsOnly = false,
     Color? fillColor,
   }) {
-    return TextField(
+    return SettingsTextField(
       controller: controller,
-      style: TextStyle(fontSize: 12, fontFamily: mono ? 'monospace' : null),
+      hintText: hint,
+      errorText: errorText,
+      monospace: mono,
+      fillColor: fillColor,
+      keyboardType: digitsOnly ? TextInputType.number : null,
       inputFormatters: digitsOnly
           ? [FilteringTextInputFormatter.digitsOnly]
           : null,
-      decoration: settingsSoftInputDecoration(
-        context,
-        hintText: hint,
-        errorText: errorText,
-        fillColor: fillColor,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 11,
-          vertical: 9,
-        ),
-      ),
     );
   }
 }

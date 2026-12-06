@@ -5342,7 +5342,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSemanticPresetApply => '套用预设';
 
   @override
-  String get settingsSemanticEmbeddingEnable => '启用词库向量检索';
+  String get settingsSemanticEmbeddingEnable => '启用 Embedding 向量检索';
 
   @override
   String get settingsSemanticProviderTitle => 'Embedding 协议';
@@ -5425,7 +5425,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDanbooruRemoteUrlTitle => 'Danbooru 搜索地址';
 
   @override
-  String get settingsTagAutocompleteOnlineTitle => '补全时启用在线语义增强';
+  String get settingsTagAutocompleteOnlineTitle => '补全时启用语义增强';
+
+  @override
+  String get settingsTagAutocompleteSemanticRouteLocal =>
+      '当前优先走本地向量包 (Embedding)';
+
+  @override
+  String get settingsTagAutocompleteSemanticRouteRemote => '当前走远程 Danbooru 搜索';
+
+  @override
+  String get settingsDanbooruRemoteUrlSubtitleLocalFirst =>
+      '搜词优先走本地向量包；此地址用于关联标签与画师推荐';
+
+  @override
+  String get settingsDanbooruRemoteUrlSubtitleRemote =>
+      '用于 Danbooru 语义搜词、关联标签与画师推荐';
 
   @override
   String get settingsDanbooruVectorIndexTitle => 'Danbooru 本地向量包';
@@ -5479,4 +5494,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsDanbooruVectorPackInstalledBadge => '当前已安装';
+
+  @override
+  String get settingsSectionImageStorage => '图片存储与导出';
 }

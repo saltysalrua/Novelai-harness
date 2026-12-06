@@ -30,6 +30,29 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
   BillPeriod _billPeriod = BillPeriod.today;
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
+  late BillSummary _cachedSummary;
+
+  @override
+  void initState() {
+    super.initState();
+    _cachedSummary = widget.viewModel.buildBillSummary(_billPeriod);
+  }
+
+  @override
+  void didUpdateWidget(covariant BillSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _cachedSummary = widget.viewModel.buildBillSummary(_billPeriod);
+    }
+  }
+
+  void _selectPeriod(BillPeriod period) {
+    if (_billPeriod == period) return;
+    setState(() {
+      _billPeriod = period;
+      _cachedSummary = widget.viewModel.buildBillSummary(period);
+    });
+  }
 
   @override
   void dispose() {
@@ -59,7 +82,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final summary = widget.viewModel.buildBillSummary(_billPeriod);
+    final summary = _cachedSummary;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -68,7 +91,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 24),
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
           child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -93,8 +116,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                         ),
                     ],
                     selectedValue: _billPeriod,
-                    onValueChanged: (period) =>
-                        setState(() => _billPeriod = period),
+                    onValueChanged: _selectPeriod,
                   ),
                   Text(
                     l10n.billSummaryRequestsAndTokens(
@@ -189,7 +211,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
     return Container(
       decoration: BoxDecoration(
         color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: colors.borderDefault),
       ),
       clipBehavior: Clip.antiAlias,

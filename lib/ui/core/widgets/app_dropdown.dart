@@ -61,6 +61,7 @@ class AppDropdown<T> extends StatefulWidget {
   final AppDropdownVariant variant;
   final String? hintText;
   final double? width;
+  final double? height;
   final bool isExpanded;
 
   /// 最小触控高度；手机工具栏设为 48，默认不改变桌面尺寸。
@@ -87,6 +88,7 @@ class AppDropdown<T> extends StatefulWidget {
     this.variant = AppDropdownVariant.standard,
     this.hintText,
     this.width,
+    this.height,
     this.isExpanded = true,
     this.minHeight = 0,
     this.multilineMenu = false,
@@ -103,10 +105,11 @@ class AppDropdown<T> extends StatefulWidget {
     required String Function(T item) labelOf,
     required ValueChanged<T> onChanged,
     bool enabled = true,
-    IconData Function(T item)? iconOf,
+    IconData? Function(T item)? iconOf,
     Widget? Function(T item, bool isSelected)? trailingOf,
     AppDropdownVariant variant = AppDropdownVariant.standard,
     double? width,
+    double? height,
     bool isExpanded = true,
     double? menuWidth,
     bool? searchable,
@@ -127,6 +130,7 @@ class AppDropdown<T> extends StatefulWidget {
       enabled: enabled,
       variant: variant,
       width: width,
+      height: height,
       isExpanded: isExpanded,
       menuWidth: menuWidth,
       searchable: searchable,
@@ -256,6 +260,8 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
       ),
     };
 
+    final effectiveHeight = widget.height ?? height;
+
     final labelWidget = Text(
       currentItem.label,
       overflow: TextOverflow.ellipsis,
@@ -299,9 +305,11 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
               : null,
           borderRadius: BorderRadius.circular(radius),
           child: Container(
-            height: widget.minHeight == 0 ? height : null,
+            height: widget.minHeight == 0 ? effectiveHeight : null,
             constraints: BoxConstraints(
-              minHeight: widget.minHeight > height ? widget.minHeight : height,
+              minHeight: widget.minHeight > effectiveHeight
+                  ? widget.minHeight
+                  : effectiveHeight,
             ),
             padding: padding,
             alignment: widget.isExpanded ? Alignment.centerLeft : null,

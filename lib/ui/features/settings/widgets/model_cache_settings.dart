@@ -29,7 +29,8 @@ class ModelCacheSettings extends StatelessWidget {
     final modeDropdown = AppDropdown<LlmCacheMode>.simple(
       value: value.mode,
       items: LlmCacheMode.values,
-      width: 160,
+      width: SettingsMetrics.dropdownWidth,
+      height: SettingsMetrics.controlHeight,
       isExpanded: true,
       labelOf: (mode) => switch (mode) {
         LlmCacheMode.auto => l10n.settingsCacheModeAuto,
@@ -43,7 +44,8 @@ class ModelCacheSettings extends StatelessWidget {
     final retentionDropdown = AppDropdown<LlmCacheRetention>.simple(
       value: value.retention,
       items: LlmCacheRetention.values,
-      width: 160,
+      width: SettingsMetrics.dropdownWidth,
+      height: SettingsMetrics.controlHeight,
       isExpanded: true,
       labelOf: (retention) => switch (retention) {
         LlmCacheRetention.short => l10n.settingsCacheRetentionShort,
@@ -56,7 +58,8 @@ class ModelCacheSettings extends StatelessWidget {
     final affinityDropdown = AppDropdown<LlmCacheAffinity>.simple(
       value: value.affinity,
       items: LlmCacheAffinity.values,
-      width: 160,
+      width: SettingsMetrics.dropdownWidth,
+      height: SettingsMetrics.controlHeight,
       isExpanded: true,
       labelOf: (affinity) => switch (affinity) {
         LlmCacheAffinity.off => l10n.settingsCacheAffinityOff,
@@ -75,18 +78,20 @@ class ModelCacheSettings extends StatelessWidget {
           AppPanelReveal(
             visible: value.mode != LlmCacheMode.off,
             enableBlur: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSettingTile(
-                  title: l10n.settingsCacheRetention,
-                  control: retentionDropdown,
-                ),
-                AppSettingTile(
-                  title: l10n.settingsCacheAffinity,
-                  control: affinityDropdown,
-                ),
-              ],
+            child: SettingsNestedGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppSettingTile(
+                    title: l10n.settingsCacheRetention,
+                    control: retentionDropdown,
+                  ),
+                  AppSettingTile(
+                    title: l10n.settingsCacheAffinity,
+                    control: affinityDropdown,
+                  ),
+                ],
+              ),
             ),
           ),
         ],

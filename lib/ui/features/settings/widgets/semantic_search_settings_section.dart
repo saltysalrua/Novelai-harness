@@ -9,11 +9,14 @@ import '../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../data/services/rerank_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_setting_tile.dart';
+import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import 'danbooru_vector_pack_dialog.dart';
 import 'settings_shared.dart';
@@ -59,7 +62,26 @@ class SemanticSearchDraft {
 
   final VoidCallback? onChanged;
 
-  void notifyChanged() => onChanged?.call();
+  /// 路由状态版本：Embedding 配置或本地向量包安装状态变更时自增，
+  /// 供标签补全与 Danbooru 搜索地址实时展示当前实际走的路由。
+  final ValueNotifier<int> routeStateVersion = ValueNotifier<int>(0);
+  bool hasInstalledDanbooruPack = false;
+
+  /// 与 DanbooruSearchService.searchTags 一致的实时路由判定：
+  /// 仅当 Embedding 就绪且已安装本地向量包时，Danbooru 语义搜词走本地优先。
+  bool get usesLocalDanbooruVectorRoute =>
+      hasInstalledDanbooruPack && toConfig().isEmbeddingReady;
+
+  void notifyChanged() {
+    routeStateVersion.value++;
+    onChanged?.call();
+  }
+
+  void setInstalledDanbooruPack(bool installed) {
+    if (hasInstalledDanbooruPack == installed) return;
+    hasInstalledDanbooruPack = installed;
+    routeStateVersion.value++;
+  }
 
   bool embeddingEnabled;
   EmbeddingProviderType embeddingProvider;
@@ -129,6 +151,7 @@ class SemanticSearchDraft {
   }
 
   void dispose() {
+    routeStateVersion.dispose();
     for (final c in _controllers) {
       c.removeListener(notifyChanged);
       c.dispose();
@@ -196,6 +219,7 @@ class _SemanticSearchSettingsSectionState
     try {
       final info = await DanbooruVectorIndexService.instance.getInstalledInfo();
       if (!mounted) return;
+      _draft.setInstalledDanbooruPack(info != null);
       setState(() => _danbooruIndexInfo = info);
     } catch (_) {}
   }
@@ -217,6 +241,7 @@ class _SemanticSearchSettingsSectionState
       final info = await DanbooruVectorIndexService.instance
           .installFromLocalFile(filePath);
       if (!mounted) return;
+      _draft.setInstalledDanbooruPack(true);
       setState(() {
         _danbooruIndexInfo = info;
         _danbooruIndexStatus = '';
@@ -240,6 +265,7 @@ class _SemanticSearchSettingsSectionState
       initialCustomUrl: _draft.danbooruVectorIndexUrlController.text.trim(),
     );
     if (!mounted || installed == null) return;
+    _draft.setInstalledDanbooruPack(true);
     setState(() {
       _danbooruIndexInfo = installed;
       _danbooruIndexError = false;
@@ -257,6 +283,7 @@ class _SemanticSearchSettingsSectionState
     try {
       await DanbooruVectorIndexService.instance.deleteInstalledIndex();
       if (!mounted) return;
+      _draft.setInstalledDanbooruPack(false);
       setState(() => _danbooruIndexInfo = null);
     } catch (e) {
       if (!mounted) return;
@@ -374,60 +401,17 @@ class _SemanticSearchSettingsSectionState
         EmbeddingProviderType.cohere => l10n.settingsSemanticProviderCohere,
       };
 
-  Widget _buildStatusLine(BuildContext context, bool ok, String msg) {
-    final color = ok ? context.colors.success : context.colors.error;
-    return Row(
-      children: [
-        Icon(
-          ok
-              ? Icons.check_circle_outline_rounded
-              : Icons.error_outline_rounded,
-          size: 14,
-          color: color,
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            msg,
-            style: TextStyle(fontSize: 12, color: color),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextField(
-    BuildContext context,
-    TextEditingController controller, {
-    required String hintText,
-    double maxWidth = 260,
-    List<TextInputFormatter>? inputFormatters,
-  }) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: SizedBox(
-        height: 36,
-        child: TextField(
-          controller: controller,
-          inputFormatters: inputFormatters,
-          style: const TextStyle(fontSize: 12),
-          decoration: settingsSoftInputDecoration(
-            context,
-            hintText: hintText,
-            fillColor: context.colors.cardBackground,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 8,
-            ),
-          ),
-        ),
-      ),
-    );
+  bool _matchesPreset(SemanticSearchPreset preset) {
+    return _draft.embeddingProvider == preset.embeddingProvider &&
+        _draft.embeddingBaseUrlController.text.trim() ==
+            preset.embeddingBaseUrl &&
+        _draft.embeddingModelController.text.trim() == preset.embeddingModel;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
     final stats = _vectorStats;
     final indexSubtitle = _vectorStatus.isNotEmpty
         ? _vectorStatus
@@ -453,160 +437,175 @@ class _SemanticSearchSettingsSectionState
         AppPanelReveal(
           visible: _draft.embeddingEnabled,
           enableBlur: false,
-          child: Column(
-            children: [
-              AppSettingTile(
-                title: l10n.settingsSemanticPresetTitle,
-                control: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final preset in SemanticSearchPreset.all)
-                      AppActionButton(
-                        label: preset.label,
-                        variant: AppActionButtonVariant.outlined,
-                        onPressed: () {
-                          _mutate(() => _draft.applyPreset(preset));
-                          _refreshVectorStats();
-                        },
-                      ),
-                  ],
-                ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticProviderTitle,
-                control: AppDropdown<EmbeddingProviderType>.simple(
-                  value: _draft.embeddingProvider,
-                  items: EmbeddingProviderType.values,
-                  labelOf: (p) => _providerLabel(l10n, p),
-                  variant: AppDropdownVariant.compact,
-                  width: 180,
-                  isExpanded: false,
-                  onChanged: (val) {
-                    _mutate(() => _draft.embeddingProvider = val);
-                    _refreshVectorStats();
-                  },
-                ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticBaseUrlTitle,
-                control: _buildTextField(
-                  context,
-                  _draft.embeddingBaseUrlController,
-                  hintText: 'https://api.siliconflow.cn/v1',
-                ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticApiKeyTitle,
-                control: SettingsKeyField(
-                  controller: _draft.embeddingApiKeyController,
-                  hintText: 'sk-...',
-                  width: 260,
-                  soft: true,
-                  fillColor: context.colors.cardBackground,
-                ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticModelTitle,
-                control: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTextField(
-                      context,
-                      _draft.embeddingModelController,
-                      hintText: 'BAAI/bge-m3',
-                      maxWidth: 180,
-                    ),
-                    const SizedBox(width: 8),
-                    AppActionButton(
-                      icon: _embedTestOk && _embedTestMsg.isNotEmpty
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.network_check_rounded,
-                      label: _testingEmbed
-                          ? l10n.settingsSemanticTesting
-                          : l10n.settingsSemanticTestButton,
-                      isLoading: _testingEmbed,
-                      onPressed: _testingEmbed ? null : _testEmbedding,
-                    ),
-                  ],
-                ),
-                bottomChild: _embedTestMsg.isNotEmpty
-                    ? _buildStatusLine(context, _embedTestOk, _embedTestMsg)
-                    : null,
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticDimTitle,
-                control: _buildTextField(
-                  context,
-                  _draft.embeddingDimController,
-                  hintText: l10n.settingsSemanticDimHint,
-                  maxWidth: 110,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                ),
-              ),
-              if (widget.syncLibraryVectors != null)
+          child: SettingsNestedGroup(
+            child: Column(
+              children: [
                 AppSettingTile(
-                  title: l10n.settingsSemanticLibraryIndexTitle,
-                  subtitle: indexSubtitle,
-                  control: AppActionButton(
-                    icon: Icons.sync_rounded,
-                    label: _syncingVectors
-                        ? l10n.settingsSemanticSyncing
-                        : l10n.settingsSemanticSyncNow,
-                    isLoading: _syncingVectors,
-                    onPressed: _syncingVectors ? null : _syncLibraryVectors,
+                  title: l10n.settingsSemanticPresetTitle,
+                  control: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      for (final preset in SemanticSearchPreset.all)
+                        AppToolChip(
+                          label: preset.label,
+                          isSelected: _matchesPreset(preset),
+                          variant: AppToolChipVariant.tinted,
+                          height: SettingsMetrics.toolbarHeight,
+                          radius: AppRadius.md,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          unselectedBackgroundColor: colors.cardBackground,
+                          borderColor: colors.borderDefault,
+                          onTap: () {
+                            _mutate(() => _draft.applyPreset(preset));
+                            _refreshVectorStats();
+                          },
+                        ),
+                    ],
                   ),
                 ),
-              AppSettingTile(
-                title: l10n.settingsDanbooruVectorIndexTitle,
-                subtitle: _danbooruIndexStatus.isNotEmpty
-                    ? _danbooruIndexStatus
-                    : (_danbooruIndexInfo != null
-                          ? l10n.settingsDanbooruVectorIndexInfo(
-                              _danbooruIndexInfo!.count,
-                              _danbooruIndexInfo!.dimensions,
-                              _danbooruIndexInfo!.quantLabel,
-                              (_danbooruIndexInfo!.fileSizeBytes /
-                                      (1024 * 1024))
-                                  .toStringAsFixed(1),
-                            )
-                          : l10n.settingsDanbooruVectorIndexNone),
-                control: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    AppActionButton(
-                      icon: Icons.cloud_download_rounded,
-                      label: l10n.settingsDanbooruVectorPackSelectButton,
-                      variant: AppActionButtonVariant.primary,
-                      onPressed: _danbooruIndexBusy
-                          ? null
-                          : _openDanbooruVectorPackDialog,
+                AppSettingTile(
+                  title: l10n.settingsSemanticProviderTitle,
+                  control: AppDropdown<EmbeddingProviderType>.simple(
+                    value: _draft.embeddingProvider,
+                    items: EmbeddingProviderType.values,
+                    labelOf: (p) => _providerLabel(l10n, p),
+                    width: SettingsMetrics.dropdownWidth,
+                    height: SettingsMetrics.controlHeight,
+                    onChanged: (val) {
+                      _mutate(() => _draft.embeddingProvider = val);
+                      _refreshVectorStats();
+                    },
+                  ),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsSemanticBaseUrlTitle,
+                  control: SettingsTextField(
+                    controller: _draft.embeddingBaseUrlController,
+                    hintText: 'https://api.siliconflow.cn/v1',
+                    maxWidth: SettingsMetrics.fieldWidth,
+                    fillColor: colors.cardBackground,
+                  ),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsSemanticApiKeyTitle,
+                  control: SettingsKeyField(
+                    controller: _draft.embeddingApiKeyController,
+                    hintText: 'sk-...',
+                    width: SettingsMetrics.fieldWidth,
+                    fillColor: colors.cardBackground,
+                  ),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsSemanticModelTitle,
+                  control: SettingsInputActionRow(
+                    controller: _draft.embeddingModelController,
+                    hintText: 'BAAI/bge-m3',
+                    fillColor: colors.cardBackground,
+                    actionIcon: _embedTestOk && _embedTestMsg.isNotEmpty
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.network_check_rounded,
+                    actionLabel: _testingEmbed
+                        ? l10n.settingsSemanticTesting
+                        : l10n.settingsSemanticTestButton,
+                    actionLoading: _testingEmbed,
+                    onActionPressed: _testingEmbed ? null : _testEmbedding,
+                  ),
+                  bottomChild: _embedTestMsg.isNotEmpty
+                      ? SettingsStatusBanner(
+                          isSuccess: _embedTestOk,
+                          message: _embedTestMsg,
+                        )
+                      : null,
+                ),
+                AppSettingTile(
+                  title: l10n.settingsSemanticDimTitle,
+                  control: SettingsTextField(
+                    controller: _draft.embeddingDimController,
+                    hintText: l10n.settingsSemanticDimHint,
+                    width: SettingsMetrics.fieldWidthCompact,
+                    fillColor: colors.cardBackground,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ),
+                if (widget.syncLibraryVectors != null)
+                  AppSettingTile(
+                    title: l10n.settingsSemanticLibraryIndexTitle,
+                    subtitle: indexSubtitle,
+                    control: AppActionButton(
+                      icon: Icons.sync_rounded,
+                      label: _syncingVectors
+                          ? l10n.settingsSemanticSyncing
+                          : l10n.settingsSemanticSyncNow,
+                      height: SettingsMetrics.controlHeight,
+                      isLoading: _syncingVectors,
+                      onPressed: _syncingVectors ? null : _syncLibraryVectors,
                     ),
-                    AppActionButton(
-                      icon: Icons.folder_open_rounded,
-                      label: l10n.settingsDanbooruVectorIndexImport,
-                      isLoading: _danbooruIndexBusy,
-                      onPressed: _danbooruIndexBusy
-                          ? null
-                          : _importDanbooruVectorPack,
-                    ),
-                    if (_danbooruIndexInfo != null)
+                  ),
+                AppSettingTile(
+                  title: l10n.settingsDanbooruVectorIndexTitle,
+                  subtitle: _danbooruIndexStatus.isNotEmpty
+                      ? _danbooruIndexStatus
+                      : (_danbooruIndexInfo != null
+                            ? l10n.settingsDanbooruVectorIndexInfo(
+                                _danbooruIndexInfo!.count,
+                                _danbooruIndexInfo!.dimensions,
+                                _danbooruIndexInfo!.quantLabel,
+                                (_danbooruIndexInfo!.fileSizeBytes /
+                                        (1024 * 1024))
+                                    .toStringAsFixed(1),
+                              )
+                            : l10n.settingsDanbooruVectorIndexNone),
+                  control: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       AppActionButton(
-                        icon: Icons.delete_outline_rounded,
-                        label: l10n.settingsDanbooruVectorIndexRemove,
-                        variant: AppActionButtonVariant.danger,
+                        icon: Icons.cloud_download_rounded,
+                        label: l10n.settingsDanbooruVectorPackSelectButton,
+                        variant: AppActionButtonVariant.primary,
+                        height: SettingsMetrics.controlHeight,
                         onPressed: _danbooruIndexBusy
                             ? null
-                            : _removeDanbooruVectorPack,
+                            : _openDanbooruVectorPackDialog,
                       ),
-                  ],
+                      AppActionButton(
+                        icon: Icons.folder_open_rounded,
+                        label: l10n.settingsDanbooruVectorIndexImport,
+                        height: SettingsMetrics.controlHeight,
+                        isLoading: _danbooruIndexBusy,
+                        onPressed: _danbooruIndexBusy
+                            ? null
+                            : _importDanbooruVectorPack,
+                      ),
+                      if (_danbooruIndexInfo != null)
+                        AppIconButton(
+                          icon: Icons.delete_outline_rounded,
+                          size: SettingsMetrics.controlHeight,
+                          iconSize: 16,
+                          radius: AppRadius.md,
+                          variant: AppIconButtonVariant.outlined,
+                          iconColor: colors.error,
+                          tooltip: l10n.settingsDanbooruVectorIndexRemove,
+                          onPressed: _danbooruIndexBusy
+                              ? null
+                              : _removeDanbooruVectorPack,
+                        ),
+                    ],
+                  ),
+                  bottomChild:
+                      _danbooruIndexError && _danbooruIndexStatus.isNotEmpty
+                      ? SettingsStatusBanner(
+                          isSuccess: false,
+                          message: _danbooruIndexStatus,
+                        )
+                      : null,
                 ),
-                bottomChild: _danbooruIndexError && _danbooruIndexStatus.isNotEmpty
-                    ? _buildStatusLine(context, false, _danbooruIndexStatus)
-                    : null,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         AppSettingTile.switchTile(
@@ -617,56 +616,70 @@ class _SemanticSearchSettingsSectionState
         AppPanelReveal(
           visible: _draft.rerankEnabled,
           enableBlur: false,
-          child: Column(
-            children: [
-              AppSettingTile(
-                title: l10n.settingsSemanticRerankBaseUrlTitle,
-                control: _buildTextField(
-                  context,
-                  _draft.rerankBaseUrlController,
-                  hintText: 'https://api.siliconflow.cn/v1/rerank',
+          child: SettingsNestedGroup(
+            child: Column(
+              children: [
+                AppSettingTile(
+                  title: l10n.settingsSemanticRerankBaseUrlTitle,
+                  control: SettingsTextField(
+                    controller: _draft.rerankBaseUrlController,
+                    hintText: 'https://api.siliconflow.cn/v1/rerank',
+                    maxWidth: SettingsMetrics.fieldWidth,
+                    fillColor: colors.cardBackground,
+                  ),
                 ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticRerankApiKeyTitle,
-                control: SettingsKeyField(
-                  controller: _draft.rerankApiKeyController,
-                  hintText: l10n.settingsSemanticRerankApiKeyHint,
-                  width: 260,
-                  soft: true,
-                  fillColor: context.colors.cardBackground,
+                AppSettingTile(
+                  title: l10n.settingsSemanticRerankApiKeyTitle,
+                  control: SettingsKeyField(
+                    controller: _draft.rerankApiKeyController,
+                    hintText: l10n.settingsSemanticRerankApiKeyHint,
+                    width: SettingsMetrics.fieldWidth,
+                    fillColor: colors.cardBackground,
+                  ),
                 ),
-              ),
-              AppSettingTile(
-                title: l10n.settingsSemanticRerankModelTitle,
-                control: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTextField(
-                      context,
-                      _draft.rerankModelController,
-                      hintText: 'BAAI/bge-reranker-v2-m3',
-                      maxWidth: 180,
-                    ),
-                    const SizedBox(width: 8),
-                    AppActionButton(
-                      icon: _rerankTestOk && _rerankTestMsg.isNotEmpty
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.network_check_rounded,
-                      label: _testingRerank
-                          ? l10n.settingsSemanticTesting
-                          : l10n.settingsSemanticTestButton,
-                      isLoading: _testingRerank,
-                      onPressed: _testingRerank ? null : _testRerank,
-                    ),
-                  ],
+                AppSettingTile(
+                  title: l10n.settingsSemanticRerankModelTitle,
+                  control: SettingsInputActionRow(
+                    controller: _draft.rerankModelController,
+                    hintText: 'BAAI/bge-reranker-v2-m3',
+                    fillColor: colors.cardBackground,
+                    actionIcon: _rerankTestOk && _rerankTestMsg.isNotEmpty
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.network_check_rounded,
+                    actionLabel: _testingRerank
+                        ? l10n.settingsSemanticTesting
+                        : l10n.settingsSemanticTestButton,
+                    actionLoading: _testingRerank,
+                    onActionPressed: _testingRerank ? null : _testRerank,
+                  ),
+                  bottomChild: _rerankTestMsg.isNotEmpty
+                      ? SettingsStatusBanner(
+                          isSuccess: _rerankTestOk,
+                          message: _rerankTestMsg,
+                        )
+                      : null,
                 ),
-                bottomChild: _rerankTestMsg.isNotEmpty
-                    ? _buildStatusLine(context, _rerankTestOk, _rerankTestMsg)
-                    : null,
-              ),
-            ],
+              ],
+            ),
           ),
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: _draft.routeStateVersion,
+          builder: (context, _, _) {
+            final localFirst = _draft.usesLocalDanbooruVectorRoute;
+            return AppSettingTile(
+              title: l10n.settingsDanbooruRemoteUrlTitle,
+              subtitle: localFirst
+                  ? l10n.settingsDanbooruRemoteUrlSubtitleLocalFirst
+                  : l10n.settingsDanbooruRemoteUrlSubtitleRemote,
+              control: SettingsTextField(
+                controller: _draft.danbooruRemoteUrlController,
+                hintText: SemanticSearchConfig.defaultDanbooruRemoteUrl,
+                maxWidth: SettingsMetrics.fieldWidth,
+                fillColor: colors.cardBackground,
+              ),
+            );
+          },
         ),
       ],
     );

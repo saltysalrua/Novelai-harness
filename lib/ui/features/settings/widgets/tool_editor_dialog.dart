@@ -150,6 +150,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ? [
               AppActionButton(
                 label: l10n.close,
+                height: SettingsMetrics.controlHeight,
                 variant: AppActionButtonVariant.primary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -157,12 +158,14 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           : [
               AppActionButton(
                 label: l10n.cancel,
+                height: SettingsMetrics.controlHeight,
                 variant: AppActionButtonVariant.ghost,
                 onPressed: () => Navigator.of(context).pop(),
               ),
               const SizedBox(width: 8),
               AppActionButton(
                 label: l10n.toolSave,
+                height: SettingsMetrics.controlHeight,
                 variant: AppActionButtonVariant.primary,
                 onPressed: _saveCustomTool,
               ),
@@ -262,16 +265,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                 children: [
                   SettingsFieldLabel(label: l10n.toolFieldId),
                   const SizedBox(height: 6),
-                  TextField(
+                  SettingsTextField(
                     controller: _nameController,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFamily: 'monospace',
-                    ),
-                    decoration: settingsSoftInputDecoration(
-                      context,
-                      hintText: l10n.toolFieldIdHint,
-                    ),
+                    monospace: true,
+                    hintText: l10n.toolFieldIdHint,
                   ),
                 ],
               ),
@@ -283,13 +280,9 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                 children: [
                   SettingsFieldLabel(label: l10n.toolFieldName),
                   const SizedBox(height: 6),
-                  TextField(
+                  SettingsTextField(
                     controller: _labelController,
-                    style: const TextStyle(fontSize: 12),
-                    decoration: settingsSoftInputDecoration(
-                      context,
-                      hintText: l10n.toolFieldNameHint,
-                    ),
+                    hintText: l10n.toolFieldNameHint,
                   ),
                 ],
               ),

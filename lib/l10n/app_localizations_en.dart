@@ -5695,7 +5695,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSemanticPresetApply => 'Apply Preset';
 
   @override
-  String get settingsSemanticEmbeddingEnable => 'Enable Library Vector Search';
+  String get settingsSemanticEmbeddingEnable =>
+      'Enable Embedding Vector Search';
 
   @override
   String get settingsSemanticProviderTitle => 'Embedding Protocol';
@@ -5780,7 +5781,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTagAutocompleteOnlineTitle =>
-      'Online semantic boost in autocomplete';
+      'Semantic boost in autocomplete';
+
+  @override
+  String get settingsTagAutocompleteSemanticRouteLocal =>
+      'Active route: Local vector pack (Embedding)';
+
+  @override
+  String get settingsTagAutocompleteSemanticRouteRemote =>
+      'Active route: Remote Danbooru search';
+
+  @override
+  String get settingsDanbooruRemoteUrlSubtitleLocalFirst =>
+      'Tag search uses local vector pack first; used for related tags & artists';
+
+  @override
+  String get settingsDanbooruRemoteUrlSubtitleRemote =>
+      'Used for Danbooru semantic tag search, related tags & artists';
 
   @override
   String get settingsDanbooruVectorIndexTitle => 'Danbooru Local Vector Pack';
@@ -5836,4 +5853,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDanbooruVectorPackInstalledBadge => 'Installed';
+
+  @override
+  String get settingsSectionImageStorage => 'Image Storage & Export';
 }

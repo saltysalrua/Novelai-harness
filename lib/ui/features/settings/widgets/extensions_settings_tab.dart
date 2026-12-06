@@ -33,6 +33,7 @@ import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
 import 'mcp_server_editor_dialog.dart';
 import 'presets_settings_tab.dart';
+import 'settings_shared.dart';
 import 'skill_card.dart';
 import 'skill_editor_dialog.dart';
 
@@ -61,9 +62,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
   late final SmoothWheelScrollController _skillsScrollController;
   late final SmoothWheelScrollController _mcpScrollController;
   final TextEditingController _skillSearchController = TextEditingController();
+  final ValueNotifier<bool> _isDraggingFileNotifier = ValueNotifier<bool>(
+    false,
+  );
   _ExtensionsSegment _segment = _ExtensionsSegment.skills;
   _SkillFilterMode _skillFilter = _SkillFilterMode.all;
-  bool _isDraggingFile = false;
 
   bool get _isDesktop =>
       !kIsWeb &&
@@ -86,20 +89,15 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     super.initState();
     _skillsScrollController = SmoothWheelScrollController();
     _mcpScrollController = SmoothWheelScrollController();
-    _skillSearchController.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
     _skillsScrollController.dispose();
     _mcpScrollController.dispose();
-    _skillSearchController.removeListener(_onSearchChanged);
     _skillSearchController.dispose();
+    _isDraggingFileNotifier.dispose();
     super.dispose();
-  }
-
-  void _onSearchChanged() {
-    if (mounted) setState(() {});
   }
 
   void _showSkillError(Object error) {
@@ -507,7 +505,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                   controller: index == 0
                       ? _skillsScrollController
                       : _mcpScrollController,
-                  padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 24),
+                  padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 76),
                   child: index == 0
                       ? _buildSkillsSection(context)
                       : _buildMcpSection(context),
@@ -524,105 +522,102 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final colors = context.colors;
     final l10n = context.l10n;
     final allSkills = widget.viewModel.availableSkills;
-    final query = _skillSearchController.text.trim().toLowerCase();
 
-    final filtered = allSkills.where((s) {
-      final passFilter = switch (_skillFilter) {
-        _SkillFilterMode.all => true,
-        _SkillFilterMode.builtin => s.isBuiltin,
-        _SkillFilterMode.custom => !s.isBuiltin,
-        _SkillFilterMode.packaged => s.resourcePaths.isNotEmpty,
-      };
-      if (!passFilter) return false;
-      if (query.isEmpty) return true;
-      return s.name.toLowerCase().contains(query) ||
-          s.id.toLowerCase().contains(query) ||
-          s.description.toLowerCase().contains(query);
-    }).toList();
-
-    final dropArea = AnimatedContainer(
-      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
-      curve: AppMotionCurves.smoothOut,
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _isDraggingFile
-            ? colors.primaryTint
-            : colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: _isDraggingFile ? colors.primary : colors.borderDefault,
-          width: _isDraggingFile ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final dropArea = ValueListenableBuilder<bool>(
+      valueListenable: _isDraggingFileNotifier,
+      builder: (context, isDraggingFile, _) {
+        return AnimatedContainer(
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
+          curve: AppMotionCurves.smoothOut,
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDraggingFile
+                ? colors.primaryTint
+                : colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: isDraggingFile ? colors.primary : colors.borderDefault,
+              width: isDraggingFile ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: colors.primaryTint,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Icon(
-                  _isDraggingFile
-                      ? Icons.file_download_done_rounded
-                      : Icons.folder_zip_outlined,
-                  size: 18,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  _isDraggingFile
-                      ? l10n.skillDropActiveTitle
-                      : l10n.skillDropHintTitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _isDraggingFile
-                        ? colors.primary
-                        : colors.textPrimary,
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: colors.primaryTint,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Icon(
+                      isDraggingFile
+                          ? Icons.file_download_done_rounded
+                          : Icons.folder_zip_outlined,
+                      size: 18,
+                      color: colors.primary,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      isDraggingFile
+                          ? l10n.skillDropActiveTitle
+                          : l10n.skillDropHintTitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDraggingFile
+                            ? colors.primary
+                            : colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppControlFlow(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppActionButton(
+                    icon: Icons.folder_zip_outlined,
+                    label: l10n.skillImportArchive,
+                    variant: AppActionButtonVariant.primary,
+                    height: SettingsMetrics.controlHeight,
+                    onPressed: _importFromArchiveOrFile,
+                  ),
+                  if (_isDesktop)
+                    AppActionButton(
+                      icon: Icons.folder_open_outlined,
+                      label: l10n.skillImportFolder,
+                      height: SettingsMetrics.controlHeight,
+                      onPressed: _importFromFolder,
+                    ),
+                  AppActionButton(
+                    icon: Icons.content_paste_outlined,
+                    label: l10n.skillImportPaste,
+                    height: SettingsMetrics.controlHeight,
+                    onPressed: _importFromPaste,
+                  ),
+                  AppActionButton(
+                    icon: Icons.add_rounded,
+                    label: l10n.presetNewSkill,
+                    height: SettingsMetrics.controlHeight,
+                    onPressed: _openNewSkillDialog,
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          AppControlFlow(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppActionButton(
-                icon: Icons.folder_zip_outlined,
-                label: l10n.skillImportArchive,
-                variant: AppActionButtonVariant.primary,
-                onPressed: _importFromArchiveOrFile,
-              ),
-              if (_isDesktop)
-                AppActionButton(
-                  icon: Icons.folder_open_outlined,
-                  label: l10n.skillImportFolder,
-                  onPressed: _importFromFolder,
-                ),
-              AppActionButton(
-                icon: Icons.content_paste_outlined,
-                label: l10n.skillImportPaste,
-                onPressed: _importFromPaste,
-              ),
-              AppActionButton(
-                icon: Icons.add_rounded,
-                label: l10n.presetNewSkill,
-                onPressed: _openNewSkillDialog,
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     return Column(
@@ -638,11 +633,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                 enable: canAcceptDrop,
                 onDragEntered: (_) {
                   if (!canAcceptDrop) return;
-                  setState(() => _isDraggingFile = true);
+                  _isDraggingFileNotifier.value = true;
                 },
-                onDragExited: (_) => setState(() => _isDraggingFile = false),
+                onDragExited: (_) => _isDraggingFileNotifier.value = false,
                 onDragDone: (detail) {
-                  setState(() => _isDraggingFile = false);
+                  _isDraggingFileNotifier.value = false;
                   if (!canAcceptDrop) return;
                   _handleDroppedPaths(detail.files.map((f) => f.path).toList());
                 },
@@ -669,6 +664,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                     label: entry.$2,
                     isSelected: _skillFilter == entry.$1,
                     variant: AppToolChipVariant.tinted,
+                    height: SettingsMetrics.toolbarHeight,
+                    radius: AppRadius.md,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    unselectedBackgroundColor: colors.cardBackground,
+                    borderColor: colors.borderDefault,
                     onTap: () => setState(() => _skillFilter = entry.$1),
                   ),
               ],
@@ -678,7 +678,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
               child: AppSearchField(
                 controller: _skillSearchController,
                 hintText: l10n.skillSearchHint,
-                height: 32,
+                height: SettingsMetrics.toolbarHeight,
                 fontSize: 12,
                 debounceDuration: Duration.zero,
                 onChanged: (_) {},
@@ -700,46 +700,69 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
           },
         ),
         const SizedBox(height: 12),
-        if (filtered.isEmpty)
-          AppEmptyState(
-            icon: Icons.search_off_rounded,
-            title: l10n.skillNoMatching,
-            isCompact: true,
-          )
-        else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const spacing = 10.0;
-              final columns = (constraints.maxWidth / 270).floor().clamp(1, 4);
-              final cardWidth =
-                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: [
-                  for (final skill in filtered)
-                    SkillCard(
-                      width: cardWidth,
-                      skill: skill,
-                      isEnabled: false,
-                      showToggleCheckbox: false,
-                      isOverridden: widget.viewModel.isBuiltinSkillOverridden(
-                        skill.id,
-                      ),
-                      onEdit: _openEditSkillDialog,
-                      onExport: _exportSkillPackage,
-                      onResetDefault:
-                          widget.viewModel.isBuiltinSkillOverridden(skill.id)
-                          ? () => _resetBuiltinSkill(skill)
-                          : null,
-                      onDelete: !skill.isBuiltin
-                          ? () => _deleteSkill(skill)
-                          : null,
-                    ),
-                ],
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _skillSearchController,
+          builder: (context, value, _) {
+            final query = value.text.trim().toLowerCase();
+            final filtered = allSkills.where((s) {
+              final passFilter = switch (_skillFilter) {
+                _SkillFilterMode.all => true,
+                _SkillFilterMode.builtin => s.isBuiltin,
+                _SkillFilterMode.custom => !s.isBuiltin,
+                _SkillFilterMode.packaged => s.resourcePaths.isNotEmpty,
+              };
+              if (!passFilter) return false;
+              if (query.isEmpty) return true;
+              return s.name.toLowerCase().contains(query) ||
+                  s.id.toLowerCase().contains(query) ||
+                  s.description.toLowerCase().contains(query);
+            }).toList();
+
+            if (filtered.isEmpty) {
+              return AppEmptyState(
+                icon: Icons.search_off_rounded,
+                title: l10n.skillNoMatching,
+                isCompact: true,
               );
-            },
-          ),
+            }
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 10.0;
+                final columns = (constraints.maxWidth / 270).floor().clamp(
+                  1,
+                  4,
+                );
+                final cardWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final skill in filtered)
+                      SkillCard(
+                        width: cardWidth,
+                        skill: skill,
+                        isEnabled: false,
+                        showToggleCheckbox: false,
+                        isOverridden: widget.viewModel.isBuiltinSkillOverridden(
+                          skill.id,
+                        ),
+                        onEdit: _openEditSkillDialog,
+                        onExport: _exportSkillPackage,
+                        onResetDefault:
+                            widget.viewModel.isBuiltinSkillOverridden(skill.id)
+                            ? () => _resetBuiltinSkill(skill)
+                            : null,
+                        onDelete: !skill.isBuiltin
+                            ? () => _deleteSkill(skill)
+                            : null,
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
       ],
     );
   }
@@ -766,22 +789,26 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                     icon: Icons.add_rounded,
                     label: l10n.mcpAddServer,
                     variant: AppActionButtonVariant.primary,
+                    height: SettingsMetrics.toolbarHeight,
                     onPressed: _openNewMcpServerDialog,
                   ),
                   AppActionButton(
                     icon: Icons.data_object_rounded,
                     label: l10n.mcpImportJson,
+                    height: SettingsMetrics.toolbarHeight,
                     onPressed: _openImportMcpJsonDialog,
                   ),
                   if (servers.isNotEmpty) ...[
                     AppActionButton(
                       icon: Icons.copy_rounded,
                       label: l10n.mcpExportJson,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: _copyMcpJson,
                     ),
                     AppActionButton(
                       icon: Icons.refresh_rounded,
                       label: l10n.mcpReconnectAll,
+                      height: SettingsMetrics.toolbarHeight,
                       onPressed: () => widget.viewModel.reconnectAllMcpServers(),
                     ),
                   ],
@@ -918,7 +945,7 @@ class _McpServerCard extends StatelessWidget {
               const SizedBox(width: 8),
               AppIconButton(
                 icon: Icons.refresh_rounded,
-                size: 28,
+                size: SettingsMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.mcpReconnect,
@@ -926,7 +953,7 @@ class _McpServerCard extends StatelessWidget {
               ),
               AppIconButton(
                 icon: Icons.edit_outlined,
-                size: 28,
+                size: SettingsMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.mcpDialogEditTitle(server.name),
@@ -934,7 +961,7 @@ class _McpServerCard extends StatelessWidget {
               ),
               AppIconButton(
                 icon: Icons.delete_outline_rounded,
-                size: 28,
+                size: SettingsMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 iconColor: colors.error,
@@ -944,8 +971,6 @@ class _McpServerCard extends StatelessWidget {
               const SizedBox(width: 6),
               AppSwitch(
                 value: server.enabled,
-                width: 36,
-                height: 20,
                 onChanged: onToggle,
               ),
             ],

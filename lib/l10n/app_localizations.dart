@@ -9804,7 +9804,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSemanticEmbeddingEnable.
   ///
   /// In zh, this message translates to:
-  /// **'启用词库向量检索'**
+  /// **'启用 Embedding 向量检索'**
   String get settingsSemanticEmbeddingEnable;
 
   /// No description provided for @settingsSemanticProviderTitle.
@@ -9954,8 +9954,32 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTagAutocompleteOnlineTitle.
   ///
   /// In zh, this message translates to:
-  /// **'补全时启用在线语义增强'**
+  /// **'补全时启用语义增强'**
   String get settingsTagAutocompleteOnlineTitle;
+
+  /// No description provided for @settingsTagAutocompleteSemanticRouteLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前优先走本地向量包 (Embedding)'**
+  String get settingsTagAutocompleteSemanticRouteLocal;
+
+  /// No description provided for @settingsTagAutocompleteSemanticRouteRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前走远程 Danbooru 搜索'**
+  String get settingsTagAutocompleteSemanticRouteRemote;
+
+  /// No description provided for @settingsDanbooruRemoteUrlSubtitleLocalFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜词优先走本地向量包；此地址用于关联标签与画师推荐'**
+  String get settingsDanbooruRemoteUrlSubtitleLocalFirst;
+
+  /// No description provided for @settingsDanbooruRemoteUrlSubtitleRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于 Danbooru 语义搜词、关联标签与画师推荐'**
+  String get settingsDanbooruRemoteUrlSubtitleRemote;
 
   /// No description provided for @settingsDanbooruVectorIndexTitle.
   ///
@@ -10051,6 +10075,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'当前已安装'**
   String get settingsDanbooruVectorPackInstalledBadge;
+
+  /// No description provided for @settingsSectionImageStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片存储与导出'**
+  String get settingsSectionImageStorage;
 }
 
 class _AppLocalizationsDelegate

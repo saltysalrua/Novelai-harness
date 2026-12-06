@@ -219,12 +219,13 @@ class _AppActionButtonState extends State<AppActionButton> {
         padding:
             widget.padding ??
             (widget.height != null
-                ? const EdgeInsets.symmetric(horizontal: 10)
-                : const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                ? const EdgeInsets.symmetric(horizontal: 12)
+                : const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
         minimumSize: widget.height != null ? Size(0, widget.height!) : null,
         maximumSize: widget.height != null
             ? Size(double.infinity, widget.height!)
             : null,
+        visualDensity: widget.height != null ? VisualDensity.standard : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(widget.radius),
         ),
