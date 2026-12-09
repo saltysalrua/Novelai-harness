@@ -292,7 +292,6 @@ class _StudioViewState extends State<StudioView> {
                 child: StudioSidebar(
                   viewModel: _viewModel,
                   activeTab: _viewModel.layout.activeSidebarTab,
-                  connectedToCard: true,
                   onToggleCollapse: _viewModel.layout.toggleLeftSidebarCollapsed,
                   onTabChanged: (tab) {
                     FocusManager.instance.primaryFocus?.unfocus();
@@ -320,7 +319,6 @@ class _StudioViewState extends State<StudioView> {
                   itemBuilder: (context, index) => index == 1
                       ? PromptLibraryView(
                           viewModel: _viewModel,
-                          connectedLeft: !isLeftCollapsed,
                           onExpandSidebar: isLeftCollapsed
                               ? _viewModel.layout.toggleLeftSidebarCollapsed
                               : null,
@@ -357,7 +355,6 @@ class _StudioViewState extends State<StudioView> {
                           leftChild: ParameterCard(
                             viewModel: _viewModel,
                             activeTab: _viewModel.layout.activeSidebarTab,
-                            connectedLeft: true,
                           ),
                           centerChild: ImageCanvasCard(viewModel: _viewModel),
                           rightChild: _viewModel.board.isAnnotatingImage

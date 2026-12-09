@@ -128,7 +128,12 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          padding: EdgeInsets.fromLTRB(
+            widget.onExpandSidebar != null ? 12 : 20,
+            14,
+            20,
+            8,
+          ),
           child: Row(
             children: [
               Expanded(child: title),

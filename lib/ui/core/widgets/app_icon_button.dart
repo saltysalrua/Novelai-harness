@@ -44,6 +44,9 @@ class AppIconButton extends StatefulWidget {
   /// 悬停提示文字 (可选)
   final String? tooltip;
 
+  /// 无障碍语义名称 (缺省回退至 [tooltip]，适合纯图标按钮提供简短语义名 + 详细悬停提示)
+  final String? semanticsLabel;
+
   /// 按钮外观尺寸 (方形边长)，默认 28.0
   final double size;
 
@@ -80,6 +83,7 @@ class AppIconButton extends StatefulWidget {
     required this.icon,
     this.onPressed,
     this.tooltip,
+    this.semanticsLabel,
     this.size = 28.0,
     this.iconSize,
     this.variant = AppIconButtonVariant.outlined,
@@ -238,7 +242,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       container: true,
       button: true,
       enabled: isInteractive,
-      label: widget.tooltip,
+      label: widget.semanticsLabel ?? widget.tooltip,
       child: button,
     );
   }

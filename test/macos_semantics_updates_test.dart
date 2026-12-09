@@ -181,7 +181,7 @@ void main() {
         );
         await mouse.addPointer(location: const Offset(1, 1));
         addTearDown(mouse.removePointer);
-        for (final label in ['参数', '提示词', '修复', '词库', '设置']) {
+        for (final label in ['参数', '提示词', '修复', '词库']) {
           final target = find.text(label).first;
           await mouse.moveTo(tester.getCenter(target));
           await tester.pump(const Duration(seconds: 1));
@@ -192,7 +192,16 @@ void main() {
           expect(hovered.flagsCollection.isButton, isTrue);
         }
 
-        await tester.tap(find.text('设置'));
+        final settingsButton = find.byKey(const Key('sidebar_settings_button'));
+        await mouse.moveTo(tester.getCenter(settingsButton));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(binding.recorder.violations, isEmpty, reason: 'hover 设置');
+        final hoveredSettings = tester.getSemantics(settingsButton);
+        expect(hoveredSettings.label, '设置');
+        expect(hoveredSettings.flagsCollection.isButton, isTrue);
+
+        await tester.tap(settingsButton);
         await tester.pumpAndSettle();
         final language = find.byType(AppDropdown<AppLocalePreference>);
         await tester.ensureVisible(language);
@@ -244,7 +253,8 @@ void main() {
           (AppLocalePreference.en, 1.25, '设置', '保存设置'),
           (AppLocalePreference.zh, 1.0, 'Settings', 'Save Settings'),
         ]) {
-          await tester.tap(find.text(settingsLabel));
+          expect(tester.getSemantics(settingsButton).label, settingsLabel);
+          await tester.tap(settingsButton);
           await tester.pumpAndSettle();
           await choose(language);
           await choose(zoom);
@@ -294,7 +304,10 @@ void main() {
     final parameters = tester.getSemantics(find.text('参数'));
     expect(parameters.flagsCollection.isButton, isTrue);
     expect(parameters.flagsCollection.isSelected == ui.Tristate.isTrue, isTrue);
-    final settings = tester.getSemantics(find.text('设置'));
+    final settings = tester.getSemantics(
+      find.byKey(const Key('sidebar_settings_button')),
+    );
+    expect(settings.label, '设置');
     expect(settings.flagsCollection.isButton, isTrue);
 
     tester.platformDispatcher.onSemanticsActionEvent!(

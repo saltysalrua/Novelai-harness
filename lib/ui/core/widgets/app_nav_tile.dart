@@ -42,6 +42,15 @@ class AppNavTile extends StatefulWidget {
   /// 激活态强调色 (覆盖默认主题 [AppColorsExtension.primary])
   final Color? activeColor;
 
+  /// 激活态图标强调色 (缺省与 [activeColor] 保持一致，便于图标主色 + 文字深色的分色组合)
+  final Color? activeIconColor;
+
+  /// 未选中态文字颜色 (缺省：纵向导航轨使用 [AppColorsExtension.textSecondary]，横向列表使用 [AppColorsExtension.textPrimary])
+  final Color? unselectedLabelColor;
+
+  /// 悬停态背景色 (缺省使用 60% 透明度的 [AppColorsExtension.mutedBackground])
+  final Color? hoverBackgroundColor;
+
   /// 激活态背景色 (覆盖默认主题 [AppColorsExtension.primaryTint])
   final Color? activeBackgroundColor;
 
@@ -77,6 +86,9 @@ class AppNavTile extends StatefulWidget {
     this.isSelected = false,
     this.onTap,
     this.activeColor,
+    this.activeIconColor,
+    this.unselectedLabelColor,
+    this.hoverBackgroundColor,
     this.activeBackgroundColor,
     this.activeBorderColor,
     this.trailing,
@@ -99,25 +111,37 @@ class _AppNavTileState extends State<AppNavTile> {
     final colors = context.colors;
 
     final resolvedActiveColor = widget.activeColor ?? colors.primary;
+    final resolvedActiveIconColor =
+        widget.activeIconColor ?? resolvedActiveColor;
     final resolvedActiveBg = widget.activeBackgroundColor ?? colors.primaryTint;
     final resolvedActiveBorder =
         widget.activeBorderColor ?? colors.primary.withValues(alpha: 0.35);
+    final resolvedHoverBg =
+        widget.hoverBackgroundColor ??
+        colors.mutedBackground.withValues(alpha: 0.6);
+    final resolvedUnselectedLabelColor =
+        widget.unselectedLabelColor ??
+        (widget.axis == Axis.vertical
+            ? colors.textSecondary
+            : colors.textPrimary);
 
     final effectiveBg = widget.isSelected
         ? resolvedActiveBg
-        : (_isHovered
-              ? colors.mutedBackground.withValues(alpha: 0.6)
-              : Colors.transparent);
+        : (_isHovered ? resolvedHoverBg : Colors.transparent);
 
     final effectiveBorderColor = widget.isSelected
         ? resolvedActiveBorder
         : Colors.transparent;
     final effectiveFg = widget.isSelected
         ? resolvedActiveColor
-        : colors.textPrimary;
+        : (_isHovered && widget.axis == Axis.vertical
+              ? colors.textPrimary
+              : resolvedUnselectedLabelColor);
     final iconFg = widget.isSelected
-        ? resolvedActiveColor
-        : colors.textSecondary;
+        ? resolvedActiveIconColor
+        : (_isHovered && widget.axis == Axis.vertical
+              ? colors.textPrimary
+              : colors.textSecondary);
 
     final displayBadge =
         widget.badgeText ??

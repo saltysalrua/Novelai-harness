@@ -121,9 +121,7 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
 
         return Container(
           color: colors.canvasBackground,
-          padding: widget.leftCollapsed
-              ? const EdgeInsets.all(8)
-              : const EdgeInsets.fromLTRB(0, 8, 8, 8),
+          padding: const EdgeInsets.all(8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

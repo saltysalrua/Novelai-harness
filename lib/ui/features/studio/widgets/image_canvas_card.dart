@@ -475,8 +475,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                           if (!widget.compact &&
                               viewModel.layout.isLeftSidebarCollapsed)
                             Positioned(
-                              top: 14,
-                              left: 14,
+                              top: 8,
+                              left: 8,
                               child: (isInpaintTab ||
                                       isEditingPositions ||
                                       isAnnotating)

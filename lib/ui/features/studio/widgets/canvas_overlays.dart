@@ -719,7 +719,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
     return AppFloatingDock(
       key: const Key('canvas_collapsed_quick_dock'),
       radius: AppRadius.lg,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.all(4),
       enableBlur: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
