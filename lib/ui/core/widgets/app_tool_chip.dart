@@ -144,23 +144,35 @@ class _AppToolChipState extends State<AppToolChip> {
     };
 
     final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final animDuration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.quick,
+    );
 
-    final labelChild = AppIconLabel(
-      leading: widget.icon != null
-          ? Icon(widget.icon, size: widget.iconSize, color: fgColor)
-          : null,
-      label: widget.label,
-      gap: 4,
-      style: TextStyle(
-        fontSize: widget.fontSize,
-        height: 1.2,
-        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-        color: fgColor,
-      ),
+    final labelChild = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: fgColor),
+      duration: animDuration,
+      curve: AppMotionCurves.smoothOut,
+      builder: (context, animatedFg, _) {
+        final effectiveFg = animatedFg ?? fgColor;
+        return AppIconLabel(
+          leading: widget.icon != null
+              ? Icon(widget.icon, size: widget.iconSize, color: effectiveFg)
+              : null,
+          label: widget.label,
+          gap: 4,
+          style: TextStyle(
+            fontSize: widget.fontSize,
+            height: 1.2,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: effectiveFg,
+          ),
+        );
+      },
     );
 
     Widget content = AnimatedContainer(
-      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      duration: animDuration,
       curve: AppMotionCurves.smoothOut,
       height: widget.height,
       transform: Matrix4.translationValues(

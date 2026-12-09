@@ -761,9 +761,7 @@ class _SettingsSelectionPillState extends State<SettingsSelectionPill> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
-          curve: AppMotionCurves.smoothOut,
+        child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
             color: bg,

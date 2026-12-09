@@ -423,16 +423,18 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
 
     final effectiveDuration = disableAnimations
         ? Duration.zero
-        : AppMotionDurations.fast;
+        : AppMotionDurations.quick;
 
     Widget pill = InkWell(
       key: Key('segmented_pill_${item.value}'),
       onTap: () => widget.onValueChanged?.call(item.value),
       borderRadius: BorderRadius.circular(widget.radius),
+      splashFactory: NoSplash.splashFactory,
       hoverColor: widget.variant == AppPillVariant.underline
           ? colors.textPrimary.withValues(alpha: 0.04)
           : Colors.transparent,
       splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       child: Container(
         key: itemKey,
         constraints: BoxConstraints(minHeight: widget.minHeight),
@@ -448,63 +450,71 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                     ? Border(bottom: BorderSide(color: border, width: 2))
                     : Border.all(color: border),
               ),
-        child: Row(
-          mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (item.label.isNotEmpty)
-              Flexible(
-                child: AnimatedDefaultTextStyle(
-                  duration: effectiveDuration,
-                  curve: AppMotionCurves.smoothOut,
-                  style: DefaultTextStyle.of(context).style.copyWith(
-                    fontSize: widget.variant == AppPillVariant.underline
-                        ? 14
-                        : 12,
-                    height: 1.2,
-                    leadingDistribution: TextLeadingDistribution.even,
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: fg,
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: fg),
+          duration: effectiveDuration,
+          curve: AppMotionCurves.smoothOut,
+          builder: (context, animatedFg, _) {
+            final currentFg = animatedFg ?? fg;
+            return Row(
+              mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (item.label.isNotEmpty)
+                  Flexible(
+                    child: AppIconLabel(
+                      leading: item.icon != null
+                          ? Icon(item.icon, size: 13, color: currentFg)
+                          : null,
+                      label: item.label,
+                      gap: 4,
+                      style: TextStyle(
+                        fontSize: widget.variant == AppPillVariant.underline
+                            ? 14
+                            : 12,
+                        height: 1.2,
+                        leadingDistribution: TextLeadingDistribution.even,
+                        // 字重瞬时切换，避免旧项在滑块离开后延迟停留在加粗态
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                        color: currentFg,
+                      ),
+                    ),
+                  )
+                else if (item.icon != null)
+                  Icon(item.icon, size: 13, color: currentFg),
+                if (item.badge) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      // 未选中项的前景色是次级灰，徽点改用强调色，
+                      // 后台流式输出在其它页签也能被看见
+                      color: isSelected ? currentFg : accent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  child: AppIconLabel(
-                    leading: item.icon != null
-                        ? Icon(item.icon, size: 13, color: fg)
-                        : null,
-                    label: item.label,
-                    gap: 4,
+                ],
+                if (item.badgeLabel != null) ...[
+                  const SizedBox(width: 5),
+                  AppBadge(
+                    label: item.badgeLabel!,
+                    shape: AppBadgeShape.pill,
+                    fontSize: 10,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    customBackgroundColor: currentFg.withValues(alpha: 0.12),
+                    customForegroundColor: currentFg,
+                    customBorderColor: currentFg.withValues(alpha: 0.2),
                   ),
-                ),
-              )
-            else if (item.icon != null)
-              Icon(item.icon, size: 13, color: fg),
-            if (item.badge) ...[
-              const SizedBox(width: 4),
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  // 未选中项的前景色是次级灰，徽点改用强调色，
-                  // 后台流式输出在其它页签也能被看见
-                  color: isSelected ? fg : accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-            if (item.badgeLabel != null) ...[
-              const SizedBox(width: 5),
-              AppBadge(
-                label: item.badgeLabel!,
-                shape: AppBadgeShape.pill,
-                fontSize: 10,
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                customBackgroundColor: fg.withValues(alpha: 0.12),
-                customForegroundColor: fg,
-                customBorderColor: fg.withValues(alpha: 0.2),
-              ),
-            ],
-          ],
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

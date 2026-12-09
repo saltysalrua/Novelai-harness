@@ -149,78 +149,91 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     final isSelected = item.value == selectedValue;
     final interactive = _isInteractive;
     final accent = item.activeColor ?? colors.primary;
-    final fg = isSelected
-        ? (item.activeColor != null ? accent : colors.textPrimary)
-        : colors.textSecondary;
-    final iconFg = (isSelected && highlightSelectedIcon && item.activeColor == null)
+    final unselectedFg = colors.textSecondary;
+    final selectedFg = item.activeColor != null ? accent : colors.textPrimary;
+    final selectedIconFg = (highlightSelectedIcon && item.activeColor == null)
         ? colors.primary
-        : fg;
+        : selectedFg;
     final colorDuration = disableAnimations
         ? Duration.zero
-        : AppMotionDurations.fast;
+        : AppMotionDurations.quick;
 
     Widget card = InkWell(
       key: item.key ?? Key('segmented_card_${item.value}'),
       onTap: interactive ? () => onValueChanged?.call(item.value) : null,
       borderRadius: BorderRadius.circular(innerRadius),
-      hoverColor: interactive
+      splashFactory: NoSplash.splashFactory,
+      hoverColor: interactive && !isSelected
           ? colors.textPrimary.withValues(alpha: 0.04)
           : Colors.transparent,
       splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       child: Container(
         constraints: BoxConstraints(minHeight: minHeight),
         padding: itemPadding,
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (item.label.isNotEmpty)
-              Flexible(
-                child: AnimatedDefaultTextStyle(
-                  duration: colorDuration,
-                  curve: AppMotionCurves.smoothOut,
-                  style: DefaultTextStyle.of(context).style.copyWith(
-                    fontSize: fontSize,
-                    height: 1.2,
-                    leadingDistribution: TextLeadingDistribution.even,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: fg,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: isSelected ? 1.0 : 0.0),
+          duration: colorDuration,
+          curve: AppMotionCurves.smoothOut,
+          builder: (context, t, _) {
+            final fg = Color.lerp(unselectedFg, selectedFg, t) ?? selectedFg;
+            final iconFg =
+                Color.lerp(unselectedFg, selectedIconFg, t) ?? selectedIconFg;
+            return Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (item.label.isNotEmpty)
+                  Flexible(
+                    child: AppIconLabel(
+                      leading: item.icon != null
+                          ? Icon(item.icon, size: iconSize, color: iconFg)
+                          : null,
+                      label: item.label,
+                      gap: 5,
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        height: 1.2,
+                        leadingDistribution: TextLeadingDistribution.even,
+                        // 字重瞬时切换，避免 AnimatedDefaultTextStyle 插值导致旧项在滑块离开后仍停留在加粗态
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: fg,
+                      ),
+                    ),
+                  )
+                else if (item.icon != null)
+                  Icon(item.icon, size: iconSize, color: iconFg),
+                if (item.badge) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Color.lerp(accent, fg, t) ?? accent,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  child: AppIconLabel(
-                    leading: item.icon != null
-                        ? Icon(item.icon, size: iconSize, color: iconFg)
-                        : null,
-                    label: item.label,
-                    gap: 5,
+                ],
+                if (item.badgeLabel != null) ...[
+                  const SizedBox(width: 5),
+                  AppBadge(
+                    label: item.badgeLabel!,
+                    shape: AppBadgeShape.pill,
+                    fontSize: 10,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    customBackgroundColor: fg.withValues(alpha: 0.12),
+                    customForegroundColor: fg,
+                    customBorderColor: fg.withValues(alpha: 0.2),
                   ),
-                ),
-              )
-            else if (item.icon != null)
-              Icon(item.icon, size: iconSize, color: iconFg),
-            if (item.badge) ...[
-              const SizedBox(width: 5),
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isSelected ? fg : accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-            if (item.badgeLabel != null) ...[
-              const SizedBox(width: 5),
-              AppBadge(
-                label: item.badgeLabel!,
-                shape: AppBadgeShape.pill,
-                fontSize: 10,
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                customBackgroundColor: fg.withValues(alpha: 0.12),
-                customForegroundColor: fg,
-                customBorderColor: fg.withValues(alpha: 0.2),
-              ),
-            ],
-          ],
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -325,7 +338,10 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
           widget.onSelected?.call(widget.value);
         },
         borderRadius: BorderRadius.circular(widget.radius),
+        splashFactory: NoSplash.splashFactory,
         hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
         child: AnimatedContainer(
           duration: duration,
           curve: AppMotionCurves.smoothOut,
@@ -344,46 +360,60 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
                 ? context.shadowSubtle
                 : null,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon, size: 18, color: titleColor),
-                const SizedBox(width: 8),
-              ],
-              // Flexible 防溢出：字体回退 (测试环境 Ahem 等宽字形) 或超长文案时
-              // 允许文本列收缩换行，而不是把 Row 撑爆
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.title,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: widget.isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                        color: titleColor,
-                      ),
-                    ),
-                    if (widget.subtitle != null &&
-                        widget.subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.subtitle!,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 2,
-                        style: TextStyle(fontSize: 11, color: subtitleColor),
-                      ),
-                    ],
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: titleColor),
+            duration: duration,
+            curve: AppMotionCurves.smoothOut,
+            builder: (context, animatedTitle, _) {
+              final currentTitle = animatedTitle ?? titleColor;
+              final currentSubtitle = widget.isSelected
+                  ? currentTitle.withValues(alpha: 0.75)
+                  : subtitleColor;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (widget.icon != null) ...[
+                    Icon(widget.icon, size: 18, color: currentTitle),
+                    const SizedBox(width: 8),
                   ],
-                ),
-              ),
-            ],
+                  // Flexible 防溢出：字体回退 (测试环境 Ahem 等宽字形) 或超长文案时
+                  // 允许文本列收缩换行，而不是把 Row 撑爆
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: widget.isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: currentTitle,
+                          ),
+                        ),
+                        if (widget.subtitle != null &&
+                            widget.subtitle!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle!,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: currentSubtitle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
