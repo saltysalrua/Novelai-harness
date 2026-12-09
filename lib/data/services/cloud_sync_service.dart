@@ -15,6 +15,7 @@ import '../models/cloud_sync_models.dart';
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import '../models/skill_package.dart';
+import 'atomic_file_writer.dart';
 import 'cloud_sync_codecs.dart';
 import 'cloud_sync_crypto.dart';
 import 'prompt_library_service.dart';
@@ -820,7 +821,19 @@ class CloudSyncService {
         '${hash.substring(0, 16)}.${safeExt.isEmpty ? 'bin' : safeExt}',
       ),
     );
-    await file.writeAsBytes(bytes, flush: true);
+    await AtomicFileWriter.writeBytes(file, bytes);
+    if (category == 'watermark') {
+      final keepPath = p.normalize(file.path);
+      try {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is! File) continue;
+          if (p.normalize(entity.path) == keepPath) continue;
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
     return file.path;
   }
 

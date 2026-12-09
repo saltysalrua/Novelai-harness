@@ -477,4 +477,21 @@ void main() {
       expect(r2.content, contains('# Guide'));
     },
   );
+
+  test('pruneOrphanedPackages removes unreferenced pkg_* dirs and keeps active/unrelated dirs', () async {
+    final pkg = SkillPackageService.decodeImport(_zip(_files()), 'a.zip');
+    final active = await service.install(pkg, pkg.skill);
+    final orphan = await service.install(pkg, pkg.skill);
+    final rootDir = Directory(p.join(temp.path, 'managed'));
+    final unrelated = Directory(p.join(rootDir.path, 'keep_me'))..createSync();
+
+    final removed = await service.pruneOrphanedPackages(
+      {active.packageId!},
+      minAge: Duration.zero,
+    );
+    expect(removed, 1);
+    expect(Directory(p.join(rootDir.path, active.packageId!)).existsSync(), isTrue);
+    expect(Directory(p.join(rootDir.path, orphan.packageId!)).existsSync(), isFalse);
+    expect(unrelated.existsSync(), isTrue);
+  });
 }

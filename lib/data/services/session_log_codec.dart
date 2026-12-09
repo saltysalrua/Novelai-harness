@@ -289,6 +289,61 @@ abstract final class _SessionLogCodec {
     }
   }
 
+  static final RegExp _attachmentRefPattern = RegExp(
+    r'"attachment"\s*:\s*"([^"\\/]+)"',
+  );
+
+  /// 扫描会话目录中所有现存 `.jsonl` 引用的附件名，删除 `attachments/` 下的孤儿文件。
+  /// 若任意 `.jsonl` 读取失败则保守放弃本次清理，防止误删仍在使用的附件。
+  static int _pruneOrphanedAttachmentsInDir(String baseDirPath) {
+    final attDir = Directory(
+      p.join(baseDirPath, SessionLogService.kAttachmentsDirName),
+    );
+    if (!attDir.existsSync()) return 0;
+
+    final attachmentFiles = <File>[];
+    try {
+      for (final entity in attDir.listSync(followLinks: false)) {
+        if (entity is File && !entity.path.endsWith('.tmp')) {
+          attachmentFiles.add(entity);
+        }
+      }
+    } catch (_) {
+      return 0;
+    }
+    if (attachmentFiles.isEmpty) return 0;
+
+    final referenced = <String>{};
+    try {
+      final dir = Directory(baseDirPath);
+      if (!dir.existsSync()) return 0;
+      for (final entity in dir.listSync(followLinks: false)) {
+        if (entity is! File || !entity.path.endsWith('.jsonl')) continue;
+        final content = entity.readAsStringSync();
+        if (!content.contains('"attachment"')) continue;
+        for (final match in _attachmentRefPattern.allMatches(content)) {
+          final name = match.group(1);
+          if (name != null && name.isNotEmpty) {
+            referenced.add(name);
+          }
+        }
+      }
+    } catch (_) {
+      return 0;
+    }
+
+    var removed = 0;
+    for (final file in attachmentFiles) {
+      final name = p.basename(file.path);
+      if (referenced.contains(name)) continue;
+      try {
+        file.deleteSync();
+        removed++;
+      } catch (_) {}
+    }
+    return removed;
+  }
+
   static String? _resolveAttachmentPath(
     String? attachmentName,
     String? baseDirPath,

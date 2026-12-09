@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'atomic_file_writer.dart';
 import 'tag_dictionary_service.dart';
 
 /// 词库主表数据源：ffdkj 每日构建的 Danbooru 标签中英文对照表 (post_count>=10 全收录)
@@ -242,11 +244,41 @@ class TagDictionaryUpdateService {
     }
   }
 
+  static final RegExp _staleTempFilePattern = RegExp(
+    r'^(?:tag_download_\d+\.tmp\.sqlite|danbooru(?:\.[^.]+)?\.tmp\.tsv)$',
+  );
+
+  /// 清理上次更新中途崩溃/强杀残留的词库临时文件 (tag_download_*.tmp.sqlite / danbooru*.tmp.tsv)
+  Future<int> cleanupStaleTempFiles() async {
+    if (_inFlightUpdate != null) return 0;
+    try {
+      final dir = await _baseDir();
+      if (!await dir.exists()) return 0;
+      var removed = 0;
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (!_staleTempFilePattern.hasMatch(name)) continue;
+        try {
+          await entity.delete();
+          removed++;
+        } catch (_) {}
+      }
+      return removed;
+    } on MissingPluginException {
+      return 0;
+    } on FileSystemException {
+      return 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Future<void> _saveMeta(Directory dir, TagDictMeta meta) async {
     final file = _metaFile(dir);
-    await file.writeAsString(
+    await AtomicFileWriter.writeString(
+      file,
       const JsonEncoder.withIndent('  ').convert(meta.toJson()),
-      flush: true,
     );
   }
 
@@ -286,6 +318,7 @@ class TagDictionaryUpdateService {
 
   /// 启动时应用已安装的在线词库 (无则继续使用内置资产词库)
   Future<void> applyInstalledAtStartup() async {
+    unawaited(cleanupStaleTempFiles());
     try {
       await TagDictionaryService.instance.ensureLoaded();
       if (TagDictionaryService.instance.loadedFromInstalled) return;
@@ -369,6 +402,7 @@ class TagDictionaryUpdateService {
 
     final dir = await _baseDir();
     await dir.create(recursive: true);
+    await _sweepTempFilesInDir(dir);
 
     // 1. ETag 判断是否需要下载 (相同则已是最新，仅刷新检查时间)
     status('检查最新版本');
@@ -391,6 +425,7 @@ class TagDictionaryUpdateService {
       '${dir.path}${Platform.pathSeparator}'
       'tag_download_${DateTime.now().microsecondsSinceEpoch}.tmp.sqlite',
     );
+    File? tsvTemp;
     try {
       await _downloadSqliteToFile(
         sqliteTemp,
@@ -409,7 +444,7 @@ class TagDictionaryUpdateService {
 
       // 5. 原子写入 (临时文件 + rename) 并热替换
       status('写入并应用新词库');
-      final tsvTemp = File(
+      tsvTemp = File(
         '${dir.path}${Platform.pathSeparator}danbooru.tmp.tsv',
       );
       await tsvTemp.writeAsString(output.tsv, flush: true);
@@ -433,11 +468,26 @@ class TagDictionaryUpdateService {
         entryCount: output.entryCount,
       );
     } finally {
-      // 清理 sqlite 临时文件
+      // 清理 sqlite 与 tsv 临时文件
       try {
         if (await sqliteTemp.exists()) await sqliteTemp.delete();
       } catch (_) {}
+      try {
+        if (tsvTemp != null && await tsvTemp.exists()) await tsvTemp.delete();
+      } catch (_) {}
     }
+  }
+
+  Future<void> _sweepTempFilesInDir(Directory dir) async {
+    try {
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        if (!_staleTempFilePattern.hasMatch(p.basename(entity.path))) continue;
+        try {
+          await entity.delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   Future<void> _downloadSqliteToFile(

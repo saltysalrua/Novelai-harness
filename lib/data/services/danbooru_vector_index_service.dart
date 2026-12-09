@@ -70,8 +70,37 @@ class DanbooruVectorIndexService {
   DanbooruVectorIndexInfo? _headerCache;
   Future<_LoadedDanbooruIndex?>? _loadingFuture;
   Timer? _idleEvictTimer;
+  int _activeInstallCount = 0;
 
   static const Duration _idleEvictDelay = Duration(minutes: 3);
+
+  /// 清理下载/解压中途异常中断遗留的 `danbooru_index.nhvec.*.tmp` 大临时文件
+  Future<int> cleanupStaleTempFiles() async {
+    if (_activeInstallCount > 0) return 0;
+    try {
+      final targetPath = await _resolveIndexPath();
+      return await _sweepTempFilesForTarget(targetPath);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<int> _sweepTempFilesForTarget(String targetPath) async {
+    final targetDir = Directory(p.dirname(targetPath));
+    if (!await targetDir.exists()) return 0;
+    final prefix = '${p.basename(targetPath)}.';
+    var removed = 0;
+    await for (final entity in targetDir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (!name.startsWith(prefix) || !name.endsWith('.tmp')) continue;
+      try {
+        await entity.delete();
+        removed++;
+      } catch (_) {}
+    }
+    return removed;
+  }
 
   Future<String> _resolveIndexPath() async {
     if (_customIndexPath != null && _customIndexPath.isNotEmpty) {
@@ -131,6 +160,7 @@ class DanbooruVectorIndexService {
     if (!await src.exists()) {
       throw const SemanticSearchException('所选向量底包文件不存在');
     }
+    await cleanupStaleTempFiles();
     return _validateAndInstallFromFile(sourcePath);
   }
 
@@ -187,6 +217,10 @@ class DanbooruVectorIndexService {
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
     }
+    if (_activeInstallCount == 0) {
+      await _sweepTempFilesForTarget(targetPath);
+    }
+    _activeInstallCount++;
     final downloadTmp = File(
       '$targetPath.dl.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
@@ -222,6 +256,7 @@ class DanbooruVectorIndexService {
       } catch (_) {}
       rethrow;
     } finally {
+      _activeInstallCount--;
       try {
         if (await downloadTmp.exists()) {
           await downloadTmp.delete();
@@ -233,15 +268,20 @@ class DanbooruVectorIndexService {
   Future<DanbooruVectorIndexInfo> _validateAndInstallFromFile(
     String sourcePath,
   ) async {
-    final targetPath = await _resolveIndexPath();
-    final decoded = await compute(
-      _installIndexFileIsolate,
-      (sourcePath: sourcePath, targetPath: targetPath),
-    );
-    _loaded = decoded;
-    _headerCache = decoded.info;
-    _touchIdleTimer();
-    return decoded.info;
+    _activeInstallCount++;
+    try {
+      final targetPath = await _resolveIndexPath();
+      final decoded = await compute(
+        _installIndexFileIsolate,
+        (sourcePath: sourcePath, targetPath: targetPath),
+      );
+      _loaded = decoded;
+      _headerCache = decoded.info;
+      _touchIdleTimer();
+      return decoded.info;
+    } finally {
+      _activeInstallCount--;
+    }
   }
 
   /// 删除本地已安装的 Danbooru 向量底包并释放内存
@@ -254,6 +294,7 @@ class DanbooruVectorIndexService {
     if (file.existsSync()) {
       await file.delete();
     }
+    await cleanupStaleTempFiles();
   }
 
   Future<_LoadedDanbooruIndex?> _ensureLoaded() async {

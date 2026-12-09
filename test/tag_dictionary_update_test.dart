@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   group('buildTagTsv 纯函数构建', () {
@@ -108,6 +110,40 @@ void main() {
         'installedAt': '2026-08-30T12:00:00',
       });
       expect(meta!.etag, '"abc"');
+    });
+  });
+
+  group('cleanupStaleTempFiles 残留临时文件清理', () {
+    test('删除历史 tag_download_*.tmp.sqlite 与 danbooru.tmp.tsv，保留正式词库文件', () async {
+      final dir = await Directory.systemTemp.createTemp('tagdict_cleanup_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+      final staleSqlite = File(p.join(dir.path, 'tag_download_1795675225434231.tmp.sqlite'));
+      final staleTsv = File(p.join(dir.path, 'danbooru.tmp.tsv'));
+      final validTsv = File(p.join(dir.path, 'danbooru.tsv'));
+      final validAlias = File(p.join(dir.path, 'aliases.tsv'));
+      final validMeta = File(p.join(dir.path, 'meta.json'));
+      await Future.wait([
+        staleSqlite.writeAsString('stale sqlite'),
+        staleTsv.writeAsString('stale tsv'),
+        validTsv.writeAsString('1girl\t100\t少女\t\t0\n'),
+        validAlias.writeAsString('1girls\t1girl\n'),
+        validMeta.writeAsString('{}'),
+      ]);
+
+      final svc = TagDictionaryUpdateService.instance;
+      svc.baseDirOverride = dir;
+      addTearDown(() => svc.baseDirOverride = null);
+      final removed = await svc.cleanupStaleTempFiles();
+
+      expect(removed, 2);
+      expect(staleSqlite.existsSync(), isFalse);
+      expect(staleTsv.existsSync(), isFalse);
+      expect(validTsv.existsSync(), isTrue);
+      expect(validAlias.existsSync(), isTrue);
+      expect(validMeta.existsSync(), isTrue);
     });
   });
 }

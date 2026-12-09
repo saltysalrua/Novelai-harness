@@ -139,11 +139,9 @@ class SessionLogService implements SessionRecorder {
     final target = File('${file.path}.context.json');
     final encoded = jsonEncode(state);
     unawaited(
-      _enqueue(() async {
-        final temp = File('${target.path}.tmp');
-        await temp.writeAsString(encoded, flush: true);
-        await temp.rename(target.path);
-      }).catchError((Object _) {}),
+      _enqueue(
+        () => AtomicFileWriter.writeString(target, encoded),
+      ).catchError((Object _) {}),
     );
   }
 
@@ -680,14 +678,80 @@ class SessionLogService implements SessionRecorder {
     try {
       file.deleteSync();
       _sessionInfoCache.remove(file.path);
-      for (final suffix in ['.context.json', '.context.json.tmp']) {
+      for (final suffix in ['.context.json', '.context.json.tmp', '.sync.tmp']) {
         final sidecar = File('${file.path}$suffix');
         if (sidecar.existsSync()) sidecar.deleteSync();
+      }
+      final basePath = _baseDir?.path;
+      if (basePath != null && _hasAttachmentFiles(basePath)) {
+        unawaited(
+          _enqueue(
+            () => runIsolated(
+              _SessionLogCodec._pruneOrphanedAttachmentsInDir,
+              basePath,
+            ),
+          ).catchError((Object _) => 0),
+        );
       }
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  /// 清理 `attachments/` 中不再被任何现存会话 `.jsonl` 引用的孤儿图片文件
+  Future<int> pruneOrphanedAttachments() async {
+    final basePath = _baseDir?.path;
+    if (basePath == null || !_hasAttachmentFiles(basePath)) return 0;
+    await flush();
+    return _enqueue(
+      () => runIsolated(
+        _SessionLogCodec._pruneOrphanedAttachmentsInDir,
+        basePath,
+      ),
+    ).catchError((Object _) => 0);
+  }
+
+  /// 清理会话目录中历史异常中断残留的 `.tmp` 临时文件（含 `.context.json.tmp` / `.sync.tmp` / 原子写入残留）
+  Future<int> cleanupStaleTempFiles({
+    Duration minAge = const Duration(minutes: 5),
+  }) async {
+    final dir = _baseDir;
+    if (dir == null || !dir.existsSync()) return 0;
+    final cutoff = DateTime.now().subtract(minAge);
+    var removed = 0;
+    try {
+      for (final targetDir in [
+        dir,
+        Directory(p.join(dir.path, kAttachmentsDirName)),
+      ]) {
+        if (!await targetDir.exists()) continue;
+        await for (final entity in targetDir.list(followLinks: false)) {
+          if (entity is! File) continue;
+          if (!entity.path.endsWith('.tmp')) continue;
+          try {
+            final stat = await entity.stat();
+            if (minAge > Duration.zero && stat.modified.isAfter(cutoff)) {
+              continue;
+            }
+            await entity.delete();
+            removed++;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return removed;
+  }
+
+  static bool _hasAttachmentFiles(String baseDirPath) {
+    final attDir = Directory(p.join(baseDirPath, kAttachmentsDirName));
+    if (!attDir.existsSync()) return false;
+    try {
+      for (final entity in attDir.listSync(followLinks: false)) {
+        if (entity is File) return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   /// 导出指定会话的原始 JSONL 与可选上下文检查点（供云同步使用）
@@ -738,16 +802,12 @@ class SessionLogService implements SessionRecorder {
           ? safeBase
           : '${_formatFileTimestamp(DateTime.now().toUtc())}_$sessionId.jsonl';
       final target = existing ?? File(p.join(dir.path, resolvedName));
-      final tmp = File('${target.path}.sync.tmp');
-      await tmp.writeAsString(jsonlContent, flush: true);
-      await tmp.rename(target.path);
+      await AtomicFileWriter.writeString(target, jsonlContent);
       _sessionInfoCache.remove(target.path);
 
       final ctxFile = File('${target.path}.context.json');
       if (contextJsonContent != null && contextJsonContent.trim().isNotEmpty) {
-        final ctxTmp = File('${ctxFile.path}.tmp');
-        await ctxTmp.writeAsString(contextJsonContent, flush: true);
-        await ctxTmp.rename(ctxFile.path);
+        await AtomicFileWriter.writeString(ctxFile, contextJsonContent);
       } else if (ctxFile.existsSync()) {
         try {
           ctxFile.deleteSync();

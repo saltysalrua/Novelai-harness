@@ -1255,6 +1255,50 @@ void main() {
       final loaded = await cfgSvc.loadConfig();
       expect(loaded.semanticSearch, semantic);
     });
+
+    test('cleanupStaleFiles removes stale .tmp and orphaned previews safely, skipping when JSON is corrupt', () async {
+      final dir = Directory.systemTemp.createTempSync('pl_cleanup_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final svc = PromptLibraryService.instance;
+      svc.setCustomStorageDirectory(dir.path);
+      addTearDown(() => svc.setCustomStorageDirectory(null));
+
+      final keepPreview = await svc.savePreviewImageBytes(
+        Uint8List.fromList([1, 2, 3, 4]),
+      );
+      final orphanPreview = await svc.savePreviewImageBytes(
+        Uint8List.fromList([5, 6, 7, 8]),
+      );
+      final now = DateTime.now();
+      await svc.saveEntries([
+        PromptComboEntry(
+          id: 'e1',
+          title: 'Keep',
+          category: '风格',
+          prompt: '1girl',
+          previewImagePath: keepPreview,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]);
+      final staleTmp = File('${dir.path}/prompt_library.json.999.1.tmp')
+        ..writeAsStringSync('partial');
+
+      final removed = await svc.cleanupStaleFiles(minAge: Duration.zero);
+      expect(removed, 2);
+      expect(staleTmp.existsSync(), isFalse);
+      expect(File(keepPreview!).existsSync(), isTrue);
+      expect(File(orphanPreview!).existsSync(), isFalse);
+
+      // 损坏的 JSON 文件不得触发误删预览图
+      File('${dir.path}/prompt_library.json').writeAsStringSync('{corrupt');
+      final removedWhenCorrupt = await svc.cleanupStaleFiles(
+        minAge: Duration.zero,
+      );
+      expect(removedWhenCorrupt, 0);
+      expect(File(keepPreview).existsSync(), isTrue);
+    });
   });
 }
 

@@ -602,4 +602,61 @@ void main() {
       expect(rewound.messages.first.content, equals('第一问'));
     },
   );
+
+  test(
+    'deleteSession prunes orphaned external attachments while preserving shared ones, and cleanupStaleTempFiles sweeps .tmp',
+    () async {
+      final largeImgA = base64Encode(List<int>.filled(10 * 1024, 65));
+      final largeImgB = base64Encode(List<int>.filled(10 * 1024, 66));
+
+      final s1 = await service.createSession(title: 's1');
+      service.recordMessage(
+        AgentMessage(
+          id: 'u1',
+          role: AgentRole.user,
+          content: 'with two images',
+          images: [
+            AgentMessageImage(base64: largeImgA, mimeType: 'image/png'),
+            AgentMessageImage(base64: largeImgB, mimeType: 'image/png'),
+          ],
+        ),
+      );
+      await service.flush();
+
+      await service.createSession(title: 's2');
+      service.recordMessage(
+        AgentMessage(
+          id: 'u2',
+          role: AgentRole.user,
+          content: 'shares img B',
+          images: [
+            AgentMessageImage(base64: largeImgB, mimeType: 'image/png'),
+          ],
+        ),
+      );
+      await service.flush();
+
+      final attDir = Directory('${tempDir.path}/${SessionLogService.kAttachmentsDirName}');
+      expect(attDir.existsSync(), isTrue);
+      expect(attDir.listSync().whereType<File>().length, equals(2));
+
+      // 删除 s1：仅属于 s1 的 imgA 应被回收，仍被 s2 引用的 imgB 必须保留
+      expect(await service.deleteSession(s1.id), isTrue);
+      await service.flush();
+      final remaining = attDir.listSync().whereType<File>().toList();
+      expect(remaining.length, equals(1));
+
+      // 残留临时文件清理
+      final staleCtxTmp = File('${tempDir.path}/foo.jsonl.context.json.tmp')
+        ..writeAsStringSync('stale');
+      final staleSyncTmp = File('${tempDir.path}/foo.jsonl.sync.tmp')
+        ..writeAsStringSync('stale');
+      final removedTmp = await service.cleanupStaleTempFiles(
+        minAge: Duration.zero,
+      );
+      expect(removedTmp, equals(2));
+      expect(staleCtxTmp.existsSync(), isFalse);
+      expect(staleSyncTmp.existsSync(), isFalse);
+    },
+  );
 }

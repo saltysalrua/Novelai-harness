@@ -415,22 +415,126 @@ class PromptLibraryService {
   }
 
   /// 清理托管预览目录中不再被任何活跃条目引用的文件
-  Future<void> pruneOrphanedManagedPreviews(Set<String> activePaths) async {
+  Future<void> pruneOrphanedManagedPreviews(
+    Set<String> activePaths, {
+    Duration minAge = Duration.zero,
+  }) async {
     try {
       final previewDir = await _getPreviewDir();
       if (!previewDir.existsSync()) return;
       final normalizedActive = activePaths.map(p.normalize).toSet();
+      final cutoff = DateTime.now().subtract(minAge);
       await for (final entity in previewDir.list(followLinks: false)) {
         if (entity is! File) continue;
         final normalized = p.normalize(entity.path);
-        if (!normalizedActive.contains(normalized)) {
-          try {
-            await entity.delete();
-            PromptImageProbe.invalidate(entity.path);
-          } catch (_) {}
-        }
+        if (normalizedActive.contains(normalized)) continue;
+        try {
+          if (minAge > Duration.zero) {
+            final stat = await entity.stat();
+            if (stat.modified.isAfter(cutoff)) continue;
+          }
+          await entity.delete();
+          PromptImageProbe.invalidate(entity.path);
+        } catch (_) {}
       }
     } catch (_) {}
+  }
+
+  /// 清理存储目录与托管预览目录中残留的 `.tmp` 临时文件及孤儿预览图。
+  /// 仅当 `prompt_library.json` 与 `prompt_library_inbox.json` 均可正常解析（或尚未创建）时
+  /// 才回收孤儿预览图，防止配置损坏时误删图片；同时跳过近期写入文件避免与编辑草稿竞态。
+  Future<int> cleanupStaleFiles({
+    Duration minAge = const Duration(minutes: 10),
+  }) async {
+    String baseDirPath;
+    if (_customStorageDir != null) {
+      baseDirPath = _customStorageDir!;
+    } else {
+      try {
+        baseDirPath = (await getApplicationSupportDirectory()).path;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    final baseDir = Directory(baseDirPath);
+    if (!await baseDir.exists()) return 0;
+    final previewDir = Directory(p.join(baseDirPath, 'prompt_previews'));
+    final cutoff = DateTime.now().subtract(minAge);
+    var removed = 0;
+
+    // 1. 清理历史崩溃残留的原子写 .tmp 文件
+    for (final dir in [baseDir, previewDir]) {
+      if (!await dir.exists()) continue;
+      try {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is! File || !entity.path.endsWith('.tmp')) continue;
+          try {
+            if (minAge > Duration.zero) {
+              final stat = await entity.stat();
+              if (stat.modified.isAfter(cutoff)) continue;
+            }
+            await entity.delete();
+            removed++;
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    // 2. 校验主库与待整理区均可无损解析后，回收未被引用的孤儿托管预览图
+    if (!await previewDir.exists()) return removed;
+    final activePaths = <String>{};
+    if (!await _collectManagedPathsFromJsonFile(
+          File(p.join(baseDirPath, 'prompt_library.json')),
+          (item) => PromptComboEntry.fromJson(item).managedImagePaths,
+          activePaths,
+        ) ||
+        !await _collectManagedPathsFromJsonFile(
+          File(p.join(baseDirPath, 'prompt_library_inbox.json')),
+          (item) => PromptInboxItem.fromJson(item).managedImagePaths,
+          activePaths,
+        )) {
+      return removed;
+    }
+
+    final normalizedActive = activePaths.map(p.normalize).toSet();
+    try {
+      await for (final entity in previewDir.list(followLinks: false)) {
+        if (entity is! File || entity.path.endsWith('.tmp')) continue;
+        if (normalizedActive.contains(p.normalize(entity.path))) continue;
+        try {
+          if (minAge > Duration.zero) {
+            final stat = await entity.stat();
+            if (stat.modified.isAfter(cutoff)) continue;
+          }
+          await entity.delete();
+          PromptImageProbe.invalidate(entity.path);
+          removed++;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return removed;
+  }
+
+  Future<bool> _collectManagedPathsFromJsonFile(
+    File file,
+    Iterable<String> Function(Map<String, dynamic> item) extractPaths,
+    Set<String> out,
+  ) async {
+    if (!file.existsSync()) return true;
+    try {
+      final raw = await file.readAsString();
+      if (raw.trim().isEmpty) return true;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return false;
+      for (final item in decoded) {
+        if (item is! Map<String, dynamic>) return false;
+        out.addAll(extractPaths(item));
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _clearTombstonesForIds(Iterable<String> ids) async {

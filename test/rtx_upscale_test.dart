@@ -290,6 +290,33 @@ void main() {
     },
   );
 
+  test(
+    'cleanupStaleTempDirs removes stale novelai_rtx_* dirs while preserving unrelated or fresh dirs',
+    () async {
+      final stale = Directory(p.join(temp.path, 'novelai_rtx_stale'))
+        ..createSync();
+      File(p.join(stale.path, 'input.png')).writeAsBytesSync([1, 2, 3]);
+      final unrelated = Directory(p.join(temp.path, 'other_dir'))..createSync();
+
+      // 带 1 小时保护窗口时，刚创建的目录不会被误删
+      final skipped = await RtxUpscaleService.cleanupStaleTempDirs(
+        systemTemp: temp,
+        maxAge: const Duration(hours: 1),
+      );
+      expect(skipped, 0);
+      expect(stale.existsSync(), isTrue);
+
+      // 超龄目录应被回收，非 novelai_rtx_* 目录不受影响
+      final removed = await RtxUpscaleService.cleanupStaleTempDirs(
+        systemTemp: temp,
+        maxAge: Duration.zero,
+      );
+      expect(removed, 1);
+      expect(stale.existsSync(), isFalse);
+      expect(unrelated.existsSync(), isTrue);
+    },
+  );
+
   final nativeWorker = Platform.environment['RTX_UPSCALE_EXE'];
   test(
     'native RTX worker produces true dimensions and retains alpha',

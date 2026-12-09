@@ -914,5 +914,33 @@ void main() {
       expect(info.count, 1);
       expect(await svc.hasInstalledIndex(), isTrue);
     });
+
+    test('cleanupStaleTempFiles 仅清理遗留 .nhvec.*.tmp 并保留正式索引', () async {
+      final tmpDir = Directory.systemTemp.createTempSync('nhvec_cleanup_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final indexFile = File('${tmpDir.path}/danbooru_index.nhvec');
+      final staleDl = File('${tmpDir.path}/danbooru_index.nhvec.dl.123.456.tmp');
+      final staleInstall = File('${tmpDir.path}/danbooru_index.nhvec.123.789.tmp');
+      final otherFile = File('${tmpDir.path}/prompt_library_vectors.sqlite');
+      indexFile.writeAsStringSync('valid');
+      staleDl.writeAsStringSync('partial');
+      staleInstall.writeAsStringSync('partial2');
+      otherFile.writeAsStringSync('keep');
+
+      final svc = DanbooruVectorIndexService.forTesting(
+        embeddingService: EmbeddingService.forTesting(),
+        rerankService: RerankService.forTesting(),
+        indexPath: indexFile.path,
+      );
+      addTearDown(svc.dispose);
+
+      final removed = await svc.cleanupStaleTempFiles();
+      expect(removed, 2);
+      expect(staleDl.existsSync(), isFalse);
+      expect(staleInstall.existsSync(), isFalse);
+      expect(indexFile.existsSync(), isTrue);
+      expect(otherFile.existsSync(), isTrue);
+    });
   });
 }

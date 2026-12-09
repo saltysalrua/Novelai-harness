@@ -26,6 +26,7 @@ import '../../../../data/services/anlas_calculator.dart';
 import '../../../../data/services/cloud_sync_service.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/danbooru_search_service.dart';
+import '../../../../data/services/danbooru_vector_index_service.dart';
 import '../../../../data/services/media_store_service.dart';
 import '../../../../data/services/notification_history_service.dart';
 import '../../../../data/services/rtx_upscale_service.dart';
@@ -413,6 +414,7 @@ class StudioViewModel extends ChangeNotifier
         enabled: _config.enableTagDictionaryAutoUpdate,
       );
     }());
+    unawaited(_runStartupStorageHousekeeping(storageDegraded: storageDegraded));
 
     // 启动自动云同步调度器（已开启且已配置凭证时后台静默执行一次双向合并）
     if (_useLegacyLibrarySyncOnly) {
@@ -426,6 +428,27 @@ class StudioViewModel extends ChangeNotifier
       if (_sessionLog.isInitialized) chat.refreshSessions(),
       if (_config.novelAiKey.isNotEmpty) refreshAccountInfo(),
     ]);
+  }
+
+  /// 启动后非阻塞清理各服务异常中断残留的临时文件与孤儿资源
+  Future<void> _runStartupStorageHousekeeping({
+    required bool storageDegraded,
+  }) async {
+    final tasks = <Future<Object?>>[
+      DanbooruVectorIndexService.instance.cleanupStaleTempFiles(),
+      if (_sessionLog.isInitialized) _sessionLog.cleanupStaleTempFiles(),
+      if (_sessionLog.isInitialized) _sessionLog.pruneOrphanedAttachments(),
+      if (supportsRtxUpscale) RtxUpscaleService.cleanupStaleTempDirs(),
+      if (!storageDegraded)
+        _skillPackageService.pruneOrphanedPackages(
+          _config.customSkills
+              .map((s) => s.packageId)
+              .whereType<String>()
+              .toSet(),
+        ),
+      if (!storageDegraded) _libraryService.cleanupStaleFiles(),
+    ];
+    await Future.wait(tasks.map((f) => f.catchError((Object _) => null)));
   }
 
   /// Android 首次启动时引导申请图片/存储运行时权限（非阻塞：拒绝仍可正常进入）。
