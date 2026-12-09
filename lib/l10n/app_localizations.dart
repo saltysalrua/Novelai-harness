@@ -3098,6 +3098,102 @@ abstract class AppLocalizations {
   /// **'默认'**
   String get inpaintAiEditDefaultResolution;
 
+  /// No description provided for @inpaintAiEditTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务模式'**
+  String get inpaintAiEditTask;
+
+  /// No description provided for @inpaintAiEditTaskEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准编辑'**
+  String get inpaintAiEditTaskEdit;
+
+  /// No description provided for @inpaintAiEditTaskUpscale.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接超分'**
+  String get inpaintAiEditTaskUpscale;
+
+  /// No description provided for @inpaintAiEditTaskDecompose.
+  ///
+  /// In zh, this message translates to:
+  /// **'图层拆分'**
+  String get inpaintAiEditTaskDecompose;
+
+  /// No description provided for @inpaintAiEditTaskSvgLayering.
+  ///
+  /// In zh, this message translates to:
+  /// **'分层 SVG'**
+  String get inpaintAiEditTaskSvgLayering;
+
+  /// No description provided for @inpaintAiEditThinkingLevel.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考强度'**
+  String get inpaintAiEditThinkingLevel;
+
+  /// No description provided for @inpaintAiEditThinkingDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get inpaintAiEditThinkingDefault;
+
+  /// No description provided for @inpaintAiEditThinkingMinimal.
+  ///
+  /// In zh, this message translates to:
+  /// **'极简'**
+  String get inpaintAiEditThinkingMinimal;
+
+  /// No description provided for @inpaintAiEditThinkingMedium.
+  ///
+  /// In zh, this message translates to:
+  /// **'中等'**
+  String get inpaintAiEditThinkingMedium;
+
+  /// No description provided for @inpaintAiEditThinkingHigh.
+  ///
+  /// In zh, this message translates to:
+  /// **'深度'**
+  String get inpaintAiEditThinkingHigh;
+
+  /// No description provided for @inpaintAiEditTransparentBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'透明背景 (RGBA PNG)'**
+  String get inpaintAiEditTransparentBackground;
+
+  /// No description provided for @inpaintAiEditMultiTurn.
+  ///
+  /// In zh, this message translates to:
+  /// **'多轮连续编辑'**
+  String get inpaintAiEditMultiTurn;
+
+  /// No description provided for @inpaintAiEditSessionActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'已衔接上一轮'**
+  String get inpaintAiEditSessionActive;
+
+  /// No description provided for @inpaintAiEditResetSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置会话'**
+  String get inpaintAiEditResetSession;
+
+  /// No description provided for @inpaintDecomposeInstructionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可选：描述需要拆分的图层，留空按默认拆出背景与透明前景...'**
+  String get inpaintDecomposeInstructionHint;
+
+  /// No description provided for @inpaintSvgInstructionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可选：描述矢量排版或可编辑文字要求，留空按原图生成分层 SVG...'**
+  String get inpaintSvgInstructionHint;
+
   /// No description provided for @inpaintContextPadding.
   ///
   /// In zh, this message translates to:
@@ -5665,6 +5761,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'AI 整图编辑完成'**
   String get vmAiEditDone;
+
+  /// No description provided for @vmAiEditDoneLayers.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 整图编辑完成，已生成 {count} 个图层'**
+  String vmAiEditDoneLayers(int count);
+
+  /// No description provided for @vmAiEditDoneSvg.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 整图编辑完成，已导出 {count} 个 SVG 文件'**
+  String vmAiEditDoneSvg(int count);
+
+  /// No description provided for @vmAiEditDoneLayersAndSvg.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 整图编辑完成，已生成 {layers} 个图层并导出 {svgs} 个 SVG 文件'**
+  String vmAiEditDoneLayersAndSvg(int layers, int svgs);
 
   /// No description provided for @vmAiEditFailed.
   ///

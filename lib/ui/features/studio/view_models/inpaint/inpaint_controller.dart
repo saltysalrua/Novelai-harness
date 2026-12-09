@@ -34,6 +34,7 @@ abstract interface class InpaintControllerHost {
   bool get isGenerating;
 
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
+  Future<void> updateConfig(AppConfig newConfig);
   void scheduleParameterSave();
   void applyGeneratedImage(
     NaiGeneratedImage image, {
@@ -80,6 +81,11 @@ class InpaintController extends ChangeNotifier {
   NaiGeneratedImage? _sourceImage;
   InpaintTool _tool = InpaintTool.rect;
   bool _alive = true;
+
+  // Google Interactions API 多轮连续编辑会话锚点
+  String? _lastInteractionId;
+  String? _lastInteractionImageId;
+  String? _lastInteractionProviderKey;
 
   final ValueNotifier<Uint8List?> previewNotifier = ValueNotifier(null);
 
@@ -159,6 +165,63 @@ class InpaintController extends ChangeNotifier {
     _maskRedoStack.clear();
   }
 
+  /// AI 整图编辑可选供应商列表
+  List<LlmProviderConfig> get availableImageEditProviders {
+    final providers = _host.config.llmProviders;
+    return providers.isNotEmpty ? providers : LlmProviderConfig.defaultProviders;
+  }
+
+  /// 当前选中的 AI 整图编辑供应商 ID (未配置或已失效时为空串)
+  String get imageEditProviderId {
+    final id = _host.config.imageEditProviderId;
+    if (id.isEmpty) return '';
+    return availableImageEditProviders.any((p) => p.id == id) ? id : '';
+  }
+
+  /// 当前选中的 AI 整图编辑模型 ID
+  String get imageEditModelId =>
+      imageEditProviderId.isEmpty ? '' : _host.config.imageEditModelId;
+
+  /// 当前选中供应商下具备图像输出能力的绘图模型列表
+  List<LlmModelConfig> get imageEditProviderModels {
+    final pid = imageEditProviderId;
+    if (pid.isEmpty) return const [];
+    final provider = availableImageEditProviders
+        .where((p) => p.id == pid)
+        .firstOrNull;
+    if (provider == null) return const [];
+    return provider.models.where((m) => m.imageOutput).toList(growable: false);
+  }
+
+  /// 在修复页直接切换 AI 整图编辑供应商 (自动回落到该供应商首个绘图模型并持久化)
+  Future<void> setImageEditProvider(String providerId) async {
+    final providers = availableImageEditProviders;
+    final target = providers.where((p) => p.id == providerId).firstOrNull;
+    final nextProviderId = target?.id ?? '';
+    final nextModelId =
+        target?.models.where((m) => m.imageOutput).firstOrNull?.id ?? '';
+    if (_host.config.imageEditProviderId == nextProviderId &&
+        _host.config.imageEditModelId == nextModelId) {
+      return;
+    }
+    _clearAiEditSession();
+    await _host.updateConfig(
+      _host.config.copyWith(
+        imageEditProviderId: nextProviderId,
+        imageEditModelId: nextModelId,
+      ),
+    );
+    _broadcast();
+  }
+
+  /// 在修复页直接切换 AI 整图编辑绘图模型 (立即持久化)
+  Future<void> setImageEditModel(String modelId) async {
+    if (_host.config.imageEditModelId == modelId) return;
+    _clearAiEditSession();
+    await _host.updateConfig(_host.config.copyWith(imageEditModelId: modelId));
+    _broadcast();
+  }
+
   /// AI 整图编辑的绘图模型信息 (未配置时返回 null，修复页信息卡展示用)
   ({String providerName, String modelName, String modelId})?
   get imageEditModelInfo {
@@ -171,6 +234,41 @@ class InpaintController extends ChangeNotifier {
       modelName: model?.name ?? cfg.imageEditModelId,
       modelId: cfg.imageEditModelId,
     );
+  }
+
+  /// 当前 AI 整图编辑供应商是否使用 Google Interactions 原生协议
+  bool get isInteractionsImageEditProvider =>
+      _host.config.imageEditProvider?.protocol ==
+      LlmProtocol.googleInteractions;
+
+  String? get _currentImageEditProviderKey {
+    final cfg = _host.config;
+    final provider = cfg.imageEditProvider;
+    if (provider == null) return null;
+    return '${provider.id}|${cfg.imageEditModelId}|${provider.protocol.id}';
+  }
+
+  /// 当前是否已建立有效的 Google Interactions 多轮连续编辑上下文
+  bool get hasActiveAiEditSession =>
+      isInteractionsImageEditProvider &&
+      _params.aiEditMultiTurn &&
+      _params.aiEditTask == AiImageEditTask.edit &&
+      _lastInteractionId != null &&
+      _lastInteractionId!.isNotEmpty &&
+      sourceImage?.id == _lastInteractionImageId &&
+      _currentImageEditProviderKey == _lastInteractionProviderKey;
+
+  void _clearAiEditSession() {
+    _lastInteractionId = null;
+    _lastInteractionImageId = null;
+    _lastInteractionProviderKey = null;
+  }
+
+  /// 手动重置多轮连续编辑会话，下一轮将重新发送当前底图
+  void resetAiEditSession() {
+    if (_lastInteractionId == null) return;
+    _clearAiEditSession();
+    _broadcast();
   }
 
   ({int width, int height}) _sourceDims() {
@@ -355,7 +453,31 @@ class InpaintController extends ChangeNotifier {
     updateParams(_params.copyWith(aiEditResolution: resolution));
   }
 
+  void setAiEditTask(AiImageEditTask task) {
+    if (_params.aiEditTask == task) return;
+    updateParams(_params.copyWith(aiEditTask: task));
+  }
+
+  void setAiEditTransparentBackground(bool enabled) {
+    if (_params.aiEditTransparentBackground == enabled) return;
+    updateParams(_params.copyWith(aiEditTransparentBackground: enabled));
+  }
+
+  void setAiEditThinkingLevel(String level) {
+    if (_params.aiEditThinkingLevel == level) return;
+    updateParams(_params.copyWith(aiEditThinkingLevel: level));
+  }
+
+  void setAiEditMultiTurn(bool enabled) {
+    if (_params.aiEditMultiTurn == enabled) return;
+    if (!enabled) _clearAiEditSession();
+    updateParams(_params.copyWith(aiEditMultiTurn: enabled));
+  }
+
   void setSourceImage(NaiGeneratedImage? img) {
+    if (img?.id != _lastInteractionImageId) {
+      _clearAiEditSession();
+    }
     _sourceImage = img;
     _broadcast();
   }
@@ -381,6 +503,9 @@ class InpaintController extends ChangeNotifier {
 
   /// 图片右键「发送到修复」：设为修复底图并切换到修复页签
   void sendImage(NaiGeneratedImage image) {
+    if (image.id != _lastInteractionImageId) {
+      _clearAiEditSession();
+    }
     _sourceImage = image;
     _host.setStatusMessage(
       _host.l10n.vmInpaintSentToBoard(image.localFilePath ?? image.id),
@@ -407,6 +532,7 @@ class InpaintController extends ChangeNotifier {
       isImportedReference: true,
       createdAt: DateTime.now(),
     );
+    _clearAiEditSession();
     _sourceImage = imported;
     _clearMaskHistory();
     _params = _params.copyWith(
@@ -429,6 +555,9 @@ class InpaintController extends ChangeNotifier {
     NaiGeneratedImage sourceImage,
     ImageAnnotation annotation,
   ) {
+    if (sourceImage.id != _lastInteractionImageId) {
+      _clearAiEditSession();
+    }
     _sourceImage = sourceImage;
     _clearMaskHistory();
     _params = _params.copyWith(
@@ -567,10 +696,11 @@ class InpaintController extends ChangeNotifier {
       return;
     }
 
+    final task = _params.aiEditTask;
     final prompt = _params.useMainPrompt
         ? _host.generationParams.prompt
         : _params.customPrompt;
-    if (prompt.trim().isEmpty) {
+    if (task == AiImageEditTask.edit && prompt.trim().isEmpty) {
       _host.reportError(_host.l10n.vmAiEditEmptyPrompt);
       return;
     }
@@ -589,7 +719,12 @@ class InpaintController extends ChangeNotifier {
         return;
       }
 
-      final result = await _repository.editImageAi(
+      final previousInteractionId = hasActiveAiEditSession
+          ? _lastInteractionId
+          : null;
+      final providerKey = _currentImageEditProviderKey;
+
+      final outcome = await _repository.editImageAiBatch(
         provider: provider,
         modelId: config.imageEditModelId,
         prompt: prompt,
@@ -597,6 +732,10 @@ class InpaintController extends ChangeNotifier {
         generationParams: _host.generationParams,
         aspectRatio: _params.aiEditAspectRatio,
         imageResolution: _params.aiEditResolution,
+        task: task,
+        transparentBackground: _params.aiEditTransparentBackground,
+        thinkingLevel: _params.aiEditThinkingLevel,
+        previousInteractionId: previousInteractionId,
         saveDir: config.saveDirectory,
         enablePersistence: config.enableImagePersistence,
         maxImages: config.maxPersistentImages,
@@ -610,9 +749,38 @@ class InpaintController extends ChangeNotifier {
       );
       if (!_alive) return;
 
-      _host.applyGeneratedImage(result, wasViewingLatest: true);
-      _sourceImage = result;
-      _host.setStatusMessage(_host.l10n.vmAiEditDone);
+      final primary = outcome.primaryImage;
+      if (primary != null) {
+        _host.applyGeneratedImage(primary, wasViewingLatest: true);
+        _sourceImage = primary;
+        if (provider.protocol == LlmProtocol.googleInteractions &&
+            _params.aiEditMultiTurn &&
+            task == AiImageEditTask.edit &&
+            outcome.interactionId != null &&
+            outcome.interactionId!.isNotEmpty) {
+          _lastInteractionId = outcome.interactionId;
+          _lastInteractionImageId = primary.id;
+          _lastInteractionProviderKey = providerKey;
+        } else {
+          _clearAiEditSession();
+        }
+      } else {
+        _clearAiEditSession();
+      }
+
+      final layerCount = outcome.images.length;
+      final svgCount = outcome.svgFilePaths.length;
+      if (layerCount > 1 && svgCount > 0) {
+        _host.setStatusMessage(
+          _host.l10n.vmAiEditDoneLayersAndSvg(layerCount, svgCount),
+        );
+      } else if (layerCount > 1) {
+        _host.setStatusMessage(_host.l10n.vmAiEditDoneLayers(layerCount));
+      } else if (svgCount > 0) {
+        _host.setStatusMessage(_host.l10n.vmAiEditDoneSvg(svgCount));
+      } else {
+        _host.setStatusMessage(_host.l10n.vmAiEditDone);
+      }
     } catch (e) {
       if (_alive) {
         _host.reportError(_host.l10n.vmAiEditFailed('$e'), notify: false);

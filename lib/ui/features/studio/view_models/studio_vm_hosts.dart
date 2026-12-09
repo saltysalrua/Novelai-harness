@@ -328,6 +328,9 @@ class _StudioInpaintHost implements InpaintControllerHost {
       _vm.canvas.ensureImageLoaded(image);
 
   @override
+  Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
+
+  @override
   void scheduleParameterSave() => _vm._scheduleParameterSave();
 
   @override

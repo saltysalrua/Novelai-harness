@@ -1744,6 +1744,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintAiEditDefaultResolution => 'Default';
 
   @override
+  String get inpaintAiEditTask => 'Task';
+
+  @override
+  String get inpaintAiEditTaskEdit => 'Standard Edit';
+
+  @override
+  String get inpaintAiEditTaskUpscale => 'Direct Upscale';
+
+  @override
+  String get inpaintAiEditTaskDecompose => 'Layer Decomposition';
+
+  @override
+  String get inpaintAiEditTaskSvgLayering => 'Layered SVG';
+
+  @override
+  String get inpaintAiEditThinkingLevel => 'Thinking Level';
+
+  @override
+  String get inpaintAiEditThinkingDefault => 'Default';
+
+  @override
+  String get inpaintAiEditThinkingMinimal => 'Minimal';
+
+  @override
+  String get inpaintAiEditThinkingMedium => 'Medium';
+
+  @override
+  String get inpaintAiEditThinkingHigh => 'High';
+
+  @override
+  String get inpaintAiEditTransparentBackground =>
+      'Transparent Background (RGBA PNG)';
+
+  @override
+  String get inpaintAiEditMultiTurn => 'Multi-Turn Editing';
+
+  @override
+  String get inpaintAiEditSessionActive => 'Session Linked';
+
+  @override
+  String get inpaintAiEditResetSession => 'Reset Session';
+
+  @override
+  String get inpaintDecomposeInstructionHint =>
+      'Optional: describe layers to separate, or leave blank for default background + transparent foreground...';
+
+  @override
+  String get inpaintSvgInstructionHint =>
+      'Optional: describe vector layout or editable text, or leave blank to vectorize the source image...';
+
+  @override
   String get inpaintContextPadding => 'Context Padding (px)';
 
   @override
@@ -3275,6 +3326,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmAiEditDone => 'AI full-image edit complete';
+
+  @override
+  String vmAiEditDoneLayers(int count) {
+    return 'AI edit complete: $count layers generated';
+  }
+
+  @override
+  String vmAiEditDoneSvg(int count) {
+    return 'AI edit complete: $count SVG file(s) exported';
+  }
+
+  @override
+  String vmAiEditDoneLayersAndSvg(int layers, int svgs) {
+    return 'AI edit complete: $layers layer(s) and $svgs SVG file(s) exported';
+  }
 
   @override
   String vmAiEditFailed(String error) {

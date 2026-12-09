@@ -113,6 +113,32 @@ enum InpaintMode {
   }
 }
 
+/// AI 整图编辑任务类型 (适配 Nano Banana 3 等多任务绘图模型)
+enum AiImageEditTask {
+  /// 标准整图编辑 / 重绘
+  edit('edit'),
+
+  /// 直接高清放大 (2K / 4K / 8K，保持原图构图不重画)
+  upscale('upscale'),
+
+  /// 图层拆分 (输出 3~6 张全画幅透明 PNG 图层，Layer 0 为补全背景)
+  decompose('decompose'),
+
+  /// 分层 SVG 导出 (输出可编辑 `<text>` / `<g>` 矢量 SVG + 预览图)
+  svgLayering('svg_layering');
+
+  final String id;
+
+  const AiImageEditTask(this.id);
+
+  static AiImageEditTask fromId(String? id) {
+    for (final task in AiImageEditTask.values) {
+      if (task.id == id || task.name == id) return task;
+    }
+    return AiImageEditTask.edit;
+  }
+}
+
 /// 焦点重绘几何信息 (对齐 Aaalice / NovelAI 空间布局标准)
 class InpaintGeometry {
   /// 待修复目标在原图中的绝对像素矩形边界
@@ -192,11 +218,23 @@ class InpaintParams {
   /// 专属重绘模型 (为 null 时继承主工作台模型)
   final NaiModel? customModel;
 
-  /// AI 整图编辑生图比例 (空 = 跟随原图；如 1:1 / 16:9 / 9:16 等)
+  /// AI 整图编辑生图比例 (空 = 跟随原图；如 1:1 / 16:9 / 1:4 / 8:1 等)
   final String aiEditAspectRatio;
 
-  /// AI 整图编辑生图分辨率 (空 = 默认；1K / 2K / 4K，仅部分模型如 Gemini 3 支持 2K 以上)
+  /// AI 整图编辑生图分辨率 (空 = 默认；1K / 2K / 4K / 8K)
   final String aiEditResolution;
+
+  /// AI 整图编辑任务类型 (标准编辑 / 直接超分 / 图层拆分 / 分层 SVG)
+  final AiImageEditTask aiEditTask;
+
+  /// AI 整图编辑是否输出透明背景 (RGBA PNG；图层拆分与直接超分时不生效)
+  final bool aiEditTransparentBackground;
+
+  /// AI 整图编辑思考强度 (空 = 默认；minimal / medium / high)
+  final String aiEditThinkingLevel;
+
+  /// 是否启用连续多轮编辑 (仅 Google Interactions 协议有效，自动回传 previous_interaction_id)
+  final bool aiEditMultiTurn;
 
   /// 专属步数 (为 null 时继承主工作台步数)
   final int? customSteps;
@@ -220,6 +258,10 @@ class InpaintParams {
     this.customModel,
     this.aiEditAspectRatio = '',
     this.aiEditResolution = '',
+    this.aiEditTask = AiImageEditTask.edit,
+    this.aiEditTransparentBackground = false,
+    this.aiEditThinkingLevel = '',
+    this.aiEditMultiTurn = true,
     this.customSteps,
     this.customScale,
   });
@@ -244,6 +286,10 @@ class InpaintParams {
     bool clearCustomModel = false,
     String? aiEditAspectRatio,
     String? aiEditResolution,
+    AiImageEditTask? aiEditTask,
+    bool? aiEditTransparentBackground,
+    String? aiEditThinkingLevel,
+    bool? aiEditMultiTurn,
     int? customSteps,
     bool clearCustomSteps = false,
     double? customScale,
@@ -269,6 +315,11 @@ class InpaintParams {
       customModel: clearCustomModel ? null : (customModel ?? this.customModel),
       aiEditAspectRatio: aiEditAspectRatio ?? this.aiEditAspectRatio,
       aiEditResolution: aiEditResolution ?? this.aiEditResolution,
+      aiEditTask: aiEditTask ?? this.aiEditTask,
+      aiEditTransparentBackground:
+          aiEditTransparentBackground ?? this.aiEditTransparentBackground,
+      aiEditThinkingLevel: aiEditThinkingLevel ?? this.aiEditThinkingLevel,
+      aiEditMultiTurn: aiEditMultiTurn ?? this.aiEditMultiTurn,
       customSteps: clearCustomSteps ? null : (customSteps ?? this.customSteps),
       customScale: clearCustomScale ? null : (customScale ?? this.customScale),
     );
@@ -360,6 +411,11 @@ class InpaintParams {
     if (customModel != null) 'customModel': customModel!.id,
     if (aiEditAspectRatio.isNotEmpty) 'aiEditAspectRatio': aiEditAspectRatio,
     if (aiEditResolution.isNotEmpty) 'aiEditResolution': aiEditResolution,
+    if (aiEditTask != AiImageEditTask.edit) 'aiEditTask': aiEditTask.id,
+    if (aiEditTransparentBackground) 'aiEditTransparentBackground': true,
+    if (aiEditThinkingLevel.isNotEmpty)
+      'aiEditThinkingLevel': aiEditThinkingLevel,
+    if (!aiEditMultiTurn) 'aiEditMultiTurn': false,
     if (customSteps != null) 'customSteps': customSteps,
     if (customScale != null) 'customScale': customScale,
   };
@@ -412,6 +468,11 @@ class InpaintParams {
           : null,
       aiEditAspectRatio: json['aiEditAspectRatio'] as String? ?? '',
       aiEditResolution: json['aiEditResolution'] as String? ?? '',
+      aiEditTask: AiImageEditTask.fromId(json['aiEditTask'] as String?),
+      aiEditTransparentBackground:
+          json['aiEditTransparentBackground'] as bool? ?? false,
+      aiEditThinkingLevel: json['aiEditThinkingLevel'] as String? ?? '',
+      aiEditMultiTurn: json['aiEditMultiTurn'] as bool? ?? true,
       customSteps: (json['customSteps'] as num?)?.toInt(),
       customScale: (json['customScale'] as num?)?.toDouble(),
     );

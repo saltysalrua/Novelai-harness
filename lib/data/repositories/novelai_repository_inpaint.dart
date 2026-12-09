@@ -1,5 +1,31 @@
 ﻿part of 'novelai_repository.dart';
 
+/// AI 整图编辑批次结果 (支持图层拆分多 PNG 入史、SVG 旁路落盘与多轮会话 ID)
+class AiImageEditOutcome {
+  /// 生成并入史的全部位图 (按模型返回顺序排列，首张为 Layer 0 / 主图)
+  final List<NaiGeneratedImage> images;
+
+  /// 旁路落盘到保存目录的可编辑 SVG 文件路径列表
+  final List<String> svgFilePaths;
+
+  /// Google Interactions API 返回的 interaction.id (供多轮连续编辑回传)
+  final String? interactionId;
+
+  /// 模型附带的文字回复
+  final String? textReply;
+
+  const AiImageEditOutcome({
+    required this.images,
+    this.svgFilePaths = const [],
+    this.interactionId,
+    this.textReply,
+  });
+
+  /// 首张生成图 (纯 SVG 无位图预览时为 null)
+  NaiGeneratedImage? get primaryImage =>
+      images.isNotEmpty ? images.first : null;
+}
+
 /// 局部修复 / 焦点特写 / AI 整图编辑管线分部
 mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
   // --------------------------------------------------------------------------
@@ -196,6 +222,8 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     required bool autoSave,
     String imageSaveTemplate = '',
     String filePrefix = 'nai_inpaint',
+    String idSuffix = 'inpaint',
+    bool persistHistoryNow = true,
     String? outputModel,
     bool isAiEdited = false,
   }) async {
@@ -223,7 +251,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       watermarkBytes: watermarkBytes,
     );
     final generatedImage = await _recordGenerated(
-      id: '${now.millisecondsSinceEpoch}_inpaint',
+      id: '${now.millisecondsSinceEpoch}_$idSuffix',
       createdAt: now,
       bytes: rawFinal,
       filePath: files.filePath,
@@ -236,7 +264,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       outputModel: outputModel,
     );
 
-    if (enablePersistence && saveDir.isNotEmpty) {
+    if (persistHistoryNow && enablePersistence && saveDir.isNotEmpty) {
       await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
     }
     return generatedImage;
@@ -374,10 +402,12 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
   }
 
-  /// AI 整图编辑：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
+  /// AI 整图编辑 (完整批次版)：支持双协议、多图层返回、可编辑 SVG 旁路落盘与多轮会话 ID
   ///
-  /// 不消耗 Anlas 点数 (计费走绘图模型供应商)，结果带 isAiEdited 标记入史。
-  Future<NaiGeneratedImage> editImageAi({
+  /// 不消耗 Anlas 点数 (计费走绘图模型供应商)，全部位图带 isAiEdited 标记入史。
+  /// 当单次请求返回多张图层时，按倒序写入历史头部，确保历史列表从左到右保持
+  /// `Layer 0 -> Layer 1 -> ...` 的原始顺序。
+  Future<AiImageEditOutcome> editImageAiBatch({
     required LlmProviderConfig provider,
     required String modelId,
     required String prompt,
@@ -385,6 +415,10 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     required NaiGenerationParams generationParams,
     String aspectRatio = '',
     String imageResolution = '',
+    AiImageEditTask task = AiImageEditTask.edit,
+    bool transparentBackground = false,
+    String thinkingLevel = '',
+    String? previousInteractionId,
     required String saveDir,
     bool enablePersistence = true,
     int maxImages = 50,
@@ -396,7 +430,8 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     bool autoSave = true,
     String imageSaveTemplate = '',
   }) async {
-    if (prompt.trim().isEmpty) {
+    final trimmedPrompt = prompt.trim();
+    if (task == AiImageEditTask.edit && trimmedPrompt.isEmpty) {
       throw StateError('请输入 AI 整图编辑的修改指令。');
     }
 
@@ -404,30 +439,132 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       baseUrl: provider.baseUrl,
       apiKey: provider.apiKey,
       modelId: modelId,
-      prompt: prompt.trim(),
+      prompt: trimmedPrompt,
       imageBytes: sourceImageBytes,
+      protocol: provider.protocol,
       aspectRatio: aspectRatio,
       imageResolution: imageResolution,
+      task: task,
+      transparentBackground: transparentBackground,
+      thinkingLevel: thinkingLevel,
+      previousInteractionId: previousInteractionId,
     );
 
-    // 以真实字节解码分辨率为准 (导入图 / 修复图 params 可能是假宽高)
-    final dims = await AnlasCalculator.decodeImageDimensions(result.imageBytes);
-    final srcW = dims?.width ?? generationParams.width;
-    final srcH = dims?.height ?? generationParams.height;
+    final baseSeed = generateRandomSeed();
+    final totalImages = result.images.length;
+    final persisted = List<NaiGeneratedImage?>.filled(totalImages, null);
 
-    final displayParams = generationParams.copyWith(
-      prompt: prompt.trim(),
-      width: srcW,
-      height: srcH,
+    // 倒序入史，使 _history.insert(0, ...) 后 Layer 0 / 主图排在历史最前。
+    for (var i = totalImages - 1; i >= 0; i--) {
+      final bytes = result.images[i];
+      // 以真实字节解码分辨率为准 (导入图 / 修复图 params 可能是假宽高)
+      final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+      final srcW = dims?.width ?? generationParams.width;
+      final srcH = dims?.height ?? generationParams.height;
+      final displayPrompt = trimmedPrompt.isNotEmpty
+          ? trimmedPrompt
+          : '[${task.id}]';
+      final displayParams = generationParams.copyWith(
+        prompt: displayPrompt,
+        width: srcW,
+        height: srcH,
+      );
+      final isMultiLayer = totalImages > 1;
+      persisted[i] = await _persistInpaintResult(
+        rawFinal: bytes,
+        requestParams: displayParams,
+        seed: baseSeed + i,
+        srcW: srcW,
+        srcH: srcH,
+        saveDir: saveDir,
+        enablePersistence: enablePersistence,
+        maxImages: maxImages,
+        stripMetadata: stripMetadata,
+        enableWatermark: enableWatermark,
+        keepOriginalImage: keepOriginalImage,
+        watermarkConfig: watermarkConfig,
+        watermarkBytes: watermarkBytes,
+        autoSave: autoSave,
+        imageSaveTemplate: imageSaveTemplate,
+        filePrefix: isMultiLayer ? 'nai_ai_edit_layer$i' : 'nai_ai_edit',
+        idSuffix: isMultiLayer ? 'ai_edit_layer$i' : 'ai_edit',
+        persistHistoryNow: false,
+        outputModel: modelId,
+        isAiEdited: true,
+      );
+    }
+
+    final savedImages = persisted.whereType<NaiGeneratedImage>().toList(
+      growable: false,
     );
-    final seed = generateRandomSeed();
+    if (savedImages.isNotEmpty && enablePersistence && saveDir.isNotEmpty) {
+      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
+    }
 
-    return _persistInpaintResult(
-      rawFinal: result.imageBytes,
-      requestParams: displayParams,
-      seed: seed,
-      srcW: srcW,
-      srcH: srcH,
+    // 分层 SVG 旁路导出到保存目录 (保留完整可编辑 <text>/<g> 矢量源码)
+    final svgFilePaths = <String>[];
+    if (result.svgOutputs.isNotEmpty && saveDir.isNotEmpty) {
+      final timeStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final totalSvgs = result.svgOutputs.length;
+      for (var i = 0; i < totalSvgs; i++) {
+        final fileName = totalSvgs == 1
+            ? 'nai_ai_edit_${timeStr}_$baseSeed.svg'
+            : 'nai_ai_edit_${timeStr}_${baseSeed}_$i.svg';
+        final written = await _writeImageFile(
+          saveDir,
+          fileName,
+          result.svgOutputs[i],
+        );
+        if (written != null) {
+          svgFilePaths.add(written);
+        }
+      }
+    }
+
+    return AiImageEditOutcome(
+      images: savedImages,
+      svgFilePaths: svgFilePaths,
+      interactionId: result.interactionId,
+      textReply: result.textReply,
+    );
+  }
+
+  /// AI 整图编辑 (单图兼容封装)：委托 [editImageAiBatch] 并返回主图
+  Future<NaiGeneratedImage> editImageAi({
+    required LlmProviderConfig provider,
+    required String modelId,
+    required String prompt,
+    required Uint8List sourceImageBytes,
+    required NaiGenerationParams generationParams,
+    String aspectRatio = '',
+    String imageResolution = '',
+    AiImageEditTask task = AiImageEditTask.edit,
+    bool transparentBackground = false,
+    String thinkingLevel = '',
+    String? previousInteractionId,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+  }) async {
+    final outcome = await editImageAiBatch(
+      provider: provider,
+      modelId: modelId,
+      prompt: prompt,
+      sourceImageBytes: sourceImageBytes,
+      generationParams: generationParams,
+      aspectRatio: aspectRatio,
+      imageResolution: imageResolution,
+      task: task,
+      transparentBackground: transparentBackground,
+      thinkingLevel: thinkingLevel,
+      previousInteractionId: previousInteractionId,
       saveDir: saveDir,
       enablePersistence: enablePersistence,
       maxImages: maxImages,
@@ -438,9 +575,11 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       watermarkBytes: watermarkBytes,
       autoSave: autoSave,
       imageSaveTemplate: imageSaveTemplate,
-      filePrefix: 'nai_ai_edit',
-      outputModel: modelId,
-      isAiEdited: true,
     );
+    final primary = outcome.primaryImage;
+    if (primary == null) {
+      throw StateError('绘图模型仅返回了 SVG 矢量文件，未包含位图预览。');
+    }
+    return primary;
   }
 }

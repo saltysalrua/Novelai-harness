@@ -187,6 +187,7 @@ class LlmModelFetcher {
     final lower = modelId.toLowerCase();
     if (lower.contains('gemini-4') ||
         lower.contains('gemini-3') ||
+        lower.contains('nano-banana-3') ||
         lower.contains('gemini-2.5-pro') ||
         lower.contains('gemini-2.5-flash')) {
       return 1048576;

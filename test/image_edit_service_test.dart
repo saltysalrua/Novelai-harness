@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/data/models/inpaint_models.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 
@@ -148,7 +150,7 @@ void main() {
       expect(content.first['text'], '把背景换成海滩');
       expect(
         (content.last['image_url'] as Map)['url'] as String,
-        startsWith('data:image/png;base64,'),
+        startsWith('data:image/jpeg;base64,'),
       );
       expect(captured!.headers['Authorization'], 'Bearer sk-test');
     });
@@ -430,6 +432,9 @@ void main() {
       const imageModelIds = [
         'gemini-2.5-flash-image',
         'gemini-2.5-flash-image-preview',
+        'gemini-nano-banana-3',
+        'google/gemini-nano-banana-3',
+        'models/gemini-nano-banana-3',
         'nano-banana',
         'google/gemini-2.5-flash-image',
         'gpt-image-1',
@@ -468,6 +473,422 @@ void main() {
           reason: id,
         );
       }
+    });
+  });
+
+  group('Nano Banana 3 协议与多输出支持', () {
+    test('interactionsEndpoint 正确规范化 Google 官方与反代地址', () {
+      expect(
+        ImageEditService.interactionsEndpoint(
+          'https://generativelanguage.googleapis.com',
+        ),
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+      );
+      expect(
+        ImageEditService.interactionsEndpoint(
+          'https://generativelanguage.googleapis.com/v1beta/openai',
+        ),
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+      );
+      expect(
+        ImageEditService.interactionsEndpoint(
+          'https://generativelanguage.googleapis.com/v1beta/interactions/',
+        ),
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+      );
+      expect(
+        ImageEditService.interactionsEndpoint('https://relay.example.com/v1'),
+        'https://relay.example.com/v1/interactions',
+      );
+    });
+
+    test('looksLikeSvg 识别标准 SVG 源码并拒绝位图字节', () {
+      expect(
+        ImageEditService.looksLikeSvg(
+          Uint8List.fromList(utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')),
+        ),
+        isTrue,
+      );
+      expect(
+        ImageEditService.looksLikeSvg(
+          Uint8List.fromList(
+            utf8.encode('<?xml version="1.0"?><svg viewBox="0 0 10 10"></svg>'),
+          ),
+        ),
+        isTrue,
+      );
+      expect(ImageEditService.looksLikeSvg(fakePngBytes()), isFalse);
+    });
+
+    test('Google Interactions 标准编辑：Api-Revision / 8K / 扩展比例 / 透明背景 / thinking_level 与 interactionId', () async {
+      final png = fakePngBytes();
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'inter_nb3_001',
+                'model': 'gemini-nano-banana-3',
+                'steps': [
+                  {
+                    'type': 'thought',
+                    'content': [
+                      {'type': 'text', 'text': 'internal reasoning'},
+                    ],
+                  },
+                  {
+                    'type': 'model_output',
+                    'content': [
+                      {'type': 'text', 'text': '已抠除背景并输出透明 PNG'},
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/png',
+                        'data': base64Encode(png),
+                      },
+                    ],
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        apiKey: 'AIza-test',
+        modelId: 'models/gemini-nano-banana-3',
+        prompt: '保留角色，输出透明背景立绘',
+        imageBytes: png,
+        protocol: LlmProtocol.googleInteractions,
+        aspectRatio: '1:4',
+        imageResolution: '8K',
+        transparentBackground: true,
+        thinkingLevel: 'high',
+      );
+
+      expect(
+        captured!.url.toString(),
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+      );
+      expect(
+        captured!.headers['Api-Revision'],
+        ImageEditService.googleInteractionsApiRevision,
+      );
+      expect(captured!.headers['x-goog-api-key'], 'AIza-test');
+      expect(captured!.headers.containsKey('Authorization'), isFalse);
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent['model'], 'gemini-nano-banana-3');
+      expect(sent['response_format'], {
+        'type': 'image',
+        'image_size': '8K',
+        'aspect_ratio': '1:4',
+        'mime_type': 'image/png',
+        'background': 'transparent',
+      });
+      expect(sent['generation_config'], {'thinking_level': 'high'});
+      expect((sent['input'] as List).length, 2);
+
+      expect(result.interactionId, 'inter_nb3_001');
+      expect(result.images.length, 1);
+      expect(result.imageBytes, png);
+      expect(result.textReply, '已抠除背景并输出透明 PNG');
+    });
+
+    test('Google Interactions 多轮编辑传 previous_interaction_id 时不重复上传原图', () async {
+      final png = fakePngBytes();
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'inter_nb3_002',
+                'outputs': [
+                  {
+                    'type': 'image',
+                    'mime_type': 'image/png',
+                    'data': base64Encode(png),
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://relay.example.com/v1',
+        apiKey: 'sk-relay',
+        modelId: 'gemini-nano-banana-3',
+        prompt: '把丝带改成 #1E3A8A 深蓝色',
+        imageBytes: png,
+        protocol: LlmProtocol.googleInteractions,
+        previousInteractionId: 'inter_nb3_001',
+      );
+
+      // 非官方域名同时附带 Bearer 与 x-goog-api-key
+      expect(captured!.headers['Authorization'], 'Bearer sk-relay');
+      expect(captured!.headers['x-goog-api-key'], 'sk-relay');
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent['previous_interaction_id'], 'inter_nb3_001');
+      expect(sent['input'], [
+        {'type': 'text', 'text': '把丝带改成 #1E3A8A 深蓝色'},
+      ]);
+      expect(result.interactionId, 'inter_nb3_002');
+      expect(result.imageBytes, png);
+    });
+
+    test('Google Interactions 直接超分 (upscale) 严格仅传图片、不含文本与 previous_interaction_id', () async {
+      final png = fakePngBytes();
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'inter_up_001',
+                'output_image': {
+                  'type': 'image',
+                  'mime_type': 'image/png',
+                  'data': base64Encode(png),
+                },
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        apiKey: 'AIza-test',
+        modelId: 'gemini-nano-banana-3',
+        prompt: '即使这里有残留文字也不应发送',
+        imageBytes: png,
+        protocol: LlmProtocol.googleInteractions,
+        task: AiImageEditTask.upscale,
+        imageResolution: '8K',
+        aspectRatio: '16:9',
+        transparentBackground: true,
+        previousInteractionId: 'inter_prev',
+      );
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent.containsKey('previous_interaction_id'), isFalse);
+      final input = sent['input'] as List;
+      expect(input.length, 1);
+      expect((input.first as Map)['type'], 'image');
+      expect(sent['response_format'], {'type': 'image', 'image_size': '8K'});
+      expect(sent['generation_config'], {
+        'image_config': {'task': 'upscale'},
+      });
+      expect(result.imageBytes, png);
+    });
+
+    test('Google Interactions 图层拆分返回全部 PNG 图层且不向 Layer 0 注入透明背景', () async {
+      final layer0 = fakePngBytes();
+      final layer1 = Uint8List.fromList([...fakePngBytes(), 0xAA]);
+      final layer2 = Uint8List.fromList([...fakePngBytes(), 0xBB]);
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'inter_dec_001',
+                'steps': [
+                  {
+                    'type': 'model_output',
+                    'content': [
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/png',
+                        'data': base64Encode(layer0),
+                      },
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/png',
+                        'data': base64Encode(layer1),
+                      },
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/png',
+                        'data': base64Encode(layer2),
+                      },
+                    ],
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        apiKey: 'AIza-test',
+        modelId: 'gemini-nano-banana-3',
+        prompt: '',
+        imageBytes: layer0,
+        protocol: LlmProtocol.googleInteractions,
+        task: AiImageEditTask.decompose,
+        transparentBackground: true,
+      );
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      final rf = sent['response_format'] as Map<String, dynamic>;
+      expect(rf.containsKey('background'), isFalse);
+      expect(rf['mime_type'], 'image/png');
+      expect(
+        ((sent['input'] as List).last as Map)['text'],
+        ImageEditService.defaultDecomposePrompt,
+      );
+      expect(result.images.length, 3);
+      expect(result.images[0], layer0);
+      expect(result.images[1], layer1);
+      expect(result.images[2], layer2);
+    });
+
+    test('Google Interactions 分层 SVG 同时解析 PNG 预览与 image/svg+xml 矢量源码', () async {
+      final previewPng = fakePngBytes();
+      const svgText =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text>Hi</text></svg>';
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'inter_svg_001',
+                'steps': [
+                  {
+                    'type': 'model_output',
+                    'content': [
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/png',
+                        'data': base64Encode(previewPng),
+                      },
+                      {
+                        'type': 'image',
+                        'mime_type': 'image/svg+xml',
+                        'data': base64Encode(utf8.encode(svgText)),
+                      },
+                    ],
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        apiKey: 'AIza-test',
+        modelId: 'gemini-nano-banana-3',
+        prompt: '制作可编辑矢量海报',
+        imageBytes: previewPng,
+        protocol: LlmProtocol.googleInteractions,
+        task: AiImageEditTask.svgLayering,
+        previousInteractionId: 'should_be_ignored_for_svg',
+      );
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent.containsKey('previous_interaction_id'), isFalse);
+      expect(sent['generation_config'], {
+        'image_config': {'task': 'svg_layering'},
+      });
+      expect(result.images.length, 1);
+      expect(result.imageBytes, previewPng);
+      expect(result.svgOutputs.length, 1);
+      expect(utf8.decode(result.svgOutputs.first), svgText);
+    });
+
+    test('OpenAI 兼容端点支持多图层返回、内联 SVG 提取与 Nano Banana 3 扩展参数', () async {
+      final layer0 = fakePngBytes();
+      final layer1 = Uint8List.fromList([...fakePngBytes(), 0xCC]);
+      const svgText =
+          '<svg xmlns="http://www.w3.org/2000/svg"><g id="title"><text>NB3</text></g></svg>';
+      http.Request? captured;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          final body = chatBody(
+            message: {
+              'content': '已拆出图层并导出矢量\n```svg\n$svgText\n```',
+              'images': [
+                {
+                  'type': 'image_url',
+                  'image_url': {
+                    'url': 'data:image/png;base64,${base64Encode(layer0)}',
+                  },
+                },
+                {
+                  'type': 'image_url',
+                  'image_url': {
+                    'url': 'data:image/png;base64,${base64Encode(layer1)}',
+                  },
+                },
+              ],
+            },
+          );
+          return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or',
+        modelId: 'google/gemini-nano-banana-3',
+        prompt: '透明背景并输出分层矢量',
+        imageBytes: layer0,
+        aspectRatio: '1:8',
+        imageResolution: '8K',
+        task: AiImageEditTask.svgLayering,
+        transparentBackground: true,
+        thinkingLevel: 'medium',
+      );
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent['image_config'], {
+        'aspect_ratio': '1:8',
+        'image_size': '8K',
+        'background': 'transparent',
+        'mime_type': 'image/png',
+        'task': 'svg_layering',
+      });
+      expect(sent['extra_body'], {
+        'google': {
+          'image_config': {
+            'aspect_ratio': '1:8',
+            'image_size': '8K',
+            'background': 'transparent',
+            'mime_type': 'image/png',
+            'task': 'svg_layering',
+          },
+          'thinking_config': {'thinking_level': 'medium'},
+        },
+      });
+      expect(result.images.length, 2);
+      expect(result.images[0], layer0);
+      expect(result.images[1], layer1);
+      expect(result.svgOutputs.length, 1);
+      expect(utf8.decode(result.svgOutputs.first), svgText);
+      expect(result.textReply, '已拆出图层并导出矢量');
     });
   });
 }

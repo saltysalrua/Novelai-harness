@@ -1621,6 +1621,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintAiEditDefaultResolution => '默认';
 
   @override
+  String get inpaintAiEditTask => '任务模式';
+
+  @override
+  String get inpaintAiEditTaskEdit => '标准编辑';
+
+  @override
+  String get inpaintAiEditTaskUpscale => '直接超分';
+
+  @override
+  String get inpaintAiEditTaskDecompose => '图层拆分';
+
+  @override
+  String get inpaintAiEditTaskSvgLayering => '分层 SVG';
+
+  @override
+  String get inpaintAiEditThinkingLevel => '思考强度';
+
+  @override
+  String get inpaintAiEditThinkingDefault => '默认';
+
+  @override
+  String get inpaintAiEditThinkingMinimal => '极简';
+
+  @override
+  String get inpaintAiEditThinkingMedium => '中等';
+
+  @override
+  String get inpaintAiEditThinkingHigh => '深度';
+
+  @override
+  String get inpaintAiEditTransparentBackground => '透明背景 (RGBA PNG)';
+
+  @override
+  String get inpaintAiEditMultiTurn => '多轮连续编辑';
+
+  @override
+  String get inpaintAiEditSessionActive => '已衔接上一轮';
+
+  @override
+  String get inpaintAiEditResetSession => '重置会话';
+
+  @override
+  String get inpaintDecomposeInstructionHint =>
+      '可选：描述需要拆分的图层，留空按默认拆出背景与透明前景...';
+
+  @override
+  String get inpaintSvgInstructionHint => '可选：描述矢量排版或可编辑文字要求，留空按原图生成分层 SVG...';
+
+  @override
   String get inpaintContextPadding => '外延上下文 (px)';
 
   @override
@@ -3049,6 +3098,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vmAiEditDone => 'AI 整图编辑完成';
+
+  @override
+  String vmAiEditDoneLayers(int count) {
+    return 'AI 整图编辑完成，已生成 $count 个图层';
+  }
+
+  @override
+  String vmAiEditDoneSvg(int count) {
+    return 'AI 整图编辑完成，已导出 $count 个 SVG 文件';
+  }
+
+  @override
+  String vmAiEditDoneLayersAndSvg(int layers, int svgs) {
+    return 'AI 整图编辑完成，已生成 $layers 个图层并导出 $svgs 个 SVG 文件';
+  }
 
   @override
   String vmAiEditFailed(String error) {

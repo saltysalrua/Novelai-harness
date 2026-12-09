@@ -31,9 +31,15 @@ const _aiEditAspectRatios = [
   '9:16',
   '16:9',
   '21:9',
+  '1:4',
+  '4:1',
+  '1:8',
+  '8:1',
 ];
 
-const _aiEditResolutions = ['', '1K', '2K', '4K'];
+const _aiEditResolutions = ['', '1K', '2K', '4K', '8K'];
+const _aiEditUpscaleResolutions = ['2K', '4K', '8K'];
+const _aiEditThinkingLevels = ['', 'minimal', 'medium', 'high'];
 
 /// 侧边栏页面三：局部修复与焦点特写配置页 (Notion 极简风格)
 class InpaintPage extends StatefulWidget {
@@ -100,6 +106,12 @@ class _InpaintPageState extends State<InpaintPage> {
         final geometry = vm.inpaint.geometry;
         final isFocus = inpaint.mode == InpaintMode.focus;
         final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
+        final isAiUpscale =
+            isAiEdit && inpaint.aiEditTask == AiImageEditTask.upscale;
+        final isAiDecompose =
+            isAiEdit && inpaint.aiEditTask == AiImageEditTask.decompose;
+        final isAiSvgLayering =
+            isAiEdit && inpaint.aiEditTask == AiImageEditTask.svgLayering;
         final inpaintModel = inpaint.customModel ?? vm.params.model;
         final ucLocked =
             !isAiEdit &&
@@ -177,14 +189,14 @@ class _InpaintPageState extends State<InpaintPage> {
                       const SizedBox(height: AppSpacing.lg),
                     ],
                     if (isAiEdit) ...[
-                      _buildAiEditCard(context, vm.inpaint.imageEditModelInfo),
+                      _buildAiEditCard(context, vm),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                   ],
                 ),
               ),
 
-              // 2c. AI 整图编辑生成设置
+              // 2c. AI 整图编辑生成设置 (支持 Nano Banana 3 任务模式、8K、扩展比例、透明背景、思考强度与多轮会话)
               if (isAiEdit) ...[
                 Row(
                   children: [
@@ -192,20 +204,29 @@ class _InpaintPageState extends State<InpaintPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SectionHeader(l10n.inpaintAiEditAspectRatio),
+                          SectionHeader(l10n.inpaintAiEditTask),
                           const SizedBox(height: AppSpacing.sm),
-                          AppDropdown<String>.simple(
-                            value:
-                                _aiEditAspectRatios.contains(
-                                  inpaint.aiEditAspectRatio,
-                                )
-                                ? inpaint.aiEditAspectRatio
-                                : '',
-                            items: _aiEditAspectRatios,
-                            labelOf: (v) =>
-                                v.isEmpty ? l10n.inpaintAiEditFollowSource : v,
-                            iconOf: (_) => Icons.aspect_ratio_rounded,
-                            onChanged: vm.inpaint.setAiEditAspectRatio,
+                          AppDropdown<AiImageEditTask>.simple(
+                            value: inpaint.aiEditTask,
+                            items: AiImageEditTask.values,
+                            labelOf: (t) => switch (t) {
+                              AiImageEditTask.edit => l10n.inpaintAiEditTaskEdit,
+                              AiImageEditTask.upscale =>
+                                l10n.inpaintAiEditTaskUpscale,
+                              AiImageEditTask.decompose =>
+                                l10n.inpaintAiEditTaskDecompose,
+                              AiImageEditTask.svgLayering =>
+                                l10n.inpaintAiEditTaskSvgLayering,
+                            },
+                            iconOf: (t) => switch (t) {
+                              AiImageEditTask.edit => Icons.auto_fix_high_rounded,
+                              AiImageEditTask.upscale =>
+                                Icons.hd_outlined,
+                              AiImageEditTask.decompose => Icons.layers_outlined,
+                              AiImageEditTask.svgLayering =>
+                                Icons.polyline_outlined,
+                            },
+                            onChanged: vm.inpaint.setAiEditTask,
                           ),
                         ],
                       ),
@@ -215,28 +236,137 @@ class _InpaintPageState extends State<InpaintPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SectionHeader(l10n.inpaintAiEditResolution),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppDropdown<String>.simple(
-                            value:
-                                _aiEditResolutions.contains(
-                                  inpaint.aiEditResolution,
-                                )
-                                ? inpaint.aiEditResolution
-                                : '',
-                            items: _aiEditResolutions,
-                            labelOf: (v) => v.isEmpty
-                                ? l10n.inpaintAiEditDefaultResolution
-                                : v,
-                            iconOf: (_) =>
-                                Icons.photo_size_select_actual_outlined,
-                            onChanged: vm.inpaint.setAiEditResolution,
+                          SectionHeader(
+                            isAiUpscale
+                                ? l10n.inpaintAiEditResolution
+                                : l10n.inpaintAiEditThinkingLevel,
                           ),
+                          const SizedBox(height: AppSpacing.sm),
+                          if (isAiUpscale)
+                            AppDropdown<String>.simple(
+                              value: _aiEditUpscaleResolutions.contains(
+                                    inpaint.aiEditResolution,
+                                  )
+                                  ? inpaint.aiEditResolution
+                                  : '2K',
+                              items: _aiEditUpscaleResolutions,
+                              labelOf: (v) => v,
+                              iconOf: (_) =>
+                                  Icons.photo_size_select_actual_outlined,
+                              onChanged: vm.inpaint.setAiEditResolution,
+                            )
+                          else
+                            AppDropdown<String>.simple(
+                              value: _aiEditThinkingLevels.contains(
+                                    inpaint.aiEditThinkingLevel,
+                                  )
+                                  ? inpaint.aiEditThinkingLevel
+                                  : '',
+                              items: _aiEditThinkingLevels,
+                              labelOf: (v) => switch (v) {
+                                'minimal' => l10n.inpaintAiEditThinkingMinimal,
+                                'medium' => l10n.inpaintAiEditThinkingMedium,
+                                'high' => l10n.inpaintAiEditThinkingHigh,
+                                _ => l10n.inpaintAiEditThinkingDefault,
+                              },
+                              iconOf: (_) => Icons.psychology_outlined,
+                              onChanged: vm.inpaint.setAiEditThinkingLevel,
+                            ),
                         ],
                       ),
                     ),
                   ],
                 ),
+                if (!isAiUpscale) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(l10n.inpaintAiEditAspectRatio),
+                            const SizedBox(height: AppSpacing.sm),
+                            AppDropdown<String>.simple(
+                              value: _aiEditAspectRatios.contains(
+                                    inpaint.aiEditAspectRatio,
+                                  )
+                                  ? inpaint.aiEditAspectRatio
+                                  : '',
+                              items: _aiEditAspectRatios,
+                              labelOf: (v) => v.isEmpty
+                                  ? l10n.inpaintAiEditFollowSource
+                                  : v,
+                              iconOf: (_) => Icons.aspect_ratio_rounded,
+                              onChanged: vm.inpaint.setAiEditAspectRatio,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(l10n.inpaintAiEditResolution),
+                            const SizedBox(height: AppSpacing.sm),
+                            AppDropdown<String>.simple(
+                              value: _aiEditResolutions.contains(
+                                    inpaint.aiEditResolution,
+                                  )
+                                  ? inpaint.aiEditResolution
+                                  : '',
+                              items: _aiEditResolutions,
+                              labelOf: (v) => v.isEmpty
+                                  ? l10n.inpaintAiEditDefaultResolution
+                                  : v,
+                              iconOf: (_) =>
+                                  Icons.photo_size_select_actual_outlined,
+                              onChanged: vm.inpaint.setAiEditResolution,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (!isAiUpscale && !isAiDecompose) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildToggleRow(
+                    context: context,
+                    label: l10n.inpaintAiEditTransparentBackground,
+                    value: inpaint.aiEditTransparentBackground,
+                    onChanged: vm.inpaint.setAiEditTransparentBackground,
+                  ),
+                ],
+                if (vm.inpaint.isInteractionsImageEditProvider &&
+                    inpaint.aiEditTask == AiImageEditTask.edit) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildToggleRow(
+                    context: context,
+                    label: l10n.inpaintAiEditMultiTurn,
+                    value: inpaint.aiEditMultiTurn,
+                    onChanged: vm.inpaint.setAiEditMultiTurn,
+                  ),
+                  if (vm.inpaint.hasActiveAiEditSession) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        AppBadge(
+                          label: l10n.inpaintAiEditSessionActive,
+                          variant: AppBadgeVariant.success,
+                        ),
+                        const Spacer(),
+                        AppActionButton(
+                          label: l10n.inpaintAiEditResetSession,
+                          icon: Icons.refresh_rounded,
+                          variant: AppActionButtonVariant.outlined,
+                          onPressed: vm.inpaint.resetAiEditSession,
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
                 const SizedBox(height: AppSpacing.lg),
               ],
 
@@ -275,77 +405,83 @@ class _InpaintPageState extends State<InpaintPage> {
               ] else
                 const SizedBox(height: AppSpacing.xs),
 
-              // 4. 提示词与指令选项 (复用 / 自定义卡片设计)
-              SectionHeader(
-                isAiEdit
-                    ? l10n.inpaintSectionInstruction
-                    : l10n.inpaintSectionPrompt,
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              // 4. 提示词与指令选项 (直接超分模式不接受文本指令，隐藏该区)
+              if (!isAiUpscale) ...[
+                SectionHeader(
+                  isAiEdit
+                      ? l10n.inpaintSectionInstruction
+                      : l10n.inpaintSectionPrompt,
+                ),
+                const SizedBox(height: AppSpacing.sm),
 
-              _buildToggleRow(
-                context: context,
-                label: isAiEdit
-                    ? l10n.inpaintReuseMainPromptAsInstruction
-                    : l10n.inpaintReuseMainPrompt,
-                value: inpaint.useMainPrompt,
-                onChanged: vm.inpaint.setUseMainPrompt,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              if (!inpaint.useMainPrompt) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        isAiEdit
-                            ? l10n.inpaintCustomInstruction
-                            : l10n.inpaintCustomPrompt,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    if (_promptController.text.trim().isNotEmpty)
-                      ClearTextLink(
-                        onTap: () {
-                          _promptController.clear();
-                          vm.inpaint.setCustomPrompt('');
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                PromptEditorCard(
-                  controller: _promptController,
-                  onChanged: vm.inpaint.setCustomPrompt,
-                  hintText: isAiEdit
-                      ? l10n.inpaintInstructionHint
-                      : l10n.inpaintPromptHint,
-                  minLines: 3,
-                  maxLines: 8,
-                  minHeight: 80.0,
-                  showQuickActions: !isAiEdit,
-                  enableAutocomplete:
-                      !isAiEdit && vm.config.enableTagAutocomplete,
-                  showTranslation: vm.config.showTagTranslations,
-                  // AI 整图编辑走外部绘图模型，不适用 NAI 分词器计数
-                  tokenUsage: isAiEdit
-                      ? null
-                      : PromptTokenCounterService.instance.countPositive(
-                          vm.params.copyWith(prompt: inpaint.customPrompt),
-                        ),
-                ),
-              ] else ...[
-                _buildReusedPromptPreview(
+                _buildToggleRow(
                   context: context,
-                  label: l10n.inpaintMainPrompt,
-                  text: vm.params.prompt,
+                  label: isAiEdit
+                      ? l10n.inpaintReuseMainPromptAsInstruction
+                      : l10n.inpaintReuseMainPrompt,
+                  value: inpaint.useMainPrompt,
+                  onChanged: vm.inpaint.setUseMainPrompt,
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                if (!inpaint.useMainPrompt) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isAiEdit
+                              ? l10n.inpaintCustomInstruction
+                              : l10n.inpaintCustomPrompt,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (_promptController.text.trim().isNotEmpty)
+                        ClearTextLink(
+                          onTap: () {
+                            _promptController.clear();
+                            vm.inpaint.setCustomPrompt('');
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  PromptEditorCard(
+                    controller: _promptController,
+                    onChanged: vm.inpaint.setCustomPrompt,
+                    hintText: isAiDecompose
+                        ? l10n.inpaintDecomposeInstructionHint
+                        : isAiSvgLayering
+                        ? l10n.inpaintSvgInstructionHint
+                        : isAiEdit
+                        ? l10n.inpaintInstructionHint
+                        : l10n.inpaintPromptHint,
+                    minLines: 3,
+                    maxLines: 8,
+                    minHeight: 80.0,
+                    showQuickActions: !isAiEdit,
+                    enableAutocomplete:
+                        !isAiEdit && vm.config.enableTagAutocomplete,
+                    showTranslation: vm.config.showTagTranslations,
+                    // AI 整图编辑走外部绘图模型，不适用 NAI 分词器计数
+                    tokenUsage: isAiEdit
+                        ? null
+                        : PromptTokenCounterService.instance.countPositive(
+                            vm.params.copyWith(prompt: inpaint.customPrompt),
+                          ),
+                  ),
+                ] else ...[
+                  _buildReusedPromptPreview(
+                    context: context,
+                    label: l10n.inpaintMainPrompt,
+                    text: vm.params.prompt,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
               ],
-              const SizedBox(height: AppSpacing.md),
 
               if (!isAiEdit) ...[
                 _buildToggleRow(
@@ -418,14 +554,26 @@ class _InpaintPageState extends State<InpaintPage> {
     );
   }
 
-  /// AI 整图编辑绘图模型信息卡 (未配置时给出引导提示)
-  Widget _buildAiEditCard(
-    BuildContext context,
-    ({String providerName, String modelName, String modelId})? info,
-  ) {
+  /// AI 整图编辑绘图模型配置卡 (支持在修复页直接切换供应商与绘图模型)
+  Widget _buildAiEditCard(BuildContext context, StudioViewModel vm) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final configured = info != null;
+    final inpaintCtrl = vm.inpaint;
+    final providers = inpaintCtrl.availableImageEditProviders;
+    final selectedProviderId = inpaintCtrl.imageEditProviderId;
+    final selectedModelId = inpaintCtrl.imageEditModelId;
+    final imageModels = inpaintCtrl.imageEditProviderModels;
+    final selectedProvider = providers
+        .where((p) => p.id == selectedProviderId)
+        .firstOrNull;
+    final missingApiKey =
+        selectedProvider != null && selectedProvider.apiKey.trim().isEmpty;
+
+    final nameCounts = <String, int>{};
+    for (final m in imageModels) {
+      nameCounts[m.name] = (nameCounts[m.name] ?? 0) + 1;
+    }
+
     return AppCollapsibleSection(
       initiallyExpanded: true,
       headerPadding: const EdgeInsets.symmetric(
@@ -461,16 +609,73 @@ class _InpaintPageState extends State<InpaintPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (configured) ...[
-            AppKeyValueRow(
-              label: l10n.inpaintProvider,
-              value: info.providerName,
+          Text(
+            l10n.inpaintProvider,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
             ),
-            AppKeyValueRow(label: l10n.inpaintModel, value: info.modelName),
+          ),
+          const SizedBox(height: 4),
+          AppDropdown<String>(
+            value: selectedProviderId,
+            variant: AppDropdownVariant.compact,
+            items: [
+              AppDropdownItem(
+                value: '',
+                label: l10n.settingsDropdownNotConfigured,
+              ),
+              ...providers.map(
+                (p) => AppDropdownItem(value: p.id, label: p.name),
+              ),
+            ],
+            onChanged: inpaintCtrl.setImageEditProvider,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.inpaintModel,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          AppDropdown<String>(
+            value: selectedModelId,
+            enabled: selectedProviderId.isNotEmpty,
+            variant: AppDropdownVariant.compact,
+            items: [
+              AppDropdownItem(
+                value: '',
+                label: l10n.settingsDropdownNoModelSelected,
+              ),
+              ...imageModels.map(
+                (m) => AppDropdownItem(
+                  value: m.id,
+                  label: (nameCounts[m.name] ?? 0) > 1
+                      ? '${m.name} (${m.id})'
+                      : m.name,
+                  tooltip: m.id,
+                ),
+              ),
+              if (selectedModelId.isNotEmpty &&
+                  !imageModels.any((m) => m.id == selectedModelId))
+                AppDropdownItem(
+                  value: selectedModelId,
+                  label: l10n.settingsImageEditUnrecognizedModel(
+                    selectedModelId,
+                  ),
+                ),
+            ],
+            onChanged: inpaintCtrl.setImageEditModel,
+          ),
+          if (selectedModelId.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
-                info.modelId,
+                selectedModelId,
                 style: TextStyle(
                   fontSize: 11,
                   fontFamily: 'monospace',
@@ -478,12 +683,12 @@ class _InpaintPageState extends State<InpaintPage> {
                 ),
               ),
             ),
-          ] else
+          if (missingApiKey)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
-                l10n.inpaintNoModelConfigured,
-                style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                l10n.vmAiEditNoKey(selectedProvider.name),
+                style: TextStyle(fontSize: 11, color: colors.warning),
               ),
             ),
         ],

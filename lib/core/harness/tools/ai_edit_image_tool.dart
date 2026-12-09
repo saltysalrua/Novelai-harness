@@ -27,19 +27,28 @@ class AiEditImageTool extends AgentTool {
          name: 'ai_edit_image',
          label: 'AI 整图编辑',
          description:
-             '把整张图片原样发给外部绘图模型 (如 nano banana / gpt-image)，'
-             '按自然语言修改指令重绘整张图片。\n'
-             '适用场景：全局风格转换、整体构图调整、大幅改动多处区域、'
-             '按文字描述改画 (NovelAI 局部修复只擅长小区域细节重绘，整图级改动请用本工具)。\n'
+             '把整张图片发给外部绘图模型 (如 Nano Banana 3 / gpt-image)，'
+             '按自然语言指令重绘整张图片，或执行直接超分 (2K/4K/8K)、透明背景抠图、'
+             '图层拆分 (3~6 张全画幅透明 PNG 图层) 与分层可编辑 SVG 导出。\n'
+             '适用场景：全局风格转换、整体构图调整、精准对象编辑/HEX 改色、透明立绘抠图、'
+             '拆层与矢量海报导出 (NovelAI 局部修复只擅长小区域细节重绘，整图级改动请用本工具)。\n'
              '不消耗 Anlas 点数，计费走绘图模型供应商 (需在设置 Models 页配置)。\n'
              'prompt 必须是清晰的自然语言修改指令 (如 "把背景换成夕阳下的海滩，保持人物不变")，'
-             '不要堆 Danbooru 标签。未传 prompt 时复用工作台当前提示词。',
+             '不要堆 Danbooru 标签；upscale/decompose/svg_layering 任务可省略 prompt。',
          parameters: {
            'type': 'object',
            'properties': {
              'prompt': {
                'type': 'string',
-               'description': '自然语言修改指令，描述想把整张图片改成什么样 (留空则复用工作台当前提示词)',
+               'description':
+                   '自然语言修改指令，描述想把整张图片改成什么样 (标准编辑留空则复用工作台当前提示词；upscale 忽略文本指令)',
+             },
+             'task': {
+               'type': 'string',
+               'enum': ['edit', 'upscale', 'decompose', 'svg_layering'],
+               'description':
+                   '任务模式：edit=标准整图编辑 (默认)，upscale=直接高清放大 (2K/4K/8K 不重画构图)，'
+                   'decompose=图层拆分 (返回补全背景 + 透明前景多层 PNG)，svg_layering=分层可编辑 SVG 导出',
              },
              'aspect_ratio': {
                'type': 'string',
@@ -55,14 +64,34 @@ class AiEditImageTool extends AgentTool {
                  '9:16',
                  '16:9',
                  '21:9',
+                 '1:4',
+                 '4:1',
+                 '1:8',
+                 '8:1',
                ],
                'description': '生图比例，auto 或留空 = 跟随原图；不同绘图模型支持的子集不同，不被支持的值会被忽略',
              },
              'resolution': {
                'type': 'string',
-               'enum': ['1K', '2K', '4K'],
+               'enum': ['1K', '2K', '4K', '8K'],
                'description':
-                   '生图分辨率档位，留空 = 默认 (1K)；仅部分模型 (如 Gemini 3 Pro Image) 支持 2K/4K',
+                   '生图分辨率档位，留空 = 默认 (1K)；Nano Banana 3 支持 1K/2K/4K 及直接超分 8K',
+             },
+             'transparent_background': {
+               'type': 'boolean',
+               'description':
+                   '是否输出原生透明背景 RGBA PNG (适合立绘抠图/贴纸/免抠元素；图层拆分与直接超分时忽略)',
+             },
+             'thinking_level': {
+               'type': 'string',
+               'enum': ['minimal', 'medium', 'high'],
+               'description':
+                   '思考强度 (Nano Banana 3)：minimal=快速，medium=均衡，high=适合复杂拆层与密集构图',
+             },
+             'previous_interaction_id': {
+               'type': 'string',
+               'description':
+                   '上一轮 Google Interactions API 返回的 interaction_id；传入后可在标准编辑中多轮连续微调而无需重传底图',
              },
              'image_index': {
                'type': 'integer',
@@ -150,12 +179,13 @@ class AiEditImageTool extends AgentTool {
         );
       }
 
+      final task = AiImageEditTask.fromId(args['task'] as String?);
       final promptArg = args['prompt'] as String?;
       final prompt = (promptArg != null && promptArg.trim().isNotEmpty)
           ? promptArg
-          : targetImage.params.prompt;
+          : (task == AiImageEditTask.edit ? targetImage.params.prompt : '');
 
-      if (prompt.trim().isEmpty) {
+      if (task == AiImageEditTask.edit && prompt.trim().isEmpty) {
         return ToolResult(
           toolCallId: toolCallId,
           content: '错误：缺少修改指令。请在 prompt 参数中描述要把整张图片改成什么样。',
@@ -163,12 +193,15 @@ class AiEditImageTool extends AgentTool {
         );
       }
 
-      // 生图比例与分辨率 (auto = 跟随原图)
+      // 生图比例、分辨率与 Nano Banana 3 高级参数 (auto = 跟随原图)
       final aspectArg = args['aspect_ratio'] as String?;
       final aspectRatio = (aspectArg == null || aspectArg == 'auto')
           ? ''
           : aspectArg;
       final resolution = args['resolution'] as String? ?? '';
+      final transparentBackground = args['transparent_background'] == true;
+      final thinkingLevel = args['thinking_level'] as String? ?? '';
+      final previousInteractionId = args['previous_interaction_id'] as String?;
 
       final sourceBytes = await _repository.loadHistoryImageBytes(targetImage);
       if (sourceBytes == null || sourceBytes.isEmpty) {
@@ -176,7 +209,7 @@ class AiEditImageTool extends AgentTool {
       }
       _onBeforeGenerate?.call();
 
-      final result = await _repository.editImageAi(
+      final outcome = await _repository.editImageAiBatch(
         provider: provider,
         modelId: config.imageEditModelId,
         prompt: prompt,
@@ -184,6 +217,10 @@ class AiEditImageTool extends AgentTool {
         generationParams: targetImage.params,
         aspectRatio: aspectRatio,
         imageResolution: resolution,
+        task: task,
+        transparentBackground: transparentBackground,
+        thinkingLevel: thinkingLevel,
+        previousInteractionId: previousInteractionId,
         saveDir: config.saveDirectory,
         enablePersistence: config.enableImagePersistence,
         maxImages: config.maxPersistentImages,
@@ -196,29 +233,68 @@ class AiEditImageTool extends AgentTool {
         imageSaveTemplate: config.imageSaveTemplate,
       );
 
-      _onGenerated?.call(result);
+      final primary = outcome.primaryImage;
+      if (primary != null) {
+        _onGenerated?.call(primary);
+      }
 
       final buffer = StringBuffer();
       buffer.writeln('AI 整图编辑完成：');
       buffer.writeln('• 绘图模型: ${provider.name} / ${config.imageEditModelId}');
-      final shownPrompt = (promptArg == null || promptArg.trim().isEmpty)
-          ? targetImage.params.textForAgent(prompt)
-          : prompt;
-      final shown = shownPrompt.isEmpty ? '(空)' : shownPrompt;
-      buffer.writeln(
-        '• 修改指令: ${shown.length > 60 ? '${shown.substring(0, 60)}...' : shown}',
-      );
+      buffer.writeln('• 任务模式: ${task.id}');
+      if (task != AiImageEditTask.upscale) {
+        final shownPrompt = (promptArg == null || promptArg.trim().isEmpty)
+            ? (prompt.isEmpty ? '(默认)' : targetImage.params.textForAgent(prompt))
+            : prompt;
+        final shown = shownPrompt.isEmpty ? '(默认)' : shownPrompt;
+        buffer.writeln(
+          '• 修改指令: ${shown.length > 60 ? '${shown.substring(0, 60)}...' : shown}',
+        );
+      }
       if (aspectRatio.isNotEmpty) {
         buffer.writeln('• 生图比例: $aspectRatio');
       }
       if (resolution.isNotEmpty) {
         buffer.writeln('• 生图分辨率: $resolution');
       }
-      buffer.writeln('• 结果分辨率: ${result.params.width}x${result.params.height}');
-      buffer.writeln('• 点数状态: 不消耗 Anlas (计费走绘图模型供应商)');
-      if (result.localFilePath != null) {
-        buffer.writeln('• 本地文件: ${result.localFilePath}');
+      if (transparentBackground &&
+          task != AiImageEditTask.decompose &&
+          task != AiImageEditTask.upscale) {
+        buffer.writeln('• 透明背景: 已开启 (RGBA PNG)');
       }
+      if (thinkingLevel.isNotEmpty && task != AiImageEditTask.upscale) {
+        buffer.writeln('• 思考强度: $thinkingLevel');
+      }
+      if (outcome.images.length == 1) {
+        final img = outcome.images.first;
+        buffer.writeln('• 结果分辨率: ${img.params.width}x${img.params.height}');
+        if (img.localFilePath != null) {
+          buffer.writeln('• 本地文件: ${img.localFilePath}');
+        }
+      } else if (outcome.images.length > 1) {
+        buffer.writeln('• 生成图层数: ${outcome.images.length}');
+        for (var i = 0; i < outcome.images.length; i++) {
+          final img = outcome.images[i];
+          final pathPart = img.localFilePath != null
+              ? ' -> ${img.localFilePath}'
+              : '';
+          buffer.writeln(
+            '  - Layer $i: ${img.params.width}x${img.params.height}$pathPart',
+          );
+        }
+      }
+      if (outcome.svgFilePaths.isNotEmpty) {
+        for (final svgPath in outcome.svgFilePaths) {
+          buffer.writeln('• SVG 文件: $svgPath');
+        }
+      }
+      if (outcome.interactionId != null && outcome.interactionId!.isNotEmpty) {
+        buffer.writeln('• 会话 ID (interaction_id): ${outcome.interactionId}');
+      }
+      if (outcome.textReply != null && outcome.textReply!.isNotEmpty) {
+        buffer.writeln('• 模型附言: ${outcome.textReply}');
+      }
+      buffer.writeln('• 点数状态: 不消耗 Anlas (计费走绘图模型供应商)');
 
       return ToolResult(
         toolCallId: toolCallId,

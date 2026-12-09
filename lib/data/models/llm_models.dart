@@ -840,6 +840,22 @@ class LlmProviderConfig {
           maxTokens: 65536,
           temperature: 1.0,
         ),
+        LlmModelConfig(
+          id: 'gemini-nano-banana-3',
+          name: 'Nano Banana 3',
+          reasoning: true,
+          input: ['text', 'image'],
+          supportedThinkingLevels: [
+            ThinkingEffort.low,
+            ThinkingEffort.medium,
+            ThinkingEffort.high,
+          ],
+          preferredThinkingEffort: ThinkingEffort.medium,
+          contextWindow: 1048576,
+          maxTokens: 65536,
+          temperature: 1.0,
+          imageOutput: true,
+        ),
       ],
     ),
 
