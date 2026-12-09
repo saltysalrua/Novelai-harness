@@ -298,7 +298,8 @@ Novelai-harness/
 │                   ├── agent_chat_messages.dart # 对话消息平铺渲染块 (消息行与流式 Markdown 分部位于 chat/)
 │                   ├── agent_chat_blocks.dart  # 折叠块、思考链块与工具结果平铺组件
 │                   ├── agent_chat_input_bar.dart # 底部多模态输入栏 (联想浮层与模型思考选择分部位于 chat/)
-│                   ├── cloud_sync_diff_dialog.dart # 云同步差异预览与同步历史弹窗 (卡片分部位于 cloud_sync/cloud_sync_diff_cards.dart)
+│                   ├── cloud_sync_popover.dart # 全局云同步快捷弹窗 (状态卡/自动同步开关/范围概览/最近记录)
+│                   ├── cloud_sync_diff_dialog.dart # 云同步差异预览与同步历史弹窗 (共享状态卡与卡片分部位于 cloud_sync/)
 │                   ├── slash_command_overlay.dart # 斜杠指令建议面板与自动补全悬浮窗
 │                   ├── agent_rewind_view.dart   # 历史时刻回溯视图 (双击 ESC 唤出)
 │                   ├── agent_session_list_view.dart # 会话抽屉列表视图 (管理多会话)

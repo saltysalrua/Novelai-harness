@@ -424,6 +424,8 @@ class _StudioViewState extends State<StudioView> {
             hasCloudSyncError: () =>
                 _viewModel.cloudSync.lastSyncError != null &&
                 _viewModel.cloudSync.lastSyncError!.isNotEmpty,
+            hasCloudSyncConflicts: () =>
+                _viewModel.cloudSync.hasPendingConflicts,
             onStudioTabSelected: (tab) {
               _viewModel.layout.setActiveSidebarTab(tab, expandSidebar: false);
             },

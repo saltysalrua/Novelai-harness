@@ -41,6 +41,12 @@ class AppDialogScaffold extends StatelessWidget {
   /// 底部操作栏左侧附加槽位 (如删除模型、复制源码等次级动作)
   final Widget? footerLeading;
 
+  /// 外框圆角半径，默认 [AppRadius.lg] (12px)；匹配设置页风格时可传 [AppRadius.xl] (16px)
+  final double radius;
+
+  /// 弹窗整体底色 (未传时默认使用 [AppColorsExtension.cardBackground])
+  final Color? surfaceColor;
+
   const AppDialogScaffold({
     super.key,
     required this.title,
@@ -56,6 +62,8 @@ class AppDialogScaffold extends StatelessWidget {
     this.sidebarWidth = 200.0,
     this.minimalChrome = false,
     this.footerLeading,
+    this.radius = AppRadius.lg,
+    this.surfaceColor,
   });
 
   /// 唤起居中弹窗便捷静态方法 (`06-modal` 动效)
@@ -92,6 +100,7 @@ class AppDialogScaffold extends StatelessWidget {
         : null;
     final VoidCallback? effectiveClose =
         onClose ?? (barrierDismissible ? () => Navigator.of(context).pop() : null);
+    final resolvedSurface = surfaceColor ?? colors.cardBackground;
 
     return PopScope(
       canPop: barrierDismissible,
@@ -135,8 +144,8 @@ class AppDialogScaffold extends StatelessWidget {
                   maxHeight: effectiveMaxHeight,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  color: resolvedSurface,
+                  borderRadius: BorderRadius.circular(radius),
                   border: Border.all(color: colors.borderDefault),
                   boxShadow: context.shadowDialog,
                 ),
@@ -156,7 +165,7 @@ class AppDialogScaffold extends StatelessWidget {
                               AppSpacing.md,
                             ),
                       decoration: BoxDecoration(
-                        color: colors.cardBackground,
+                        color: resolvedSurface,
                         border: minimalChrome
                             ? null
                             : Border(
@@ -252,7 +261,7 @@ class AppDialogScaffold extends StatelessWidget {
                               ),
                         decoration: BoxDecoration(
                           color: minimalChrome
-                              ? colors.cardBackground
+                              ? resolvedSurface
                               : colors.elevatedBackground,
                           border: minimalChrome
                               ? null

@@ -5798,4 +5798,59 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSyncResolveConflictsButton => '处理冲突';
+
+  @override
+  String get cloudSyncQuickConfigureNow => '前往配置';
+
+  @override
+  String get cloudSyncRecentActivity => '最近记录';
+
+  @override
+  String cloudSyncScopesEnabledCount(int enabled, int total) {
+    return '已启用 $enabled / $total';
+  }
+
+  @override
+  String get cloudSyncAutoPausedBanner => '自动同步连续失败已暂停，请手动同步或检查连接';
+
+  @override
+  String get cloudSyncE2eePassphraseRequired => '请填写加密口令以启用密钥同步';
+
+  @override
+  String get cloudSyncDiffExpandAll => '展开全部';
+
+  @override
+  String get cloudSyncDiffCollapseAll => '收起全部';
+
+  @override
+  String get cloudSyncDiffSearchHint => '搜索变更项...';
+
+  @override
+  String get cloudSyncDiffWinningTag => '将保留';
+
+  @override
+  String get cloudSyncDiffEmptyValue => '无';
+
+  @override
+  String cloudSyncDiffConfirmWithCount(int count) {
+    return '确认同步 ($count)';
+  }
+
+  @override
+  String cloudSyncDiffSubtitle(int total) {
+    return '共 $total 项变更';
+  }
+
+  @override
+  String cloudSyncDiffSubtitleWithConflicts(int total, int conflicts) {
+    return '共 $total 项变更 · $conflicts 处冲突';
+  }
+
+  @override
+  String cloudSyncHistoryRequestsLabel(int count) {
+    return '$count 次请求';
+  }
+
+  @override
+  String get cloudSyncErrorCopied => '已复制错误信息';
 }

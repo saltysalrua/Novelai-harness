@@ -2647,5 +2647,47 @@
       "count": {"type": "int"}
     }
   },
-  "cloudSyncResolveConflictsButton": "处理冲突"
+  "cloudSyncResolveConflictsButton": "处理冲突",
+  "cloudSyncQuickConfigureNow": "前往配置",
+  "cloudSyncRecentActivity": "最近记录",
+  "cloudSyncScopesEnabledCount": "已启用 {enabled} / {total}",
+  "@cloudSyncScopesEnabledCount": {
+    "placeholders": {
+      "enabled": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "cloudSyncAutoPausedBanner": "自动同步连续失败已暂停，请手动同步或检查连接",
+  "cloudSyncE2eePassphraseRequired": "请填写加密口令以启用密钥同步",
+  "cloudSyncDiffExpandAll": "展开全部",
+  "cloudSyncDiffCollapseAll": "收起全部",
+  "cloudSyncDiffSearchHint": "搜索变更项...",
+  "cloudSyncDiffWinningTag": "将保留",
+  "cloudSyncDiffEmptyValue": "无",
+  "cloudSyncDiffConfirmWithCount": "确认同步 ({count})",
+  "@cloudSyncDiffConfirmWithCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffSubtitle": "共 {total} 项变更",
+  "@cloudSyncDiffSubtitle": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffSubtitleWithConflicts": "共 {total} 项变更 · {conflicts} 处冲突",
+  "@cloudSyncDiffSubtitleWithConflicts": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "conflicts": {"type": "int"}
+    }
+  },
+  "cloudSyncHistoryRequestsLabel": "{count} 次请求",
+  "@cloudSyncHistoryRequestsLabel": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncErrorCopied": "已复制错误信息"
 }

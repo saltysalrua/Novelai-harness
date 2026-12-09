@@ -6165,4 +6165,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncResolveConflictsButton => 'Resolve';
+
+  @override
+  String get cloudSyncQuickConfigureNow => 'Configure';
+
+  @override
+  String get cloudSyncRecentActivity => 'Recent';
+
+  @override
+  String cloudSyncScopesEnabledCount(int enabled, int total) {
+    return '$enabled / $total enabled';
+  }
+
+  @override
+  String get cloudSyncAutoPausedBanner =>
+      'Auto-sync paused after repeated failures. Sync manually or check connection';
+
+  @override
+  String get cloudSyncE2eePassphraseRequired =>
+      'Enter a passphrase to enable encrypted key sync';
+
+  @override
+  String get cloudSyncDiffExpandAll => 'Expand all';
+
+  @override
+  String get cloudSyncDiffCollapseAll => 'Collapse all';
+
+  @override
+  String get cloudSyncDiffSearchHint => 'Search changes...';
+
+  @override
+  String get cloudSyncDiffWinningTag => 'Selected';
+
+  @override
+  String get cloudSyncDiffEmptyValue => 'None';
+
+  @override
+  String cloudSyncDiffConfirmWithCount(int count) {
+    return 'Confirm Sync ($count)';
+  }
+
+  @override
+  String cloudSyncDiffSubtitle(int total) {
+    return '$total changes';
+  }
+
+  @override
+  String cloudSyncDiffSubtitleWithConflicts(int total, int conflicts) {
+    return '$total changes · $conflicts conflicts';
+  }
+
+  @override
+  String cloudSyncHistoryRequestsLabel(int count) {
+    return '$count reqs';
+  }
+
+  @override
+  String get cloudSyncErrorCopied => 'Error copied';
 }

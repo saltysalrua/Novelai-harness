@@ -158,18 +158,30 @@ class StudioSidebar extends StatelessWidget {
                 final hasError =
                     ctrl.lastSyncError != null &&
                     ctrl.lastSyncError!.isNotEmpty;
+                final hasConflicts = ctrl.hasPendingConflicts;
+                final tooltip = ctrl.isSyncing
+                    ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                    : hasError
+                    ? l10n.librarySyncStatusError
+                    : hasConflicts
+                    ? l10n.cloudSyncDiffFilterConflict(
+                        ctrl.pendingConflictCount,
+                      )
+                    : l10n.cloudSyncSidebarTooltip;
                 return _buildNavItem(
                   key: const Key('sidebar_cloud_sync_button'),
                   icon: ctrl.isSyncing
                       ? Icons.sync_rounded
                       : Icons.cloud_sync_outlined,
                   label: l10n.cloudSyncSidebarLabel,
-                  tooltip: ctrl.isSyncing
-                      ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
-                      : l10n.cloudSyncSidebarTooltip,
+                  tooltip: tooltip,
                   isSelected: false,
-                  showBadgeDot: ctrl.isSyncing || hasError,
-                  badgeColor: hasError ? colors.error : colors.primary,
+                  showBadgeDot: ctrl.isSyncing || hasError || hasConflicts,
+                  badgeColor: hasError
+                      ? colors.error
+                      : hasConflicts
+                      ? colors.warning
+                      : colors.primary,
                   onTap: () => CloudSyncQuickDialog.show(
                     context,
                     viewModel: viewModel,

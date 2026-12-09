@@ -2,29 +2,43 @@ part of '../cloud_sync_diff_dialog.dart';
 
 class _ScopeGroupHeader extends StatelessWidget {
   final String title;
+  final IconData? icon;
+  final Color? accentColor;
   final int count;
 
-  const _ScopeGroupHeader({required this.title, required this.count});
+  const _ScopeGroupHeader({
+    required this.title,
+    this.icon,
+    this.accentColor,
+    required this.count,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final fg = accentColor ?? colors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 6),
+      padding: const EdgeInsets.only(top: 6, bottom: 7),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: 6),
+          ],
           Text(
             title,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: colors.textSecondary,
+              color: fg,
             ),
           ),
           const SizedBox(width: 6),
           AppBadge(
             label: '$count',
-            variant: AppBadgeVariant.neutral,
+            variant: accentColor == colors.warning
+                ? AppBadgeVariant.warning
+                : AppBadgeVariant.neutral,
             shape: AppBadgeShape.pill,
             animate: false,
             fontSize: 10,
@@ -124,134 +138,155 @@ class _DiffItemCard extends StatelessWidget {
     final colors = context.colors;
     final (badgeLabel, badgeIcon, badgeVariant) = _badgeSpec(l10n);
     final isSkipped = resolution == CloudSyncResolution.skip;
-    final hasDetails =
-        item.fieldDiffs.isNotEmpty ||
-        (item.localSummary != null && item.remoteSummary != null);
+    final hasDetails = _itemHasDetails(item);
+    final isActiveConflict = item.isConflict && interactive && !isSkipped;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
+    return AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.smoothOut,
+      margin: const EdgeInsets.only(bottom: 7),
       decoration: BoxDecoration(
-        color: item.isConflict && interactive && !isSkipped
-            ? colors.warning.withValues(alpha: 0.1)
-            : colors.mutedBackground.withValues(alpha: isSkipped ? 0.45 : 0.75),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        color: isActiveConflict
+            ? colors.warning.withValues(alpha: 0.08)
+            : (isSkipped
+                  ? colors.mutedBackground.withValues(alpha: 0.45)
+                  : colors.elevatedBackground),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: item.isConflict && interactive && !isSkipped
-              ? colors.warning.withValues(alpha: 0.5)
+          color: isActiveConflict
+              ? colors.warning.withValues(alpha: 0.45)
               : colors.borderSubtle,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: hasDetails ? onToggleExpand : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stackControls = constraints.maxWidth < 520;
-                  final infoBlock = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          AppBadge(
-                            label: badgeLabel,
-                            icon: badgeIcon,
-                            variant: badgeVariant,
-                            shape: AppBadgeShape.pill,
-                            animate: false,
-                            fontSize: 10.5,
-                          ),
-                          if (item.isSecret) ...[
-                            const SizedBox(width: 5),
-                            Icon(
-                              Icons.lock_outline_rounded,
-                              size: 13,
-                              color: colors.textMuted,
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: hasDetails ? onToggleExpand : null,
+              splashFactory: NoSplash.splashFactory,
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              hoverColor: colors.mutedBackground.withValues(alpha: 0.45),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stackControls = constraints.maxWidth < 520;
+                    final infoBlock = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            AppBadge(
+                              label: badgeLabel,
+                              icon: badgeIcon,
+                              variant: badgeVariant,
+                              shape: AppBadgeShape.pill,
+                              animate: false,
+                              fontSize: 10.5,
                             ),
-                          ],
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isSkipped
-                                    ? colors.textMuted
-                                    : colors.textPrimary,
-                                decoration: isSkipped
-                                    ? TextDecoration.lineThrough
-                                    : null,
+                            if (item.isSecret) ...[
+                              const SizedBox(width: 5),
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 13,
+                                color: colors.textMuted,
+                              ),
+                            ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSkipped
+                                      ? colors.textMuted
+                                      : colors.textPrimary,
+                                  decoration: isSkipped
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
                               ),
                             ),
-                          ),
-                          if (hasDetails)
-                            Icon(
-                              expanded
-                                  ? Icons.expand_less_rounded
-                                  : Icons.expand_more_rounded,
-                              size: 16,
-                              color: colors.textMuted,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _buildSubtitleLine(l10n),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: colors.textSecondary,
+                            if (hasDetails)
+                              Icon(
+                                expanded
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                size: 16,
+                                color: colors.textMuted,
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
-                  );
-
-                  final controls = interactive
-                      ? _buildResolutionControls(context)
-                      : null;
-
-                  if (controls == null) return infoBlock;
-                  if (stackControls) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        infoBlock,
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: controls,
+                        const SizedBox(height: 3),
+                        Text(
+                          _buildSubtitleLine(l10n),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ],
                     );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: infoBlock),
-                      const SizedBox(width: 10),
-                      controls,
-                    ],
-                  );
-                },
+
+                    final controls = interactive
+                        ? _buildResolutionControls(context)
+                        : null;
+
+                    if (controls == null) return infoBlock;
+                    if (stackControls) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          infoBlock,
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: controls,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: infoBlock),
+                        const SizedBox(width: 10),
+                        controls,
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-          if (expanded && hasDetails)
-            Container(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.borderSubtle)),
-              ),
-              child: _buildFieldDiffTable(context),
-            ),
+          AppPanelReveal(
+            visible: expanded && hasDetails,
+            enableBlur: false,
+            child: !hasDetails
+                ? const SizedBox.shrink()
+                : Container(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                    decoration: BoxDecoration(
+                      color: colors.cardBackground,
+                      border: Border(
+                        top: BorderSide(color: colors.borderSubtle),
+                      ),
+                    ),
+                    child: _buildFieldDiffTable(context),
+                  ),
+          ),
         ],
       ),
     );
@@ -324,14 +359,27 @@ class _DiffItemCard extends StatelessWidget {
             ),
           ];
 
+    final isLocalWinning = resolution == CloudSyncResolution.keepLocal;
+    final isRemoteWinning = resolution == CloudSyncResolution.keepRemote;
+    final isLocalDestructive =
+        isLocalWinning &&
+        (item.action == CloudSyncDiffAction.deleteRemote ||
+            item.localSummary == '本地已删除');
+    final isRemoteDestructive =
+        isRemoteWinning &&
+        (item.action == CloudSyncDiffAction.deleteLocal ||
+            item.remoteSummary == '云端已删除');
+
+    final canQuickPickConflict = interactive && item.isConflict;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (item.localUpdatedAt != null || item.remoteUpdatedAt != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Wrap(
-              spacing: 12,
+              spacing: 14,
               runSpacing: 4,
               children: [
                 if (item.localUpdatedAt != null)
@@ -361,41 +409,58 @@ class _DiffItemCard extends StatelessWidget {
               ],
             ),
           ),
-        for (final diff in diffs)
+        for (var idx = 0; idx < diffs.length; idx++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: EdgeInsets.only(bottom: idx == diffs.length - 1 ? 0 : 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  diff.field,
+                  diffs[idx].field,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: colors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 LayoutBuilder(
                   builder: (context, c) {
                     final localBox = _DiffValueBox(
-                      prefix: '- ${l10n.cloudSyncDiffLocalSide}',
-                      value: diff.localValue ?? '(无)',
-                      tint: colors.errorSurface.withValues(alpha: 0.65),
-                      accent: colors.error,
+                      icon: Icons.laptop_mac_rounded,
+                      sideLabel: l10n.cloudSyncDiffLocalSide,
+                      value: diffs[idx].localValue ?? l10n.cloudSyncDiffEmptyValue,
+                      isEmpty: diffs[idx].localValue == null,
+                      isSelected: isLocalWinning,
+                      isDestructive: isLocalDestructive,
+                      selectedTag: l10n.cloudSyncDiffWinningTag,
+                      onSelectHeader: canQuickPickConflict
+                          ? () => onResolutionChanged(
+                              CloudSyncResolution.keepLocal,
+                            )
+                          : null,
                     );
                     final remoteBox = _DiffValueBox(
-                      prefix: '+ ${l10n.cloudSyncDiffRemoteSide}',
-                      value: diff.remoteValue ?? '(无)',
-                      tint: colors.success.withValues(alpha: 0.12),
-                      accent: colors.success,
+                      icon: Icons.cloud_outlined,
+                      sideLabel: l10n.cloudSyncDiffRemoteSide,
+                      value:
+                          diffs[idx].remoteValue ?? l10n.cloudSyncDiffEmptyValue,
+                      isEmpty: diffs[idx].remoteValue == null,
+                      isSelected: isRemoteWinning,
+                      isDestructive: isRemoteDestructive,
+                      selectedTag: l10n.cloudSyncDiffWinningTag,
+                      onSelectHeader: canQuickPickConflict
+                          ? () => onResolutionChanged(
+                              CloudSyncResolution.keepRemote,
+                            )
+                          : null,
                     );
                     if (c.maxWidth < 460) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           localBox,
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           remoteBox,
                         ],
                       );
@@ -404,7 +469,7 @@ class _DiffItemCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: localBox),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Expanded(child: remoteBox),
                       ],
                     );
@@ -419,45 +484,118 @@ class _DiffItemCard extends StatelessWidget {
 }
 
 class _DiffValueBox extends StatelessWidget {
-  final String prefix;
+  final IconData icon;
+  final String sideLabel;
   final String value;
-  final Color tint;
-  final Color accent;
+  final bool isEmpty;
+  final bool isSelected;
+  final bool isDestructive;
+  final String selectedTag;
+  final VoidCallback? onSelectHeader;
 
   const _DiffValueBox({
-    required this.prefix,
+    required this.icon,
+    required this.sideLabel,
     required this.value,
-    required this.tint,
-    required this.accent,
+    required this.isEmpty,
+    required this.isSelected,
+    required this.isDestructive,
+    required this.selectedTag,
+    this.onSelectHeader,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    final Color bgColor;
+    final Color borderColor;
+    final Color accentColor;
+
+    if (isDestructive) {
+      bgColor = colors.errorSurface.withValues(alpha: 0.7);
+      borderColor = colors.error.withValues(alpha: 0.45);
+      accentColor = colors.error;
+    } else if (isSelected) {
+      bgColor = colors.primaryTint.withValues(alpha: 0.65);
+      borderColor = colors.primary.withValues(alpha: 0.4);
+      accentColor = colors.primary;
+    } else {
+      bgColor = colors.elevatedBackground;
+      borderColor = colors.borderSubtle;
+      accentColor = colors.textMuted;
+    }
+
+    final header = Row(
+      children: [
+        Icon(icon, size: 12, color: accentColor),
+        const SizedBox(width: 4),
+        Text(
+          sideLabel,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: accentColor,
+          ),
+        ),
+        const Spacer(),
+        if (isSelected)
+          AppIconLabel(
+            leading: Icon(
+              isDestructive
+                  ? Icons.delete_outline_rounded
+                  : Icons.check_circle_rounded,
+              size: 11.5,
+              color: accentColor,
+            ),
+            label: selectedTag,
+            gap: 3,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: accentColor,
+            ),
+          ),
+      ],
+    );
+
+    return AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.smoothOut,
+      padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
       decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            prefix,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: accent,
+          if (onSelectHeader != null)
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onSelectHeader,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: header,
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: header,
             ),
-          ),
-          const SizedBox(height: 1),
           SelectableText(
             value,
             style: TextStyle(
               fontSize: 11.5,
-              color: colors.textPrimary,
-              height: 1.35,
+              fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+              color: isEmpty
+                  ? colors.textMuted
+                  : (isSelected ? colors.textPrimary : colors.textSecondary),
+              height: 1.4,
             ),
           ),
         ],

@@ -4,6 +4,7 @@ import '../../../../data/models/cloud_sync_models.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
@@ -11,11 +12,16 @@ import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_icon_label.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
+import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
+import '../../settings/widgets/settings_shared.dart';
 import '../view_models/studio_view_model.dart';
+import 'cloud_sync/cloud_sync_shared.dart';
 
 part 'cloud_sync/cloud_sync_diff_cards.dart';
+part 'cloud_sync/cloud_sync_history_dialog.dart';
 
 /// 交互式两阶段云同步入口（供云同步设置页与快捷浮窗共用）：
 /// 1. 拉取预览计划（零写入、1 次请求）
@@ -47,17 +53,27 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
 
 enum _DiffFilter { all, conflict, upload, download, delete, skipped }
 
-String _scopeDisplayLabel(AppLocalizations l10n, CloudSyncScope scope) =>
-    switch (scope) {
-      CloudSyncScope.promptLibrary => l10n.cloudSyncScopePromptLibrary,
-      CloudSyncScope.promptInbox => l10n.cloudSyncScopePromptInbox,
-      CloudSyncScope.agentBundle => l10n.cloudSyncScopeAgentBundle,
-      CloudSyncScope.preferences => l10n.cloudSyncScopePreferences,
-      CloudSyncScope.usageLedger => l10n.cloudSyncScopeUsageLedger,
-      CloudSyncScope.providerProfiles => l10n.cloudSyncScopeProviderProfiles,
-      CloudSyncScope.sessions => l10n.cloudSyncScopeSessions,
-      CloudSyncScope.libraryVectors => l10n.cloudSyncScopeLibraryVectors,
-    };
+bool _itemHasDetails(CloudSyncDiffItem item) =>
+    item.fieldDiffs.isNotEmpty ||
+    (item.localSummary != null && item.remoteSummary != null);
+
+bool _itemMatchesQuery(CloudSyncDiffItem item, String query) {
+  if (query.isEmpty) return true;
+  final q = query.toLowerCase();
+  if (item.title.toLowerCase().contains(q) ||
+      item.subtitle.toLowerCase().contains(q) ||
+      item.itemKey.toLowerCase().contains(q)) {
+    return true;
+  }
+  for (final d in item.fieldDiffs) {
+    if (d.field.toLowerCase().contains(q) ||
+        (d.localValue?.toLowerCase().contains(q) ?? false) ||
+        (d.remoteValue?.toLowerCase().contains(q) ?? false)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /// 同步变更预览与冲突裁决弹窗
 class CloudSyncDiffDialog extends StatefulWidget {
@@ -85,7 +101,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
   late final Set<String> _expandedIds;
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
+  final TextEditingController _searchController = TextEditingController();
   _DiffFilter _filter = _DiffFilter.all;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -96,16 +114,14 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
     // 冲突项默认展开字段级 Diff，方便直接对比两边差异
     _expandedIds = {
       for (final item in widget.plan.items)
-        if (item.isConflict && item.fieldDiffs.isNotEmpty) item.id,
+        if (item.isConflict && _itemHasDetails(item)) item.id,
     };
-    if (widget.plan.hasConflicts) {
-      _filter = _DiffFilter.all;
-    }
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -114,6 +130,20 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
       for (final item in widget.plan.items) {
         if (item.isConflict) {
           _resolutions[item.id] = choice;
+        }
+      }
+    });
+  }
+
+  void _toggleExpandAll(List<CloudSyncDiffItem> expandable, bool allExpanded) {
+    setState(() {
+      if (allExpanded) {
+        for (final item in expandable) {
+          _expandedIds.remove(item.id);
+        }
+      } else {
+        for (final item in expandable) {
+          _expandedIds.add(item.id);
         }
       }
     });
@@ -149,6 +179,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
 
   List<CloudSyncDiffItem> _filteredItems() {
     return widget.plan.items.where((item) {
+      if (!_itemMatchesQuery(item, _searchQuery)) return false;
       return switch (_filter) {
         _DiffFilter.all => true,
         _DiffFilter.conflict => item.isConflict,
@@ -176,53 +207,90 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
     final activeCount =
         effective.upload + effective.download + effective.delete;
     final visible = _filteredItems();
+    final expandableVisible = [
+      for (final item in visible)
+        if (_itemHasDetails(item)) item,
+    ];
+    final allExpanded =
+        expandableVisible.isNotEmpty &&
+        expandableVisible.every((i) => _expandedIds.contains(i.id));
 
     final filterItems = <AppSegmentedItem<_DiffFilter>>[
       AppSegmentedItem(
         value: _DiffFilter.all,
         label: l10n.cloudSyncDiffFilterAll(items.length),
       ),
-      if (conflictCount > 0)
+      if (conflictCount > 0 || _filter == _DiffFilter.conflict)
         AppSegmentedItem(
           value: _DiffFilter.conflict,
           label: l10n.cloudSyncDiffFilterConflict(conflictCount),
           icon: Icons.warning_amber_rounded,
+          activeColor: colors.warning,
         ),
-      if (uploadCount > 0)
+      if (uploadCount > 0 || _filter == _DiffFilter.upload)
         AppSegmentedItem(
           value: _DiffFilter.upload,
           label: l10n.cloudSyncDiffFilterUpload(uploadCount),
           icon: Icons.cloud_upload_outlined,
         ),
-      if (downloadCount > 0)
+      if (downloadCount > 0 || _filter == _DiffFilter.download)
         AppSegmentedItem(
           value: _DiffFilter.download,
           label: l10n.cloudSyncDiffFilterDownload(downloadCount),
           icon: Icons.cloud_download_outlined,
+          activeColor: colors.success,
         ),
-      if (deleteCount > 0)
+      if (deleteCount > 0 || _filter == _DiffFilter.delete)
         AppSegmentedItem(
           value: _DiffFilter.delete,
           label: l10n.cloudSyncDiffFilterDelete(deleteCount),
           icon: Icons.delete_outline_rounded,
+          activeColor: colors.error,
+        ),
+      if (effective.skip > 0 || _filter == _DiffFilter.skipped)
+        AppSegmentedItem(
+          value: _DiffFilter.skipped,
+          label: l10n.cloudSyncDiffFilterSkipped(effective.skip),
+          icon: Icons.block_rounded,
         ),
     ];
 
+    // 「全部」视图下冲突项置顶单独展示，其余按作用域分组，避免冲突被淹没
+    final pinnedConflicts = _filter == _DiffFilter.all
+        ? [
+            for (final item in visible)
+              if (item.isConflict) item,
+          ]
+        : const <CloudSyncDiffItem>[];
+    final regularItems = _filter == _DiffFilter.all
+        ? [
+            for (final item in visible)
+              if (!item.isConflict) item,
+          ]
+        : visible;
+
     final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
-    for (final item in visible) {
+    for (final item in regularItems) {
       grouped.putIfAbsent(item.scope, () => []).add(item);
     }
 
+    final subtitle = conflictCount > 0
+        ? l10n.cloudSyncDiffSubtitleWithConflicts(items.length, conflictCount)
+        : l10n.cloudSyncDiffSubtitle(items.length);
+
     return AppDialogScaffold(
       title: l10n.cloudSyncDiffTitle,
-      width: 780,
-      maxHeight: 680,
+      subtitle: subtitle,
+      width: 820,
+      maxHeight: 700,
+      radius: AppRadius.xl,
+      surfaceColor: colors.canvasBackground,
       minimalChrome: true,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            padding: const EdgeInsets.fromLTRB(22, 4, 22, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -234,17 +302,49 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     ),
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: colors.warning.withValues(alpha: 0.12),
+                      color: colors.warning.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(
-                        color: colors.warning.withValues(alpha: 0.4),
+                        color: colors.warning.withValues(alpha: 0.35),
                       ),
                     ),
-                    child: Text(
-                      widget.plan.warnings.join('\n'),
-                      style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            size: 15,
+                            color: colors.warning,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            widget.plan.warnings.join('\n'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                ],
+                if (items.length >= 6) ...[
+                  AppSearchField(
+                    controller: _searchController,
+                    hintText: l10n.cloudSyncDiffSearchHint,
+                    height: 32,
+                    fontSize: 12,
+                    debounceDuration: Duration.zero,
+                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                    onClear: () => setState(() => _searchQuery = ''),
+                  ),
+                  const SizedBox(height: 8),
                 ],
                 Wrap(
                   spacing: 8,
@@ -259,10 +359,29 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                       onValueChanged: (v) => setState(() => _filter = v),
                       items: filterItems,
                     ),
-                    if (conflictCount > 0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (expandableVisible.isNotEmpty)
+                          AppActionButton(
+                            icon: allExpanded
+                                ? Icons.unfold_less_rounded
+                                : Icons.unfold_more_rounded,
+                            label: allExpanded
+                                ? l10n.cloudSyncDiffCollapseAll
+                                : l10n.cloudSyncDiffExpandAll,
+                            variant: AppActionButtonVariant.ghost,
+                            height: 28,
+                            iconSize: 14,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            onPressed: () => _toggleExpandAll(
+                              expandableVisible,
+                              allExpanded,
+                            ),
+                          ),
+                        if (conflictCount > 0) ...[
                           AppActionButton(
                             label: l10n.cloudSyncDiffBulkKeepLocal,
                             variant: AppActionButtonVariant.outlined,
@@ -271,7 +390,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             onPressed: () =>
                                 _setAllConflicts(CloudSyncResolution.keepLocal),
                           ),
-                          const SizedBox(width: 6),
                           AppActionButton(
                             label: l10n.cloudSyncDiffBulkKeepRemote,
                             variant: AppActionButtonVariant.outlined,
@@ -282,31 +400,41 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             ),
                           ),
                         ],
-                      ),
+                      ],
+                    ),
                   ],
                 ),
               ],
             ),
           ),
           Expanded(
-            child: visible.isEmpty
-                ? Center(
-                    child: AppEmptyState(
-                      icon: Icons.check_circle_outline_rounded,
-                      title: l10n.cloudSyncDiffNoMatchingItems,
-                    ),
-                  )
-                : ListView(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
-                    children: [
-                      for (final scope in CloudSyncScope.orderedAll)
-                        if (grouped.containsKey(scope)) ...[
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: colors.borderSubtle),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: visible.isEmpty
+                  ? Center(
+                      child: AppEmptyState(
+                        icon: Icons.check_circle_outline_rounded,
+                        title: l10n.cloudSyncDiffNoMatchingItems,
+                      ),
+                    )
+                  : ListView(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      children: [
+                        if (pinnedConflicts.isNotEmpty) ...[
                           _ScopeGroupHeader(
-                            title: _scopeDisplayLabel(l10n, scope),
-                            count: grouped[scope]!.length,
+                            title: l10n.cloudSyncDiffActionConflict,
+                            icon: Icons.warning_amber_rounded,
+                            accentColor: colors.warning,
+                            count: pinnedConflicts.length,
                           ),
-                          for (final item in grouped[scope]!)
+                          for (final item in pinnedConflicts)
                             _DiffItemCard(
                               item: item,
                               resolution:
@@ -323,21 +451,73 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                                 () => _resolutions[item.id] = next,
                               ),
                             ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                         ],
-                    ],
-                  ),
+                        for (final scope in CloudSyncScope.orderedAll)
+                          if (grouped.containsKey(scope)) ...[
+                            _ScopeGroupHeader(
+                              title: cloudSyncScopeLabel(l10n, scope),
+                              icon: cloudSyncScopeIcon(scope),
+                              count: grouped[scope]!.length,
+                            ),
+                            for (final item in grouped[scope]!)
+                              _DiffItemCard(
+                                item: item,
+                                resolution:
+                                    _resolutions[item.id] ??
+                                    item.defaultResolution,
+                                expanded: _expandedIds.contains(item.id),
+                                interactive: true,
+                                onToggleExpand: () => setState(() {
+                                  if (!_expandedIds.remove(item.id)) {
+                                    _expandedIds.add(item.id);
+                                  }
+                                }),
+                                onResolutionChanged: (next) => setState(
+                                  () => _resolutions[item.id] = next,
+                                ),
+                              ),
+                            const SizedBox(height: 10),
+                          ],
+                      ],
+                    ),
+            ),
           ),
         ],
       ),
-      footerLeading: Text(
-        l10n.cloudSyncDiffFooterSummary(
-          effective.upload,
-          effective.download,
-          effective.delete,
-          effective.skip,
+      footerLeading: Flexible(
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (effective.upload > 0)
+              CloudSyncDeltaMetric(
+                icon: Icons.cloud_upload_outlined,
+                label: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
+                color: colors.primary,
+              ),
+            if (effective.download > 0)
+              CloudSyncDeltaMetric(
+                icon: Icons.cloud_download_outlined,
+                label:
+                    '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
+                color: colors.success,
+              ),
+            if (effective.delete > 0)
+              CloudSyncDeltaMetric(
+                icon: Icons.delete_outline_rounded,
+                label: l10n.cloudSyncDiffFilterDelete(effective.delete),
+                color: colors.error,
+              ),
+            if (effective.skip > 0 || activeCount == 0)
+              CloudSyncDeltaMetric(
+                icon: Icons.block_rounded,
+                label: '${l10n.cloudSyncDiffSkip} ${effective.skip}',
+                color: colors.textMuted,
+              ),
+          ],
         ),
-        style: TextStyle(fontSize: 12, color: colors.textSecondary),
       ),
       actions: [
         AppActionButton(
@@ -349,7 +529,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         AppActionButton(
           key: const Key('cloud_sync_diff_confirm_button'),
           icon: Icons.cloud_done_outlined,
-          label: l10n.cloudSyncDiffConfirmButton,
+          label: activeCount > 0
+              ? l10n.cloudSyncDiffConfirmWithCount(activeCount)
+              : l10n.cloudSyncDiffConfirmButton,
           variant: AppActionButtonVariant.primary,
           onPressed: activeCount == 0
               ? null
@@ -358,392 +540,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                 ).pop(Map<String, CloudSyncResolution>.of(_resolutions)),
         ),
       ],
-    );
-  }
-}
-
-/// 同步历史记录与历次 Diff 回看弹窗
-class CloudSyncHistoryDialog extends StatefulWidget {
-  final List<CloudSyncHistoryRecord> history;
-
-  const CloudSyncHistoryDialog({super.key, required this.history});
-
-  static Future<void> show(
-    BuildContext context, {
-    required List<CloudSyncHistoryRecord> history,
-  }) {
-    return AppDialogScaffold.show<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) => CloudSyncHistoryDialog(history: history),
-    );
-  }
-
-  @override
-  State<CloudSyncHistoryDialog> createState() => _CloudSyncHistoryDialogState();
-}
-
-class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
-  int _selectedIndex = 0;
-  _DiffFilter _filter = _DiffFilter.all;
-  final Set<String> _expandedIds = {};
-  late final SmoothWheelScrollController _detailScroll =
-      SmoothWheelScrollController();
-
-  @override
-  void dispose() {
-    _detailScroll.dispose();
-    super.dispose();
-  }
-
-  String _modeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-    if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
-    return switch (rec.mode) {
-      PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
-      PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
-      PromptLibrarySyncMode.merge => l10n.cloudSyncHistoryModeManual,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final history = widget.history;
-
-    if (history.isEmpty) {
-      return AppDialogScaffold(
-        title: l10n.cloudSyncHistoryTitle,
-        width: 520,
-        minimalChrome: true,
-        body: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-          child: AppEmptyState(
-            icon: Icons.history_rounded,
-            title: l10n.cloudSyncHistoryEmpty,
-          ),
-        ),
-        actions: [
-          AppActionButton(
-            label: l10n.close,
-            variant: AppActionButtonVariant.outlined,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      );
-    }
-
-    final safeIdx = _selectedIndex.clamp(0, history.length - 1);
-    final selected = history[safeIdx];
-    final items = selected.items;
-    final uploadCount = items
-        .where(
-          (i) =>
-              i.appliedResolution == CloudSyncResolution.keepLocal &&
-              i.action != CloudSyncDiffAction.deleteRemote,
-        )
-        .length;
-    final downloadCount = items
-        .where(
-          (i) =>
-              i.appliedResolution == CloudSyncResolution.keepRemote &&
-              i.action != CloudSyncDiffAction.deleteLocal,
-        )
-        .length;
-    final deleteCount = items
-        .where(
-          (i) =>
-              (i.appliedResolution == CloudSyncResolution.keepLocal &&
-                  i.action == CloudSyncDiffAction.deleteRemote) ||
-              (i.appliedResolution == CloudSyncResolution.keepRemote &&
-                  i.action == CloudSyncDiffAction.deleteLocal),
-        )
-        .length;
-    final skippedCount = items
-        .where((i) => i.appliedResolution == CloudSyncResolution.skip)
-        .length;
-
-    final filtered = items.where((item) {
-      final res = item.appliedResolution ?? item.defaultResolution;
-      return switch (_filter) {
-        _DiffFilter.all => true,
-        _DiffFilter.conflict => item.isConflict,
-        _DiffFilter.upload =>
-          res == CloudSyncResolution.keepLocal &&
-              item.action != CloudSyncDiffAction.deleteRemote,
-        _DiffFilter.download =>
-          res == CloudSyncResolution.keepRemote &&
-              item.action != CloudSyncDiffAction.deleteLocal,
-        _DiffFilter.delete =>
-          (res == CloudSyncResolution.keepLocal &&
-                  item.action == CloudSyncDiffAction.deleteRemote) ||
-              (res == CloudSyncResolution.keepRemote &&
-                  item.action == CloudSyncDiffAction.deleteLocal),
-        _DiffFilter.skipped => res == CloudSyncResolution.skip,
-      };
-    }).toList(growable: false);
-
-    final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
-    for (final item in filtered) {
-      grouped.putIfAbsent(item.scope, () => []).add(item);
-    }
-
-    return AppDialogScaffold(
-      title: l10n.cloudSyncHistoryTitle,
-      width: 820,
-      maxHeight: 680,
-      minimalChrome: true,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 620;
-          final recordList = _buildRecordSelector(
-            context,
-            history: history,
-            selectedIndex: safeIdx,
-            horizontal: isNarrow,
-          );
-          final detailPane = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        AppBadge(
-                          label: _modeLabel(l10n, selected),
-                          variant: selected.isAuto
-                              ? AppBadgeVariant.neutral
-                              : AppBadgeVariant.primary,
-                          shape: AppBadgeShape.pill,
-                          animate: false,
-                        ),
-                        Text(
-                          DateFormat(
-                            'yyyy-MM-dd HH:mm:ss',
-                          ).format(selected.syncedAt.toLocal()),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          '↑${selected.pushedCount} · ↓${selected.pulledCount} · ${selected.httpRequests} req',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (items.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      AppSegmentedPillBar<_DiffFilter>(
-                        scrollable: true,
-                        variant: AppPillVariant.soft,
-                        selectedValue: _filter,
-                        onValueChanged: (v) => setState(() => _filter = v),
-                        items: [
-                          AppSegmentedItem(
-                            value: _DiffFilter.all,
-                            label: l10n.cloudSyncDiffFilterAll(items.length),
-                          ),
-                          if (uploadCount > 0)
-                            AppSegmentedItem(
-                              value: _DiffFilter.upload,
-                              label: l10n.cloudSyncDiffFilterUpload(
-                                uploadCount,
-                              ),
-                            ),
-                          if (downloadCount > 0)
-                            AppSegmentedItem(
-                              value: _DiffFilter.download,
-                              label: l10n.cloudSyncDiffFilterDownload(
-                                downloadCount,
-                              ),
-                            ),
-                          if (deleteCount > 0)
-                            AppSegmentedItem(
-                              value: _DiffFilter.delete,
-                              label: l10n.cloudSyncDiffFilterDelete(
-                                deleteCount,
-                              ),
-                            ),
-                          if (skippedCount > 0)
-                            AppSegmentedItem(
-                              value: _DiffFilter.skipped,
-                              label: l10n.cloudSyncDiffFilterSkipped(
-                                skippedCount,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: filtered.isEmpty
-                    ? Center(
-                        child: AppEmptyState(
-                          icon: Icons.check_circle_outline_rounded,
-                          title: items.isEmpty
-                              ? l10n.cloudSyncSummaryUpToDate(
-                                  selected.httpRequests,
-                                )
-                              : l10n.cloudSyncDiffNoMatchingItems,
-                        ),
-                      )
-                    : ListView(
-                        controller: _detailScroll,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                        children: [
-                          for (final scope in CloudSyncScope.orderedAll)
-                            if (grouped.containsKey(scope)) ...[
-                              _ScopeGroupHeader(
-                                title: _scopeDisplayLabel(l10n, scope),
-                                count: grouped[scope]!.length,
-                              ),
-                              for (final item in grouped[scope]!)
-                                _DiffItemCard(
-                                  item: item,
-                                  resolution:
-                                      item.appliedResolution ??
-                                      item.defaultResolution,
-                                  expanded: _expandedIds.contains(
-                                    '${selected.id}:${item.id}',
-                                  ),
-                                  interactive: false,
-                                  onToggleExpand: () => setState(() {
-                                    final key = '${selected.id}:${item.id}';
-                                    if (!_expandedIds.remove(key)) {
-                                      _expandedIds.add(key);
-                                    }
-                                  }),
-                                  onResolutionChanged: (_) {},
-                                ),
-                              const SizedBox(height: 8),
-                            ],
-                        ],
-                      ),
-              ),
-            ],
-          );
-
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: 54, child: recordList),
-                const SizedBox(height: 6),
-                Expanded(child: detailPane),
-              ],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(width: 210, child: recordList),
-              VerticalDivider(width: 1, color: colors.borderSubtle),
-              Expanded(child: detailPane),
-            ],
-          );
-        },
-      ),
-      actions: [
-        AppActionButton(
-          label: l10n.close,
-          variant: AppActionButtonVariant.outlined,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRecordSelector(
-    BuildContext context, {
-    required List<CloudSyncHistoryRecord> history,
-    required int selectedIndex,
-    required bool horizontal,
-  }) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    return ListView.separated(
-      scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
-      padding: EdgeInsets.fromLTRB(
-        horizontal ? 16 : 12,
-        4,
-        horizontal ? 16 : 10,
-        horizontal ? 4 : 12,
-      ),
-      itemCount: history.length,
-      separatorBuilder: (_, _) =>
-          SizedBox(width: horizontal ? 8 : 0, height: horizontal ? 0 : 6),
-      itemBuilder: (context, idx) {
-        final rec = history[idx];
-        final isSel = idx == selectedIndex;
-        final timeStr = DateFormat('MM-dd HH:mm').format(rec.syncedAt.toLocal());
-        return InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: () => setState(() {
-            _selectedIndex = idx;
-            _filter = _DiffFilter.all;
-          }),
-          child: Container(
-            width: horizontal ? 154 : null,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSel ? colors.primaryTint : colors.mutedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: isSel
-                    ? colors.primary.withValues(alpha: 0.45)
-                    : colors.borderSubtle,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        timeStr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSel ? FontWeight.w600 : FontWeight.w500,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _modeLabel(l10n, rec),
-                      style: TextStyle(fontSize: 10, color: colors.textMuted),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '↑${rec.pushedCount}  ↓${rec.pulledCount}${rec.skippedCount > 0 ? '  ⊘${rec.skippedCount}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

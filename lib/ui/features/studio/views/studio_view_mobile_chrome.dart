@@ -18,6 +18,7 @@ class _MobileTopBar extends StatefulWidget {
   final Listenable cloudSyncNotifier;
   final bool Function() isCloudSyncing;
   final bool Function() hasCloudSyncError;
+  final bool Function() hasCloudSyncConflicts;
   final ValueChanged<StudioSidebarTab> onStudioTabSelected;
   final ValueChanged<BuildContext> onOpenNotifications;
   final VoidCallback onOpenCloudSync;
@@ -38,6 +39,7 @@ class _MobileTopBar extends StatefulWidget {
     required this.cloudSyncNotifier,
     required this.isCloudSyncing,
     required this.hasCloudSyncError,
+    required this.hasCloudSyncConflicts,
     required this.onStudioTabSelected,
     required this.onOpenNotifications,
     required this.onOpenCloudSync,
@@ -143,6 +145,7 @@ class _MobileTopBarState extends WindowControlsState<_MobileTopBar> {
                 builder: (context, _) {
                   final syncing = widget.isCloudSyncing();
                   final hasError = widget.hasCloudSyncError();
+                  final hasConflicts = widget.hasCloudSyncConflicts();
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -156,7 +159,7 @@ class _MobileTopBarState extends WindowControlsState<_MobileTopBar> {
                         tooltip: l10n.cloudSyncSidebarTooltip,
                         onPressed: widget.onOpenCloudSync,
                       ),
-                      if (syncing || hasError)
+                      if (syncing || hasError || hasConflicts)
                         Positioned(
                           top: 4,
                           right: 4,
@@ -167,6 +170,8 @@ class _MobileTopBarState extends WindowControlsState<_MobileTopBar> {
                               decoration: BoxDecoration(
                                 color: hasError
                                     ? colors.error
+                                    : hasConflicts
+                                    ? colors.warning
                                     : colors.primary,
                                 shape: BoxShape.circle,
                                 border: Border.all(

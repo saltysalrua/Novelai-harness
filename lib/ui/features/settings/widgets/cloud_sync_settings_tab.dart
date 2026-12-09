@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -17,6 +16,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../../studio/widgets/cloud_sync/cloud_sync_shared.dart';
 import '../../studio/widgets/cloud_sync_diff_dialog.dart';
 import 'settings_shared.dart';
 
@@ -173,8 +173,32 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
   String _statusMessage = '';
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
+  late Listenable _mergedListenable;
 
   CloudSyncSettingsDraft get _draft => widget.draft;
+
+  Listenable _buildMergedListenable() => Listenable.merge([
+    widget.viewModel.cloudSyncNotifier,
+    _draft.endpointController,
+    _draft.tokenController,
+    _draft.namespaceController,
+    _draft.e2eePassphraseController,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _mergedListenable = _buildMergedListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant CloudSyncSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.draft != widget.draft ||
+        oldWidget.viewModel != widget.viewModel) {
+      _mergedListenable = _buildMergedListenable();
+    }
+  }
 
   @override
   void dispose() {
@@ -305,25 +329,13 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
     }
   }
 
-  String _scopeTitle(AppLocalizations l10n, CloudSyncScope scope) =>
-      switch (scope) {
-        CloudSyncScope.promptLibrary => l10n.cloudSyncScopePromptLibrary,
-        CloudSyncScope.promptInbox => l10n.cloudSyncScopePromptInbox,
-        CloudSyncScope.agentBundle => l10n.cloudSyncScopeAgentBundle,
-        CloudSyncScope.preferences => l10n.cloudSyncScopePreferences,
-        CloudSyncScope.usageLedger => l10n.cloudSyncScopeUsageLedger,
-        CloudSyncScope.providerProfiles => l10n.cloudSyncScopeProviderProfiles,
-        CloudSyncScope.sessions => l10n.cloudSyncScopeSessions,
-        CloudSyncScope.libraryVectors => l10n.cloudSyncScopeLibraryVectors,
-      };
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
 
     return ListenableBuilder(
-      listenable: widget.viewModel.cloudSyncNotifier,
+      listenable: _mergedListenable,
       builder: (context, _) {
         final ctrl = widget.viewModel.cloudSync;
         final syncing = ctrl.isSyncing;
@@ -333,12 +345,10 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
         final draftCfg = _draft.toConfig();
         final isReady =
             draftCfg.isConfigured && draftCfg.resolveApiUri('/api/health') != null;
-        final lastSync = ctrl.lastSyncAt;
-        final lastSyncText = lastSync != null
-            ? l10n.librarySyncLastSynced(
-                DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal()),
-              )
-            : l10n.librarySyncNeverSynced;
+        final host = cloudSyncDisplayHost(draftCfg);
+        final hostLabel = host != null
+            ? '$host · ${draftCfg.normalizedNamespace}'
+            : null;
         final budgetOptions = <int>{
           ..._budgetPresets,
           _draft.dailyRequestBudget,
@@ -399,114 +409,29 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                       ],
                     ),
                   ),
-                  SettingsSoftContainer(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            AppBadge.pill(
-                              label: syncing
-                                  ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
-                                  : !isReady
-                                  ? l10n.librarySyncStatusUnconfigured
-                                  : _legacyWorkerDetected
-                                  ? 'Worker v1'
-                                  : l10n.librarySyncStatusConfigured,
-                              variant: syncing
-                                  ? AppBadgeVariant.primary
-                                  : !isReady || _legacyWorkerDetected
-                                  ? AppBadgeVariant.warning
-                                  : AppBadgeVariant.success,
-                            ),
-                            AppBadge.pill(
-                              label: l10n.cloudSyncDailyBudgetUsage(
-                                ctrl.dailyRequestsUsed,
-                                _draft.dailyRequestBudget,
-                              ),
-                              variant:
-                                  ctrl.dailyRequestsUsed >=
-                                      _draft.dailyRequestBudget
-                                  ? AppBadgeVariant.error
-                                  : AppBadgeVariant.neutral,
-                            ),
-                            Text(
-                              lastSyncText,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (ctrl.hasPendingConflicts) ...[
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.warning.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              border: Border.all(
-                                color: colors.warning.withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.warning_amber_rounded,
-                                  size: 16,
-                                  color: colors.warning,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    l10n.cloudSyncPendingConflictsBanner(
-                                      ctrl.pendingConflictCount,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                AppActionButton(
-                                  label: l10n.cloudSyncResolveConflictsButton,
-                                  variant: AppActionButtonVariant.outlined,
-                                  height: 28,
-                                  onPressed: (!isReady || busy)
-                                      ? null
-                                      : () => _handleSync(
-                                          PromptLibrarySyncMode.merge,
-                                        ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (_statusMessage.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          SettingsStatusBanner(
-                            isSuccess: _statusIsSuccess,
-                            message: _statusMessage,
-                          ),
-                        ] else if (ctrl.lastSyncError != null &&
-                            ctrl.lastSyncError!.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          SettingsStatusBanner(
-                            isSuccess: false,
-                            message: l10n.librarySyncFailed(ctrl.lastSyncError!),
-                          ),
-                        ],
-                      ],
-                    ),
+                  CloudSyncStatusCard(
+                    isReady: isReady,
+                    isSyncing: syncing,
+                    isTesting: testing,
+                    isCleaningUp: cleaning,
+                    legacyWorkerDetected:
+                        _legacyWorkerDetected ||
+                        ctrl.lastWorkerProtocolVersion == 1,
+                    syncStage: ctrl.syncStage,
+                    hostLabel: hostLabel,
+                    lastSyncAt: ctrl.lastSyncAt,
+                    lastResult: ctrl.lastSyncResult,
+                    dailyRequestsUsed: ctrl.dailyRequestsUsed,
+                    dailyRequestBudget: _draft.dailyRequestBudget,
+                    pendingConflictCount: ctrl.pendingConflictCount,
+                    isAutoPausedByFailures: ctrl.isAutoPausedByFailures,
+                    e2eeActive: draftCfg.canSyncSecretsE2ee,
+                    statusMessage: _statusMessage,
+                    statusIsSuccess: _statusIsSuccess,
+                    lastSyncError: ctrl.lastSyncError,
+                    onResolveConflicts: (!isReady || busy)
+                        ? null
+                        : () => _handleSync(PromptLibrarySyncMode.merge),
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
@@ -547,6 +472,19 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        AppBadge(
+                          label: l10n.cloudSyncScopesEnabledCount(
+                            _draft.enabledScopes.length,
+                            CloudSyncScope.orderedAll.length,
+                          ),
+                          variant: _draft.enabledScopes.isEmpty
+                              ? AppBadgeVariant.warning
+                              : AppBadgeVariant.neutral,
+                          shape: AppBadgeShape.pill,
+                          animate: false,
+                          fontSize: 10.5,
+                        ),
+                        const SizedBox(width: 8),
                         AppActionButton(
                           label: l10n.cloudSyncSelectDefaultScopes,
                           variant: AppActionButtonVariant.ghost,
@@ -574,7 +512,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                   for (final scope in CloudSyncScope.orderedAll) ...[
                     AppSettingTile.switchTile(
                       key: Key('cloud_sync_scope_${scope.id}'),
-                      title: _scopeTitle(l10n, scope),
+                      title: cloudSyncScopeLabel(l10n, scope),
                       value: _draft.enabledScopes.contains(scope),
                       onChanged: (enabled) => _mutate(() {
                         final next = Set<CloudSyncScope>.from(
@@ -610,6 +548,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                 enableBlur: false,
                                 child: AppSettingTile(
                                   title: l10n.cloudSyncE2eePassphraseTitle,
+                                  subtitle:
+                                      _draft.e2eePassphraseController.text
+                                          .trim()
+                                          .isEmpty
+                                      ? l10n.cloudSyncE2eePassphraseRequired
+                                      : null,
                                   control: SettingsKeyField(
                                     controller: _draft.e2eePassphraseController,
                                     hintText: l10n.cloudSyncE2eePassphraseHint,
@@ -716,25 +660,39 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                             AppActionButton(
                               icon: Icons.cloud_upload_outlined,
                               label: l10n.librarySyncForcePushMenu,
-                              variant: AppActionButtonVariant.outlined,
+                              variant:
+                                  _pendingOverwriteMode ==
+                                      PromptLibrarySyncMode.forcePush
+                                  ? AppActionButtonVariant.danger
+                                  : AppActionButtonVariant.outlined,
                               onPressed:
                                   (!isReady || busy || !draftCfg.hasAnyEnabledScope)
                                   ? null
                                   : () => setState(
                                       () => _pendingOverwriteMode =
-                                          PromptLibrarySyncMode.forcePush,
+                                          _pendingOverwriteMode ==
+                                              PromptLibrarySyncMode.forcePush
+                                          ? null
+                                          : PromptLibrarySyncMode.forcePush,
                                     ),
                             ),
                             AppActionButton(
                               icon: Icons.cloud_download_outlined,
                               label: l10n.librarySyncForcePullMenu,
-                              variant: AppActionButtonVariant.outlined,
+                              variant:
+                                  _pendingOverwriteMode ==
+                                      PromptLibrarySyncMode.forcePull
+                                  ? AppActionButtonVariant.danger
+                                  : AppActionButtonVariant.outlined,
                               onPressed:
                                   (!isReady || busy || !draftCfg.hasAnyEnabledScope)
                                   ? null
                                   : () => setState(
                                       () => _pendingOverwriteMode =
-                                          PromptLibrarySyncMode.forcePull,
+                                          _pendingOverwriteMode ==
+                                              PromptLibrarySyncMode.forcePull
+                                          ? null
+                                          : PromptLibrarySyncMode.forcePull,
                                     ),
                             ),
                           ],

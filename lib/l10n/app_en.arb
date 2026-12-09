@@ -2647,5 +2647,47 @@
       "count": {"type": "int"}
     }
   },
-  "cloudSyncResolveConflictsButton": "Resolve"
+  "cloudSyncResolveConflictsButton": "Resolve",
+  "cloudSyncQuickConfigureNow": "Configure",
+  "cloudSyncRecentActivity": "Recent",
+  "cloudSyncScopesEnabledCount": "{enabled} / {total} enabled",
+  "@cloudSyncScopesEnabledCount": {
+    "placeholders": {
+      "enabled": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "cloudSyncAutoPausedBanner": "Auto-sync paused after repeated failures. Sync manually or check connection",
+  "cloudSyncE2eePassphraseRequired": "Enter a passphrase to enable encrypted key sync",
+  "cloudSyncDiffExpandAll": "Expand all",
+  "cloudSyncDiffCollapseAll": "Collapse all",
+  "cloudSyncDiffSearchHint": "Search changes...",
+  "cloudSyncDiffWinningTag": "Selected",
+  "cloudSyncDiffEmptyValue": "None",
+  "cloudSyncDiffConfirmWithCount": "Confirm Sync ({count})",
+  "@cloudSyncDiffConfirmWithCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffSubtitle": "{total} changes",
+  "@cloudSyncDiffSubtitle": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "cloudSyncDiffSubtitleWithConflicts": "{total} changes · {conflicts} conflicts",
+  "@cloudSyncDiffSubtitleWithConflicts": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "conflicts": {"type": "int"}
+    }
+  },
+  "cloudSyncHistoryRequestsLabel": "{count} reqs",
+  "@cloudSyncHistoryRequestsLabel": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cloudSyncErrorCopied": "Error copied"
 }

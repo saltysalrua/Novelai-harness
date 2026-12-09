@@ -10601,6 +10601,96 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'处理冲突'**
   String get cloudSyncResolveConflictsButton;
+
+  /// No description provided for @cloudSyncQuickConfigureNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往配置'**
+  String get cloudSyncQuickConfigureNow;
+
+  /// No description provided for @cloudSyncRecentActivity.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近记录'**
+  String get cloudSyncRecentActivity;
+
+  /// No description provided for @cloudSyncScopesEnabledCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已启用 {enabled} / {total}'**
+  String cloudSyncScopesEnabledCount(int enabled, int total);
+
+  /// No description provided for @cloudSyncAutoPausedBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步连续失败已暂停，请手动同步或检查连接'**
+  String get cloudSyncAutoPausedBanner;
+
+  /// No description provided for @cloudSyncE2eePassphraseRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写加密口令以启用密钥同步'**
+  String get cloudSyncE2eePassphraseRequired;
+
+  /// No description provided for @cloudSyncDiffExpandAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开全部'**
+  String get cloudSyncDiffExpandAll;
+
+  /// No description provided for @cloudSyncDiffCollapseAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起全部'**
+  String get cloudSyncDiffCollapseAll;
+
+  /// No description provided for @cloudSyncDiffSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索变更项...'**
+  String get cloudSyncDiffSearchHint;
+
+  /// No description provided for @cloudSyncDiffWinningTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'将保留'**
+  String get cloudSyncDiffWinningTag;
+
+  /// No description provided for @cloudSyncDiffEmptyValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get cloudSyncDiffEmptyValue;
+
+  /// No description provided for @cloudSyncDiffConfirmWithCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认同步 ({count})'**
+  String cloudSyncDiffConfirmWithCount(int count);
+
+  /// No description provided for @cloudSyncDiffSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {total} 项变更'**
+  String cloudSyncDiffSubtitle(int total);
+
+  /// No description provided for @cloudSyncDiffSubtitleWithConflicts.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {total} 项变更 · {conflicts} 处冲突'**
+  String cloudSyncDiffSubtitleWithConflicts(int total, int conflicts);
+
+  /// No description provided for @cloudSyncHistoryRequestsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 次请求'**
+  String cloudSyncHistoryRequestsLabel(int count);
+
+  /// No description provided for @cloudSyncErrorCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制错误信息'**
+  String get cloudSyncErrorCopied;
 }
 
 class _AppLocalizationsDelegate
