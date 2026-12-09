@@ -147,7 +147,7 @@ M3AccentTokens buildM3AccentTokens({
       Hct.from(hue, chroma, (primaryTone - 10.0).clamp(20.0, 38.0)).toInt(),
     );
     final Color primaryTint = Color.alphaBlend(
-      primary.withValues(alpha: 0.10),
+      primary.withValues(alpha: 0.12),
       effectiveSurface,
     );
     return M3AccentTokens(
@@ -310,7 +310,8 @@ double _tameAccentChroma({
   return tamed.clamp(0.0, maxChroma);
 }
 
-/// 跟随强调色微染：以极低彩度 (chroma 4~6) 轻染四层中性表面，与动态强调色浑然一体。
+/// 跟随强调色微染：以低彩度轻染四层表面与文字/边框，让卡片、侧栏与画布
+/// 共同融入强调色色相，避免亮色卡片抬升到 sRGB 纯白区产生割裂感。
 AppSurfaceTokens _buildFollowAccentSurfaces({
   required Brightness brightness,
   required Color? accentSeed,
@@ -328,43 +329,64 @@ AppSurfaceTokens _buildFollowAccentSurfaces({
   );
   final double hue = scheme.primaryPalette.hue;
   final bool isMono = accentVariant == AppAccentVariant.monochrome;
-  final double baseChroma = isMono ? 0.0 : (isDark ? 6.0 : 5.0);
+  final double baseChroma = isMono ? 0.0 : (isDark ? 7.0 : 6.2);
 
   if (!isDark) {
+    final borders = _buildTintedBorders(
+      hue: hue,
+      chroma: isMono ? 0.0 : math.min(baseChroma * 1.8, 12.0),
+      isDark: false,
+    );
     return AppSurfaceTokens(
-      canvasBackground: Color(Hct.from(hue, baseChroma, 96.4).toInt()),
-      cardBackground: Color(Hct.from(hue, baseChroma * 0.45, 99.5).toInt()),
-      elevatedBackground: Color(Hct.from(hue, baseChroma * 0.65, 98.0).toInt()),
-      mutedBackground: Color(Hct.from(hue, baseChroma * 1.15, 93.2).toInt()),
-      borderSubtle: const Color(0x0A000000),
-      borderDefault: const Color(0x14000000),
-      borderHover: const Color(0x26000000),
-      textPrimary: const Color(0xFF111111),
-      textSecondary: Color(Hct.from(hue, math.min(baseChroma, 5.0), 38.0).toInt()),
-      textMuted: Color(Hct.from(hue, math.min(baseChroma, 4.0), 49.0).toInt()),
+      // 亮色四层保持 96.4 -> 94.8 -> 93.4 -> 90.8 的均匀明度阶梯：
+      // 避开 T >= 98 的 sRGB 彩度坍塌区 (#FFFFFF/#FFFDFF)，卡片与画布自然统一。
+      canvasBackground: Color(Hct.from(hue, baseChroma * 1.12, 93.4).toInt()),
+      cardBackground: Color(Hct.from(hue, baseChroma * 0.90, 96.4).toInt()),
+      elevatedBackground: Color(Hct.from(hue, baseChroma, 94.8).toInt()),
+      mutedBackground: Color(Hct.from(hue, baseChroma * 1.25, 90.8).toInt()),
+      borderSubtle: borders.subtle,
+      borderDefault: borders.defaultBorder,
+      borderHover: borders.hover,
+      textPrimary: Color(Hct.from(hue, math.min(baseChroma, 6.0), 13.0).toInt()),
+      textSecondary: Color(
+        Hct.from(hue, math.min(baseChroma * 1.1, 7.0), 38.0).toInt(),
+      ),
+      textMuted: Color(Hct.from(hue, math.min(baseChroma, 6.0), 49.0).toInt()),
       isDarkSurface: false,
     );
   }
 
+  final borders = _buildTintedBorders(
+    hue: hue,
+    chroma: isMono ? 0.0 : math.min(baseChroma * 1.4, 10.0),
+    isDark: true,
+  );
   return AppSurfaceTokens(
     canvasBackground: Color(Hct.from(hue, baseChroma, 10.2).toInt()),
     cardBackground: Color(Hct.from(hue, baseChroma * 1.05, 13.8).toInt()),
     elevatedBackground: Color(Hct.from(hue, baseChroma * 1.10, 17.5).toInt()),
     mutedBackground: Color(Hct.from(hue, baseChroma * 1.15, 20.6).toInt()),
-    borderSubtle: const Color(0x14FFFFFF),
-    borderDefault: const Color(0x26FFFFFF),
-    borderHover: const Color(0x40FFFFFF),
-    textPrimary: const Color(0xFFE6E6E6),
-    textSecondary: Color(Hct.from(hue, math.min(baseChroma, 5.0), 66.0).toInt()),
-    textMuted: Color(Hct.from(hue, math.min(baseChroma, 4.0), 50.0).toInt()),
+    borderSubtle: borders.subtle,
+    borderDefault: borders.defaultBorder,
+    borderHover: borders.hover,
+    textPrimary: Color(
+      Hct.from(hue, math.min(baseChroma * 0.70, 5.0), 91.0).toInt(),
+    ),
+    textSecondary: Color(
+      Hct.from(hue, math.min(baseChroma * 0.85, 6.0), 66.0).toInt(),
+    ),
+    textMuted: Color(
+      Hct.from(hue, math.min(baseChroma * 0.70, 5.0), 50.0).toInt(),
+    ),
     isDarkSurface: true,
   );
 }
 
-/// 从用户任选的画布背景色推导完整四层背景、边框与高对比文字色。
+/// 从用户任选的背景色推导完整四层背景、边框与高对比文字色。
 ///
-/// 保留用户选择的 [customCanvas] 作为精确 `canvasBackground`，其余层级与文字
-/// 按实际 HCT 明度极性自动推导，杜绝黑底黑字或白底白字。
+/// 亮色有彩背景将卡片明度平滑收束在 sRGB 可保色上限 (T <= 96.4) 以内，避免浅彩预设
+/// 抬升成刺眼纯白；中低明度或纯白选择则严格保留原始色值，并按实际 HCT 明度极性推导
+/// 对比度安全的文字与同色相细边框。
 AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
   final hct = Hct.fromInt(customCanvas.toARGB32());
   final double hue = hct.hue;
@@ -373,65 +395,100 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
   final bool isDarkSurface = tone < 55.0;
 
   if (!isDarkSurface) {
-    final bool isNearWhite = tone >= 97.5;
-    final Color card = isNearWhite
-        ? customCanvas
-        : Color(
-            Hct.from(
-              hue,
-              math.min(chroma * 0.55, 16.0),
-              math.min(100.0, tone + 4.5),
-            ).toInt(),
-          );
-    final Color elevated = isNearWhite
-        ? Color(Hct.from(hue, math.min(chroma, 10.0), 97.2).toInt())
-        : Color(
-            Hct.from(
-              hue,
-              math.min(chroma * 0.72, 20.0),
-              math.min(99.4, tone + 2.4),
-            ).toInt(),
-          );
-    final Color muted = isNearWhite
-        ? Color(Hct.from(hue, math.min(chroma, 14.0), 94.0).toInt())
-        : Color(
-            Hct.from(
-              hue,
-              math.min(chroma * 0.92, 24.0),
-              math.max(42.0, tone - 4.2),
-            ).toInt(),
-          );
+    final bool isPureWhite = tone >= 98.5 && chroma <= 3.5;
+    if (isPureWhite) {
+      final Color elevated = Color(
+        Hct.from(hue, math.min(chroma, 4.0), 97.2).toInt(),
+      );
+      final Color muted = Color(
+        Hct.from(hue, math.min(chroma, 6.0), 94.0).toInt(),
+      );
+      return AppSurfaceTokens(
+        canvasBackground: customCanvas,
+        cardBackground: customCanvas,
+        elevatedBackground: elevated,
+        mutedBackground: muted,
+        borderSubtle: const Color(0x0E000000),
+        borderDefault: const Color(0x18000000),
+        borderHover: const Color(0x2C000000),
+        textPrimary: const Color(0xFF111111),
+        textSecondary: Color(
+          Hct.from(hue, math.min(chroma * 0.22, 4.0), 38.0).toInt(),
+        ),
+        textMuted: Color(
+          Hct.from(hue, math.min(chroma * 0.18, 3.0), 49.0).toInt(),
+        ),
+        isDarkSurface: false,
+      );
+    }
 
-    final double cardTone = Hct.fromInt(card.toARGB32()).tone;
+    const double cardCeiling = 96.4;
+    const double minCardCanvasGap = 2.8;
+    // 中浅色需要稍大抬升让卡片轻盈透气，高浅彩则平滑贴近 cardCeiling 不洗白
+    final double lift = tone < 86.0
+        ? 4.2
+        : minCardCanvasGap + (93.6 - tone).clamp(0.0, 7.6) * (1.4 / 7.6);
+    final double cardTone = (tone + lift).clamp(60.0, cardCeiling);
+    final double canvasTone = math.min(tone, cardTone - minCardCanvasGap);
+    final double elevatedTone = (cardTone - 1.5).clamp(56.0, cardCeiling - 1.5);
+    final double mutedTone = (canvasTone - 2.6).clamp(44.0, 91.2);
+
+    final double cardChroma = chroma <= 8.0
+        ? chroma
+        : _softCapSurfaceChroma(chroma, 30.0) * 0.90;
+    final double elevatedChroma = chroma <= 8.0
+        ? chroma * 1.05
+        : _softCapSurfaceChroma(chroma, 32.0) * 0.96;
+    final double canvasChroma = chroma <= 8.0
+        ? chroma * 1.10
+        : _softCapSurfaceChroma(chroma, 34.0);
+    final double mutedChroma = chroma <= 8.0
+        ? chroma * 1.18
+        : _softCapSurfaceChroma(chroma, 36.0) * 1.06;
+
+    final Color card = Color(Hct.from(hue, cardChroma, cardTone).toInt());
+    final Color elevated = Color(
+      Hct.from(hue, elevatedChroma, elevatedTone).toInt(),
+    );
+    final Color canvas = tone <= cardCeiling - minCardCanvasGap
+        ? customCanvas
+        : Color(Hct.from(hue, canvasChroma, canvasTone).toInt());
+    final Color muted = Color(Hct.from(hue, mutedChroma, mutedTone).toInt());
+
+    final double actualCardTone = Hct.fromInt(card.toARGB32()).tone;
+    final double primaryTextTone = math
+        .min(13.0, _darkerWithFallback(actualCardTone, 9.0, fallback: 8.0))
+        .clamp(6.0, 14.0);
     final double secTone = math.min(
       38.0,
-      _darkerWithFallback(cardTone, 5.0, fallback: 22.0),
+      _darkerWithFallback(actualCardTone, 5.0, fallback: 22.0),
     );
-    final double mutedTone = math.min(
+    final double mutedTextTone = math.min(
       49.0,
-      _darkerWithFallback(cardTone, 3.6, fallback: 32.0),
+      _darkerWithFallback(actualCardTone, 3.6, fallback: 32.0),
+    );
+    final borders = _buildTintedBorders(
+      hue: hue,
+      chroma: math.min(chroma * 0.85, 14.0),
+      isDark: false,
     );
 
     return AppSurfaceTokens(
-      canvasBackground: customCanvas,
+      canvasBackground: canvas,
       cardBackground: card,
       elevatedBackground: elevated,
       mutedBackground: muted,
-      borderSubtle: isNearWhite
-          ? const Color(0x0E000000)
-          : const Color(0x0B000000),
-      borderDefault: isNearWhite
-          ? const Color(0x18000000)
-          : const Color(0x15000000),
-      borderHover: isNearWhite
-          ? const Color(0x2C000000)
-          : const Color(0x28000000),
-      textPrimary: const Color(0xFF111111),
+      borderSubtle: borders.subtle,
+      borderDefault: borders.defaultBorder,
+      borderHover: borders.hover,
+      textPrimary: Color(
+        Hct.from(hue, math.min(chroma * 0.40, 7.0), primaryTextTone).toInt(),
+      ),
       textSecondary: Color(
-        Hct.from(hue, math.min(chroma * 0.22, 6.0), secTone).toInt(),
+        Hct.from(hue, math.min(chroma * 0.32, 7.0), secTone).toInt(),
       ),
       textMuted: Color(
-        Hct.from(hue, math.min(chroma * 0.18, 5.0), mutedTone).toInt(),
+        Hct.from(hue, math.min(chroma * 0.25, 6.0), mutedTextTone).toInt(),
       ),
       isDarkSurface: false,
     );
@@ -448,29 +505,62 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
   final Color elevated = Color(Hct.from(hue, cCap * 0.90, elevatedTone).toInt());
   final Color muted = Color(Hct.from(hue, cCap * 0.85, mutedTone).toInt());
 
+  final double primaryTextTone = math
+      .max(91.0, _lighterWithFallback(cardTone, 9.0, fallback: 94.0))
+      .clamp(89.0, 96.0);
   final double secTone = math
       .max(66.0, _lighterWithFallback(cardTone, 5.0, fallback: 86.0))
       .clamp(62.0, 92.0);
   final double mutedTextTone = math
       .max(52.0, _lighterWithFallback(cardTone, 3.5, fallback: 74.0))
       .clamp(48.0, 82.0);
+  final borders = _buildTintedBorders(
+    hue: hue,
+    chroma: math.min(chroma * 0.70, 12.0),
+    isDark: true,
+  );
 
   return AppSurfaceTokens(
     canvasBackground: customCanvas,
     cardBackground: card,
     elevatedBackground: elevated,
     mutedBackground: muted,
-    borderSubtle: const Color(0x14FFFFFF),
-    borderDefault: const Color(0x26FFFFFF),
-    borderHover: const Color(0x40FFFFFF),
-    textPrimary: const Color(0xFFE8E8E8),
+    borderSubtle: borders.subtle,
+    borderDefault: borders.defaultBorder,
+    borderHover: borders.hover,
+    textPrimary: Color(
+      Hct.from(hue, math.min(chroma * 0.30, 6.0), primaryTextTone).toInt(),
+    ),
     textSecondary: Color(
-      Hct.from(hue, math.min(chroma * 0.20, 6.0), secTone).toInt(),
+      Hct.from(hue, math.min(chroma * 0.25, 6.0), secTone).toInt(),
     ),
     textMuted: Color(
-      Hct.from(hue, math.min(chroma * 0.15, 5.0), mutedTextTone).toInt(),
+      Hct.from(hue, math.min(chroma * 0.20, 5.0), mutedTextTone).toInt(),
     ),
     isDarkSurface: true,
+  );
+}
+
+/// 软压缩高饱和背景彩度：低中彩度浅色原样保留，高饱和色彩平滑收敛，避免刺眼或发灰。
+double _softCapSurfaceChroma(double chroma, double cap) {
+  if (chroma <= cap * 0.75) return chroma;
+  return cap * 0.75 +
+      (cap * 0.25) * (1.0 - math.exp(-(chroma - cap * 0.75) / 18.0));
+}
+
+/// 生成带极淡背景色相的细描边色阶，消除暖/冷彩底上纯黑纯白边框的生硬感。
+({Color subtle, Color defaultBorder, Color hover}) _buildTintedBorders({
+  required double hue,
+  required double chroma,
+  required bool isDark,
+}) {
+  final Color ink = Color(
+    Hct.from(hue, chroma, isDark ? 86.0 : 22.0).toInt(),
+  );
+  return (
+    subtle: ink.withValues(alpha: isDark ? 0.09 : 0.07),
+    defaultBorder: ink.withValues(alpha: isDark ? 0.16 : 0.13),
+    hover: ink.withValues(alpha: isDark ? 0.28 : 0.24),
   );
 }
 

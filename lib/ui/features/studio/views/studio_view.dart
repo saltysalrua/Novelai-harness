@@ -232,7 +232,8 @@ class _StudioViewState extends State<StudioView> {
                 _handleSystemBack(isNarrow: isNarrow);
               },
               child: Scaffold(
-                backgroundColor: context.colors.canvasBackground,
+                // 不在此处读取 context.colors 写死到 _cachedLayoutBody，
+                // 直接沿用 ThemeData.scaffoldBackgroundColor，切换配色时随主题同步刷新。
                 body: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -534,9 +535,14 @@ class _StudioViewState extends State<StudioView> {
           ),
 
           // 底部一级主导航栏：[生图] [画板] [助手] [词库]
-          // 软键盘展开时让出底部快捷栏占用，不挤压输入与消息区。
-          if (MediaQuery.viewInsetsOf(context).bottom == 0)
-            _buildMobileBottomBar(context, isLibraryTab: isLibraryTab),
+          // 软键盘展开时让出底部快捷栏占用，不挤压输入与消息区；
+          // 放在独立 Builder 内订阅 MediaQuery/Theme/Locale，避免被 _cachedLayoutBody 冻结。
+          Builder(
+            builder: (barContext) =>
+                MediaQuery.viewInsetsOf(barContext).bottom == 0
+                ? _buildMobileBottomBar(barContext, isLibraryTab: isLibraryTab)
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

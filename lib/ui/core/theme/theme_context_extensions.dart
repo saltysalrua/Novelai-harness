@@ -22,17 +22,19 @@ extension ThemeContextX on BuildContext {
   /// 当前主题亮度 (供 [AppShadows] 亮暗自适应阴影使用)
   Brightness get themeBrightness => Theme.of(this).brightness;
 
+  Color get _shadowTint => isDarkMode ? Colors.black : colors.textPrimary;
+
   /// 卡片微弱浮起阴影 (亮暗自适应)
   List<BoxShadow> get shadowSubtle =>
-      AppShadows.subtle(Colors.black, brightness: themeBrightness);
+      AppShadows.subtle(_shadowTint, brightness: themeBrightness);
 
   /// 浮动弹出层阴影 (亮暗自适应)
   List<BoxShadow> get shadowElevated =>
-      AppShadows.elevated(Colors.black, brightness: themeBrightness);
+      AppShadows.elevated(_shadowTint, brightness: themeBrightness);
 
   /// 模态弹窗阴影 (亮暗自适应)
   List<BoxShadow> get shadowDialog =>
-      AppShadows.dialog(Colors.black, brightness: themeBrightness);
+      AppShadows.dialog(_shadowTint, brightness: themeBrightness);
 
   /// Danbooru 标签分类语义色 (UI 分类色统一事实源)
   ///

@@ -115,9 +115,6 @@ class AppTheme {
     Color? customBackground,
   }) {
     final isDark = brightness == Brightness.dark;
-    final baseColors = isDark
-        ? AppColorsExtension.dark
-        : AppColorsExtension.light;
     final AppSurfaceTokens? surfaceTokens = buildSurfaceTokens(
       brightness: brightness,
       mode: backgroundMode,
@@ -125,13 +122,19 @@ class AppTheme {
       accentSeed: seed,
       accentVariant: variant,
     );
-    final surfacedColors = _applySurfaceTokens(baseColors, surfaceTokens);
     final bool effectiveDark = surfaceTokens?.isDarkSurface ?? isDark;
+    final Brightness effectiveBrightness = effectiveDark
+        ? Brightness.dark
+        : Brightness.light;
+    final baseColors = effectiveDark
+        ? AppColorsExtension.dark
+        : AppColorsExtension.light;
+    final surfacedColors = _applySurfaceTokens(baseColors, surfaceTokens);
     final M3AccentTokens? tokens = seed == null
         ? null
         : buildM3AccentTokens(
             seed: seed,
-            brightness: effectiveDark ? Brightness.dark : Brightness.light,
+            brightness: effectiveBrightness,
             variant: variant,
             surfaceColor: surfacedColors.cardBackground,
           );
@@ -151,11 +154,11 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: effectiveBrightness,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: colors.canvasBackground,
       extensions: [colors],
-      colorScheme: isDark
+      colorScheme: effectiveDark
           ? ColorScheme.dark(
               primary: colors.primary,
               secondary: colors.primaryLight,
@@ -178,11 +181,13 @@ class AppTheme {
               primary: colors.primary,
               secondary: colors.primaryLight,
               surface: colors.cardBackground,
-              surfaceContainerLowest: colors.canvasBackground,
-              surfaceContainerLow: colors.mutedBackground,
-              surfaceContainer: colors.mutedBackground,
-              surfaceContainerHigh: colors.elevatedBackground,
+              surfaceContainerLowest: colors.cardBackground,
+              surfaceContainerLow: colors.elevatedBackground,
+              surfaceContainer: colors.canvasBackground,
+              surfaceContainerHigh: colors.mutedBackground,
               surfaceContainerHighest: colors.mutedBackground,
+              surfaceDim: colors.mutedBackground,
+              surfaceBright: colors.cardBackground,
               error: colors.error,
               onPrimary: colors.onPrimary,
               onSurface: colors.textPrimary,
@@ -290,8 +295,8 @@ class AppTheme {
               ? Border.all(color: colors.borderDefault)
               : null,
           boxShadow: AppShadows.elevated(
-            Colors.black,
-            brightness: effectiveDark ? Brightness.dark : Brightness.light,
+            effectiveDark ? Colors.black : colors.textPrimary,
+            brightness: effectiveBrightness,
           ),
         ),
       ),
@@ -332,6 +337,10 @@ class AppTheme {
           textPrimary: tokens.textPrimary,
           textSecondary: tokens.textSecondary,
           textMuted: tokens.textMuted,
+          errorSurface: Color.alphaBlend(
+            base.error.withValues(alpha: tokens.isDarkSurface ? 0.16 : 0.10),
+            tokens.cardBackground,
+          ),
         )
         as AppColorsExtension;
   }
@@ -347,7 +356,7 @@ class AppTheme {
       if (!harmonizeDefaultTint) return base;
       return base.copyWith(
             primaryTint: Color.alphaBlend(
-              base.primary.withValues(alpha: isDarkSurface ? 0.14 : 0.10),
+              base.primary.withValues(alpha: isDarkSurface ? 0.15 : 0.12),
               base.cardBackground,
             ),
           )

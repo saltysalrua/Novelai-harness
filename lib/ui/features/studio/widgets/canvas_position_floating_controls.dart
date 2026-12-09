@@ -225,7 +225,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                     horizontal: 6,
                     vertical: 5,
                   ),
-                  decoration: canvasBadgeDecoration(),
+                  decoration: canvasBadgeDecoration(context),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
