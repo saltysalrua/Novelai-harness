@@ -496,11 +496,35 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final aspectRatioDropdown = find.byKey(
+        const ValueKey('inpaint_ai_edit_aspect_ratio_dropdown'),
+      );
+      final resolutionDropdown = find.byKey(
+        const ValueKey('inpaint_ai_edit_resolution_dropdown'),
+      );
       expect(find.text('生图比例'), findsOneWidget);
       expect(find.text('生图分辨率'), findsOneWidget);
-      expect(find.byType(AppDropdown<String>), findsNWidgets(2));
-      expect(find.text('跟随原图'), findsOneWidget);
-      expect(find.text('默认'), findsOneWidget);
+      expect(aspectRatioDropdown, findsOneWidget);
+      expect(resolutionDropdown, findsOneWidget);
+      expect(
+        tester.widget(aspectRatioDropdown),
+        isA<AppDropdown<String>>(),
+      );
+      expect(
+        tester.widget(resolutionDropdown),
+        isA<AppDropdown<String>>(),
+      );
+      expect(
+        find.descendant(
+          of: aspectRatioDropdown,
+          matching: find.text('跟随原图'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: resolutionDropdown, matching: find.text('默认')),
+        findsOneWidget,
+      );
 
       // 测试修改分辨率
       viewModel.inpaint.setAiEditResolution('2K');

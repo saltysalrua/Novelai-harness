@@ -288,6 +288,9 @@ class _InpaintPageState extends State<InpaintPage> {
                             SectionHeader(l10n.inpaintAiEditAspectRatio),
                             const SizedBox(height: AppSpacing.sm),
                             AppDropdown<String>.simple(
+                              key: const ValueKey(
+                                'inpaint_ai_edit_aspect_ratio_dropdown',
+                              ),
                               value: _aiEditAspectRatios.contains(
                                     inpaint.aiEditAspectRatio,
                                   )
@@ -311,6 +314,9 @@ class _InpaintPageState extends State<InpaintPage> {
                             SectionHeader(l10n.inpaintAiEditResolution),
                             const SizedBox(height: AppSpacing.sm),
                             AppDropdown<String>.simple(
+                              key: const ValueKey(
+                                'inpaint_ai_edit_resolution_dropdown',
+                              ),
                               value: _aiEditResolutions.contains(
                                     inpaint.aiEditResolution,
                                   )

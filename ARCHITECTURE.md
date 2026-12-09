@@ -68,7 +68,7 @@ Novelai-harness/
 │   ├── core/                                   # 极简 AI Harness 运行时
 │   │   └── harness/
 │   │       ├── types.dart                      # 消息、事件流、角色、工具调用与附件数据模型
-│   │       ├── agent_harness.dart              # 核心 Agent 调度器 (多轮对话/工具执行/自适应压缩/瞬态重试/耗尽收尾)
+│   │       ├── agent_harness.dart              # 核心 Agent 调度器 (上下文裁剪/摘要分部见 agent_harness_context_helpers.dart)
 │   │       ├── agent_context.dart              # 请求上下文生命周期、回复编号与会话笔记状态
 │   │       ├── agent_compaction.dart           # 单飞后台压缩快照、分批摘要与版本校验提交
 │   │       ├── context_memory.dart             # 会话笔记/请求侧释放与上下文用量快照
@@ -79,19 +79,19 @@ Novelai-harness/
 │   │       ├── providers/
 │   │       │   ├── llm_provider.dart           # LLM 提供商通用接口抽象
 │   │       │   ├── llm_provider_factory.dart   # 多协议客户端统一装配工厂 (/interactions 与 OpenAI 兼容直出分发)
-│   │       │   ├── openai_provider.dart        # OpenAI Chat 兼容协议与多协议编排入口
+│   │       │   ├── openai_provider.dart        # OpenAI Chat 兼容协议与多协议编排入口 (非流式分部见 openai_provider_non_streaming.dart)
 │   │       │   ├── endpoint_capability_cache.dart # 按端点+模型实例隔离的能力降级缓存 (消除全局可变静态集)
 │   │       │   ├── provider_http_transport.dart # 跨协议共享 HTTP/SSE 流式传输、工具 ID 规范化与重试状态机
 │   │       │   ├── protocol_stream_executors.dart # Anthropic Messages 与 OpenAI Responses 独立流式执行器
-│   │       │   ├── openai_responses.dart       # OpenAI Responses API (`/v1/responses`) 编解码
+│   │       │   ├── openai_responses.dart       # OpenAI Responses API (`/v1/responses`) 编解码 (流式解析分部见 openai_responses_stream_parser.dart)
 │   │       │   ├── anthropic_messages.dart     # Anthropic Messages API (`/v1/messages`) 编解码与思考回放
-│   │       │   ├── google_interactions_provider.dart # Google Gemini Interactions API 客户端
+│   │       │   ├── google_interactions_provider.dart # Google Gemini Interactions API 客户端 (流式/响应解析分部见 google_interactions_parser.dart)
 │   │       │   ├── prompt_cache_policy.dart    # Prompt Cache 键与保留策略
 │   │       │   ├── prompt_tool_codec.dart      # 纯聊天渠道提示词工具调用编解码与流式解析
 │   │       │   └── tool_call_ids.dart          # 工具调用 ID 规范化与去重
 │   │       ├── tools/
 │   │       │   ├── agent_tool.dart             # 工具抽象基类、执行上下文与工具注册中心
-│   │       │   ├── annotation_tools.dart       # 画板批注五件套工具 (view/add/update/remove/clear，覆盖层渲染经回调注入)
+│   │       │   ├── annotation_tools.dart       # 画板批注五件套工具 (读写分部见 annotation_write_tools.dart，覆盖层渲染经回调注入)
 │   │       │   ├── anysearch_tools.dart       # AnySearch 网络搜索三件套工具 (web_search / get_search_domains / web_extract)
 │   │       │   ├── ask_user_tool.dart          # 向用户提出结构化单选/多选/填空问题 (ask_user)
 │   │       │   ├── context_memory_tool.dart    # 会话笔记与请求侧释放 (context_memory)
@@ -146,33 +146,36 @@ Novelai-harness/
 │   │   │   ├── anlas_calculator.dart           # 现代 Anlas 消耗计算单一事实源 (Opus 免费档/精准参考叠加/分档超分计费)
 │   │   │   ├── precise_reference_image_service.dart # 精准参考图后台 Isolate 预处理 (V5 97 档 1MP 桶裁切 / V4.5 三档黑底居中)
 │   │   │   ├── vibe_transfer_service.dart      # Vibe Transfer 文件解析 (.naiv4vibe/.naiv4vibebundle/PNG iTXt) 与 V3 448x448 预处理
-│   │   │   ├── inpaint_service.dart            # 焦点特写几何计算 (1MP 潜空间超采样/64 步长)、量化蒙版与无损回贴
-│   │   │   ├── watermark_service.dart          # 图像导出管道单一事实源 (可见水印/自动对比度/智能选位/Koch-Zhao DCT 盲水印)
+│   │   │   ├── inpaint_service.dart            # 焦点特写几何计算与量化蒙版 (无损回贴合成器分部见 inpaint_compositor.dart)
+│   │   │   ├── watermark_service.dart          # 图像导出管道单一事实源 (Koch-Zhao DCT 盲水印分部见 watermark_blind_dct.dart)
 │   │   │   ├── image_save_path_service.dart    # 图片命名宏、生成快照、相对目录模板校验与安全净化
 │   │   │   ├── image_file_store.dart           # 递归目录、独占占位、防覆盖编号与配对原图副本异步写入
 │   │   │   ├── image_thumbnail_service.dart    # Skia 按目标尺寸解码、缩略图持久缓存与失效清理
 │   │   │   ├── image_storage_directory_service.dart # 安卓存储目录读写探测、旧配置修复与应用文档目录回退
-│   │   │   ├── image_edit_service.dart         # 外部绘图模型整图编辑服务 (OpenAI 兼容 /chat/completions 传图返图)
+│   │   │   ├── image_edit_service.dart         # 外部绘图模型整图编辑服务 (OpenAI/Interactions 双协议，响应解析分部见 image_edit_response_parser.dart)
 │   │   │   ├── rtx_upscale_service.dart        # Windows NVIDIA 驱动 VSR 子进程、取消/超时与临时文件清理
 │   │   │   ├── comfyui_service.dart            # ComfyUI PromptToolkit AI Bridge 客户端 (注册表探测/参数下发/采样器选项实时拉取)
 │   │   │   ├── danbooru_search_service.dart    # Danbooru 在线标签语义与共现检索客户端
-│   │   │   ├── image_metadata_service.dart     # PNG Chunks 与 Alpha LSB 隐写读取、元数据脱敏抹除与注入
+│   │   │   ├── danbooru_vector_index_service.dart # 本地量化语义向量索引检索与下载 (编解码分部见 danbooru_vector_codec.dart)
+│   │   │   ├── image_metadata_service.dart     # PNG/WebUI/ComfyUI 元数据解析 (Chunk 编解码与脱敏分部见 image_metadata_png_codec.dart)
 │   │   │   ├── media_store_service.dart        # Android MediaStore / SAF 树目录导出与系统剪贴板通道
 │   │   │   ├── notification_history_service.dart # 应用内通知中心持久化记录
 │   │   │   ├── palette_service.dart            # 图片主色盘提取 (MD3 Celebi 量化+Score 打分，后台 Isolate，LRU 缓存)
 │   │   │   ├── preset_transfer_service.dart    # Agent 预设安全 JSON 导入导出服务
-│   │   │   ├── tag_dictionary_service.dart     # 32万+ Danbooru 离线词库检索、官方专属词同构合并、年代标签动态合成与缓存服务 (后台 Isolate)
+│   │   │   ├── tag_dictionary_service.dart     # 32万+ Danbooru 离线词库检索与缓存服务 (后台 Isolate 分部见 tag_dictionary_worker.dart)
 │   │   │   ├── tag_dictionary_update_service.dart # Danbooru 词库在线热更新检查与校验
 │   │   │   ├── prompt_ast_engine.dart          # NovelAI 提示词 AST 分词、权重增减、注释禁用与 SD 语法转换引擎
 │   │   │   ├── prompt_token_counter_service.dart # 提示词 Token 计数单一事实源 (T5/Qwen 真分词、V3 CLIP 启发式、黄/红双档阈值)
 │   │   │   ├── tokenizers/                     # 分词器实现 (T5 SentencePiece / Qwen3.5 BPE，词表资产 assets/tokenizers/)
 │   │   │   ├── prompt_library_service.dart     # 词组合预设库本地持久化、检索与 JSON 导入导出
-│   │   │   ├── prompt_library_sync_service.dart # 词库云同步双向增量合并与预览图去重传输客户端
+│   │   │   ├── prompt_library_sync_service.dart # 词库云同步 v1 兼容客户端 (共用传输/哈希底座见 cloud_sync/cloud_sync_transport.dart)
+│   │   │   ├── cloud_sync_service.dart         # 全域云同步 v2 核心服务 (作用域预览/应用/传输分部位于 cloud_sync/)
+│   │   │   ├── cloud_sync_codecs.dart          # 全域云同步编解码、脱敏与 Diff 入口 (供应商/会话/Diff 分部位于 cloud_sync/)
 │   │   │   ├── skill_package_service.dart      # 技能目录/ZIP 安全导入、应用托管存储、资源读取与整包导出
 │   │   │   ├── annotation_overlay_renderer.dart # 批注与角色锚点覆盖层 Flutter 离屏绘制服务
 │   │   │   ├── secret_store.dart             # API 密钥/云同步令牌存储边界抽象 (SecretStore / SharedPreferencesSecretStore)
 │   │   │   ├── config_service.dart             # 全局协调配置与统一串行写队列 (工作台/布局/窗口偏好分部见 config_service_studio_prefs.dart)
-│   │   │   ├── session_log_service.dart        # Pi 官方标准 JSONL 格式会话记录与多分支恢复
+│   │   │   ├── session_log_service.dart        # Pi 官方标准 JSONL 会话记录与外置附件存储 (解析与附件编解码分部见 session_log_codec.dart)
 │   │   │   ├── usage_ledger_service.dart       # Token 增量账本记录、去重与多维聚合统计
 │   │   │   ├── llm_model_fetcher.dart          # 在线拉取远程 LLM 模型列表与能力元数据自动解析
 │   │   │   ├── models_dev_catalog.dart         # models.dev 在线模型能力目录拉取与模糊匹配
@@ -201,33 +204,36 @@ Novelai-harness/
 │       └── features/
 │           ├── settings/                       # 全局配置管理中枢
 │           │   ├── views/
-│           │   │   └── settings_dialog.dart    # 全局设置弹窗壳 (五栏导航 + IndexedStack 装配)
+│           │   │   └── settings_dialog.dart    # 全局设置整页壳 (七栏导航 + 悬浮保存坞，布局分部见 settings_dialog_layout.dart)
 │           │   └── widgets/
-│           │       ├── settings_shared.dart    # 设置域共享件 (卡片/分组标题/操作钮/密钥框/下拉菜单)
-│           │       ├── general_settings_tab.dart # 常规页：服务凭证、存储目录、自动保存与免点保护开关
+│           │       ├── settings_shared.dart    # 设置域共享件 (卡片/可选卡外框/响应网格/切换胶囊/密钥框/输入装饰)
+│           │       ├── skill_settings_actions.dart # 预设页与扩展页共用的技能 CRUD/导入导出/恢复默认操作封装
+│           │       ├── general_settings_tab.dart # 常规页 (次级区块分部位于 general/general_settings_sections.dart)
 │           │       ├── image_save_template_settings.dart # 图片路径模板表单 (宏插入/示例/预览/校验提示)
-│           │       ├── models_settings_tab.dart # 模型页：LLM 供应商管理、模型卡片、在线拉取与 AI 绘图模型配置
-│           │       ├── presets_settings_tab.dart # 预设页：预设 CRUD、系统提示词、可用技能与工具权限白名单
+│           │       ├── models_settings_tab.dart # 模型页 (草稿与网格/绘图区块分部位于 models/)
+│           │       ├── presets_settings_tab.dart # 预设页 (草稿与操作/筛选分部位于 presets/)
+│           │       ├── extensions_settings_tab.dart # 扩展页：技能库与 MCP 服务管理 (卡片/批量导入弹窗分部位于 extensions/)
+│           │       ├── cloud_sync_settings_tab.dart # 云同步页：v2 多域开关、E2EE 密钥、差异预览与同步历史
 │           │       ├── defaults_settings_tab.dart # 默认页：出厂默认生图参数与 Agent 轮数限制
 │           │       ├── bill_settings_tab.dart  # 账单页：Token 用量多维账本与明细表格
 │           │       ├── model_card.dart         # 模型小卡片 (选中态/能力胶囊/参数配置)
 │           │       ├── model_profile_dialog.dart # 单模型档案弹窗 (上下文长度/思考格式/图像输出能力配置)
-│           │       ├── skill_card.dart          # 技能卡片 (启用开关/导出/编辑)
+│           │       ├── skill_card.dart          # 技能卡片 (复用 SettingsSelectableItemCard)
 │           │       ├── skill_editor_dialog.dart  # 技能文档编辑、包内资源清单与保存校验
-│           │       ├── tool_card.dart           # 工具卡片 (启用开关/Schema 查看)
+│           │       ├── tool_card.dart           # 工具卡片 (复用 SettingsSelectableItemCard)
 │           │       └── tool_editor_dialog.dart  # 自定义模板工具编辑弹窗
 │           └── studio/                         # 核心工作台功能区
 │               ├── view_models/                # Studio 状态管理中枢 (薄协调器 + 10 个独立 Scoped 领域控制器)
-│               │   ├── studio_view_model.dart  # 状态协调中枢：init/updateConfig/flush/dispose 与共享底座
+│               │   ├── studio_view_model.dart  # 状态协调中枢：init/updateConfig/flush/dispose (共享底座见 studio_vm_core.dart)
 │               │   ├── studio_vm_hosts.dart    # 各独立领域控制器的最小宿主适配器集合
 │               │   ├── chat/chat_session_controller.dart # 对话流/会话管理/消息树回溯/草稿/提问卡片独立控制器
 │               │   ├── canvas/canvas_gallery_controller.dart # 主画板选图/历史图库/自适应取色/水印导出独立控制器
 │               │   ├── workbench/workbench_controller.dart # 工作台参数/多角色/精准参考/Vibe/图生图独立控制器 (隔离三栏重建)
-│               │   ├── library/prompt_library_controller.dart # 词库 CRUD/待整理区/云同步独立控制器
+│               │   ├── library/prompt_library_controller.dart # 词库 CRUD/待整理区独立控制器 (云同步与向量检索分部见 prompt_library_sync_vectors.dart)
 │               │   ├── library/inbox_organizer_controller.dart # 待整理区后台整理 Agent 独立控制器
 │               │   ├── sync/cloud_sync_controller.dart # 全域云同步 v2 独立控制器 (Cloudflare Workers + D1)
 │               │   ├── inpaint/inpaint_controller.dart # 局部修复/蒙版撤销栈/AI 整图编辑独立控制器
-│               │   ├── board/board_controller.dart # 自由大画布独立领域控制器 (局部 ChangeNotifier + 外壳广播分级)
+│               │   ├── board/board_controller.dart # 自由大画布独立领域控制器 (批注/便签/连线操作分部见 board_controller_actions.dart)
 │               │   ├── comfyui/comfyui_controller.dart # ComfyUI Bridge 连接探测/选项清单/排队出图独立控制器
 │               │   ├── layout/layout_controller.dart # 布局持久化独立控制器 (分割线/页签/高度/UI 缩放防抖落盘)
 │               │   ├── harness/studio_tool_assembler.dart # Agent 工具与 LLM/压缩 Provider 纯装配器
@@ -248,10 +254,10 @@ Novelai-harness/
 │                   ├── parameter_card.dart      # 左侧面板薄壳容器：四页 AppPageStack + 底部生成坞
 │                   ├── parameters_page.dart     # 页面一：模型选择/分辨率/采样算法/CFG/高级选项/水印面板
 │                   ├── prompts_page.dart        # 页面二：正负提示词双模式与提示词扩展甲板
-│                   ├── precise_reference_page.dart # 页面三：精准参考图管理 (角色/风格/服装、倾向相同服装、强度 0~5.0)
-│                   ├── inpaint_page.dart        # 页面四：Notion 极简修复卡片 (模式切换/几何信息/外延与噪声滑块)
-│                   ├── prompt_library_view.dart # 页面四：全屏词组合预设库画廊 (分部位于 prompt_library/: toolbar / galleries)
-│                   ├── inpaint_canvas_overlay.dart # 独立单图修复画板 (分部位于 inpaint/: controls / painters)
+│                   ├── precise_reference_page.dart # 页面三：精准参考/Vibe/图生图管理 (卡片分部位于 reference/precise_reference_cards.dart)
+│                   ├── inpaint_page.dart        # 页面四：Notion 极简修复卡片 (局部修复/焦点特写/AI 整图编辑)
+│                   ├── prompt_library_view.dart # 页面五：全屏词组合预设库画廊 (分部位于 prompt_library/: toolbar / toolbar_controls / galleries / card_primitives)
+│                   ├── inpaint_canvas_overlay.dart # 独立单图修复画板 (分部位于 inpaint/: controls / painters / gestures / layout)
 │                   ├── prompt_extension_deck.dart # 提示词扩展甲板 (多角色 ↔ 固定词缀左右滑动切换)
 │                   ├── character_card_item.dart # 单角色编辑卡片 (角色名/启停/位置胶囊/正负词拖拽调高)
 │                   ├── character_position_canvas_view.dart # 画板角色位置交互层 (连续锚点拖拽/5x5 网格/悬浮控制)
@@ -260,7 +266,7 @@ Novelai-harness/
 │                   ├── prompt_edit_actions.dart  # 光标标签操作共享工具 (权重增减/禁用/格式化/快捷键共用)
 │                   ├── prompt_resize_handle.dart # 高度拖拽手柄 + ResizableTextField 自适应输入框
 │                   ├── prompt_combo_card.dart   # 词组合预设画廊卡片 (预览缩略图/追加覆盖/右键菜单)
-│                   ├── prompt_combo_edit_dialog.dart # 词组合新建与编辑弹窗 (分部位于 prompt_combo_editor/: drafts / sections / pickers)
+│                   ├── prompt_combo_edit_dialog.dart # 词组合新建与编辑弹窗 (分部位于 prompt_combo_editor/: drafts / sections / refs / pickers)
 │                   ├── rich_prompt_text_controller.dart # NovelAI 富文本语法高亮控制器 (权重/记号淡显/分类着色)
 │                   ├── tag_autocomplete_overlay.dart # 标签自动补全悬浮锚点 (光标跟随/键盘导航/防抖检索)
 │                   ├── tag_autocomplete_card.dart   # Danbooru 浮动补全建议卡片 (分类色彩/中英双语/热度计数)
@@ -277,7 +283,7 @@ Novelai-harness/
 │                   ├── clipboard_image_action_dialog.dart # 全局 Ctrl+V 粘贴图片动作选择弹窗 (读元数据/精准参考/Vibe/大画布)
 │                   ├── palette_inspector_dialog.dart # 图片调色盘弹窗 (主色网格/MD3 方案亮暗预览/一键设主题强调色)
 │                   ├── image_canvas_card.dart  # 中间面板：大图交互画板主壳 (支持拖入带元数据图片自动识别)
-│                   ├── image_stream_view.dart  # 流式生图渲染视图与当前展示大图
+│                   ├── image_stream_view.dart  # 流式生图渲染视图 (生图卡片/大图展示分部位于 canvas/image_stream_cards.dart)
 │                   ├── image_canvas_actions.dart # 画板右上浮动工具条 (复制脱敏/复制原图/新版超分/打开目录)
 │                   ├── canvas_history_sidebar.dart # 画板历史侧栏 (缩略图轮播/多重角标/右键管理)
 │                   ├── canvas_overlays.dart     # 画板悬浮覆盖层 (新图到达横幅/未读状态)
@@ -288,16 +294,17 @@ Novelai-harness/
 │                   ├── board_wire_painter.dart  # 大画布连线与背景网格分层绘制器 + 落点命中测试
 │                   ├── annotation_history_strip.dart # 批注模式历史侧栏 (拖拽历史图片作为参考图进画布)
 │                   ├── image_lightbox.dart     # 全屏沉浸式灯箱看图组件
-│                   ├── agent_chat_card.dart    # 右侧面板：AI 对话主壳 (对话/回溯/会话三视图切换)
-│                   ├── agent_chat_messages.dart # 对话消息平铺渲染块 (user/assistant/toolCall/toolResult)
+│                   ├── agent_chat_card.dart    # 右侧面板：AI 对话主壳 (顶栏与消息列表视图分部位于 chat/agent_chat_card_views.dart)
+│                   ├── agent_chat_messages.dart # 对话消息平铺渲染块 (消息行与流式 Markdown 分部位于 chat/)
 │                   ├── agent_chat_blocks.dart  # 折叠块、思考链块与工具结果平铺组件
-│                   ├── agent_chat_input_bar.dart # 底部模型/思考强度切换选择器与多模态输入栏
+│                   ├── agent_chat_input_bar.dart # 底部多模态输入栏 (联想浮层与模型思考选择分部位于 chat/)
+│                   ├── cloud_sync_diff_dialog.dart # 云同步差异预览与同步历史弹窗 (卡片分部位于 cloud_sync/cloud_sync_diff_cards.dart)
 │                   ├── slash_command_overlay.dart # 斜杠指令建议面板与自动补全悬浮窗
 │                   ├── agent_rewind_view.dart   # 历史时刻回溯视图 (双击 ESC 唤出)
 │                   ├── agent_session_list_view.dart # 会话抽屉列表视图 (管理多会话)
 │                   ├── inline_agent_question_card.dart # ask_user 结构化提问内嵌卡片
-│                   ├── app_dropdown.dart / app_number_slider.dart / app_segmented_controls.dart / app_toggle_controls.dart # 见 lib/ui/core/widgets/
-│                   └── studio_shared.dart       # 共享原子组件 (分组标题/清空按钮/Token 状态条)
+│                   ├── app_dropdown.dart / app_number_slider.dart / app_segmented_controls.dart (+ app_segmented_cards.dart) / app_toggle_controls.dart # 见 lib/ui/core/widgets/
+│                   └── studio_shared.dart       # 共享原子组件 (分组标题/清空按钮/Token 状态条/StudioBadgePopDot)
 ```
 
 ---

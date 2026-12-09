@@ -141,7 +141,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('默认'));
+    await tester.tap(
+      find.byKey(const ValueKey('inpaint_ai_edit_resolution_dropdown')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('4K').last);
     await tester.pumpAndSettle();
