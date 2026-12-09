@@ -68,6 +68,13 @@ class AppIconButton extends StatefulWidget {
   /// 是否启用按钮交互，默认 true
   final bool enabled;
 
+  /// 是否处于忙碌/加载态 (供 [AppAsyncIconButton] 复用：禁止点击但保留非禁用底色与边框)
+  final bool busy;
+
+  /// 自定义内部内容构建器 (缺省渲染 [AppIconSwap] 图标)
+  final Widget Function(BuildContext context, Color fgColor, double iconSize)?
+  contentBuilder;
+
   const AppIconButton({
     super.key,
     required this.icon,
@@ -81,6 +88,8 @@ class AppIconButton extends StatefulWidget {
     this.borderColor,
     this.radius = AppRadius.md,
     this.enabled = true,
+    this.busy = false,
+    this.contentBuilder,
   });
 
   @override
@@ -93,7 +102,8 @@ class _AppIconButtonState extends State<AppIconButton> {
   @override
   void didUpdateWidget(covariant AppIconButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!(widget.enabled && widget.onPressed != null) && _isHovered) {
+    if (!(widget.enabled && !widget.busy && widget.onPressed != null) &&
+        _isHovered) {
       _isHovered = false;
     }
   }
@@ -101,7 +111,9 @@ class _AppIconButtonState extends State<AppIconButton> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isInteractive = widget.enabled && widget.onPressed != null;
+    final isInteractive =
+        widget.enabled && !widget.busy && widget.onPressed != null;
+    final showActiveSurface = isInteractive || widget.busy;
 
     final double effectiveIconSize =
         widget.iconSize ?? (widget.size * 0.54).clamp(12.0, 24.0);
@@ -156,13 +168,13 @@ class _AppIconButtonState extends State<AppIconButton> {
     };
 
     final isGhost = widget.variant == AppIconButtonVariant.ghost;
-    final Color? effectiveBg = isInteractive
+    final Color? effectiveBg = showActiveSurface
         ? (bg.a == 0 ? null : bg)
         : (isGhost ? null : colors.mutedBackground.withValues(alpha: 0.5));
-    final effectiveFg = isInteractive
+    final effectiveFg = showActiveSurface
         ? fg
         : colors.textMuted.withValues(alpha: 0.45);
-    final effectiveBorder = isInteractive
+    final effectiveBorder = showActiveSurface
         ? border
         : (isGhost ? Colors.transparent : colors.borderSubtle);
 
@@ -189,16 +201,18 @@ class _AppIconButtonState extends State<AppIconButton> {
           boxShadow: shadow,
         ),
         alignment: Alignment.center,
-        child: AppIconSwap(
-          swapKey: widget.icon,
-          enableBlur: false,
-          child: Icon(
-            widget.icon,
-            key: ValueKey<IconData>(widget.icon),
-            size: effectiveIconSize,
-            color: effectiveFg,
-          ),
-        ),
+        child: widget.contentBuilder != null
+            ? widget.contentBuilder!(context, effectiveFg, effectiveIconSize)
+            : AppIconSwap(
+                swapKey: widget.icon,
+                enableBlur: false,
+                child: Icon(
+                  widget.icon,
+                  key: ValueKey<IconData>(widget.icon),
+                  size: effectiveIconSize,
+                  color: effectiveFg,
+                ),
+              ),
       ),
     );
 

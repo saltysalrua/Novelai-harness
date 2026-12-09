@@ -12,11 +12,14 @@ import '../../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/image_metadata_service.dart';
 import '../../../../../data/services/prompt_library_service.dart';
+import '../../../../../data/services/cloud_sync/cloud_sync_transport.dart';
 import '../../../../../data/services/prompt_library_sync_service.dart';
 import '../../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../../data/services/tag_dictionary_service.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../sync/sync_change_bus.dart';
+
+part 'prompt_library_sync_vectors.dart';
 
 /// 词库领域控制器的宿主最小接口：仅暴露必要的共享底座与工作台写入口，
 /// 避免控制器耦合 StudioViewModel 全貌。
@@ -47,8 +50,8 @@ abstract interface class PromptLibraryHost {
 /// 词组合预设库领域控制器 (Prompt Combo Library)：
 /// 独立持有词库条目、待整理区 Inbox、排序模式与云同步调度状态，
 /// 作为独立 [ChangeNotifier] 仅触发词库相关 UI 局部刷新，不触发全工作台重建。
-class PromptLibraryController extends ChangeNotifier {
-  PromptLibraryController({
+abstract class _PromptLibraryControllerBase extends ChangeNotifier {
+  _PromptLibraryControllerBase({
     required this._host,
     required this._configService,
     required this._libraryService,
@@ -56,6 +59,10 @@ class PromptLibraryController extends ChangeNotifier {
     this._syncChangeBus,
     this.delegateAutoSyncToHost = false,
   });
+
+  void scheduleAutoSync();
+  void scheduleVectorSync();
+  void flushDeferredAutoSyncAfterOrganizer();
 
   final PromptLibraryHost _host;
   final ConfigService _configService;
@@ -586,38 +593,8 @@ class PromptLibraryController extends ChangeNotifier {
     return result;
   }
 
-  String _detectRefImageExt(Uint8List bytes, String? fileName) {
-    if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return 'png';
-    }
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8 &&
-        bytes[2] == 0xFF) {
-      return 'jpg';
-    }
-    if (bytes.length >= 12 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'webp';
-    }
-    if (fileName != null) {
-      final ext = p.extension(fileName).replaceAll('.', '').toLowerCase();
-      if (ext == 'jpeg') return 'jpg';
-      if (ext == 'png' || ext == 'jpg' || ext == 'webp') return ext;
-    }
-    return 'png';
-  }
+  String _detectRefImageExt(Uint8List bytes, String? fileName) =>
+      CloudSyncTransport.detectExt(bytes, fileName);
 
   /// 选择性将词库条目的提示词、精准参考图与 Vibe Transfer 应用到工作台
   Future<({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})>
@@ -774,236 +751,6 @@ class PromptLibraryController extends ChangeNotifier {
     );
   }
 
-  // ------------------------- 导入导出与云同步 -------------------------
-
-  /// 导出全部词组合为 JSON
-  Future<String> exportJson() => _libraryService.exportToJson();
-
-  /// 从 JSON 导入词组合
-  Future<int> importJson(String jsonStr, {bool replaceAll = false}) async {
-    final count = await _libraryService.importFromJson(
-      jsonStr,
-      replaceAll: replaceAll,
-    );
-    await _reloadEntries();
-    if (count > 0) {
-      scheduleAutoSync();
-    }
-    return count;
-  }
-
-  /// 保存词库云同步配置
-  Future<void> saveSyncConfig(PromptLibrarySyncConfig config) async {
-    final nextNs = config.normalizedNamespace;
-    await _host.updateConfig(
-      _host.config.copyWith(
-        promptSyncEndpoint: config.endpoint.trim(),
-        promptSyncToken: config.token.trim(),
-        promptSyncNamespace: nextNs,
-        promptSyncAutoEnabled: config.autoSyncEnabled,
-        promptSyncAutoIntervalMinutes: config.normalizedAutoSyncIntervalMinutes,
-      ),
-    );
-    _broadcast();
-  }
-
-  bool get canRunAutoSync {
-    final cfg = syncConfig;
-    return cfg.autoSyncEnabled &&
-        cfg.isConfigured &&
-        cfg.resolveApiUri('/api/health') != null;
-  }
-
-  void reconfigureAutoSync({bool triggerImmediateIfEnabled = false}) {
-    _autoSyncPeriodicTimer?.cancel();
-    _autoSyncPeriodicTimer = null;
-
-    if (!canRunAutoSync) {
-      _autoSyncDebounceTimer?.cancel();
-      _autoSyncDebounceTimer = null;
-      _pendingAutoSync = false;
-      return;
-    }
-
-    final intervalMin = syncConfig.normalizedAutoSyncIntervalMinutes;
-    if (intervalMin > 0) {
-      _autoSyncPeriodicTimer = Timer.periodic(
-        Duration(minutes: intervalMin),
-        (_) => unawaited(_runAutoSync()),
-      );
-    }
-
-    if (triggerImmediateIfEnabled) {
-      unawaited(_runAutoSync());
-    }
-  }
-
-  void scheduleAutoSync() {
-    if (!_alive) return;
-    if (delegateAutoSyncToHost) {
-      if (isAutoSyncSuppressed) {
-        _pendingAutoSync = true;
-        return;
-      }
-      _syncChangeBus?.markDirty(SyncChangeSource.library);
-      return;
-    }
-    if (!canRunAutoSync) return;
-    if (isAutoSyncSuppressed || _isSyncing) {
-      // 后台整理或已有同步进行中：合并为结束后的一次同步，避免反复触发云同步
-      _pendingAutoSync = true;
-      return;
-    }
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = Timer(_autoSyncDebounceDelay, () {
-      _autoSyncDebounceTimer = null;
-      unawaited(_runAutoSync());
-    });
-  }
-
-  /// 后台整理结束后调用：若期间有挂起同步则立刻触发防抖同步。
-  void flushDeferredAutoSyncAfterOrganizer() {
-    if (!_alive) return;
-    if (_pendingAutoSync) {
-      _pendingAutoSync = false;
-      if (delegateAutoSyncToHost) {
-        _syncChangeBus?.markDirty(SyncChangeSource.library);
-      } else if (canRunAutoSync) {
-        scheduleAutoSync();
-      }
-    }
-  }
-
-  Future<void> _runAutoSync() async {
-    if (!_alive || !canRunAutoSync) return;
-    if (isAutoSyncSuppressed || _isSyncing) {
-      _pendingAutoSync = true;
-      return;
-    }
-    try {
-      await sync(mode: PromptLibrarySyncMode.merge);
-    } catch (_) {
-      // 后台自动同步失败静默记录到 lastSyncError，不弹阻塞提示打断创作
-    }
-  }
-
-  /// 测试 Cloudflare 词库云同步连接
-  Future<PromptLibrarySyncHealth> testSyncConnection([
-    PromptLibrarySyncConfig? overrideConfig,
-  ]) {
-    return _syncService.testConnection(overrideConfig ?? syncConfig);
-  }
-
-  /// 执行词库云同步 (支持双向增量合并 / 强制上传覆盖 / 强制拉取覆盖)
-  Future<PromptLibrarySyncResult> sync({
-    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
-    PromptLibrarySyncConfig? overrideConfig,
-  }) async {
-    final targetConfig = overrideConfig ?? syncConfig;
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = null;
-    _isSyncing = true;
-    _syncStage = null;
-    _broadcast();
-
-    try {
-      final result = await _syncService.sync(
-        targetConfig,
-        mode: mode,
-        onStatus: (stage) {
-          if (!_alive) return;
-          _syncStage = stage;
-          _broadcast();
-        },
-      );
-      if (!_alive) return result;
-      _lastSyncAt = result.syncedAt;
-      _lastSyncResult = result;
-      _lastSyncError = null;
-      await _reloadEntries();
-      return result;
-    } catch (e) {
-      _lastSyncError = e.toString();
-      rethrow;
-    } finally {
-      if (_alive) {
-        _isSyncing = false;
-        _syncStage = null;
-        _broadcast();
-        if (_pendingAutoSync) {
-          _pendingAutoSync = false;
-          scheduleAutoSync();
-        }
-      }
-    }
-  }
-
-  /// 词库三段式混合检索（本地词法 + Int8 向量召回 + 可选 Rerank 精排）
-  Future<PromptLibraryHybridSearchResult> searchEntriesHybrid(
-    String query, {
-    String category = '',
-    String series = '',
-    bool allowRerank = true,
-  }) {
-    return PromptLibraryVectorService.instance.searchHybrid(
-      _entries,
-      query: query,
-      config: _host.config.semanticSearch,
-      category: category,
-      series: series,
-      allowRerank: allowRerank,
-    );
-  }
-
-  /// 立即执行个人词库向量索引同步（供设置页手动触发）
-  Future<PromptLibraryVectorSyncResult> syncVectorIndexNow({
-    SemanticSearchConfig? overrideConfig,
-    bool forceRebuild = false,
-    void Function(int completed, int total)? onProgress,
-  }) {
-    return PromptLibraryVectorService.instance.syncEntries(
-      _entries,
-      overrideConfig ?? _host.config.semanticSearch,
-      forceRebuild: forceRebuild,
-      onProgress: onProgress,
-    );
-  }
-
-  /// 查询当前个人词库向量索引覆盖状态
-  Future<PromptLibraryVectorStats> getVectorIndexStats({
-    SemanticSearchConfig? overrideConfig,
-  }) {
-    return PromptLibraryVectorService.instance.getIndexStats(
-      _entries,
-      overrideConfig ?? _host.config.semanticSearch,
-    );
-  }
-
-  /// 防抖安排后台静默增量向量同步（仅在已启用 Embedding 且有条目时触发）
-  void scheduleVectorSync() {
-    _vectorSyncDebounceTimer?.cancel();
-    if (!_alive || _entries.isEmpty) return;
-    final cfg = _host.config.semanticSearch;
-    if (!cfg.isEmbeddingReady) return;
-    _vectorSyncDebounceTimer = Timer(const Duration(seconds: 2), () {
-      if (!_alive) return;
-      final latestCfg = _host.config.semanticSearch;
-      if (!latestCfg.isEmbeddingReady || _entries.isEmpty) return;
-      unawaited(
-        PromptLibraryVectorService.instance
-            .syncEntries(_entries, latestCfg)
-            .catchError(
-              (_) => PromptLibraryVectorSyncResult(
-                totalEntries: _entries.length,
-                indexedEntries: 0,
-                updatedCount: 0,
-                removedCount: 0,
-              ),
-            ),
-      );
-    });
-  }
-
   @override
   void dispose() {
     _alive = false;
@@ -1016,4 +763,16 @@ class PromptLibraryController extends ChangeNotifier {
     PromptLibraryVectorService.instance.releaseMemoryCache();
     super.dispose();
   }
+}
+
+class PromptLibraryController extends _PromptLibraryControllerBase
+    with _PromptLibrarySyncAndVectorsMixin {
+  PromptLibraryController({
+    required super.host,
+    required super.configService,
+    required super.libraryService,
+    required super.syncService,
+    super.syncChangeBus,
+    super.delegateAutoSyncToHost = false,
+  });
 }

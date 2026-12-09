@@ -1,17 +1,15 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/prompt_image_probe.dart';
 import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/context_menu.dart';
+import 'prompt_library/prompt_card_primitives.dart';
 
 /// 词库待整理区瀑布流卡片：
 /// 展示暂存图片（按真实比例无裁切）、主提示词摘要、角色提示词数量与快捷整理入口。
@@ -103,7 +101,7 @@ class PromptInboxCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (hasImage)
-            _InboxNaturalImage(
+            PromptNaturalPreviewImage(
               path: rawPath,
               decodeMaxSide: _previewDecodeMaxSide,
               loadImage: loadImage,
@@ -230,9 +228,11 @@ class PromptInboxCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _InboxActionPill(
+                      child: PromptSoftActionPill(
                         icon: Icons.auto_awesome_outlined,
                         label: l10n.libraryInboxAskAgentOne,
+                        backgroundColor: colors.primaryTint,
+                        foregroundColor: colors.primary,
                         compact: compact,
                         onTap: onOrganizeWithAgent,
                       ),
@@ -283,173 +283,3 @@ class PromptInboxCard extends StatelessWidget {
   }
 }
 
-class _InboxNaturalImage extends StatefulWidget {
-  final String path;
-  final int decodeMaxSide;
-  final bool loadImage;
-
-  const _InboxNaturalImage({
-    required this.path,
-    required this.decodeMaxSide,
-    required this.loadImage,
-  });
-
-  @override
-  State<_InboxNaturalImage> createState() => _InboxNaturalImageState();
-}
-
-class _InboxNaturalImageState extends State<_InboxNaturalImage> {
-  double? _aspectRatio;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncProbe();
-  }
-
-  @override
-  void didUpdateWidget(covariant _InboxNaturalImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.path != widget.path) {
-      _failed = false;
-      _syncProbe();
-    }
-  }
-
-  void _syncProbe() {
-    if (PromptImageProbe.isKnownMissing(widget.path)) {
-      _aspectRatio = null;
-      _failed = true;
-      return;
-    }
-    final cached = PromptImageProbe.getCachedAspectRatio(widget.path);
-    if (cached != null) {
-      _aspectRatio = cached;
-      return;
-    }
-    _aspectRatio = null;
-    PromptImageProbe.probeFile(widget.path).then((ratio) {
-      if (!mounted) return;
-      if (ratio == null) {
-        setState(() => _failed = true);
-      } else if (_aspectRatio != ratio) {
-        setState(() => _aspectRatio = ratio);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_failed) return const SizedBox.shrink();
-    final colors = context.colors;
-    final ratio = (_aspectRatio ?? 1.0).clamp(0.45, 2.2);
-
-    if (!widget.loadImage) {
-      return AspectRatio(
-        aspectRatio: ratio,
-        child: ColoredBox(color: colors.elevatedBackground),
-      );
-    }
-
-    return AspectRatio(
-      aspectRatio: ratio,
-      child: Image(
-        image: ResizeImage(
-          FileImage(File(widget.path)),
-          width: widget.decodeMaxSide,
-          height: widget.decodeMaxSide,
-          policy: ResizeImagePolicy.fit,
-        ),
-        fit: BoxFit.contain,
-        width: double.infinity,
-        height: double.infinity,
-        alignment: Alignment.center,
-        gaplessPlayback: true,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded || frame != null) return child;
-          return ColoredBox(color: colors.elevatedBackground);
-        },
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-class _InboxActionPill extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final bool compact;
-  final VoidCallback onTap;
-
-  const _InboxActionPill({
-    required this.icon,
-    required this.label,
-    required this.compact,
-    required this.onTap,
-  });
-
-  @override
-  State<_InboxActionPill> createState() => _InboxActionPillState();
-}
-
-class _InboxActionPillState extends State<_InboxActionPill> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseBg = Color.alphaBlend(colors.primaryTint, colors.cardBackground);
-    final hoverBg = Color.alphaBlend(
-      colors.primary.withValues(alpha: isDark ? 0.12 : 0.08),
-      baseBg,
-    );
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          height: 26,
-          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 6 : 8),
-          decoration: BoxDecoration(
-            color: _hovered ? hoverBg : baseBg,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                widget.icon,
-                size: widget.compact ? 11.5 : 12.5,
-                color: colors.primary,
-              ),
-              SizedBox(width: widget.compact ? 3 : 4),
-              Flexible(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: widget.compact ? 10.5 : 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

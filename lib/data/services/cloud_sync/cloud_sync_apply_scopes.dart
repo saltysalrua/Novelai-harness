@@ -1,0 +1,821 @@
+part of '../cloud_sync_service.dart';
+
+/// 阶段二作用域应用：词库 / 待整理区 / 偏好设置 / Agent 套件 / 用量账本
+extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
+  Future<void> _applyPromptLibraryScope() async {
+    // -------------------- A. 应用词库 (prompt_library) --------------------
+    if (ctx.promptLibrary != null) {
+      final pl = ctx.promptLibrary!;
+      final scopeId = CloudSyncScope.promptLibrary.id;
+      final toPush = <RemotePromptEntryRecord>[];
+      final pulledActive = <RemotePromptEntryRecord>[];
+      final deletedLocalIds = <String>{};
+      var deletedRemoteCount = 0;
+      var hadSkippedRemote = false;
+
+      final nextPromptTombs = Map<String, DateTime>.from(
+        pl.legacyState.tombstones,
+      )..addAll(pl.passiveRemoteTombstones);
+      final updatedDigests = Map<String, String>.from(
+        mode == PromptLibrarySyncMode.forcePull
+            ? const <String, String>{}
+            : pl.prevDigests,
+      );
+      // 保留未变动的本地条目摘要
+      if (mode != PromptLibrarySyncMode.forcePull) {
+        updatedDigests.addAll(pl.currentDigests);
+      }
+
+      for (final pItem in pl.items) {
+        final res = resolveFor(pItem.diffItem);
+        recordedItems.add(pItem.diffItem.copyWith(appliedResolution: res));
+        if (res == CloudSyncResolution.skip) {
+          if (pItem.diffItem.isConflict) skippedConflicts++;
+          if (pItem.remoteRecord != null) hadSkippedRemote = true;
+          continue;
+        }
+        if (res == CloudSyncResolution.keepLocal) {
+          if (pItem.localRecord != null) {
+            final pushRec = pItem.diffItem.isConflict
+                ? RemotePromptEntryRecord.fromLocalEntry(
+                    pItem.localEntry!.copyWith(
+                      updatedAt: _ensurePushTimestampBeatsRemote(
+                        nowUtc,
+                        pItem.remoteRecord?.effectiveTimestamp,
+                      ),
+                    ),
+                    previewHash: pItem.localRecord!.previewHash,
+                    previewExt: pItem.localRecord!.previewExt,
+                    pathHashes: pl.localPathHashes,
+                  )
+                : pItem.localRecord!;
+            toPush.add(pushRec);
+            nextPromptTombs.remove(pItem.entryId);
+            if (pItem.localDigest != null) {
+              updatedDigests[pItem.entryId] = pItem.localDigest!;
+            }
+          } else {
+            final delTs = _ensurePushTimestampBeatsRemote(
+              pItem.localTombstone ?? nowUtc,
+              pItem.remoteRecord?.effectiveTimestamp,
+            );
+            toPush.add(
+              RemotePromptEntryRecord.tombstone(
+                id: pItem.entryId,
+                deletedAt: delTs,
+              ),
+            );
+            deletedRemoteCount++;
+            nextPromptTombs[pItem.entryId] = delTs;
+            updatedDigests.remove(pItem.entryId);
+          }
+        } else {
+          // keepRemote
+          final remote = pItem.remoteRecord;
+          if (remote != null && !remote.isDeleted) {
+            pulledActive.add(remote);
+            nextPromptTombs.remove(pItem.entryId);
+          } else {
+            if (pItem.localEntry != null) {
+              deletedLocalIds.add(pItem.entryId);
+            }
+            if (remote?.deletedAt != null) {
+              nextPromptTombs[pItem.entryId] = remote!.deletedAt!;
+            }
+            updatedDigests.remove(pItem.entryId);
+          }
+        }
+      }
+
+      if (toPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
+        pendingPromptPushEntries = toPush;
+        promptPushRequested = true;
+        await service._collectFileBlobsForHashes(
+          toPush
+              .where((e) => !e.isDeleted)
+              .expand((e) => e.allReferencedImageHashes),
+          pl.localPathHashes,
+          pendingUploadBlobs,
+        );
+      }
+
+      final needImgs = [...pulledActive, ...pl.repairPreviews];
+      for (final r in needImgs) {
+        for (final h in r.allReferencedImageHashes) {
+          if (!pl.hashToLocalPath.containsKey(h)) {
+            neededDownloadBlobs.putIfAbsent(
+              h,
+              () => r.extHintForHash(h) ?? 'png',
+            );
+          }
+        }
+      }
+
+      if (!hadSkippedRemote) {
+        nextRevisions[scopeId] = pl.remoteRev;
+      }
+      final pushedActive = toPush.where((e) => !e.isDeleted).length;
+      scopeSummaries[CloudSyncScope.promptLibrary] = CloudSyncScopeSummary(
+        scope: CloudSyncScope.promptLibrary,
+        pushed: pushedActive,
+        pulled: pulledActive.length,
+        deletedLocal: deletedLocalIds.length,
+        deletedRemote: deletedRemoteCount,
+        revision: hadSkippedRemote
+            ? (pl.prevCursor ?? 0)
+            : pl.remoteRev,
+        unchanged:
+            pushedActive == 0 &&
+            pulledActive.isEmpty &&
+            deletedLocalIds.isEmpty &&
+            deletedRemoteCount == 0 &&
+            pl.repairPreviews.isEmpty,
+      );
+
+      final needsLocalApply =
+          pulledActive.isNotEmpty ||
+          pl.repairPreviews.isNotEmpty ||
+          deletedLocalIds.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePull ||
+          mode == PromptLibrarySyncMode.forcePush;
+      if (needsLocalApply) {
+        promptLibraryChanged =
+            pulledActive.isNotEmpty ||
+            pl.repairPreviews.isNotEmpty ||
+            deletedLocalIds.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePull;
+        postDownloadApplies.add((downloadedMap) async {
+          final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
+            pl.hashCache,
+          );
+          final pathMap = Map<String, String>.from(pl.hashToLocalPath);
+          for (final h
+              in needImgs.expand((r) => r.allReferencedImageHashes).toSet()) {
+            if (pathMap.containsKey(h)) continue;
+            final bytes = downloadedMap[h];
+            if (bytes == null || bytes.isEmpty) continue;
+            final ext = CloudSyncService._detectExt(bytes, neededDownloadBlobs[h]);
+            final saved = await service._library.savePreviewImageBytes(
+              bytes,
+              extension: ext,
+            );
+            if (saved != null) {
+              pathMap[h] = saved;
+              service._recordHashCache(hashCache, saved, h, ext);
+            }
+          }
+
+          if (mode == PromptLibrarySyncMode.forcePush) {
+            nextDigests[scopeId] = pl.currentDigests;
+            await service._library.saveSyncState(
+              PromptLibrarySyncState(
+                lastSyncAt: nowUtc,
+                lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
+                tombstones: const {},
+                previewHashCache: service._pruneHashCache(hashCache, pl.localEntries),
+              ),
+            );
+            return;
+          }
+
+          final pulledById = {for (final r in pulledActive) r.id: r};
+          final repairById = {for (final r in pl.repairPreviews) r.id: r};
+          final merged = <PromptComboEntry>[];
+          final existingIds = <String>{};
+
+          for (final local in pl.localEntries) {
+            if (deletedLocalIds.contains(local.id)) continue;
+            existingIds.add(local.id);
+            final pulled = pulledById[local.id];
+            if (pulled != null) {
+              merged.add(
+                pulled.toLocalEntry(
+                  previewImagePath: pulled.previewHash != null
+                      ? pathMap[pulled.previewHash!]
+                      : null,
+                  resolveImagePath: (h) => pathMap[h],
+                ),
+              );
+              continue;
+            }
+            final repaired = repairById[local.id];
+            if (repaired != null) {
+              final previewPath = repaired.previewHash != null
+                  ? (pathMap[repaired.previewHash!] ?? local.previewImagePath)
+                  : local.previewImagePath;
+              final hydrated = repaired.toLocalEntry(
+                previewImagePath: previewPath,
+                resolveImagePath: (h) => pathMap[h],
+              );
+              merged.add(
+                local.copyWith(
+                  series: hydrated.series.isNotEmpty
+                      ? hydrated.series
+                      : local.series,
+                  previewImagePath: previewPath,
+                  characterPrompts: hydrated.characterPrompts.isNotEmpty
+                      ? hydrated.characterPrompts
+                      : local.characterPrompts,
+                  linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
+                      ? hydrated.linkedEntryIds
+                      : local.linkedEntryIds,
+                  preciseReferences: hydrated.preciseReferences.isNotEmpty
+                      ? hydrated.preciseReferences
+                      : local.preciseReferences,
+                  vibeReferences: hydrated.vibeReferences.isNotEmpty
+                      ? hydrated.vibeReferences
+                      : local.vibeReferences,
+                ),
+              );
+              continue;
+            }
+            merged.add(local);
+          }
+
+          final newFromRemote = pulledActive
+              .where((r) => !existingIds.contains(r.id))
+              .toList()
+            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          final prepended = [
+            for (final r in newFromRemote)
+              r.toLocalEntry(
+                previewImagePath: r.previewHash != null
+                    ? pathMap[r.previewHash!]
+                    : null,
+                resolveImagePath: (h) => pathMap[h],
+              ),
+          ];
+          final finalEntries = [...prepended, ...merged];
+          final finalPathHashes = await service._collectLocalPathHashes(
+            finalEntries.expand((e) => e.managedImagePaths).toSet(),
+            hashCache,
+          );
+          final recomputed = <String, String>{};
+          for (final e in finalEntries) {
+            final wasSkipped = pl.items.any(
+              (i) =>
+                  i.entryId == e.id &&
+                  resolveFor(i.diffItem) == CloudSyncResolution.skip,
+            );
+            if (wasSkipped && pl.prevDigests.containsKey(e.id)) {
+              recomputed[e.id] = pl.prevDigests[e.id]!;
+              continue;
+            }
+            recomputed[e.id] = CloudSyncCodecs.stableJsonDigest(
+              RemotePromptEntryRecord.fromLocalEntry(
+                e,
+                previewHash: e.previewImagePath != null
+                    ? finalPathHashes[e.previewImagePath!.trim()]?.hash
+                    : null,
+                previewExt: e.previewImagePath != null
+                    ? finalPathHashes[e.previewImagePath!.trim()]?.ext
+                    : null,
+                pathHashes: finalPathHashes,
+              ).toJson(),
+            );
+          }
+          nextDigests[scopeId] = recomputed;
+          await service._library.applySyncOutcome(
+            entries: finalEntries,
+            syncState: PromptLibrarySyncState(
+              lastSyncAt: nowUtc,
+              lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
+              tombstones: nextPromptTombs,
+              previewHashCache: service._pruneHashCache(hashCache, finalEntries),
+            ),
+          );
+        });
+      } else if (toPush.isNotEmpty) {
+        nextDigests[scopeId] = updatedDigests;
+      }
+    }
+
+
+  }
+
+  Future<void> _applyInboxScope() async {
+    // -------------------- B. 应用待整理区 (prompt_inbox) --------------------
+    if (ctx.promptInbox != null) {
+      final ib = ctx.promptInbox!;
+      final scopeId = CloudSyncScope.promptInbox.id;
+      final resolved = service._resolveDocScope(
+        scope: ib,
+        mode: mode,
+        nowUtc: nowUtc,
+        resolveFor: resolveFor,
+        recordedItems: recordedItems,
+        onSkippedConflict: () => skippedConflicts++,
+      );
+      if (resolved.toPush.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePush) {
+        pendingPushDocs[scopeId] = resolved.toPush;
+        await service._collectFileBlobsForHashes(
+          resolved.toPush.expand((d) => d.blobHashes),
+          ib.localPathHashes,
+          pendingUploadBlobs,
+        );
+      }
+      for (final doc in resolved.pulledActive) {
+        final h = doc.payload['imageHash'] as String?;
+        if (h != null &&
+            h.length == 64 &&
+            !ib.hashToLocalPath.containsKey(h)) {
+          neededDownloadBlobs.putIfAbsent(
+            h,
+            () => (doc.payload['imageExt'] as String?) ?? 'png',
+          );
+        }
+      }
+      if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ib.remoteRev;
+      nextTombstones[scopeId] = resolved.nextTombstones;
+      scopeSummaries[CloudSyncScope.promptInbox] = CloudSyncScopeSummary(
+        scope: CloudSyncScope.promptInbox,
+        pushed: resolved.pushedActiveCount,
+        pulled: resolved.pulledActive.length,
+        deletedLocal: resolved.deletedLocalKeys.length,
+        deletedRemote: resolved.deletedRemoteCount,
+        revision: resolved.hadSkippedRemote ? (ib.prevCursor ?? 0) : ib.remoteRev,
+        unchanged: resolved.isNoop,
+      );
+      if (resolved.pulledActive.isNotEmpty ||
+          resolved.deletedLocalKeys.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePull) {
+        inboxChanged = true;
+        postDownloadApplies.add((downloadedMap) async {
+          final pathMap = Map<String, String>.from(ib.hashToLocalPath);
+          for (final doc in resolved.pulledActive) {
+            final h = doc.payload['imageHash'] as String?;
+            if (h == null || h.length != 64 || pathMap.containsKey(h)) {
+              continue;
+            }
+            final bytes = downloadedMap[h];
+            if (bytes == null || bytes.isEmpty) continue;
+            final ext = CloudSyncService._detectExt(bytes, neededDownloadBlobs[h]);
+            final saved = await service._library.savePreviewImageBytes(
+              bytes,
+              extension: ext,
+              prefix: 'inbox',
+            );
+            if (saved != null) pathMap[h] = saved;
+          }
+          final pulledMap = {
+            for (final d in resolved.pulledActive) d.docKey: d,
+          };
+          final finalItems = <PromptInboxItem>[];
+          final seenIds = <String>{};
+          for (final local in ib.localInbox) {
+            if (resolved.deletedLocalKeys.contains(local.id)) continue;
+            seenIds.add(local.id);
+            final pulled = pulledMap[local.id];
+            if (pulled != null) {
+              final h = pulled.payload['imageHash'] as String?;
+              finalItems.add(
+                CloudSyncCodecs.decodeInboxItem(
+                  pulled.payload,
+                  resolvedImagePath: h != null ? pathMap[h] : null,
+                ),
+              );
+            } else {
+              finalItems.add(local);
+            }
+          }
+          for (final d in resolved.pulledActive) {
+            if (!seenIds.add(d.docKey)) continue;
+            final h = d.payload['imageHash'] as String?;
+            finalItems.insert(
+              0,
+              CloudSyncCodecs.decodeInboxItem(
+                d.payload,
+                resolvedImagePath: h != null ? pathMap[h] : null,
+              ),
+            );
+          }
+          await service._library.applyInboxSyncOutcome(finalItems);
+          nextDigests[scopeId] = resolved.nextDigests;
+        });
+      } else if (resolved.toPush.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePush) {
+        nextDigests[scopeId] = resolved.nextDigests;
+      }
+    }
+
+
+  }
+
+  void _applyPreferencesScope() {
+    // -------------------- C. 应用通用偏好 (preferences) --------------------
+    if (ctx.preferences != null) {
+      final pref = ctx.preferences!;
+      final scopeId = CloudSyncScope.preferences.id;
+      var pushed = 0;
+      var pulled = 0;
+      var hadSkippedRemote = false;
+
+      if (pref.item != null) {
+        final res = resolveFor(pref.item!.diffItem);
+        recordedItems.add(pref.item!.diffItem.copyWith(appliedResolution: res));
+        if (res == CloudSyncResolution.skip) {
+          if (pref.item!.diffItem.isConflict) skippedConflicts++;
+          if (pref.remoteDoc != null) hadSkippedRemote = true;
+        } else if (res == CloudSyncResolution.keepLocal) {
+          final pushTs = _ensurePushTimestampBeatsRemote(
+            nowUtc,
+            pref.remoteDoc?.updatedAt,
+          );
+          pendingPushDocs[scopeId] = [
+            CloudSyncDocumentRecord(
+              docKey: 'main',
+              payload: pref.localPayload,
+              blobHashes: pref.wmHash != null ? [pref.wmHash!] : const [],
+              updatedAt: pushTs,
+            ),
+          ];
+          if (pref.wmBlob != null) {
+            pendingUploadBlobs[pref.wmBlob!.hash] = pref.wmBlob!;
+          }
+          nextDigests[scopeId] = {'main': pref.localDigest};
+          nextUpdatedAt['$scopeId:main'] = pushTs.toIso8601String();
+          pushed = 1;
+        } else if (res == CloudSyncResolution.keepRemote &&
+            pref.remoteDoc != null &&
+            !pref.remoteDoc!.isDeleted) {
+          final remoteDoc = pref.remoteDoc!;
+          final remoteWmHash = remoteDoc.payload['watermarkConfig'] is Map
+              ? (remoteDoc.payload['watermarkConfig']['imageHash'] as String?)
+              : null;
+          final remoteWmExt = remoteDoc.payload['watermarkConfig'] is Map
+              ? (remoteDoc.payload['watermarkConfig']['imageExt'] as String?)
+              : null;
+          if (remoteWmHash != null &&
+              remoteWmHash.length == 64 &&
+              remoteWmHash != pref.wmHash) {
+            neededDownloadBlobs.putIfAbsent(
+              remoteWmHash,
+              () => remoteWmExt ?? 'png',
+            );
+          }
+          configChanged = true;
+          pulled = 1;
+          postDownloadApplies.add((downloadedMap) async {
+            String? savedWmPath;
+            Uint8List? savedWmBytes;
+            if (remoteWmHash != null && remoteWmHash.length == 64) {
+              if (remoteWmHash == pref.wmHash && pref.wmPath != null) {
+                savedWmPath = pref.wmPath;
+                savedWmBytes = pref.wmBlob?.bytes;
+              } else {
+                final bytes = downloadedMap[remoteWmHash];
+                if (bytes != null && bytes.isNotEmpty) {
+                  final ext = CloudSyncService._detectExt(bytes, remoteWmExt);
+                  savedWmPath = await service._saveSyncedBlobFile(
+                    'watermark',
+                    remoteWmHash,
+                    ext,
+                    bytes,
+                  );
+                  savedWmBytes = bytes;
+                }
+              }
+            }
+            workingConfig = CloudSyncCodecs.applySyncedPreferences(
+              workingConfig,
+              remoteDoc.payload,
+              resolvedWatermarkImagePath: savedWmPath,
+              resolvedWatermarkImageBytes: savedWmBytes,
+            );
+            nextDigests[scopeId] = {
+              'main': CloudSyncCodecs.stableJsonDigest(remoteDoc.payload),
+            };
+            nextUpdatedAt['$scopeId:main'] = remoteDoc.updatedAt
+                .toIso8601String();
+          });
+        }
+      }
+      if (!hadSkippedRemote) nextRevisions[scopeId] = pref.remoteRev;
+      scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
+        scope: CloudSyncScope.preferences,
+        pushed: pushed,
+        pulled: pulled,
+        revision: hadSkippedRemote ? (pref.prevCursor ?? 0) : pref.remoteRev,
+        unchanged: pushed == 0 && pulled == 0,
+      );
+    }
+
+
+  }
+
+  Future<void> _applyAgentBundleScope() async {
+    // -------------------- D. 应用 Agent 预设 / 工具 / 技能包 (agent_bundle) --------------------
+    if (ctx.agentBundle != null) {
+      final ab = ctx.agentBundle!;
+      final scopeId = CloudSyncScope.agentBundle.id;
+      final skillPkgSvc = adapter.skillPackageService;
+      final resolved = service._resolveDocScope(
+        scope: ab,
+        mode: mode,
+        nowUtc: nowUtc,
+        resolveFor: resolveFor,
+        recordedItems: recordedItems,
+        onSkippedConflict: () => skippedConflicts++,
+      );
+
+      if (resolved.toPush.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePush) {
+        pendingPushDocs[scopeId] = resolved.toPush;
+        for (final d in resolved.toPush) {
+          nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt
+              .toIso8601String();
+          for (final h in d.blobHashes) {
+            final blob = ab.localBlobs[h];
+            if (blob != null) pendingUploadBlobs[h] = blob;
+          }
+        }
+      }
+      for (final doc in resolved.pulledActive) {
+        if (!doc.docKey.startsWith('skill:')) continue;
+        for (final h in doc.blobHashes) {
+          if (!ab.localBlobs.containsKey(h)) {
+            neededDownloadBlobs.putIfAbsent(h, () => 'bin');
+          }
+        }
+      }
+
+      if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ab.remoteRev;
+      nextTombstones[scopeId] = resolved.nextTombstones;
+      scopeSummaries[CloudSyncScope.agentBundle] = CloudSyncScopeSummary(
+        scope: CloudSyncScope.agentBundle,
+        pushed: resolved.pushedActiveCount,
+        pulled: resolved.pulledActive.length,
+        deletedLocal: resolved.deletedLocalKeys.length,
+        deletedRemote: resolved.deletedRemoteCount,
+        revision: resolved.hadSkippedRemote ? (ab.prevCursor ?? 0) : ab.remoteRev,
+        unchanged: resolved.isNoop,
+      );
+
+      if (resolved.pulledActive.isNotEmpty ||
+          resolved.deletedLocalKeys.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePull) {
+        configChanged = true;
+        postDownloadApplies.add((downloadedMap) async {
+          final customPresetsMap = <String, AgentPreset>{
+            for (final pItem in workingConfig.presets)
+              if (!pItem.isBuiltin &&
+                  !resolved.deletedLocalKeys.contains('preset:${pItem.id}'))
+                pItem.id: pItem,
+          };
+          final customToolsMap = <String, CustomAgentTool>{
+            for (final tItem in workingConfig.customTools)
+              if (!resolved.deletedLocalKeys.contains('tool:${tItem.name}'))
+                tItem.name: tItem,
+          };
+          final customSkillsMap = <String, Skill>{
+            for (final sItem in workingConfig.customSkills)
+              if (!sItem.isBuiltin &&
+                  !resolved.deletedLocalKeys.contains('skill:${sItem.id}'))
+                sItem.id: sItem,
+          };
+
+          for (final doc in resolved.pulledActive) {
+            nextUpdatedAt['$scopeId:${doc.docKey}'] = doc.updatedAt
+                .toIso8601String();
+            if (doc.docKey.startsWith('preset:')) {
+              try {
+                final parsed = AgentPreset.fromJson(
+                  doc.payload,
+                ).copyWith(isBuiltin: false);
+                customPresetsMap[parsed.id] = parsed;
+              } catch (_) {}
+            } else if (doc.docKey.startsWith('tool:')) {
+              try {
+                final parsed = CloudSyncCodecs.decodeCustomToolDoc(
+                  doc.payload,
+                );
+                customToolsMap[parsed.name] = parsed;
+              } catch (_) {}
+            } else if (doc.docKey.startsWith('skill:')) {
+              try {
+                final decoded = CloudSyncCodecs.decodeCustomSkillDoc(
+                  doc.payload,
+                );
+                var skill = decoded.skill;
+                if (skillPkgSvc != null &&
+                    decoded.resourceBlobHashes.isNotEmpty) {
+                  final files = <String, Uint8List>{
+                    'SKILL.md': Uint8List.fromList(
+                      utf8.encode(skill.toSkillMd()),
+                    ),
+                  };
+                  for (final e in decoded.resourceBlobHashes.entries) {
+                    final bytes =
+                        downloadedMap[e.value] ?? ab.localBlobs[e.value]?.bytes;
+                    if (bytes != null) {
+                      files[e.key] = bytes;
+                    }
+                  }
+                  final prevSkill = customSkillsMap[skill.id];
+                  final installed = await skillPkgSvc.install(
+                    SkillPackage(skill: skill, files: files),
+                    skill,
+                  );
+                  if (prevSkill?.packageId != null &&
+                      prevSkill!.packageId != installed.packageId) {
+                    try {
+                      await skillPkgSvc.deletePackage(prevSkill);
+                    } catch (_) {}
+                  }
+                  skill = installed;
+                }
+                customSkillsMap[skill.id] = skill;
+              } catch (_) {}
+            }
+          }
+
+          final mergedPresets = CloudSyncCodecs.mergeCustomPresets(
+            currentPresets: workingConfig.presets,
+            incomingCustomPresets: customPresetsMap.values.toList(
+              growable: false,
+            ),
+          );
+          final activePresetValid = mergedPresets.any(
+            (p) => p.id == workingConfig.activePresetId,
+          );
+          workingConfig = workingConfig.copyWith(
+            presets: mergedPresets,
+            activePresetId: activePresetValid
+                ? workingConfig.activePresetId
+                : mergedPresets.first.id,
+            customTools: customToolsMap.values.toList(growable: false),
+            customSkills: customSkillsMap.values.toList(growable: false),
+          );
+          nextDigests[scopeId] = resolved.nextDigests;
+        });
+      } else if (resolved.toPush.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePush) {
+        nextDigests[scopeId] = resolved.nextDigests;
+      }
+    }
+
+
+  }
+
+  Future<void> _applyUsageLedgerScope() async {
+    // -------------------- E. 应用账单账本 (usage_ledger) --------------------
+    if (ctx.usageLedger != null && adapter.usageLedger != null) {
+      final ul = ctx.usageLedger!;
+      final scopeId = CloudSyncScope.usageLedger.id;
+      final ledger = adapter.usageLedger!;
+      final inlineToMerge = <String, Map<String, dynamic>>{};
+      final remoteBlobDocs = <String, CloudSyncDocumentRecord>{};
+      final monthsToPush = <String>{};
+      var hadSkippedRemote = false;
+
+      for (final mItem in ul.items) {
+        final res = resolveFor(mItem.diffItem);
+        recordedItems.add(mItem.diffItem.copyWith(appliedResolution: res));
+        if (res == CloudSyncResolution.skip) {
+          if (mItem.remoteInlineBucket != null || mItem.remoteBlobDoc != null) {
+            hadSkippedRemote = true;
+          }
+          continue;
+        }
+        if (res == CloudSyncResolution.keepRemote ||
+            mode == PromptLibrarySyncMode.merge) {
+          if (mItem.remoteInlineBucket != null) {
+            inlineToMerge[mItem.month] = mItem.remoteInlineBucket!;
+          }
+          if (mItem.remoteBlobDoc != null) {
+            remoteBlobDocs[mItem.month] = mItem.remoteBlobDoc!;
+            final h =
+                mItem.remoteBlobDoc!.payload['archiveBlobHash'] as String?;
+            if (h != null && h.length == 64) {
+              neededDownloadBlobs.putIfAbsent(h, () => 'gz');
+            }
+          }
+        }
+        if (res == CloudSyncResolution.keepLocal ||
+            (mode == PromptLibrarySyncMode.merge &&
+                mItem.needsPushAfterMerge)) {
+          monthsToPush.add(mItem.month);
+        }
+      }
+
+      var pulledRecords = 0;
+      if (inlineToMerge.isNotEmpty ||
+          (mode == PromptLibrarySyncMode.forcePull &&
+              remoteBlobDocs.isEmpty)) {
+        pulledRecords = await ledger.mergeMonthlyBuckets(
+          inlineToMerge,
+          replaceAll: mode == PromptLibrarySyncMode.forcePull,
+        );
+        if (pulledRecords > 0 || mode == PromptLibrarySyncMode.forcePull) {
+          ledgerChanged = true;
+        }
+      }
+
+      final mergedBuckets = mode == PromptLibrarySyncMode.forcePush
+          ? ul.localBuckets
+          : ledger.exportMonthlyBuckets();
+      final toPushMonths = <CloudSyncDocumentRecord>[];
+      final nextMonthDigests = Map<String, String>.from(ul.prevDigests);
+
+      for (final entry in mergedBuckets.entries) {
+        final key = 'month:${entry.key}';
+        final digest = CloudSyncCodecs.stableJsonDigest(entry.value);
+        final wasSkipped = ul.items.any(
+          (i) =>
+              i.month == entry.key &&
+              resolveFor(i.diffItem) == CloudSyncResolution.skip,
+        );
+        if (!wasSkipped) nextMonthDigests[key] = digest;
+        if (mode == PromptLibrarySyncMode.forcePull) continue;
+        if (mode == PromptLibrarySyncMode.forcePush ||
+            monthsToPush.contains(entry.key)) {
+          final rawLen = utf8.encode(jsonEncode(entry.value)).length;
+          if (rawLen <= CloudSyncService._inlineLedgerLimitBytes) {
+            toPushMonths.add(
+              CloudSyncDocumentRecord(
+                docKey: key,
+                payload: entry.value,
+                updatedAt: nowUtc,
+              ),
+            );
+          } else {
+            final gzBytes = CloudSyncCodecs.gzipJson(entry.value);
+            if (gzBytes.length > CloudSyncService._maxBlobBytes) {
+              warnings.add('账单月份 ${entry.key} 压缩后超过 8 MiB，已跳过云同步');
+              continue;
+            }
+            final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+            pendingUploadBlobs[gzHash] = CloudPendingBlob(
+              hash: gzHash,
+              bytes: gzBytes,
+              ext: 'gz',
+              mimeType: 'application/gzip',
+            );
+            toPushMonths.add(
+              CloudSyncDocumentRecord(
+                docKey: key,
+                payload: {
+                  'month': entry.key,
+                  'inline': false,
+                  'archiveBlobHash': gzHash,
+                  'contentDigest': digest,
+                },
+                blobHashes: [gzHash],
+                updatedAt: nowUtc,
+              ),
+            );
+          }
+        }
+      }
+      if (toPushMonths.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePush) {
+        pendingPushDocs[scopeId] = toPushMonths;
+      }
+
+      if (remoteBlobDocs.isNotEmpty) {
+        ledgerChanged = true;
+        postDownloadApplies.add((downloadedMap) async {
+          final unpackedBuckets = <String, Map<String, dynamic>>{};
+          for (final entry in remoteBlobDocs.entries) {
+            final archHash =
+                entry.value.payload['archiveBlobHash'] as String?;
+            final gzBytes = archHash != null ? downloadedMap[archHash] : null;
+            if (gzBytes == null) continue;
+            final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
+            if (unpacked != null) {
+              unpackedBuckets[entry.key] = unpacked;
+            }
+          }
+          if (unpackedBuckets.isNotEmpty ||
+              mode == PromptLibrarySyncMode.forcePull) {
+            await ledger.mergeMonthlyBuckets(
+              {...inlineToMerge, ...unpackedBuckets},
+              replaceAll: mode == PromptLibrarySyncMode.forcePull,
+            );
+            final finalBuckets = ledger.exportMonthlyBuckets();
+            nextDigests[scopeId] = {
+              for (final e in finalBuckets.entries)
+                'month:${e.key}': CloudSyncCodecs.stableJsonDigest(e.value),
+            };
+          }
+        });
+      }
+
+      if (!hadSkippedRemote) nextRevisions[scopeId] = ul.remoteRev;
+      nextDigests[scopeId] = nextMonthDigests;
+      final pulledMonthsCount =
+          (pulledRecords > 0 ? inlineToMerge.length : 0) +
+          remoteBlobDocs.length;
+      scopeSummaries[CloudSyncScope.usageLedger] = CloudSyncScopeSummary(
+        scope: CloudSyncScope.usageLedger,
+        pushed: toPushMonths.length,
+        pulled: pulledMonthsCount,
+        revision: hadSkippedRemote ? (ul.prevCursor ?? 0) : ul.remoteRev,
+        unchanged: toPushMonths.isEmpty && pulledMonthsCount == 0,
+      );
+    }
+
+
+  }
+}

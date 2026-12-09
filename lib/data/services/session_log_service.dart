@@ -11,6 +11,8 @@ import 'isolated_compute.dart';
 import '../../core/harness/session_recorder.dart';
 import '../../core/harness/types.dart';
 
+part 'session_log_codec.dart';
+
 /// 会话元数据信息 (供会话管理列表展示与操作)
 class SessionInfo {
   final String id;
@@ -168,7 +170,7 @@ class SessionLogService implements SessionRecorder {
   String? get currentSessionId {
     final file = _currentFile;
     if (file == null) return null;
-    return _extractSessionIdFromFile(file);
+    return _SessionLogCodec._extractSessionIdFromFile(file);
   }
 
   @override
@@ -194,7 +196,7 @@ class SessionLogService implements SessionRecorder {
     _baseDir = dir;
 
     // 接管最新会话文件：后续记录追加到该文件末尾
-    final resumed = await runIsolated(_resumeLatestFile, dirPath);
+    final resumed = await runIsolated(_SessionLogCodec._resumeLatestFile, dirPath);
     if (resumed != null) {
       _currentFile = File(resumed.path);
       _lastEntryId = resumed.lastEntryId;
@@ -240,14 +242,14 @@ class SessionLogService implements SessionRecorder {
     final file = _latestSessionInDirectory(directory);
     if (file == null) return null;
 
-    final snapshot = _loadSnapshotFromFile(file);
+    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
     String? lastEntryId = snapshot?.lastEntryId;
     String? provider = snapshot?.provider;
     String? modelId = snapshot?.modelId;
     String? thinkingLevel = snapshot?.thinkingLevel;
-    // 空会话（仅含 header / model_change）时 _loadSnapshotFromFile 返回 null，回退读尾部元信息。
+    // 空会话（仅含 header / model_change）时 _SessionLogCodec._loadSnapshotFromFile 返回 null，回退读尾部元信息。
     if (snapshot == null) {
-      final tail = _tailMetaOfFile(file);
+      final tail = _SessionLogCodec._tailMetaOfFile(file);
       lastEntryId = tail.lastEntryId;
       provider = tail.provider;
       modelId = tail.modelId;
@@ -514,7 +516,7 @@ class SessionLogService implements SessionRecorder {
 
     // JSONL 可包含大量 base64 图片；读取和 JSON 解码都不能占用 UI isolate。
     if (changed.isNotEmpty) {
-      final parsed = await Isolate.run(() => _readSessionInfos(changed));
+      final parsed = await Isolate.run(() => _SessionLogCodec._readSessionInfos(changed));
       for (final path in changed) {
         final stamp = stamps[path]!;
         _sessionInfoCache[path] = (
@@ -548,7 +550,7 @@ class SessionLogService implements SessionRecorder {
     final file = _findSessionFileById(sessionId);
     if (file == null) return null;
 
-    final snapshot = _loadSnapshotFromFile(file);
+    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
     if (snapshot != null) {
       _currentFile = file;
       _lastEntryId = snapshot.lastEntryId;
@@ -567,7 +569,7 @@ class SessionLogService implements SessionRecorder {
     final file = _latestSessionFile();
     if (file == null) return null;
 
-    final snapshot = _loadSnapshotFromFile(file);
+    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
     if (snapshot != null) {
       _currentFile = file;
       _lastEntryId = snapshot.lastEntryId;
@@ -613,7 +615,7 @@ class SessionLogService implements SessionRecorder {
         : _findSessionInDirectory(directory, sessionId);
     return (
       path: file?.path,
-      snapshot: file == null ? null : _loadSnapshotFromFile(file),
+      snapshot: file == null ? null : _SessionLogCodec._loadSnapshotFromFile(file),
     );
   }
 
@@ -697,7 +699,7 @@ class SessionLogService implements SessionRecorder {
     if (file == null || !file.existsSync()) return null;
     final stat = await file.stat();
     final rawJsonl = await file.readAsString();
-    final jsonl = _inlineExternalAttachmentsForExport(
+    final jsonl = _SessionLogCodec._inlineExternalAttachmentsForExport(
       rawJsonl,
       _baseDir!.path,
     );
@@ -886,271 +888,10 @@ class SessionLogService implements SessionRecorder {
     );
     for (final f in files) {
       if (f.path.contains(sessionId)) return f;
-      final id = _extractSessionIdFromFile(f);
+      final id = _SessionLogCodec._extractSessionIdFromFile(f);
       if (id == sessionId) return f;
     }
     return null;
-  }
-
-  static String? _extractSessionIdFromFile(File file) {
-    final base = p.basenameWithoutExtension(file.path);
-    if (base.contains('_')) {
-      return base.substring(base.indexOf('_') + 1);
-    }
-    try {
-      final line = file.readAsLinesSync().firstOrNull;
-      if (line != null) {
-        final header = jsonDecode(line) as Map<String, dynamic>;
-        return header['id'] as String?;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  static ({
-    String path,
-    String? lastEntryId,
-    String? provider,
-    String? modelId,
-    String? thinkingLevel,
-  })?
-  _resumeLatestFile(String directory) {
-    final file = _latestSessionInDirectory(directory);
-    if (file == null) return null;
-    final tail = _tailMetaOfFile(file);
-    return (
-      path: file.path,
-      lastEntryId: tail.lastEntryId,
-      provider: tail.provider,
-      modelId: tail.modelId,
-      thinkingLevel: tail.thinkingLevel,
-    );
-  }
-
-  static ({
-    String? lastEntryId,
-    String? provider,
-    String? modelId,
-    String? thinkingLevel,
-  })
-  _tailMetaOfFile(File file) {
-    String? lastEntryId;
-    String? provider;
-    String? modelId;
-    String? thinkingLevel;
-    try {
-      final lines = file.readAsLinesSync();
-      for (final line in lines.reversed) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-        try {
-          final entry = jsonDecode(trimmed) as Map<String, dynamic>;
-          lastEntryId ??= entry['id'] as String?;
-          final type = entry['type'] as String?;
-          if (type == 'model_change' &&
-              provider == null &&
-              modelId == null) {
-            provider = entry['provider'] as String?;
-            modelId = entry['modelId'] as String?;
-          } else if (type == 'thinking_level_change' && thinkingLevel == null) {
-            thinkingLevel = entry['thinkingLevel'] as String?;
-          }
-          if (lastEntryId != null &&
-              provider != null &&
-              thinkingLevel != null) {
-            break;
-          }
-        } catch (_) {
-          continue;
-        }
-      }
-    } catch (_) {}
-    return (
-      lastEntryId: lastEntryId,
-      provider: provider,
-      modelId: modelId,
-      thinkingLevel: thinkingLevel,
-    );
-  }
-
-  static SessionSnapshot? _loadSnapshotFromFile(File file) {
-    final messages = <AgentMessage>[];
-    final sessionUsage = <String, TokenUsage>{};
-    String? sessionId = _extractSessionIdFromFile(file);
-    String? sessionTitle;
-    String? provider;
-    String? modelId;
-    String? thinkingLevel;
-    String? lastEntryId;
-
-    List<String> lines;
-    try {
-      lines = file.readAsLinesSync();
-    } catch (_) {
-      return null;
-    }
-
-    for (var i = 0; i < lines.length; i++) {
-      final trimmed = lines[i].trim();
-      if (trimmed.isEmpty) continue;
-      Map<String, dynamic> entry;
-      try {
-        entry = jsonDecode(trimmed) as Map<String, dynamic>;
-      } catch (_) {
-        continue;
-      }
-
-      final type = entry['type'] as String?;
-      if (i == 0 && type == 'session') {
-        sessionId = entry['id'] as String? ?? sessionId;
-        sessionTitle = entry['title'] as String?;
-        continue;
-      }
-
-      lastEntryId = entry['id'] as String? ?? lastEntryId;
-      switch (type) {
-        case 'message':
-          final msg = _parseMessageEntry(entry, baseDirPath: file.parent.path);
-          if (msg != null) {
-            messages.add(msg);
-            if (msg.role == AgentRole.assistant &&
-                msg.providerModelKey != null &&
-                (msg.usage?.total ?? 0) > 0) {
-              final key = msg.providerModelKey!;
-              sessionUsage[key] = (sessionUsage[key] ?? const TokenUsage()).add(
-                msg.usage!,
-              );
-            }
-          }
-        case 'model_change':
-          provider = entry['provider'] as String?;
-          modelId = entry['modelId'] as String?;
-        case 'thinking_level_change':
-          thinkingLevel = entry['thinkingLevel'] as String?;
-        case 'session_info':
-          sessionTitle = entry['title'] as String? ?? sessionTitle;
-      }
-    }
-
-    if (messages.isEmpty && sessionTitle == null) return null;
-    return SessionSnapshot(
-      sessionId: sessionId,
-      sessionTitle: sessionTitle,
-      messages: messages,
-      provider: provider,
-      modelId: modelId,
-      thinkingLevel: thinkingLevel,
-      sessionUsage: sessionUsage,
-      lastEntryId: lastEntryId,
-    );
-  }
-
-  static Map<String, SessionInfo?> _readSessionInfos(List<String> paths) => {
-    for (final path in paths) path: _parseSessionInfoFromFile(File(path)),
-  };
-
-  static SessionInfo? _parseSessionInfoFromFile(File file) {
-    try {
-      final lines = file.readAsLinesSync();
-      if (lines.isEmpty) return null;
-
-      final headerLine = lines.first.trim();
-      final header = jsonDecode(headerLine) as Map<String, dynamic>;
-      final id =
-          (header['id'] as String?) ??
-          _extractSessionIdFromFile(file) ??
-          'unknown';
-      var title = header['title'] as String?;
-      final createdAt =
-          DateTime.tryParse(header['timestamp'] as String? ?? '')?.toLocal() ??
-          file.lastModifiedSync();
-      var lastModified = file.lastModifiedSync();
-
-      int messageCount = 0;
-      int totalTokens = 0;
-      String preview = '';
-      String? firstUserPrompt;
-      String? provider;
-      String? modelId;
-
-      for (var i = 1; i < lines.length; i++) {
-        final line = lines[i].trim();
-        if (line.isEmpty) continue;
-        Map<String, dynamic> entry;
-        try {
-          entry = jsonDecode(line) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
-        }
-
-        final entryTsStr = entry['timestamp'] as String?;
-        if (entryTsStr != null) {
-          final entryTs = DateTime.tryParse(entryTsStr)?.toLocal();
-          if (entryTs != null && entryTs.isAfter(lastModified)) {
-            lastModified = entryTs;
-          }
-        }
-
-        final type = entry['type'] as String?;
-        if (type == 'session_info') {
-          title = entry['title'] as String? ?? title;
-        } else if (type == 'model_change') {
-          provider = entry['provider'] as String? ?? provider;
-          modelId = entry['modelId'] as String? ?? modelId;
-        } else if (type == 'message') {
-          messageCount++;
-          final msg = entry['message'] as Map<String, dynamic>?;
-          if (msg != null) {
-            final role = msg['role'] as String?;
-            final content = _joinContentText(msg['content']);
-            if (role == 'user') {
-              firstUserPrompt ??= content;
-              preview = content;
-            } else if (role == 'assistant') {
-              provider ??= msg['provider'] as String?;
-              modelId ??= msg['modelId'] as String?;
-              if (content.isNotEmpty) {
-                preview = content;
-              }
-              final usage = msg['usage'] as Map<String, dynamic>?;
-              if (usage != null) {
-                totalTokens += (usage['totalTokens'] as num?)?.toInt() ?? 0;
-              }
-            }
-          }
-        }
-      }
-
-      if (title == null || title.trim().isEmpty) {
-        if (firstUserPrompt != null && firstUserPrompt.trim().isNotEmpty) {
-          final clean = firstUserPrompt.trim().replaceAll('\n', ' ');
-          title = clean.length > 25 ? '${clean.substring(0, 25)}...' : clean;
-        } else {
-          title = messageCount == 0
-              ? '新会话'
-              : '会话 ${id.substring(0, min(8, id.length))}';
-        }
-      }
-
-      if (preview.isEmpty) {
-        preview = messageCount == 0 ? '空会话' : title;
-      }
-
-      return SessionInfo(
-        id: id,
-        filePath: file.path,
-        title: title,
-        createdAt: createdAt,
-        lastModified: lastModified,
-        messageCount: messageCount,
-        preview: preview,
-        provider: provider,
-        modelId: modelId,
-        totalTokens: totalTokens,
-      );
-    } catch (_) {
-      return null;
-    }
   }
 
   static const String kAttachmentsDirName = 'attachments';
@@ -1164,7 +905,7 @@ class SessionLogService implements SessionRecorder {
     // Base64 长度约 4/3 倍原始字节，仅当超过阈值时外置落盘
     if (baseDir != null &&
         b64.length >= (kExternalAttachmentThresholdBytes * 4) ~/ 3) {
-      final refName = _saveAttachmentSync(baseDir.path, b64, mimeType);
+      final refName = _SessionLogCodec._saveAttachmentSync(baseDir.path, b64, mimeType);
       if (refName != null) {
         return {
           'type': 'image',
@@ -1178,287 +919,6 @@ class SessionLogService implements SessionRecorder {
       'mimeType': mimeType,
       'data': b64,
     };
-  }
-
-  static String? _saveAttachmentSync(
-    String baseDirPath,
-    String b64,
-    String mimeType,
-  ) {
-    try {
-      final bytes = base64Decode(b64);
-      if (bytes.isEmpty) return null;
-      final hash = sha256.convert(bytes).toString();
-      final ext = switch (mimeType.toLowerCase()) {
-        'image/jpeg' => 'jpg',
-        'image/webp' => 'webp',
-        'image/gif' => 'gif',
-        _ => 'png',
-      };
-      final fileName = '$hash.$ext';
-      final file = File(p.join(baseDirPath, kAttachmentsDirName, fileName));
-      if (!file.existsSync()) {
-        AtomicFileWriter.writeBytesSync(file, bytes);
-      }
-      return fileName;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static String? _resolveAttachmentPath(
-    String? attachmentName,
-    String? baseDirPath,
-  ) {
-    if (attachmentName == null ||
-        attachmentName.isEmpty ||
-        baseDirPath == null ||
-        baseDirPath.isEmpty) {
-      return null;
-    }
-    // 严格防止路径穿越，只允许单段文件名
-    if (p.basename(attachmentName) != attachmentName) return null;
-    final fullPath = p.join(baseDirPath, kAttachmentsDirName, attachmentName);
-    return File(fullPath).existsSync() ? fullPath : null;
-  }
-
-  /// 云同步导出时将外置 attachment 引用透明展开为标准 data Base64，
-  /// 使 CloudSyncCodecs.processSessionImages 无缝按用户开关剥离或去重上传。
-  static String _inlineExternalAttachmentsForExport(
-    String jsonl,
-    String baseDirPath,
-  ) {
-    if (!jsonl.contains('"attachment"')) return jsonl;
-    final lines = jsonl.split('\n');
-    var changed = false;
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      if (!line.contains('"attachment"')) continue;
-      final trimmed = line.trim();
-      if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
-      try {
-        final decoded = jsonDecode(trimmed);
-        if (decoded is! Map<String, dynamic>) continue;
-        final msg = decoded['message'];
-        if (msg is! Map<String, dynamic>) continue;
-        final content = msg['content'];
-        if (content is! List) continue;
-        var lineChanged = false;
-        for (final part in content) {
-          if (part is! Map<String, dynamic>) continue;
-          if (part['type'] != 'image') continue;
-          final att = part['attachment'] as String?;
-          final path = _resolveAttachmentPath(att, baseDirPath);
-          if (path == null) continue;
-          final bytes = File(path).readAsBytesSync();
-          if (bytes.isEmpty) continue;
-          part.remove('attachment');
-          part['data'] = base64Encode(bytes);
-          lineChanged = true;
-        }
-        if (lineChanged) {
-          lines[i] = jsonEncode(decoded);
-          changed = true;
-        }
-      } catch (_) {}
-    }
-    return changed ? lines.join('\n') : jsonl;
-  }
-
-  static AgentMessage? _parseMessageEntry(
-    Map<String, dynamic> entry, {
-    String? baseDirPath,
-  }) {
-    final msg = entry['message'] as Map<String, dynamic>?;
-    if (msg == null) return null;
-
-    final entryId = entry['id'] as String?;
-    final fallbackId =
-        msg['harnessMessageId'] as String? ??
-        'restored_${entryId ?? _hexId(8)}';
-    final epochMs = (msg['timestamp'] as num?)?.toInt();
-    final createdAt = epochMs != null
-        ? DateTime.fromMillisecondsSinceEpoch(epochMs)
-        : DateTime.tryParse(entry['timestamp'] as String? ?? '');
-
-    switch (msg['role'] as String?) {
-      case 'user':
-        // 用户消息: text 块拼接正文，image 块还原图片附件
-        var userText = '';
-        final restoredImages = <AgentMessageImage>[];
-        final parts = msg['content'];
-        if (parts is List) {
-          for (final part in parts) {
-            if (part is! Map<String, dynamic>) continue;
-            switch (part['type'] as String?) {
-              case 'text':
-                userText += part['text'] as String? ?? '';
-              case 'image':
-                final attPath = _resolveAttachmentPath(
-                  part['attachment'] as String?,
-                  baseDirPath,
-                );
-                if (attPath != null) {
-                  restoredImages.add(
-                    AgentMessageImage(
-                      base64: '',
-                      mimeType: part['mimeType'] as String? ?? 'image/png',
-                      filePath: attPath,
-                    ),
-                  );
-                } else {
-                  final restored = AgentMessageImage.fromJson(part);
-                  if (restored.hasImage) {
-                    restoredImages.add(restored);
-                  }
-                }
-            }
-          }
-        }
-        return AgentMessage(
-          id: fallbackId,
-          role: AgentRole.user,
-          content: msg['content'] is String
-              ? msg['content'] as String
-              : userText,
-          images: restoredImages,
-          llmContext: msg['llmContext'] as String?,
-          createdAt: createdAt,
-        );
-
-      case 'assistant':
-        var thoughts = '';
-        String? thoughtSignature;
-        var content = '';
-        TokenUsage? usage;
-        final toolCalls = <ToolCall>[];
-        final reasoningRecords = <ReasoningRecord>[];
-        final parts = msg['content'];
-        if (parts is List) {
-          for (final part in parts) {
-            if (part is! Map<String, dynamic>) continue;
-            switch (part['type'] as String?) {
-              case 'thinking':
-                thoughts += part['thinking'] as String? ?? '';
-                final sig = part['signature'] as String?;
-                if (sig != null && sig.isNotEmpty) {
-                  thoughtSignature = sig;
-                }
-              case 'text':
-                content += part['text'] as String? ?? '';
-              case 'reasoning':
-                final record = ReasoningRecord.fromSessionJson(part);
-                if (!record.isEmpty) reasoningRecords.add(record);
-              case 'toolCall':
-                final args = part['arguments'];
-                final tcSig = part['thoughtSignature'] as String?;
-                if (thoughtSignature == null &&
-                    tcSig != null &&
-                    tcSig.isNotEmpty) {
-                  thoughtSignature = tcSig;
-                }
-                toolCalls.add(
-                  ToolCall(
-                    id: part['id'] as String? ?? _hexId(8),
-                    name: part['name'] as String? ?? '',
-                    arguments: args is Map<String, dynamic>
-                        ? args
-                        : <String, dynamic>{},
-                    thoughtSignature: tcSig,
-                  ),
-                );
-            }
-          }
-        }
-        if (msg['usage'] != null) {
-          usage = msg['api'] == 'openai-chat'
-              ? TokenUsage.fromLegacyAppJson(msg['usage'])
-              : TokenUsage.fromJson(msg['usage']);
-        }
-        return AgentMessage(
-          id: fallbackId,
-          role: AgentRole.assistant,
-          replyNumber: msg['replyNumber'] as int?,
-          content: content,
-          thoughts: thoughts,
-          thoughtSignature: thoughtSignature,
-          reasoningRecords: reasoningRecords,
-          toolCalls: toolCalls.isNotEmpty ? toolCalls : null,
-          usage: usage,
-          provider: msg['provider'] as String?,
-          model: msg['model'] as String?,
-          createdAt: createdAt,
-        );
-
-      case 'toolResult':
-        // 正文 text 块 + 可选 image 内容块 (优先外置文件路径懒加载，兼容旧版内联 base64)
-        String? toolImageBase64;
-        String? toolImageFilePath;
-        var toolImageMimeType = 'image/png';
-        final toolContent = msg['content'];
-        if (toolContent is List) {
-          for (final part in toolContent) {
-            if (part is Map<String, dynamic> && part['type'] == 'image') {
-              final attPath = _resolveAttachmentPath(
-                part['attachment'] as String?,
-                baseDirPath,
-              );
-              if (attPath != null) {
-                toolImageFilePath = attPath;
-                toolImageBase64 = null;
-                toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
-              } else {
-                final rawData = part['data'] as String?;
-                if (rawData != null &&
-                    rawData.isNotEmpty &&
-                    !rawData.startsWith('cloud_omitted_image://') &&
-                    !rawData.startsWith('cloud_blob://') &&
-                    !rawData.startsWith('cloud_blob_raw://')) {
-                  toolImageBase64 = rawData;
-                  toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
-                }
-              }
-            }
-          }
-        }
-        return AgentMessage(
-          id: fallbackId,
-          role: AgentRole.tool,
-          content: _joinContentText(msg['content']),
-          toolCallId: msg['toolCallId'] as String?,
-          toolName: msg['toolName'] as String?,
-          isError: msg['isError'] as bool? ?? false,
-          imageBase64: toolImageBase64,
-          imageFilePath: toolImageFilePath,
-          imageMimeType: toolImageMimeType,
-          createdAt: createdAt,
-        );
-
-      case 'system':
-        return AgentMessage(
-          id: fallbackId,
-          role: AgentRole.system,
-          content: _joinContentText(msg['content']),
-          createdAt: createdAt,
-        );
-
-      default:
-        return null;
-    }
-  }
-
-  static String _joinContentText(dynamic content) {
-    if (content is String) return content;
-    if (content is List) {
-      final buffer = StringBuffer();
-      for (final part in content) {
-        if (part is Map<String, dynamic> && part['type'] == 'text') {
-          buffer.write(part['text'] as String? ?? '');
-        }
-      }
-      return buffer.toString();
-    }
-    return '';
   }
 
   Map<String, dynamic> _usageJson(TokenUsage? u) => {

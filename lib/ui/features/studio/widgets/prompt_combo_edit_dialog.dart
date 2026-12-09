@@ -33,6 +33,7 @@ import 'chat_mention_text_controller.dart';
 
 part 'prompt_combo_editor/prompt_combo_draft_models.dart';
 part 'prompt_combo_editor/prompt_combo_editor_sections.dart';
+part 'prompt_combo_editor/prompt_combo_editor_refs.dart';
 part 'prompt_combo_editor/prompt_combo_picker_sheets.dart';
 
 class PromptComboEditDialog extends StatefulWidget {

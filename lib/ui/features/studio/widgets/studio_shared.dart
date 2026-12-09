@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/context_l10n.dart';
@@ -289,5 +290,87 @@ Color resolveGenerateActionColor(
   if (isGenerating) return colors.error;
   if (estimatedCost != 0) return colors.warning;
   return colors.primary;
+}
+
+/// 侧栏与移动端底栏共用的弹入式状态提示点 (`03-notification-badge`)
+class StudioBadgePopDot extends StatefulWidget {
+  final Color? color;
+
+  const StudioBadgePopDot({super.key, this.color});
+
+  @override
+  State<StudioBadgePopDot> createState() => _StudioBadgePopDotState();
+}
+
+class _StudioBadgePopDotState extends State<StudioBadgePopDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _reduceMotion = false;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotionDurations.verySlow,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = AppMotion.shouldReduceMotion(context);
+    if (_reduceMotion) {
+      _controller.value = 1.0;
+      _initialized = true;
+    } else if (!_initialized) {
+      _initialized = true;
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dot = Container(
+      width: 7,
+      height: 7,
+      decoration: BoxDecoration(
+        color: widget.color ?? colors.primary,
+        shape: BoxShape.circle,
+        border: Border.all(color: colors.cardBackground, width: 1),
+      ),
+    );
+    if (_reduceMotion) return dot;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final v = _controller.value;
+        if (v >= 1.0) return child!;
+        final slideT = AppMotionCurves.smoothOut
+            .transform((v / 0.52).clamp(0.0, 1.0))
+            .clamp(0.0, 1.0);
+        final popT = AppMotionCurves.bounce.transform(v);
+        final fadeT = AppMotionCurves.smoothOut
+            .transform((v / 0.80).clamp(0.0, 1.0))
+            .clamp(0.0, 1.0);
+        return Opacity(
+          opacity: fadeT,
+          child: Transform.translate(
+            offset: Offset(-4.0 * (1.0 - slideT), 6.0 * (1.0 - slideT)),
+            child: Transform.scale(scale: popT, child: child),
+          ),
+        );
+      },
+      child: dot,
+    );
+  }
 }
 

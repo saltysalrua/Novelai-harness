@@ -1,0 +1,664 @@
+part of '../agent_chat_messages.dart';
+
+/// 流式输出占位: 角色头 + 实时思考块 + 推理预览 + 正文 Markdown + 矩阵点进度指示
+class StreamingMessageBubble extends StatelessWidget {
+  final String thoughts;
+  final String content;
+
+  /// 思考块全局展开开关 (Ctrl+O)，开启时流式思考不截断行数
+  final bool thinkingExpanded;
+
+  /// 自动重试提示 (瞬态错误退避等待期间显示，null 则不渲染)
+  final String? notice;
+
+  const StreamingMessageBubble({
+    super.key,
+    required this.thoughts,
+    required this.content,
+    this.thinkingExpanded = false,
+    this.notice,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    // 展示层兜底：流式气泡里的标记与残渣不上 UI
+    final visibleContent = ReplyMarker.strip(content);
+    final hasNotice = notice != null && notice!.isNotEmpty;
+    final isThinkingActive =
+        thoughts.isNotEmpty && visibleContent.isEmpty && !hasNotice;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasNotice)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: SelectionContainer.disabled(
+                child: AppThinkingStatus(
+                  status: notice!,
+                  enableBlur: false,
+                  style: TextStyle(fontSize: 12, color: colors.textMuted),
+                  baseColor: colors.textMuted,
+                  highlightColor: colors.textPrimary,
+                ),
+              ),
+            ),
+          if (thoughts.isNotEmpty)
+            ThinkingBlock(
+              thoughts: thoughts,
+              forceExpanded: thinkingExpanded,
+              isThinking: isThinkingActive,
+            ),
+          if (isThinkingActive && !thinkingExpanded)
+            SelectionContainer.disabled(
+              child: _ReasoningStreamPreview(
+                thoughts: ReplyMarker.strip(thoughts),
+              ),
+            ),
+          if (visibleContent.isNotEmpty)
+            AgentMarkdownBody(data: visibleContent, isStreaming: true),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: visibleContent.isEmpty && !hasNotice
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppMatrixDotLoader(
+                        variant: AppMatrixDotVariant.scan,
+                        rounded: true,
+                        dotSize: 2.2,
+                        gap: 1.8,
+                        baseColor: colors.primary.withValues(alpha: 0.25),
+                        activeColor: colors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: SelectionContainer.disabled(
+                          child: AppThinkingStatus(
+                            status: isThinkingActive
+                                ? (l10n?.chatThinkingProgress ?? '正在思考...')
+                                : (l10n?.chatConceiving ?? '构思中...'),
+                            enableBlur: false,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textMuted,
+                            ),
+                            baseColor: colors.textMuted,
+                            highlightColor: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : AppMatrixDotLoader(
+                    variant: AppMatrixDotVariant.scan,
+                    rounded: true,
+                    dotSize: 2.2,
+                    gap: 1.8,
+                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    activeColor: colors.primary,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+typedef _ReasoningTail = ({
+  int lineCount,
+  String previousLine,
+  String currentLine,
+});
+
+/// 折叠流式推理的 2 行实时尾段预览：
+/// - 同行逐字/逐 token 追加时原地平滑更新，不重播切换动画；
+/// - 仅在换行推进且距上次切换超过冷却期时，执行单向上滑推进，兼顾分段摘要与逐字流式推理。
+class _ReasoningStreamPreview extends StatefulWidget {
+  final String thoughts;
+
+  const _ReasoningStreamPreview({required this.thoughts});
+
+  @override
+  State<_ReasoningStreamPreview> createState() =>
+      _ReasoningStreamPreviewState();
+}
+
+class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
+  static const Duration _swapCooldown = Duration(milliseconds: 320);
+
+  late _ReasoningTail _tail;
+  int _switchEpoch = 0;
+  DateTime? _lastSwapAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _tail = _extractTail(widget.thoughts);
+    if (_tail.lineCount > 1) {
+      _lastSwapAt = DateTime.now();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReasoningStreamPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.thoughts == widget.thoughts) return;
+
+    final prevLineCount = _tail.lineCount;
+    final nextTail = _extractTail(widget.thoughts);
+    _tail = nextTail;
+
+    if (nextTail.lineCount <= 1) {
+      _switchEpoch = 0;
+      _lastSwapAt = null;
+      return;
+    }
+
+    final now = DateTime.now();
+    if (prevLineCount <= 1) {
+      _lastSwapAt = now;
+      return;
+    }
+
+    if (nextTail.lineCount < prevLineCount) {
+      _switchEpoch++;
+      _lastSwapAt = now;
+      return;
+    }
+
+    if (nextTail.lineCount > prevLineCount) {
+      final elapsed = _lastSwapAt == null
+          ? _swapCooldown
+          : now.difference(_lastSwapAt!);
+      if (elapsed >= _swapCooldown) {
+        _switchEpoch++;
+        _lastSwapAt = now;
+      }
+    }
+  }
+
+  static bool _isLineWhitespace(int codeUnit) =>
+      codeUnit <= 0x20 || codeUnit == 0x00A0 || codeUnit == 0x3000;
+
+  static _ReasoningTail _extractTail(String raw) {
+    var lineCount = 0;
+    var prevStart = 0;
+    var prevEnd = 0;
+    var currStart = 0;
+    var currEnd = 0;
+
+    var lineStart = 0;
+    final len = raw.length;
+    while (lineStart <= len) {
+      final nl = raw.indexOf('\n', lineStart);
+      final lineEnd = nl < 0 ? len : nl;
+
+      var s = lineStart;
+      var e = lineEnd;
+      while (s < e && _isLineWhitespace(raw.codeUnitAt(s))) {
+        s++;
+      }
+      while (e > s && _isLineWhitespace(raw.codeUnitAt(e - 1))) {
+        e--;
+      }
+
+      if (s < e) {
+        lineCount++;
+        prevStart = currStart;
+        prevEnd = currEnd;
+        currStart = s;
+        currEnd = e;
+      }
+
+      if (nl < 0) break;
+      lineStart = nl + 1;
+    }
+
+    if (lineCount <= 1) {
+      return (lineCount: lineCount, previousLine: '', currentLine: '');
+    }
+    return (
+      lineCount: lineCount,
+      previousLine: raw.substring(prevStart, prevEnd),
+      currentLine: raw.substring(currStart, currEnd),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_tail.lineCount <= 1) return const SizedBox.shrink();
+    final colors = context.colors;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final duration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.quick,
+    );
+    final activeKey = ValueKey<int>(_switchEpoch);
+    final lineStyle = TextStyle(
+      fontSize: 11.5,
+      height: 1.4,
+      color: colors.textMuted.withValues(alpha: 0.85),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 10, top: 2, bottom: 4),
+      child: ClipRect(
+        child: AnimatedSwitcher(
+          duration: duration,
+          reverseDuration: duration,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              ...previousChildren,
+              ?currentChild,
+            ],
+          ),
+          transitionBuilder: (child, animation) {
+            if (reduceMotion) return child;
+            final isIncoming = child.key == activeKey;
+            return AnimatedBuilder(
+              animation: animation,
+              builder: (context, innerChild) {
+                final t = AppMotionCurves.inOut
+                    .transform(animation.value)
+                    .clamp(0.0, 1.0);
+                final dy = isIncoming
+                    ? AppMotionDistances.small * (1.0 - t)
+                    : -AppMotionDistances.small * (1.0 - t);
+                return Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, dy),
+                    child: innerChild,
+                  ),
+                );
+              },
+              child: child,
+            );
+          },
+          child: KeyedSubtree(
+            key: activeKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _tail.previousLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+                Text(
+                  _tail.currentLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 将工具参数压缩为单行摘要: key=value key2="..."
+String summarizeToolArguments(Map<String, dynamic> arguments) {
+  if (arguments.isEmpty) return '{}';
+  return arguments.entries
+      .map((e) {
+        final value = jsonEncode(e.value);
+        final short = value.length > 60 ? '${value.substring(0, 60)}…' : value;
+        return '${e.key}=$short';
+      })
+      .join(' ');
+}
+
+/// Agent 对话流统一的 Markdown 渲染样式表 (主题感知: 亮暗色随当前上下文语义色取值)
+MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
+  final colors = context.colors;
+  final baseColor = colors.textPrimary;
+  return MarkdownStyleSheet(
+    p: TextStyle(fontSize: 14, color: baseColor, height: 1.5),
+    h1: TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      color: baseColor,
+      height: 1.4,
+    ),
+    h2: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: baseColor,
+      height: 1.4,
+    ),
+    h3: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: baseColor,
+      height: 1.4,
+    ),
+    h4: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: baseColor,
+      height: 1.4,
+    ),
+    h5: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: baseColor,
+      height: 1.4,
+    ),
+    h6: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: baseColor,
+      height: 1.4,
+    ),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.w700),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    code: TextStyle(
+      fontSize: 13,
+      fontFamily: 'monospace',
+      backgroundColor: Colors.transparent,
+      color: colors.primary,
+    ),
+    codeblockDecoration: BoxDecoration(
+      color: colors.cardBackground,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      border: Border.all(color: colors.borderDefault),
+    ),
+    codeblockPadding: const EdgeInsets.all(8),
+    blockquote: TextStyle(
+      fontSize: 13,
+      color: colors.textSecondary,
+      height: 1.45,
+    ),
+    blockquoteDecoration: BoxDecoration(
+      color: colors.cardBackground,
+      border: Border(left: BorderSide(color: colors.primary, width: 3)),
+      borderRadius: BorderRadius.circular(2),
+    ),
+    blockquotePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    listBullet: TextStyle(fontSize: 14, color: baseColor),
+    tableBody: TextStyle(fontSize: 13, color: baseColor),
+    tableHead: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: baseColor,
+    ),
+    tableBorder: TableBorder.all(color: colors.borderDefault, width: 1),
+    tableCellsPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    listIndent: 16,
+    pPadding: const EdgeInsets.only(bottom: 6),
+    h1Padding: const EdgeInsets.only(top: 8, bottom: 4),
+    h2Padding: const EdgeInsets.only(top: 8, bottom: 4),
+    h3Padding: const EdgeInsets.only(top: 6, bottom: 2),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(color: colors.borderDefault, width: 1)),
+    ),
+  );
+}
+
+/// 代码块单独横向滚动。用 [SelectableText] 而不是外层 [SelectionArea] 的普通文本，
+/// 否则列表的边缘自动滚动会把又宽又矮的代码视口来回拽，行尾选不中。
+class _AgentCodeBlockBuilder extends MarkdownElementBuilder {
+  @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
+    var text = element.textContent;
+    if (text.endsWith('\n')) {
+      text = text.substring(0, text.length - 1);
+    }
+    return _AgentCodeBlock(
+      text: text,
+      style:
+          preferredStyle ??
+          const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+    );
+  }
+}
+
+class _AgentCodeBlock extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+
+  const _AgentCodeBlock({required this.text, required this.style});
+
+  @override
+  State<_AgentCodeBlock> createState() => _AgentCodeBlockState();
+}
+
+class _AgentCodeBlockState extends State<_AgentCodeBlock> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StableEdgeSelection(
+      controller: _controller,
+      axis: Axis.horizontal,
+      child: SingleChildScrollView(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        physics: const StableSelectionScrollPhysics(),
+        padding: const EdgeInsets.all(8),
+        child: SelectableText(
+          widget.text,
+          style: widget.style,
+          scrollPhysics: const StableSelectionScrollPhysics(),
+        ),
+      ),
+    );
+  }
+}
+
+/// 正文与思考增量分开缓存；仅正文或主题变化时重新创建 Markdown 子树。
+///
+/// 段落用普通文本，交给消息列表外层的 [SelectionArea] 一次划选。
+/// 思考块和工具输出仍用 [SelectableText]，避免展开时把尚未布局的段落塞进选区容器。
+class AgentMarkdownBody extends StatefulWidget {
+  final String data;
+  final bool isStreaming;
+
+  const AgentMarkdownBody({
+    super.key,
+    required this.data,
+    this.isStreaming = false,
+  });
+
+  @override
+  State<AgentMarkdownBody> createState() => _AgentMarkdownBodyState();
+}
+
+class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
+  Widget? _rendered;
+  String _stablePrefix = '';
+  Widget? _stableRendered;
+  int _tailBlockIndex = 0;
+
+  MarkdownStyleSheet? _cachedStyleSheet;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rendered = null;
+    _stableRendered = null;
+    _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
+  }
+
+  @override
+  void didUpdateWidget(AgentMarkdownBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data ||
+        oldWidget.isStreaming != widget.isStreaming) {
+      _rendered = null;
+      if (!widget.isStreaming && oldWidget.data != widget.data) {
+        _stablePrefix = '';
+        _stableRendered = null;
+        _tailBlockIndex = 0;
+      }
+    }
+  }
+
+  /// 在闭合围栏代码块之外切分最后一个空行分隔点，保证已稳定段落不重复解析，
+  /// 仅对新开启的尾部段落执行轻量淡入（禁止逐词 blur/saveLayer）。
+  static (String stable, String tail) _splitStreamingBlocks(String source) {
+    final lines = source.split('\n');
+    String? fenceMarker;
+    var lastSplitLine = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final trimmed = lines[i].trimLeft();
+      if (fenceMarker == null) {
+        if (trimmed.startsWith('```')) {
+          fenceMarker = '```';
+        } else if (trimmed.startsWith('~~~')) {
+          fenceMarker = '~~~';
+        } else if (trimmed.isEmpty && i > 0 && i < lines.length - 1) {
+          lastSplitLine = i;
+        }
+      } else if (trimmed.startsWith(fenceMarker)) {
+        fenceMarker = null;
+      }
+    }
+    if (lastSplitLine <= 0) return ('', source);
+    final stable = lines.sublist(0, lastSplitLine).join('\n');
+    final tail = lines.sublist(lastSplitLine + 1).join('\n');
+    return (stable, tail);
+  }
+
+  MarkdownBody _buildMarkdown(BuildContext context, String text) =>
+      MarkdownBody(
+        data: text,
+        selectable: false,
+        softLineBreak: true,
+        builders: {'pre': _AgentCodeBlockBuilder()},
+        styleSheet: _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(context),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isStreaming) {
+      // 流式收尾时若稳定前缀缓存仍命中当前全文前缀，直接复用稳定块 + 终态尾块，避免收尾帧重解析整篇长文
+      if (_stableRendered != null &&
+          _stablePrefix.isNotEmpty &&
+          widget.data.startsWith(_stablePrefix)) {
+        final tail = widget.data.substring(_stablePrefix.length).trimLeft();
+        return _rendered ??= Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RepaintBoundary(child: _stableRendered!),
+            if (tail.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _buildMarkdown(context, tail),
+            ],
+          ],
+        );
+      }
+      return _rendered ??= _buildMarkdown(context, widget.data);
+    }
+
+    final (stable, tail) = _splitStreamingBlocks(widget.data);
+    if (stable != _stablePrefix) {
+      if (stable.length > _stablePrefix.length) {
+        _tailBlockIndex++;
+      } else if (stable.isEmpty) {
+        _tailBlockIndex = 0;
+      }
+      _stablePrefix = stable;
+      _stableRendered = stable.isEmpty ? null : _buildMarkdown(context, stable);
+    }
+    final stableWidget =
+        _stableRendered ??= (stable.isEmpty
+            ? null
+            : _buildMarkdown(context, stable));
+
+    if (stableWidget == null) {
+      return _buildMarkdown(context, tail);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RepaintBoundary(child: stableWidget),
+        if (tail.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _StreamingBlockFade(
+            key: ValueKey(_tailBlockIndex),
+            child: _buildMarkdown(context, tail),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 新流式段落出现时的轻量淡入；完成后自动卸载 Opacity 避免长列表常驻 saveLayer。
+class _StreamingBlockFade extends StatefulWidget {
+  final Widget child;
+
+  const _StreamingBlockFade({super.key, required this.child});
+
+  @override
+  State<_StreamingBlockFade> createState() => _StreamingBlockFadeState();
+}
+
+class _StreamingBlockFadeState extends State<_StreamingBlockFade>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotionDurations.quick,
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.smoothOut,
+    );
+    _opacity = Tween<double>(begin: 0.35, end: 1.0).animate(_curved);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller.isCompleted) return;
+    if (AppMotion.shouldReduceMotion(context)) {
+      _controller.value = 1.0;
+    } else if (!_controller.isAnimating && _controller.value == 0.0) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(opacity: _opacity, child: widget.child);
+  }
+}

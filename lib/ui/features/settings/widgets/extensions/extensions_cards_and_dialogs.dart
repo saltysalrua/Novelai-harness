@@ -1,0 +1,395 @@
+part of '../extensions_settings_tab.dart';
+
+class _McpServerCard extends StatelessWidget {
+  final McpServerConfig server;
+  final McpServerRuntimeState state;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onReconnect;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _McpServerCard({
+    required this.server,
+    required this.state,
+    required this.onToggle,
+    required this.onReconnect,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    final (statusLabel, statusVariant) = switch (state.status) {
+      McpConnectionStatus.connected => (
+        '${l10n.mcpStatusConnected} · ${l10n.mcpToolsCount(state.tools.length)}',
+        AppBadgeVariant.success,
+      ),
+      McpConnectionStatus.connecting => (
+        l10n.mcpStatusConnecting,
+        AppBadgeVariant.primary,
+      ),
+      McpConnectionStatus.error => (
+        l10n.mcpStatusError,
+        AppBadgeVariant.error,
+      ),
+      McpConnectionStatus.disconnected => (
+        l10n.mcpStatusDisconnected,
+        AppBadgeVariant.neutral,
+      ),
+    };
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      radius: AppRadius.lg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            server.name,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        AppBadge(
+                          label: server.transport == McpTransportType.http
+                              ? 'HTTP'
+                              : 'Stdio',
+                          variant: AppBadgeVariant.neutral,
+                          fontSize: 10,
+                        ),
+                        const SizedBox(width: 6),
+                        AppBadge(
+                          label: statusLabel,
+                          variant: statusVariant,
+                          fontSize: 10,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      server.endpointSummary,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                        color: colors.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppIconButton(
+                icon: Icons.refresh_rounded,
+                size: SettingsMetrics.toolbarHeight,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.mcpReconnect,
+                onPressed: server.enabled ? onReconnect : null,
+              ),
+              AppIconButton(
+                icon: Icons.edit_outlined,
+                size: SettingsMetrics.toolbarHeight,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.mcpDialogEditTitle(server.name),
+                onPressed: onEdit,
+              ),
+              AppIconButton(
+                icon: Icons.delete_outline_rounded,
+                size: SettingsMetrics.toolbarHeight,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                iconColor: colors.error,
+                tooltip: l10n.delete,
+                onPressed: onDelete,
+              ),
+              const SizedBox(width: 6),
+              AppSwitch(
+                value: server.enabled,
+                onChanged: onToggle,
+              ),
+            ],
+          ),
+          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: colors.error.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Text(
+                state.errorMessage!,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colors.error,
+                  height: 1.35,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+          if (state.tools.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: AppCollapsibleSection(
+                isCard: false,
+                headerPadding: const EdgeInsets.symmetric(vertical: 6),
+                contentPadding: const EdgeInsets.only(bottom: 8),
+                title: l10n.mcpToolsCount(state.tools.length),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final tool in state.tools)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tool.exposedName,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w600,
+                                color: colors.primary,
+                              ),
+                            ),
+                            if (tool.description.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  tool.description,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 多技能压缩包批量勾选导入对话框
+class _BatchSkillImportDialog extends StatefulWidget {
+  final List<SkillPackage> packages;
+  final Set<String> existingIdsLower;
+
+  const _BatchSkillImportDialog({
+    required this.packages,
+    required this.existingIdsLower,
+  });
+
+  @override
+  State<_BatchSkillImportDialog> createState() =>
+      _BatchSkillImportDialogState();
+}
+
+class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
+  late final Set<int> _selectedIndices;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndices = {
+      for (var i = 0; i < widget.packages.length; i++)
+        if (!widget.existingIdsLower.contains(
+          widget.packages[i].skill.id.toLowerCase(),
+        ))
+          i,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return AppDialogScaffold(
+      minimalChrome: true,
+      title: l10n.skillBatchImportTitle,
+      width: 560,
+      height: 480,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.skillBatchImportSubtitle(widget.packages.length),
+              style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.separated(
+                itemCount: widget.packages.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final pkg = widget.packages[index];
+                  final skill = pkg.skill;
+                  final conflict = widget.existingIdsLower.contains(
+                    skill.id.toLowerCase(),
+                  );
+                  final checked = _selectedIndices.contains(index);
+                  return AppCard(
+                    isSelected: checked && !conflict,
+                    onTap: conflict
+                        ? null
+                        : () => setState(() {
+                            if (checked) {
+                              _selectedIndices.remove(index);
+                            } else {
+                              _selectedIndices.add(index);
+                            }
+                          }),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    radius: AppRadius.md,
+                    child: Row(
+                      children: [
+                        AppCheckbox(
+                          value: checked && !conflict,
+                          size: 16,
+                          onChanged: conflict
+                              ? null
+                              : (v) => setState(() {
+                                  if (v) {
+                                    _selectedIndices.add(index);
+                                  } else {
+                                    _selectedIndices.remove(index);
+                                  }
+                                }),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      skill.name,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: conflict
+                                            ? colors.textMuted
+                                            : colors.textPrimary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (conflict)
+                                    AppBadge(
+                                      label: l10n.skillBatchImportConflict,
+                                      variant: AppBadgeVariant.error,
+                                      fontSize: 10,
+                                    )
+                                  else if (skill.resourcePaths.isNotEmpty)
+                                    AppBadge(
+                                      label: l10n.skillPackageFiles(
+                                        skill.resourcePaths.length,
+                                      ),
+                                      variant: AppBadgeVariant.neutral,
+                                      fontSize: 10,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                skill.id,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontFamily: 'monospace',
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                              if (skill.description.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  skill.description,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        AppActionButton(
+          label: l10n.cancel,
+          variant: AppActionButtonVariant.ghost,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        const SizedBox(width: 8),
+        AppActionButton(
+          label: l10n.skillBatchImportButton(_selectedIndices.length),
+          variant: AppActionButtonVariant.primary,
+          onPressed: _selectedIndices.isEmpty
+              ? null
+              : () => Navigator.of(context).pop([
+                  for (final i in _selectedIndices.toList()..sort())
+                    widget.packages[i],
+                ]),
+        ),
+      ],
+    );
+  }
+}

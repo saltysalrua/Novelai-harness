@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_transitions.dart';
 
@@ -545,6 +547,252 @@ class SettingsInlineLink extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 设置页统一可选卡片外框 (供 SkillCard / ToolCard 共用)
+class SettingsSelectableItemCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String description;
+  final double descriptionLineHeight;
+  final bool isSelected;
+  final bool showCheckbox;
+  final VoidCallback? onTap;
+  final List<Widget> headerTrailing;
+  final Widget? subtitleTrailing;
+  final double? width;
+
+  const SettingsSelectableItemCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.description,
+    this.descriptionLineHeight = 1.35,
+    required this.isSelected,
+    this.showCheckbox = true,
+    this.onTap,
+    this.headerTrailing = const [],
+    this.subtitleTrailing,
+    this.width = 270,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final highlighted = showCheckbox && isSelected;
+    final card = AppCard(
+      isSelected: highlighted,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      radius: AppRadius.lg,
+      selectedBackgroundColor: colors.primary.withValues(alpha: 0.05),
+      selectedBorderColor: colors.primary.withValues(alpha: 0.55),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (showCheckbox) ...[
+                AnimatedContainer(
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  width: 15,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(
+                      color: isSelected ? colors.primary : colors.borderDefault,
+                      width: 1.5,
+                    ),
+                    color: isSelected ? colors.primary : null,
+                  ),
+                  child: AppIconSwap(
+                    swapKey: isSelected,
+                    enableBlur: false,
+                    child: isSelected
+                        ? Icon(
+                            Icons.check,
+                            key: const ValueKey<bool>(true),
+                            size: 11,
+                            color: colors.onPrimary,
+                          )
+                        : const SizedBox.shrink(key: ValueKey<bool>(false)),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs * 2),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: highlighted ? colors.primary : colors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ...headerTrailing,
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    color: colors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ?subtitleTrailing,
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: TextStyle(
+              fontSize: 11,
+              color: colors.textSecondary,
+              height: descriptionLineHeight,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+    return width != null ? SizedBox(width: width, child: card) : card;
+  }
+}
+
+/// 设置页统一响应式卡片网格 (自动按 270px 基准排布 1~4 列)
+class SettingsResponsiveGrid extends StatelessWidget {
+  final int itemCount;
+  final Widget Function(int index, double cardWidth) itemBuilder;
+  final double minCardWidth;
+  final int maxColumns;
+  final double spacing;
+
+  const SettingsResponsiveGrid({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.minCardWidth = 270.0,
+    this.maxColumns = 4,
+    this.spacing = 10.0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / minCardWidth).floor().clamp(
+          1,
+          maxColumns,
+        );
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (var i = 0; i < itemCount; i++) itemBuilder(i, cardWidth),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 设置页顶部快捷切换胶囊 (供供应商/预设选择条共用)
+class SettingsSelectionPill extends StatefulWidget {
+  final String label;
+  final bool isSelected;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback onTap;
+
+  const SettingsSelectionPill({
+    super.key,
+    required this.label,
+    required this.isSelected,
+    this.leading,
+    this.trailing,
+    required this.onTap,
+  });
+
+  @override
+  State<SettingsSelectionPill> createState() => _SettingsSelectionPillState();
+}
+
+class _SettingsSelectionPillState extends State<SettingsSelectionPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bg = widget.isSelected
+        ? colors.primaryTint
+        : (_hovered
+              ? colors.mutedBackground.withValues(alpha: 0.8)
+              : colors.elevatedBackground);
+    final border = widget.isSelected
+        ? colors.primary.withValues(alpha: 0.5)
+        : colors.borderDefault;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+          curve: AppMotionCurves.smoothOut,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.leading != null) ...[
+                widget.leading!,
+                const SizedBox(width: 6),
+              ],
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: widget.isSelected
+                      ? FontWeight.w600
+                      : FontWeight.w500,
+                  color: widget.isSelected ? colors.primary : colors.textPrimary,
+                ),
+              ),
+              if (widget.trailing != null) ...[
+                const SizedBox(width: 6),
+                widget.trailing!,
+              ],
+            ],
+          ),
         ),
       ),
     );

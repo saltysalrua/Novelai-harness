@@ -34,6 +34,7 @@ import '../widgets/image_canvas_card.dart';
 import '../widgets/notification_center_popover.dart';
 import '../widgets/parameter_card.dart';
 import '../widgets/prompt_library_view.dart';
+import '../widgets/studio_shared.dart';
 import '../widgets/studio_sidebar.dart';
 
 
@@ -856,7 +857,7 @@ class _StudioViewState extends State<StudioView> {
                 child: Center(
                   child: Transform.translate(
                     offset: const Offset(11, 0),
-                    child: const _BottomBarPopDot(),
+                    child: const StudioBadgePopDot(),
                   ),
                 ),
               ),

@@ -1,0 +1,476 @@
+part of '../agent_chat_input_bar.dart';
+
+extension _AgentChatModelPickerExt on _AgentChatInputBarState {
+  /// 合并模型与思考档位触发胶囊；点击弹出带搜索框的模型与思考切换面板
+  Widget _buildModelThinkingTrigger(
+    LlmModelConfig activeModel,
+    ThinkingEffort currentEffort,
+  ) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final thinkingColor = currentEffort == ThinkingEffort.none
+        ? colors.textMuted
+        : colors.primary;
+
+    return Tooltip(
+      message: _buildSessionUsageTooltip(l10n),
+      child: Builder(
+        builder: (triggerContext) => InkWell(
+          key: const ValueKey('chat_model_selector'),
+          onTap: () => _openModelThinkingPicker(triggerContext),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 28),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: AppTextSwap(
+                      text: activeModel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      enableBlur: false,
+                      duration: AppMotionDurations.quick,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if (activeModel.supportsThinking) ...[
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.psychology_outlined,
+                      size: 13,
+                      color: thinkingColor,
+                    ),
+                    const SizedBox(width: 2),
+                    AppTextSwap(
+                      text: _localizedEffortLabel(l10n, currentEffort),
+                      maxLines: 1,
+                      enableBlur: false,
+                      duration: AppMotionDurations.quick,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: thinkingColor,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 2),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotionDurations.fast,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
+                    builder: (context, scaleY, child) => Transform.scale(
+                      scaleX: 1.0,
+                      scaleY: scaleY,
+                      child: child,
+                    ),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 15,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openModelThinkingPicker(BuildContext anchorContext) async {
+    if (!mounted) return;
+    _mutateState(() => _pickerOpen = true);
+    try {
+      await showAnchoredPopover<void>(
+        context: anchorContext,
+        preferAbove: true,
+        maxWidth: 340,
+        maxHeight: 420,
+        builder: (_) => _ModelThinkingPickerSheet(viewModel: widget.viewModel),
+      );
+    } finally {
+      if (mounted) {
+        _mutateState(() => _pickerOpen = false);
+      }
+    }
+  }
+
+  /// 悬停模型选择器时展示的当前会话用量摘要
+  String _buildSessionUsageTooltip(AppLocalizations l10n) {
+    final usage = widget.viewModel.chat.sessionModelUsage;
+    if (usage.isEmpty) return l10n.chatSessionUsageEmpty;
+
+    final entries = usage.entries.toList()
+      ..sort((a, b) => b.value.total.compareTo(a.value.total));
+    final buffer = StringBuffer(l10n.chatSessionUsageTitle);
+    for (final entry in entries) {
+      final u = entry.value;
+      final detail = StringBuffer(
+        l10n.chatSessionUsageDetail(
+          UsageLedgerService.formatTokens(u.totalInput),
+          UsageLedgerService.formatTokens(u.output),
+          UsageLedgerService.formatTokens(u.total),
+        ),
+      );
+      if (u.cacheRead > 0 || u.cacheReadReported) {
+        final rate = u.cacheHitRate;
+        if (rate != null) {
+          detail.write(
+            l10n.chatSessionUsageCacheReadWithRate(
+              UsageLedgerService.formatTokens(u.cacheRead),
+              (rate * 100).toStringAsFixed(1),
+            ),
+          );
+        } else {
+          detail.write(
+            l10n.chatSessionUsageCacheRead(
+              UsageLedgerService.formatTokens(u.cacheRead),
+            ),
+          );
+        }
+      }
+      if (!u.cacheReadReported) {
+        detail.write(
+          ' · ${u.cacheRead > 0 ? l10n.cacheUsagePartial : l10n.cacheUsageUnreported}',
+        );
+      }
+      buffer.write('\n${entry.key}\n${detail.toString()}');
+    }
+
+    final health = SessionCacheHealth.analyze(widget.viewModel.chat.messages);
+    final activeHitRate = health.activeHitRate;
+    if (health.activeTurns > 0 && activeHitRate != null) {
+      final diag = StringBuffer(
+        l10n.chatSessionCacheActiveHitRate(
+          (activeHitRate * 100).toStringAsFixed(1),
+        ),
+      );
+      if (health.midSessionResets > 0) {
+        diag.write(' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}');
+      }
+      buffer.write('\n${diag.toString()}');
+
+      final activeProvider = widget.viewModel.config.activeLlmProvider;
+      final activeModel = activeProvider.activeModel;
+      final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
+          .toLowerCase();
+      const officialHosts = {
+        'api.openai.com',
+        'api.anthropic.com',
+        'generativelanguage.googleapis.com',
+        'api.deepseek.com',
+      };
+      if (health.midSessionResets > 0 &&
+          activeModel.cacheConfig.affinity == LlmCacheAffinity.off &&
+          (host == null || !officialHosts.contains(host))) {
+        buffer.write('\n${l10n.chatSessionCacheAffinityHint}');
+      }
+    }
+    return buffer.toString();
+  }
+}
+
+/// 合并的模型与思考档位选择弹窗：含实时搜索框、思考强度分段控制与模型列表
+class _ModelThinkingPickerSheet extends StatefulWidget {
+  final StudioViewModel viewModel;
+
+  const _ModelThinkingPickerSheet({required this.viewModel});
+
+  @override
+  State<_ModelThinkingPickerSheet> createState() =>
+      _ModelThinkingPickerSheetState();
+}
+
+class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final activeProvider = widget.viewModel.config.activeLlmProvider;
+        final activeModel = activeProvider.activeModel;
+        final currentEffort = widget.viewModel.currentThinkingEffort;
+        final availableLevels = activeModel.availableThinkingLevels;
+        final filteredModels = _query.isEmpty
+            ? activeProvider.models
+            : activeProvider.models
+                  .where(
+                    (m) =>
+                        m.name.toLowerCase().contains(_query) ||
+                        m.id.toLowerCase().contains(_query),
+                  )
+                  .toList();
+
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: AppSearchField(
+                      key: const ValueKey('chat_model_search_field'),
+                      hintText: l10n.settingsSearchModelHint,
+                      debounceDuration: Duration.zero,
+                      onChanged: (q) =>
+                          setState(() => _query = q.trim().toLowerCase()),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    size: 32,
+                    iconSize: 16,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.close,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              if (activeModel.supportsThinking &&
+                  availableLevels.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: const ValueKey('chat_thinking_selector'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.elevatedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.psychology_outlined,
+                        size: 15,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppSegmentedCardBar<ThinkingEffort>(
+                          items: [
+                            for (final effort in availableLevels)
+                              AppSegmentedItem<ThinkingEffort>(
+                                value: effort,
+                                label: _localizedEffortLabel(l10n, effort),
+                              ),
+                          ],
+                          selectedValue: currentEffort,
+                          expand: true,
+                          itemPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          onValueChanged: widget.viewModel.setThinkingEffort,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Flexible(
+                child: filteredModels.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Center(
+                          child: Icon(
+                            Icons.search_off_rounded,
+                            size: 22,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        shrinkWrap: true,
+                        itemCount: filteredModels.length,
+                        itemBuilder: (context, index) {
+                          final model = filteredModels[index];
+                          final isSelected = model.id == activeModel.id;
+                          return InkWell(
+                            key: ValueKey('chat_model_option_${model.id}'),
+                            // 选定模型后不立即关闭浮层，便于连续调整思考强度
+                            onTap: () =>
+                                widget.viewModel.switchActiveModel(model.id),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            child: AnimatedContainer(
+                              duration: AppMotion.resolveDuration(
+                                context,
+                                AppMotionDurations.quick,
+                              ),
+                              curve: AppMotionCurves.smoothOut,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected ? colors.primaryTint : null,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      model.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                        color: isSelected
+                                            ? colors.primary
+                                            : colors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (model.isMultimodal) ...[
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.visibility_outlined,
+                                      size: 13,
+                                      color: colors.success,
+                                    ),
+                                  ],
+                                  if (model.supportsThinking) ...[
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.psychology_outlined,
+                                      size: 13,
+                                      color: colors.primary,
+                                    ),
+                                  ],
+                                  const SizedBox(width: 8),
+                                  AppIconSwap(
+                                    swapKey: isSelected,
+                                    enableBlur: false,
+                                    duration: AppMotionDurations.quick,
+                                    child: isSelected
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            key: const ValueKey(true),
+                                            size: 16,
+                                            color: colors.primary,
+                                          )
+                                        : const SizedBox(
+                                            key: ValueKey(false),
+                                            width: 16,
+                                            height: 16,
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 发送/停止主按钮单实例形变容器：状态切换时触发微缩放弹入，
+/// 全程不共存两个按钮 Key，保证测试与辅助功能语义即时一致。
+class _ComposerActionMorph extends StatefulWidget {
+  final bool isStreaming;
+  final Widget child;
+
+  const _ComposerActionMorph({
+    required this.isStreaming,
+    required this.child,
+  });
+
+  @override
+  State<_ComposerActionMorph> createState() => _ComposerActionMorphState();
+}
+
+class _ComposerActionMorphState extends State<_ComposerActionMorph>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _scaleCurve;
+  late final CurvedAnimation _turnsCurve;
+  late final Animation<double> _scale;
+  late final Animation<double> _turns;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotionDurations.quick,
+      value: 1.0,
+    );
+    _scaleCurve = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.bounce,
+    );
+    _turnsCurve = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.smoothOut,
+    );
+    _scale = Tween<double>(begin: 0.78, end: 1.0).animate(_scaleCurve);
+    _turns = Tween<double>(begin: -0.05, end: 0.0).animate(_turnsCurve);
+  }
+
+  @override
+  void didUpdateWidget(_ComposerActionMorph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isStreaming != widget.isStreaming) {
+      if (AppMotion.shouldReduceMotion(context)) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scaleCurve.dispose();
+    _turnsCurve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_controller.isCompleted) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) => Transform.rotate(
+        angle: _turns.value * 6.283185307179586,
+        child: Transform.scale(scale: _scale.value, child: child),
+      ),
+    );
+  }
+}

@@ -21,23 +21,14 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     return result;
   }
 
-  Widget _buildMasonryGallery(
-    List<PromptComboEntry> entries,
-    List<PromptComboEntry> allEntries,
-  ) {
-    final galleryItems = _buildGalleryItems(entries);
-    // 单次构建 O(1) 索引表，避免每张卡片在每次滚动时重复构造 N 项 byId Map
-    final entryById = <String, PromptComboEntry>{
-      for (final e in allEntries)
-        if (e.id.isNotEmpty) e.id: e,
-    };
-    final linkedEntriesById = <String, List<PromptComboEntry>>{
-      for (final item in galleryItems)
-        if (!item.isSeries && item.entry!.linkedEntryIds.isNotEmpty)
-          item.entry!.id: _resolveLinkedFromMap(item.entry!, entryById),
-    };
-    final useVirtualization =
-        galleryItems.length > _kMasonryVirtualizeThreshold;
+  /// 主画廊与待整理区共用的贪心分列 + 视口窗口虚拟化瀑布流骨架
+  Widget _buildVirtualizedMasonry<T>({
+    required List<T> items,
+    required double Function(T item, double columnWidth, bool compact)
+    estimateHeight,
+    required Widget Function(T item, bool compact, bool loadImage) itemBuilder,
+  }) {
+    final useVirtualization = items.length > _kMasonryVirtualizeThreshold;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -48,20 +39,22 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           200.0,
           double.infinity,
         );
-        final columnCount = _resolveColumnCount(usableWidth, isNarrow: isNarrow);
+        final columnCount = _resolveColumnCount(
+          usableWidth,
+          isNarrow: isNarrow,
+        );
         final columnWidth =
             (usableWidth - (columnCount - 1) * spacing) / columnCount;
         final isCompactCard = isNarrow || columnWidth < 230.0;
 
-        // 按估算高度贪心分列，使瀑布流各列高度保持均衡
         final columns = List.generate(
           columnCount,
-          (_) => <_MasonrySlot>[],
+          (_) => <_MasonrySlot<T>>[],
           growable: false,
         );
         final colHeights = List<double>.filled(columnCount, 0.0);
 
-        for (final item in galleryItems) {
+        for (final item in items) {
           var targetCol = 0;
           for (var c = 1; c < columnCount; c++) {
             if (colHeights[c] < colHeights[targetCol]) {
@@ -69,23 +62,9 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
             }
           }
           final topY = colHeights[targetCol];
-          final estHeight = item.isSeries
-              ? _estimateSeriesCardHeight(
-                  item.series!,
-                  columnWidth,
-                  compact: isCompactCard,
-                )
-              : _estimateCardHeight(
-                  item.entry!,
-                  columnWidth,
-                  compact: isCompactCard,
-                );
+          final estHeight = estimateHeight(item, columnWidth, isCompactCard);
           columns[targetCol].add(
-            _MasonrySlot(
-              item: item,
-              topY: topY,
-              bottomY: topY + estHeight,
-            ),
+            _MasonrySlot<T>(item: item, topY: topY, bottomY: topY + estHeight),
           );
           colHeights[targetCol] = topY + estHeight + spacing;
         }
@@ -106,93 +85,13 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
               final renderTop = approxOffset - 1200.0;
               final renderBottom = approxOffset + viewportH + 1200.0;
 
-              Widget buildSlotWidget(_MasonrySlot slot) {
+              Widget buildSlot(_MasonrySlot<T> slot) {
                 final loadImage =
                     slot.bottomY >= visibleTop && slot.topY <= visibleBottom;
-                if (slot.item.isSeries) {
-                  final group = slot.item.series!;
-                  return RepaintBoundary(
-                    key: ValueKey('series_${group.name}'),
-                    child: PromptSeriesCard(
-                      group: group,
-                      compact: isCompactCard,
-                      loadImage: loadImage,
-                      onOpen: () => _openSeries(group.name),
-                      onSendToAgent: () => _sendSeriesToAgent(group.name),
-                      onManageMembers: () => _manageSeriesMembers(
-                        initialSeriesName: group.name,
-                      ),
-                      onRename: () => _renameSeries(group.name),
-                      onDissolve: () => _confirmDissolveSeries(group.name),
-                    ),
-                  );
-                }
-                final entry = slot.item.entry!;
-                return RepaintBoundary(
-                  key: ValueKey(entry.id),
-                  child: PromptComboCard(
-                    combo: entry,
-                    linkedEntries: linkedEntriesById[entry.id] ?? const [],
-                    onTapLinkedEntry: (linked) {
-                      PromptComboEditDialog.show(
-                        context,
-                        viewModel: widget.viewModel,
-                        initialEntry: linked,
-                      );
-                    },
-                    onTapSeries: entry.hasSeries
-                        ? () => _openSeries(entry.series)
-                        : null,
-                    onAssignSeries: () => _assignSingleEntryToSeries(entry),
-                    compact: isCompactCard,
-                    loadImage: loadImage,
-                    onApply: (replace, asChar) => _applyCombo(
-                      entry,
-                      replace: replace,
-                      asCharacter: asChar,
-                    ),
-                    onApplyStyle: entry.isStyle
-                        ? (replace) =>
-                              _applyStyleCombo(entry, replace: replace)
-                        : null,
-                    onSelectiveApply: entry.hasReferenceGuides
-                        ? () => _handleSelectiveApply(entry)
-                        : null,
-                    onAddCharacterSelective:
-                        entry.isCharacter && entry.hasReferenceGuides
-                        ? () => _handleSelectiveApply(
-                            entry,
-                            initialAsCharacter: true,
-                          )
-                        : null,
-                    onApplyPreciseRefsOnly: entry.hasPreciseReferences
-                        ? () => _applyReferencesOnly(
-                            entry,
-                            precise: true,
-                            vibe: false,
-                          )
-                        : null,
-                    onApplyVibesOnly: entry.hasVibeReferences
-                        ? () => _applyReferencesOnly(
-                            entry,
-                            precise: false,
-                            vibe: true,
-                          )
-                        : null,
-                    onSendToAgent: () => _sendComboToAgent(entry),
-                    onEdit: () {
-                      PromptComboEditDialog.show(
-                        context,
-                        viewModel: widget.viewModel,
-                        initialEntry: entry,
-                      );
-                    },
-                    onDelete: () => _confirmDelete(entry),
-                  ),
-                );
+                return itemBuilder(slot.item, isCompactCard, loadImage);
               }
 
-              Widget buildColumn(List<_MasonrySlot> col) {
+              Widget buildColumn(List<_MasonrySlot<T>> col) {
                 if (col.isEmpty) return const SizedBox.shrink();
                 if (!useVirtualization) {
                   return Column(
@@ -201,7 +100,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
                     children: [
                       for (var i = 0; i < col.length; i++) ...[
                         if (i > 0) SizedBox(height: spacing),
-                        buildSlotWidget(col[i]),
+                        buildSlot(col[i]),
                       ],
                     ],
                   );
@@ -234,7 +133,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
                     if (topSpacer > 0) SizedBox(height: topSpacer),
                     for (var i = firstIdx; i <= lastIdx; i++) ...[
                       if (i > firstIdx) SizedBox(height: spacing),
-                      buildSlotWidget(col[i]),
+                      buildSlot(col[i]),
                     ],
                     if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
                   ],
@@ -251,6 +150,101 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
                 ],
               );
             },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMasonryGallery(
+    List<PromptComboEntry> entries,
+    List<PromptComboEntry> allEntries,
+  ) {
+    final galleryItems = _buildGalleryItems(entries);
+    // 单次构建 O(1) 索引表，避免每张卡片在每次滚动时重复构造 N 项 byId Map
+    final entryById = <String, PromptComboEntry>{
+      for (final e in allEntries)
+        if (e.id.isNotEmpty) e.id: e,
+    };
+    final linkedEntriesById = <String, List<PromptComboEntry>>{
+      for (final item in galleryItems)
+        if (!item.isSeries && item.entry!.linkedEntryIds.isNotEmpty)
+          item.entry!.id: _resolveLinkedFromMap(item.entry!, entryById),
+    };
+
+    return _buildVirtualizedMasonry<_GalleryCardItem>(
+      items: galleryItems,
+      estimateHeight: (item, columnWidth, compact) => item.isSeries
+          ? _estimateSeriesCardHeight(
+              item.series!,
+              columnWidth,
+              compact: compact,
+            )
+          : _estimateCardHeight(item.entry!, columnWidth, compact: compact),
+      itemBuilder: (item, isCompactCard, loadImage) {
+        if (item.isSeries) {
+          final group = item.series!;
+          return RepaintBoundary(
+            key: ValueKey('series_${group.name}'),
+            child: PromptSeriesCard(
+              group: group,
+              compact: isCompactCard,
+              loadImage: loadImage,
+              onOpen: () => _openSeries(group.name),
+              onSendToAgent: () => _sendSeriesToAgent(group.name),
+              onManageMembers: () =>
+                  _manageSeriesMembers(initialSeriesName: group.name),
+              onRename: () => _renameSeries(group.name),
+              onDissolve: () => _confirmDissolveSeries(group.name),
+            ),
+          );
+        }
+        final entry = item.entry!;
+        return RepaintBoundary(
+          key: ValueKey(entry.id),
+          child: PromptComboCard(
+            combo: entry,
+            linkedEntries: linkedEntriesById[entry.id] ?? const [],
+            onTapLinkedEntry: (linked) {
+              PromptComboEditDialog.show(
+                context,
+                viewModel: widget.viewModel,
+                initialEntry: linked,
+              );
+            },
+            onTapSeries: entry.hasSeries
+                ? () => _openSeries(entry.series)
+                : null,
+            onAssignSeries: () => _assignSingleEntryToSeries(entry),
+            compact: isCompactCard,
+            loadImage: loadImage,
+            onApply: (replace, asChar) =>
+                _applyCombo(entry, replace: replace, asCharacter: asChar),
+            onApplyStyle: entry.isStyle
+                ? (replace) => _applyStyleCombo(entry, replace: replace)
+                : null,
+            onSelectiveApply: entry.hasReferenceGuides
+                ? () => _handleSelectiveApply(entry)
+                : null,
+            onAddCharacterSelective:
+                entry.isCharacter && entry.hasReferenceGuides
+                ? () => _handleSelectiveApply(entry, initialAsCharacter: true)
+                : null,
+            onApplyPreciseRefsOnly: entry.hasPreciseReferences
+                ? () => _applyReferencesOnly(entry, precise: true, vibe: false)
+                : null,
+            onApplyVibesOnly: entry.hasVibeReferences
+                ? () => _applyReferencesOnly(entry, precise: false, vibe: true)
+                : null,
+            onSendToAgent: () => _sendComboToAgent(entry),
+            onEdit: () {
+              PromptComboEditDialog.show(
+                context,
+                viewModel: widget.viewModel,
+                initialEntry: entry,
+              );
+            },
+            onDelete: () => _confirmDelete(entry),
           ),
         );
       },
@@ -291,147 +285,22 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
   }
 
   Widget _buildInboxMasonryGallery(List<PromptInboxItem> items) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 600;
-        final hPad = isNarrow ? 8.0 : 20.0;
-        final spacing = isNarrow ? 8.0 : 14.0;
-        final usableWidth = (constraints.maxWidth - hPad * 2).clamp(
-          200.0,
-          double.infinity,
-        );
-        final columnCount = _resolveColumnCount(usableWidth, isNarrow: isNarrow);
-        final columnWidth =
-            (usableWidth - (columnCount - 1) * spacing) / columnCount;
-        final isCompactCard = isNarrow || columnWidth < 230.0;
-
-        final columns = List.generate(
-          columnCount,
-          (_) => <_InboxMasonrySlot>[],
-          growable: false,
-        );
-        final colHeights = List<double>.filled(columnCount, 0.0);
-
-        for (final item in items) {
-          var targetCol = 0;
-          for (var c = 1; c < columnCount; c++) {
-            if (colHeights[c] < colHeights[targetCol]) {
-              targetCol = c;
-            }
-          }
-          final topY = colHeights[targetCol];
-          final estHeight = _estimateInboxCardHeight(
-            item,
-            columnWidth,
-            compact: isCompactCard,
-          );
-          columns[targetCol].add(
-            _InboxMasonrySlot(
-              item: item,
-              topY: topY,
-              bottomY: topY + estHeight,
-            ),
-          );
-          colHeights[targetCol] = topY + estHeight + spacing;
-        }
-
-        final viewportH = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : 800.0;
-        final useVirtualization = items.length > _kMasonryVirtualizeThreshold;
-
-        return SingleChildScrollView(
-          controller: _gridScrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
-          child: ValueListenableBuilder<int>(
-            valueListenable: _scrollBucket,
-            builder: (context, bucket, _) {
-              final approxOffset = bucket * 320.0;
-              final visibleTop = approxOffset - 900.0;
-              final visibleBottom = approxOffset + viewportH + 900.0;
-              final renderTop = approxOffset - 1200.0;
-              final renderBottom = approxOffset + viewportH + 1200.0;
-
-              Widget buildInboxSlot(_InboxMasonrySlot slot) {
-                return RepaintBoundary(
-                  key: ValueKey(slot.item.id),
-                  child: PromptInboxCard(
-                    item: slot.item,
-                    compact: isCompactCard,
-                    loadImage:
-                        slot.bottomY >= visibleTop &&
-                        slot.topY <= visibleBottom,
-                    onInspect: () => _inspectInboxItem(slot.item),
-                    onOrganizeWithAgent: () =>
-                        _askAgentToOrganizeInbox(item: slot.item),
-                    onManualConvert: () => _manualConvertInboxItem(slot.item),
-                    onDelete: () => _deleteInboxItem(slot.item),
-                  ),
-                );
-              }
-
-              Widget buildInboxColumn(List<_InboxMasonrySlot> col) {
-                if (col.isEmpty) return const SizedBox.shrink();
-                if (!useVirtualization) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < col.length; i++) ...[
-                        if (i > 0) SizedBox(height: spacing),
-                        buildInboxSlot(col[i]),
-                      ],
-                    ],
-                  );
-                }
-                final totalH = col.last.bottomY;
-                var firstIdx = 0;
-                while (firstIdx < col.length &&
-                    col[firstIdx].bottomY < renderTop) {
-                  firstIdx++;
-                }
-                var lastIdx = col.length - 1;
-                while (lastIdx >= firstIdx &&
-                    col[lastIdx].topY > renderBottom) {
-                  lastIdx--;
-                }
-                if (firstIdx > lastIdx) {
-                  return SizedBox(height: totalH);
-                }
-                final topSpacer = firstIdx > 0 ? col[firstIdx].topY : 0.0;
-                final bottomSpacer = lastIdx < col.length - 1
-                    ? (totalH - col[lastIdx].bottomY).clamp(
-                        0.0,
-                        double.infinity,
-                      )
-                    : 0.0;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (topSpacer > 0) SizedBox(height: topSpacer),
-                    for (var i = firstIdx; i <= lastIdx; i++) ...[
-                      if (i > firstIdx) SizedBox(height: spacing),
-                      buildInboxSlot(col[i]),
-                    ],
-                    if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var c = 0; c < columnCount; c++) ...[
-                    if (c > 0) SizedBox(width: spacing),
-                    Expanded(child: buildInboxColumn(columns[c])),
-                  ],
-                ],
-              );
-            },
-          ),
-        );
-      },
+    return _buildVirtualizedMasonry<PromptInboxItem>(
+      items: items,
+      estimateHeight: (item, columnWidth, compact) =>
+          _estimateInboxCardHeight(item, columnWidth, compact: compact),
+      itemBuilder: (item, isCompactCard, loadImage) => RepaintBoundary(
+        key: ValueKey(item.id),
+        child: PromptInboxCard(
+          item: item,
+          compact: isCompactCard,
+          loadImage: loadImage,
+          onInspect: () => _inspectInboxItem(item),
+          onOrganizeWithAgent: () => _askAgentToOrganizeInbox(item: item),
+          onManualConvert: () => _manualConvertInboxItem(item),
+          onDelete: () => _deleteInboxItem(item),
+        ),
+      ),
     );
   }
 
@@ -515,24 +384,12 @@ class _GalleryCardItem {
   bool get isSeries => series != null;
 }
 
-class _MasonrySlot {
-  final _GalleryCardItem item;
+class _MasonrySlot<T> {
+  final T item;
   final double topY;
   final double bottomY;
 
   const _MasonrySlot({
-    required this.item,
-    required this.topY,
-    required this.bottomY,
-  });
-}
-
-class _InboxMasonrySlot {
-  final PromptInboxItem item;
-  final double topY;
-  final double bottomY;
-
-  const _InboxMasonrySlot({
     required this.item,
     required this.topY,
     required this.bottomY,

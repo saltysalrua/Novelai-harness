@@ -37,6 +37,7 @@ import 'studio_shared.dart';
 /// 单一开放画布 + 顶部内联分类筛选 + 原始比例瀑布流，彻底消除冗余框与分割线。
 
 part 'prompt_library/prompt_library_toolbar.dart';
+part 'prompt_library/prompt_library_toolbar_controls.dart';
 part 'prompt_library/prompt_library_galleries.dart';
 
 class PromptLibraryView extends StatefulWidget {
