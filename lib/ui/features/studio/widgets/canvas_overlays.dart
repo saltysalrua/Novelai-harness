@@ -731,7 +731,10 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             iconSize: 17,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
-            onPressed: viewModel.layout.toggleLeftSidebarCollapsed,
+            onPressed: () {
+              Tooltip.dismissAllToolTips();
+              viewModel.layout.toggleLeftSidebarCollapsed();
+            },
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),

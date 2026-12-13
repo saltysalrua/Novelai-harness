@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,14 +40,24 @@ part 'settings_dialog_layout.dart';
 /// 仅在检测到未保存更改时于右下角浮现「放弃更改 / 保存设置」胶囊条。
 class SettingsDialog extends StatefulWidget {
   static const int cloudSyncTabIndex = 6;
+  static const double _expandedStudioCardLeftInset = 68.0;
+  static const double _collapsedStudioCardLeftInset = 8.0;
 
   final StudioViewModel viewModel;
   final int initialTabIndex;
+
+  /// 由同构过渡路由注入的路由进度动画；直接挂载组件时默认静止在完成态。
+  final Animation<double>? transitionAnimation;
+
+  /// 宽屏进入设置时右侧圆角卡片左缘的起始位置 (对齐主界面工作台卡片左缘)。
+  final double startLeftInset;
 
   const SettingsDialog({
     super.key,
     required this.viewModel,
     this.initialTabIndex = 0,
+    this.transitionAnimation,
+    this.startLeftInset = _expandedStudioCardLeftInset,
   });
 
   static Future<void> show(
@@ -52,20 +65,29 @@ class SettingsDialog extends StatefulWidget {
     StudioViewModel viewModel, {
     int initialTabIndex = 0,
   }) async {
+    Tooltip.dismissAllToolTips();
+    bool isStudioLeftCollapsed = false;
+    try {
+      isStudioLeftCollapsed = viewModel.layout.isLeftSidebarCollapsed;
+    } on NoSuchMethodError {
+      // 极简测试替身未实现 layout 时保持默认展开位置
+    }
+    final startLeftInset = isStudioLeftCollapsed
+        ? _collapsedStudioCardLeftInset
+        : _expandedStudioCardLeftInset;
+
     final navigator = Navigator.of(context, rootNavigator: true);
     final capturedThemes = InheritedTheme.capture(
       from: context,
       to: navigator.context,
     );
-    final route = AppModalPageRoute<AppConfig>(
-      opaque: true,
-      barrierDismissible: false,
-      barrierColor: null,
-      startScale: 0.985,
-      builder: (ctx) => capturedThemes.wrap(
+    final route = _SettingsMorphPageRoute<AppConfig>(
+      builder: (ctx, animation) => capturedThemes.wrap(
         SettingsDialog(
           viewModel: viewModel,
           initialTabIndex: initialTabIndex,
+          transitionAnimation: animation,
+          startLeftInset: startLeftInset,
         ),
       ),
     );
@@ -80,7 +102,72 @@ class SettingsDialog extends StatefulWidget {
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
 
+/// 设置页专属同构形变路由：不缩放或淡化顶部标题栏，把动画进度直接交给 [SettingsDialog]
+/// 驱动标题栏下方的画布底幕、左侧导航展开与右侧圆角卡片同步形变。
+class _SettingsMorphPageRoute<T> extends PageRoute<T> {
+  static const Duration _openDuration = Duration(milliseconds: 340);
+  static const Duration _closeDuration = Duration(milliseconds: 300);
+
+  final Widget Function(BuildContext context, Animation<double> animation)
+  builder;
+
+  _SettingsMorphPageRoute({required this.builder});
+
+  bool get _reduceMotion {
+    final navContext = navigator?.context;
+    return navContext != null && MediaQuery.disableAnimationsOf(navContext);
+  }
+
+  @override
+  bool get opaque => true;
+
+  @override
+  bool get barrierDismissible => false;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration =>
+      _reduceMotion ? Duration.zero : _openDuration;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      _reduceMotion ? Duration.zero : _closeDuration;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return builder(context, animation);
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
+}
+
 class _SettingsDialogState extends State<SettingsDialog> {
+  static const double _desktopSidebarWidth = 212.0;
+
+  /// 桌面端大面积空间形变曲线 (对齐 macOS / iPadOS 原生导航形变节奏，
+  /// 中段舒展可清晰感知卡片左缘被左侧栏推挤与回弹，而非两帧瞬移)。
+  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
+
   /// 设置分类单一事实源 (图标)：桌面侧栏与窄屏顶部胶囊栏共用，
   /// 避免两处各抄一份导致新增分类漏改；文案经 [_settingsTabLabel] 接入 l10n。
   static const List<IconData> _settingsTabIcons = [
@@ -110,6 +197,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   int _draftGeneration = 0;
   int _syncedDraftGeneration = 0;
   int _lastSyncedConfigEpoch = 0;
+  CurvedAnimation? _routeCurve;
   Listenable? _attachedCloudSyncNotifier;
   final List<VoidCallback> _deferredDisposers = [];
   final ValueNotifier<bool> _hasUnsavedChangesNotifier = ValueNotifier<bool>(
@@ -137,6 +225,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _defaultsDirty = false;
   bool _cloudSyncDirty = false;
 
+  void _bindRouteCurve(Animation<double>? animation) {
+    _routeCurve?.dispose();
+    _routeCurve = animation == null
+        ? null
+        : CurvedAnimation(
+            parent: animation,
+            curve: _morphCurve,
+            reverseCurve: _morphCurve.flipped,
+          );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +243,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       0,
       _settingsTabIcons.length - 1,
     );
+    _bindRouteCurve(widget.transitionAnimation);
     try {
       _lastSyncedConfigEpoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
       final notifier = widget.viewModel.cloudSyncNotifier;
@@ -529,7 +629,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   @override
+  void didUpdateWidget(covariant SettingsDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transitionAnimation != widget.transitionAnimation) {
+      _bindRouteCurve(widget.transitionAnimation);
+    }
+  }
+
+  @override
   void dispose() {
+    _routeCurve?.dispose();
     _attachedCloudSyncNotifier?.removeListener(_onCloudSyncStateChanged);
     _hasUnsavedChangesNotifier.dispose();
     _disposeDrafts();
@@ -654,6 +763,67 @@ class _SettingsDialogState extends State<SettingsDialog> {
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final routeAnimation = _routeCurve ?? kAlwaysCompleteAnimation;
+
+    final Widget? narrowBody = isNarrow
+        ? Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildContentHeader(context, isNarrow: true),
+                  _buildHorizontalTabs(context),
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                      decoration: BoxDecoration(
+                        color: colors.cardBackground,
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        border: Border.all(color: colors.borderSubtle),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: AppPageStack(
+                        key: ValueKey<int>(_draftGeneration),
+                        index: _activeTabIndex,
+                        itemCount: _tabBuilders.length,
+                        itemBuilder: (context, index) => _tabBuilders[index](),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              _buildFloatingSaveBar(context, isNarrow: true),
+            ],
+          )
+        : null;
+
+    final Widget? wideSidebar = isNarrow
+        ? null
+        : RepaintBoundary(child: _buildSidebar(context));
+    final Widget? wideCardContent = isNarrow
+        ? null
+        : RepaintBoundary(
+            child: Stack(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildContentHeader(context, isNarrow: false),
+                    Expanded(
+                      child: AppPageStack(
+                        key: ValueKey<int>(_draftGeneration),
+                        index: _activeTabIndex,
+                        itemCount: _tabBuilders.length,
+                        itemBuilder: (context, index) => _tabBuilders[index](),
+                      ),
+                    ),
+                  ],
+                ),
+                _buildFloatingSaveBar(context, isNarrow: false),
+              ],
+            ),
+          );
 
     return Focus(
       autofocus: true,
@@ -679,104 +849,180 @@ class _SettingsDialogState extends State<SettingsDialog> {
         return KeyEventResult.handled;
       },
       child: Scaffold(
-        backgroundColor: colors.canvasBackground,
+        backgroundColor: Colors.transparent,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 顶部共享窗口标题栏纹丝不动，不参与页面形变或缩放
             if (showCustomTitleBar) const CustomTitleBar(),
             Expanded(
-              child: SafeArea(
-                top: !showCustomTitleBar,
-                bottom: isNarrow,
-                child: isNarrow
-                    ? Stack(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildContentHeader(context, isNarrow: true),
-                              _buildHorizontalTabs(context),
-                              Expanded(
-                                child: Container(
-                                  margin: const EdgeInsets.fromLTRB(
-                                    8,
-                                    4,
-                                    8,
-                                    8,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 锁定宽屏右侧卡片最终内宽 (扣除 212px 导航、右侧 8px 边距与左右各 1px 描边)，
+                  // 让卡片外壳形变期间内部设置表单零重排零重绘。
+                  final finalCardInnerWidth = math.max(
+                    0.0,
+                    constraints.maxWidth - _desktopSidebarWidth - 8.0 - 2.0,
+                  );
+
+                  return AnimatedBuilder(
+                    animation: routeAnimation,
+                    builder: (context, _) {
+                      final t = reduceMotion
+                          ? 1.0
+                          : routeAnimation.value.clamp(0.0, 1.0);
+                      final isClosing =
+                          !reduceMotion &&
+                          widget.transitionAnimation?.status ==
+                              AnimationStatus.reverse;
+                      final backdropOpacity = isNarrow
+                          ? const Interval(
+                              0.0,
+                              0.60,
+                              curve: Curves.easeOut,
+                            ).transform(t)
+                          : (isClosing
+                                ? const Interval(
+                                    0.0,
+                                    0.42,
+                                    curve: Curves.easeIn,
+                                  ).transform(t)
+                                : const Interval(
+                                    0.0,
+                                    0.28,
+                                    curve: Curves.easeOut,
+                                  ).transform(t));
+
+                      final Widget foreground;
+                      if (isNarrow) {
+                        foreground = Opacity(
+                          opacity: t,
+                          child: Transform.translate(
+                            offset: Offset(18.0 * (1.0 - t), 0),
+                            child: narrowBody!,
+                          ),
+                        );
+                      } else {
+                        final sidebarSlotWidth = ui.lerpDouble(
+                          widget.startLeftInset,
+                          _desktopSidebarWidth,
+                          t,
+                        )!;
+                        // 打开时：卡片实体壳极速成型并被左侧栏稳稳推挤形变，内容原地浮现不飘移；
+                        // 关闭时：卡片内文字先安静收走，保留 100% 实体白卡片壳向左铺展回主界面再无缝交棒。
+                        final sidebarOpacity = isClosing
+                            ? const Interval(
+                                0.28,
+                                0.85,
+                                curve: Curves.easeOut,
+                              ).transform(t)
+                            : const Interval(
+                                0.14,
+                                0.78,
+                                curve: Curves.easeOut,
+                              ).transform(t);
+                        final cardOpacity = isClosing
+                            ? const Interval(
+                                0.0,
+                                0.36,
+                                curve: Curves.easeIn,
+                              ).transform(t)
+                            : const Interval(
+                                0.0,
+                                0.24,
+                                curve: Curves.easeOut,
+                              ).transform(t);
+                        final contentOpacity = isClosing
+                            ? const Interval(
+                                0.52,
+                                0.96,
+                                curve: Curves.easeOut,
+                              ).transform(t)
+                            : const Interval(
+                                0.26,
+                                0.88,
+                                curve: Curves.easeOut,
+                              ).transform(t);
+                        final cardRadius = ui.lerpDouble(
+                          AppRadius.lg,
+                          AppRadius.xl,
+                          t,
+                        )!;
+                        final cardBorderColor = Color.lerp(
+                          colors.borderDefault,
+                          colors.borderSubtle,
+                          t,
+                        )!;
+
+                        foreground = Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. 左侧无框画布导航栏：从主界面窄轨宽平滑展开到 212px
+                            SizedBox(
+                              width: sidebarSlotWidth,
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  minWidth: _desktopSidebarWidth,
+                                  maxWidth: _desktopSidebarWidth,
+                                  alignment: Alignment.centerRight,
+                                  child: Opacity(
+                                    opacity: sidebarOpacity,
+                                    child: wideSidebar!,
                                   ),
+                                ),
+                              ),
+                            ),
+
+                            // 2. 右侧圆角主卡片：右缘锚定不动、左缘随左侧导航栏物理推挤伸缩；
+                            //    内部表单以 topRight 锁定最终坐标，彻底消除文字随左缘左右漂移的错觉。
+                            Expanded(
+                              child: Opacity(
+                                opacity: cardOpacity,
+                                child: Container(
+                                  margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
                                   decoration: BoxDecoration(
                                     color: colors.cardBackground,
                                     borderRadius: BorderRadius.circular(
-                                      AppRadius.xl,
+                                      cardRadius,
                                     ),
-                                    border: Border.all(
-                                      color: colors.borderSubtle,
-                                    ),
+                                    border: Border.all(color: cardBorderColor),
                                   ),
                                   clipBehavior: Clip.antiAlias,
-                                  child: AppPageStack(
-                                    key: ValueKey<int>(_draftGeneration),
-                                    index: _activeTabIndex,
-                                    itemCount: _tabBuilders.length,
-                                    itemBuilder: (context, index) =>
-                                        _tabBuilders[index](),
+                                  child: OverflowBox(
+                                    minWidth: finalCardInnerWidth,
+                                    maxWidth: finalCardInnerWidth,
+                                    alignment: Alignment.topRight,
+                                    child: Opacity(
+                                      opacity: contentOpacity,
+                                      child: wideCardContent!,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          _buildFloatingSaveBar(context, isNarrow: true),
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 1. 左侧无框画布导航栏 (零竖向硬分隔线)
-                          _buildSidebar(context),
-
-                          // 2. 右侧圆润白底主卡片 (与主工作台圆润视觉统一)
-                          Expanded(
-                            child: Container(
-                              margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
-                              decoration: BoxDecoration(
-                                color: colors.cardBackground,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.xl,
-                                ),
-                                border: Border.all(color: colors.borderSubtle),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Stack(
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      _buildContentHeader(
-                                        context,
-                                        isNarrow: false,
-                                      ),
-                                      Expanded(
-                                        child: AppPageStack(
-                                          key: ValueKey<int>(_draftGeneration),
-                                          index: _activeTabIndex,
-                                          itemCount: _tabBuilders.length,
-                                          itemBuilder: (context, index) =>
-                                              _tabBuilders[index](),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  _buildFloatingSaveBar(
-                                    context,
-                                    isNarrow: false,
-                                  ),
-                                ],
                               ),
                             ),
+                          ],
+                        );
+                      }
+
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: backdropOpacity,
+                              child: ColoredBox(color: colors.canvasBackground),
+                            ),
+                          ),
+                          SafeArea(
+                            top: !showCustomTitleBar,
+                            bottom: isNarrow,
+                            child: foreground,
                           ),
                         ],
-                      ),
+                      );
+                    },
+                  );
+                },
               ),
             ),
           ],

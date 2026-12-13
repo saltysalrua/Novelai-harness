@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../theme/app_colors_extension.dart';
+import '../theme/app_motion.dart';
 import '../theme/theme_context_extensions.dart';
 
 /// 可拖拽三栏自适应分割容器 (仅负责宽屏三栏)。
@@ -41,17 +44,46 @@ class ResizableThreeSplitView extends StatefulWidget {
       _ResizableThreeSplitViewState();
 }
 
-class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
+class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
+    with SingleTickerProviderStateMixin {
+  static const double _dividerWidth = 8.0;
+
   late double _leftWidth;
   late double _rightWidth;
   bool _isDraggingLeft = false;
   bool _isDraggingRight = false;
+  bool _reduceMotion = false;
+  bool _tickerEnabled = true;
+
+  late final AnimationController _leftCollapseController;
+  late final CurvedAnimation _leftCollapseCurve;
 
   @override
   void initState() {
     super.initState();
     _leftWidth = widget.initialLeftWidth;
     _rightWidth = widget.initialRightWidth;
+    _leftCollapseController = AnimationController(
+      vsync: this,
+      duration: AppMotionDurations.fast,
+      reverseDuration: AppMotionDurations.fast,
+      value: widget.leftCollapsed ? 0.0 : 1.0,
+    );
+    _leftCollapseCurve = CurvedAnimation(
+      parent: _leftCollapseController,
+      curve: AppMotionCurves.smoothOut,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = AppMotion.shouldReduceMotion(context);
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (_reduceMotion || !_tickerEnabled) {
+      _leftCollapseController.value = widget.leftCollapsed ? 0.0 : 1.0;
+    }
   }
 
   @override
@@ -78,6 +110,22 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
         widget.maxRightWidth,
       );
     }
+    if (oldWidget.leftCollapsed != widget.leftCollapsed) {
+      if (_reduceMotion || !_tickerEnabled) {
+        _leftCollapseController.value = widget.leftCollapsed ? 0.0 : 1.0;
+      } else if (widget.leftCollapsed) {
+        _leftCollapseController.reverse();
+      } else {
+        _leftCollapseController.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _leftCollapseCurve.dispose();
+    _leftCollapseController.dispose();
+    super.dispose();
   }
 
   @override
@@ -87,7 +135,9 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
         final effectiveLeftWidth = widget.leftCollapsed ? 0.0 : _leftWidth;
-        final dividerTotalWidth = widget.leftCollapsed ? 8.0 : 16.0;
+        final dividerTotalWidth = widget.leftCollapsed
+            ? _dividerWidth
+            : _dividerWidth * 2;
 
         // 三栏自由拖拽分割模式；中央区域不足时按比例压缩左右两栏
         // 计算中央区域可用宽度
@@ -118,6 +168,46 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
         }
 
         final activeLeftWidth = widget.leftCollapsed ? 0.0 : _leftWidth;
+        final fullLeftSlotWidth = _leftWidth + _dividerWidth;
+        final maxSafeLeftSlotWidth = math.max(
+          0.0,
+          totalWidth - 16.0 - _rightWidth - _dividerWidth,
+        );
+
+        // 左侧面板与左侧分割条组成定宽子树，收起/展开时由外层 ClipRect + OverflowBox
+        // 向左缘平滑滑动裁剪，内部卡片零重排零重绘，且完整保活子树 State 与滚动位置。
+        final leftSlotContent = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: _leftWidth,
+              child: RepaintBoundary(child: widget.leftChild),
+            ),
+            _buildDivider(
+              colors: colors,
+              isDragging: _isDraggingLeft,
+              onHorizontalDragStart: () =>
+                  setState(() => _isDraggingLeft = true),
+              onHorizontalDragEnd: () {
+                setState(() => _isDraggingLeft = false);
+                widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
+              },
+              onHorizontalDragUpdate: (delta) {
+                setState(() {
+                  _leftWidth = (_leftWidth + delta).clamp(
+                    widget.minLeftWidth,
+                    (totalWidth -
+                            _rightWidth -
+                            widget.minCenterWidth -
+                            dividerTotalWidth)
+                        .clamp(widget.minLeftWidth, widget.maxLeftWidth),
+                  );
+                });
+                widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
+              },
+            ),
+          ],
+        );
 
         return Container(
           color: colors.canvasBackground,
@@ -125,44 +215,40 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. 左侧面板 (参数设置；收起时保活子树状态但让出全部布局空间)
-              Visibility(
-                visible: !widget.leftCollapsed,
-                maintainState: true,
-                child: TickerMode(
-                  enabled: !widget.leftCollapsed,
-                  child: SizedBox(
-                    width: _leftWidth,
-                    child: RepaintBoundary(child: widget.leftChild),
-                  ),
-                ),
+              // 1. 左侧面板 + 左侧拖拽分割条 (同步平滑滑入滑出，收起后保活状态且零布局开销)
+              AnimatedBuilder(
+                animation: _leftCollapseController,
+                builder: (context, innerChild) {
+                  final isOffstage =
+                      _leftCollapseController.isDismissed &&
+                      widget.leftCollapsed;
+                  final t = _leftCollapseCurve.value.clamp(0.0, 1.0);
+                  final slotWidth = isOffstage
+                      ? 0.0
+                      : math.min(fullLeftSlotWidth * t, maxSafeLeftSlotWidth);
+                  return Offstage(
+                    offstage: isOffstage,
+                    child: TickerMode(
+                      enabled: !isOffstage,
+                      child: IgnorePointer(
+                        ignoring: widget.leftCollapsed,
+                        child: SizedBox(
+                          width: slotWidth,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              minWidth: fullLeftSlotWidth,
+                              maxWidth: fullLeftSlotWidth,
+                              alignment: Alignment.centerRight,
+                              child: innerChild,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: leftSlotContent,
               ),
-
-              // 左侧拖拽分割条 (左侧栏收起时隐藏)
-              if (!widget.leftCollapsed)
-                _buildDivider(
-                  colors: colors,
-                  isDragging: _isDraggingLeft,
-                  onHorizontalDragStart: () =>
-                      setState(() => _isDraggingLeft = true),
-                  onHorizontalDragEnd: () {
-                    setState(() => _isDraggingLeft = false);
-                    widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
-                  },
-                  onHorizontalDragUpdate: (delta) {
-                    setState(() {
-                      _leftWidth = (_leftWidth + delta).clamp(
-                        widget.minLeftWidth,
-                        (totalWidth -
-                                _rightWidth -
-                                widget.minCenterWidth -
-                                dividerTotalWidth)
-                            .clamp(widget.minLeftWidth, widget.maxLeftWidth),
-                      );
-                    });
-                    widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
-                  },
-                ),
 
               // 2. 中间面板 (图片画板)
               Expanded(child: RepaintBoundary(child: widget.centerChild)),

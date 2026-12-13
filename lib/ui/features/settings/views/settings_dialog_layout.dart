@@ -28,7 +28,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
   Widget _buildSidebar(BuildContext context) {
     final l10n = context.l10n;
     return SizedBox(
-      width: 212,
+      width: _SettingsDialogState._desktopSidebarWidth,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -37,7 +37,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
             child: _SettingsBackBar(
               title: l10n.settings,
               tooltip: l10n.close,
-              onTap: () => Navigator.of(context).pop(),
+              onTap: () {
+                Tooltip.dismissAllToolTips();
+                Navigator.of(context).pop();
+              },
             ),
           ),
 
@@ -97,7 +100,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 fontSize: 18,
                 iconSize: 18,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                onTap: () => Navigator.of(context).pop(),
+                onTap: () {
+                Tooltip.dismissAllToolTips();
+                Navigator.of(context).pop();
+              },
               ),
             )
           else

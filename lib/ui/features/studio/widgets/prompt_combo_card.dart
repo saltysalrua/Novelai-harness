@@ -481,7 +481,10 @@ class PromptComboCard extends StatelessWidget {
       onTap: onEdit,
       onContextMenu: (position) => _showContextMenu(context, position),
       radius: compact ? AppRadius.md : AppRadius.lg,
-      borderColor: colors.borderSubtle,
+      backgroundColor: compact
+          ? colors.cardBackground
+          : colors.elevatedBackground,
+      borderColor: compact ? colors.borderSubtle : colors.borderDefault,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

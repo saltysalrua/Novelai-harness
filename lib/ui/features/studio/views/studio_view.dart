@@ -276,19 +276,19 @@ class _StudioViewState extends State<StudioView> {
           const CustomTitleBar(),
 
         // 主体区域：最左侧导航栏 + 主工作台/全屏词库覆盖视图
+        // 进入设置页时随路由 secondaryAnimation 与设置侧栏/卡片同频退让和归位，顶栏保持静止。
         Expanded(
-          child: Row(
-            children: [
-              // 1. 最左侧 Notion 极简侧边栏 (可完全收起，保持子树状态)
-              AppPanelReveal(
-                visible: !isLeftCollapsed,
-                axis: Axis.horizontal,
-                alignment: Alignment.centerLeft,
-                openDuration: AppMotionDurations.fast,
-                closeDuration: AppMotionDurations.quick,
-                slideOffset: AppMotionDistances.base,
-                enableBlur: false,
-                maintainState: true,
+          child: _StudioWideSecondaryTransition(
+            sidebar: AppPanelReveal(
+              visible: !isLeftCollapsed,
+              axis: Axis.horizontal,
+              alignment: Alignment.centerRight,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.fast,
+              slideOffset: 0.0,
+              enableBlur: false,
+              maintainState: true,
+              child: RepaintBoundary(
                 child: StudioSidebar(
                   viewModel: _viewModel,
                   activeTab: _viewModel.layout.activeSidebarTab,
@@ -310,66 +310,61 @@ class _StudioViewState extends State<StudioView> {
                   },
                 ),
               ),
-
-              // 2. 主区域：全屏词库视图 (覆盖所有三栏) 或 主三栏自适应工作台
-              Expanded(
-                child: AppPageStack(
-                  index: isLibraryTab ? 1 : 0,
-                  itemCount: 2,
-                  itemBuilder: (context, index) => index == 1
-                      ? PromptLibraryView(
-                          viewModel: _viewModel,
-                          onExpandSidebar: isLeftCollapsed
-                              ? _viewModel.layout.toggleLeftSidebarCollapsed
-                              : null,
-                          onSentToChat: () {
-                            _viewModel.layout.setActiveSidebarTab(
-                              _previousSidebarTab,
-                              expandSidebar: false,
-                            );
-                          },
-                          onClose: () {
-                            _viewModel.layout.setActiveSidebarTab(
-                              _previousSidebarTab,
-                              expandSidebar: false,
-                            );
-                          },
-                        )
-                      : ResizableThreeSplitView(
-                          initialLeftWidth: _viewModel.layout.splitLeftWidth,
-                          initialRightWidth: _viewModel.board.isAnnotatingImage
-                              ? 110.0
-                              : _viewModel.layout.splitRightWidth,
-                          minRightWidth: _viewModel.board.isAnnotatingImage
-                              ? 90.0
-                              : 280.0,
-                          maxRightWidth: _viewModel.board.isAnnotatingImage
-                              ? 160.0
-                              : 560.0,
-                          leftCollapsed: isLeftCollapsed,
-                          onWidthsChanged: (left, right) {
-                            if (!_viewModel.board.isAnnotatingImage) {
-                              _viewModel.layout.updateSplitWidths(left, right);
-                            }
-                          },
-                          leftChild: ParameterCard(
-                            viewModel: _viewModel,
-                            activeTab: _viewModel.layout.activeSidebarTab,
-                          ),
-                          centerChild: ImageCanvasCard(viewModel: _viewModel),
-                          rightChild: _viewModel.board.isAnnotatingImage
-                              ? AnnotationHistoryStrip(viewModel: _viewModel)
-                              : AgentChatCard(
-                                  key: _chatCardKey,
-                                  viewModel: _viewModel,
-                                  onEscape: _handleGlobalEsc,
-                                  onOverlayViewChanged:
-                                      _onChatOverlayViewChanged,
-                                ),
-                        ),
-                ),
-              ),
-            ],
+            ),
+            workspace: AppPageStack(
+              index: isLibraryTab ? 1 : 0,
+              itemCount: 2,
+              itemBuilder: (context, index) => index == 1
+                  ? PromptLibraryView(
+                      viewModel: _viewModel,
+                      onExpandSidebar: isLeftCollapsed
+                          ? _viewModel.layout.toggleLeftSidebarCollapsed
+                          : null,
+                      onSentToChat: () {
+                        _viewModel.layout.setActiveSidebarTab(
+                          _previousSidebarTab,
+                          expandSidebar: false,
+                        );
+                      },
+                      onClose: () {
+                        _viewModel.layout.setActiveSidebarTab(
+                          _previousSidebarTab,
+                          expandSidebar: false,
+                        );
+                      },
+                    )
+                  : ResizableThreeSplitView(
+                      initialLeftWidth: _viewModel.layout.splitLeftWidth,
+                      initialRightWidth: _viewModel.board.isAnnotatingImage
+                          ? 110.0
+                          : _viewModel.layout.splitRightWidth,
+                      minRightWidth: _viewModel.board.isAnnotatingImage
+                          ? 90.0
+                          : 280.0,
+                      maxRightWidth: _viewModel.board.isAnnotatingImage
+                          ? 160.0
+                          : 560.0,
+                      leftCollapsed: isLeftCollapsed,
+                      onWidthsChanged: (left, right) {
+                        if (!_viewModel.board.isAnnotatingImage) {
+                          _viewModel.layout.updateSplitWidths(left, right);
+                        }
+                      },
+                      leftChild: ParameterCard(
+                        viewModel: _viewModel,
+                        activeTab: _viewModel.layout.activeSidebarTab,
+                      ),
+                      centerChild: ImageCanvasCard(viewModel: _viewModel),
+                      rightChild: _viewModel.board.isAnnotatingImage
+                          ? AnnotationHistoryStrip(viewModel: _viewModel)
+                          : AgentChatCard(
+                              key: _chatCardKey,
+                              viewModel: _viewModel,
+                              onEscape: _handleGlobalEsc,
+                              onOverlayViewChanged: _onChatOverlayViewChanged,
+                            ),
+                    ),
+            ),
           ),
         ),
       ],
@@ -869,6 +864,100 @@ class _StudioViewState extends State<StudioView> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 宽屏主工作台响应次级路由 (`SettingsDialog`) 的同构联动壳：
+/// 仅在设置页覆盖/退出过渡帧中把主界面左侧窄轨向左轻收、右侧工作台向右顺势退让，
+/// 静止态 (`secondaryAnimation == 0`) 零图层与零重建开销。
+class _StudioWideSecondaryTransition extends StatefulWidget {
+  final Widget sidebar;
+  final Widget workspace;
+
+  const _StudioWideSecondaryTransition({
+    required this.sidebar,
+    required this.workspace,
+  });
+
+  @override
+  State<_StudioWideSecondaryTransition> createState() =>
+      _StudioWideSecondaryTransitionState();
+}
+
+class _StudioWideSecondaryTransitionState
+    extends State<_StudioWideSecondaryTransition> {
+  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
+
+  Animation<double>? _sourceAnimation;
+  CurvedAnimation? _curvedAnimation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ModalRoute.of(context)?.secondaryAnimation;
+    if (!identical(next, _sourceAnimation)) {
+      _curvedAnimation?.dispose();
+      _sourceAnimation = next;
+      _curvedAnimation = next == null
+          ? null
+          : CurvedAnimation(
+              parent: next,
+              curve: _morphCurve,
+              reverseCurve: _morphCurve.flipped,
+            );
+    }
+  }
+
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = _curvedAnimation ?? kAlwaysDismissedAnimation;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
+
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
+        final sidebarOpacity =
+            1.0 -
+            const Interval(0.0, 0.36, curve: Curves.easeOut).transform(s);
+        final sidebarDx =
+            -14.0 *
+            const Interval(0.0, 0.45, curve: Curves.easeOut).transform(s);
+        final workspaceOpacity =
+            1.0 -
+            const Interval(0.0, 0.34, curve: Curves.easeOut).transform(s);
+        final workspaceDx =
+            24.0 *
+            const Interval(0.0, 0.50, curve: Curves.easeOut).transform(s);
+
+        return Row(
+          children: [
+            Opacity(
+              opacity: sidebarOpacity,
+              child: Transform.translate(
+                offset: Offset(sidebarDx, 0),
+                child: widget.sidebar,
+              ),
+            ),
+            Expanded(
+              child: Opacity(
+                opacity: workspaceOpacity,
+                child: Transform.translate(
+                  offset: Offset(workspaceDx, 0),
+                  child: widget.workspace,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

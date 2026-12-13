@@ -95,7 +95,11 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
     if (reduceMotion || AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    final curved = CurvedAnimation(parent: animation, curve: curve);
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: curve,
+      reverseCurve: curve.flipped,
+    );
     return FadeTransition(
       opacity: curved,
       child: ScaleTransition(
@@ -188,7 +192,11 @@ class AppModalPageRoute<T> extends PageRoute<T> {
     if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    final curved = CurvedAnimation(parent: animation, curve: curve);
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: curve,
+      reverseCurve: curve.flipped,
+    );
     return FadeTransition(
       opacity: curved,
       child: ScaleTransition(

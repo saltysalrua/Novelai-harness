@@ -103,6 +103,9 @@ class PromptSeriesCard extends StatelessWidget {
       onTap: onOpen,
       onContextMenu: (pos) => _showContextMenu(context, pos),
       radius: compact ? AppRadius.md : AppRadius.lg,
+      backgroundColor: compact
+          ? colors.cardBackground
+          : colors.elevatedBackground,
       borderColor: colors.primary.withValues(alpha: 0.28),
       padding: EdgeInsets.zero,
       child: Column(

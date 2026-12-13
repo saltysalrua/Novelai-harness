@@ -463,6 +463,10 @@ class AppPanelReveal extends StatefulWidget {
   /// 缓动曲线，默认 [AppMotionCurves.smoothOut]
   final Curve curve;
 
+  /// 收起反向缓动曲线；默认取 [curve] 的对称翻转 (`curve.flipped`)，
+  /// 使收起与展开保持一致的「即时启动 + 柔和减速」手感，避免倒放 ease-out 造成前段卡滞与末尾突变。
+  final Curve? reverseCurve;
+
   /// 垂直滑入距离，默认 [AppMotionDistances.large] (30.0)
   final double slideOffset;
 
@@ -491,6 +495,7 @@ class AppPanelReveal extends StatefulWidget {
     this.openDuration = AppMotionDurations.panelOpen,
     this.closeDuration = AppMotionDurations.panelClose,
     this.curve = AppMotionCurves.smoothOut,
+    this.reverseCurve,
     this.slideOffset = AppMotionDistances.large,
     this.blurSigma = AppMotionBlurs.small,
     this.enableBlur = false,
@@ -510,6 +515,12 @@ class _AppPanelRevealState extends State<AppPanelReveal>
   late CurvedAnimation _curved;
   bool _reduceMotion = false;
 
+  CurvedAnimation _createCurved() => CurvedAnimation(
+    parent: _controller,
+    curve: widget.curve,
+    reverseCurve: widget.reverseCurve ?? widget.curve.flipped,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -519,7 +530,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
       reverseDuration: widget.closeDuration,
       value: widget.visible ? 1.0 : 0.0,
     );
-    _curved = CurvedAnimation(parent: _controller, curve: widget.curve);
+    _curved = _createCurved();
   }
 
   @override
@@ -536,9 +547,10 @@ class _AppPanelRevealState extends State<AppPanelReveal>
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.openDuration;
     _controller.reverseDuration = widget.closeDuration;
-    if (oldWidget.curve != widget.curve) {
+    if (oldWidget.curve != widget.curve ||
+        oldWidget.reverseCurve != widget.reverseCurve) {
       _curved.dispose();
-      _curved = CurvedAnimation(parent: _controller, curve: widget.curve);
+      _curved = _createCurved();
     }
     if (oldWidget.visible != widget.visible) {
       if (_reduceMotion) {
@@ -574,14 +586,9 @@ class _AppPanelRevealState extends State<AppPanelReveal>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, innerChild) {
-        if (_controller.isDismissed && !widget.visible) {
-          if (!widget.maintainState) {
-            return const SizedBox.shrink();
-          }
-          return Offstage(
-            offstage: true,
-            child: TickerMode(enabled: false, child: innerChild ?? widget.child),
-          );
+        final isDismissedHidden = _controller.isDismissed && !widget.visible;
+        if (isDismissedHidden && !widget.maintainState) {
+          return const SizedBox.shrink();
         }
 
         // FadeTransition 在 opacity == 1.0 时自动零 saveLayer，且保持 Element 树结构稳定不卸载子 State
@@ -611,6 +618,17 @@ class _AppPanelRevealState extends State<AppPanelReveal>
               widthFactor: widget.axis == Axis.horizontal ? t : null,
               child: result,
             ),
+          );
+        }
+
+        // 固定保留 IgnorePointer 节点，避免 visible 切换时树形变化导致子树卸载重建
+        result = IgnorePointer(ignoring: !widget.visible, child: result);
+
+        if (widget.maintainState) {
+          // 始终保持 Offstage + TickerMode 在外层，避免收起/展开切换节点类型导致子树卸载重建
+          return Offstage(
+            offstage: isDismissedHidden,
+            child: TickerMode(enabled: !isDismissedHidden, child: result),
           );
         }
 

@@ -94,7 +94,10 @@ class PromptInboxCard extends StatelessWidget {
       onTap: onInspect,
       onContextMenu: (pos) => _showContextMenu(context, pos),
       radius: compact ? AppRadius.md : AppRadius.lg,
-      borderColor: colors.borderSubtle,
+      backgroundColor: compact
+          ? colors.cardBackground
+          : colors.elevatedBackground,
+      borderColor: compact ? colors.borderSubtle : colors.borderDefault,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

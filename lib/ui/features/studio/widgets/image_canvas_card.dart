@@ -51,8 +51,10 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late final CanvasStreamController _stream = CanvasStreamController();
   late final AnimationController _historyController;
   late final AnimationController _buttonController;
+  late final AnimationController _collapsedDockController;
   late final CurvedAnimation _historyCurve;
   late final CurvedAnimation _buttonCurve;
+  late final CurvedAnimation _collapsedDockCurve;
 
   @override
   void initState() {
@@ -60,6 +62,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _isHistoryOpen = widget.viewModel.layout.canvasHistoryOpen;
     _lastVmHistoryOpen = _isHistoryOpen;
     final initial = _computeHistoryStates();
+    final initialCollapsedDock =
+        !widget.compact && widget.viewModel.layout.isLeftSidebarCollapsed;
     _targetShowSidebar = initial.showSidebar;
 
     _historyController = AnimationController(
@@ -76,6 +80,13 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       value: initial.showButton ? 1.0 : 0.0,
     );
 
+    _collapsedDockController = AnimationController(
+      vsync: this,
+      duration: AppMotionDurations.fast,
+      reverseDuration: const Duration(milliseconds: 90),
+      value: initialCollapsedDock ? 1.0 : 0.0,
+    );
+
     _historyCurve = CurvedAnimation(
       parent: _historyController,
       curve: AppMotionCurves.smoothOut,
@@ -85,6 +96,13 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
       reverseCurve: AppMotionCurves.closeEase,
+    );
+    // 收起左侧栏时前 45% 暂缓挂载毛玻璃浮条，避免与主滑动帧争抢 BackdropFilter 合成；
+    // 展开左侧栏时 90ms 急速淡出让路。
+    _collapsedDockCurve = CurvedAnimation(
+      parent: _collapsedDockController,
+      curve: const Interval(0.45, 1.0, curve: AppMotionCurves.smoothOut),
+      reverseCurve: AppMotionCurves.closeEase.flipped,
     );
 
     _cardListenable = Listenable.merge([
@@ -141,8 +159,10 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _historyController.removeListener(_onHistoryControllerChanged);
     _historyCurve.dispose();
     _buttonCurve.dispose();
+    _collapsedDockCurve.dispose();
     _historyController.dispose();
     _buttonController.dispose();
+    _collapsedDockController.dispose();
     _stream.dispose();
     super.dispose();
   }
@@ -189,12 +209,18 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
   void _syncAnimations({bool immediate = false}) {
     final states = _computeHistoryStates();
+    final showCollapsedDock =
+        !widget.compact && widget.viewModel.layout.isLeftSidebarCollapsed;
     _targetShowSidebar = states.showSidebar;
 
     if (immediate || _reduceMotion || !_tickerEnabled) {
       final targetHistoryValue = states.showSidebar ? 1.0 : 0.0;
       if (_historyController.value != targetHistoryValue) {
         _historyController.value = targetHistoryValue;
+      }
+      final targetDockValue = showCollapsedDock ? 1.0 : 0.0;
+      if (_collapsedDockController.value != targetDockValue) {
+        _collapsedDockController.value = targetDockValue;
       }
       _syncButtonAnimation(immediate: true, states: states);
       return;
@@ -209,6 +235,18 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       if (_historyController.status != AnimationStatus.reverse &&
           _historyController.status != AnimationStatus.dismissed) {
         _historyController.reverse();
+      }
+    }
+
+    if (showCollapsedDock) {
+      if (_collapsedDockController.status != AnimationStatus.forward &&
+          _collapsedDockController.status != AnimationStatus.completed) {
+        _collapsedDockController.forward();
+      }
+    } else {
+      if (_collapsedDockController.status != AnimationStatus.reverse &&
+          _collapsedDockController.status != AnimationStatus.dismissed) {
+        _collapsedDockController.reverse();
       }
     }
 
@@ -461,42 +499,88 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                           ),
                                         ),
                                       ),
-                                    if (viewModel.layout.isLeftSidebarCollapsed)
-                                      CanvasQuickGenerateButton(
+                                    AppPanelReveal(
+                                      visible:
+                                          viewModel.layout.isLeftSidebarCollapsed,
+                                      axis: Axis.horizontal,
+                                      alignment: Alignment.centerRight,
+                                      openDuration: AppMotionDurations.fast,
+                                      closeDuration: AppMotionDurations.quick,
+                                      slideOffset: 0.0,
+                                      enableBlur: false,
+                                      child: CanvasQuickGenerateButton(
                                         viewModel: viewModel,
                                       ),
+                                    ),
                                   ],
                                 ),
                               ),
                             ],
 
-                          // 左上角浮动操作栏 (仅桌面端左侧栏完全收起时显示：
-                          // 常规画板提供 展开 + 词库/标签/设置 直达；特殊模式仅保留轻量展开键)
-                          if (!widget.compact &&
-                              viewModel.layout.isLeftSidebarCollapsed)
+                          // 左上角浮动操作栏 (仅桌面端左侧栏收起后平滑浮现：
+                          // 常规画板提供 展开 + 词库/提示词/通知/设置 直达；特殊模式仅保留轻量展开键)
+                          if (!widget.compact)
                             Positioned(
                               top: 8,
                               left: 8,
-                              child: (isInpaintTab ||
-                                      isEditingPositions ||
-                                      isAnnotating)
-                                  ? AppIconButton(
-                                      key: const Key(
-                                        'canvas_expand_sidebar_button',
+                              child: AnimatedBuilder(
+                                animation: _collapsedDockController,
+                                builder: (context, innerChild) {
+                                  final t = _collapsedDockCurve.value.clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  if (t <= 0.001) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  final isCollapsed =
+                                      viewModel.layout.isLeftSidebarCollapsed;
+                                  final interactive =
+                                      isCollapsed &&
+                                      _collapsedDockController.isCompleted;
+                                  return IgnorePointer(
+                                    ignoring: !isCollapsed,
+                                    child: TooltipVisibility(
+                                      visible: interactive,
+                                      child: Opacity(
+                                        opacity: t,
+                                        child: Transform.translate(
+                                          offset: Offset(-8.0 * (1.0 - t), 0),
+                                          child: Transform.scale(
+                                            scale: 0.94 + 0.06 * t,
+                                            alignment: Alignment.centerLeft,
+                                            child: innerChild!,
+                                          ),
+                                        ),
                                       ),
-                                      icon: Icons
-                                          .keyboard_double_arrow_right_rounded,
-                                      size: 38,
-                                      iconSize: 20,
-                                      variant: AppIconButtonVariant.elevated,
-                                      tooltip:
-                                          context.l10n.sidebarExpandTooltip,
-                                      onPressed:
-                                          viewModel.layout.toggleLeftSidebarCollapsed,
-                                    )
-                                  : CanvasCollapsedQuickDock(
-                                      viewModel: viewModel,
                                     ),
+                                  );
+                                },
+                                child:
+                                    (isInpaintTab ||
+                                        isEditingPositions ||
+                                        isAnnotating)
+                                    ? AppIconButton(
+                                        key: const Key(
+                                          'canvas_expand_sidebar_button',
+                                        ),
+                                        icon: Icons
+                                            .keyboard_double_arrow_right_rounded,
+                                        size: 38,
+                                        iconSize: 20,
+                                        variant: AppIconButtonVariant.elevated,
+                                        tooltip:
+                                            context.l10n.sidebarExpandTooltip,
+                                        onPressed: () {
+                                          Tooltip.dismissAllToolTips();
+                                          viewModel.layout
+                                              .toggleLeftSidebarCollapsed();
+                                        },
+                                      )
+                                    : CanvasCollapsedQuickDock(
+                                        viewModel: viewModel,
+                                      ),
+                              ),
                             ),
 
                           // 顶部浮动：新图片生成提示气泡

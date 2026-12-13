@@ -845,7 +845,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           decoration: widget.compact
               ? BoxDecoration(color: colors.canvasBackground)
               : ShapeDecoration(
-                  color: colors.canvasBackground,
+                  color: colors.cardBackground,
                   shape: StudioPanelShapeBorder(
                     outerSide: BorderSide(color: colors.borderDefault),
                     radius: AppRadius.lg,

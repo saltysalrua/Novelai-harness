@@ -192,7 +192,10 @@ class _StudioSidebarState extends State<StudioSidebar>
               radius: _itemRadius,
               tooltip: l10n.sidebarCollapseTooltip,
               semanticsLabel: l10n.sidebarCollapse,
-              onPressed: widget.onToggleCollapse,
+              onPressed: () {
+                Tooltip.dismissAllToolTips();
+                widget.onToggleCollapse?.call();
+              },
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

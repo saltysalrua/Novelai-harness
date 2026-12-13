@@ -517,45 +517,48 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       radius: dockRadius,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       enableBlur: false,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppActionButton(
-            key: const Key('inpaint_exit_button'),
-            icon: Icons.close_rounded,
-            label: l10n.inpaintExit,
-            variant: AppActionButtonVariant.ghost,
-            iconSize: 14,
-            height: btnSize,
-            radius: btnRadius,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            onPressed: isExecuting
-                ? null
-                : (widget.onExit ??
-                      () => vm.layout.exitInpaintMode(expandSidebar: false)),
-          ),
-          if (showStartAction) ...[
-            const SizedBox(width: 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             AppActionButton(
-              key: const Key('inpaint_canvas_start_button'),
-              icon: isAiEdit
-                  ? Icons.auto_awesome
-                  : Icons.auto_fix_high_outlined,
-              label: isExecuting
-                  ? (isAiEdit ? l10n.dockAiEditing : l10n.dockInpainting)
-                  : (isAiEdit ? l10n.startAiEdit : l10n.startInpaint),
-              variant: AppActionButtonVariant.primary,
-              isLoading: isExecuting,
+              key: const Key('inpaint_exit_button'),
+              icon: Icons.close_rounded,
+              label: l10n.inpaintExit,
+              variant: AppActionButtonVariant.ghost,
               iconSize: 14,
               height: btnSize,
               radius: btnRadius,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              onPressed: (isExecuting || vm.isGenerating)
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              onPressed: isExecuting
                   ? null
-                  : () => vm.inpaint.executeInpaint(),
+                  : (widget.onExit ??
+                        () => vm.layout.exitInpaintMode(expandSidebar: false)),
             ),
+            if (showStartAction) ...[
+              const SizedBox(width: 4),
+              AppActionButton(
+                key: const Key('inpaint_canvas_start_button'),
+                icon: isAiEdit
+                    ? Icons.auto_awesome
+                    : Icons.auto_fix_high_outlined,
+                label: isExecuting
+                    ? (isAiEdit ? l10n.dockAiEditing : l10n.dockInpainting)
+                    : (isAiEdit ? l10n.startAiEdit : l10n.startInpaint),
+                variant: AppActionButtonVariant.primary,
+                isLoading: isExecuting,
+                iconSize: 14,
+                height: btnSize,
+                radius: btnRadius,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onPressed: (isExecuting || vm.isGenerating)
+                    ? null
+                    : () => vm.inpaint.executeInpaint(),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
