@@ -45,8 +45,13 @@ const _aiEditThinkingLevels = ['', 'minimal', 'medium', 'high'];
 /// 侧边栏页面三：局部修复与焦点特写配置页 (Notion 极简风格)
 class InpaintPage extends StatefulWidget {
   final StudioViewModel viewModel;
+  final bool showHeader;
 
-  const InpaintPage({super.key, required this.viewModel});
+  const InpaintPage({
+    super.key,
+    required this.viewModel,
+    this.showHeader = true,
+  });
 
   @override
   State<InpaintPage> createState() => _InpaintPageState();
@@ -147,24 +152,31 @@ class _InpaintPageState extends State<InpaintPage> {
         );
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            widget.showHeader ? AppSpacing.lg : AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
-                  const SizedBox(width: 8),
-                  AppActionButton(
-                    label: l10n.inpaintImportImage,
-                    icon: Icons.add_photo_alternate_outlined,
-                    variant: AppActionButtonVariant.outlined,
-                    onPressed: () => pickAndImportImageForInpaint(context, vm),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
+              if (widget.showHeader) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
+                    const SizedBox(width: 8),
+                    AppActionButton(
+                      label: l10n.inpaintImportImage,
+                      icon: Icons.add_photo_alternate_outlined,
+                      variant: AppActionButtonVariant.outlined,
+                      onPressed: () => pickAndImportImageForInpaint(context, vm),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
 
               // 1. 修复模式切换 (AppSegmentedCardBar 选项)
               SectionHeader(l10n.inpaintSectionMode),

@@ -12,6 +12,18 @@ import '../../../../../data/services/notification_history_service.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../canvas/canvas_mode_controller.dart';
 
+/// 修复结果预览与对比模式
+enum InpaintCompareViewMode {
+  /// 仅展示当前选中的修复结果
+  result,
+
+  /// 垂直分屏拉帘对比 (左侧原图 / 右侧修复结果)
+  split,
+
+  /// 临时查看干净原图 (隐藏蒙版，便于原图 ↔ 结果闪切对比)
+  original,
+}
+
 /// 局部修复蒙版快照 (用于撤销/重做画笔、橡皮、框选与清除操作)
 class _InpaintMaskSnapshot {
   final Rect? selectionRect;
@@ -79,6 +91,10 @@ class InpaintController extends ChangeNotifier {
   bool _isExecutingInpaint = false;
   bool _isExecutingAiEdit = false;
   NaiGeneratedImage? _sourceImage;
+  final List<NaiGeneratedImage> _resultCandidates = [];
+  int _activeResultIndex = -1;
+  bool _isReviewingResult = false;
+  InpaintCompareViewMode _compareViewMode = InpaintCompareViewMode.result;
   InpaintTool _tool = InpaintTool.rect;
   bool _alive = true;
 
@@ -95,6 +111,25 @@ class InpaintController extends ChangeNotifier {
   InpaintTool get tool => _tool;
   bool get canUndoMask => _maskUndoStack.isNotEmpty;
   bool get canRedoMask => _maskRedoStack.isNotEmpty;
+
+  /// 围绕当前底图生成的所有候选修复结果 (默认保留原底图，重绘不覆盖原图)
+  List<NaiGeneratedImage> get resultCandidates =>
+      List.unmodifiable(_resultCandidates);
+  bool get hasResults => _resultCandidates.isNotEmpty;
+  int get resultCount => _resultCandidates.length;
+  int get activeResultIndex => _activeResultIndex;
+
+  /// 当前正在检视/对比的修复结果
+  NaiGeneratedImage? get activeResult =>
+      (_activeResultIndex >= 0 && _activeResultIndex < _resultCandidates.length)
+      ? _resultCandidates[_activeResultIndex]
+      : null;
+
+  /// 画布当前是否处于「结果检视/对比」态 (false 表示处于原图蒙版编辑态)
+  bool get isReviewingResult => _isReviewingResult && activeResult != null;
+
+  /// 结果检视态下的对比显示方式 (结果 / 分屏 / 原图)
+  InpaintCompareViewMode get compareViewMode => _compareViewMode;
 
   /// 修复执行中的中间帧预览 (仅修复画板展示，完成后清空)
   Uint8List? get previewBytes => previewNotifier.value;
@@ -163,6 +198,91 @@ class InpaintController extends ChangeNotifier {
   void _clearMaskHistory() {
     _maskUndoStack.clear();
     _maskRedoStack.clear();
+  }
+
+  void _clearResultCandidates() {
+    _resultCandidates.clear();
+    _activeResultIndex = -1;
+    _isReviewingResult = false;
+    _compareViewMode = InpaintCompareViewMode.result;
+  }
+
+  void _recordResultCandidate(NaiGeneratedImage result) {
+    _resultCandidates.add(result);
+    _activeResultIndex = _resultCandidates.length - 1;
+    _isReviewingResult = true;
+    _compareViewMode = InpaintCompareViewMode.result;
+  }
+
+  /// 在「结果检视/对比」与「原图蒙版编辑」之间切换 (保留本轮候选结果)
+  void setReviewingResult(bool reviewing) {
+    if (reviewing && activeResult == null) return;
+    if (_isReviewingResult == reviewing) return;
+    _isReviewingResult = reviewing;
+    _broadcast();
+  }
+
+  /// 切换对比视图模式 (结果 / 分屏拉帘 / 干净原图)
+  void setCompareViewMode(InpaintCompareViewMode mode) {
+    if (activeResult == null) return;
+    if (_isReviewingResult && _compareViewMode == mode) return;
+    _isReviewingResult = true;
+    _compareViewMode = mode;
+    _broadcast();
+  }
+
+  /// 切换当前检视的候选结果索引
+  void selectResultAt(int index) {
+    if (_resultCandidates.isEmpty) return;
+    final clamped = index.clamp(0, _resultCandidates.length - 1);
+    if (_activeResultIndex == clamped && _isReviewingResult) return;
+    _activeResultIndex = clamped;
+    _isReviewingResult = true;
+    _broadcast();
+  }
+
+  void selectPreviousResult() {
+    if (_resultCandidates.length <= 1) return;
+    final next =
+        (_activeResultIndex - 1 + _resultCandidates.length) %
+        _resultCandidates.length;
+    selectResultAt(next);
+  }
+
+  void selectNextResult() {
+    if (_resultCandidates.length <= 1) return;
+    final next = (_activeResultIndex + 1) % _resultCandidates.length;
+    selectResultAt(next);
+  }
+
+  /// 显式将当前选中的修复结果设为新的修复底图 (供多步连续修复使用)
+  ///
+  /// 默认清理旧蒙版并压入撤销栈 (若需沿用旧蒙版，一键撤销即可恢复)。
+  void adoptActiveResultAsSource({bool clearMask = true}) {
+    final adopted = activeResult;
+    if (adopted == null) return;
+    _clearAiEditSession();
+    _sourceImage = adopted;
+    _clearResultCandidates();
+    if (clearMask &&
+        (_params.brushStrokes.isNotEmpty || _params.selectionRect != null)) {
+      _pushMaskUndoSnapshot();
+      _params = _params.copyWith(
+        brushStrokes: const [],
+        clearBrushStrokes: true,
+        clearSelectionRect: true,
+        clearMaskBounds: true,
+      );
+    }
+    _host.setStatusMessage(_host.l10n.inpaintAdoptedAsSource);
+    _broadcastShell();
+  }
+
+  /// 放弃检视当前候选结果并回到原底图编辑 (已生成图片仍保留在历史画廊)
+  void dismissResults() {
+    if (_resultCandidates.isEmpty && !_isReviewingResult) return;
+    _clearResultCandidates();
+    _broadcastShell();
   }
 
   /// AI 整图编辑可选供应商列表
@@ -326,8 +446,10 @@ class InpaintController extends ChangeNotifier {
   }
 
   void setTool(InpaintTool tool) {
-    if (_tool == tool) return;
+    final changed = _tool != tool || _isReviewingResult;
+    if (!changed) return;
     _tool = tool;
+    _isReviewingResult = false;
     _broadcast();
   }
 
@@ -336,6 +458,7 @@ class InpaintController extends ChangeNotifier {
         (rect == null || _params.brushStrokes.isEmpty)) {
       return;
     }
+    _isReviewingResult = false;
     _pushMaskUndoSnapshot();
     final clearStaleStrokes = rect != null && _params.brushStrokes.isEmpty == false;
     _params = _params.copyWith(
@@ -371,6 +494,7 @@ class InpaintController extends ChangeNotifier {
 
   void commitStroke(List<Offset> points, {bool erase = false}) {
     if (points.isEmpty) return;
+    _isReviewingResult = false;
     _pushMaskUndoSnapshot();
     final strokes = List<InpaintBrushStroke>.from(_params.brushStrokes)
       ..add(
@@ -391,6 +515,7 @@ class InpaintController extends ChangeNotifier {
 
   void undoMask() {
     if (_maskUndoStack.isEmpty) return;
+    _isReviewingResult = false;
     _maskRedoStack.add(_captureMaskSnapshot());
     final previous = _maskUndoStack.removeLast();
     _applyMaskSnapshot(previous);
@@ -399,6 +524,7 @@ class InpaintController extends ChangeNotifier {
 
   void redoMask() {
     if (_maskRedoStack.isEmpty) return;
+    _isReviewingResult = false;
     _maskUndoStack.add(_captureMaskSnapshot());
     final next = _maskRedoStack.removeLast();
     _applyMaskSnapshot(next);
@@ -409,6 +535,7 @@ class InpaintController extends ChangeNotifier {
     if (_params.brushStrokes.isEmpty && _params.selectionRect == null) {
       return;
     }
+    _isReviewingResult = false;
     _pushMaskUndoSnapshot();
     _params = _params.copyWith(
       brushStrokes: const [],
@@ -478,6 +605,9 @@ class InpaintController extends ChangeNotifier {
     if (img?.id != _lastInteractionImageId) {
       _clearAiEditSession();
     }
+    if (img?.id != _sourceImage?.id) {
+      _clearResultCandidates();
+    }
     _sourceImage = img;
     _broadcast();
   }
@@ -506,6 +636,7 @@ class InpaintController extends ChangeNotifier {
     if (image.id != _lastInteractionImageId) {
       _clearAiEditSession();
     }
+    _clearResultCandidates();
     _sourceImage = image;
     _host.setStatusMessage(
       _host.l10n.vmInpaintSentToBoard(image.localFilePath ?? image.id),
@@ -533,6 +664,7 @@ class InpaintController extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _clearAiEditSession();
+    _clearResultCandidates();
     _sourceImage = imported;
     _clearMaskHistory();
     _params = _params.copyWith(
@@ -558,6 +690,7 @@ class InpaintController extends ChangeNotifier {
     if (sourceImage.id != _lastInteractionImageId) {
       _clearAiEditSession();
     }
+    _clearResultCandidates();
     _sourceImage = sourceImage;
     _clearMaskHistory();
     _params = _params.copyWith(
@@ -598,6 +731,10 @@ class InpaintController extends ChangeNotifier {
       return;
     }
 
+    // 固定本轮修复的原始底图引用，防止结果写入主画廊改变 selectedImage 后
+    // 意外将下一次重绘的底图替换成已修复图导致画面退化
+    _sourceImage ??= target;
+    _isReviewingResult = false;
     _isExecutingInpaint = true;
     _host.clearErrorMessage();
     _previewBytes = null;
@@ -636,7 +773,9 @@ class InpaintController extends ChangeNotifier {
           if (progress.isFinal && progress.generatedImage != null) {
             final result = progress.generatedImage!;
             _host.applyGeneratedImage(result, wasViewingLatest: true);
-            _sourceImage = result;
+            if (_sourceImage?.id == target.id) {
+              _recordResultCandidate(result);
+            }
           } else if (!progress.isFinal && progress.previewImage != null) {
             _previewBytes = progress.previewImage;
           }
@@ -660,7 +799,9 @@ class InpaintController extends ChangeNotifier {
         );
         if (!_alive) return;
         _host.applyGeneratedImage(result, wasViewingLatest: true);
-        _sourceImage = result;
+        if (_sourceImage?.id == target.id) {
+          _recordResultCandidate(result);
+        }
       }
 
       _previewBytes = null;
@@ -705,6 +846,8 @@ class InpaintController extends ChangeNotifier {
       return;
     }
 
+    _sourceImage ??= target;
+    _isReviewingResult = false;
     _isExecutingAiEdit = true;
     _host.clearErrorMessage();
     _host.setStatusMessage(_host.l10n.vmAiEditRunning);
@@ -752,17 +895,23 @@ class InpaintController extends ChangeNotifier {
       final primary = outcome.primaryImage;
       if (primary != null) {
         _host.applyGeneratedImage(primary, wasViewingLatest: true);
-        _sourceImage = primary;
-        if (provider.protocol == LlmProtocol.googleInteractions &&
+        final isMultiTurnContinuation =
+            provider.protocol == LlmProtocol.googleInteractions &&
             _params.aiEditMultiTurn &&
             task == AiImageEditTask.edit &&
             outcome.interactionId != null &&
-            outcome.interactionId!.isNotEmpty) {
+            outcome.interactionId!.isNotEmpty;
+        if (isMultiTurnContinuation) {
+          _clearResultCandidates();
+          _sourceImage = primary;
           _lastInteractionId = outcome.interactionId;
           _lastInteractionImageId = primary.id;
           _lastInteractionProviderKey = providerKey;
         } else {
           _clearAiEditSession();
+          if (_sourceImage?.id == target.id) {
+            _recordResultCandidate(primary);
+          }
         }
       } else {
         _clearAiEditSession();

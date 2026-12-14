@@ -3416,6 +3416,90 @@ abstract class AppLocalizations {
   /// **'清除蒙版'**
   String get inpaintClearMask;
 
+  /// No description provided for @inpaintCompareOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'原图'**
+  String get inpaintCompareOriginal;
+
+  /// No description provided for @inpaintCompareSplit.
+  ///
+  /// In zh, this message translates to:
+  /// **'分屏'**
+  String get inpaintCompareSplit;
+
+  /// No description provided for @inpaintCompareResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'结果'**
+  String get inpaintCompareResult;
+
+  /// No description provided for @inpaintAdoptAsSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为底图'**
+  String get inpaintAdoptAsSource;
+
+  /// No description provided for @inpaintAdoptedAsSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设为新修复底图'**
+  String get inpaintAdoptedAsSource;
+
+  /// No description provided for @inpaintViewResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看结果'**
+  String get inpaintViewResult;
+
+  /// No description provided for @inpaintEditMask.
+  ///
+  /// In zh, this message translates to:
+  /// **'改蒙版'**
+  String get inpaintEditMask;
+
+  /// No description provided for @inpaintRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新修复'**
+  String get inpaintRetry;
+
+  /// No description provided for @inpaintDiscardResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起结果'**
+  String get inpaintDiscardResults;
+
+  /// No description provided for @inpaintPrevResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一张结果'**
+  String get inpaintPrevResult;
+
+  /// No description provided for @inpaintNextResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一张结果'**
+  String get inpaintNextResult;
+
+  /// No description provided for @inpaintFreeShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'免费'**
+  String get inpaintFreeShort;
+
+  /// No description provided for @inpaintPointsShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'需点数'**
+  String get inpaintPointsShort;
+
+  /// No description provided for @inpaintParamsToggleTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'修复设置'**
+  String get inpaintParamsToggleTooltip;
+
   /// No description provided for @canvasImportedReference.
   ///
   /// In zh, this message translates to:

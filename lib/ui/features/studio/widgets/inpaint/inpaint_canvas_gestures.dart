@@ -59,12 +59,16 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     required InpaintTool tool,
     required bool isAiEdit,
     required bool isExecuting,
+    required bool isReviewing,
+    required InpaintCompareViewMode compareMode,
   }) {
     _activePointers[e.pointer] = e.localPosition;
 
-    // 第二指落下：取消可能误触的单指起笔，无缝切入双指缩放与平移
+    // 第二指落下：取消可能误触的单指起笔或拉帘拖拽，无缝切入双指缩放与平移
     if (_activePointers.length >= 2) {
       _cancelActiveDrawing();
+      _isDraggingCompareSplit = false;
+      _compareSplitPointerId = null;
       _isViewportPanning = false;
       _panPointerId = null;
       _isActivelyPanningNotifier.value = false;
@@ -78,12 +82,37 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     final isMiddleOrRight =
         (e.buttons & kMiddleMouseButton) != 0 ||
         (e.buttons & kSecondaryMouseButton) != 0;
+
+    // 分屏拉帘对比态：命中分隔线附近 (±28px) 优先接管拉帘滑动
+    if (!isMiddleOrRight &&
+        !isExecuting &&
+        isReviewing &&
+        compareMode == InpaintCompareViewMode.split &&
+        !_isSpacePressedNotifier.value) {
+      final matrix = _transformController.value;
+      final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
+      final splitSceneX =
+          imageRect.left + _compareSplitNotifier.value * imageRect.width;
+      final splitViewportX = MatrixUtils.transformPoint(
+        matrix,
+        Offset(splitSceneX, imageRect.top),
+      ).dx;
+      if ((e.localPosition.dx - splitViewportX).abs() <= 28.0 &&
+          e.localPosition.dy >= imgViewport.top - 16.0 &&
+          e.localPosition.dy <= imgViewport.bottom + 16.0) {
+        _isDraggingCompareSplit = true;
+        _compareSplitPointerId = e.pointer;
+        return;
+      }
+    }
+
     final shouldPan =
         isMiddleOrRight ||
         _isSpacePressedNotifier.value ||
         _isPanModeNotifier.value ||
         isAiEdit ||
-        isExecuting;
+        isExecuting ||
+        isReviewing;
 
     if (shouldPan) {
       _isViewportPanning = true;
@@ -139,6 +168,15 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
       return;
     }
 
+    if (_isDraggingCompareSplit && e.pointer == _compareSplitPointerId) {
+      if (imageRect.width > 0) {
+        final sceneX = _transformController.toScene(e.localPosition).dx;
+        _compareSplitNotifier.value =
+            ((sceneX - imageRect.left) / imageRect.width).clamp(0.0, 1.0);
+      }
+      return;
+    }
+
     if (_isViewportPanning && e.pointer == _panPointerId) {
       final delta = e.localPosition - _lastPanPos;
       _lastPanPos = e.localPosition;
@@ -165,6 +203,12 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
       if (_activePointers.length < 2) {
         _isPinchZooming = false;
       }
+      return;
+    }
+
+    if (_isDraggingCompareSplit && e.pointer == _compareSplitPointerId) {
+      _isDraggingCompareSplit = false;
+      _compareSplitPointerId = null;
       return;
     }
 
@@ -294,16 +338,39 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     required InpaintTool tool,
     required bool isAiEdit,
     required bool isExecuting,
+    required bool isReviewing,
+    required InpaintCompareViewMode compareMode,
     required Rect imageRect,
   }) {
+    if (_isDraggingCompareSplit) return SystemMouseCursors.resizeLeftRight;
     if (_isActivelyPanningNotifier.value) return SystemMouseCursors.grabbing;
+    final hover = _hoverCanvasPosNotifier.value;
+    if (isReviewing &&
+        !isExecuting &&
+        compareMode == InpaintCompareViewMode.split &&
+        hover != null &&
+        !_isSpacePressedNotifier.value) {
+      final matrix = _transformController.value;
+      final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
+      final splitSceneX =
+          imageRect.left + _compareSplitNotifier.value * imageRect.width;
+      final splitViewportX = MatrixUtils.transformPoint(
+        matrix,
+        Offset(splitSceneX, imageRect.top),
+      ).dx;
+      if ((hover.dx - splitViewportX).abs() <= 24.0 &&
+          hover.dy >= imgViewport.top - 12.0 &&
+          hover.dy <= imgViewport.bottom + 12.0) {
+        return SystemMouseCursors.resizeLeftRight;
+      }
+    }
     if (_isSpacePressedNotifier.value ||
         _isPanModeNotifier.value ||
         isAiEdit ||
-        isExecuting) {
+        isExecuting ||
+        isReviewing) {
       return SystemMouseCursors.grab;
     }
-    final hover = _hoverCanvasPosNotifier.value;
     if (tool == InpaintTool.brush || tool == InpaintTool.eraser) {
       if (hover != null &&
           imageRect.contains(_transformController.toScene(hover))) {

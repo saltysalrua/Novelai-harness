@@ -161,7 +161,13 @@ void main() {
       expect(await repo.loadHistoryImageBytes(result), output);
       expect(result.params.width, 2816);
       expect(result.params.height, 4096);
+      // 非多轮会话默认保留原底图以便对比与无损重绘，成品挂入结果检视态
+      expect(vm.inpaint.sourceImage!.id, 'source');
+      expect(vm.inpaint.isReviewingResult, isTrue);
+      expect(vm.inpaint.activeResult!.id, result.id);
+      vm.inpaint.adoptActiveResultAsSource();
       expect(vm.inpaint.sourceImage!.id, result.id);
+      expect(vm.inpaint.hasResults, isFalse);
       expect(File(result.originalFilePath!).readAsBytesSync(), output);
       expect(result.localFilePath, endsWith('2816x4096.png'));
       final savedDims = await AnlasCalculator.decodeImageDimensions(

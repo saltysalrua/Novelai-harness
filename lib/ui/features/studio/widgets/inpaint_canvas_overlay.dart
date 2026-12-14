@@ -6,14 +6,17 @@ import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/inpaint_service.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_icon_label.dart';
+import '../../../core/widgets/app_tactile_pressable.dart';
 import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
@@ -43,12 +46,16 @@ class InpaintRepairCanvas extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final VoidCallback? onExit;
+  final bool paramsExpanded;
+  final VoidCallback? onToggleParams;
 
   const InpaintRepairCanvas({
     super.key,
     required this.viewModel,
     this.compact = false,
     this.onExit,
+    this.paramsExpanded = false,
+    this.onToggleParams,
   });
 
   @override
@@ -84,8 +91,11 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   );
   final ValueNotifier<double?> _brushSliderPreviewNotifier =
       ValueNotifier<double?>(null);
+  final ValueNotifier<double> _compareSplitNotifier = ValueNotifier<double>(
+    0.5,
+  );
 
-  // 原始多指/鼠标状态机 (同时处理单指绘制、单点盖章、中/右键平移、双指捏合缩放平移)
+  // 原始多指/鼠标状态机 (同时处理单指绘制、单点盖章、中/右键平移、双指捏合缩放平移、分屏拉帘拖拽)
   final Map<int, Offset> _activePointers = {};
   bool _isPinchZooming = false;
   Offset _lastPinchFocal = Offset.zero;
@@ -94,10 +104,14 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   int? _panPointerId;
   Offset _lastPanPos = Offset.zero;
   int? _drawPointerId;
+  bool _isDraggingCompareSplit = false;
+  int? _compareSplitPointerId;
 
   // 最新画布几何缓存 (供键盘快捷键与指针事件读取)
   Size _canvasSize = Size.zero;
   Rect _imageRect = Rect.zero;
+  double _topSafeInset = 0.0;
+  double _bottomSafeInset = 0.0;
   int _srcW = 1024;
   int _srcH = 1024;
   int? _lastTrackedSrcW;
@@ -140,10 +154,15 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   late final Listenable _cursorVisualListenable = Listenable.merge([
     _hoverCanvasPosNotifier,
     _brushSliderPreviewNotifier,
+    _compareSplitNotifier,
     _transformController,
     _isSpacePressedNotifier,
     _isPanModeNotifier,
     _isActivelyPanningNotifier,
+  ]);
+  late final Listenable _compareOverlayListenable = Listenable.merge([
+    _compareSplitNotifier,
+    _transformController,
   ]);
 
   // 已提交描层的 Picture 缓存 (画得越多越不能每帧重画)
@@ -195,6 +214,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _maskVisibleNotifier.dispose();
     _hoverCanvasPosNotifier.dispose();
     _brushSliderPreviewNotifier.dispose();
+    _compareSplitNotifier.dispose();
     _activeHandleNotifier.dispose();
     _liveSelectionNotifier.dispose();
     _livePaintRevision.dispose();
@@ -266,11 +286,16 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       tx -= scaled.left - (canvasSize.width - marginX);
     }
 
-    final topBound = _dockTopReserve;
+    final topBound = widget.compact
+        ? (_topSafeInset + _dockTopReserve)
+        : _dockTopReserve;
+    final bottomBound = widget.compact
+        ? math.max(topBound + 40.0, canvasSize.height - (_bottomSafeInset + 76.0))
+        : canvasSize.height;
     if (scaled.bottom < topBound + marginY) {
       ty += (topBound + marginY) - scaled.bottom;
-    } else if (scaled.top > canvasSize.height - marginY) {
-      ty -= scaled.top - (canvasSize.height - marginY);
+    } else if (scaled.top > bottomBound - marginY) {
+      ty -= scaled.top - (bottomBound - marginY);
     }
 
     if (tx == matrix.storage[12] && ty == matrix.storage[13]) {
@@ -302,9 +327,13 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   void _zoomBy(double factor) {
     if (_canvasSize.isEmpty || _imageRect.isEmpty) return;
+    final topReserve = widget.compact
+        ? (_topSafeInset + _dockTopReserve)
+        : _dockTopReserve;
+    final bottomReserve = widget.compact ? (_bottomSafeInset + 76.0) : 0.0;
     final anchor = Offset(
       _canvasSize.width / 2,
-      _dockTopReserve + (_canvasSize.height - _dockTopReserve) / 2,
+      topReserve + math.max(0.0, _canvasSize.height - topReserve - bottomReserve) / 2,
     );
     _transformController.value = _scaleAround(
       _currentScale * factor,
@@ -449,6 +478,24 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       _resetViewport();
       return true;
     }
+    if (!isExecuting && vm.inpaint.isReviewingResult) {
+      if (key == LogicalKeyboardKey.keyC) {
+        vm.inpaint.setCompareViewMode(
+          vm.inpaint.compareViewMode == InpaintCompareViewMode.split
+              ? InpaintCompareViewMode.result
+              : InpaintCompareViewMode.split,
+        );
+        return true;
+      }
+      if (vm.inpaint.resultCount > 1 && key == LogicalKeyboardKey.arrowLeft) {
+        vm.inpaint.selectPreviousResult();
+        return true;
+      }
+      if (vm.inpaint.resultCount > 1 && key == LogicalKeyboardKey.arrowRight) {
+        vm.inpaint.selectNextResult();
+        return true;
+      }
+    }
     if (isAiEdit || isExecuting) return false;
 
     if (key == LogicalKeyboardKey.keyH) {
@@ -483,6 +530,22 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // ---------------------------------------------------------------------------
 
   Rect _imageRectOf(Size canvas, int srcW, int srcH) {
+    if (widget.compact) {
+      final topReserve = _topSafeInset + 56.0;
+      final bottomReserve = _bottomSafeInset + 76.0;
+      const sidePad = 10.0;
+      final availW = math.max(0.0, canvas.width - sidePad * 2);
+      final availH = math.max(0.0, canvas.height - topReserve - bottomReserve);
+      final fitScale = math.min(availW / srcW, availH / srcH);
+      final w = srcW * fitScale;
+      final h = srcH * fitScale;
+      return Rect.fromLTWH(
+        sidePad + (availW - w) / 2,
+        topReserve + (availH - h) / 2,
+        w,
+        h,
+      );
+    }
     final availH = math.max(0.0, canvas.height - _dockTopReserve);
     final fitScale = math.min(canvas.width / srcW, availH / srcH);
     final w = srcW * fitScale;

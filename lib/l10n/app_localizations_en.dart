@@ -1917,6 +1917,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintClearMask => 'Clear Mask';
 
   @override
+  String get inpaintCompareOriginal => 'Original';
+
+  @override
+  String get inpaintCompareSplit => 'Split';
+
+  @override
+  String get inpaintCompareResult => 'Result';
+
+  @override
+  String get inpaintAdoptAsSource => 'Use as Base';
+
+  @override
+  String get inpaintAdoptedAsSource => 'Set as new base image';
+
+  @override
+  String get inpaintViewResult => 'View Result';
+
+  @override
+  String get inpaintEditMask => 'Edit Mask';
+
+  @override
+  String get inpaintRetry => 'Repair Again';
+
+  @override
+  String get inpaintDiscardResults => 'Dismiss Results';
+
+  @override
+  String get inpaintPrevResult => 'Previous Result';
+
+  @override
+  String get inpaintNextResult => 'Next Result';
+
+  @override
+  String get inpaintFreeShort => 'Free';
+
+  @override
+  String get inpaintPointsShort => 'Anlas';
+
+  @override
+  String get inpaintParamsToggleTooltip => 'Inpaint Settings';
+
+  @override
   String canvasImportedReference(String fileName) {
     return 'Imported reference image: $fileName';
   }

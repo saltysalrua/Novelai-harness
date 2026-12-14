@@ -34,7 +34,6 @@ import '../widgets/agent_chat_card.dart';
 import '../widgets/annotation_history_strip.dart';
 import '../widgets/canvas_overlays.dart';
 import '../widgets/cloud_sync_popover.dart';
-import '../widgets/generate_dock.dart';
 import '../widgets/image_canvas_actions.dart';
 import '../widgets/image_canvas_card.dart';
 import '../widgets/notification_center_popover.dart';
@@ -76,6 +75,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   /// 对话卡状态键：根级双击 ESC 时跨组件调起回溯视图
   final GlobalKey<AgentChatCardState> _chatCardKey =
       GlobalKey<AgentChatCardState>();
+  final GlobalKey<MobileUnifiedInpaintWorkspaceState> _mobileInpaintKey =
+      GlobalKey<MobileUnifiedInpaintWorkspaceState>();
 
   /// 根级 ESC 首按时刻 (双击窗口判定)
   DateTime? _lastRootEscTime;
@@ -656,7 +657,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   ),
                 ),
 
-              // 4. 覆盖层 B：独立局部修复沉浸页 (含可折叠参数抽屉与底部开始修复坞)
+              // 4. 覆盖层 B：独立局部修复沉浸页 (全出血画板 + 悬浮毛玻璃工具坞 + 浮层参数抽屉)
               IgnorePointer(
                 ignoring: !isInpaintOverlay,
                 child: AppPanelReveal(
@@ -670,20 +671,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   child: ColoredBox(
                     key: const ValueKey('mobile_inpaint_overlay'),
                     color: context.colors.canvasBackground,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: MobileUnifiedInpaintWorkspace(
-                              viewModel: _viewModel,
-                              onExitInpaint: _exitInpaintFromNarrow,
-                            ),
-                          ),
-                          GenerateDock(viewModel: _viewModel, compact: true),
-                        ],
-                      ),
+                    child: MobileUnifiedInpaintWorkspace(
+                      key: _mobileInpaintKey,
+                      viewModel: _viewModel,
+                      onExitInpaint: _exitInpaintFromNarrow,
                     ),
                   ),
                 ),
@@ -1000,6 +991,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     }
     if (isNarrow &&
         _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+      if (_mobileInpaintKey.currentState?.dismissParamsOverlay() ?? false) {
+        return;
+      }
       _exitInpaintFromNarrow();
       return;
     }

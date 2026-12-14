@@ -17,7 +17,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sidebar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/generate_dock.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
@@ -375,21 +374,30 @@ void main() {
 
     expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsOneWidget);
     expect(find.byType(InpaintRepairCanvas), findsOneWidget);
-    expect(find.byType(GenerateDock), findsOneWidget);
+    expect(
+      find.byKey(const Key('mobile_inpaint_floating_dock')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('inpaint_canvas_start_button')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const Key('mobile_inpaint_params_toggle')),
       findsOneWidget,
     );
     expect(find.byType(InpaintPage, skipOffstage: false), findsOneWidget);
 
-    // 点击折叠/展开按钮切换参数区可见性，同时保持 InpaintPage State 不断电
-    final initiallyVisible = find.byType(InpaintPage).evaluate().isNotEmpty;
+    // 默认收起参数抽屉以留出完整画布，点击设置钮展开浮层抽屉、点击收起钮关闭，始终保持 InpaintPage State 不断电
+    expect(find.byType(InpaintPage), findsNothing);
     await tester.tap(find.byKey(const Key('mobile_inpaint_params_toggle')));
     await tester.pumpAndSettle();
-    expect(
-      find.byType(InpaintPage).evaluate().isNotEmpty,
-      isNot(initiallyVisible),
-    );
+    expect(find.byType(InpaintPage), findsOneWidget);
+    expect(find.byType(InpaintPage, skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mobile_inpaint_params_close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InpaintPage), findsNothing);
     expect(find.byType(InpaintPage, skipOffstage: false), findsOneWidget);
 
     // 退出修复回到 Stage A：画板页保持独立作品流/画布，不被修复遮罩劫持

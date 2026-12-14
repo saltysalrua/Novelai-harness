@@ -1788,6 +1788,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintClearMask => '清除蒙版';
 
   @override
+  String get inpaintCompareOriginal => '原图';
+
+  @override
+  String get inpaintCompareSplit => '分屏';
+
+  @override
+  String get inpaintCompareResult => '结果';
+
+  @override
+  String get inpaintAdoptAsSource => '设为底图';
+
+  @override
+  String get inpaintAdoptedAsSource => '已设为新修复底图';
+
+  @override
+  String get inpaintViewResult => '查看结果';
+
+  @override
+  String get inpaintEditMask => '改蒙版';
+
+  @override
+  String get inpaintRetry => '重新修复';
+
+  @override
+  String get inpaintDiscardResults => '收起结果';
+
+  @override
+  String get inpaintPrevResult => '上一张结果';
+
+  @override
+  String get inpaintNextResult => '下一张结果';
+
+  @override
+  String get inpaintFreeShort => '免费';
+
+  @override
+  String get inpaintPointsShort => '需点数';
+
+  @override
+  String get inpaintParamsToggleTooltip => '修复设置';
+
+  @override
   String canvasImportedReference(String fileName) {
     return '已导入参考图: $fileName';
   }

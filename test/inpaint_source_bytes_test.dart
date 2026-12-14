@@ -44,11 +44,16 @@ NaiGeneratedImage _image({
 }
 
 class _InfillService extends NovelAiService {
-  _InfillService(this.result);
+  _InfillService(this.result, {List<Uint8List>? results})
+    : _results = results ?? [result];
 
   final Uint8List result;
+  final List<Uint8List> _results;
   Uint8List? received;
   int calls = 0;
+
+  Uint8List _nextResult() =>
+      _results[(calls - 1).clamp(0, _results.length - 1)];
 
   void _record(Uint8List source) {
     calls++;
@@ -67,7 +72,7 @@ class _InfillService extends NovelAiService {
     double noise = 0.00,
   }) async {
     _record(sourceBytes);
-    return [result];
+    return [_nextResult()];
   }
 
   @override
@@ -82,7 +87,7 @@ class _InfillService extends NovelAiService {
     double noise = 0.00,
   }) async* {
     _record(sourceBytes);
-    yield NaiStreamProgress.finalResult(finalImage: result);
+    yield NaiStreamProgress.finalResult(finalImage: _nextResult());
   }
 }
 
@@ -311,5 +316,72 @@ void main() {
     expect(img2imgOk, isTrue);
     expect(vm.workbench.img2imgReference, isNotNull);
     expect(vm.workbench.img2imgReference!.imageBytes, equals(bytes));
+  });
+
+  test('连续修复默认保留干净原底图，支持候选切换对比并显式设为新底图', () async {
+    final origBytes = _png(10, 20, 30);
+    final res1Bytes = _png(100, 110, 120);
+    final res2Bytes = _png(200, 210, 220);
+    final res3Bytes = _png(50, 60, 70);
+    final service = _InfillService(
+      res1Bytes,
+      results: [res1Bytes, res2Bytes, res3Bytes],
+    );
+    final repo = _CountingRepository(service: service);
+    repo.addImageForTesting(_image(id: 'orig', bytes: origBytes));
+    final orig = repo.history.first;
+
+    final vm = StudioViewModel(repository: repo);
+    addTearDown(vm.dispose);
+    await vm.updateConfig(
+      vm.config.copyWith(
+        novelAiKey: 'test-key',
+        enableImagePersistence: false,
+        enableStreamPreview: false,
+        autoSaveImages: false,
+      ),
+    );
+    vm.inpaint.setMode(InpaintMode.standard);
+    vm.inpaint.setSelectionRect(const Rect.fromLTWH(0.2, 0.2, 0.5, 0.5));
+    vm.inpaint.sendImage(orig);
+
+    // 第 1 次修复：送出原图，完成后原底图保持不变，自动进入结果检视态
+    await vm.inpaint.executeInpaint();
+    expect(vm.errorMessage, isNull);
+    expect(vm.inpaint.sourceImage!.id, 'orig');
+    expect(vm.inpaint.resultCount, 1);
+    expect(vm.inpaint.isReviewingResult, isTrue);
+    final firstResult = vm.inpaint.activeResult!;
+    _expectColor(service.received!, 10, 20, 30);
+
+    // 第 2 次直接重绘：依然送出干净原底图 (不拿第 1 次成品反复重绘损伤画质)
+    await vm.inpaint.executeInpaint();
+    expect(vm.inpaint.sourceImage!.id, 'orig');
+    expect(vm.inpaint.resultCount, 2);
+    expect(vm.inpaint.activeResultIndex, 1);
+    _expectColor(service.received!, 10, 20, 30);
+
+    // 切回第 1 张候选结果并切到分屏对比态
+    vm.inpaint.selectPreviousResult();
+    expect(vm.inpaint.activeResultIndex, 0);
+    expect(vm.inpaint.activeResult!.id, firstResult.id);
+    vm.inpaint.setCompareViewMode(InpaintCompareViewMode.split);
+    expect(vm.inpaint.compareViewMode, InpaintCompareViewMode.split);
+
+    // 显式「设为底图」：采用第 1 张候选作为新底图，清空候选并清理旧蒙版 (可撤销)
+    vm.inpaint.adoptActiveResultAsSource();
+    expect(vm.inpaint.sourceImage!.id, firstResult.id);
+    expect(vm.inpaint.hasResults, isFalse);
+    expect(vm.inpaint.isReviewingResult, isFalse);
+    expect(vm.inpaint.params.selectionRect, isNull);
+    expect(vm.inpaint.canUndoMask, isTrue);
+
+    // 撤销恢复选区后执行第 3 次修复：此时送出的是新底图 (res1) 的像素
+    vm.inpaint.undoMask();
+    expect(vm.inpaint.params.selectionRect, isNotNull);
+    await vm.inpaint.executeInpaint();
+    expect(vm.inpaint.sourceImage!.id, firstResult.id);
+    expect(vm.inpaint.resultCount, 1);
+    _expectColor(service.received!, 100, 110, 120);
   });
 }

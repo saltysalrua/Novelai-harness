@@ -1,16 +1,21 @@
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_page_stack.dart';
+import '../../../core/widgets/app_tactile_pressable.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
 import 'generate_dock.dart';
+import 'image_canvas_actions.dart';
 import 'inpaint_canvas_overlay.dart';
 import 'inpaint_page.dart';
 import 'parameters_page.dart';
@@ -96,7 +101,7 @@ class ParameterCard extends StatelessWidget {
   }
 }
 
-/// 窄屏端局部修复同屏工作台：上方蒙版画板 + 中部可折叠参数抽屉 + 底部共用生成坞
+/// 窄屏端局部修复沉浸式工作台：全出血蒙版画板 + 悬浮毛玻璃工具坞 + 浮层参数抽屉 (不挤压画布)
 class MobileUnifiedInpaintWorkspace extends StatefulWidget {
   final StudioViewModel viewModel;
   final VoidCallback? onExitInpaint;
@@ -109,12 +114,12 @@ class MobileUnifiedInpaintWorkspace extends StatefulWidget {
 
   @override
   State<MobileUnifiedInpaintWorkspace> createState() =>
-      _MobileUnifiedInpaintWorkspaceState();
+      MobileUnifiedInpaintWorkspaceState();
 }
 
-class _MobileUnifiedInpaintWorkspaceState
+class MobileUnifiedInpaintWorkspaceState
     extends State<MobileUnifiedInpaintWorkspace> {
-  bool _paramsExpanded = true;
+  bool _paramsExpanded = false;
   bool _wasExecuting = false;
 
   @override
@@ -155,120 +160,203 @@ class _MobileUnifiedInpaintWorkspaceState
     if (mounted) setState(() {});
   }
 
+  void _toggleParams() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _paramsExpanded = !_paramsExpanded);
+  }
+
+  void _closeParams() {
+    if (!_paramsExpanded) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _paramsExpanded = false);
+  }
+
+  /// 系统返回键优先收起全屏修复设置页，未展开时返回 false 交由外层退出修复模式
+  bool dismissParamsOverlay() {
+    if (!_paramsExpanded) return false;
+    _closeParams();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final inpaint = widget.viewModel.inpaint.params;
-    final modeLabel = switch (inpaint.mode) {
-      InpaintMode.focus => l10n.inpaintModeFocus,
-      InpaintMode.standard => l10n.inpaintModeStandard,
-      InpaintMode.aiEdit => l10n.inpaintModeAiEdit,
-    };
-    final summaryLabel = inpaint.mode == InpaintMode.aiEdit
-        ? modeLabel
-        : '$modeLabel · ${(inpaint.strength * 100).round()}% / ${(inpaint.noise * 100).round()}%';
+    final vm = widget.viewModel;
+    final inpaint = vm.inpaint.params;
+    final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
+    final isExecuting =
+        vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
+    final hasImage = vm.inpaint.sourceImage != null;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxDrawerHeight = constraints.maxHeight > 120
-            ? math.min(220.0, constraints.maxHeight * 0.45)
-            : 120.0;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. 顶部修复画板 (无滚动干扰，蒙版描边与源图严格对齐)
-            Expanded(
-              child: ColoredBox(
-                color: colors.canvasBackground,
-                child: InpaintRepairCanvas(
-                  viewModel: widget.viewModel,
-                  compact: true,
-                  onExit: widget.onExitInpaint,
-                ),
-              ),
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. 全出血修复画板 (打开全屏修复设置时保活不丢缩放与蒙版状态)
+        ColoredBox(
+          color: colors.canvasBackground,
+          child: InpaintRepairCanvas(
+            viewModel: vm,
+            compact: true,
+            onExit: widget.onExitInpaint,
+            paramsExpanded: _paramsExpanded,
+            onToggleParams: _toggleParams,
+          ),
+        ),
 
-            // 2. 可折叠参数抽屉开关头
-            InkWell(
-              key: const Key('mobile_inpaint_params_toggle'),
-              onTap: () => setState(() => _paramsExpanded = !_paramsExpanded),
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  border: Border(
-                    top: BorderSide(color: colors.borderDefault),
-                    bottom: _paramsExpanded
-                        ? BorderSide(color: colors.borderSubtle)
-                        : BorderSide.none,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.tune_rounded, size: 15, color: colors.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.tabInpaint,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppBadge.pill(
-                          label: summaryLabel,
-                          variant: AppBadgeVariant.neutral,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween<double>(end: _paramsExpanded ? 1.0 : -1.0),
-                      duration: AppMotion.resolveDuration(
-                        context,
-                        AppMotionDurations.fast,
-                      ),
-                      curve: AppMotionCurves.smoothOut,
-                      builder: (context, scaleY, child) {
-                        return Transform.scale(scaleY: scaleY, child: child);
-                      },
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 3. 修复参数面板 (保持状态保活，匹配 studio_page_retention_test 不断电契约)
-            AppPanelReveal(
+        // 2. 全屏修复设置页覆盖层 (对齐移动端创作页与词库页全屏返回栏规范，保活 InpaintPage State)
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_paramsExpanded,
+            child: AppPanelReveal(
               visible: _paramsExpanded,
+              animateSize: false,
               openDuration: AppMotionDurations.fast,
               closeDuration: AppMotionDurations.quick,
-              slideOffset: AppMotionDistances.base,
+              slideOffset: AppMotionDistances.medium,
               enableBlur: false,
               maintainState: true,
-              child: SizedBox(
-                height: maxDrawerHeight,
-                child: InpaintPage(viewModel: widget.viewModel),
+              child: ColoredBox(
+                color: colors.canvasBackground,
+                child: SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 顶部无底悬浮返回栏：毛玻璃正圆返回键 + 修复设置标题 + 账号/体力胶囊 + 导入键
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                        child: Row(
+                          children: [
+                            AppIconButton(
+                              key: const Key('mobile_inpaint_params_close'),
+                              icon: Icons.arrow_back_rounded,
+                              tooltip: l10n.close,
+                              size: 36,
+                              iconSize: 18,
+                              radius: AppRadius.pill,
+                              variant: AppIconButtonVariant.glass,
+                              onPressed: _closeParams,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AppIconLabel(
+                                leading: Icon(
+                                  Icons.tune_rounded,
+                                  size: 17,
+                                  color: colors.primary,
+                                ),
+                                label: l10n.inpaintPageTitle,
+                                gap: 6,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            _CompactInpaintAccountChip(viewModel: vm),
+                            const SizedBox(width: 6),
+                            AppIconButton(
+                              icon: Icons.add_photo_alternate_outlined,
+                              tooltip: l10n.inpaintImportImage,
+                              size: 36,
+                              iconSize: 17.5,
+                              radius: AppRadius.pill,
+                              variant: AppIconButtonVariant.glass,
+                              onPressed: () {
+                                _closeParams();
+                                pickAndImportImageForInpaint(context, vm);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)
+                      Expanded(
+                        child: InpaintPage(viewModel: vm, showHeader: false),
+                      ),
+
+                      // 底部操作栏：软键盘收起时常驻主行动键，调完参数直接触发修复并自动回到画板
+                      if (!keyboardOpen)
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                          decoration: BoxDecoration(
+                            color: colors.cardBackground,
+                            border: Border(
+                              top: BorderSide(color: colors.borderSubtle),
+                            ),
+                          ),
+                          child: AppActionButton(
+                            key: const Key('mobile_inpaint_sheet_start_button'),
+                            icon: isAiEdit
+                                ? Icons.auto_awesome
+                                : (vm.inpaint.hasResults
+                                      ? Icons.refresh_rounded
+                                      : Icons.auto_fix_high_outlined),
+                            label: isExecuting
+                                ? (isAiEdit
+                                      ? l10n.dockAiEditing
+                                      : l10n.dockInpainting)
+                                : (isAiEdit
+                                      ? l10n.startAiEdit
+                                      : (vm.inpaint.hasResults
+                                            ? l10n.inpaintRetry
+                                            : l10n.startInpaint)),
+                            variant: AppActionButtonVariant.primary,
+                            isLoading: isExecuting,
+                            height: 42,
+                            radius: AppRadius.pill,
+                            onPressed:
+                                (!hasImage || isExecuting || vm.isGenerating)
+                                ? null
+                                : () => vm.inpaint.executeInpaint(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 移动端修复参数抽屉顶栏内的精简账号/体力胶囊 (点击即可刷新，平时零占用主画布空间)
+class _CompactInpaintAccountChip extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const _CompactInpaintAccountChip({required this.viewModel});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([viewModel, viewModel.workbench]),
+      builder: (context, _) {
+        if (viewModel.isComfyUiMode) return const SizedBox.shrink();
+        final info = viewModel.accountInfo;
+        if (info == null) return const SizedBox.shrink();
+        final showStamina = viewModel.params.model.isV5;
+        final text = showStamina
+            ? '${info.totalAnlas} · V5 ${info.staminaPercent.toStringAsFixed(0)}%'
+            : '${info.totalAnlas} Anlas';
+        return Tooltip(
+          message: context.l10n.dockRefreshTooltip,
+          child: AppTactilePressable(
+            tier: AppTactileTier.micro,
+            hapticTier: AppHapticTier.light,
+            onTap: () => viewModel.refreshAccountInfo(showError: true),
+            child: AppBadge.pill(
+              label: text,
+              variant: AppBadgeVariant.neutral,
+              fontSize: 10.5,
+            ),
+          ),
         );
       },
     );

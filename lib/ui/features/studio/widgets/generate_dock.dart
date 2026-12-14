@@ -164,7 +164,9 @@ class GenerateDock extends StatelessWidget {
                             : AppTextSwap(
                                 text: isAiEditMode
                                     ? context.l10n.startAiEdit
-                                    : context.l10n.startInpaint,
+                                    : (viewModel.inpaint.hasResults
+                                          ? context.l10n.inpaintRetry
+                                          : context.l10n.startInpaint),
                                 style: labelStyle.copyWith(color: effectiveFg),
                                 textAlign: TextAlign.center,
                                 alignment: Alignment.center,
