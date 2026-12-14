@@ -2,7 +2,7 @@
 
 /// 移动端 Stage A 顶部无背景毛玻璃悬浮控制栏 (3-Shape Layer 1 Pills)：
 /// 左：状态胶囊 (模型 · 免费/点数 · V5 体力)；
-/// 右：词库胶囊 + 通知/云同步/设置组合胶囊。
+/// 右：合并式工具胶囊 (词库 | 历史(多图时) · 通知 · 云同步 · 设置)，与桌面端顶条同源。
 class _MobileStageATopBar extends StatelessWidget {
   final StudioViewModel viewModel;
   final int unreadNotificationCount;
@@ -37,77 +37,116 @@ class _MobileStageATopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
 
-          // 右侧：词库胶囊 + 通知/云同步/设置组合胶囊 (右贴齐)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppTactilePressable(
-                key: const Key('mobile_nav_library'),
-                tier: AppTactileTier.button,
-                hapticTier: AppHapticTier.light,
-                onTap: onOpenLibrary,
-                child: AppFloatingDock(
-                  surface: AppFloatingDockSurface.glassPill,
+          // 右侧：统一合并毛玻璃胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
+          // 30px 控件 + 上下 3px + 1px 边框 = 38px 与左胶囊等高；历史键置最右端且右内边距 3px，
+          // 使其中心距胶囊右上角精确 (19, 19)，与展开后历史浮岛关闭键 0px 同心重合)
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.glassPill,
+            radius: AppRadius.pill,
+            padding: const EdgeInsets.fromLTRB(4, 3, 3, 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppToolChip(
+                  key: const Key('mobile_nav_library'),
+                  icon: Icons.collections_bookmark_outlined,
+                  label: l10n.tabLibrary,
+                  tooltip: l10n.tabLibrary,
+                  variant: AppToolChipVariant.tinted,
+                  fontSize: 12,
+                  iconSize: 14,
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   radius: AppRadius.pill,
-                  padding: EdgeInsets.zero,
-                  child: SizedBox(
-                    height: 36,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Center(
-                        child: AppIconLabel(
-                          leading: Icon(
-                            Icons.collections_bookmark_outlined,
-                            size: 15,
-                            color: colors.primary,
-                          ),
-                          label: l10n.tabLibrary,
-                          gap: 5,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colors.primary,
+                  onTap: onOpenLibrary,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Container(
+                    width: 1,
+                    height: 16,
+                    color: colors.borderSubtle,
+                  ),
+                ),
+
+                // 通知铃铛
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Builder(
+                      builder: (buttonContext) => AppIconButton(
+                        key: const Key('mobile_nav_notifications'),
+                        icon: Icons.notifications_none_rounded,
+                        variant: AppIconButtonVariant.ghost,
+                        size: 30,
+                        iconSize: 16.5,
+                        radius: AppRadius.pill,
+                        tooltip: l10n.notificationsTooltip,
+                        onPressed: () => onOpenNotifications(buttonContext),
+                      ),
+                    ),
+                    if (unreadNotificationCount > 0)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: colors.error,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colors.cardBackground,
+                                width: 1,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              AppFloatingDock(
-                surface: AppFloatingDockSurface.glassPill,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 通知铃铛
-                    Stack(
+                const SizedBox(width: 2),
+
+                // 云同步快捷入口
+                ListenableBuilder(
+                  listenable: viewModel.cloudSyncNotifier,
+                  builder: (context, _) {
+                    final ctrl = viewModel.cloudSync;
+                    final syncing = ctrl.isSyncing;
+                    final hasError =
+                        ctrl.lastSyncError != null &&
+                        ctrl.lastSyncError!.isNotEmpty;
+                    final hasConflicts = ctrl.hasPendingConflicts;
+                    return Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        Builder(
-                          builder: (buttonContext) => AppIconButton(
-                            key: const Key('mobile_nav_notifications'),
-                            icon: Icons.notifications_none_rounded,
-                            variant: AppIconButtonVariant.ghost,
-                            size: 32,
-                            iconSize: 17,
-                            radius: AppRadius.pill,
-                            tooltip: l10n.notificationsTooltip,
-                            onPressed: () => onOpenNotifications(buttonContext),
-                          ),
+                        AppIconButton(
+                          key: const Key('mobile_nav_cloud_sync'),
+                          icon: syncing
+                              ? Icons.sync_rounded
+                              : Icons.cloud_sync_outlined,
+                          variant: AppIconButtonVariant.ghost,
+                          size: 30,
+                          iconSize: 16.5,
+                          radius: AppRadius.pill,
+                          tooltip: l10n.cloudSyncSidebarTooltip,
+                          onPressed: onOpenCloudSync,
                         ),
-                        if (unreadNotificationCount > 0)
+                        if (syncing || hasError || hasConflicts)
                           Positioned(
-                            top: 5,
-                            right: 5,
+                            top: 4,
+                            right: 4,
                             child: IgnorePointer(
                               child: Container(
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: colors.error,
+                                  color: hasError
+                                      ? colors.error
+                                      : hasConflicts
+                                      ? colors.warning
+                                      : colors.primary,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: colors.cardBackground,
@@ -118,76 +157,49 @@ class _MobileStageATopBar extends StatelessWidget {
                             ),
                           ),
                       ],
-                    ),
-
-                    // 云同步快捷入口
-                    ListenableBuilder(
-                      listenable: viewModel.cloudSyncNotifier,
-                      builder: (context, _) {
-                        final ctrl = viewModel.cloudSync;
-                        final syncing = ctrl.isSyncing;
-                        final hasError =
-                            ctrl.lastSyncError != null &&
-                            ctrl.lastSyncError!.isNotEmpty;
-                        final hasConflicts = ctrl.hasPendingConflicts;
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            AppIconButton(
-                              key: const Key('mobile_nav_cloud_sync'),
-                              icon: syncing
-                                  ? Icons.sync_rounded
-                                  : Icons.cloud_sync_outlined,
-                              variant: AppIconButtonVariant.ghost,
-                              size: 32,
-                              iconSize: 17,
-                              radius: AppRadius.pill,
-                              tooltip: l10n.cloudSyncSidebarTooltip,
-                              onPressed: onOpenCloudSync,
-                            ),
-                            if (syncing || hasError || hasConflicts)
-                              Positioned(
-                                top: 5,
-                                right: 5,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: hasError
-                                          ? colors.error
-                                          : hasConflicts
-                                          ? colors.warning
-                                          : colors.primary,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: colors.cardBackground,
-                                        width: 1,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-
-                    // 全局设置入口
-                    AppIconButton(
-                      key: const Key('mobile_nav_settings'),
-                      icon: Icons.settings_outlined,
-                      variant: AppIconButtonVariant.ghost,
-                      size: 32,
-                      iconSize: 17,
-                      radius: AppRadius.pill,
-                      tooltip: l10n.settings,
-                      onPressed: onOpenSettings,
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              ),
-            ],
+                const SizedBox(width: 2),
+
+                // 全局设置入口
+                AppIconButton(
+                  key: const Key('mobile_nav_settings'),
+                  icon: Icons.settings_outlined,
+                  variant: AppIconButtonVariant.ghost,
+                  size: 30,
+                  iconSize: 16.5,
+                  radius: AppRadius.pill,
+                  tooltip: l10n.settings,
+                  onPressed: onOpenSettings,
+                ),
+
+                // 历史记录速览入口 (置于最右端，多图时平滑宽缩显现，与展开后的浮岛关闭键完全同心)
+                ListenableBuilder(
+                  listenable: viewModel.canvas,
+                  builder: (context, _) {
+                    final hasHistory = viewModel.canvas.gallery.length > 1;
+                    return AppMorphVisibility(
+                      visible: hasHistory,
+                      leadingGap: 2,
+                      child: AppIconButton(
+                        key: const Key('canvas_open_history_button'),
+                        icon: Icons.history_rounded,
+                        variant: AppIconButtonVariant.ghost,
+                        size: 30,
+                        iconSize: 16.5,
+                        radius: AppRadius.pill,
+                        tooltip: l10n.canvasOpenHistoryTooltip,
+                        onPressed: () {
+                          Tooltip.dismissAllToolTips();
+                          viewModel.layout.setCanvasHistoryOpen(true);
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -329,9 +341,10 @@ class _MobileStatusPill extends StatelessWidget {
   }
 }
 
-/// 移动端双舞台底部极简页码圆点指示器 (Stage A 画布 ↔ Stage B 助手)
-/// 移动端底部双圆点舞台指示器：直接监听 [PageController] 做平滑圆点宽度插值，
-/// 彻底消除切页触发的根级重建。
+/// 移动端底部双圆点舞台指示器 (Stage A 画布 ↔ Stage B 助手)：
+/// 直接监听 [PageController] 实时驱动液态拉伸滑移主色胶囊 (Worm Glide)，
+/// 前导边顺滑动方向抢先伸展、尾随边紧跟收拢，并在页面边界随 BouncingScrollPhysics
+/// 同步微幅弹性拉伸，零 Widget 帧重建。
 class _MobileStageIndicator extends StatelessWidget {
   final PageController controller;
   final ValueListenable<int> pageIndexListenable;
@@ -347,74 +360,168 @@ class _MobileStageIndicator extends StatelessWidget {
     required this.onSelectStage,
   });
 
+  static const double _dotSize = 6.5;
+  static const double _activeWidth = 20.0;
+  static const double _gap = 8.0;
+  static const double _trackWidth = _activeWidth + _gap + _dotSize;
+  static const double _canvasWidth = _trackWidth + 10.0; // 左右各预留 5px 越界回弹空间
+  static const double _hitHeight = 22.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final inactiveColor = colors.textMuted.withValues(alpha: 0.34);
+    final activityColor = colors.primary.withValues(alpha: 0.52);
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([controller, pageIndexListenable]),
-      builder: (context, _) {
-        final page = (controller.hasClients && controller.positions.length == 1)
-            ? (controller.page ?? pageIndexListenable.value.toDouble())
-            : pageIndexListenable.value.toDouble();
-        final t = page.clamp(0.0, 1.0);
-
-        Widget buildDot({
-          required int index,
-          required Key key,
-          required double progress,
-          required bool hasActivity,
-          required String tooltip,
-        }) {
-          final width = 6.5 + (20.0 - 6.5) * progress;
-          final inactiveColor = hasActivity
-              ? colors.primary.withValues(alpha: 0.55)
-              : colors.textMuted.withValues(alpha: 0.35);
-          final color = Color.lerp(inactiveColor, colors.primary, progress)!;
-
-          return Tooltip(
-            message: tooltip,
-            child: GestureDetector(
-              key: key,
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onSelectStage(index),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                child: Container(
-                  width: width,
-                  height: 6.5,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+    return SizedBox(
+      width: _canvasWidth,
+      height: _hitHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([controller, pageIndexListenable]),
+              builder: (context, _) {
+                final rawPage =
+                    (controller.hasClients && controller.positions.length == 1)
+                    ? (controller.page ?? pageIndexListenable.value.toDouble())
+                    : pageIndexListenable.value.toDouble();
+                final effectivePage = reduceMotion
+                    ? rawPage.round().toDouble()
+                    : rawPage;
+                return CustomPaint(
+                  size: const Size(_canvasWidth, _hitHeight),
+                  painter: _StageIndicatorPainter(
+                    page: effectivePage,
+                    dotSize: _dotSize,
+                    activeWidth: _activeWidth,
+                    trackWidth: _trackWidth,
+                    activeColor: colors.primary,
+                    leftDotColor: isGenerating ? activityColor : inactiveColor,
+                    rightDotColor: isChatStreaming
+                        ? activityColor
+                        : inactiveColor,
+                  ),
+                );
+              },
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: l10n.mobileTabCanvas,
+                  child: GestureDetector(
+                    key: const Key('mobile_stage_dot_0'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelectStage(0),
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ),
-            ),
-          );
-        }
-
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            buildDot(
-              index: 0,
-              key: const Key('mobile_stage_dot_0'),
-              progress: 1.0 - t,
-              hasActivity: isGenerating,
-              tooltip: l10n.mobileTabCanvas,
-            ),
-            buildDot(
-              index: 1,
-              key: const Key('mobile_stage_dot_1'),
-              progress: t,
-              hasActivity: isChatStreaming,
-              tooltip: l10n.mobileTabChat,
-            ),
-          ],
-        );
-      },
+              Expanded(
+                child: Tooltip(
+                  message: l10n.mobileTabChat,
+                  child: GestureDetector(
+                    key: const Key('mobile_stage_dot_1'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelectStage(1),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
+}
+
+class _StageIndicatorPainter extends CustomPainter {
+  final double page;
+  final double dotSize;
+  final double activeWidth;
+  final double trackWidth;
+  final Color activeColor;
+  final Color leftDotColor;
+  final Color rightDotColor;
+
+  const _StageIndicatorPainter({
+    required this.page,
+    required this.dotSize,
+    required this.activeWidth,
+    required this.trackWidth,
+    required this.activeColor,
+    required this.leftDotColor,
+    required this.rightDotColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final originX = (size.width - trackWidth) / 2.0;
+    final top = (size.height - dotSize) / 2.0;
+    final radius = Radius.circular(dotSize / 2.0);
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    // 1. 底层左右两个静止锚点圆点 (滑块离开时从尾部自然显露，抵达时无缝覆盖)
+    paint.color = leftDotColor;
+    canvas.drawRRect(
+      RRect.fromLTRBR(originX, top, originX + dotSize, top + dotSize, radius),
+      paint,
+    );
+    paint.color = rightDotColor;
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        originX + trackWidth - dotSize,
+        top,
+        originX + trackWidth,
+        top + dotSize,
+        radius,
+      ),
+      paint,
+    );
+
+    // 2. 顶层液态滑移主色胶囊 (镜像对称 Worm 曲线：前导边抢先伸展，尾随边延迟收拢)
+    final t = page.clamp(0.0, 1.0);
+    final rightT = Curves.easeInOut.transform((t / 0.72).clamp(0.0, 1.0));
+    final leftT = Curves.easeInOut.transform(
+      ((t - 0.28) / 0.72).clamp(0.0, 1.0),
+    );
+    final travel = trackWidth - activeWidth;
+    var pillLeft = originX + travel * leftT;
+    var pillRight = originX + activeWidth + travel * rightT;
+
+    // 边界橡皮筋弹性跟随 (配合 PageView 的 BouncingScrollPhysics)
+    if (page < 0.0) {
+      final stretch = (-page).clamp(0.0, 0.35) * 8.0;
+      pillLeft -= stretch;
+      pillRight -= stretch * 0.25;
+    } else if (page > 1.0) {
+      final stretch = (page - 1.0).clamp(0.0, 0.35) * 8.0;
+      pillRight += stretch;
+      pillLeft += stretch * 0.25;
+    }
+
+    paint.color = activeColor;
+    canvas.drawRRect(
+      RRect.fromLTRBR(pillLeft, top, pillRight, top + dotSize, radius),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StageIndicatorPainter oldDelegate) {
+    return oldDelegate.page != page ||
+        oldDelegate.dotSize != dotSize ||
+        oldDelegate.activeWidth != activeWidth ||
+        oldDelegate.trackWidth != trackWidth ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.leftDotColor != leftDotColor ||
+        oldDelegate.rightDotColor != rightDotColor;
   }
 }
 

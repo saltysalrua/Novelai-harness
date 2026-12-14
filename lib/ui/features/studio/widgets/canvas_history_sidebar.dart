@@ -1,23 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_skeleton.dart';
 import '../../../core/widgets/app_thumbnail_card.dart';
 import '../../../core/widgets/app_transitions.dart';
+import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../view_models/studio_view_model.dart';
 import 'image_canvas_actions.dart';
 import 'image_stream_view.dart';
 
-/// 右侧垂直缩略图 History 侧边栏 (点选定位画板流、右键同款菜单)
-class CanvasHistorySidebar extends StatelessWidget {
+/// 右上角悬浮毛玻璃历史速览浮岛：2 列真实比例瀑布流缩略图墙，点击快速定位主画布，右键弹出同款菜单。
+class CanvasHistorySidebar extends StatefulWidget {
   final StudioViewModel viewModel;
   final NaiGeneratedImage? selectedImage;
   final CanvasStreamController stream;
   final VoidCallback onClose;
+
+  /// 浮岛最大可用高度 (由画布视口动态传入，内容少时自适应贴合，内容多时内部滚动)
+  final double maxHeight;
 
   const CanvasHistorySidebar({
     super.key,
@@ -25,62 +36,397 @@ class CanvasHistorySidebar extends StatelessWidget {
     required this.selectedImage,
     required this.stream,
     required this.onClose,
+    this.maxHeight = 520.0,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final gallery = viewModel.canvas.gallery;
-    final isGenerating = viewModel.isGenerating;
+  State<CanvasHistorySidebar> createState() => _CanvasHistorySidebarState();
+}
 
+class _HistoryMasonrySlot {
+  final int galleryIndex;
+  final NaiGeneratedImage? image; // null 表示生成中实时预览占位槽
+  final double aspectRatio;
+  final double topY;
+  final double bottomY;
+
+  const _HistoryMasonrySlot({
+    required this.galleryIndex,
+    required this.image,
+    required this.aspectRatio,
+    required this.topY,
+    required this.bottomY,
+  });
+}
+
+class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
+  static const int _crossAxisCount = 2;
+  static const int _virtualizeThreshold = 30;
+  static const double _scrollBucketExtent = 240.0;
+  static const double _headerHeight = 36.0;
+  static const double _gridHorizontalPadding = 10.0;
+  static const double _gridTopPadding = 4.0;
+  static const double _gridBottomPadding = 10.0;
+  static const double _gridSpacing = 8.0;
+  static const double _thumbRadius = 10.0;
+  static const double _emptyStateHeight = 124.0;
+
+  final SmoothWheelScrollController _scrollController =
+      SmoothWheelScrollController();
+  final ValueNotifier<bool> _hasScrolledNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _scrollBucket = ValueNotifier<int>(0);
+  bool _didAutoScrollToSelected = false;
+  double? _pendingSelectedTopY;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScrollChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollToSelectedIfNeeded();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScrollChanged);
+    _scrollController.dispose();
+    _hasScrolledNotifier.dispose();
+    _scrollBucket.dispose();
+    super.dispose();
+  }
+
+  void _onScrollChanged() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final scrolled = offset > 2.0;
+    if (_hasScrolledNotifier.value != scrolled) {
+      _hasScrolledNotifier.value = scrolled;
+    }
+    final bucket = (offset / _scrollBucketExtent).floor();
+    if (_scrollBucket.value != bucket) {
+      _scrollBucket.value = bucket;
+    }
+  }
+
+  void _scrollToSelectedIfNeeded() {
+    if (_didAutoScrollToSelected || !_scrollController.hasClients) return;
+    _didAutoScrollToSelected = true;
+
+    final topY = _pendingSelectedTopY;
+    if (topY == null || topY <= 40.0) return;
+
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+
+    final targetOffset = (topY - 40.0).clamp(0.0, position.maxScrollExtent);
+    if (targetOffset > 0) {
+      _scrollController.jumpTo(targetOffset);
+    }
+  }
+
+  double _computeColumnWidth(double containerWidth) {
+    final innerWidth = math.max(
+      0.0,
+      containerWidth -
+          _gridHorizontalPadding * 2 -
+          _gridSpacing * (_crossAxisCount - 1),
+    );
+    return innerWidth / _crossAxisCount;
+  }
+
+  /// 按真实宽高比贪心分配到两列瀑布流，精确对齐 AppThumbnailCard 渲染高度
+  ({
+    List<List<_HistoryMasonrySlot>> columns,
+    double contentHeight,
+    double? selectedTopY,
+  })
+  _layoutMasonry({
+    required List<NaiGeneratedImage> gallery,
+    required bool isGenerating,
+    required double columnWidth,
+  }) {
+    final columns = List<List<_HistoryMasonrySlot>>.generate(
+      _crossAxisCount,
+      (_) => <_HistoryMasonrySlot>[],
+      growable: false,
+    );
+    final colHeights = List<double>.filled(_crossAxisCount, 0.0);
+    final selectedId = widget.selectedImage?.id;
+    final selectingGenerating =
+        isGenerating && widget.viewModel.canvas.isViewingLatest;
+    double? selectedTopY;
+
+    void placeItem({
+      required int galleryIndex,
+      required NaiGeneratedImage? image,
+      required double aspectRatio,
+      required bool isSelected,
+    }) {
+      var targetCol = 0;
+      for (var c = 1; c < _crossAxisCount; c++) {
+        if (colHeights[c] < colHeights[targetCol]) {
+          targetCol = c;
+        }
+      }
+      final clampedAspect = aspectRatio.clamp(0.5, 2.0);
+      final innerWidth = math.max(0.0, columnWidth - 2.0);
+      final cardHeight = innerWidth / clampedAspect + 2.0;
+      final topY = colHeights[targetCol];
+      final bottomY = topY + cardHeight;
+      columns[targetCol].add(
+        _HistoryMasonrySlot(
+          galleryIndex: galleryIndex,
+          image: image,
+          aspectRatio: clampedAspect,
+          topY: topY,
+          bottomY: bottomY,
+        ),
+      );
+      if (isSelected) {
+        selectedTopY = topY;
+      }
+      colHeights[targetCol] = bottomY + _gridSpacing;
+    }
+
+    if (isGenerating) {
+      placeItem(
+        galleryIndex: -1,
+        image: null,
+        aspectRatio: imageAspectRatioOf(widget.viewModel.params),
+        isSelected: selectingGenerating,
+      );
+    }
+
+    for (var i = 0; i < gallery.length; i++) {
+      final item = gallery[i];
+      final isSelected =
+          !selectingGenerating && selectedId != null && selectedId == item.id;
+      placeItem(
+        galleryIndex: i,
+        image: item,
+        aspectRatio: imageAspectRatioOf(item.params),
+        isSelected: isSelected,
+      );
+    }
+
+    double maxColHeight = 0.0;
+    for (final col in columns) {
+      if (col.isNotEmpty && col.last.bottomY > maxColHeight) {
+        maxColHeight = col.last.bottomY;
+      }
+    }
+
+    return (
+      columns: columns,
+      contentHeight: maxColHeight,
+      selectedTopY: selectedTopY,
+    );
+  }
+
+  Widget _buildSlotWidget(
+    _HistoryMasonrySlot slot, {
+    required bool isGenerating,
+    required int galleryLength,
+  }) {
+    final item = slot.image;
+    if (item == null) {
+      return _GeneratingHistoryThumb(
+        viewModel: widget.viewModel,
+        stream: widget.stream,
+        aspectRatio: slot.aspectRatio,
+        radius: _thumbRadius,
+      );
+    }
+    final isSelected = isGenerating
+        ? !widget.viewModel.canvas.isViewingLatest &&
+              widget.selectedImage?.id == item.id
+        : widget.selectedImage?.id == item.id;
+    return _ImageHistoryThumb(
+      viewModel: widget.viewModel,
+      stream: widget.stream,
+      item: item,
+      galleryIndex: slot.galleryIndex,
+      aspectRatio: slot.aspectRatio,
+      isSelected: isSelected,
+      radius: _thumbRadius,
+      // 单图且未生成时已在画板居中，无需滚动定位
+      scrollToStream: isGenerating || galleryLength > 1,
+    );
+  }
+
+  Widget _buildMasonryColumn(
+    List<_HistoryMasonrySlot> col, {
+    required bool useVirtualization,
+    required double renderTop,
+    required double renderBottom,
+    required bool isGenerating,
+    required int galleryLength,
+  }) {
+    if (col.isEmpty) return const SizedBox.shrink();
+    if (!useVirtualization) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < col.length; i++) ...[
+            if (i > 0) const SizedBox(height: _gridSpacing),
+            _buildSlotWidget(
+              col[i],
+              isGenerating: isGenerating,
+              galleryLength: galleryLength,
+            ),
+          ],
+        ],
+      );
+    }
+
+    final totalH = col.last.bottomY;
+    var firstIdx = 0;
+    while (firstIdx < col.length && col[firstIdx].bottomY < renderTop) {
+      firstIdx++;
+    }
+    var lastIdx = col.length - 1;
+    while (lastIdx >= firstIdx && col[lastIdx].topY > renderBottom) {
+      lastIdx--;
+    }
+    if (firstIdx > lastIdx) {
+      return SizedBox(height: totalH);
+    }
+
+    final topSpacer = col[firstIdx].topY;
+    final bottomSpacer = math.max(0.0, totalH - col[lastIdx].bottomY);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // 顶部 History 标头 (点击收起)
-        HistorySidebarHeader(galleryCount: gallery.length, onCollapse: onClose),
-        Expanded(
-          child: gallery.isEmpty && !isGenerating
-              ? const _HistoryEmptyState()
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                  itemCount: isGenerating ? gallery.length + 1 : gallery.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    // 生成中时头部是实时预览缩略图
-                    if (isGenerating && index == 0) {
-                      return _GeneratingHistoryThumb(
-                        viewModel: viewModel,
-                        stream: stream,
-                      );
-                    }
-                    final item = gallery[isGenerating ? index - 1 : index];
-                    final isSelected = isGenerating
-                        ? !viewModel.canvas.isViewingLatest &&
-                              selectedImage?.id == item.id
-                        : selectedImage?.id == item.id;
-                    return _ImageHistoryThumb(
-                      viewModel: viewModel,
-                      stream: stream,
-                      item: item,
-                      isSelected: isSelected,
-                      // 单图且未生成时已在画板居中，无需滚动定位
-                      scrollToStream: isGenerating || gallery.length > 1,
+        if (topSpacer > 0) SizedBox(height: topSpacer),
+        for (var i = firstIdx; i <= lastIdx; i++) ...[
+          if (i > firstIdx) const SizedBox(height: _gridSpacing),
+          _buildSlotWidget(
+            col[i],
+            isGenerating: isGenerating,
+            galleryLength: galleryLength,
+          ),
+        ],
+        if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gallery = widget.viewModel.canvas.gallery;
+    final isGenerating = widget.viewModel.isGenerating;
+    final itemCount = isGenerating ? gallery.length + 1 : gallery.length;
+    final maxGridHeight = math.max(96.0, widget.maxHeight - _headerHeight);
+
+    return AppFloatingDock(
+      surface: AppFloatingDockSurface.glassDock,
+      radius: AppRadius.xl,
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columnWidth = _computeColumnWidth(constraints.maxWidth);
+          final Widget body;
+          if (itemCount == 0) {
+            _pendingSelectedTopY = null;
+            body = SizedBox(
+              height: math.min(_emptyStateHeight, maxGridHeight),
+              child: const _HistoryEmptyState(),
+            );
+          } else {
+            final layout = _layoutMasonry(
+              gallery: gallery,
+              isGenerating: isGenerating,
+              columnWidth: columnWidth,
+            );
+            _pendingSelectedTopY = layout.selectedTopY;
+
+            final naturalGridHeight =
+                _gridTopPadding + _gridBottomPadding + layout.contentHeight;
+            final viewportHeight = math.min(naturalGridHeight, maxGridHeight);
+            final useVirtualization = itemCount > _virtualizeThreshold;
+
+            body = SizedBox(
+              height: viewportHeight,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(
+                  _gridHorizontalPadding,
+                  _gridTopPadding,
+                  _gridHorizontalPadding,
+                  _gridBottomPadding,
+                ),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _scrollBucket,
+                  builder: (context, bucket, _) {
+                    final approxOffset = bucket * _scrollBucketExtent;
+                    final renderTop = approxOffset - 480.0;
+                    final renderBottom = approxOffset + viewportHeight + 480.0;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var c = 0; c < _crossAxisCount; c++) ...[
+                          if (c > 0) const SizedBox(width: _gridSpacing),
+                          Expanded(
+                            child: _buildMasonryColumn(
+                              layout.columns[c],
+                              useVirtualization: useVirtualization,
+                              renderTop: renderTop,
+                              renderBottom: renderBottom,
+                              isGenerating: isGenerating,
+                              galleryLength: gallery.length,
+                            ),
+                          ),
+                        ],
+                      ],
                     );
                   },
                 ),
-        ),
-      ],
+              ),
+            );
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: _hasScrolledNotifier,
+                builder: (context, hasScrolled, _) {
+                  return HistorySidebarHeader(
+                    galleryCount: gallery.length,
+                    showBottomDivider: hasScrolled,
+                    onCollapse: widget.onClose,
+                  );
+                },
+              ),
+              AppCardResize(
+                duration: AppMotionDurations.fast,
+                curve: AppMotionCurves.smoothOut,
+                alignment: Alignment.topCenter,
+                child: body,
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
-/// History 标头 (标题 + 数量徽章 + 收起按键，42px 高度与右侧会话栏顶栏对齐)
+/// 历史浮岛紧凑顶栏 (图标 + 标题 + 胶囊计数 + 圆形关闭键，静止时无硬分隔线，滚动时显现轻底边)
 class HistorySidebarHeader extends StatelessWidget {
   final int galleryCount;
+  final bool showBottomDivider;
   final VoidCallback? onCollapse;
 
   const HistorySidebarHeader({
     super.key,
     required this.galleryCount,
+    this.showBottomDivider = false,
     this.onCollapse,
   });
 
@@ -92,91 +438,104 @@ class HistorySidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onCollapse != null ? _handleCollapse : null,
-        child: Container(
-          height: 42,
-          padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.borderDefault)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        context.l10n.history,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (galleryCount > 0) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        '$galleryCount',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 2),
-              AppIconButton(
-                key: const Key('canvas_collapse_history_button'),
-                icon: Icons.keyboard_double_arrow_right_rounded,
-                size: 26,
-                iconSize: 16,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: context.l10n.sidebarCollapse,
-                onPressed: onCollapse != null ? _handleCollapse : null,
-              ),
-            ],
+    return AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.out,
+      // 内高 36px + AppFloatingDock 顶部 1px 边框 + 3px 右内边距 + 30px 圆形关闭键：
+      // 按钮中心距浮岛右上角精确 (19, 19)，与桌面 38px 历史圆钮及窄屏合并胶囊最右端历史键 0px 同心重合
+      height: 36,
+      padding: const EdgeInsets.fromLTRB(12, 0, 3, 0),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: showBottomDivider
+                ? colors.borderSubtle
+                : Colors.transparent,
           ),
         ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: AppIconLabel(
+                    leading: Icon(
+                      Icons.history_rounded,
+                      size: 15,
+                      color: colors.textSecondary,
+                    ),
+                    label: context.l10n.history,
+                    gap: 6,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (galleryCount > 0) ...[
+                  const SizedBox(width: 6),
+                  AppBadge(
+                    label: '$galleryCount',
+                    variant: AppBadgeVariant.neutral,
+                    shape: AppBadgeShape.pill,
+                    fontSize: 10.5,
+                    animate: false,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          AppIconButton(
+            key: const Key('canvas_collapse_history_button'),
+            icon: Icons.close_rounded,
+            size: 30,
+            iconSize: 16.5,
+            radius: AppRadius.pill,
+            variant: AppIconButtonVariant.ghost,
+            tooltip: context.l10n.sidebarCollapse,
+            onPressed: onCollapse != null ? _handleCollapse : null,
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 历史图缩略图 (点击选中并定位画板流，右键同款菜单)
+/// 历史图缩略图 (按原图真实长宽比呈现，点击选中并定位画板流，右键同款菜单)
 class _ImageHistoryThumb extends StatelessWidget {
   final StudioViewModel viewModel;
   final CanvasStreamController stream;
   final NaiGeneratedImage item;
+  final int galleryIndex;
+  final double aspectRatio;
   final bool isSelected;
+  final double radius;
   final bool scrollToStream;
 
   const _ImageHistoryThumb({
     required this.viewModel,
     required this.stream,
     required this.item,
+    required this.galleryIndex,
+    required this.aspectRatio,
     required this.isSelected,
+    required this.radius,
     required this.scrollToStream,
   });
 
   @override
   Widget build(BuildContext context) {
-    final index = viewModel.canvas.gallery.indexOf(item);
     final thumb =
         item.thumbnailBytes ?? (item.bytes.isNotEmpty ? item.bytes : null);
 
     return AppThumbnailCard(
       isSelected: isSelected,
-      aspectRatio: imageAspectRatioOf(item.params),
+      aspectRatio: aspectRatio,
+      radius: radius,
       imageBytes: thumb,
       imageWidget: thumb == null
           ? const AppSkeletonBox(
@@ -185,12 +544,12 @@ class _ImageHistoryThumb extends StatelessWidget {
               radius: 0,
             )
           : null,
-      cacheWidth: 240,
+      cacheWidth: 280,
       badgeLabel: historyBadgeLabelOf(context.l10n, item.provenance),
       badgeColor: Colors.black.withValues(alpha: 0.72),
       onTap: () {
         viewModel.canvas.selectImage(item);
-        if (scrollToStream) stream.scrollToItem(index, item.id);
+        if (scrollToStream) stream.scrollToItem(galleryIndex, item.id);
       },
       onContextMenu: (position) => showImageContextMenu(
         context,
@@ -202,26 +561,31 @@ class _ImageHistoryThumb extends StatelessWidget {
   }
 }
 
-/// 生成中实时预览缩略图 (去噪中间步 + 步数，点击回到最新)
+/// 生成中实时预览缩略图 (按目标画幅真实比例展示去噪中间步 + 步数，点击回到最新)
 class _GeneratingHistoryThumb extends StatelessWidget {
   final StudioViewModel viewModel;
   final CanvasStreamController stream;
+  final double aspectRatio;
+  final double radius;
 
   const _GeneratingHistoryThumb({
     required this.viewModel,
     required this.stream,
+    required this.aspectRatio,
+    required this.radius,
   });
 
   @override
   Widget build(BuildContext context) {
     return AppThumbnailCard(
       isSelected: viewModel.canvas.isViewingLatest,
-      aspectRatio: imageAspectRatioOf(viewModel.params),
+      aspectRatio: aspectRatio,
+      radius: radius,
       onTap: () {
         viewModel.canvas.selectLatestImage();
         stream.scrollToTop();
       },
-      // 去噪中间帧仅在缩略图内部局部重绘，生成期间侧栏零重建
+      // 去噪中间帧仅在缩略图内部局部重绘，生成期间浮岛零重建
       imageWidget: ListenableBuilder(
         listenable: viewModel.liveProgressController,
         builder: (context, _) {
@@ -232,7 +596,7 @@ class _GeneratingHistoryThumb extends StatelessWidget {
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                   // 预览帧每步全量重解码，按缩略图尺寸解码降低 UI 线程压力
-                  cacheWidth: 240,
+                  cacheWidth: 280,
                 )
               : Center(
                   child: Column(
@@ -250,7 +614,7 @@ class _GeneratingHistoryThumb extends StatelessWidget {
                         Text(
                           '${viewModel.liveCurrentStep}/${viewModel.liveTotalSteps}',
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 9.5,
                             color: context.colors.textSecondary,
                             fontFamily: 'monospace',
                             fontWeight: FontWeight.w600,
