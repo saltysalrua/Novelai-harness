@@ -79,6 +79,7 @@ class InpaintController extends ChangeNotifier {
        _ownsCanvasMode = canvasMode == null;
 
   static const int _maxMaskHistory = 50;
+  static const int _maxResultCandidates = 12;
 
   final InpaintControllerHost _host;
   final NovelAiRepository _repository;
@@ -146,10 +147,23 @@ class InpaintController extends ChangeNotifier {
   /// 仅当显式固定了底图时返回该引用（供宿主字节缓存按需驻留用）
   NaiGeneratedImage? get pinnedSourceImage => _sourceImage;
 
-  /// 宿主按需加载底图字节后回写驻留副本
+  /// 若图片已落盘则剥离内存中的完整字节，保持磁盘优先，避免多轮修复在 Dart 堆长期驻留大图。
+  static NaiGeneratedImage _stripDiskBackedBytes(NaiGeneratedImage image) {
+    final diskPath = image.displayFilePath;
+    if (image.bytes.isNotEmpty && diskPath != null && diskPath.isNotEmpty) {
+      return image.copyWith(bytes: Uint8List(0));
+    }
+    return image;
+  }
+
+  /// 宿主按需加载底图字节后回写驻留副本 (已落盘图片交由仓储 LRU 治理，避免常驻内存)
   void hydratePinnedSourceBytes(String imageId, Uint8List bytes) {
-    if (_sourceImage?.id == imageId) {
-      _sourceImage = _sourceImage!.copyWith(bytes: bytes);
+    final pinned = _sourceImage;
+    if (pinned != null && pinned.id == imageId) {
+      final diskPath = pinned.displayFilePath;
+      if (diskPath == null || diskPath.isEmpty) {
+        _sourceImage = pinned.copyWith(bytes: bytes);
+      }
     }
   }
 
@@ -208,7 +222,10 @@ class InpaintController extends ChangeNotifier {
   }
 
   void _recordResultCandidate(NaiGeneratedImage result) {
-    _resultCandidates.add(result);
+    _resultCandidates.add(_stripDiskBackedBytes(result));
+    if (_resultCandidates.length > _maxResultCandidates) {
+      _resultCandidates.removeAt(0);
+    }
     _activeResultIndex = _resultCandidates.length - 1;
     _isReviewingResult = true;
     _compareViewMode = InpaintCompareViewMode.result;
@@ -903,7 +920,7 @@ class InpaintController extends ChangeNotifier {
             outcome.interactionId!.isNotEmpty;
         if (isMultiTurnContinuation) {
           _clearResultCandidates();
-          _sourceImage = primary;
+          _sourceImage = _stripDiskBackedBytes(primary);
           _lastInteractionId = outcome.interactionId;
           _lastInteractionImageId = primary.id;
           _lastInteractionProviderKey = providerKey;

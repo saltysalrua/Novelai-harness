@@ -153,11 +153,11 @@ class MobileUnifiedInpaintWorkspaceState
     final isExecuting =
         widget.viewModel.inpaint.isExecutingInpaint ||
         widget.viewModel.inpaint.isExecutingAiEdit;
-    if (!_wasExecuting && isExecuting && _paramsExpanded && mounted) {
-      _paramsExpanded = false;
-    }
+    final shouldCollapseParams = !_wasExecuting && isExecuting && _paramsExpanded;
     _wasExecuting = isExecuting;
-    if (mounted) setState(() {});
+    if (shouldCollapseParams && mounted) {
+      setState(() => _paramsExpanded = false);
+    }
   }
 
   void _toggleParams() {
@@ -183,13 +183,6 @@ class MobileUnifiedInpaintWorkspaceState
     final colors = context.colors;
     final l10n = context.l10n;
     final vm = widget.viewModel;
-    final inpaint = vm.inpaint.params;
-    final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
-    final isExecuting =
-        vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
-    final hasImage = vm.inpaint.sourceImage != null;
-
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Stack(
       fit: StackFit.expand,
@@ -279,42 +272,8 @@ class MobileUnifiedInpaintWorkspaceState
                         child: InpaintPage(viewModel: vm, showHeader: false),
                       ),
 
-                      // 底部操作栏：软键盘收起时常驻主行动键，调完参数直接触发修复并自动回到画板
-                      if (!keyboardOpen)
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                          decoration: BoxDecoration(
-                            color: colors.cardBackground,
-                            border: Border(
-                              top: BorderSide(color: colors.borderSubtle),
-                            ),
-                          ),
-                          child: AppActionButton(
-                            key: const Key('mobile_inpaint_sheet_start_button'),
-                            icon: isAiEdit
-                                ? Icons.auto_awesome
-                                : (vm.inpaint.hasResults
-                                      ? Icons.refresh_rounded
-                                      : Icons.auto_fix_high_outlined),
-                            label: isExecuting
-                                ? (isAiEdit
-                                      ? l10n.dockAiEditing
-                                      : l10n.dockInpainting)
-                                : (isAiEdit
-                                      ? l10n.startAiEdit
-                                      : (vm.inpaint.hasResults
-                                            ? l10n.inpaintRetry
-                                            : l10n.startInpaint)),
-                            variant: AppActionButtonVariant.primary,
-                            isLoading: isExecuting,
-                            height: 42,
-                            radius: AppRadius.pill,
-                            onPressed:
-                                (!hasImage || isExecuting || vm.isGenerating)
-                                ? null
-                                : () => vm.inpaint.executeInpaint(),
-                          ),
-                        ),
+                      // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
+                      _CompactInpaintSheetActionBar(viewModel: vm),
                     ],
                   ),
                 ),
@@ -327,16 +286,132 @@ class MobileUnifiedInpaintWorkspaceState
   }
 }
 
+/// 移动端修复参数抽屉底部主行动栏 (仅此处局部订阅 viewInsets 与 inpaint 状态)
+class _CompactInpaintSheetActionBar extends StatefulWidget {
+  final StudioViewModel viewModel;
+
+  const _CompactInpaintSheetActionBar({required this.viewModel});
+
+  @override
+  State<_CompactInpaintSheetActionBar> createState() =>
+      _CompactInpaintSheetActionBarState();
+}
+
+class _CompactInpaintSheetActionBarState
+    extends State<_CompactInpaintSheetActionBar> {
+  late Listenable _listenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.inpaint,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompactInpaintSheetActionBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _listenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.inpaint,
+      ]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return const SizedBox.shrink();
+    }
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final vm = widget.viewModel;
+
+    return ListenableBuilder(
+      listenable: _listenable,
+      builder: (context, _) {
+        final isAiEdit = vm.inpaint.params.mode == InpaintMode.aiEdit;
+        final isExecuting =
+            vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
+        final hasImage = vm.inpaint.sourceImage != null;
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          decoration: BoxDecoration(
+            color: colors.cardBackground,
+            border: Border(top: BorderSide(color: colors.borderSubtle)),
+          ),
+          child: AppActionButton(
+            key: const Key('mobile_inpaint_sheet_start_button'),
+            icon: isAiEdit
+                ? Icons.auto_awesome
+                : (vm.inpaint.hasResults
+                      ? Icons.refresh_rounded
+                      : Icons.auto_fix_high_outlined),
+            label: isExecuting
+                ? (isAiEdit ? l10n.dockAiEditing : l10n.dockInpainting)
+                : (isAiEdit
+                      ? l10n.startAiEdit
+                      : (vm.inpaint.hasResults
+                            ? l10n.inpaintRetry
+                            : l10n.startInpaint)),
+            variant: AppActionButtonVariant.primary,
+            isLoading: isExecuting,
+            height: 42,
+            radius: AppRadius.pill,
+            onPressed: (!hasImage || isExecuting || vm.isGenerating)
+                ? null
+                : () => vm.inpaint.executeInpaint(),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// 移动端修复参数抽屉顶栏内的精简账号/体力胶囊 (点击即可刷新，平时零占用主画布空间)
-class _CompactInpaintAccountChip extends StatelessWidget {
+class _CompactInpaintAccountChip extends StatefulWidget {
   final StudioViewModel viewModel;
 
   const _CompactInpaintAccountChip({required this.viewModel});
 
   @override
+  State<_CompactInpaintAccountChip> createState() =>
+      _CompactInpaintAccountChipState();
+}
+
+class _CompactInpaintAccountChipState
+    extends State<_CompactInpaintAccountChip> {
+  late Listenable _listenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.workbench,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompactInpaintAccountChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _listenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.workbench,
+      ]);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
     return ListenableBuilder(
-      listenable: Listenable.merge([viewModel, viewModel.workbench]),
+      listenable: _listenable,
       builder: (context, _) {
         if (viewModel.isComfyUiMode) return const SizedBox.shrink();
         final info = viewModel.accountInfo;

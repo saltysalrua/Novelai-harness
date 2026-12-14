@@ -208,19 +208,43 @@ class _MobileStageATopBar extends StatelessWidget {
 }
 
 /// 移动端 Stage A 顶部左侧状态胶囊 (实时监听模型、预估费用与账号体力 / ComfyUI 状态)
-class _MobileStatusPill extends StatelessWidget {
+class _MobileStatusPill extends StatefulWidget {
   final StudioViewModel viewModel;
 
   const _MobileStatusPill({required this.viewModel});
 
   @override
+  State<_MobileStatusPill> createState() => _MobileStatusPillState();
+}
+
+class _MobileStatusPillState extends State<_MobileStatusPill> {
+  late Listenable _listenable;
+
+  Listenable _buildListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.comfyUi,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = _buildListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MobileStatusPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _listenable = _buildListenable();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        viewModel,
-        viewModel.workbench,
-        viewModel.comfyUi,
-      ]),
+      listenable: _listenable,
       builder: (context, _) {
         final colors = context.colors;
         final l10n = context.l10n;
@@ -345,7 +369,7 @@ class _MobileStatusPill extends StatelessWidget {
 /// 直接监听 [PageController] 实时驱动液态拉伸滑移主色胶囊 (Worm Glide)，
 /// 前导边顺滑动方向抢先伸展、尾随边紧跟收拢，并在页面边界随 BouncingScrollPhysics
 /// 同步微幅弹性拉伸，零 Widget 帧重建。
-class _MobileStageIndicator extends StatelessWidget {
+class _MobileStageIndicator extends StatefulWidget {
   final PageController controller;
   final ValueListenable<int> pageIndexListenable;
   final bool isGenerating;
@@ -360,12 +384,40 @@ class _MobileStageIndicator extends StatelessWidget {
     required this.onSelectStage,
   });
 
+  @override
+  State<_MobileStageIndicator> createState() => _MobileStageIndicatorState();
+}
+
+class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
   static const double _dotSize = 6.5;
   static const double _activeWidth = 20.0;
   static const double _gap = 8.0;
   static const double _trackWidth = _activeWidth + _gap + _dotSize;
   static const double _canvasWidth = _trackWidth + 10.0; // 左右各预留 5px 越界回弹空间
   static const double _hitHeight = 22.0;
+
+  late Listenable _animationListenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationListenable = Listenable.merge([
+      widget.controller,
+      widget.pageIndexListenable,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant _MobileStageIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.pageIndexListenable != widget.pageIndexListenable) {
+      _animationListenable = Listenable.merge([
+        widget.controller,
+        widget.pageIndexListenable,
+      ]);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +426,8 @@ class _MobileStageIndicator extends StatelessWidget {
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final inactiveColor = colors.textMuted.withValues(alpha: 0.34);
     final activityColor = colors.primary.withValues(alpha: 0.52);
+    final controller = widget.controller;
+    final pageIndexListenable = widget.pageIndexListenable;
 
     return SizedBox(
       width: _canvasWidth,
@@ -383,7 +437,7 @@ class _MobileStageIndicator extends StatelessWidget {
         children: [
           IgnorePointer(
             child: AnimatedBuilder(
-              animation: Listenable.merge([controller, pageIndexListenable]),
+              animation: _animationListenable,
               builder: (context, _) {
                 final rawPage =
                     (controller.hasClients && controller.positions.length == 1)
@@ -400,8 +454,10 @@ class _MobileStageIndicator extends StatelessWidget {
                     activeWidth: _activeWidth,
                     trackWidth: _trackWidth,
                     activeColor: colors.primary,
-                    leftDotColor: isGenerating ? activityColor : inactiveColor,
-                    rightDotColor: isChatStreaming
+                    leftDotColor: widget.isGenerating
+                        ? activityColor
+                        : inactiveColor,
+                    rightDotColor: widget.isChatStreaming
                         ? activityColor
                         : inactiveColor,
                   ),
@@ -417,7 +473,7 @@ class _MobileStageIndicator extends StatelessWidget {
                   child: GestureDetector(
                     key: const Key('mobile_stage_dot_0'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelectStage(0),
+                    onTap: () => widget.onSelectStage(0),
                     child: const SizedBox.expand(),
                   ),
                 ),
@@ -428,7 +484,7 @@ class _MobileStageIndicator extends StatelessWidget {
                   child: GestureDetector(
                     key: const Key('mobile_stage_dot_1'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelectStage(1),
+                    onTap: () => widget.onSelectStage(1),
                     child: const SizedBox.expand(),
                   ),
                 ),

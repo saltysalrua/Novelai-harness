@@ -59,6 +59,7 @@ class _AppSwitchState extends State<AppSwitch>
   late final AnimationController _controller;
   late final CurvedAnimation _thumbCurve;
   late final AnimationController _stretchController;
+  late final Listenable _paintListenable;
   bool _reduceMotion = false;
   bool _isPressed = false;
 
@@ -79,6 +80,7 @@ class _AppSwitchState extends State<AppSwitch>
       vsync: this,
       duration: const Duration(milliseconds: 160),
     );
+    _paintListenable = Listenable.merge([_controller, _stretchController]);
   }
 
   @override
@@ -171,7 +173,7 @@ class _AppSwitchState extends State<AppSwitch>
           child: Opacity(
             opacity: enabled ? 1.0 : 0.5,
             child: AnimatedBuilder(
-              animation: Listenable.merge([_controller, _stretchController]),
+              animation: _paintListenable,
               builder: (context, _) {
                 final colorT = AppMotionCurves.smoothOut
                     .transform(_controller.value)

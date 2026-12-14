@@ -7,7 +7,6 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_progress_bar.dart';
-import '../../../core/widgets/app_transitions.dart';
 import '../../../../data/services/prompt_token_counter_service.dart';
 import 'prompt_edit_actions.dart';
 import 'prompt_resize_handle.dart';
@@ -242,19 +241,12 @@ class _TokenFooter extends StatelessWidget {
       fontWeight: level == PromptTokenBudgetLevel.normal
           ? FontWeight.w500
           : FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
       color: color,
     );
-    final label = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (prefix.isNotEmpty) Text(prefix, style: labelStyle),
-        AppNumberPopIn(
-          value: '${usage.used}',
-          enableBlur: false,
-          style: labelStyle,
-        ),
-        Text(' / ${usage.hardLimit}', style: labelStyle),
-      ],
+    final label = Text(
+      '$prefix${usage.used} / ${usage.hardLimit}',
+      style: labelStyle,
     );
 
     return Column(

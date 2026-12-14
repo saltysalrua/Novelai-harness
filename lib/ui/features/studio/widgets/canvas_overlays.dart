@@ -426,7 +426,7 @@ class HistoryToggleButton extends StatelessWidget {
 /// 移动端 Stage A 底部融合悬浮主胶囊 (L1 Glass Dock + L2 Circle Icons + L1 Pill CTA)：
 /// 左侧三图标直达全屏创作页 [提示词 | 参数 | 参考] + 分隔线 +
 /// 单图快捷动作 [修复 | 保存] (有图时展开) + `···` 更多菜单 + 右侧主生成胶囊。
-class MobileStudioFloatingDock extends StatelessWidget {
+class MobileStudioFloatingDock extends StatefulWidget {
   final StudioViewModel viewModel;
   final NaiGeneratedImage? selectedImage;
   final ValueChanged<StudioSidebarTab?>? onOpenComposer;
@@ -441,9 +441,41 @@ class MobileStudioFloatingDock extends StatelessWidget {
   });
 
   @override
+  State<MobileStudioFloatingDock> createState() =>
+      _MobileStudioFloatingDockState();
+}
+
+class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
+  late Listenable _listenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.workbench,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant MobileStudioFloatingDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _listenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.workbench,
+      ]);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final selectedImage = widget.selectedImage;
+    final onOpenComposer = widget.onOpenComposer;
+    final onInpaintPressed = widget.onInpaintPressed;
     return ListenableBuilder(
-      listenable: Listenable.merge([viewModel, viewModel.workbench]),
+      listenable: _listenable,
       builder: (context, _) {
         final colors = context.colors;
         final l10n = context.l10n;
@@ -476,7 +508,7 @@ class MobileStudioFloatingDock extends StatelessWidget {
                     variant: AppIconButtonVariant.ghost,
                     tooltip: l10n.tabPrompts,
                     onPressed: onOpenComposer != null
-                        ? () => onOpenComposer!(StudioSidebarTab.prompts)
+                        ? () => onOpenComposer(StudioSidebarTab.prompts)
                         : null,
                   ),
                   const SizedBox(width: 1),
@@ -491,7 +523,7 @@ class MobileStudioFloatingDock extends StatelessWidget {
                     variant: AppIconButtonVariant.ghost,
                     tooltip: l10n.sidebarTabParameters,
                     onPressed: onOpenComposer != null
-                        ? () => onOpenComposer!(StudioSidebarTab.parameters)
+                        ? () => onOpenComposer(StudioSidebarTab.parameters)
                         : null,
                   ),
 
@@ -513,7 +545,7 @@ class MobileStudioFloatingDock extends StatelessWidget {
                           iconColor: hasActiveRef ? colors.primary : null,
                           tooltip: l10n.sidebarTabReference,
                           onPressed: onOpenComposer != null
-                              ? () => onOpenComposer!(StudioSidebarTab.reference)
+                              ? () => onOpenComposer(StudioSidebarTab.reference)
                               : null,
                         ),
                         if (hasActiveRef)
@@ -662,7 +694,7 @@ class CanvasEmptyState extends StatelessWidget {
 }
 
 /// 画板快捷生成 / 终止按钮 (窄屏融合底栏 CTA 与宽屏收起左卡片时复用，统一 L1 药丸主 CTA)
-class CanvasQuickGenerateButton extends StatelessWidget {
+class CanvasQuickGenerateButton extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final bool iconOnly;
@@ -677,13 +709,41 @@ class CanvasQuickGenerateButton extends StatelessWidget {
   });
 
   @override
+  State<CanvasQuickGenerateButton> createState() =>
+      _CanvasQuickGenerateButtonState();
+}
+
+class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
+  late Listenable _listenable;
+
+  Listenable _buildListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.liveProgressController,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = _buildListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant CanvasQuickGenerateButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _listenable = _buildListenable();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final compact = widget.compact;
+    final iconOnly = widget.iconOnly;
+    final pillEmbedded = widget.pillEmbedded;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        viewModel,
-        viewModel.workbench,
-        viewModel.liveProgressController,
-      ]),
+      listenable: _listenable,
       builder: (context, _) {
         final isGenerating = viewModel.isGenerating;
         final estimatedCost = viewModel.estimatedGenerationCost;

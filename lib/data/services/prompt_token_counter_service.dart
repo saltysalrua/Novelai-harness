@@ -111,6 +111,12 @@ class PromptTokenCounterService {
   void _touchUsage() {
     _lastUsedAt = DateTime.now();
     if (!_shouldAutoEvictOnIdle) return;
+    // 仅当内存中确实驻留了分词器实例时才启动空闲回收定时器，避免空转 Timer 泄漏
+    if (_t5 == null && _qwen == null) {
+      _idleReleaseTimer?.cancel();
+      _idleReleaseTimer = null;
+      return;
+    }
     _idleReleaseTimer?.cancel();
     _idleReleaseTimer = Timer(defaultIdleThreshold, () {
       releaseIdleEncoders();
@@ -165,6 +171,7 @@ class PromptTokenCounterService {
       ).then((encoder) {
         _t5 = encoder;
         _singleCountCache.removeWhere((k, _) => k.$1 == NaiTokenizerKind.t5);
+        _touchUsage();
         readyRevision.value++;
       }).catchError((Object e, StackTrace st) {
         _t5Loading = null;
@@ -177,6 +184,7 @@ class PromptTokenCounterService {
         _singleCountCache.removeWhere(
           (k, _) => k.$1 == NaiTokenizerKind.qwen35,
         );
+        _touchUsage();
         readyRevision.value++;
       }).catchError((Object e, StackTrace st) {
         _qwenLoading = null;

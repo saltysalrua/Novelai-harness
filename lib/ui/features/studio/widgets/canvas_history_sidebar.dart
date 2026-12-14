@@ -78,6 +78,22 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   bool _didAutoScrollToSelected = false;
   double? _pendingSelectedTopY;
 
+  // 瀑布流布局缓存：仅当画廊内容、选中项、生成态或列宽变化时才重算两列几何
+  ({
+    List<List<_HistoryMasonrySlot>> columns,
+    double contentHeight,
+    double? selectedTopY,
+  })? _cachedLayout;
+  List<NaiGeneratedImage>? _cachedGalleryRef;
+  int _cachedGalleryLength = -1;
+  String? _cachedFirstId;
+  String? _cachedLastId;
+  bool _cachedIsGenerating = false;
+  String? _cachedSelectedId;
+  bool _cachedViewingLatest = false;
+  double _cachedColumnWidth = -1.0;
+  double _cachedGeneratingAspect = -1.0;
+
   @override
   void initState() {
     super.initState();
@@ -147,15 +163,34 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     required bool isGenerating,
     required double columnWidth,
   }) {
+    final selectedId = widget.selectedImage?.id;
+    final viewingLatest = widget.viewModel.canvas.isViewingLatest;
+    final firstId = gallery.isNotEmpty ? gallery.first.id : null;
+    final lastId = gallery.isNotEmpty ? gallery.last.id : null;
+    final generatingAspect = isGenerating
+        ? imageAspectRatioOf(widget.viewModel.params)
+        : 0.0;
+    final cached = _cachedLayout;
+    if (cached != null &&
+        identical(_cachedGalleryRef, gallery) &&
+        _cachedGalleryLength == gallery.length &&
+        _cachedFirstId == firstId &&
+        _cachedLastId == lastId &&
+        _cachedIsGenerating == isGenerating &&
+        _cachedSelectedId == selectedId &&
+        _cachedViewingLatest == viewingLatest &&
+        (_cachedColumnWidth - columnWidth).abs() < 0.01 &&
+        (_cachedGeneratingAspect - generatingAspect).abs() < 0.001) {
+      return cached;
+    }
+
     final columns = List<List<_HistoryMasonrySlot>>.generate(
       _crossAxisCount,
       (_) => <_HistoryMasonrySlot>[],
       growable: false,
     );
     final colHeights = List<double>.filled(_crossAxisCount, 0.0);
-    final selectedId = widget.selectedImage?.id;
-    final selectingGenerating =
-        isGenerating && widget.viewModel.canvas.isViewingLatest;
+    final selectingGenerating = isGenerating && viewingLatest;
     double? selectedTopY;
 
     void placeItem({
@@ -218,11 +253,22 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
       }
     }
 
-    return (
+    final result = (
       columns: columns,
       contentHeight: maxColHeight,
       selectedTopY: selectedTopY,
     );
+    _cachedLayout = result;
+    _cachedGalleryRef = gallery;
+    _cachedGalleryLength = gallery.length;
+    _cachedFirstId = firstId;
+    _cachedLastId = lastId;
+    _cachedIsGenerating = isGenerating;
+    _cachedSelectedId = selectedId;
+    _cachedViewingLatest = viewingLatest;
+    _cachedColumnWidth = columnWidth;
+    _cachedGeneratingAspect = generatingAspect;
+    return result;
   }
 
   Widget _buildSlotWidget(
@@ -233,6 +279,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     final item = slot.image;
     if (item == null) {
       return _GeneratingHistoryThumb(
+        key: const ValueKey<String>('__generating__'),
         viewModel: widget.viewModel,
         stream: widget.stream,
         aspectRatio: slot.aspectRatio,
@@ -244,6 +291,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
               widget.selectedImage?.id == item.id
         : widget.selectedImage?.id == item.id;
     return _ImageHistoryThumb(
+      key: ValueKey<String>(item.id),
       viewModel: widget.viewModel,
       stream: widget.stream,
       item: item,
@@ -517,6 +565,7 @@ class _ImageHistoryThumb extends StatelessWidget {
   final bool scrollToStream;
 
   const _ImageHistoryThumb({
+    super.key,
     required this.viewModel,
     required this.stream,
     required this.item,
@@ -569,6 +618,7 @@ class _GeneratingHistoryThumb extends StatelessWidget {
   final double radius;
 
   const _GeneratingHistoryThumb({
+    super.key,
     required this.viewModel,
     required this.stream,
     required this.aspectRatio,

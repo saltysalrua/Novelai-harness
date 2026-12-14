@@ -1,4 +1,5 @@
-﻿import 'dart:math' as math;
+﻿import 'dart:io' show File;
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -164,6 +165,15 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _compareSplitNotifier,
     _transformController,
   ]);
+  late final Listenable _cornerHandlesListenable = Listenable.merge([
+    _liveSelectionNotifier,
+    _activeHandleNotifier,
+    _transformController,
+    _maskVisibleNotifier,
+    _isPanModeNotifier,
+    _isSpacePressedNotifier,
+  ]);
+  late Listenable _overlayListenable;
 
   // 已提交描层的 Picture 缓存 (画得越多越不能每帧重画)
   ui.Picture? _committedPicture;
@@ -175,6 +185,11 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   @override
   void initState() {
     super.initState();
+    _overlayListenable = Listenable.merge([
+      widget.viewModel,
+      widget.viewModel.inpaint,
+      widget.viewModel.canvas,
+    ]);
     _syncTrackedImageDims(resetOnChange: false);
     _transformController.addListener(_onTransformChanged);
     widget.viewModel.addListener(_onViewModelChanged);
@@ -196,6 +211,11 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       oldWidget.viewModel.inpaint.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
       widget.viewModel.inpaint.addListener(_onViewModelChanged);
+      _overlayListenable = Listenable.merge([
+        widget.viewModel,
+        widget.viewModel.inpaint,
+        widget.viewModel.canvas,
+      ]);
       _syncTrackedImageDims(resetOnChange: true);
     }
   }

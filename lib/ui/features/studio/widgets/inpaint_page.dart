@@ -58,12 +58,24 @@ class InpaintPage extends StatefulWidget {
 }
 
 class _InpaintPageState extends State<InpaintPage> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  late Listenable _pageListenable;
+
+  Listenable _buildPageListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.inpaint,
+    widget.viewModel.canvas,
+    PromptTokenCounterService.instance.readyRevision,
+  ]);
 
   @override
   void initState() {
     super.initState();
+    _pageListenable = _buildPageListenable();
     _promptController = RichPromptTextController(
       text: widget.viewModel.inpaint.params.customPrompt,
     );
@@ -75,6 +87,9 @@ class _InpaintPageState extends State<InpaintPage> {
   @override
   void didUpdateWidget(InpaintPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _pageListenable = _buildPageListenable();
+    }
     if (widget.viewModel.inpaint.params.customPrompt != _promptController.text) {
       _promptController.text = widget.viewModel.inpaint.params.customPrompt;
     }
@@ -99,28 +114,20 @@ class _InpaintPageState extends State<InpaintPage> {
     final isVisible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // 保活隐藏页暂停表单订阅，避免在后台重复计算修复几何与提示词布局。
-      listenable: Listenable.merge([
-        if (isVisible) ...[
-          widget.viewModel,
-          widget.viewModel.workbench,
-          widget.viewModel.inpaint,
-          widget.viewModel.canvas,
-          PromptTokenCounterService.instance.readyRevision,
-        ],
-      ]),
+      listenable: isVisible ? _pageListenable : _emptyListenable,
       builder: (context, _) {
         final vm = widget.viewModel;
         final inpaint = vm.inpaint.params;
         final geometry = vm.inpaint.geometry;
         final isFocus = inpaint.mode == InpaintMode.focus;
         final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
+        final inpaintModel = inpaint.customModel ?? vm.params.model;
         if (isVisible &&
             !isAiEdit &&
             !vm.isComfyUiMode &&
             (!inpaint.useMainPrompt || !inpaint.useMainNegative)) {
-          final model = vm.params.model;
-          if (!PromptTokenCounterService.instance.isReady(model)) {
-            unawaited(vm.workbench.precachePromptTokenizers(model));
+          if (!PromptTokenCounterService.instance.isReady(inpaintModel)) {
+            unawaited(vm.workbench.precachePromptTokenizers(inpaintModel));
           }
         }
         final isAiUpscale =
@@ -129,7 +136,6 @@ class _InpaintPageState extends State<InpaintPage> {
             isAiEdit && inpaint.aiEditTask == AiImageEditTask.decompose;
         final isAiSvgLayering =
             isAiEdit && inpaint.aiEditTask == AiImageEditTask.svgLayering;
-        final inpaintModel = inpaint.customModel ?? vm.params.model;
         final ucLocked =
             !isAiEdit &&
             inpaintModel == NaiModel.v5Full &&

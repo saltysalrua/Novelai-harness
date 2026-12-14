@@ -4,11 +4,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
   Widget _buildOverlayBody(BuildContext context) {
     final l10n = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        widget.viewModel,
-        widget.viewModel.inpaint,
-        widget.viewModel.canvas,
-      ]),
+      listenable: _overlayListenable,
       builder: (context, _) {
         final vm = widget.viewModel;
         final inpaint = vm.inpaint.params;
@@ -181,6 +177,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                   ),
 
                                   // 1b. 修复结果覆盖层 (结果检视 / 分屏拉帘右侧对比)
+                                  // 将 RepaintBoundary 置于 ClipRect 内层，拖动分屏拉帘时复用结果图纹理不重光栅化
                                   if (isReviewing &&
                                       activeResult != null &&
                                       compareMode !=
@@ -188,60 +185,58 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                     Positioned.fromRect(
                                       key: const ValueKey('inpaint-result'),
                                       rect: imageRect,
-                                      child: RepaintBoundary(
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            6,
-                                          ),
-                                          child: Builder(
-                                            builder: (context) {
-                                              final resW =
-                                                  activeResult.params.width > 0
-                                                  ? activeResult.params.width
-                                                  : srcW;
-                                              final resH =
-                                                  activeResult.params.height > 0
-                                                  ? activeResult.params.height
-                                                  : srcH;
-                                              final aspectDiff =
-                                                  ((resW / resH) -
-                                                          (srcW / srcH))
-                                                      .abs();
-                                              final resultWidget =
-                                                  _buildResolvedImageWidget(
-                                                    context,
-                                                    vm,
-                                                    image: activeResult,
-                                                    imageRect: imageRect,
-                                                    srcW: resW,
-                                                    dpr: dpr,
-                                                    fit: aspectDiff > 0.02
-                                                        ? BoxFit.contain
-                                                        : BoxFit.fill,
-                                                  );
-                                              if (compareMode ==
-                                                  InpaintCompareViewMode
-                                                      .split) {
-                                                return ValueListenableBuilder<
-                                                  double
-                                                >(
-                                                  valueListenable:
-                                                      _compareSplitNotifier,
-                                                  child: resultWidget,
-                                                  builder:
-                                                      (context, split, child) =>
-                                                          ClipRect(
-                                                            clipper:
-                                                                _RightSplitClipper(
-                                                                  split,
-                                                                ),
-                                                            child: child,
-                                                          ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Builder(
+                                          builder: (context) {
+                                            final resW =
+                                                activeResult.params.width > 0
+                                                ? activeResult.params.width
+                                                : srcW;
+                                            final resH =
+                                                activeResult.params.height > 0
+                                                ? activeResult.params.height
+                                                : srcH;
+                                            final aspectDiff =
+                                                ((resW / resH) -
+                                                        (srcW / srcH))
+                                                    .abs();
+                                            final resultWidget =
+                                                RepaintBoundary(
+                                                  child:
+                                                      _buildResolvedImageWidget(
+                                                        context,
+                                                        vm,
+                                                        image: activeResult,
+                                                        imageRect: imageRect,
+                                                        srcW: resW,
+                                                        dpr: dpr,
+                                                        fit: aspectDiff > 0.02
+                                                            ? BoxFit.contain
+                                                            : BoxFit.fill,
+                                                      ),
                                                 );
-                                              }
-                                              return resultWidget;
-                                            },
-                                          ),
+                                            if (compareMode ==
+                                                InpaintCompareViewMode.split) {
+                                              return ValueListenableBuilder<
+                                                double
+                                              >(
+                                                valueListenable:
+                                                    _compareSplitNotifier,
+                                                child: resultWidget,
+                                                builder:
+                                                    (context, split, child) =>
+                                                        ClipRect(
+                                                          clipper:
+                                                              _RightSplitClipper(
+                                                                split,
+                                                              ),
+                                                          child: child,
+                                                        ),
+                                              );
+                                            }
+                                            return resultWidget;
+                                          },
                                         ),
                                       ),
                                     ),
@@ -526,14 +521,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                 !inpaint.hasEffectiveBrushMask)
                               Positioned.fill(
                                 child: ListenableBuilder(
-                                  listenable: Listenable.merge([
-                                    _liveSelectionNotifier,
-                                    _activeHandleNotifier,
-                                    _transformController,
-                                    _maskVisibleNotifier,
-                                    _isPanModeNotifier,
-                                    _isSpacePressedNotifier,
-                                  ]),
+                                  listenable: _cornerHandlesListenable,
                                   builder: (context, _) {
                                     if (!_maskVisibleNotifier.value ||
                                         _isPanModeNotifier.value ||
@@ -694,7 +682,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     );
   }
 
-  /// 按当前视口缩放档位动态解码的高清图像渲染组件 (底图与候选修复结果共用)
+  /// 按当前视口缩放档位动态解码的高清图像渲染组件 (底图与候选修复结果共用，优先磁盘流式解码)
   Widget _buildResolvedImageWidget(
     BuildContext context,
     StudioViewModel vm, {
@@ -704,57 +692,86 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     required double dpr,
     BoxFit fit = BoxFit.fill,
   }) {
-    return ValueListenableBuilder<double>(
-      valueListenable: _imageLodNotifier,
-      builder: (context, lod, _) => ValueListenableBuilder<Map<String, Uint8List>>(
-        valueListenable: vm.canvas.imageBytesNotifier,
-        builder: (context, bytesMap, _) {
-          final fullBytes = image.bytes.isNotEmpty
-              ? image.bytes
-              : bytesMap[image.id];
-          final desiredPx = imageRect.width * dpr * lod;
-          final int? cacheW = desiredPx >= srcW
-              ? null
-              : (((desiredPx / 128.0).ceil() * 128).clamp(128, 4096));
-          if (fullBytes != null && fullBytes.isNotEmpty) {
-            return Image.memory(
-              fullBytes,
-              fit: fit,
-              gaplessPlayback: true,
-              filterQuality: lod > 1.0 ? FilterQuality.medium : FilterQuality.low,
-              cacheWidth: cacheW,
-            );
-          }
+    final diskPath = image.displayFilePath;
+    final useDiskFirst =
+        image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
 
-          vm.canvas.ensureImageLoaded(image);
-
-          final thumb = image.thumbnailBytes;
-          if (thumb != null && thumb.isNotEmpty) {
-            return Image.memory(
-              thumb,
-              fit: fit,
-              gaplessPlayback: true,
-              cacheWidth: cacheW,
-            );
-          }
-
-          return Container(
-            color: context.colors.mutedBackground,
-            child: Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    context.colors.primary,
-                  ),
-                ),
+    Widget buildPlaceholder() {
+      final thumb = image.thumbnailBytes;
+      if (thumb != null && thumb.isNotEmpty) {
+        return Image.memory(
+          thumb,
+          fit: fit,
+          gaplessPlayback: true,
+        );
+      }
+      return Container(
+        color: context.colors.mutedBackground,
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                context.colors.primary,
               ),
             ),
+          ),
+        ),
+      );
+    }
+
+    return ValueListenableBuilder<double>(
+      valueListenable: _imageLodNotifier,
+      builder: (context, lod, _) {
+        final desiredPx = imageRect.width * dpr * lod;
+        final int? cacheW = desiredPx >= srcW
+            ? null
+            : (((desiredPx / 128.0).ceil() * 128).clamp(128, 4096));
+        final filterQuality = lod > 1.0
+            ? FilterQuality.medium
+            : FilterQuality.low;
+
+        if (useDiskFirst) {
+          return Image.file(
+            File(diskPath),
+            fit: fit,
+            gaplessPlayback: true,
+            filterQuality: filterQuality,
+            cacheWidth: cacheW,
+            frameBuilder: (context, child, frame, wasSync) {
+              if (wasSync || frame != null) return child;
+              return buildPlaceholder();
+            },
           );
-        },
-      ),
+        }
+
+        return ValueListenableBuilder<Map<String, Uint8List>>(
+          valueListenable: vm.canvas.imageBytesNotifier,
+          builder: (context, bytesMap, _) {
+            final fullBytes = image.bytes.isNotEmpty
+                ? image.bytes
+                : bytesMap[image.id];
+            if (fullBytes != null && fullBytes.isNotEmpty) {
+              return Image.memory(
+                fullBytes,
+                fit: fit,
+                gaplessPlayback: true,
+                filterQuality: filterQuality,
+                cacheWidth: cacheW,
+              );
+            }
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              vm.canvas.ensureImageLoaded(image);
+            });
+
+            return buildPlaceholder();
+          },
+        );
+      },
     );
   }
 

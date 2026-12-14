@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/prompt_token_counter_service.dart';
@@ -27,17 +27,42 @@ class PromptsPage extends StatefulWidget {
 }
 
 class _PromptsPageState extends State<PromptsPage> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+  static const int _debounceLengthThreshold = 160;
+  static const Duration _tokenDebounceDelay = Duration(milliseconds: 150);
+
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
   late final RichPromptTextController _prefixController;
   late final RichPromptTextController _suffixController;
+  late Listenable _pageListenable;
 
   bool _isTabbedMode = false;
   int _activeTab = 0; // 0: Prompt, 1: Undesired Content
 
+  // 长提示词连续快速打字时对分词计数做轻量防抖，避免每次按键都在 UI 线程跑全量 BPE/SentencePiece
+  Timer? _positiveTokenDebounceTimer;
+  Timer? _negativeTokenDebounceTimer;
+  PromptTokenUsage? _cachedPositiveUsage;
+  PromptTokenUsage? _cachedNegativeUsage;
+  Object? _cachedPositiveConfigKey;
+  Object? _cachedNegativeConfigKey;
+  String? _cachedPositiveTextKey;
+  String? _cachedNegativeTextKey;
+  DateTime? _lastPositiveCountAt;
+  DateTime? _lastNegativeCountAt;
+
+  Listenable _buildPageListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.layout,
+    PromptTokenCounterService.instance.readyRevision,
+  ]);
+
   @override
   void initState() {
     super.initState();
+    _pageListenable = _buildPageListenable();
     final params = widget.viewModel.params;
     _isTabbedMode = widget.viewModel.layout.promptTabbedMode;
     _activeTab = widget.viewModel.layout.promptActiveTab;
@@ -54,6 +79,9 @@ class _PromptsPageState extends State<PromptsPage> {
   @override
   void didUpdateWidget(covariant PromptsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _pageListenable = _buildPageListenable();
+    }
     _syncFromViewModel();
   }
 
@@ -81,11 +109,115 @@ class _PromptsPageState extends State<PromptsPage> {
 
   @override
   void dispose() {
+    _positiveTokenDebounceTimer?.cancel();
+    _negativeTokenDebounceTimer?.cancel();
     _promptController.dispose();
     _negativeController.dispose();
     _prefixController.dispose();
     _suffixController.dispose();
     super.dispose();
+  }
+
+  PromptTokenUsage? _resolvePositiveTokenUsage(NaiGenerationParams params) {
+    if (viewModelIsComfyUi) return null;
+    final readyRev = PromptTokenCounterService.instance.readyRevision.value;
+    final enabledChars = params.enabledCharacterPrompts;
+    final configKey = (
+      params.model,
+      readyRev,
+      params.applyFixedPrompts,
+      params.qualityToggle,
+      params.qualityPreset,
+      params.transparentBg,
+      enabledChars.length,
+    );
+    final textKey =
+        '${params.prompt}\x00${params.prefixPrompt ?? ''}\x00${params.suffixPrompt ?? ''}\x00'
+        '${enabledChars.map((c) => c.prompt).join('\x01')}';
+
+    if (_cachedPositiveUsage != null &&
+        _cachedPositiveConfigKey == configKey &&
+        _cachedPositiveTextKey == textKey) {
+      return _cachedPositiveUsage;
+    }
+
+    final now = DateTime.now();
+    final shouldDebounce =
+        _cachedPositiveUsage != null &&
+        _cachedPositiveConfigKey == configKey &&
+        textKey.length > _debounceLengthThreshold &&
+        _lastPositiveCountAt != null &&
+        now.difference(_lastPositiveCountAt!) < _tokenDebounceDelay;
+
+    if (shouldDebounce) {
+      _positiveTokenDebounceTimer?.cancel();
+      _positiveTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
+        if (!mounted) return;
+        setState(() {
+          _lastPositiveCountAt = null;
+        });
+      });
+      return _cachedPositiveUsage;
+    }
+
+    _positiveTokenDebounceTimer?.cancel();
+    final usage = PromptTokenCounterService.instance.countPositive(params);
+    _cachedPositiveUsage = usage;
+    _cachedPositiveConfigKey = configKey;
+    _cachedPositiveTextKey = textKey;
+    _lastPositiveCountAt = now;
+    return usage;
+  }
+
+  PromptTokenUsage? _resolveNegativeTokenUsage(NaiGenerationParams params) {
+    if (viewModelIsComfyUi) return null;
+    final readyRev = PromptTokenCounterService.instance.readyRevision.value;
+    final enabledChars = params.enabledCharacterPrompts;
+    final hasNsfw = NovelAiPromptText.containsNsfwTag(params.prompt);
+    final configKey = (
+      params.model,
+      readyRev,
+      params.ucPresetKey,
+      params.isMediumEffort,
+      hasNsfw,
+      enabledChars.length,
+    );
+    final textKey =
+        '${params.negativePrompt}\x00'
+        '${enabledChars.map((c) => c.negativePrompt).join('\x01')}';
+
+    if (_cachedNegativeUsage != null &&
+        _cachedNegativeConfigKey == configKey &&
+        _cachedNegativeTextKey == textKey) {
+      return _cachedNegativeUsage;
+    }
+
+    final now = DateTime.now();
+    final shouldDebounce =
+        _cachedNegativeUsage != null &&
+        _cachedNegativeConfigKey == configKey &&
+        textKey.length > _debounceLengthThreshold &&
+        _lastNegativeCountAt != null &&
+        now.difference(_lastNegativeCountAt!) < _tokenDebounceDelay;
+
+    if (shouldDebounce) {
+      _negativeTokenDebounceTimer?.cancel();
+      _negativeTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
+        if (!mounted) return;
+        setState(() {
+          _lastNegativeCountAt = null;
+        });
+      });
+      return _cachedNegativeUsage;
+    }
+
+    _negativeTokenDebounceTimer?.cancel();
+    final usage = PromptTokenCounterService.instance.countNegative(params);
+    _cachedNegativeUsage = usage;
+    _cachedNegativeConfigKey = configKey;
+    _cachedNegativeTextKey = textKey;
+    _lastNegativeCountAt = now;
+    return usage;
   }
 
   void _updatePrompt(String value) {
@@ -170,14 +302,7 @@ class _PromptsPageState extends State<PromptsPage> {
     final isVisible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // 保活隐藏页暂停订阅；切回提示词页时自动读取最新参数。
-      listenable: Listenable.merge([
-        if (isVisible) ...[
-          widget.viewModel,
-          widget.viewModel.workbench,
-          widget.viewModel.layout,
-          PromptTokenCounterService.instance.readyRevision,
-        ],
-      ]),
+      listenable: isVisible ? _pageListenable : _emptyListenable,
       builder: (context, _) {
         final l10n = context.l10n;
         final viewModel = widget.viewModel;
@@ -264,9 +389,7 @@ class _PromptsPageState extends State<PromptsPage> {
           toolbar: _promptToolbar(),
           enableAutocomplete: viewModel.config.enableTagAutocomplete,
           showTranslation: viewModel.config.showTagTranslations,
-          tokenUsage: viewModelIsComfyUi
-              ? null
-              : PromptTokenCounterService.instance.countPositive(params),
+          tokenUsage: _resolvePositiveTokenUsage(params),
         ),
 
         const SizedBox(height: 16),
@@ -324,9 +447,7 @@ class _PromptsPageState extends State<PromptsPage> {
           toolbar: _negativeToolbar(),
           enableAutocomplete: viewModel.config.enableTagAutocomplete,
           showTranslation: viewModel.config.showTagTranslations,
-          tokenUsage: viewModelIsComfyUi
-              ? null
-              : PromptTokenCounterService.instance.countNegative(params),
+          tokenUsage: _resolveNegativeTokenUsage(params),
         ),
       ],
     );
@@ -419,11 +540,7 @@ class _PromptsPageState extends State<PromptsPage> {
                   toolbar: _promptToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,
                   showTranslation: viewModel.config.showTagTranslations,
-                  tokenUsage: viewModelIsComfyUi
-                      ? null
-                      : PromptTokenCounterService.instance.countPositive(
-                          params,
-                        ),
+                  tokenUsage: _resolvePositiveTokenUsage(params),
                 )
               : PromptEditorCard(
                   controller: _negativeController,
@@ -440,11 +557,7 @@ class _PromptsPageState extends State<PromptsPage> {
                   toolbar: _negativeToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,
                   showTranslation: viewModel.config.showTagTranslations,
-                  tokenUsage: viewModelIsComfyUi
-                      ? null
-                      : PromptTokenCounterService.instance.countNegative(
-                          params,
-                        ),
+                  tokenUsage: _resolveNegativeTokenUsage(params),
                 ),
         ),
       ],

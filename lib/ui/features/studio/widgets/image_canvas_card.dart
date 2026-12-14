@@ -63,8 +63,10 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late final AnimationController _historyController;
   late final AnimationController _buttonController;
   late final AnimationController _collapsedDockController;
+  late final CurvedAnimation _historyOpacityCurve;
   late final CurvedAnimation _buttonCurve;
   late final CurvedAnimation _collapsedDockCurve;
+  late final Listenable _buttonRevealListenable;
 
   @override
   void initState() {
@@ -97,11 +99,20 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       value: initialCollapsedDock ? 1.0 : 0.0,
     );
 
+    _historyOpacityCurve = CurvedAnimation(
+      parent: _historyController,
+      curve: AppMotionCurves.smoothOut,
+      reverseCurve: AppMotionCurves.closeEase.flipped,
+    );
     _buttonCurve = CurvedAnimation(
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
       reverseCurve: AppMotionCurves.closeEase,
     );
+    _buttonRevealListenable = Listenable.merge([
+      _buttonController,
+      _historyController,
+    ]);
     // 收起左侧栏时前 45% 暂缓挂载毛玻璃浮条，避免与主滑动帧争抢 BackdropFilter 合成；
     // 展开左侧栏时 90ms 急速淡出让路。
     _collapsedDockCurve = CurvedAnimation(
@@ -162,6 +173,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     widget.viewModel.layout.removeListener(_onViewModelChanged);
     widget.viewModel.canvas.removeListener(_onViewModelChanged);
     _historyController.removeListener(_onHistoryControllerChanged);
+    _historyOpacityCurve.dispose();
     _buttonCurve.dispose();
     _collapsedDockCurve.dispose();
     _historyController.dispose();
@@ -645,10 +657,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                     top: widget.compact ? compactTopReserve : 18,
                     right: widget.compact ? 12 : 18,
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([
-                        _buttonController,
-                        _historyController,
-                      ]),
+                      animation: _buttonRevealListenable,
                       builder: (context, innerChild) {
                         final canReveal =
                             showButton &&
@@ -725,13 +734,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                             _historyController.status ==
                                 AnimationStatus.reverse ||
                             !_targetShowSidebar;
-                        // 透明度严格使用非过冲曲线；几何缩放展开采用 segmentSnap 弹性落位、收起采用 closeEase
-                        final opacity =
-                            (isClosing
-                                    ? AppMotionCurves.closeEase
-                                    : AppMotionCurves.smoothOut)
-                                .transform(raw)
-                                .clamp(0.0, 1.0);
+                        // 透明度使用合成层 FadeTransition (稳态零 saveLayer)；几何缩放展开采用 segmentSnap、收起采用 closeEase
                         final geoT =
                             (isClosing
                                     ? AppMotionCurves.closeEase
@@ -742,8 +745,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
                         return IgnorePointer(
                           ignoring: !_targetShowSidebar,
-                          child: Opacity(
-                            opacity: opacity,
+                          child: FadeTransition(
+                            opacity: _historyOpacityCurve,
                             child: Transform.scale(
                               scale: scale,
                               alignment: Alignment.topRight,

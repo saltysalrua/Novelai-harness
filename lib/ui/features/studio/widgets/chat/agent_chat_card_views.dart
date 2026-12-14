@@ -5,9 +5,13 @@ extension _AgentChatCardViews on AgentChatCardState {
   Widget _buildCompactChatStage() {
     final colors = context.colors;
     final mediaPadding = MediaQuery.paddingOf(context);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final topReserve = mediaPadding.top + 62.0;
-    final bottomReserve = mediaPadding.bottom + (keyboardVisible ? 84.0 : 104.0);
+    final bottomReserve = mediaPadding.bottom + 104.0;
+    final inputBar = AgentChatInputBar(
+      viewModel: widget.viewModel,
+      compact: true,
+      onSent: _scrollToBottom,
+    );
 
     return ColoredBox(
       color: colors.cardBackground,
@@ -18,8 +22,8 @@ extension _AgentChatCardViews on AgentChatCardState {
             child: _buildChatMessageStage(
               floatingChrome: true,
               listPadding: EdgeInsets.fromLTRB(12, topReserve, 12, bottomReserve),
-              scrollButtonBottom:
-                  mediaPadding.bottom + (keyboardVisible ? 78.0 : 98.0),
+              scrollButtonBottom: mediaPadding.bottom + 98.0,
+              compactKeyboardAwareScrollButton: true,
             ),
           ),
 
@@ -58,20 +62,22 @@ extension _AgentChatCardViews on AgentChatCardState {
             ),
           ),
 
-          // 底部毛玻璃悬浮胶囊输入栏 (键盘隐藏时避让底部双圆点指示器)
+          // 底部毛玻璃悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: keyboardVisible ? 0 : 20),
-                child: AgentChatInputBar(
-                  viewModel: widget.viewModel,
-                  compact: true,
-                  onSent: _scrollToBottom,
-                ),
+              child: Builder(
+                builder: (insetsContext) {
+                  final keyboardVisible =
+                      MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: keyboardVisible ? 0 : 20),
+                    child: inputBar,
+                  );
+                },
               ),
             ),
           ),
@@ -256,6 +262,7 @@ extension _AgentChatCardViews on AgentChatCardState {
     required bool floatingChrome,
     EdgeInsetsGeometry? listPadding,
     double scrollButtonBottom = 12,
+    bool compactKeyboardAwareScrollButton = false,
   }) {
     return Stack(
       children: [
@@ -291,30 +298,44 @@ extension _AgentChatCardViews on AgentChatCardState {
         ),
         Positioned(
           right: 14,
-          bottom: scrollButtonBottom,
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _showScrollToBottom,
-            builder: (context, visible, _) {
-              return AppPanelReveal(
-                visible: visible,
-                openDuration: AppMotionDurations.fast,
-                closeDuration: AppMotionDurations.quick,
-                slideOffset: AppMotionDistances.medium,
-                enableBlur: false,
-                animateSize: false,
-                alignment: Alignment.bottomRight,
-                child: IgnorePointer(
-                  ignoring: !visible,
-                  child: AppIconButton(
-                    key: const ValueKey('chat_scroll_to_bottom_button'),
-                    icon: Icons.arrow_downward_rounded,
-                    size: 34,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.elevated,
-                    tooltip:
-                        context.maybeL10n?.chatScrollToBottomTooltip ?? '回到底部',
-                    onPressed: () => _scrollToBottom(animate: true),
-                  ),
+          bottom: 0,
+          child: Builder(
+            builder: (btnContext) {
+              final keyboardVisible =
+                  compactKeyboardAwareScrollButton &&
+                  MediaQuery.viewInsetsOf(btnContext).bottom > 0;
+              final effectiveBottom = keyboardVisible
+                  ? (scrollButtonBottom - 20.0).clamp(0.0, double.infinity)
+                  : scrollButtonBottom;
+              return Padding(
+                padding: EdgeInsets.only(bottom: effectiveBottom),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _showScrollToBottom,
+                  builder: (context, visible, _) {
+                    return AppPanelReveal(
+                      visible: visible,
+                      openDuration: AppMotionDurations.fast,
+                      closeDuration: AppMotionDurations.quick,
+                      slideOffset: AppMotionDistances.medium,
+                      enableBlur: false,
+                      animateSize: false,
+                      alignment: Alignment.bottomRight,
+                      child: IgnorePointer(
+                        ignoring: !visible,
+                        child: AppIconButton(
+                          key: const ValueKey('chat_scroll_to_bottom_button'),
+                          icon: Icons.arrow_downward_rounded,
+                          size: 34,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.elevated,
+                          tooltip:
+                              context.maybeL10n?.chatScrollToBottomTooltip ??
+                              '回到底部',
+                          onPressed: () => _scrollToBottom(animate: true),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               );
             },
