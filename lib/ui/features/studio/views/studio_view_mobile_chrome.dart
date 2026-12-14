@@ -405,7 +405,7 @@ class _MobileStageIndicator extends StatelessWidget {
   }
 }
 
-/// 移动端全屏创作页顶部导航栏：L2 正圆形返回键 + L1 三段药丸切换器 [提示词 | 参数 | 参考]
+/// 移动端全屏创作页顶部无背景悬浮导航栏：L2 毛玻璃正圆返回键 + L1 三段药丸切换器 [提示词 | 参数 | 参考]
 class _MobileComposerHeader extends StatelessWidget {
   final StudioSidebarTab activeTab;
   final bool hasActiveReference;
@@ -421,7 +421,6 @@ class _MobileComposerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final effectiveTab = switch (activeTab) {
       StudioSidebarTab.prompts ||
@@ -430,25 +429,25 @@ class _MobileComposerHeader extends StatelessWidget {
       _ => StudioSidebarTab.prompts,
     };
 
-    return Container(
+    return Padding(
       key: const ValueKey('mobile_composer_header'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border(bottom: BorderSide(color: colors.borderDefault)),
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
-          AppIconButton(
-            key: const Key('mobile_composer_back_button'),
-            icon: Icons.arrow_back_rounded,
-            size: 36,
-            iconSize: 18,
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.ghost,
-            backgroundColor: colors.mutedBackground,
-            tooltip: l10n.close,
-            onPressed: onBack,
+            padding: EdgeInsets.zero,
+            child: AppIconButton(
+              key: const Key('mobile_composer_back_button'),
+              icon: Icons.arrow_back_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.ghost,
+              tooltip: l10n.close,
+              onPressed: onBack,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -493,7 +492,7 @@ class _MobileComposerHeader extends StatelessWidget {
   }
 }
 
-/// 移动端词库全屏覆盖层顶部返回栏：圆形返回键 + 标题 + 设置键
+/// 移动端词库全屏覆盖层顶部无背景悬浮返回栏：毛玻璃正圆返回键 + 无底标题 + 毛玻璃设置键
 class _MobileLibraryOverlayHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onOpenSettings;
@@ -508,54 +507,57 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return Container(
+    return Padding(
       key: const ValueKey('mobile_library_header'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border(bottom: BorderSide(color: colors.borderDefault)),
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
         children: [
-          AppIconButton(
-            key: const Key('mobile_library_back_button'),
-            icon: Icons.arrow_back_rounded,
-            size: 34,
-            iconSize: 18,
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.ghost,
-            backgroundColor: colors.mutedBackground,
-            tooltip: l10n.close,
-            onPressed: onBack,
+            padding: EdgeInsets.zero,
+            child: AppIconButton(
+              key: const Key('mobile_library_back_button'),
+              icon: Icons.arrow_back_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.ghost,
+              tooltip: l10n.close,
+              onPressed: onBack,
+            ),
           ),
           const SizedBox(width: 10),
-          Icon(
-            Icons.collections_bookmark_outlined,
-            size: 17,
-            color: colors.primary,
-          ),
-          const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              l10n.tabLibrary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: AppIconLabel(
+              leading: Icon(
+                Icons.collections_bookmark_outlined,
+                size: 17,
+                color: colors.primary,
+              ),
+              label: l10n.tabLibrary,
+              gap: 6,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w700,
                 color: colors.textPrimary,
               ),
             ),
           ),
-          AppIconButton(
-            key: const Key('mobile_library_settings_button'),
-            icon: Icons.settings_outlined,
-            size: 34,
-            iconSize: 17,
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.ghost,
-            tooltip: l10n.settings,
-            onPressed: onOpenSettings,
+            padding: EdgeInsets.zero,
+            child: AppIconButton(
+              key: const Key('mobile_library_settings_button'),
+              icon: Icons.settings_outlined,
+              size: 36,
+              iconSize: 17,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.ghost,
+              tooltip: l10n.settings,
+              onPressed: onOpenSettings,
+            ),
           ),
         ],
       ),

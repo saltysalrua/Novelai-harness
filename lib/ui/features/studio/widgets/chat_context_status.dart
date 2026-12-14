@@ -7,7 +7,6 @@ import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/overlay_anchor.dart';
 
@@ -49,25 +48,42 @@ class ChatContextStatus extends StatelessWidget {
       builder: (popoverContext) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.md,
           AppSpacing.lg,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppSectionHeader(
-              title: popoverContext.l10n.chatContextTitle,
-              trailing: AppIconButton(
-                icon: Icons.close_rounded,
-                size: 32,
-                iconSize: 18,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: popoverContext.l10n.close,
-                onPressed: () => Navigator.of(popoverContext).pop(),
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    popoverContext.l10n.chatContextTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: popoverContext.colors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  size: 28,
+                  iconSize: 17,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: popoverContext.l10n.close,
+                  onPressed: () => Navigator.of(popoverContext).pop(),
+                ),
+              ],
             ),
+            const SizedBox(height: AppSpacing.xs),
             SelectableText(modelName),
             const SizedBox(height: AppSpacing.md),
             Text(
