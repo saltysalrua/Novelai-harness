@@ -197,70 +197,83 @@ class CloudSyncStatusCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. 顶部连接状态主行
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: emblemColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                alignment: Alignment.center,
-                child: Icon(emblemIcon, size: 19, color: emblemColor),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          // 1. 顶部连接状态主行（限宽保护右侧长状态文案，防止窄屏挤爆左侧主机名与 E2EE 徽章）
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final maxBadgeWidth = (constraints.maxWidth * 0.38).clamp(
+                72.0,
+                148.0,
+              );
+              return Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: emblemColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(emblemIcon, size: 19, color: emblemColor),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            hostLabel ?? l10n.cloudSyncConnectionSection,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              hostLabel ?? l10n.cloudSyncConnectionSection,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
                             ),
+                            if (e2eeActive)
+                              const AppBadge(
+                                label: 'E2EE',
+                                icon: Icons.lock_outline_rounded,
+                                variant: AppBadgeVariant.neutral,
+                                shape: AppBadgeShape.pill,
+                                animate: false,
+                                fontSize: 9.5,
+                                iconSize: 10,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          lastSyncText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textMuted,
                           ),
                         ),
-                        if (e2eeActive) ...[
-                          const SizedBox(width: 6),
-                          const AppBadge(
-                            label: 'E2EE',
-                            icon: Icons.lock_outline_rounded,
-                            variant: AppBadgeVariant.neutral,
-                            shape: AppBadgeShape.pill,
-                            animate: false,
-                            fontSize: 9.5,
-                            iconSize: 10,
-                          ),
-                        ],
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      lastSyncText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+                  ),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxBadgeWidth),
+                    child: AppBadge(
+                      label: badgeLabel,
+                      variant: badgeVariant,
+                      shape: AppBadgeShape.pill,
+                      animate: false,
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              AppBadge(
-                label: badgeLabel,
-                variant: badgeVariant,
-                shape: AppBadgeShape.pill,
-                animate: false,
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
 
           // 2. 同步/测试中流光进度条
@@ -286,21 +299,23 @@ class CloudSyncStatusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          l10n.cloudSyncDailyBudgetUsage(
-                            dailyRequestsUsed,
-                            dailyRequestBudget,
-                          ),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: budgetExhausted
-                                ? colors.error
-                                : colors.textSecondary,
-                          ),
+                      Text(
+                        l10n.cloudSyncDailyBudgetUsage(
+                          dailyRequestsUsed,
+                          dailyRequestBudget,
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: budgetExhausted
+                              ? colors.error
+                              : colors.textSecondary,
                         ),
                       ),
                       if (showLastResultSummary && lastResult != null)

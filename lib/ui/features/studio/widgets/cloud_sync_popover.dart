@@ -422,25 +422,36 @@ class _RecentRecordRowState extends State<_RecentRecordRow> {
           ),
           child: Row(
             children: [
-              Text(
-                timeStr,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: colors.textPrimary,
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        timeStr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AppBadge(
+                      label: widget.modeLabel,
+                      variant: record.isAuto
+                          ? AppBadgeVariant.neutral
+                          : AppBadgeVariant.primary,
+                      shape: AppBadgeShape.pill,
+                      animate: false,
+                      fontSize: 9.5,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 6),
-              AppBadge(
-                label: widget.modeLabel,
-                variant: record.isAuto
-                    ? AppBadgeVariant.neutral
-                    : AppBadgeVariant.primary,
-                shape: AppBadgeShape.pill,
-                animate: false,
-                fontSize: 9.5,
-              ),
-              const Spacer(),
+              const SizedBox(width: 8),
               if (record.hasChanges) ...[
                 if (record.pushedCount > 0) ...[
                   CloudSyncDeltaMetric(

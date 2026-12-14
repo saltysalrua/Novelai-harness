@@ -487,11 +487,11 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                               ),
                             ],
 
-                          // 左上角浮动操作栏 (与右上角历史键同享 top/inset=14、外高=38px 镜像对齐)
+                          // 左上角浮动操作栏 (与画板四角悬浮件同享 inset=18、外高=38px 镜像对齐)
                           if (!widget.compact)
                             Positioned(
-                              top: 14,
-                              left: 14,
+                              top: 18,
+                              left: 18,
                               child: AnimatedBuilder(
                                 animation: _collapsedDockController,
                                 builder: (context, innerChild) {
@@ -555,7 +555,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
                           // 顶部浮动：新图片生成提示气泡
                           Positioned(
-                            top: widget.compact ? compactTopReserve : 14,
+                            top: widget.compact ? compactTopReserve : 18,
                             left: 0,
                             right: 0,
                             child: IgnorePointer(
@@ -629,8 +629,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
               // 2. 右上角浮动 History 展开按键 (置于侧边栏层之下：点击即刻清 Tooltip 并 90ms 急速退场，
               //    避免在侧边栏弹出后残留或悬浮于侧栏标题之上；收起时待侧栏让出角落再平滑浮现)
               Positioned(
-                top: widget.compact ? compactTopReserve : 14,
-                right: widget.compact ? 12 : 14,
+                top: widget.compact ? compactTopReserve : 18,
+                right: widget.compact ? 12 : 18,
                 child: AnimatedBuilder(
                   animation: Listenable.merge([
                     _buttonController,

@@ -485,39 +485,37 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           ),
         ],
       ),
-      footerLeading: Flexible(
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (effective.upload > 0)
-              CloudSyncDeltaMetric(
-                icon: Icons.cloud_upload_outlined,
-                label: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
-                color: colors.primary,
-              ),
-            if (effective.download > 0)
-              CloudSyncDeltaMetric(
-                icon: Icons.cloud_download_outlined,
-                label:
-                    '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
-                color: colors.success,
-              ),
-            if (effective.delete > 0)
-              CloudSyncDeltaMetric(
-                icon: Icons.delete_outline_rounded,
-                label: l10n.cloudSyncDiffFilterDelete(effective.delete),
-                color: colors.error,
-              ),
-            if (effective.skip > 0 || activeCount == 0)
-              CloudSyncDeltaMetric(
-                icon: Icons.block_rounded,
-                label: '${l10n.cloudSyncDiffSkip} ${effective.skip}',
-                color: colors.textMuted,
-              ),
-          ],
-        ),
+      footerLeading: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (effective.upload > 0)
+            CloudSyncDeltaMetric(
+              icon: Icons.cloud_upload_outlined,
+              label: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
+              color: colors.primary,
+            ),
+          if (effective.download > 0)
+            CloudSyncDeltaMetric(
+              icon: Icons.cloud_download_outlined,
+              label:
+                  '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
+              color: colors.success,
+            ),
+          if (effective.delete > 0)
+            CloudSyncDeltaMetric(
+              icon: Icons.delete_outline_rounded,
+              label: l10n.cloudSyncDiffFilterDelete(effective.delete),
+              color: colors.error,
+            ),
+          if (effective.skip > 0 || activeCount == 0)
+            CloudSyncDeltaMetric(
+              icon: Icons.block_rounded,
+              label: '${l10n.cloudSyncDiffSkip} ${effective.skip}',
+              color: colors.textMuted,
+            ),
+        ],
       ),
       actions: [
         AppActionButton(

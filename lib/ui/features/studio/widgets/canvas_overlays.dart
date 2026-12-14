@@ -841,8 +841,9 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
       key: const Key('canvas_collapsed_quick_dock'),
       surface: AppFloatingDockSurface.glassPill,
       radius: AppRadius.pill,
-      // 30px 内部控件 + 3px*2 内边距 + 1px*2 边框 = 38px，与右上角 36px+2px 历史键像素级等高对齐
-      padding: const EdgeInsets.all(3),
+      // 30px 内部控件 + 3px*2 垂直内边距 + 1px*2 边框 = 38px，与右上角 36px+2px 历史键像素级等高；
+      // 水平放宽至 6px 为药丸半圆两端预留舒适呼吸留白
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -860,7 +861,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             },
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
             child: Container(width: 1, height: 18, color: colors.borderSubtle),
           ),
           AppToolChip(
@@ -879,7 +880,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               expandSidebar: false,
             ),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
           Builder(
             builder: (buttonContext) => AppIconButton(
               key: const Key('canvas_collapsed_prompts_button'),
@@ -894,14 +895,14 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               onPressed: () => _openCompactPromptPopover(buttonContext),
             ),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
           NotificationBellButton(
             key: const Key('canvas_collapsed_notifications_button'),
             viewModel: viewModel,
             size: 30,
             iconSize: 16,
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
           AppIconButton(
             key: const Key('canvas_collapsed_settings_button'),
             icon: Icons.settings_outlined,

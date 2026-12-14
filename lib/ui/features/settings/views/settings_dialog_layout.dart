@@ -240,12 +240,7 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
               tier: AppTactileTier.button,
               hapticTier: AppHapticTier.light,
               onTap: widget.onTap,
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
+              child: Container(
                 padding: widget.padding,
                 decoration: BoxDecoration(
                   color: _isHovered

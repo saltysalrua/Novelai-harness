@@ -78,7 +78,7 @@ class _MobileStageATopBar extends StatelessWidget {
               AppFloatingDock(
                 surface: AppFloatingDockSurface.glassPill,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -125,11 +125,15 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
           );
 
           if (isNarrow) {
+            final textScale = MediaQuery.textScalerOf(
+              context,
+            ).scale(1.0).clamp(1.0, 1.5);
+            final stripHeight = (62.0 * textScale).ceilToDouble() + 8.0;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: 64,
+                  height: stripHeight,
                   child: _buildHorizontalSelector(
                     context,
                     history: history,
@@ -172,7 +176,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     final l10n = context.l10n;
     final colors = context.colors;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
-    final itemHeight = (58.0 * textScale).ceilToDouble();
+    final itemHeight = (62.0 * textScale).ceilToDouble();
     const gap = 4.0;
     final pitch = itemHeight + gap;
 
@@ -654,6 +658,7 @@ class _HistoryRecordRowContent extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -666,6 +671,7 @@ class _HistoryRecordRowContent extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
+                    height: 1.25,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected ? colors.primary : colors.textPrimary,
                   ),
@@ -676,6 +682,7 @@ class _HistoryRecordRowContent extends StatelessWidget {
                 modeLabel,
                 style: TextStyle(
                   fontSize: 10,
+                  height: 1.25,
                   color: isSelected
                       ? colors.primary.withValues(alpha: 0.85)
                       : colors.textMuted,

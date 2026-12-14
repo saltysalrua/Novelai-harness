@@ -254,7 +254,12 @@ class AppDialogScaffold extends StatelessWidget {
                     if (actions != null && actions!.isNotEmpty)
                       Container(
                         padding: minimalChrome
-                            ? const EdgeInsets.fromLTRB(22, 10, 22, 18)
+                            ? EdgeInsets.fromLTRB(
+                                availWidth < 400 ? 16 : 22,
+                                10,
+                                availWidth < 400 ? 16 : 22,
+                                18,
+                              )
                             : const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.xl,
                                 vertical: AppSpacing.md,
@@ -269,20 +274,28 @@ class AppDialogScaffold extends StatelessWidget {
                                   top: BorderSide(color: colors.borderDefault),
                                 ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: footerLeading != null
-                              ? MainAxisAlignment.spaceBetween
-                              : MainAxisAlignment.end,
-                          children: [
-                            if (footerLeading != null) ...[
-                              footerLeading!,
-                              const SizedBox(width: AppSpacing.md),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: footerLeading != null
+                                ? WrapAlignment.spaceBetween
+                                : WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: AppSpacing.md,
+                            runSpacing: AppSpacing.sm,
+                            children: [
+                              if (footerLeading != null)
+                                footerLeading is Flexible
+                                    ? (footerLeading! as Flexible).child
+                                    : footerLeading!,
+                              Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                runSpacing: AppSpacing.sm,
+                                children: actions!,
+                              ),
                             ],
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: actions!,
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                   ],
