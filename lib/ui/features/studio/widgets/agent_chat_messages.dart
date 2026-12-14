@@ -18,6 +18,7 @@ import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/services/prompt_library_mention.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -43,10 +44,13 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 只保活近期消息，避免长会话无限持有 Markdown 和图片子树。
   final bool keepAlive;
 
-  /// 与 [message.toolCalls] 按下标配对的工具执行结果列表
+  /// 与 [message.toolCalls] 按下标配对的工具执行结果列表 (兼容直接构造单条消息的场景)
   final List<AgentMessage?> pairedToolResults;
 
-  /// 当前消息是否作为已合并到前一条助手卡片中的工具结果 (若是则隐藏重复行)
+  /// 整轮聚合后的统一过程步骤序列（跨多条中间思考/工具消息合并传入；为空时自动回退至当前消息自身步骤）
+  final List<AgentProcessStep> processSteps;
+
+  /// 当前消息是否作为已合并进本轮锚点的中间过程或工具结果 (若是则隐藏重复行)
   final bool isMergedToolResult;
 
   /// 回溯/编辑该消息的回调
@@ -55,7 +59,7 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 是否播放新消息入场动效 (仅实时新入列消息开启，历史与滚动复用保持静止)
   final bool animateEntry;
 
-  /// 当前消息中的未配对工具调用是否处于实时执行中
+  /// 当前轮次中的未配对工具调用是否处于实时执行中
   final bool isActiveTool;
 
   /// 本地词库条目快照（用于用户消息气泡渲染 `@[标题]` / `@[系列:名称]` 的缩略图、分类与悬停摘要）
@@ -67,6 +71,7 @@ class AgentChatMessageItem extends StatefulWidget {
     this.thinkingExpanded = false,
     this.keepAlive = false,
     this.pairedToolResults = const [],
+    this.processSteps = const [],
     this.isMergedToolResult = false,
     this.onRewind,
     this.animateEntry = false,
@@ -160,10 +165,12 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
         if (widget.isMergedToolResult) return const SizedBox.shrink();
         content = ToolResultBlock(message: message);
       case AgentRole.assistant:
+        if (widget.isMergedToolResult) return const SizedBox.shrink();
         content = AssistantMessageItem(
           message: message,
           thinkingExpanded: widget.thinkingExpanded,
           pairedToolResults: widget.pairedToolResults,
+          processSteps: widget.processSteps,
           onRewind: widget.onRewind,
           isActiveTool: widget.isActiveTool,
         );
@@ -198,13 +205,35 @@ class _KeepAliveSafeSelectionScope extends StatefulWidget {
 
 class _KeepAliveSafeSelectionScopeState
     extends State<_KeepAliveSafeSelectionScope> {
-  final _DeferredSelectionRegistrar _proxyRegistrar =
-      _DeferredSelectionRegistrar();
+  late final _DeferredSelectionRegistrar _proxyRegistrar =
+      _DeferredSelectionRegistrar(onPendingAdded: _scheduleFlushAfterLayout);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _proxyRegistrar.updateParent(SelectionContainer.maybeOf(context));
+    _proxyRegistrar.updateParent(
+      ZoomSafeScrollableSelection.maybeRegistrarOf(context) ??
+          SelectionContainer.maybeOf(context),
+    );
+    _scheduleFlushAfterLayout();
+  }
+
+  @override
+  void didUpdateWidget(covariant _KeepAliveSafeSelectionScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleFlushAfterLayout();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _scheduleFlushAfterLayout();
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _scheduleFlushAfterLayout();
   }
 
   @override
@@ -237,6 +266,10 @@ class _KeepAliveSafeSelectionScopeState
 }
 
 class _DeferredSelectionRegistrar implements SelectionRegistrar {
+  final VoidCallback onPendingAdded;
+
+  _DeferredSelectionRegistrar({required this.onPendingAdded});
+
   SelectionRegistrar? _parent;
   final Set<Selectable> _pending = <Selectable>{};
   final Set<Selectable> _forwarded = <Selectable>{};
@@ -265,6 +298,7 @@ class _DeferredSelectionRegistrar implements SelectionRegistrar {
   void add(Selectable selectable) {
     if (_forwarded.contains(selectable)) return;
     _pending.add(selectable);
+    onPendingAdded();
   }
 
   @override
@@ -303,6 +337,10 @@ class _DeferredSelectionRegistrar implements SelectionRegistrar {
   }
 
   bool _isSelectableLaidOut(Selectable s) {
+    if (s is RenderBox) {
+      final box = s as RenderBox;
+      return box.attached && box.hasSize;
+    }
     if (s is State) {
       final state = s as State;
       if (!state.mounted) return false;
@@ -392,8 +430,8 @@ class _HoverableMessageActionScopeState
   }
 }
 
-/// 消息底部紧凑操作栏（复制 + 回退）：
-/// 通过图标颜色透明通道渐变替代整栏 [AnimatedOpacity]，避免每条消息产生离屏 `saveLayer`。
+/// 消息底部操作栏（Gemini 风格正圆 hover 细线图标按钮：复制 + 编辑/回退）：
+/// 复用 [AppIconButton] 幽灵正圆变体，单键悬停显现柔和圆形底色，避免离屏 `saveLayer`。
 class _MessageActionBar extends StatelessWidget {
   final ValueListenable<bool> hoveredListenable;
   final String? copyText;
@@ -406,18 +444,24 @@ class _MessageActionBar extends StatelessWidget {
   final String? rewindTooltip;
   final VoidCallback? onRewind;
 
+  /// 未悬停整条消息时的常态图标不透明度（助手回复常态清晰，用户气泡略柔和）
+  final double restAlpha;
+
   const _MessageActionBar({
     required this.hoveredListenable,
     required this.copyTooltip,
     required this.copiedTooltip,
     required this.rewindIcon,
-    required this.rewindIconSize,
+    this.rewindIconSize = 16,
     this.copyText,
     this.copyKey,
     this.rewindKey,
     this.rewindTooltip,
     this.onRewind,
+    this.restAlpha = 0.82,
   });
+
+  static const double _buttonSize = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -426,13 +470,16 @@ class _MessageActionBar extends StatelessWidget {
       builder: (context, hovered, _) {
         final colors = context.colors;
         return TweenAnimationBuilder<double>(
-          tween: Tween<double>(end: hovered ? 0.9 : 0.35),
+          tween: Tween<double>(end: hovered ? 1.0 : restAlpha),
           duration: AppMotion.resolveDuration(context, AppMotionDurations.micro),
           curve: AppMotionCurves.smoothOut,
           builder: (context, alpha, _) {
-            final mutedColor = colors.textMuted.withValues(alpha: alpha);
+            // 整行悬停时交回 AppIconButton 原生 ghost 色阶，单键 hover 自动提亮到 textPrimary
+            final Color? idleIconColor = alpha >= 0.99
+                ? null
+                : colors.textSecondary.withValues(alpha: alpha);
             return SizedBox(
-              height: 18,
+              height: _buttonSize,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -440,17 +487,21 @@ class _MessageActionBar extends StatelessWidget {
                     _MessageCopyButton(
                       key: copyKey,
                       text: copyText!,
-                      iconColor: mutedColor,
+                      size: _buttonSize,
+                      iconColor: idleIconColor,
                       copyTooltip: copyTooltip,
                       copiedTooltip: copiedTooltip,
                     ),
+                  if (copyText != null && onRewind != null)
+                    const SizedBox(width: 2),
                   if (onRewind != null)
                     AppIconButton(
                       key: rewindKey,
                       icon: rewindIcon,
-                      size: 20,
+                      size: _buttonSize,
                       iconSize: rewindIconSize,
-                      iconColor: mutedColor,
+                      radius: AppRadius.pill,
+                      iconColor: idleIconColor,
                       tooltip: rewindTooltip,
                       variant: AppIconButtonVariant.ghost,
                       onPressed: onRewind,
@@ -465,16 +516,18 @@ class _MessageActionBar extends StatelessWidget {
   }
 }
 
-/// 带即时复制成功反馈的紧凑图标按钮
+/// 带即时复制成功反馈的正圆幽灵图标按钮
 class _MessageCopyButton extends StatefulWidget {
   final String text;
-  final Color iconColor;
+  final double size;
+  final Color? iconColor;
   final String copyTooltip;
   final String copiedTooltip;
 
   const _MessageCopyButton({
     super.key,
     required this.text,
+    this.size = 32,
     required this.iconColor,
     required this.copyTooltip,
     required this.copiedTooltip,
@@ -508,45 +561,34 @@ class _MessageCopyButtonState extends State<_MessageCopyButton> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final tooltip = _copied ? widget.copiedTooltip : widget.copyTooltip;
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            onTap: _copy,
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: Center(
-                child: AppIconSwap(
-                  swapKey: _copied,
-                  enableBlur: false,
-                  duration: AppMotionDurations.quick,
-                  child: _copied
-                      ? AppSuccessCheck(
-                          key: const ValueKey(true),
-                          visible: true,
-                          size: 13,
-                          strokeWidth: 1.8,
-                          color: colors.success,
-                          bobDistance: 3.0,
-                        )
-                      : Icon(
-                          Icons.content_copy_rounded,
-                          key: const ValueKey(false),
-                          size: 12,
-                          color: widget.iconColor,
-                        ),
-                ),
+    return AppIconButton(
+      icon: Icons.content_copy_outlined,
+      size: widget.size,
+      iconSize: 15.5,
+      radius: AppRadius.pill,
+      iconColor: widget.iconColor,
+      tooltip: tooltip,
+      variant: AppIconButtonVariant.ghost,
+      onPressed: _copy,
+      contentBuilder: (context, fgColor, iconSize) => AppIconSwap(
+        swapKey: _copied,
+        enableBlur: false,
+        duration: AppMotionDurations.quick,
+        child: _copied
+            ? AppSuccessCheck(
+                key: const ValueKey(true),
+                visible: true,
+                size: 15,
+                strokeWidth: 1.9,
+                color: colors.success,
+                bobDistance: 3.0,
+              )
+            : Icon(
+                Icons.content_copy_outlined,
+                key: const ValueKey(false),
+                size: iconSize,
+                color: fgColor,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

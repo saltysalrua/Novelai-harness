@@ -404,12 +404,15 @@ extension _AgentChatCardViews on AgentChatCardState {
     );
   }
 
-  /// 将相邻的工具调用与结果消息配对，便于合并渲染为单张紧凑步骤卡
+  /// 整轮过程聚合：
+  /// 1. 精确配对每条助手消息的工具调用与紧随其后的工具结果；
+  /// 2. 将同一轮内连续的无正文中间思考/工具助手消息合并为一个有序 [AgentProcessStep] 列表，
+  ///    统一挂到本轮最终正文回复（若无最终正文则挂到本轮末条过程消息），其余中间消息与已配对工具行隐藏。
   ({
-    Map<int, List<AgentMessage?>> pairedByAssistant,
-    Set<int> mergedToolIndices,
+    Map<int, List<AgentProcessStep>> processStepsByAnchor,
+    Set<int> hiddenIndices,
   })
-  _computeToolPairing(List<AgentMessage> messages) {
+  _computeTurnLayout(List<AgentMessage> messages) {
     final pairedByAssistant = <int, List<AgentMessage?>>{};
     final mergedToolIndices = <int>{};
 
@@ -474,16 +477,112 @@ extension _AgentChatCardViews on AgentChatCardState {
       mergedToolIndices.addAll(claimed);
     }
 
+    final processStepsByAnchor = <int, List<AgentProcessStep>>{};
+    final hiddenIndices = <int>{...mergedToolIndices};
+    final pendingSteps = <AgentProcessStep>[];
+    final pendingAssistantIndices = <int>[];
+
+    void flushPendingToLastAssistant() {
+      if (pendingAssistantIndices.isEmpty) return;
+      final anchor = pendingAssistantIndices.last;
+      if (pendingSteps.isNotEmpty) {
+        processStepsByAnchor[anchor] = List<AgentProcessStep>.unmodifiable(
+          pendingSteps,
+        );
+      }
+      for (var k = 0; k < pendingAssistantIndices.length - 1; k++) {
+        hiddenIndices.add(pendingAssistantIndices[k]);
+      }
+      pendingSteps.clear();
+      pendingAssistantIndices.clear();
+    }
+
+    for (var i = 0; i < messages.length; i++) {
+      final msg = messages[i];
+      switch (msg.role) {
+        case AgentRole.system:
+          if (msg.isUserSystemInstruction && msg.content.trim().isNotEmpty) {
+            flushPendingToLastAssistant();
+          }
+        case AgentRole.user:
+          flushPendingToLastAssistant();
+        case AgentRole.tool:
+          if (!mergedToolIndices.contains(i)) {
+            flushPendingToLastAssistant();
+          }
+        case AgentRole.assistant:
+          final mySteps = <AgentProcessStep>[];
+          final strippedThoughts = ReplyMarker.strip(msg.thoughts).trim();
+          if (strippedThoughts.isNotEmpty) {
+            mySteps.add(
+              AgentThoughtStep(
+                sourceMessageId: msg.id,
+                text: msg.thoughts,
+              ),
+            );
+          }
+          final calls = msg.toolCalls;
+          if (calls != null && calls.isNotEmpty) {
+            final paired = pairedByAssistant[i] ?? const <AgentMessage?>[];
+            for (var cIdx = 0; cIdx < calls.length; cIdx++) {
+              mySteps.add(
+                AgentToolStep(
+                  sourceMessageId: msg.id,
+                  callIndex: cIdx,
+                  call: calls[cIdx],
+                  result: cIdx < paired.length ? paired[cIdx] : null,
+                ),
+              );
+            }
+          }
+
+          final hasBody = ReplyMarker.strip(msg.content).trim().isNotEmpty;
+          if (!hasBody && mySteps.isNotEmpty) {
+            pendingSteps.addAll(mySteps);
+            pendingAssistantIndices.add(i);
+          } else if (hasBody) {
+            final combined = <AgentProcessStep>[...pendingSteps, ...mySteps];
+            if (combined.isNotEmpty) {
+              processStepsByAnchor[i] = List<AgentProcessStep>.unmodifiable(
+                combined,
+              );
+            }
+            hiddenIndices.addAll(pendingAssistantIndices);
+            pendingSteps.clear();
+            pendingAssistantIndices.clear();
+          } else {
+            flushPendingToLastAssistant();
+          }
+      }
+    }
+    flushPendingToLastAssistant();
+
     return (
-      pairedByAssistant: pairedByAssistant,
-      mergedToolIndices: mergedToolIndices,
+      processStepsByAnchor: processStepsByAnchor,
+      hiddenIndices: hiddenIndices,
     );
   }
 
-  bool _sameToolResults(List<AgentMessage?> a, List<AgentMessage?> b) {
+  bool _sameProcessSteps(List<AgentProcessStep> a, List<AgentProcessStep> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (!identical(a[i], b[i])) return false;
+      final left = a[i];
+      final right = b[i];
+      if (left is AgentThoughtStep && right is AgentThoughtStep) {
+        if (left.sourceMessageId != right.sourceMessageId ||
+            left.text != right.text) {
+          return false;
+        }
+      } else if (left is AgentToolStep && right is AgentToolStep) {
+        if (left.sourceMessageId != right.sourceMessageId ||
+            left.callIndex != right.callIndex ||
+            !identical(left.call, right.call) ||
+            !identical(left.result, right.result)) {
+          return false;
+        }
+      } else {
+        return false;
+      }
     }
     return true;
   }
@@ -504,17 +603,18 @@ extension _AgentChatCardViews on AgentChatCardState {
         : widget.viewModel.chat.isThinkingExpanded;
 
     final ({
-      Map<int, List<AgentMessage?>> pairedByAssistant,
-      Set<int> mergedToolIndices,
-    }) pairing;
+      Map<int, List<AgentProcessStep>> processStepsByAnchor,
+      Set<int> hiddenIndices,
+    })
+    turnLayout;
     final Set<String> newMessageIds;
     final lastPaired = _lastPairedMessages;
-    final cachedPairing = _cachedPairing;
+    final cachedLayout = _cachedTurnLayout;
     if (lastPaired != null &&
-        cachedPairing != null &&
+        cachedLayout != null &&
         _sameMessageSnapshot(lastPaired, messages)) {
       newMessageIds = const <String>{};
-      pairing = cachedPairing;
+      turnLayout = cachedLayout;
     } else {
       final liveIds = messages.map((message) => message.id).toSet();
       _messageWidgetCache.removeWhere((id, _) => !liveIds.contains(id));
@@ -525,9 +625,17 @@ extension _AgentChatCardViews on AgentChatCardState {
       newMessageIds = diffIds.length <= 3 ? diffIds : const <String>{};
       _knownMessageIds.addAll(liveIds);
       _initialMessagesCaptured = true;
-      pairing = _computeToolPairing(messages);
+      turnLayout = _computeTurnLayout(messages);
       _lastPairedMessages = List<AgentMessage>.of(messages, growable: false);
-      _cachedPairing = pairing;
+      _cachedTurnLayout = turnLayout;
+    }
+
+    var lastVisibleIndex = -1;
+    for (var i = messages.length - 1; i >= 0; i--) {
+      if (!turnLayout.hiddenIndices.contains(i)) {
+        lastVisibleIndex = i;
+        break;
+      }
     }
 
     final list = ListView.builder(
@@ -554,11 +662,13 @@ extension _AgentChatCardViews on AgentChatCardState {
                 return frozenBubble;
               }
               _autoScrollOnStream();
-              final bubble = StreamingMessageBubble(
-                thoughts: widget.viewModel.chat.streamingText.thoughts,
-                content: widget.viewModel.chat.streamingText.content,
-                thinkingExpanded: thinkingExpanded,
-                notice: widget.viewModel.chat.streamingText.notice,
+              final bubble = ZoomSafeSelectableItem(
+                child: StreamingMessageBubble(
+                  thoughts: widget.viewModel.chat.streamingText.thoughts,
+                  content: widget.viewModel.chat.streamingText.content,
+                  thinkingExpanded: thinkingExpanded,
+                  notice: widget.viewModel.chat.streamingText.notice,
+                ),
               );
               _frozenStreamingBubble = bubble;
               return bubble;
@@ -571,26 +681,29 @@ extension _AgentChatCardViews on AgentChatCardState {
         }
 
         final message = messages[index];
-        final keepAlive = index >= messages.length - AgentChatCardState._maxKeptAliveMessages;
-        final hasToolCalls =
-            message.toolCalls != null && message.toolCalls!.isNotEmpty;
-        final isActiveTool =
-            isStreaming && hasToolCalls && index == messages.length - 1;
-        final pairedResults =
-            pairing.pairedByAssistant[index] ?? const <AgentMessage?>[];
-        final isMerged = pairing.mergedToolIndices.contains(index);
+        final keepAlive =
+            index >= messages.length - AgentChatCardState._maxKeptAliveMessages;
+        final isHidden = turnLayout.hiddenIndices.contains(index);
+        final processSteps =
+            turnLayout.processStepsByAnchor[index] ??
+            const <AgentProcessStep>[];
+        final hasPendingTool = processSteps.any(
+          (step) => step is AgentToolStep && step.result == null,
+        );
+        final isActiveTurn =
+            isStreaming && hasPendingTool && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
             cached.keepAlive == keepAlive &&
             cached.thinkingExpanded == thinkingExpanded &&
-            cached.isMergedToolResult == isMerged &&
-            cached.isActiveTool == isActiveTool &&
+            cached.isMergedToolResult == isHidden &&
+            cached.isActiveTool == isActiveTurn &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
                 identical(cached.libraryEntries, libraryEntries)) &&
-            _sameToolResults(cached.pairedToolResults, pairedResults)) {
+            _sameProcessSteps(cached.processSteps, processSteps)) {
           return cached;
         }
 
@@ -599,10 +712,10 @@ extension _AgentChatCardViews on AgentChatCardState {
           message: message,
           thinkingExpanded: thinkingExpanded,
           keepAlive: keepAlive,
-          pairedToolResults: pairedResults,
-          isMergedToolResult: isMerged,
+          processSteps: processSteps,
+          isMergedToolResult: isHidden,
           animateEntry: newMessageIds.contains(message.id),
-          isActiveTool: isActiveTool,
+          isActiveTool: isActiveTurn,
           libraryEntries: libraryEntries,
           onRewind: _handleRewindMessage,
         );
@@ -622,9 +735,19 @@ extension _AgentChatCardViews on AgentChatCardState {
       radius: theme.radius,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        // 包住列表后，拖出视口会由这个 Scrollable 匀速把选区续到屏外正文。
-        // 思考块仍用 SelectableText，展开时不会把尚未布局的段落塞进这个选区容器。
-        child: SelectionArea(child: list),
+        // 缩放安全的选区容器：替代原生 _ScrollableSelectionHandler，修复 UI 缩放 (zoom != 1.0)
+        // 下列表滚动后拖动多选向下漂移与误触发边缘自动滚动的 Flutter 引擎缺陷。
+        child: ZoomSafeScrollableSelection(
+          controller: _scrollController,
+          onSelectionChanged: widget.onSelectionActiveChanged == null
+              ? null
+              : (content) {
+                  final hasSelection =
+                      content != null && content.plainText.isNotEmpty;
+                  widget.onSelectionActiveChanged!(hasSelection);
+                },
+          child: list,
+        ),
       ),
     );
   }

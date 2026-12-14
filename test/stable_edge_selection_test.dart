@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 
@@ -393,4 +394,92 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     },
   );
+
+  testWidgets('UI 缩放下列表滚动后拖动多选命中光标所在行，不向下偏移且不误触发自动滚动', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    String selected = '';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AppUiZoomScope(
+          zoom: 1.25,
+          child: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 240,
+              child: ZoomSafeScrollableSelection(
+                controller: scroll,
+                onSelectionChanged: (content) {
+                  selected = content?.plainText ?? '';
+                },
+                child: ListView.builder(
+                  controller: scroll,
+                  itemCount: 30,
+                  itemBuilder: (context, index) => ZoomSafeSelectableItem(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Text(
+                        'ROW_MARKER_${index.toString().padLeft(2, '0')}_END',
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 先向下滚动一段大距离（原生 _ScrollableSelectionContainerDelegate 在 zoom=1.25 下
+    // 会产生 +scrollOffset * 0.25 ≈ +110px 的致命向下偏移并误触发边缘自动滚动）
+    scroll.jumpTo(440);
+    await tester.pumpAndSettle();
+    final offsetBeforeDrag = scroll.offset;
+    final listRect = tester.getRect(find.byType(ListView));
+
+    // 动态定位当前视口中部偏下的一行，检验拖动多选是否精准命中该行且不误触发自动滚动
+    String? targetMarker;
+    Rect? targetRect;
+    for (var i = 0; i < 30; i++) {
+      final marker = 'ROW_MARKER_${i.toString().padLeft(2, '0')}';
+      final finder = find.textContaining(marker);
+      if (finder.evaluate().isEmpty) continue;
+      final r = tester.getRect(finder);
+      if (r.top >= listRect.top + 40 && r.bottom <= listRect.bottom - 30) {
+        targetMarker = marker;
+        targetRect = r;
+      }
+    }
+    expect(targetMarker, isNotNull);
+    expect(targetRect, isNotNull);
+
+    final gesture = await tester.startGesture(
+      Offset(targetRect!.left + 2, targetRect.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveTo(Offset(targetRect.right - 2, targetRect.center.dy));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final targetIndex = int.parse(targetMarker!.split('_').last);
+    final lowerMarker =
+        'ROW_MARKER_${(targetIndex + 2).toString().padLeft(2, '0')}';
+    expect(selected, contains(targetMarker));
+    expect(selected, isNot(contains(lowerMarker)));
+    expect((scroll.offset - offsetBeforeDrag).abs(), lessThan(1.0));
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

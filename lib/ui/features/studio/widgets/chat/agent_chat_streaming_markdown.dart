@@ -59,7 +59,10 @@ class StreamingMessageBubble extends StatelessWidget {
               ),
             ),
           if (visibleContent.isNotEmpty)
-            AgentMarkdownBody(data: visibleContent, isStreaming: true),
+            Padding(
+              padding: EdgeInsets.only(top: thoughts.isNotEmpty ? 12 : 0),
+              child: AgentMarkdownBody(data: visibleContent, isStreaming: true),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: visibleContent.isEmpty && !hasNotice
@@ -239,66 +242,82 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     );
     final activeKey = ValueKey<int>(_switchEpoch);
     final lineStyle = TextStyle(
-      fontSize: 11.5,
-      height: 1.4,
-      color: colors.textMuted.withValues(alpha: 0.85),
+      fontSize: 12.5,
+      height: 1.55,
+      color: colors.textMuted.withValues(alpha: 0.88),
     );
+    final prevClean = sanitizeProcessLine(_tail.previousLine);
+    final currClean = sanitizeProcessLine(_tail.currentLine);
 
     return Padding(
-      padding: const EdgeInsets.only(left: 10, top: 2, bottom: 4),
-      child: ClipRect(
-        child: AnimatedSwitcher(
-          duration: duration,
-          reverseDuration: duration,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.topLeft,
-            children: [
-              ...previousChildren,
-              ?currentChild,
-            ],
+      padding: const EdgeInsets.fromLTRB(0, 4, 4, 6),
+      child: Container(
+        margin: const EdgeInsets.only(left: 8.5),
+        padding: const EdgeInsets.only(left: _kTimelineContentIndent - 9.5),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: colors.borderDefault.withValues(alpha: 0.85),
+              width: 1.0,
+            ),
           ),
-          transitionBuilder: (child, animation) {
-            if (reduceMotion) return child;
-            final isIncoming = child.key == activeKey;
-            return AnimatedBuilder(
-              animation: animation,
-              builder: (context, innerChild) {
-                final t = AppMotionCurves.inOut
-                    .transform(animation.value)
-                    .clamp(0.0, 1.0);
-                final dy = isIncoming
-                    ? AppMotionDistances.small * (1.0 - t)
-                    : -AppMotionDistances.small * (1.0 - t);
-                return Opacity(
-                  opacity: t,
-                  child: Transform.translate(
-                    offset: Offset(0, dy),
-                    child: innerChild,
-                  ),
-                );
-              },
-              child: child,
-            );
-          },
-          child: KeyedSubtree(
-            key: activeKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+        ),
+        child: ClipRect(
+          child: AnimatedSwitcher(
+            duration: duration,
+            reverseDuration: duration,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: Alignment.topLeft,
               children: [
-                Text(
-                  _tail.previousLine,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: lineStyle,
-                ),
-                Text(
-                  _tail.currentLine,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: lineStyle,
-                ),
+                ...previousChildren,
+                ?currentChild,
               ],
+            ),
+            transitionBuilder: (child, animation) {
+              if (reduceMotion) return child;
+              final isIncoming = child.key == activeKey;
+              return AnimatedBuilder(
+                animation: animation,
+                builder: (context, innerChild) {
+                  final t = AppMotionCurves.inOut
+                      .transform(animation.value)
+                      .clamp(0.0, 1.0);
+                  final dy = isIncoming
+                      ? AppMotionDistances.small * (1.0 - t)
+                      : -AppMotionDistances.small * (1.0 - t);
+                  return Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, dy),
+                      child: innerChild,
+                    ),
+                  );
+                },
+                child: child,
+              );
+            },
+            child: KeyedSubtree(
+              key: activeKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (prevClean.isNotEmpty)
+                    Text(
+                      prevClean,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lineStyle,
+                    ),
+                  if (currClean.isNotEmpty)
+                    Text(
+                      currClean,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lineStyle,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -324,7 +343,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
   final colors = context.colors;
   final baseColor = colors.textPrimary;
   return MarkdownStyleSheet(
-    p: TextStyle(fontSize: 14, color: baseColor, height: 1.5),
+    p: TextStyle(fontSize: 14, color: baseColor, height: 1.58),
     h1: TextStyle(
       fontSize: 17,
       fontWeight: FontWeight.w700,
@@ -367,8 +386,9 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     code: TextStyle(
       fontSize: 13,
       fontFamily: 'monospace',
-      backgroundColor: Colors.transparent,
-      color: colors.primary,
+      fontFamilyFallback: const [AppTheme.fontFamily],
+      backgroundColor: colors.mutedBackground.withValues(alpha: 0.72),
+      color: colors.textPrimary,
     ),
     codeblockDecoration: BoxDecoration(
       color: colors.cardBackground,
@@ -397,7 +417,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     tableBorder: TableBorder.all(color: colors.borderDefault, width: 1),
     tableCellsPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
     listIndent: 16,
-    pPadding: const EdgeInsets.only(bottom: 6),
+    pPadding: const EdgeInsets.only(bottom: 8),
     h1Padding: const EdgeInsets.only(top: 8, bottom: 4),
     h2Padding: const EdgeInsets.only(top: 8, bottom: 4),
     h3Padding: const EdgeInsets.only(top: 6, bottom: 2),
@@ -419,11 +439,20 @@ class _AgentCodeBlockBuilder extends MarkdownElementBuilder {
     if (text.endsWith('\n')) {
       text = text.substring(0, text.length - 1);
     }
+    final codeStyle =
+        (preferredStyle ??
+                const TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'monospace',
+                  fontFamilyFallback: [AppTheme.fontFamily],
+                ))
+            .copyWith(
+              backgroundColor: Colors.transparent,
+              fontFamilyFallback: const [AppTheme.fontFamily],
+            );
     return _AgentCodeBlock(
       text: text,
-      style:
-          preferredStyle ??
-          const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+      style: codeStyle,
     );
   }
 }
@@ -499,6 +528,14 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     _rendered = null;
     _stableRendered = null;
     _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _rendered = null;
+    _stableRendered = null;
+    _cachedStyleSheet = null;
   }
 
   @override

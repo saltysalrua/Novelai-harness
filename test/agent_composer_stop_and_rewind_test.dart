@@ -375,6 +375,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
+    // 有最终正文时整轮过程默认收起为单行摘要，点开后可见配对后的单张工具步骤行
+    expect(find.byType(AgentProcessTimeline), findsOneWidget);
+    expect(find.byType(ToolResultBlock), findsNothing);
+    expect(find.byType(ToolCallBlock), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AgentProcessTimeline),
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.byType(ToolCallBlock), findsOneWidget);
     expect(find.byType(ToolResultBlock), findsNothing);
     expect(find.textContaining('"query": "silver_hair"'), findsNothing);
@@ -705,6 +718,15 @@ void main() {
 
     await render();
     expect(tester.takeException(), isNull);
+    expect(find.byType(AgentProcessTimeline), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AgentProcessTimeline),
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.byType(ToolCallBlock), findsNWidgets(4));
     await tester.tap(
       find.descendant(

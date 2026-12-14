@@ -74,6 +74,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   final ScrollController _inputScrollController = ScrollController();
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
+  final GlobalKey _fieldSubtreeKey = GlobalKey();
   final LayerLink _layerLink = LayerLink();
   final Object _composerTapRegionGroupId = Object();
   final OverlayPortalController _overlayController = OverlayPortalController();
@@ -717,50 +718,77 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       listenable: Listenable.merge([_inputFocusNode, _inputController]),
       builder: (context, _) {
         final text = _inputController.text;
-        final isMultilineShape =
-            hasExtraRows || text.contains('\n') || text.length > 26;
-        final radius = isMultilineShape ? AppRadius.xl : AppRadius.pill;
+        final isExpanded =
+            hasExtraRows || text.contains('\n') || text.runes.length >= 16;
+        // 统一 radius=25 + left/right/bottom=7 (25 - 7 = 18 = 36px 按钮半径)：
+        // 单行(50px)为全圆药丸，展开时仅顶部向上舒展，底部 + / 上下文 / 发送按钮 0px 位移纹丝不动。
+        const radius = 25.0;
         final borderColor = _inputFocusNode.hasFocus
             ? colors.primary.withValues(alpha: 0.55)
             : null;
+        final fieldWidget = KeyedSubtree(
+          key: _fieldSubtreeKey,
+          child: _buildMessageField(
+            compactSingleLine: true,
+            compactExpanded: isExpanded,
+          ),
+        );
 
         return AppFloatingDock(
           key: const ValueKey('mobile_chat_floating_composer'),
           surface: AppFloatingDockSurface.glassDock,
           radius: radius,
           borderColor: borderColor,
-          padding: EdgeInsets.fromLTRB(
-            7,
-            hasExtraRows ? 6 : 7,
-            7,
-            7,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildImplicitAutoLinksPreview(),
-              _buildAttachmentPreview(),
-              Row(
-                crossAxisAlignment: isMultilineShape
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.center,
-                children: [
-                  plusButton,
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _buildMessageField(compactSingleLine: true),
+          padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
+          child: AnimatedSize(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.fast,
+            ),
+            curve: AppMotionCurves.smoothOut,
+            alignment: Alignment.bottomCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildImplicitAutoLinksPreview(),
+                _buildAttachmentPreview(),
+                if (isExpanded) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
+                    child: fieldWidget,
                   ),
-                  const SizedBox(width: 2),
-                  SizedBox(
-                    height: 36,
-                    child: Center(child: contextStatus),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      plusButton,
+                      const Spacer(),
+                      SizedBox(
+                        height: 36,
+                        child: Center(child: contextStatus),
+                      ),
+                      const SizedBox(width: 4),
+                      send,
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  send,
-                ],
-              ),
-            ],
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      plusButton,
+                      const SizedBox(width: 6),
+                      Expanded(child: fieldWidget),
+                      const SizedBox(width: 2),
+                      SizedBox(
+                        height: 36,
+                        child: Center(child: contextStatus),
+                      ),
+                      const SizedBox(width: 4),
+                      send,
+                    ],
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -969,7 +997,10 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
   }
 
-  Widget _buildMessageField({bool compactSingleLine = false}) {
+  Widget _buildMessageField({
+    bool compactSingleLine = false,
+    bool compactExpanded = false,
+  }) {
     final colors = context.colors;
     return CompositedTransformTarget(
       link: _layerLink,
@@ -989,23 +1020,28 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
               scrollPadding: EdgeInsets.zero,
               minLines: compactSingleLine ? 1 : 2,
               maxLines: 5,
-              textAlignVertical: compactSingleLine
+              textAlignVertical: compactSingleLine && !compactExpanded
                   ? TextAlignVertical.center
                   : null,
               style: TextStyle(
-                fontSize: 13.5,
-                height: compactSingleLine ? 1.3 : 1.45,
+                fontSize: compactExpanded ? 14 : 13.5,
+                height: compactSingleLine && !compactExpanded ? 1.3 : 1.45,
                 color: colors.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: context.l10n.chatInputHint,
-                hintMaxLines: compactSingleLine ? 1 : null,
+                hintMaxLines: compactSingleLine && !compactExpanded ? 1 : null,
                 hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
                 isDense: true,
                 filled: false,
-                contentPadding: compactSingleLine
-                    ? const EdgeInsets.symmetric(horizontal: 4, vertical: 7)
-                    : const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                contentPadding: compactExpanded
+                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 4)
+                    : (compactSingleLine
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 7,
+                            )
+                          : const EdgeInsets.fromLTRB(12, 10, 12, 4)),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

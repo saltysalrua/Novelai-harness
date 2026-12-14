@@ -87,6 +87,9 @@ class _StudioViewState extends State<StudioView> {
   bool _hasMountedMobileComposer = false;
   StudioSidebarTab _mobileComposerTab = StudioSidebarTab.prompts;
 
+  /// 窄屏 Stage B 对话区是否存在活动文本选区（有选区时临时锁定 PageView 水平翻页）
+  bool _isChatTextSelected = false;
+
   /// 窄屏跨屏工作流状态追踪 (用于生成/定位编辑/修复/批注发送时的自动流转)
   bool _isNarrowViewport = false;
   bool _wasGenerating = false;
@@ -124,6 +127,7 @@ class _StudioViewState extends State<StudioView> {
       _isMobileComposerOpen,
       _mobileComposerTab,
       _mobilePageIndex,
+      _isChatTextSelected,
     );
   }
 
@@ -418,6 +422,7 @@ class _StudioViewState extends State<StudioView> {
         hasAnyFullOverlay ||
         isAnnotating ||
         isMobileHistoryOpen ||
+        (_isChatTextSelected && _mobilePageIndex == 1) ||
         (isEditingPositions && _mobilePageIndex == 0);
     final showStageChrome =
         !isAnnotating && !isEditingPositions && !isMobileHistoryOpen;
@@ -497,6 +502,10 @@ class _StudioViewState extends State<StudioView> {
                           viewModel: _viewModel,
                           onEscape: _handleGlobalEsc,
                           onOverlayViewChanged: _onChatOverlayViewChanged,
+                          onSelectionActiveChanged: (active) {
+                            if (_isChatTextSelected == active) return;
+                            setState(() => _isChatTextSelected = active);
+                          },
                         ),
                       ),
                     ),
@@ -824,7 +833,10 @@ class _StudioViewState extends State<StudioView> {
     if (index < 0 || index > 1) return;
     if (_mobilePageIndex != index) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() => _mobilePageIndex = index);
+      setState(() {
+        _mobilePageIndex = index;
+        if (index != 1) _isChatTextSelected = false;
+      });
     }
     if (!animate) return;
     if (_mobilePageController.hasClients) {
@@ -853,7 +865,10 @@ class _StudioViewState extends State<StudioView> {
   void _onMobilePageChanged(int index) {
     if (_mobilePageIndex != index) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() => _mobilePageIndex = index);
+      setState(() {
+        _mobilePageIndex = index;
+        if (index != 1) _isChatTextSelected = false;
+      });
     }
   }
 

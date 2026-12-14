@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import '../../../core/context_l10n.dart';
+import '../../../../core/harness/reply_marker.dart';
 import '../../../../core/harness/tools/ask_user_tool.dart';
 import '../../../../core/harness/types.dart';
 import '../../../../data/models/novelai_models.dart';
@@ -19,9 +20,11 @@ import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
+import '../../../core/widgets/stable_edge_selection.dart';
 import '../../../core/widgets/stable_scrollbar.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../view_models/studio_view_model.dart';
+import 'agent_chat_blocks.dart';
 import 'agent_chat_input_bar.dart';
 import 'agent_chat_messages.dart';
 import 'agent_rewind_view.dart';
@@ -45,12 +48,16 @@ class AgentChatCard extends StatefulWidget {
   /// 覆盖视图 (会话抽屉 / 历史回溯) 开合通知：宿主据此刷新系统返回键判态
   final VoidCallback? onOverlayViewChanged;
 
+  /// 对话区存在活动文本选区时的通知：窄屏宿主据此临时锁定水平翻页，避免拖选或调手柄时误切页
+  final ValueChanged<bool>? onSelectionActiveChanged;
+
   const AgentChatCard({
     super.key,
     required this.viewModel,
     this.onEscape,
     this.compact = false,
     this.onOverlayViewChanged,
+    this.onSelectionActiveChanged,
   });
 
   @override
@@ -75,8 +82,11 @@ class AgentChatCardState extends State<AgentChatCard> {
   final Set<String> _knownMessageIds = {};
   bool _initialMessagesCaptured = false;
   List<AgentMessage>? _lastPairedMessages;
-  ({Map<int, List<AgentMessage?>> pairedByAssistant, Set<int> mergedToolIndices})?
-      _cachedPairing;
+  ({
+    Map<int, List<AgentProcessStep>> processStepsByAnchor,
+    Set<int> hiddenIndices,
+  })?
+  _cachedTurnLayout;
 
   bool _sameMessageSnapshot(
     List<AgentMessage> cached,
@@ -653,6 +663,8 @@ class AgentChatCardState extends State<AgentChatCard> {
           _clearExtentFreeze();
           _messageWidgetCache.clear();
           _knownMessageIds.clear();
+          _lastPairedMessages = null;
+          _cachedTurnLayout = null;
           _initialMessagesCaptured = false;
           _scrollToBottom(animate: false);
         }

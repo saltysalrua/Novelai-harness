@@ -1,12 +1,46 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../../../core/harness/reply_marker.dart';
+import '../../../../core/harness/types.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_transitions.dart';
 
-/// 通用折叠块: 头部行 + 可展开主体 (现代卡片/胶囊风格，默认折叠)
+/// 一轮 Agent 响应内的统一过程步骤模型（跨多条中间助手/工具消息聚合）
+sealed class AgentProcessStep {
+  const AgentProcessStep();
+}
+
+/// 思考过程步骤
+final class AgentThoughtStep extends AgentProcessStep {
+  final String sourceMessageId;
+  final String text;
+
+  const AgentThoughtStep({
+    required this.sourceMessageId,
+    required this.text,
+  });
+}
+
+/// 工具调用与配对结果步骤
+final class AgentToolStep extends AgentProcessStep {
+  final String sourceMessageId;
+  final int callIndex;
+  final ToolCall call;
+  final AgentMessage? result;
+
+  const AgentToolStep({
+    required this.sourceMessageId,
+    required this.callIndex,
+    required this.call,
+    this.result,
+  });
+}
+
+/// 通用折叠块: 头部行 + 可展开主体 (支持无框极简与胶囊卡片双样式)
 class CollapsibleTile extends StatefulWidget {
   final Widget header;
   final Widget? body;
@@ -29,6 +63,16 @@ class CollapsibleTile extends StatefulWidget {
   final EdgeInsetsGeometry headerPadding;
   final EdgeInsetsGeometry bodyPadding;
 
+  /// 为 true 时折叠箭头紧跟在头部内容后方 (Gemini 风格)，为 false 时固定在最右侧
+  final bool inlineChevron;
+
+  /// 是否渲染折叠指示箭头 (时间线内嵌工具详情行可设为 false 保持界面极简)
+  final bool showChevron;
+
+  /// 为 true 时使用 Gemini 风格的右箭头 `›` 展开顺时针旋转 90° 为 `⌄`；
+  /// 为 false 时使用经典的向下箭头 `⌄` 翻转。
+  final bool rotateChevronRightToDown;
+
   const CollapsibleTile({
     super.key,
     required this.header,
@@ -43,6 +87,9 @@ class CollapsibleTile extends StatefulWidget {
     this.borderRadius = AppRadius.md,
     this.headerPadding = const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     this.bodyPadding = const EdgeInsets.fromLTRB(10, 0, 10, 10),
+    this.inlineChevron = false,
+    this.showChevron = true,
+    this.rotateChevronRightToDown = false,
   });
 
   @override
@@ -115,6 +162,39 @@ class _CollapsibleTileState extends State<CollapsibleTile>
     }
   }
 
+  Widget _buildChevron(Color color) {
+    if (widget.rotateChevronRightToDown) {
+      return AnimatedBuilder(
+        animation: _curved,
+        builder: (context, child) => Transform.rotate(
+          angle: _curved.value * (math.pi / 2),
+          child: child,
+        ),
+        child: Icon(
+          Icons.chevron_right_rounded,
+          size: 17,
+          color: color,
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _curved,
+      builder: (context, child) {
+        final scaleY = 1.0 - 2.0 * _curved.value;
+        return Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+          child: child,
+        );
+      },
+      child: Icon(
+        Icons.keyboard_arrow_down_rounded,
+        size: 16,
+        color: color,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -129,28 +209,23 @@ class _CollapsibleTileState extends State<CollapsibleTile>
         InkWell(
           onTap: hasBody ? _handleToggle : null,
           borderRadius: BorderRadius.circular(widget.borderRadius),
+          hoverColor: colors.textPrimary.withValues(alpha: 0.04),
+          splashColor: colors.textPrimary.withValues(alpha: 0.06),
           child: Padding(
             padding: widget.headerPadding,
             child: Row(
+              mainAxisSize: widget.inlineChevron
+                  ? MainAxisSize.min
+                  : MainAxisSize.max,
               children: [
-                Expanded(child: widget.header),
-                if (hasBody)
-                  AnimatedBuilder(
-                    animation: _curved,
-                    builder: (context, child) {
-                      final scaleY = 1.0 - 2.0 * _curved.value;
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                        child: child,
-                      );
-                    },
-                    child: Icon(
-                      Icons.expand_more,
-                      size: 14,
-                      color: colors.textMuted,
-                    ),
-                  ),
+                if (widget.inlineChevron)
+                  Flexible(child: widget.header)
+                else
+                  Expanded(child: widget.header),
+                if (hasBody && widget.showChevron) ...[
+                  SizedBox(width: widget.inlineChevron ? 4 : 6),
+                  _buildChevron(colors.textMuted),
+                ],
               ],
             ),
           ),
@@ -187,7 +262,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
                   ),
                 );
               },
-              // 展开或动画期间构建一次并缓存 child，避免 250ms 展开帧循环重复执行 bodyBuilder (如 JSON 格式化)
+              // 展开或动画期间构建一次并缓存 child，避免展开帧循环重复执行 bodyBuilder (如 JSON 格式化)
               child: (expanded || !_controller.isDismissed)
                   ? Padding(
                       padding: widget.bodyPadding,
@@ -220,7 +295,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
   }
 }
 
-/// 思考过程块: 柔和胶囊卡片，默认折叠只显示单行预览；点击或 Ctrl+O 全局展开
+/// 思考过程块 (用于流式思考及独立展示): Gemini 极简无框风格
 ///
 /// [forceExpanded] 为 ViewModel 的 Ctrl+O 全局开关，开启时叠加本地展开状态
 /// 直接展开全文，关闭后恢复各自的折叠状态。
@@ -257,73 +332,139 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final expanded = _expanded || widget.forceExpanded;
-    // 展示层兜底：模型在思考里回显的 [回复 #N] 标记不进 UI
     final thoughts = ReplyMarker.strip(widget.thoughts);
-    final preview = firstNonEmptyLine(thoughts);
+    final preview = firstCleanProcessLine(thoughts);
     final headerText = preview.isNotEmpty
         ? preview
-        : (context.maybeL10n?.chatThinkingProcess ?? '...');
+        : (context.maybeL10n?.chatThinkingProcess ?? '思考过程');
     final shimmerActive = widget.isThinking && !expanded;
 
     return CollapsibleTile(
       margin: const EdgeInsets.only(bottom: 4),
-      backgroundColor: expanded
-          ? colors.mutedBackground.withValues(alpha: 0.35)
-          : Colors.transparent,
-      borderColor: expanded ? colors.borderSubtle : null,
       borderRadius: AppRadius.md,
-      headerPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      bodyPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      inlineChevron: true,
+      rotateChevronRightToDown: true,
+      headerPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      bodyPadding: const EdgeInsets.fromLTRB(0, 6, 4, 8),
       isExpanded: expanded,
       animate: _animateNext,
       onToggle: () => setState(() {
         _animateNext = true;
         _expanded = !_expanded;
       }),
-      header: Row(
-        children: [
-          Icon(Icons.psychology_outlined, size: 13, color: colors.textMuted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: SelectionContainer.disabled(
-              child: shimmerActive
-                  ? AppShimmerText(
-                      text: headerText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      baseColor: colors.textMuted,
-                      highlightColor: colors.textPrimary,
-                      style: const TextStyle(fontSize: 12),
-                    )
-                  : Text(
-                      headerText,
-                      maxLines: 1,
-                      overflow: expanded ? null : TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: colors.textMuted),
-                    ),
-            ),
-          ),
-        ],
+      header: SelectionContainer.disabled(
+        child: shimmerActive
+            ? AppShimmerText(
+                text: headerText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                baseColor: colors.textSecondary,
+                highlightColor: colors.textPrimary,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
+              )
+            : Text(
+                headerText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                  color: colors.textSecondary,
+                ),
+              ),
       ),
       bodyBuilder: (context) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.only(left: 10),
+        margin: const EdgeInsets.only(left: 8.5),
+        padding: const EdgeInsets.only(left: 17.5),
         decoration: BoxDecoration(
           border: Border(
-            left: BorderSide(color: colors.borderDefault, width: 2),
+            left: BorderSide(
+              color: colors.borderDefault.withValues(alpha: 0.85),
+              width: 1.0,
+            ),
           ),
         ),
         child: SelectableText(
-          thoughts,
+          sanitizeThoughtParagraphs(thoughts),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             color: colors.textSecondary,
-            height: 1.5,
+            height: 1.6,
           ),
         ),
       ),
     );
   }
+}
+
+final RegExp _leadingMarkdownNoise = RegExp(r'^(?:#{1,6}\s+|[-*•]\s+|\d+\.\s+)');
+final RegExp _boldDoubleAsterisk = RegExp(r'\*\*([^*]+)\*\*');
+final RegExp _boldDoubleUnderscore = RegExp(r'__([^_]+)__');
+final RegExp _inlineCodeTick = RegExp(r'`([^`]+)`');
+final RegExp _trailingPunctNoise = RegExp(r'[:：;；\s]+$');
+final RegExp _multiSpace = RegExp(r'\s{2,}');
+
+/// 清洗过程摘要/标题单行文本：去除 Markdown 星号/井号、列表符与末尾多余冒号。
+String sanitizeProcessLine(String raw) {
+  var text = ReplyMarker.strip(raw).trim();
+  if (text.isEmpty) return '';
+  text = text.replaceFirst(_leadingMarkdownNoise, '');
+  text = text.replaceAllMapped(_boldDoubleAsterisk, (m) => m.group(1) ?? '');
+  text = text.replaceAllMapped(_boldDoubleUnderscore, (m) => m.group(1) ?? '');
+  text = text.replaceAllMapped(_inlineCodeTick, (m) => m.group(1) ?? '');
+  text = text.replaceAll('**', '').replaceAll('__', '');
+  text = text.replaceFirst(_trailingPunctNoise, '');
+  text = text.replaceAll(_multiSpace, ' ').trim();
+  return text;
+}
+
+/// 清洗多段思考正文：剥离显眼 Markdown 粗体/标题符号，保留干净自然段排版。
+String sanitizeThoughtParagraphs(String raw) {
+  final stripped = ReplyMarker.strip(raw).trim();
+  if (stripped.isEmpty) return '';
+  final lines = stripped.split('\n');
+  final cleaned = <String>[];
+  for (final rawLine in lines) {
+    final trimmed = rawLine.trim();
+    if (trimmed.isEmpty) {
+      if (cleaned.isNotEmpty && cleaned.last.isNotEmpty) {
+        cleaned.add('');
+      }
+      continue;
+    }
+    var line = trimmed.replaceFirst(_leadingMarkdownNoise, '');
+    line = line.replaceAllMapped(_boldDoubleAsterisk, (m) => m.group(1) ?? '');
+    line = line.replaceAllMapped(
+      _boldDoubleUnderscore,
+      (m) => m.group(1) ?? '',
+    );
+    line = line.replaceAll('**', '');
+    cleaned.add(line.trim());
+  }
+  while (cleaned.isNotEmpty && cleaned.last.isEmpty) {
+    cleaned.removeLast();
+  }
+  return cleaned.join('\n');
+}
+
+/// 仅扫描到第一条清洗后有效的单行文本（用于流式与摘要，不拆分整段全文）。
+String firstCleanProcessLine(String text) {
+  var start = 0;
+  while (start < text.length) {
+    final end = text.indexOf('\n', start);
+    final line = text.substring(start, end < 0 ? text.length : end);
+    final cleaned = sanitizeProcessLine(line);
+    if (cleaned.isNotEmpty) return cleaned;
+    if (end < 0) break;
+    start = end + 1;
+  }
+  return '';
 }
 
 /// 只扫描到第一条有效行，流式更新时不拆分整段思考文本。
