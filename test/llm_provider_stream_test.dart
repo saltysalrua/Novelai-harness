@@ -1435,6 +1435,78 @@ void main() {
       expect(genConfig['tool_choice'], 'none');
     });
   });
+
+  group('ResponseTruncatedEvent 协议解析', () {
+    test('Chat Completions finish_reason=length 发出截断事件并容错残缺工具参数', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(
+                'data: ${jsonEncode({
+                  'choices': [
+                    {
+                      'delta': {
+                        'tool_calls': [
+                          {
+                            'index': 0,
+                            'id': 'call_1',
+                            'function': {'name': 'echo_protocol', 'arguments': '{"text":"cut'},
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                })}\n'
+                'data: ${jsonEncode({
+                  'choices': [
+                    {'delta': {}, 'finish_reason': 'length'},
+                  ],
+                })}\n'
+                'data: [DONE]\n',
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: [], tools: const [_ProtocolEchoTool()])
+          .toList();
+      expect(events.whereType<ResponseTruncatedEvent>().single.reason, 'length');
+      expect(events.whereType<ToolCallEvent>().single.toolCall.name, 'echo_protocol');
+      expect(events.whereType<ErrorEvent>(), isEmpty);
+    });
+
+    test('Anthropic /v1/messages stop_reason=max_tokens 发出截断事件', () async {
+      final provider = OpenAiCompatibleProvider(
+        baseUrl: 'https://api.anthropic.com/v1/messages',
+        apiKey: 'test-key',
+        model: 'claude-sonnet-4-5',
+        client: MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(
+                'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"echo_protocol"}}\n\n'
+                'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"text\\":\\"ok\\"}"}}\n\n'
+                'event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\n'
+                'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":12}}\n\n'
+                'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: [], tools: const [_ProtocolEchoTool()])
+          .toList();
+      expect(events.whereType<ResponseTruncatedEvent>().single.reason, 'max_tokens');
+      expect(events.whereType<ToolCallEvent>().single.toolCall.name, 'echo_protocol');
+    });
+  });
 }
 
 class _SimpleTestTool extends AgentTool {

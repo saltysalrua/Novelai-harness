@@ -402,6 +402,7 @@ class AnthropicMessages {
       reasoningRecords: records,
       toolCalls: calls,
       usage: parsedUsage,
+      truncatedReason: stop == 'max_tokens' ? 'max_tokens' : null,
     );
   }
 
@@ -495,6 +496,7 @@ class AnthropicMessagesCompletion {
   final TokenUsage? usage;
   final String? error;
   final bool transientError;
+  final String? truncatedReason;
 
   const AnthropicMessagesCompletion({
     this.text = '',
@@ -504,6 +506,7 @@ class AnthropicMessagesCompletion {
     this.usage,
     this.error,
     this.transientError = false,
+    this.truncatedReason,
   });
 
   bool get failed => error != null;
@@ -599,6 +602,8 @@ class AnthropicMessagesStreamParser {
       );
     } else if (!hasTextOrTool && records.isEmpty && stop == 'max_tokens') {
       events.add(const ErrorEvent('Anthropic 响应不完整: max_tokens'));
+    } else if (stop == 'max_tokens') {
+      events.add(const ResponseTruncatedEvent('max_tokens'));
     }
     if (!_usageEmitted && _usage != null && _usage!.total > 0) {
       _usageEmitted = true;

@@ -6686,6 +6686,84 @@ abstract class AppLocalizations {
   /// **'仅在网关支持时启用，帮助同一会话路由至同一缓存；不保证命中。'**
   String get settingsCacheAffinityDesc;
 
+  /// No description provided for @settingsCachePolicy.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示词缓存'**
+  String get settingsCachePolicy;
+
+  /// No description provided for @settingsCacheTierOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get settingsCacheTierOff;
+
+  /// No description provided for @settingsCacheTierStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准缓存（默认）'**
+  String get settingsCacheTierStandard;
+
+  /// No description provided for @settingsCacheTierLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'长保留（1h / 24h）'**
+  String get settingsCacheTierLong;
+
+  /// No description provided for @settingsCacheAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级缓存兼容'**
+  String get settingsCacheAdvanced;
+
+  /// No description provided for @settingsCacheFormatOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存格式覆写'**
+  String get settingsCacheFormatOverride;
+
+  /// No description provided for @settingsCacheAffinityAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get settingsCacheAffinityAuto;
+
+  /// No description provided for @settingsCacheAffinityDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get settingsCacheAffinityDisabled;
+
+  /// No description provided for @chatQueueSteer.
+  ///
+  /// In zh, this message translates to:
+  /// **'插话纠偏'**
+  String get chatQueueSteer;
+
+  /// No description provided for @chatQueueFollowUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺延排队'**
+  String get chatQueueFollowUp;
+
+  /// No description provided for @chatQueueSteerTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'下轮工具完成后立即插话纠偏 (Ctrl+Enter)'**
+  String get chatQueueSteerTooltip;
+
+  /// No description provided for @chatQueueFollowUpTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前任务结束后再顺延发送 (Enter)'**
+  String get chatQueueFollowUpTooltip;
+
+  /// No description provided for @chatQueueSendTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入队列发送'**
+  String get chatQueueSendTooltip;
+
   /// No description provided for @cacheUsageUnreported.
   ///
   /// In zh, this message translates to:

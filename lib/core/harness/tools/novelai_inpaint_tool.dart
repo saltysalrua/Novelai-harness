@@ -305,6 +305,7 @@ class NovelAiInpaintTool extends AgentTool {
   }) : super(
          name: 'novelai_inpaint',
          label: '局部修复 / 焦点特写重绘',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '对画板图片或本地图片执行局部修复：focus（默认，自动外延并上采样至 1MP 潜空间，适合五官/手部/细节，须传 rect 或 annotation_id）或 standard（大面积重绘）。\n'
              '选区二选一：rect（自动识别归一化 [ymin,xmin,ymax,xmax]、百分比 0~100、像素坐标或 {left,top,width,height}）或 annotation_id（来自 image_annotations(action: "view")）。\n'

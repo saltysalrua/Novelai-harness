@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
@@ -1369,9 +1370,11 @@ void main() {
       expect(bodies.last.containsKey('prompt_cache_key'), isFalse);
     });
 
-    test('Responses 提示缓存：auto 模式且非 api.openai.com 端点不写缓存字段', () async {
+    test('Responses 提示缓存：auto 模式 /v1/responses 端点默认写缓存字段与亲和头，off 不写', () async {
       final bodies = <Map<String, dynamic>>[];
+      final headersList = <Map<String, String>>[];
       final client = MockClient.streaming((request, body) async {
+        headersList.add(request.headers);
         bodies.add(
           jsonDecode(utf8.decode(await body.toBytes())) as Map<String, dynamic>,
         );
@@ -1397,13 +1400,15 @@ void main() {
           200,
         );
       });
-      final provider = OpenAiCompatibleProvider(
+      final isolatedCache = EndpointCapabilityCache();
+      final autoProvider = OpenAiCompatibleProvider(
         baseUrl: 'https://proxy.test/v1/responses',
         apiKey: 'test-key',
         model: 'gpt-5',
+        capabilityCache: isolatedCache,
         client: client,
       );
-      await provider
+      await autoProvider
           .streamChat(
             messages: const [],
             tools: const [],
@@ -1411,8 +1416,28 @@ void main() {
           )
           .toList();
 
-      expect(bodies.single.containsKey('prompt_cache_key'), isFalse);
-      expect(bodies.single.containsKey('prompt_cache_retention'), isFalse);
+      expect(bodies.last['prompt_cache_key'], 'session-abc');
+      expect(headersList.last['x-session-affinity'], 'session-abc');
+
+      final offProvider = OpenAiCompatibleProvider(
+        baseUrl: 'https://proxy.test/v1/responses',
+        apiKey: 'test-key',
+        model: 'gpt-5',
+        cacheConfig: const LlmCacheConfig(mode: LlmCacheMode.off),
+        capabilityCache: isolatedCache,
+        client: client,
+      );
+      await offProvider
+          .streamChat(
+            messages: const [],
+            tools: const [],
+            promptCacheKey: 'session-abc',
+          )
+          .toList();
+
+      expect(bodies.last.containsKey('prompt_cache_key'), isFalse);
+      expect(bodies.last.containsKey('prompt_cache_retention'), isFalse);
+      expect(headersList.last.containsKey('x-session-affinity'), isFalse);
     });
 
     test('Responses 开启思考：400 拒绝 include 时去字段重发且后续不再附带', () async {

@@ -112,6 +112,7 @@ class NovelAiGenerateTool extends AgentTool {
   }) : super(
          name: 'novelai_generate',
          label: '图像生成',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '使用工作台当前参数触发 NovelAI 绘图；如需改词或调参，应先调用 update_studio_parameters（可同轮按序调用）。预计扣点时自动向用户确认。',
          parameters: const {'type': 'object', 'properties': {}},
@@ -319,6 +320,7 @@ class NovelAiUpscaleTool extends AgentTool {
   }) : super(
          name: 'novelai_upscale',
          label: 'NovelAI 图像超分放大',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '调用 NovelAI 官方超分算法 (V5 换代新模型，固定倍率输出) 将指定图片无损放大。'
              '按输入面积分档计费（Opus 用户输入不超 640x640 免费），预计消耗非零时会先向用户确认。',

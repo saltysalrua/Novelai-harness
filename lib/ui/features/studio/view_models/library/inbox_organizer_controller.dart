@@ -576,6 +576,7 @@ class InboxOrganizerController extends ChangeNotifier {
             case TurnEndEvent():
             case ThoughtSignatureEvent():
             case ReasoningSnapshotEvent():
+            case ResponseTruncatedEvent():
             case CompactionEvent():
               break;
           }

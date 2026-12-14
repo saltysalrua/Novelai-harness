@@ -127,6 +127,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
   }) : super(
          name: 'add_character_prompt',
          label: '添加角色',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '为工作台添加一个多角色提示词 (V5 最多 22 个，V4/V4.5 最多 6 个)；'
              '需要一次添加复数角色时改用 characters 数组，一次调用即可，不要逐条多次调用。'
@@ -292,6 +293,7 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
   }) : super(
          name: 'update_character_prompt',
          label: '修改角色',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '按 ID 修改已有的角色提示词，只需传入要修改的字段 (名称/正负提示词/启停/定位坐标)，未传入的字段保持不变。'
              '一次修改复数角色时用 updates 数组 (每项含 id 与要改的字段)，避免逐条多次调用。'
@@ -490,6 +492,7 @@ class NovelAiRemoveCharacterPromptTool extends AgentTool {
   }) : super(
          name: 'remove_character_prompt',
          label: '删除角色',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '按 ID 删除角色提示词并同步到工作台 UI；'
              '删除复数角色时用 ids 数组一次完成，不要逐条多次调用。',
@@ -589,6 +592,7 @@ class CharacterPromptsTool extends AgentTool {
        super(
          name: 'character_prompts',
          label: '角色提示词管理',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '统一管理多主体/角色提示词槽位。通过 action 选择操作：\n'
              '- list: 查看当前全部角色槽位与定位模式；\n'

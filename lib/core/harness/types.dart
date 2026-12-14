@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'providers/cache_stats.dart';
 
 /// Pi 用量口径：input 仅含未缓存输入，缓存读写独立计数。
 class TokenUsage {
@@ -111,13 +112,21 @@ class SessionCacheHealth {
   final int activeTotalInput;
   final int activeCacheRead;
   final int midSessionResets;
+  final int missedTokens;
+  final int missCount;
+  final CacheMissCause? lastMissCause;
 
   const SessionCacheHealth({
     this.activeTurns = 0,
     this.activeTotalInput = 0,
     this.activeCacheRead = 0,
     this.midSessionResets = 0,
+    this.missedTokens = 0,
+    this.missCount = 0,
+    this.lastMissCause,
   });
+
+  String? get lastMissReason => lastMissCause?.label;
 
   double? get activeHitRate =>
       activeTotalInput > 0 ? activeCacheRead / activeTotalInput : null;
@@ -125,6 +134,7 @@ class SessionCacheHealth {
   static SessionCacheHealth analyze(
     List<AgentMessage> messages, {
     Duration idleThreshold = const Duration(minutes: 5),
+    Set<String> compactionBoundaryIds = const {},
   }) {
     var activeTurns = 0;
     var activeTotalInput = 0;
@@ -156,11 +166,20 @@ class SessionCacheHealth {
       prevKey = key;
     }
 
+    final waste = analyzeSessionCacheMisses(
+      messages,
+      compactionBoundaryIds: compactionBoundaryIds,
+      shortCacheTtlMs: idleThreshold.inMilliseconds,
+    );
+
     return SessionCacheHealth(
       activeTurns: activeTurns,
       activeTotalInput: activeTotalInput,
       activeCacheRead: activeCacheRead,
       midSessionResets: midSessionResets,
+      missedTokens: waste.totalMissedTokens,
+      missCount: waste.missCount,
+      lastMissCause: waste.lastMissCause,
     );
   }
 }
@@ -738,6 +757,47 @@ class AgentMessage {
     );
   }
 
+  /// 剥离跨模型/跨供应商的思维链推理与加密签名元数据，保留其余全部消息字段与图片状态。
+  AgentMessage withoutReasoningMetadata() {
+    final cleanedCalls = toolCalls
+        ?.map(
+          (tc) => ToolCall(
+            id: tc.id,
+            name: tc.name,
+            arguments: tc.arguments,
+          ),
+        )
+        .toList();
+    final copy = AgentMessage(
+      id: id,
+      role: role,
+      content: content,
+      thoughts: '',
+      thoughtSignature: null,
+      reasoningRecords: const [],
+      replyNumber: replyNumber,
+      toolCalls: cleanedCalls,
+      toolCallId: toolCallId,
+      toolName: toolName,
+      isError: isError,
+      usage: usage,
+      provider: provider,
+      model: model,
+      addedTools: addedTools,
+      removedToolNames: removedToolNames,
+      imageBase64: _imageBase64,
+      imageFilePath: imageFilePath,
+      imageMimeType: imageMimeType,
+      images: images,
+      llmContext: llmContext,
+      imageEpoch: imageEpoch,
+      isStreaming: isStreaming,
+      createdAt: createdAt,
+    );
+    copy._imageBytes = _imageBytes;
+    return copy;
+  }
+
   Map<String, dynamic> toOpenAiJson() {
     final map = <String, dynamic>{'role': role.value, 'content': content};
     if (toolCalls != null && toolCalls!.isNotEmpty) {
@@ -810,6 +870,12 @@ class ToolCallEvent extends HarnessEvent {
   ToolCallEvent(this.toolCall);
 }
 
+/// 模型输出因触及最大 Token 上限被截断（如 `finish_reason: "length"` / `stop_reason: "max_tokens"`）。
+class ResponseTruncatedEvent extends HarnessEvent {
+  final String reason;
+  const ResponseTruncatedEvent(this.reason);
+}
+
 class ToolResultEvent extends HarnessEvent {
   final ToolResult result;
   ToolResultEvent(this.result);
@@ -841,11 +907,23 @@ class ErrorEvent extends HarnessEvent {
   /// 可本地化的应用内置错误；null 表示 [error] 应原样展示。
   final HarnessErrorCode? code;
 
-  /// 是否为瞬态错误 (网络抖动 / 429 / 5xx / 流中断 / 空响应)。
-  /// true 时 Harness 会指数退避自动重试，false 则直接终止本轮对话。
+  /// 是否为瞬态错误 (网络抖动 / 409 / 429 / 5xx / 流中断 / 空响应)。
+  /// true 时 Harness 会退避自动重试，false 则直接终止本轮对话。
   final bool transient;
 
-  const ErrorEvent(this.error, {this.transient = false, this.code});
+  /// 服务端通过 `retry-after-ms` / `retry-after` 指定的退避等待时间。
+  final Duration? retryAfter;
+
+  /// 服务端通过 `x-should-retry` 显式指示的是否允许重试标志。
+  final bool? serverShouldRetry;
+
+  const ErrorEvent(
+    this.error, {
+    this.transient = false,
+    this.code,
+    this.retryAfter,
+    this.serverShouldRetry,
+  });
 }
 
 /// 一轮流式请求失败后的自动重试通知 (退避等待前发出)

@@ -95,6 +95,7 @@ extension AgentCompaction on AgentHarness {
         throw StateError('摘要未缩短上下文');
       }
       _compactionSummary = summary;
+      _compactedMemorySnapshot = memory.prompt;
       _contextStartIndex = cut;
       // 压缩重排了上下文起点，重置前缀缓存锚点，下一轮以最新系统提示词和已挂载工具重新锚定。
       _resetMidConversationAnchor(clearMountedTools: false);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../types.dart';
 import 'endpoint_capability_cache.dart';
@@ -16,9 +17,55 @@ class ProviderHttpTransport {
   /// 兼容先回 200 响应头但深度思考阶段较久无数据帧的网关。
   static const Duration streamIdleTimeout = Duration(seconds: 180);
 
-  /// 判定 HTTP 状态码是否为瞬态可重试错误 (请求超时 / 频控 / 服务端临时故障)
+  /// 判定 HTTP 状态码是否为瞬态可重试错误 (请求超时 / 冲突 / 频控 / 服务端临时故障)
   static bool isTransientStatus(int code) =>
-      code == 408 || code == 429 || (code >= 500 && code <= 599);
+      code == 408 || code == 409 || code == 429 || (code >= 500 && code <= 599);
+
+  /// 解析服务端重试控制头（`x-should-retry`、`retry-after-ms`、`retry-after`）。
+  static ({Duration? retryAfter, bool? serverShouldRetry}) parseRetryHeaders(
+    Map<String, String> headers, {
+    DateTime? now,
+  }) {
+    if (headers.isEmpty) {
+      return (retryAfter: null, serverShouldRetry: null);
+    }
+    final lower = <String, String>{
+      for (final entry in headers.entries)
+        entry.key.toLowerCase(): entry.value.trim(),
+    };
+    bool? shouldRetry;
+    final rawShouldRetry = lower['x-should-retry']?.toLowerCase();
+    if (rawShouldRetry == 'true') {
+      shouldRetry = true;
+    } else if (rawShouldRetry == 'false') {
+      shouldRetry = false;
+    }
+
+    Duration? retryAfter;
+    final rawMs = lower['retry-after-ms'];
+    if (rawMs != null && rawMs.isNotEmpty) {
+      final ms = double.tryParse(rawMs);
+      if (ms != null && ms.isFinite && ms >= 0) {
+        retryAfter = Duration(microseconds: (ms * 1000).round());
+      }
+    }
+    if (retryAfter == null) {
+      final rawAfter = lower['retry-after'];
+      if (rawAfter != null && rawAfter.isNotEmpty) {
+        final seconds = double.tryParse(rawAfter);
+        if (seconds != null && seconds.isFinite && seconds >= 0) {
+          retryAfter = Duration(milliseconds: (seconds * 1000).round());
+        } else {
+          try {
+            final targetTime = HttpDate.parse(rawAfter);
+            final diff = targetTime.difference(now ?? DateTime.now().toUtc());
+            retryAfter = diff.isNegative ? Duration.zero : diff;
+          } catch (_) {}
+        }
+      }
+    }
+    return (retryAfter: retryAfter, serverShouldRetry: shouldRetry);
+  }
 
   /// 规范化即将发出的工具调用 ID，防止与历史消息 ID 碰撞。
   static List<ToolCall> normalizePendingToolCalls(
@@ -164,6 +211,39 @@ class ProviderHttpTransport {
         }
       }
       if (rejectedField == null) {
+        final tools = requestBody['tools'];
+        final hasToolsCacheControl =
+            tools is List &&
+            tools.any((t) => t is Map && t.containsKey('cache_control'));
+        if (hasToolsCacheControl &&
+            lower.contains('cache_control') &&
+            (lower.contains('tools') || lower.contains('tool')) &&
+            RegExp(
+              r'unsupported|not supported|unknown|unrecognized|not permitted|not allowed|extra inputs|invalid',
+            ).hasMatch(lower)) {
+          capabilityCache.markCacheFieldUnsupported(
+            endpoint,
+            model,
+            'tools.cache_control',
+          );
+          requestBody['tools'] = [
+            for (final tool in tools)
+              if (tool is Map)
+                Map<String, dynamic>.from(tool)..remove('cache_control')
+              else
+                tool,
+          ];
+          streamedResponse = await sendJsonPost(
+            client: client,
+            endpoint: endpoint,
+            apiKey: apiKey,
+            requestBody: requestBody,
+            cacheHeaders: cacheHeaders,
+            timeout: timeout,
+            abortTrigger: abortTrigger,
+          );
+          continue;
+        }
         final include = requestBody['include'];
         if (include is List &&
             include.contains('reasoning.encrypted_content') &&
@@ -199,12 +279,15 @@ class ProviderHttpTransport {
     return (streamedResponse, null);
   }
 
-  /// 读取非 200 HTTP 响应体并封装为 [ErrorEvent]。
+  /// 读取非 200 HTTP 响应体并封装为 [ErrorEvent]（附带服务端退避信号）。
   static Future<ErrorEvent> readHttpErrorEvent(
     http.StreamedResponse response, {
     Duration timeout = requestStartupTimeout,
     Completer<void>? abortTrigger,
   }) async {
+    final retrySignals = parseRetryHeaders(response.headers);
+    final transient =
+        retrySignals.serverShouldRetry ?? isTransientStatus(response.statusCode);
     try {
       final errBody = await readResponseText(
         response,
@@ -214,10 +297,17 @@ class ProviderHttpTransport {
       );
       return ErrorEvent(
         'LLM API 响应错误 (HTTP ${response.statusCode}): $errBody',
-        transient: isTransientStatus(response.statusCode),
+        transient: transient,
+        retryAfter: retrySignals.retryAfter,
+        serverShouldRetry: retrySignals.serverShouldRetry,
       );
     } catch (e) {
-      return ErrorEvent('网络请求异常: $e', transient: true);
+      return ErrorEvent(
+        '网络请求异常: $e',
+        transient: true,
+        retryAfter: retrySignals.retryAfter,
+        serverShouldRetry: retrySignals.serverShouldRetry,
+      );
     }
   }
 
@@ -246,6 +336,7 @@ class ProviderHttpTransport {
       String text,
       List<ToolCall> toolCalls,
       TokenUsage? usage,
+      String? truncatedReason,
     })
     Function(Map<String, dynamic> json)
     parseNonSseJson,
@@ -382,6 +473,9 @@ class ProviderHttpTransport {
           }
           for (final evt in contentEvents(completion.text)) {
             yield evt;
+          }
+          if (completion.truncatedReason != null) {
+            yield ResponseTruncatedEvent(completion.truncatedReason!);
           }
           calls.addAll(completion.toolCalls);
           streamCompleted = true;

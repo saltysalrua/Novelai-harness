@@ -117,6 +117,7 @@ extension AgentContext on AgentHarness {
   Map<String, Object?> exportContextState() => {
     'messageIds': _messages.map((m) => m.id).toList(),
     'summary': _compactionSummary,
+    'compactedMemoryPrompt': _compactedMemorySnapshot,
     'start': _contextStartIndex,
     'replySequence': _replySequence,
     'memory': memory.toJson(),
@@ -137,6 +138,8 @@ extension AgentContext on AgentHarness {
       if (state['summary'] case final String summary when summary.isNotEmpty) {
         _contextStartIndex = start;
         _compactionSummary = summary;
+        _compactedMemorySnapshot =
+            state['compactedMemoryPrompt'] as String? ?? memory.prompt;
       }
     }
     if (state['replySequence'] case final int next when next > _replySequence) {

@@ -136,10 +136,12 @@ class OpenAiResponsesStreamParser {
             ? response['incomplete_details']
             : json['incomplete_details'];
         final reason = details is Map ? details['reason'] : null;
+        final reasonText = reason is String && reason.isNotEmpty
+            ? reason
+            : 'unknown';
         return [
-          ErrorEvent(
-            'Responses API 响应不完整: ${reason is String && reason.isNotEmpty ? reason : 'unknown'}',
-          ),
+          ResponseTruncatedEvent(reasonText),
+          ErrorEvent('Responses API 响应不完整: $reasonText'),
         ];
       case 'response.failed':
       case 'error':

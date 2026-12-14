@@ -49,6 +49,9 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
   /// 是否允许交互；为 false 时呈现视觉禁用态且屏蔽点击
   final bool enabled;
 
+  /// 是否启用轨道内横向拖拽切换档位；当外层容器自带全区域滑动切页手势时应关闭以免竞技场冲突
+  final bool enableDragSwitch;
+
   const AppSegmentedCardBar({
     super.key,
     required this.items,
@@ -65,6 +68,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     this.iconSize = 14.0,
     this.highlightSelectedIcon = false,
     this.enabled = true,
+    this.enableDragSwitch = true,
   });
 
   bool get _isInteractive => enabled && onValueChanged != null;
@@ -91,7 +95,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
         spacing: spacing,
         expand: expand,
         scrollable: scrollable,
-        onDragIndexChanged: _isInteractive
+        onDragIndexChanged: (_isInteractive && enableDragSwitch)
             ? (index) {
                 if (index >= 0 && index < items.length) {
                   onValueChanged?.call(items[index].value);

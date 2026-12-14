@@ -13,6 +13,7 @@ class ContextMemoryTool extends AgentTool {
     : super(
         name: 'context_memory',
         label: '上下文与笔记',
+        executionMode: ToolExecutionMode.sequential,
         description:
             '管理本会话记忆。list 列出笔记和回复编号；add_note 保存必要结论；'
             'delete_note 删除过期笔记；forget_reply 释放旧回复及工具结果的请求上下文'
@@ -160,6 +161,7 @@ class ContextMemoryTool extends AgentTool {
     if (failed.isNotEmpty) {
       buffer.write('；${failed.length} 条失败：${failed.first}');
     }
+    buffer.write('\n\n${harness.memory.prompt}');
     return buffer.toString();
   }
 
@@ -176,6 +178,11 @@ class ContextMemoryTool extends AgentTool {
     final buffer = StringBuffer('已删除笔记 ${removed.map((i) => '#$i').join('、')}');
     if (missing.isNotEmpty) {
       buffer.write('；未找到 ${missing.map((i) => '#$i').join('、')}');
+    }
+    if (harness.memory.prompt.isNotEmpty) {
+      buffer.write('\n\n${harness.memory.prompt}');
+    } else {
+      buffer.write('\n\n当前无活跃笔记。');
     }
     return buffer.toString();
   }

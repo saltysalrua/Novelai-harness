@@ -3,14 +3,19 @@ import '../../../../data/models/llm_cache_config.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_collapsible_section.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_setting_tile.dart';
 import '../../../core/widgets/app_transitions.dart';
 import 'settings_shared.dart';
 
+enum _CacheTier { off, standard, long }
+
 /// 模型缓存表单；无业务状态，复用统一设置卡片与下拉组件。
 ///
-/// [embedded] 为 true 时采用 Notion 无框轻底内嵌行布局，避免在弹窗内叠加多层卡片边框。
+/// 主界面仅暴露高辨识度三档策略：关闭 / 标准缓存（默认）/ 长保留（1h / 24h）；
+/// 格式覆写与会话亲和请求头折叠在「高级缓存兼容」展开区内，避免常规用户误配。
 class ModelCacheSettings extends StatelessWidget {
   final LlmCacheConfig value;
   final ValueChanged<LlmCacheConfig> onChanged;
@@ -23,12 +28,77 @@ class ModelCacheSettings extends StatelessWidget {
     this.embedded = false,
   });
 
+  _CacheTier get _currentTier {
+    if (value.mode == LlmCacheMode.off) return _CacheTier.off;
+    return value.retention == LlmCacheRetention.long
+        ? _CacheTier.long
+        : _CacheTier.standard;
+  }
+
+  void _selectTier(_CacheTier tier) {
+    switch (tier) {
+      case _CacheTier.off:
+        onChanged(value.copyWith(mode: LlmCacheMode.off));
+      case _CacheTier.standard:
+        onChanged(
+          value.copyWith(
+            mode: value.mode == LlmCacheMode.off
+                ? LlmCacheMode.auto
+                : value.mode,
+            retention: LlmCacheRetention.short,
+          ),
+        );
+      case _CacheTier.long:
+        onChanged(
+          value.copyWith(
+            mode: value.mode == LlmCacheMode.off
+                ? LlmCacheMode.auto
+                : value.mode,
+            retention: LlmCacheRetention.long,
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final modeDropdown = AppDropdown<LlmCacheMode>.simple(
-      value: value.mode,
-      items: LlmCacheMode.values,
+    final tier = _currentTier;
+    final hasCustomAdvanced =
+        (value.mode != LlmCacheMode.auto && value.mode != LlmCacheMode.off) ||
+        value.affinity != LlmCacheAffinity.off;
+
+    final tierPicker = AppSegmentedPillBar<_CacheTier>(
+      selectedValue: tier,
+      variant: AppPillVariant.soft,
+      scrollable: true,
+      onValueChanged: _selectTier,
+      items: [
+        AppSegmentedItem(
+          value: _CacheTier.off,
+          label: l10n.settingsCacheTierOff,
+        ),
+        AppSegmentedItem(
+          value: _CacheTier.standard,
+          label: l10n.settingsCacheTierStandard,
+        ),
+        AppSegmentedItem(
+          value: _CacheTier.long,
+          label: l10n.settingsCacheTierLong,
+        ),
+      ],
+    );
+
+    final formatMode = value.mode == LlmCacheMode.off
+        ? LlmCacheMode.auto
+        : value.mode;
+    final formatDropdown = AppDropdown<LlmCacheMode>.simple(
+      value: formatMode,
+      items: const [
+        LlmCacheMode.auto,
+        LlmCacheMode.openai,
+        LlmCacheMode.anthropic,
+      ],
       width: SettingsMetrics.dropdownWidth,
       height: SettingsMetrics.controlHeight,
       isExpanded: true,
@@ -41,59 +111,61 @@ class ModelCacheSettings extends StatelessWidget {
       onChanged: (mode) => onChanged(value.copyWith(mode: mode)),
     );
 
-    final retentionDropdown = AppDropdown<LlmCacheRetention>.simple(
-      value: value.retention,
-      items: LlmCacheRetention.values,
-      width: SettingsMetrics.dropdownWidth,
-      height: SettingsMetrics.controlHeight,
-      isExpanded: true,
-      labelOf: (retention) => switch (retention) {
-        LlmCacheRetention.short => l10n.settingsCacheRetentionShort,
-        LlmCacheRetention.long => l10n.settingsCacheRetentionLong,
-      },
-      onChanged: (retention) =>
-          onChanged(value.copyWith(retention: retention)),
-    );
-
     final affinityDropdown = AppDropdown<LlmCacheAffinity>.simple(
       value: value.affinity,
-      items: LlmCacheAffinity.values,
+      items: const [
+        LlmCacheAffinity.off,
+        LlmCacheAffinity.disabled,
+        LlmCacheAffinity.openai,
+        LlmCacheAffinity.openrouter,
+      ],
       width: SettingsMetrics.dropdownWidth,
       height: SettingsMetrics.controlHeight,
       isExpanded: true,
       labelOf: (affinity) => switch (affinity) {
-        LlmCacheAffinity.off => l10n.settingsCacheAffinityOff,
+        LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
+        LlmCacheAffinity.disabled => l10n.settingsCacheAffinityDisabled,
         LlmCacheAffinity.openai => 'OpenAI',
         LlmCacheAffinity.openrouter => 'OpenRouter',
       },
-      onChanged: (affinity) =>
-          onChanged(value.copyWith(affinity: affinity)),
+      onChanged: (affinity) => onChanged(value.copyWith(affinity: affinity)),
+    );
+
+    final advancedSection = AppPanelReveal(
+      visible: tier != _CacheTier.off,
+      enableBlur: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: AppCollapsibleSection(
+          title: l10n.settingsCacheAdvanced,
+          isCard: !embedded,
+          initiallyExpanded: hasCustomAdvanced,
+          headerPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          contentPadding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EmbeddedRow(
+                label: l10n.settingsCacheFormatOverride,
+                control: formatDropdown,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _EmbeddedRow(
+                label: l10n.settingsCacheAffinity,
+                control: affinityDropdown,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
 
     if (!embedded) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppSettingTile(title: l10n.settingsCacheMode, control: modeDropdown),
-          AppPanelReveal(
-            visible: value.mode != LlmCacheMode.off,
-            enableBlur: false,
-            child: SettingsNestedGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppSettingTile(
-                    title: l10n.settingsCacheRetention,
-                    control: retentionDropdown,
-                  ),
-                  AppSettingTile(
-                    title: l10n.settingsCacheAffinity,
-                    control: affinityDropdown,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          AppSettingTile(title: l10n.settingsCachePolicy, control: tierPicker),
+          advancedSection,
         ],
       );
     }
@@ -103,26 +175,11 @@ class ModelCacheSettings extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _EmbeddedRow(label: l10n.settingsCacheMode, control: modeDropdown),
-          AppPanelReveal(
-            visible: value.mode != LlmCacheMode.off,
-            enableBlur: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: AppSpacing.sm),
-                _EmbeddedRow(
-                  label: l10n.settingsCacheRetention,
-                  control: retentionDropdown,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _EmbeddedRow(
-                  label: l10n.settingsCacheAffinity,
-                  control: affinityDropdown,
-                ),
-              ],
-            ),
+          _EmbeddedRow(
+            label: l10n.settingsCachePolicy,
+            control: Flexible(child: Align(alignment: Alignment.centerRight, child: tierPicker)),
           ),
+          advancedSection,
         ],
       ),
     );

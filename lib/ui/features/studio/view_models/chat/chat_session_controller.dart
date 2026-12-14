@@ -145,6 +145,9 @@ class ChatSessionController extends ChangeNotifier {
 
   bool get isChatStreaming => _isChatStreaming;
 
+  int get queuedSteeringCount => _harness.steeringQueueLength;
+  int get queuedFollowUpCount => _harness.followUpQueueLength;
+
   /// 流式对话瞬态文本控制器 (视图局部监听用)
   StreamingTextController get streamingText => _streamingText;
 
@@ -322,6 +325,40 @@ class ChatSessionController extends ChangeNotifier {
   }
 
   // ------------------------- 对话流 -------------------------
+
+  /// 在对话流运行中排入纠偏（steering）或顺延（follow-up）输入。
+  /// 未在运行时返回 false，调用方可退回常规 [sendChatMessage]。
+  bool enqueueChatMessage(
+    String text, {
+    List<AgentMessageImage>? images,
+    Set<String> suppressedImplicitLibraryKeys = const {},
+    bool steering = false,
+  }) {
+    if (!_isChatStreaming || !_harness.isRunning) return false;
+    final trimmed = text.trim();
+    final hasImages = images != null && images.isNotEmpty;
+    if (trimmed.isEmpty && !hasImages) return false;
+    if (trimmed.startsWith('/')) {
+      _host.reportError(
+        _host.l10n.vmChatSlashNoImage,
+        source: AppNoticeSource.agent,
+      );
+      return false;
+    }
+    final llmContext = resolveLibraryCharactersForMessage(
+      trimmed,
+      _host.promptLibraryEntries,
+      sanitizeText: _host.params.textForAgent,
+      suppressedImplicitKeys: suppressedImplicitLibraryKeys,
+    );
+    if (steering) {
+      _harness.enqueueSteering(trimmed, images: images, llmContext: llmContext);
+    } else {
+      _harness.enqueueFollowUp(trimmed, images: images, llmContext: llmContext);
+    }
+    _broadcastLocal();
+    return true;
+  }
 
   /// 发送对话消息 (支持 Slash 命令行；[images] 为用户粘贴/上传的图片附件，
   /// 仅普通对话路径生效，斜杠指令不支持附带图片)

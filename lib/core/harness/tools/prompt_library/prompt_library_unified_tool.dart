@@ -66,6 +66,7 @@ class PromptLibraryTool extends AgentTool {
        super(
          name: 'prompt_library',
          label: '本地词库管理',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '统一检索、管理与应用本地词组合预设库（画风/角色/光影/构图/服装/关联精准参考与 Vibe）及词库待整理区。通过 action 选择操作：\n'
              '- search / get: 按关键词/分类/系列检索正式词库条目，或按 id / ids / title 精确读取完整条目详情（支持多词拆分、下划线/空格兼容、中英文同义及离线词典释义匹配；传 include_prompt_preview: true 可一并查看核心提示词摘要）；\n'

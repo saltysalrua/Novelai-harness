@@ -374,6 +374,7 @@ class NovelAiUpdateParamsTool extends AgentTool {
   }) : super(
          name: 'update_studio_parameters',
          label: '修改参数',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '增量修改工作台生图参数并实时同步 UI；只需传入要改的字段（如 prompt/negative_prompt/resolution/steps/scale），未传字段保持不变。',
          parameters: {

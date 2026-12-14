@@ -3631,6 +3631,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCacheAffinityDesc => '仅在网关支持时启用，帮助同一会话路由至同一缓存；不保证命中。';
 
   @override
+  String get settingsCachePolicy => '提示词缓存';
+
+  @override
+  String get settingsCacheTierOff => '关闭';
+
+  @override
+  String get settingsCacheTierStandard => '标准缓存（默认）';
+
+  @override
+  String get settingsCacheTierLong => '长保留（1h / 24h）';
+
+  @override
+  String get settingsCacheAdvanced => '高级缓存兼容';
+
+  @override
+  String get settingsCacheFormatOverride => '缓存格式覆写';
+
+  @override
+  String get settingsCacheAffinityAuto => '自动';
+
+  @override
+  String get settingsCacheAffinityDisabled => '关闭';
+
+  @override
+  String get chatQueueSteer => '插话纠偏';
+
+  @override
+  String get chatQueueFollowUp => '顺延排队';
+
+  @override
+  String get chatQueueSteerTooltip => '下轮工具完成后立即插话纠偏 (Ctrl+Enter)';
+
+  @override
+  String get chatQueueFollowUpTooltip => '当前任务结束后再顺延发送 (Enter)';
+
+  @override
+  String get chatQueueSendTooltip => '加入队列发送';
+
+  @override
   String get cacheUsageUnreported => '未报告';
 
   @override

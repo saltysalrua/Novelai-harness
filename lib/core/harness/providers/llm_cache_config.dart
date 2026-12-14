@@ -4,8 +4,8 @@ enum LlmCacheMode { auto, off, openai, anthropic }
 /// 长缓存需端点明确支持：OpenAI 24h / Anthropic 1h，可能改变计费。
 enum LlmCacheRetention { short, long }
 
-/// 对齐 pi 的可选 session-affinity 格式，未知中转站默认不注入。
-enum LlmCacheAffinity { off, openai, openrouter }
+/// 对齐 pi 的可选 session-affinity 格式；`off` 按端点自动（OpenRouter / Responses 启用，未知反代不发），`disabled` 强制关闭。
+enum LlmCacheAffinity { off, openai, openrouter, disabled }
 
 class LlmCacheConfig {
   final LlmCacheMode mode;

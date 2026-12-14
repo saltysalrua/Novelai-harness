@@ -81,6 +81,11 @@ String buildChatSessionUsageTooltip(
     if (health.midSessionResets > 0) {
       diag.write(' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}');
     }
+    if (health.missCount > 0 && health.lastMissReason != null) {
+      diag.write(
+        ' · 未命中 ${UsageLedgerService.formatTokens(health.missedTokens)}（${health.lastMissReason}）',
+      );
+    }
     buffer.write('\n${diag.toString()}');
 
     final activeProvider = viewModel.config.activeLlmProvider;

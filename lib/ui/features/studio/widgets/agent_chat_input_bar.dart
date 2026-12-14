@@ -98,6 +98,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   bool _pickerOpen = false;
   bool _libraryPickerOpen = false;
 
+  /// 运行中队列投递模式：false = 顺延排队 (Follow-up)，true = 插话纠偏 (Steering)
+  bool _steerWhileStreaming = false;
+
   /// 正文隐式自动关联到的词库项（实时透明展示）及本轮手动排除集合
   List<ImplicitLibraryMatch> _implicitMatches = const [];
   final Set<String> _suppressedImplicitKeys = {};
@@ -398,6 +401,16 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
+    final isPrimary = Theme.of(context).platform == TargetPlatform.macOS
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    if (widget.viewModel.chat.isChatStreaming &&
+        isPrimary &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed) {
+      _handleSend(steeringOverride: true);
+      return KeyEventResult.handled;
+    }
     if (keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
         keyboard.isAltPressed) {
@@ -407,22 +420,22 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       _insertTextAtSelection('\n');
       return KeyEventResult.handled;
     }
-    // 生成中 Enter 仍表示发送，但不把草稿发出去，也不当成停止。
-    // 停止用原发送键位置上的停止按钮，或 Esc。
-    if (widget.viewModel.chat.isChatStreaming) {
-      return KeyEventResult.handled;
-    }
+    // 生成中 Enter 默认按当前队列模式投递（顺延 / 插话），停止仍用停止键或 Esc
     _handleSend();
     return KeyEventResult.handled;
   }
 
-  void _handleSend() {
+  void _handleSend({bool? steeringOverride}) {
     if (_isComposing) return;
-    // 流式生成中不重复发送，避免双监听把同一缓冲写出重复文本
-    if (widget.viewModel.chat.isChatStreaming) return;
+    final isStreaming = widget.viewModel.chat.isChatStreaming;
     final text = _inputController.toSerializedText().trim();
     final attachments = List<_PendingAttachment>.of(_pendingAttachments);
     if (text.isEmpty && attachments.isEmpty) return;
+
+    if (isStreaming && text.startsWith('/')) {
+      _showNotice(context.l10n.vmChatSlashNoImage);
+      return;
+    }
 
     // 图片附件需要当前模型具备视觉能力
     if (attachments.isNotEmpty && !_isActiveModelMultimodal()) {
@@ -431,6 +444,28 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
 
     final suppressed = Set<String>.from(_suppressedImplicitKeys);
+    final imagesPayload = attachments.isEmpty
+        ? null
+        : [for (final a in attachments) a.image];
+
+    if (isStreaming) {
+      final enqueued = widget.viewModel.chat.enqueueChatMessage(
+        text,
+        images: imagesPayload,
+        suppressedImplicitLibraryKeys: suppressed,
+        steering: steeringOverride ?? _steerWhileStreaming,
+      );
+      if (!enqueued) return;
+      _inputController.clearAll();
+      widget.viewModel.chat.updateChatDraft('');
+      setState(() {
+        _pendingAttachments.clear();
+        _suppressedImplicitKeys.clear();
+        _implicitMatches = const [];
+      });
+      return;
+    }
+
     _inputController.clearAll();
     widget.viewModel.chat.updateChatDraft('');
     setState(() {
@@ -440,9 +475,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     });
     widget.viewModel.chat.sendChatMessage(
       text,
-      images: attachments.isEmpty
-          ? null
-          : [for (final a in attachments) a.image],
+      images: imagesPayload,
       suppressedImplicitLibraryKeys: suppressed,
     );
     widget.onSent?.call();
@@ -652,8 +685,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _processingImage ||
         _implicitMatches.isNotEmpty;
 
+    final isStreaming = widget.viewModel.chat.isChatStreaming;
     final Widget send = _ComposerActionMorph(
-      isStreaming: widget.viewModel.chat.isChatStreaming,
+      isStreaming: isStreaming,
       child: widget.viewModel.chat.isChatStreaming
           ? AppIconButton(
               key: const ValueKey('chat_stop_button'),
@@ -762,7 +796,15 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       plusButton,
-                      const Spacer(),
+                      if (isStreaming)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: _buildStreamingQueueControls(compact: true),
+                          ),
+                        )
+                      else
+                        const Spacer(),
                       SizedBox(
                         height: 36,
                         child: Center(child: contextStatus),
@@ -923,8 +965,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       ),
     );
     // 生成中发送键原位变成停止键；仅保留单个激活按钮实例并在状态切换时形变弹入 (L2 正圆形)。
+    final isStreaming = widget.viewModel.chat.isChatStreaming;
     final Widget send = _ComposerActionMorph(
-      isStreaming: widget.viewModel.chat.isChatStreaming,
+      isStreaming: isStreaming,
       child: widget.viewModel.chat.isChatStreaming
           ? AppIconButton(
               key: const ValueKey('chat_stop_button'),
@@ -979,10 +1022,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _buildModelThinkingTrigger(
-                      activeModel,
-                      currentEffort,
-                    ),
+                    child: isStreaming
+                        ? _buildStreamingQueueControls(compact: false)
+                        : _buildModelThinkingTrigger(
+                            activeModel,
+                            currentEffort,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -994,6 +1039,77 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStreamingQueueControls({required bool compact}) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final chat = widget.viewModel.chat;
+    final totalQueued = chat.queuedSteeringCount + chat.queuedFollowUpCount;
+    final modeLabel = _steerWhileStreaming
+        ? l10n.chatQueueSteer
+        : l10n.chatQueueFollowUp;
+    final badgeLabel = totalQueued > 0 ? '$modeLabel ($totalQueued)' : modeLabel;
+    final tooltip = _steerWhileStreaming
+        ? l10n.chatQueueSteerTooltip
+        : l10n.chatQueueFollowUpTooltip;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Tooltip(
+            message: tooltip,
+            child: InkWell(
+              key: const ValueKey('chat_queue_mode_toggle'),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              onTap: () =>
+                  setState(() => _steerWhileStreaming = !_steerWhileStreaming),
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 7 : 9,
+                  vertical: compact ? 3 : 4,
+                ),
+                decoration: BoxDecoration(
+                  color: _steerWhileStreaming
+                      ? colors.primary.withValues(alpha: 0.14)
+                      : colors.mutedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: _steerWhileStreaming
+                        ? colors.primary.withValues(alpha: 0.45)
+                        : colors.borderSubtle,
+                  ),
+                ),
+                child: Text(
+                  badgeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: _steerWhileStreaming
+                        ? colors.primary
+                        : colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        AppIconButton(
+          key: const ValueKey('chat_queue_send_button'),
+          icon: Icons.arrow_upward_rounded,
+          size: compact ? 28 : 26,
+          iconSize: compact ? 15 : 14,
+          radius: AppRadius.pill,
+          tooltip: l10n.chatQueueSendTooltip,
+          variant: AppIconButtonVariant.primary,
+          onPressed: _handleSend,
+        ),
+      ],
     );
   }
 

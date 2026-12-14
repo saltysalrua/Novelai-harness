@@ -6,6 +6,7 @@ import '../types.dart';
 import 'anthropic_messages.dart';
 import 'endpoint_capability_cache.dart';
 import 'google_interactions_provider.dart';
+import 'message_transformer.dart';
 import 'openai_responses.dart';
 import 'prompt_cache_policy.dart';
 import 'prompt_tool_codec.dart';
@@ -21,10 +22,13 @@ class AnthropicMessagesExecutor {
   final bool promptToolUse;
   final bool streaming;
   final http.Client client;
+  final EndpointCapabilityCache capabilityCache;
+  final String targetProvider;
+  final bool supportsVision;
   final Duration requestStartupTimeout;
   final Duration streamIdleTimeout;
 
-  const AnthropicMessagesExecutor({
+  AnthropicMessagesExecutor({
     required this.apiKey,
     required this.model,
     required this.reasoning,
@@ -33,9 +37,12 @@ class AnthropicMessagesExecutor {
     required this.promptToolUse,
     required this.streaming,
     required this.client,
+    EndpointCapabilityCache? capabilityCache,
+    this.targetProvider = '',
+    this.supportsVision = true,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
     this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-  });
+  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
 
   Stream<HarnessEvent> execute({
     required String endpoint,
@@ -45,9 +52,16 @@ class AnthropicMessagesExecutor {
     required PromptToolStreamParser? promptParser,
     String? promptCacheKey,
   }) async* {
+    final transformedMessages = transformMessagesForTarget(
+      messages,
+      targetProvider: targetProvider,
+      targetModel: model,
+      supportsVision: supportsVision,
+      allowImagesInErrorToolResult: false,
+    );
     final requestBody = AnthropicMessages.buildRequestBody(
       model: model.trim(),
-      messages: messages,
+      messages: transformedMessages,
       tools: tools,
       temperature: temperature,
       reasoning: reasoning,
@@ -65,12 +79,27 @@ class AnthropicMessagesExecutor {
     if (cachePolicy.mode == LlmCacheMode.anthropic &&
         requestBody['messages'] is List) {
       cachePolicy.apply(requestBody, promptCacheKey);
+      if (capabilityCache.isCacheFieldUnsupported(
+            endpoint,
+            model,
+            'tools.cache_control',
+          ) &&
+          requestBody['tools'] is List) {
+        requestBody['tools'] = [
+          for (final tool in requestBody['tools'] as List)
+            if (tool is Map)
+              Map<String, dynamic>.from(tool)..remove('cache_control')
+            else
+              tool,
+        ];
+      }
     }
 
     final abortTrigger = Completer<void>();
     final http.StreamedResponse streamedResponse;
+    final String? badRequestBody;
     try {
-      streamedResponse = await ProviderHttpTransport.sendJsonPost(
+      final initialResponse = await ProviderHttpTransport.sendJsonPost(
         client: client,
         endpoint: endpoint,
         apiKey: apiKey,
@@ -79,8 +108,27 @@ class AnthropicMessagesExecutor {
         timeout: requestStartupTimeout,
         abortTrigger: abortTrigger,
       );
+      final (response, errBody) =
+          await ProviderHttpTransport.drainRejectedCacheFields(
+            initialResponse: initialResponse,
+            client: client,
+            apiKey: apiKey,
+            model: model,
+            endpoint: endpoint,
+            requestBody: requestBody,
+            cacheHeaders: cacheHeaders,
+            capabilityCache: capabilityCache,
+            timeout: requestStartupTimeout,
+            abortTrigger: abortTrigger,
+          );
+      streamedResponse = response;
+      badRequestBody = errBody;
     } catch (e) {
       yield ErrorEvent('网络请求异常: $e', transient: true);
+      return;
+    }
+    if (badRequestBody != null) {
+      yield ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody');
       return;
     }
 
@@ -119,6 +167,7 @@ class AnthropicMessagesExecutor {
           text: completion.text,
           toolCalls: completion.toolCalls,
           usage: completion.usage,
+          truncatedReason: completion.truncatedReason,
         );
       },
     );
@@ -138,6 +187,8 @@ class OpenAiResponsesExecutor {
   final EndpointCapabilityCache capabilityCache;
   final bool isGoogleHost;
   final bool isGoogleOrGemini;
+  final String targetProvider;
+  final bool supportsVision;
   final bool Function(String endpoint, String? effort) shouldOmitTemperature;
   final String Function(String effort) clampGeminiReasoningEffort;
   final Duration requestStartupTimeout;
@@ -155,6 +206,8 @@ class OpenAiResponsesExecutor {
     required this.capabilityCache,
     required this.isGoogleHost,
     required this.isGoogleOrGemini,
+    this.targetProvider = '',
+    this.supportsVision = true,
     required this.shouldOmitTemperature,
     required this.clampGeminiReasoningEffort,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
@@ -182,11 +235,18 @@ class OpenAiResponsesExecutor {
   }) async* {
     // 先算出思考强度：非空时官方推理模型不接受 temperature。
     final effort = _responsesReasoningEffort();
+    final transformedMessages = transformMessagesForTarget(
+      messages,
+      targetProvider: targetProvider,
+      targetModel: model,
+      supportsVision: supportsVision,
+      allowImagesInErrorToolResult: true,
+    );
     final requestBody = OpenAiResponses.buildRequestBody(
       model: isGoogleHost
           ? GoogleInteractionsProvider.normalizeModelId(model)
           : model.trim(),
-      messages: messages,
+      messages: transformedMessages,
       tools: tools,
       temperature: temperature,
       stream: streaming,
@@ -289,6 +349,7 @@ class OpenAiResponsesExecutor {
           text: completion.text,
           toolCalls: completion.toolCalls,
           usage: completion.usage,
+          truncatedReason: null,
         );
       },
     );

@@ -7,6 +7,7 @@ import 'llm_cache_config.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';
 import 'llm_provider.dart';
+import 'message_transformer.dart';
 import 'prompt_cache_policy.dart';
 import 'prompt_tool_codec.dart';
 import 'provider_http_transport.dart';
@@ -49,6 +50,8 @@ class GoogleInteractionsProvider
   final bool streaming;
 
   final LlmCacheConfig cacheConfig;
+  final String? providerLabel;
+  final bool supportsVision;
   final http.Client _client;
   final bool _ownsClient;
   final Duration requestStartupTimeout;
@@ -64,6 +67,8 @@ class GoogleInteractionsProvider
     this.promptToolUse = false,
     this.streaming = true,
     this.cacheConfig = const LlmCacheConfig(),
+    this.providerLabel,
+    this.supportsVision = true,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
     this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
     http.Client? client,
@@ -179,7 +184,13 @@ class GoogleInteractionsProvider
     final uri = Uri.parse(endpoint);
     final isOfficialGoogle = uri.host == 'generativelanguage.googleapis.com';
 
-    final normalizedMessages = normalizeToolCallIds(messages);
+    final normalizedMessages = transformMessagesForTarget(
+      normalizeToolCallIds(messages),
+      targetProvider: providerLabel?.trim() ?? '',
+      targetModel: modelId,
+      supportsVision: supportsVision,
+      allowImagesInErrorToolResult: true,
+    );
     final requestBody = buildRequestBody(
       messages: normalizedMessages,
       tools: tools,
@@ -232,11 +243,17 @@ class GoogleInteractionsProvider
           timeoutMessage: '读取错误响应超时',
         );
         final status = response.statusCode;
+        final retrySignals = ProviderHttpTransport.parseRetryHeaders(
+          response.headers,
+        );
         final isTransient =
-            status == 408 || status == 429 || (status >= 500 && status <= 599);
+            retrySignals.serverShouldRetry ??
+            ProviderHttpTransport.isTransientStatus(status);
         yield ErrorEvent(
           'LLM API 响应错误 (HTTP $status): ${_extractErrorMessage(errorBody)}',
           transient: isTransient,
+          retryAfter: retrySignals.retryAfter,
+          serverShouldRetry: retrySignals.serverShouldRetry,
         );
         return;
       }

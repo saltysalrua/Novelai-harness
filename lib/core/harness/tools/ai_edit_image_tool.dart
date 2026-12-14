@@ -26,6 +26,7 @@ class AiEditImageTool extends AgentTool {
   }) : super(
          name: 'ai_edit_image',
          label: 'AI 整图编辑',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '把整张图片发给外部绘图模型 (如 Nano Banana 3 / gpt-image)，'
              '按自然语言指令重绘整张图片，或执行直接超分 (2K/4K/8K)、透明背景抠图、'

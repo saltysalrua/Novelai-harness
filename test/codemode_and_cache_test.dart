@@ -13,6 +13,7 @@ import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
+import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -310,16 +311,33 @@ void main() {
     );
 
     test(
-      'context_notes are appended after history to preserve KV prefix cache',
+      'context_memory notes stay in-place in active window and freeze into compaction_summary after compaction',
       () async {
-        List<AgentMessage> captured = [];
+        final capturedBatches = <List<AgentMessage>>[];
+        var turn = 0;
         final h = AgentHarness(
           tools: ToolRegistry(),
           provider: MockLlmProvider((messages, _) {
-            captured = messages;
-            return [ContentDeltaEvent('ok')];
+            turn++;
+            capturedBatches.add(messages);
+            if (messages.first.id == 'summarization_system') {
+              return [ContentDeltaEvent('摘要内容')];
+            }
+            if (turn == 1) {
+              return [
+                ToolCallEvent(
+                  const ToolCall(
+                    id: 'cm_1',
+                    name: 'context_memory',
+                    arguments: {'action': 'add_note', 'text': '角色保持短发'},
+                  ),
+                ),
+              ];
+            }
+            return [ContentDeltaEvent('ok ' * 20)];
           }),
         );
+        h.tools.register(ContextMemoryTool(h));
         h.restoreMessages([
           AgentMessage(id: 'u1', role: AgentRole.user, content: 'first user'),
           AgentMessage(
@@ -328,14 +346,36 @@ void main() {
             content: 'first assistant',
           ),
         ]);
-        h.memory.addNote('角色保持短发');
 
         await h.send('second user').toList();
-        final rolesAndIds = captured.map((m) => m.id).toList();
-        expect(rolesAndIds.first, 'system_prompt');
-        expect(rolesAndIds.indexOf('u1'), 1);
-        expect(rolesAndIds.indexOf('a1'), 2);
-        expect(rolesAndIds.last, 'context_notes');
+        // 未压缩阶段：绝不向末尾追加会跨轮瞬移的 context_notes 消息，笔记随 ToolResult 原位保留
+        final lastUncompacted = capturedBatches.last;
+        expect(lastUncompacted.any((m) => m.id == 'context_notes'), isFalse);
+        expect(
+          lastUncompacted.any(
+            (m) => m.role == AgentRole.tool && m.content.contains('角色保持短发'),
+          ),
+          isTrue,
+        );
+
+        await h.send('third user').toList();
+        final nextTurn = capturedBatches.last;
+        expect(nextTurn.any((m) => m.id == 'context_notes'), isFalse);
+        // 历史前缀（含 ToolResult）位置保持字节级稳定
+        for (var i = 0; i < lastUncompacted.length; i++) {
+          expect(nextTurn[i].id, lastUncompacted[i].id);
+          expect(nextTurn[i].content, lastUncompacted[i].content);
+        }
+
+        // 压缩后：活跃笔记被固化入头部 compaction_summary，不因压缩丢失
+        await h.compactContext(force: true);
+        await h.send('fourth user').toList();
+        final compactedBatch = capturedBatches.last;
+        final summaryMsg = compactedBatch.firstWhere(
+          (m) => m.id == 'compaction_summary',
+        );
+        expect(summaryMsg.content, contains('角色保持短发'));
+        expect(compactedBatch.any((m) => m.id == 'context_notes'), isFalse);
         h.dispose();
       },
     );

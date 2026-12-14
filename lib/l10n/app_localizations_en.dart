@@ -3911,6 +3911,47 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enable only when supported by the gateway. Helps route a session to the same cache; hits are not guaranteed.';
 
   @override
+  String get settingsCachePolicy => 'Prompt cache';
+
+  @override
+  String get settingsCacheTierOff => 'Off';
+
+  @override
+  String get settingsCacheTierStandard => 'Standard (Default)';
+
+  @override
+  String get settingsCacheTierLong => 'Extended (1h / 24h)';
+
+  @override
+  String get settingsCacheAdvanced => 'Advanced cache compatibility';
+
+  @override
+  String get settingsCacheFormatOverride => 'Cache format override';
+
+  @override
+  String get settingsCacheAffinityAuto => 'Auto';
+
+  @override
+  String get settingsCacheAffinityDisabled => 'Off';
+
+  @override
+  String get chatQueueSteer => 'Steer';
+
+  @override
+  String get chatQueueFollowUp => 'Follow-up';
+
+  @override
+  String get chatQueueSteerTooltip =>
+      'Interrupt after current tool turn (Ctrl+Enter)';
+
+  @override
+  String get chatQueueFollowUpTooltip =>
+      'Queue after current run finishes (Enter)';
+
+  @override
+  String get chatQueueSendTooltip => 'Queue message';
+
+  @override
   String get cacheUsageUnreported => 'Not reported';
 
   @override

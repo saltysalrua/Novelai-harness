@@ -61,6 +61,7 @@ class AskUserTool extends AgentTool {
     : super(
         name: 'ask_user',
         label: '向用户提问',
+        executionMode: ToolExecutionMode.sequential,
         description:
             '在信息不足以继续时向用户发起结构化选择题（最多 4 题，每题 2-4 选项，支持自定义回答）。常规明确需求请直接执行，不要反复打断用户。',
         parameters: {

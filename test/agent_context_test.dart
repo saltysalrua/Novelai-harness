@@ -114,7 +114,7 @@ void main() {
     );
     await h.send('问').toList();
     expect(h.contextUsage.tokens, 1000);
-    h.memory.addNote('中文' * 100);
+    h.addInfoMessage('中文' * 100);
     h.memoryChanged();
     expect(h.contextUsage.tokens, greaterThan(200));
     expect(h.contextUsage.tokens, lessThan(1000));
@@ -191,12 +191,28 @@ void main() {
 
   test('笔记增删、编号释放与原文读取保持工具调用完整', () async {
     List<AgentMessage> request = [];
-    final h = _harness(
+    var step = 0;
+    late final AgentHarness h;
+    h = _harness(
       provider: MockLlmProvider((messages, _) {
+        step++;
         request = messages;
+        if (step == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(
+                id: 'note_1',
+                name: 'context_memory',
+                arguments: {'action': 'add_note', 'text': '重要结论'},
+              ),
+            ),
+          ];
+        }
         return [ContentDeltaEvent('新答复')];
       }),
     );
+    final tool = ContextMemoryTool(h);
+    h.tools.register(tool);
     h.restoreMessages([
       AgentMessage(id: 'u1', role: AgentRole.user, content: '不可删除的用户约束'),
       AgentMessage(
@@ -213,11 +229,7 @@ void main() {
       ),
       AgentMessage(id: 'u2', role: AgentRole.user, content: '新任务'),
     ]);
-    final tool = ContextMemoryTool(h);
-    expect(
-      (await tool.execute('x', {'action': 'add_note', 'text': '重要结论'})).isError,
-      isFalse,
-    );
+    await h.send('记下结论').toList();
     expect(
       (await tool.execute('x', {'action': 'forget_reply', 'id': 1})).isError,
       isFalse,
@@ -232,14 +244,14 @@ void main() {
     expect(read.content, contains('旧工具结果'));
     // 工具结果不得带 [回复 #N] 标记形态，避免它在对话气泡里以标记样式露面
     expect(read.content.contains('[回复 #'), isFalse);
-    expect(h.messages.last.replyNumber, 2);
+    expect(h.messages.last.replyNumber, 4);
     expect(
       (await tool.execute('x', {'action': 'delete_note', 'id': 1})).isError,
       isFalse,
     );
     expect(h.memory.notes, isEmpty);
     expect(
-      (await tool.execute('x', {'action': 'forget_reply', 'id': 2})).isError,
+      (await tool.execute('x', {'action': 'forget_reply', 'id': 4})).isError,
       isTrue,
     );
     expect(

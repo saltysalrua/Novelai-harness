@@ -70,6 +70,10 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
       return;
     }
 
+    if (parsed.truncated) {
+      yield const ResponseTruncatedEvent('length');
+    }
+
     final calls = <ToolCall>[...?promptParser?.calls, ...parsed.toolCalls];
     if (calls.isNotEmpty) {
       for (final call in ProviderHttpTransport.normalizePendingToolCalls(
@@ -168,9 +172,14 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
           arguments = {};
         }
         if (name.isEmpty) continue;
+        final truncated = finish == 'length';
         if (invalid || arguments == null) {
-          toolError ??= '工具调用参数不是合法 JSON: $name';
-          continue;
+          if (truncated) {
+            arguments = {};
+          } else {
+            toolError ??= '工具调用参数不是合法 JSON: $name';
+            continue;
+          }
         }
         final signature = OpenAiCompatibleProvider._extractToolCallThoughtSignature(call);
         if (signature != null) signatures.add(signature);
@@ -215,6 +224,7 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
       toolCalls: calls,
       toolError: toolError,
       usage: usage,
+      truncated: finish == 'length',
     );
   }
 
@@ -270,6 +280,7 @@ class _ChatCompletion {
   final String? fatalError;
   final String? toolError;
   final bool transient;
+  final bool truncated;
 
   const _ChatCompletion({
     this.text = '',
@@ -280,5 +291,6 @@ class _ChatCompletion {
     this.fatalError,
     this.toolError,
     this.transient = false,
+    this.truncated = false,
   });
 }

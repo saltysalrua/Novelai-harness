@@ -3,14 +3,30 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
+
+class _DummyPingTool extends AgentTool {
+  const _DummyPingTool()
+    : super(
+        name: 'ping',
+        label: 'Ping',
+        description: 'Ping',
+        parameters: const {'type': 'object', 'properties': {}},
+      );
+
+  @override
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) async =>
+      ToolResult(toolCallId: toolCallId, toolName: name, content: 'pong');
+}
 
 http.StreamedResponse _sse(
   List<Map<String, dynamic>> chunks,
@@ -299,6 +315,130 @@ void main() {
         expect(messages.last['content'][0]['cache_control'], {
           'type': 'ephemeral',
         });
+      },
+    );
+
+    test(
+      'custom proxy /v1/messages auto-enables Anthropic breakpoints including image blocks and supports 400 tools.cache_control fallback',
+      () async {
+        final payload = <String, dynamic>{
+          'system': 'sys',
+          'messages': [
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': 'look at image'},
+                {
+                  'type': 'image',
+                  'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'AA=='},
+                },
+              ],
+            },
+          ],
+          'tools': [
+            {'name': 't1', 'input_schema': const <String, dynamic>{}},
+          ],
+        };
+        final policy = PromptCachePolicy(
+          config: const LlmCacheConfig(),
+          endpoint: Uri.parse('https://relay.example/v1/messages'),
+          model: 'claude-sonnet-4-5',
+        );
+        expect(policy.mode, LlmCacheMode.anthropic);
+        policy.apply(payload, 'sess');
+        expect((payload['tools'] as List).last['cache_control'], {'type': 'ephemeral'});
+        final lastContent = (payload['messages'] as List).last['content'] as List;
+        expect(lastContent.last['type'], 'image');
+        expect(lastContent.last['cache_control'], {'type': 'ephemeral'});
+
+        // Verify 400 tools[].cache_control fallback via OpenAiCompatibleProvider
+        final bodies = <Map<String, dynamic>>[];
+        final cache = EndpointCapabilityCache();
+        var calls = 0;
+        final provider = OpenAiCompatibleProvider(
+          baseUrl: 'https://relay.example/v1/messages',
+          apiKey: 'test-key',
+          model: 'claude-sonnet-4-5',
+          capabilityCache: cache,
+          client: MockClient.streaming((req, stream) async {
+            calls++;
+            bodies.add(
+              jsonDecode(utf8.decode(await stream.toBytes()))
+                  as Map<String, dynamic>,
+            );
+            if (calls == 1) {
+              return http.StreamedResponse(
+                Stream.value(
+                  utf8.encode(
+                    jsonEncode({
+                      'error': {
+                        'message': 'tools.0.cache_control: Extra inputs are not permitted',
+                      },
+                    }),
+                  ),
+                ),
+                400,
+              );
+            }
+            return http.StreamedResponse(
+              Stream.value(
+                utf8.encode(
+                  'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+                ),
+              ),
+              200,
+            );
+          }),
+        );
+        final events = await provider.streamChat(
+          messages: [AgentMessage(id: 'u', role: AgentRole.user, content: 'hi')],
+          tools: [
+            const _DummyPingTool(),
+          ],
+          promptCacheKey: 'sess',
+        ).toList();
+        expect(events.whereType<ErrorEvent>(), isEmpty);
+        expect(bodies, hasLength(2));
+        expect((bodies[0]['tools'] as List).last['cache_control'], isNotNull);
+        expect((bodies[1]['tools'] as List).last.containsKey('cache_control'), isFalse);
+        expect(
+          (bodies[1]['messages'] as List).last['content'][0]['cache_control'],
+          {'type': 'ephemeral'},
+        );
+        expect(
+          cache.isCacheFieldUnsupported(
+            'https://relay.example/v1/messages',
+            'claude-sonnet-4-5',
+            'tools.cache_control',
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'OpenRouter sends x-session-id automatically when affinity is off, and disabled suppresses all affinity headers',
+      () {
+        final openRouterAuto = PromptCachePolicy(
+          config: const LlmCacheConfig(),
+          endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+          model: 'openai/gpt-5',
+        );
+        expect(openRouterAuto.headers('sess-1'), {'x-session-id': 'sess-1'});
+
+        final openRouterDisabled = PromptCachePolicy(
+          config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
+          endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+          model: 'openai/gpt-5',
+        );
+        expect(openRouterDisabled.headers('sess-1'), isEmpty);
+
+        final responsesDisabled = PromptCachePolicy(
+          config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
+          endpoint: Uri.parse('https://proxy.example/v1/responses'),
+          model: 'gpt-5',
+        );
+        expect(responsesDisabled.headers('sess-1'), isEmpty);
       },
     );
   });

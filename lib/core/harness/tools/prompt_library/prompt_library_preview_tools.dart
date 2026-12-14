@@ -31,6 +31,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   }) : super(
          name: 'set_prompt_library_preview',
          label: '设置词库预览图',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '为词库条目设置预览图 (词库画廊卡片上展示的缩略图)。'
              '三种来源任选其一：index 指定画板历史图片索引 (从新到旧，0 为最新，'
@@ -321,6 +322,7 @@ class GenerateLibraryPreviewTool extends AgentTool {
   }) : super(
          name: 'generate_library_preview',
          label: '重跑词库预览图',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '为指定词库条目独立生成一张专属预览图并自动绑定（不会覆盖工作台参数也不会污染画板历史；'
              '严格限制在 Opus 免费区间尺寸内）。适合把一张图拆出的角色/服装/构图/环境分别重跑独立预览图。',

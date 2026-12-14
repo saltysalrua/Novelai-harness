@@ -11,6 +11,7 @@ class AddImageAnnotationTool extends AgentTool {
   }) : super(
          name: 'add_image_annotation',
          label: '添加图片批注',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '在画板历史图片上添加一条批注。type=rect 时需要 x/y/w/h 四个百分比坐标'
              '（左上角与宽高，0~100）；type=point 时需要 x/y 两个百分比坐标；'
@@ -152,6 +153,7 @@ class UpdateImageAnnotationTool extends AgentTool {
   }) : super(
          name: 'update_image_annotation',
          label: '修改图片批注',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '修改画板历史图片上的既有批注。用 annotation (1 起编号) 或 annotation_id 定位；'
              '可更新 note 文字、x/y/w/h 百分比坐标 (0~100) 与颜色索引。未提供的字段保持不变。'
@@ -298,6 +300,7 @@ class RemoveImageAnnotationTool extends AgentTool {
   }) : super(
          name: 'remove_image_annotation',
          label: '删除图片批注',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '删除画板历史图片上的既有批注。用 annotation (1 起编号) 或 annotation_id 定位；'
              '删除复数批注时用 annotations / annotation_ids 数组一次完成，不要逐条多次调用。',
@@ -394,6 +397,7 @@ class ClearImageAnnotationsTool extends AgentTool {
   }) : super(
          name: 'clear_image_annotations',
          label: '清空图片批注',
+         executionMode: ToolExecutionMode.sequential,
          description: '清空画板历史图片上的全部批注（选区、锚点与整图意见一并移除）。此操作不可撤销。',
          parameters: const {
            'type': 'object',
@@ -491,6 +495,7 @@ class ImageAnnotationsTool extends AgentTool {
        super(
          name: 'image_annotations',
          label: '图片批注管理',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '统一查看与管理画板图片上的矩形选区/图钉/全局批注。通过 action 选择操作：\n'
              '- view: 查看批注清单（可选附带批注叠层图）；\n'

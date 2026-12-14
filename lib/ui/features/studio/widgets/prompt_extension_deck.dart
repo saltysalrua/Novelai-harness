@@ -160,6 +160,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
           // 1. 顶部全宽分段指示栏 (复用 AppSegmentedCardBar，100% 宽度均分)
           AppSegmentedCardBar<int>(
             expand: true,
+            enableDragSwitch: false,
             selectedValue: _activeTabIndex,
             onValueChanged: _switchTab,
             items: [

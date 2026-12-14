@@ -270,6 +270,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
   }) : super(
         name: 'add_prompt_library_entry',
         label: '新增词库条目',
+        executionMode: ToolExecutionMode.sequential,
         description:
             '向本地词库新增词组合预设。title 必填；分类建议使用标准分类名 '
             '(角色/风格/服装/构图/环境/特效/其他)。「风格」分类支持 prefix_prompt、suffix_prompt 与 negative_prompt '
@@ -630,6 +631,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
   }) : super(
          name: 'update_prompt_library_entry',
          label: '修改词库条目',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '按 ID 修改本地词库中的词组合条目。只需传入要修改的字段，未传入的字段保持原值。'
              'ID 可先用 search_prompt_library 查询获取；一次修改复数条目时用 updates 数组，'
@@ -836,6 +838,7 @@ class DeletePromptLibraryEntryTool extends AgentTool {
   }) : super(
          name: 'delete_prompt_library_entry',
          label: '删除词库条目',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '按 ID 删除本地词库中的词组合条目 (不可恢复)。ID 可先用 search_prompt_library 查询获取；'
              '删除复数条目时用 ids 数组一次完成，不要逐条多次调用。',

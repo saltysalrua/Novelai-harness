@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'presets/agent_preset.dart';
+import 'providers/context_overflow.dart';
 import 'providers/llm_provider.dart';
 import 'reply_marker.dart';
 import 'session_recorder.dart';
@@ -35,6 +37,10 @@ class AgentHarness {
 
   /// 瞬态重试的基础退避时长，按 2^n 指数增长 (1s / 2s / 4s...)，测试可注入 Duration.zero
   Duration retryBaseDelay;
+
+  /// 服务端 `retry-after` 与指数退避的最大等待上限
+  Duration maxRetryDelay;
+  final math.Random _retryRandom;
 
   // ---------------- 上下文压缩配置 ----------------
 
@@ -97,8 +103,58 @@ class AgentHarness {
   /// 中断等待中的模型流、退避和工具结果；已发出的外部副作用不能撤回。
   void abort() => _activeRun?.cancel();
 
+  /// 运行中的中途纠偏队列（下轮工具执行后立刻插队注入）与顺延追问队列（本轮结束后自动续接）
+  final Queue<_QueuedInput> _steeringQueue = Queue();
+  final Queue<_QueuedInput> _followUpQueue = Queue();
+
+  bool get isRunning => _activeRun != null;
+  int get steeringQueueLength => _steeringQueue.length;
+  int get followUpQueueLength => _followUpQueue.length;
+
+  /// 在 Agent 运行中排入一条中途纠偏消息（下一轮工具执行完立即注入）。
+  void enqueueSteering(
+    String text, {
+    List<AgentMessageImage>? images,
+    String? llmContext,
+  }) {
+    final hasImages = images != null && images.isNotEmpty;
+    if (text.trim().isEmpty && !hasImages) return;
+    _steeringQueue.add(
+      _QueuedInput(text: text, images: images, llmContext: llmContext),
+    );
+    onContextChanged?.call();
+  }
+
+  /// 在 Agent 运行中排入一条顺延消息（当前任务自然结束后再启动下一轮）。
+  void enqueueFollowUp(
+    String text, {
+    List<AgentMessageImage>? images,
+    String? llmContext,
+  }) {
+    final hasImages = images != null && images.isNotEmpty;
+    if (text.trim().isEmpty && !hasImages) return;
+    _followUpQueue.add(
+      _QueuedInput(text: text, images: images, llmContext: llmContext),
+    );
+    onContextChanged?.call();
+  }
+
+  /// 清空尚未消费的运行中队列。
+  void clearQueuedInputs() {
+    if (_steeringQueue.isEmpty && _followUpQueue.isEmpty) return;
+    _steeringQueue.clear();
+    _followUpQueue.clear();
+    onContextChanged?.call();
+  }
+
   /// 压缩摘要 (压缩后更早消息的替身，仅存在于 LLM 请求上下文中)
   String? _compactionSummary;
+
+  /// 压缩提交时固化的活跃会话笔记快照，防止与上下文窗口头部错位或随增删抖动
+  String? _compactedMemorySnapshot;
+
+  /// 滞后批次折叠后已确认折叠的含图消息 ID 集合
+  final Set<String> _collapsedImageMessageIds = {};
 
   /// 请求上下文的窗口起点：[_messages] 中该索引之前的消息不再发给 LLM
   int _contextStartIndex = 0;
@@ -122,7 +178,10 @@ class AgentHarness {
     this.maxTurns = 30,
     this.maxRetryAttempts = 3,
     this.retryBaseDelay = const Duration(seconds: 1),
-  }) : _currentPreset = initialPreset ?? BuiltinPresets.v5Architect;
+    this.maxRetryDelay = const Duration(seconds: 60),
+    math.Random? retryRandom,
+  }) : _currentPreset = initialPreset ?? BuiltinPresets.v5Architect,
+       _retryRandom = retryRandom ?? math.Random();
 
   List<AgentMessage> get messages => _messagesView;
 
@@ -498,352 +557,540 @@ class AgentHarness {
       final allowedToolNames = enabledTools.map((tool) => tool.name).toSet();
       _activeAllowedToolNames = allowedToolNames;
 
-      // 长程执行循环：
-      // - 每轮流式请求对瞬态错误 (网络抖动 / 429 / 5xx / 流中断 / 空响应)
-      //   自动指数退避重试，预算耗尽才报错终止；
-      // - 工具轮数达到 [maxTurns] 后注入收尾提示，追加一轮无工具的
-      //   强制总结轮，保证对话永远以最终回答收尾而不是悬挂的工具结果；
-      // - 每轮请求前自适应检测上下文 Token，超过窗口阈值时自动压缩。
+      // 长程执行外层循环（followUp）+ 内层循环（工具循环 + steering 纠偏）：
+      // - 单次 send() 内允许至多一次上下文溢出强制压缩并重试；
+      // - 收到 ResponseTruncatedEvent 时熔断本轮全部工具调用并写入错误回执让模型自愈；
+      // - 并行安全工具用 Future.wait 并发执行并按原始顺序写回上下文；
+      // - 内层每轮工具后检查 steering 队列，自然结束时检查 followUp 队列。
+      bool overflowRecoveryAttempted = false;
       int completedToolTurns = 0;
       bool wrapUpMode = false;
 
-      while (!run.isCancelled) {
-        // 提前后台压缩；临近硬阈值才等待，避免超窗盲发。
-        if (compactionEnabled && contextWindowTokens > 0) {
-          final used = _estimateContextTokens(systemPrompt);
-          if (used > _hardContextLimit) {
-            final evt = await run.wait(compactContext());
-            if (run.isCancelled) return;
-            if (evt != null) yield evt;
-            if (_estimateContextTokens(systemPrompt) > _hardContextLimit) {
-              yield const ErrorEvent(
-                '上下文超过安全窗口，压缩未能释放足够空间。请释放旧回复、手动压缩或切换更大窗口模型。',
-                code: HarnessErrorCode.contextWindowInsufficient,
-              );
-              return;
-            }
-          } else if (backgroundCompactionEnabled &&
-              used > _hardContextLimit * 0.7 &&
-              _lastBackgroundSize != _messages.length) {
-            _lastBackgroundSize = _messages.length;
-            unawaited(compactContext());
-          }
+      void appendQueuedInput(_QueuedInput input) {
+        _sendEpoch++;
+        final msgId =
+            'user_${DateTime.now().microsecondsSinceEpoch}_$_sendEpoch';
+        final trimmedCtx = input.llmContext?.trim();
+        final msg = AgentMessage(
+          id: msgId,
+          role: AgentRole.user,
+          content: input.text.trim(),
+          images: input.images ?? const [],
+          llmContext: trimmedCtx != null && trimmedCtx.isNotEmpty
+              ? trimmedCtx
+              : null,
+          imageEpoch: _sendEpoch,
+        );
+        _messages.add(msg);
+        recorder?.recordMessage(msg);
+      }
+
+      void drainSteeringQueue() {
+        while (_steeringQueue.isNotEmpty) {
+          appendQueuedInput(_steeringQueue.removeFirst());
         }
-        onContextChanged?.call();
+      }
 
-        final toolsForTurn = wrapUpMode ? const <AgentTool>[] : activeTools;
+      while (!run.isCancelled) {
+        while (!run.isCancelled) {
+          // 提前后台压缩；临近硬阈值才等待，避免超窗盲发。
+          if (compactionEnabled && contextWindowTokens > 0) {
+            final used = _estimateContextTokens(systemPrompt);
+            if (used > _hardContextLimit) {
+              final evt = await run.wait(compactContext());
+              if (run.isCancelled) return;
+              if (evt != null) yield evt;
+              if (_estimateContextTokens(systemPrompt) > _hardContextLimit) {
+                yield const ErrorEvent(
+                  '上下文超过安全窗口，压缩未能释放足够空间。请释放旧回复、手动压缩或切换更大窗口模型。',
+                  code: HarnessErrorCode.contextWindowInsufficient,
+                );
+                return;
+              }
+            } else if (backgroundCompactionEnabled &&
+                used > _hardContextLimit * 0.7 &&
+                _lastBackgroundSize != _messages.length) {
+              _lastBackgroundSize = _messages.length;
+              unawaited(compactContext());
+            }
+          }
+          onContextChanged?.call();
 
-        // ---- 单轮流式请求 + 自动重试 ----
-        AgentMessage? assistantMsg;
-        String? giveUpReason;
-        HarnessErrorCode? giveUpCode;
-        int attempt = 0;
+          final toolsForTurn = wrapUpMode ? const <AgentTool>[] : activeTools;
 
-        while (assistantMsg == null && giveUpReason == null) {
-          attempt++;
-          final assistantMsgId =
-              'asst_${DateTime.now().microsecondsSinceEpoch}_$attempt';
-          yield TurnStartEvent(assistantMsgId);
-          if (run.isCancelled) return;
+          // ---- 单轮流式请求 + 溢出压缩重试 + 智能退避重试 ----
+          AgentMessage? assistantMsg;
+          String? giveUpReason;
+          HarnessErrorCode? giveUpCode;
+          String? truncatedReason;
+          int attempt = 0;
 
-          final contentBuffer = StringBuffer();
-          final thoughtsBuffer = StringBuffer();
-          String? thoughtSignature;
-          List<ReasoningRecord> reasoningRecords = const [];
-          // 流式增量里的回复标记过滤：UI 与入库正文都不会看到回显的标记
-          final contentFilter = ReplyMarkerStreamFilter();
-          final thoughtFilter = ReplyMarkerStreamFilter();
-          TokenUsage? usage;
-          String? errorMessage;
-          bool errorTransient = false;
-          HarnessErrorCode? errorCode;
-          final List<ToolCall> toolCalls = [];
+          while (assistantMsg == null && giveUpReason == null) {
+            attempt++;
+            final assistantMsgId =
+                'asst_${DateTime.now().microsecondsSinceEpoch}_$attempt';
+            yield TurnStartEvent(assistantMsgId);
+            if (run.isCancelled) return;
 
-          final requestMessages = _buildRequestMessages(
-            systemPrompt,
-            includeTurnDeltas: useMidConv,
-          );
-          final stream = switch (provider!) {
-            final LlmMidConversationCapable capable
-                when wrapUpMode && useMidConv =>
-              capable.streamChatWithOptions(
+            final contentBuffer = StringBuffer();
+            final thoughtsBuffer = StringBuffer();
+            String? thoughtSignature;
+            List<ReasoningRecord> reasoningRecords = const [];
+            // 流式增量里的回复标记过滤：UI 与入库正文都不会看到回显的标记
+            final contentFilter = ReplyMarkerStreamFilter();
+            final thoughtFilter = ReplyMarkerStreamFilter();
+            TokenUsage? usage;
+            String? errorMessage;
+            bool errorTransient = false;
+            HarnessErrorCode? errorCode;
+            Duration? errorRetryAfter;
+            bool? errorServerShouldRetry;
+            truncatedReason = null;
+            final List<ToolCall> toolCalls = [];
+
+            final requestMessages = _buildRequestMessages(
+              systemPrompt,
+              includeTurnDeltas: useMidConv,
+            );
+            final stream = switch (provider!) {
+              final LlmMidConversationCapable capable
+                  when wrapUpMode && useMidConv =>
+                capable.streamChatWithOptions(
+                  messages: requestMessages,
+                  tools: activeTools,
+                  temperature: temperature,
+                  promptCacheKey: recorder?.sessionId,
+                  disableToolCalling: true,
+                ),
+              final p => p.streamChat(
                 messages: requestMessages,
-                tools: activeTools,
+                tools: toolsForTurn,
                 temperature: temperature,
                 promptCacheKey: recorder?.sessionId,
-                disableToolCalling: true,
               ),
-            final p => p.streamChat(
-              messages: requestMessages,
-              tools: toolsForTurn,
-              temperature: temperature,
-              promptCacheKey: recorder?.sessionId,
-            ),
-          };
+            };
 
-          await for (final event in run.events(stream)) {
-            if (event is ThoughtDeltaEvent) {
-              final chunk = thoughtFilter.add(event.delta);
-              if (chunk.isNotEmpty) {
-                thoughtsBuffer.write(chunk);
-                yield ThoughtDeltaEvent(chunk);
+            await for (final event in run.events(stream)) {
+              if (event is ThoughtDeltaEvent) {
+                final chunk = thoughtFilter.add(event.delta);
+                if (chunk.isNotEmpty) {
+                  thoughtsBuffer.write(chunk);
+                  yield ThoughtDeltaEvent(chunk);
+                }
+              } else if (event is ThoughtSignatureEvent) {
+                if (event.signature.isNotEmpty) {
+                  thoughtSignature = event.signature;
+                }
+              } else if (event is ReasoningSnapshotEvent) {
+                if (event.records.isNotEmpty) {
+                  reasoningRecords = event.records;
+                }
+              } else if (event is ContentDeltaEvent) {
+                final chunk = contentFilter.add(event.delta);
+                if (chunk.isNotEmpty) {
+                  contentBuffer.write(chunk);
+                  yield ContentDeltaEvent(chunk);
+                }
+              } else if (event is ToolCallEvent) {
+                toolCalls.add(event.toolCall);
+                if (thoughtSignature == null &&
+                    event.toolCall.thoughtSignature != null &&
+                    event.toolCall.thoughtSignature!.isNotEmpty) {
+                  thoughtSignature = event.toolCall.thoughtSignature;
+                }
+                yield event;
+              } else if (event is ResponseTruncatedEvent) {
+                truncatedReason = event.reason;
+                yield event;
+              } else if (event is UsageEvent) {
+                usage = event.usage;
+                yield event;
+              } else if (event is ErrorEvent) {
+                // 错误不直接透传：可重试时用 RetryEvent 呈现，彻底失败才统一报错
+                errorMessage = event.error;
+                errorTransient = event.transient;
+                errorCode = event.code;
+                errorRetryAfter = event.retryAfter;
+                errorServerShouldRetry = event.serverShouldRetry;
               }
-            } else if (event is ThoughtSignatureEvent) {
-              if (event.signature.isNotEmpty) {
-                thoughtSignature = event.signature;
-              }
-            } else if (event is ReasoningSnapshotEvent) {
-              if (event.records.isNotEmpty) {
-                reasoningRecords = event.records;
-              }
-            } else if (event is ContentDeltaEvent) {
-              final chunk = contentFilter.add(event.delta);
-              if (chunk.isNotEmpty) {
-                contentBuffer.write(chunk);
-                yield ContentDeltaEvent(chunk);
-              }
-            } else if (event is ToolCallEvent) {
-              toolCalls.add(event.toolCall);
-              if (thoughtSignature == null &&
-                  event.toolCall.thoughtSignature != null &&
-                  event.toolCall.thoughtSignature!.isNotEmpty) {
-                thoughtSignature = event.toolCall.thoughtSignature;
-              }
-              yield event;
-            } else if (event is UsageEvent) {
-              usage = event.usage;
-              yield event;
-            } else if (event is ErrorEvent) {
-              // 错误不直接透传：可重试时用 RetryEvent 呈现，彻底失败才统一报错
-              errorMessage = event.error;
-              errorTransient = event.transient;
-              errorCode = event.code;
             }
-          }
 
-          // 流结束：冲刷被扣在过滤缓冲里的尾巴 (残缺标记直接丢弃)
-          final contentTail = contentFilter.flush();
-          if (contentTail.isNotEmpty) {
-            contentBuffer.write(contentTail);
-            yield ContentDeltaEvent(contentTail);
-          }
-          final thoughtTail = thoughtFilter.flush();
-          if (thoughtTail.isNotEmpty) {
-            thoughtsBuffer.write(thoughtTail);
-            yield ThoughtDeltaEvent(thoughtTail);
-          }
-
-          final content = contentBuffer.toString();
-          final thoughts = thoughtsBuffer.toString();
-
-          if (run.isCancelled) {
-            // 保存已显示的半截正文/思考，不把尚未执行的工具调用写入协议历史。
-            if (content.isNotEmpty ||
-                thoughts.isNotEmpty ||
-                reasoningRecords.isNotEmpty) {
-              final partial = AgentMessage(
-                id: assistantMsgId,
-                replyNumber: ++_replySequence,
-                role: AgentRole.assistant,
-                content: stripReplyMarkers(content),
-                thoughts: thoughts,
-                thoughtSignature: thoughtSignature,
-                reasoningRecords: reasoningRecords,
-                usage: usage,
-                provider: providerLabel,
-                model: provider?.modelId,
-                imageEpoch: _sendEpoch,
-              );
-              _messages.add(partial);
-              recorder?.recordMessage(partial);
+            // 流结束：冲刷被扣在过滤缓冲里的尾巴 (残缺标记直接丢弃)
+            final contentTail = contentFilter.flush();
+            if (contentTail.isNotEmpty) {
+              contentBuffer.write(contentTail);
+              yield ContentDeltaEvent(contentTail);
             }
+            final thoughtTail = thoughtFilter.flush();
+            if (thoughtTail.isNotEmpty) {
+              thoughtsBuffer.write(thoughtTail);
+              yield ThoughtDeltaEvent(thoughtTail);
+            }
+
+            final content = contentBuffer.toString();
+            final thoughts = thoughtsBuffer.toString();
+
+            if (run.isCancelled) {
+              // 保存已显示的半截正文/思考，不把尚未执行的工具调用写入协议历史。
+              if (content.isNotEmpty ||
+                  thoughts.isNotEmpty ||
+                  reasoningRecords.isNotEmpty) {
+                final partial = AgentMessage(
+                  id: assistantMsgId,
+                  replyNumber: ++_replySequence,
+                  role: AgentRole.assistant,
+                  content: stripReplyMarkers(content),
+                  thoughts: thoughts,
+                  thoughtSignature: thoughtSignature,
+                  reasoningRecords: reasoningRecords,
+                  usage: usage,
+                  provider: providerLabel,
+                  model: provider?.modelId,
+                  imageEpoch: _sendEpoch,
+                );
+                _messages.add(partial);
+                recorder?.recordMessage(partial);
+              }
+              return;
+            }
+
+            // 上下文溢出检测 + 单次「强制压缩并重试」兜底
+            if (errorMessage != null &&
+                isExplicitContextOverflow(errorMessage)) {
+              if (compactionEnabled && !overflowRecoveryAttempted) {
+                overflowRecoveryAttempted = true;
+                final evt = await run.wait(compactContext(force: true));
+                if (run.isCancelled) return;
+                if (evt != null) {
+                  yield evt;
+                  attempt--;
+                  continue;
+                }
+                giveUpReason = '上下文溢出且自动压缩未能释放足够空间: $errorMessage';
+                giveUpCode = HarnessErrorCode.contextWindowInsufficient;
+                break;
+              }
+              giveUpReason = '上下文溢出: $errorMessage';
+              giveUpCode = HarnessErrorCode.contextWindowInsufficient;
+              break;
+            }
+
+            // 瞬态错误: 尊重服务端退避信号，否则本地指数退避 + 0–25% jitter 后重试
+            if (errorMessage != null) {
+              if (errorServerShouldRetry == false) {
+                giveUpReason = errorMessage;
+                giveUpCode = errorCode;
+                break;
+              }
+              final canRetry =
+                  (errorTransient || errorServerShouldRetry == true) &&
+                  attempt < maxRetryAttempts;
+              if (canRetry) {
+                final serverDelay = errorRetryAfter;
+                if (serverDelay != null && serverDelay > maxRetryDelay) {
+                  giveUpReason =
+                      '服务端要求等待 ${serverDelay.inSeconds} 秒（超过上限 ${maxRetryDelay.inSeconds} 秒），已终止重试: $errorMessage';
+                  giveUpCode = errorCode;
+                  break;
+                }
+                final delay = serverDelay ?? _computeBackoffDelay(attempt);
+                yield RetryEvent(
+                  attempt: attempt + 1,
+                  maxAttempts: maxRetryAttempts,
+                  reason: errorMessage,
+                  delay: delay,
+                );
+                await run.wait(Future<void>.delayed(delay));
+                if (run.isCancelled) return;
+                continue;
+              }
+              giveUpReason = errorTransient
+                  ? '连续 $maxRetryAttempts 次请求失败: $errorMessage'
+                  : errorMessage;
+              giveUpCode = errorCode;
+              break;
+            }
+
+            // 静默上下文溢出（例如输出 0 token 且输入接近/超过窗口上限）
+            if (content.isEmpty &&
+                thoughts.isEmpty &&
+                toolCalls.isEmpty &&
+                reasoningRecords.isEmpty &&
+                isSilentContextOverflow(
+                  usage,
+                  contextWindowTokens,
+                  truncatedByLength: truncatedReason != null,
+                )) {
+              if (compactionEnabled && !overflowRecoveryAttempted) {
+                overflowRecoveryAttempted = true;
+                final evt = await run.wait(compactContext(force: true));
+                if (run.isCancelled) return;
+                if (evt != null) {
+                  yield evt;
+                  attempt--;
+                  continue;
+                }
+              }
+              giveUpReason = '上下文可能已静默溢出模型窗口上限，请释放旧回复或手动压缩后重试。';
+              giveUpCode = HarnessErrorCode.contextWindowInsufficient;
+              break;
+            }
+
+            // 空响应保护: 无正文无思考无工具调用视为异常响应，占用同一重试预算
+            if (content.isEmpty &&
+                thoughts.isEmpty &&
+                toolCalls.isEmpty &&
+                reasoningRecords.isEmpty) {
+              if (attempt < maxRetryAttempts) {
+                const reason = '模型返回空响应';
+                final delay = _computeBackoffDelay(attempt);
+                yield RetryEvent(
+                  attempt: attempt + 1,
+                  maxAttempts: maxRetryAttempts,
+                  reason: reason,
+                  delay: delay,
+                );
+                await run.wait(Future<void>.delayed(delay));
+                if (run.isCancelled) return;
+                continue;
+              }
+              giveUpReason = '模型连续 $maxRetryAttempts 次返回空响应，请检查模型配置或稍后重试。';
+              giveUpCode = HarnessErrorCode.modelRequestFailed;
+              break;
+            }
+
+            assistantMsg = AgentMessage(
+              id: assistantMsgId,
+              replyNumber: ++_replySequence,
+              role: AgentRole.assistant,
+              content: stripReplyMarkers(content),
+              thoughts: thoughts,
+              thoughtSignature: thoughtSignature,
+              reasoningRecords: reasoningRecords,
+              toolCalls: toolCalls.isNotEmpty ? toolCalls : null,
+              usage: usage,
+              provider: providerLabel,
+              model: provider?.modelId,
+              imageEpoch: _sendEpoch,
+            );
+          }
+
+          // 重试预算耗尽: 报错终止本次对话 (半截内容不落盘)
+          if (assistantMsg == null) {
+            yield ErrorEvent(
+              giveUpReason ?? '模型请求失败',
+              code:
+                  giveUpCode ??
+                  (giveUpReason == null
+                      ? HarnessErrorCode.modelRequestFailed
+                      : null),
+            );
             return;
           }
 
-          // 瞬态错误: 指数退避后重试同轮请求 (上下文未变，可安全重发)
-          if (errorMessage != null) {
-            if (errorTransient && attempt < maxRetryAttempts) {
-              final delay = retryBaseDelay * (1 << (attempt - 1));
-              yield RetryEvent(
-                attempt: attempt + 1,
-                maxAttempts: maxRetryAttempts,
-                reason: errorMessage,
-                delay: delay,
-              );
-              await run.wait(Future<void>.delayed(delay));
-              if (run.isCancelled) return;
-              continue;
-            }
-            giveUpReason = errorTransient
-                ? '连续 $maxRetryAttempts 次请求失败: $errorMessage'
-                : errorMessage;
-            giveUpCode = errorCode;
-            break;
-          }
-
-          // 空响应保护: 无正文无思考无工具调用视为异常响应，占用同一重试预算
-          if (content.isEmpty &&
-              thoughts.isEmpty &&
-              toolCalls.isEmpty &&
-              reasoningRecords.isEmpty) {
-            if (attempt < maxRetryAttempts) {
-              const reason = '模型返回空响应';
-              final delay = retryBaseDelay * (1 << (attempt - 1));
-              yield RetryEvent(
-                attempt: attempt + 1,
-                maxAttempts: maxRetryAttempts,
-                reason: reason,
-                delay: delay,
-              );
-              await run.wait(Future<void>.delayed(delay));
-              if (run.isCancelled) return;
-              continue;
-            }
-            giveUpReason = '模型连续 $maxRetryAttempts 次返回空响应，请检查模型配置或稍后重试。';
-            giveUpCode = HarnessErrorCode.modelRequestFailed;
-            break;
-          }
-
-          assistantMsg = AgentMessage(
-            id: assistantMsgId,
-            replyNumber: ++_replySequence,
-            role: AgentRole.assistant,
-            content: stripReplyMarkers(content),
-            thoughts: thoughts,
-            thoughtSignature: thoughtSignature,
-            reasoningRecords: reasoningRecords,
-            toolCalls: toolCalls.isNotEmpty ? toolCalls : null,
-            usage: usage,
+          _messages.add(assistantMsg);
+          recorder?.recordMessage(
+            assistantMsg,
             provider: providerLabel,
             model: provider?.modelId,
-            imageEpoch: _sendEpoch,
           );
-        }
 
-        // 重试预算耗尽: 报错终止本次对话 (半截内容不落盘)
-        if (assistantMsg == null) {
-          yield ErrorEvent(
-            giveUpReason ?? '模型请求失败',
-            code:
-                giveUpCode ??
-                (giveUpReason == null
-                    ? HarnessErrorCode.modelRequestFailed
-                    : null),
-          );
-          return;
-        }
+          onContextChanged?.call();
 
-        _messages.add(assistantMsg);
-        recorder?.recordMessage(
-          assistantMsg,
-          provider: providerLabel,
-          model: provider?.modelId,
-        );
-
-        onContextChanged?.call();
-
-        // 没有工具调用，本次对话循环正常结束
-        final toolCalls = assistantMsg.toolCalls ?? const <ToolCall>[];
-        if (toolCalls.isEmpty) {
-          yield TurnEndEvent(assistantMsg);
-          return;
-        }
-
-        // 收尾轮不再提供工具 (理论不会出现调用)，直接以本轮回答结束
-        if (wrapUpMode) {
-          yield TurnEndEvent(assistantMsg);
-          return;
-        }
-
-        // 3. 执行工具调用并加入上下文
-        for (final call in toolCalls) {
-          final tool = tools.get(call.name);
-          ToolResult result;
-          if (run.isCancelled) {
-            result = ToolResult(
-              toolCallId: call.id,
-              content: '用户已中断，工具调用未完成。',
-              isError: true,
-            );
-          } else if (tool == null) {
-            result = ToolResult(
-              toolCallId: call.id,
-              content: '错误：未知工具 "${call.name}"',
-              isError: true,
-            );
-          } else if (!allowedToolNames.contains(call.name) ||
-              !currentPreset.isToolEnabled(call.name)) {
-            result = ToolResult(
-              toolCallId: call.id,
-              content: '错误：当前预设未启用工具 "${call.name}"，未执行。',
-              isError: true,
-            );
-          } else {
-            Future<ToolResult> executeSafely() async {
-              try {
-                return await tool.execute(call.id, call.arguments);
-              } catch (e) {
-                return ToolResult(
-                  toolCallId: call.id,
-                  content: '工具 "${call.name}" 执行异常: $e',
-                  isError: true,
-                );
-              }
+          // 没有工具调用或已处收尾轮：若无 steering 纠偏则结束内层循环
+          final toolCalls = assistantMsg.toolCalls ?? const <ToolCall>[];
+          if (toolCalls.isEmpty || wrapUpMode) {
+            yield TurnEndEvent(assistantMsg);
+            if (_steeringQueue.isNotEmpty) {
+              drainSteeringQueue();
+              onContextChanged?.call();
+              continue;
             }
-
-            result =
-                await run.wait(executeSafely()) ??
-                ToolResult(
-                  toolCallId: call.id,
-                  content: '用户已中断；已启动的外部操作可能仍在执行。',
-                  isError: true,
-                );
+            break;
           }
 
-          // 记录工具结果消息 (含可选的图片附件，供视觉模型查看；
-          // 图片只在当前轮次可见，之后的请求折叠为占位符)
-          final toolMsg = AgentMessage(
-            id: 'tool_${DateTime.now().millisecondsSinceEpoch}_${call.id}',
-            role: AgentRole.tool,
-            content: result.content,
-            toolCallId: call.id,
-            toolName: call.name,
-            isError: result.isError,
-            imageBase64: result.imageBase64,
-            imageMimeType: result.imageMimeType,
-            imageEpoch: _sendEpoch,
-          );
-          _messages.add(toolMsg);
-          recorder?.recordMessage(toolMsg);
-          if (!run.isCancelled) yield ToolResultEvent(result);
+          // 3. 执行工具调用（含 length 截断熔断 + 并行/串行调度）并按原始顺序写回上下文
+          if (truncatedReason != null) {
+            for (var i = 0; i < toolCalls.length; i++) {
+              final call = toolCalls[i];
+              final result = ToolResult(
+                toolCallId: call.id,
+                toolName: call.name,
+                isError: true,
+                content:
+                    '工具 "${call.name}" 未执行：模型输出触及最大 Token 上限，参数可能被截断。请重新发起完整调用。',
+              );
+              final toolMsg = AgentMessage(
+                id: 'tool_${DateTime.now().microsecondsSinceEpoch}_${i}_${call.id}',
+                role: AgentRole.tool,
+                content: result.content,
+                toolCallId: call.id,
+                toolName: call.name,
+                isError: result.isError,
+                imageEpoch: _sendEpoch,
+              );
+              _messages.add(toolMsg);
+              recorder?.recordMessage(toolMsg);
+              if (!run.isCancelled) yield ToolResultEvent(result);
+            }
+          } else {
+            final shouldRunSequential =
+                toolCalls.length <= 1 ||
+                toolCalls.any(
+                  (c) =>
+                      (tools.get(c.name)?.executionMode ??
+                          ToolExecutionMode.sequential) ==
+                      ToolExecutionMode.sequential,
+                );
+
+            if (shouldRunSequential) {
+              for (var i = 0; i < toolCalls.length; i++) {
+                final call = toolCalls[i];
+                final result = await _executeSingleToolCall(
+                  call,
+                  allowedToolNames: allowedToolNames,
+                  run: run,
+                );
+                final toolMsg = AgentMessage(
+                  id: 'tool_${DateTime.now().microsecondsSinceEpoch}_${i}_${call.id}',
+                  role: AgentRole.tool,
+                  content: result.content,
+                  toolCallId: call.id,
+                  toolName: call.name,
+                  isError: result.isError,
+                  imageBase64: result.imageBase64,
+                  imageMimeType: result.imageMimeType,
+                  imageEpoch: _sendEpoch,
+                );
+                _messages.add(toolMsg);
+                recorder?.recordMessage(toolMsg);
+                if (!run.isCancelled) yield ToolResultEvent(result);
+              }
+            } else {
+              final results = await Future.wait([
+                for (final call in toolCalls)
+                  _executeSingleToolCall(
+                    call,
+                    allowedToolNames: allowedToolNames,
+                    run: run,
+                  ),
+              ]);
+              for (var i = 0; i < toolCalls.length; i++) {
+                final call = toolCalls[i];
+                final result = results[i];
+                final toolMsg = AgentMessage(
+                  id: 'tool_${DateTime.now().microsecondsSinceEpoch}_${i}_${call.id}',
+                  role: AgentRole.tool,
+                  content: result.content,
+                  toolCallId: call.id,
+                  toolName: call.name,
+                  isError: result.isError,
+                  imageBase64: result.imageBase64,
+                  imageMimeType: result.imageMimeType,
+                  imageEpoch: _sendEpoch,
+                );
+                _messages.add(toolMsg);
+                recorder?.recordMessage(toolMsg);
+                if (!run.isCancelled) yield ToolResultEvent(result);
+              }
+            }
+          }
+          if (run.isCancelled) return;
+
+          completedToolTurns++;
+
+          if (_steeringQueue.isNotEmpty) {
+            drainSteeringQueue();
+            onContextChanged?.call();
+          }
+
+          // 工具轮数达到上限: 注入收尾提示，下一轮进入无工具强制总结模式
+          if (completedToolTurns >= maxTurns) {
+            final nudgeMsg = AgentMessage(
+              id: 'limit_${DateTime.now().millisecondsSinceEpoch}',
+              role: AgentRole.user,
+              content:
+                  '已达到本轮对话的最大工具调用轮数上限 ($maxTurns 轮)。'
+                  '请立即基于已获得的信息给出最终回答，不要再调用任何工具。',
+              imageEpoch: _sendEpoch,
+            );
+            _messages.add(nudgeMsg);
+            recorder?.recordMessage(nudgeMsg);
+            wrapUpMode = true;
+          }
         }
+
         if (run.isCancelled) return;
-
-        completedToolTurns++;
-
-        // 工具轮数达到上限: 注入收尾提示，下一轮进入无工具强制总结模式
-        if (completedToolTurns >= maxTurns) {
-          final nudgeMsg = AgentMessage(
-            id: 'limit_${DateTime.now().millisecondsSinceEpoch}',
-            role: AgentRole.user,
-            content:
-                '已达到本轮对话的最大工具调用轮数上限 ($maxTurns 轮)。'
-                '请立即基于已获得的信息给出最终回答，不要再调用任何工具。',
-            imageEpoch: _sendEpoch,
-          );
-          _messages.add(nudgeMsg);
-          recorder?.recordMessage(nudgeMsg);
-          wrapUpMode = true;
+        if (_followUpQueue.isNotEmpty) {
+          appendQueuedInput(_followUpQueue.removeFirst());
+          completedToolTurns = 0;
+          wrapUpMode = false;
+          onContextChanged?.call();
+          continue;
         }
-
-        // 继续下一轮循环，让 LLM 根据工具结果生成最终回答
+        break;
       }
     } finally {
+      _steeringQueue.clear();
+      _followUpQueue.clear();
       _activeAllowedToolNames = null;
       run.cancel();
       if (identical(_activeRun, run)) _activeRun = null;
       onContextChanged?.call();
     }
+  }
+
+  Future<ToolResult> _executeSingleToolCall(
+    ToolCall call, {
+    required Set<String> allowedToolNames,
+    required _HarnessRun run,
+  }) async {
+    final tool = tools.get(call.name);
+    if (run.isCancelled) {
+      return ToolResult(
+        toolCallId: call.id,
+        toolName: call.name,
+        content: '用户已中断，工具调用未完成。',
+        isError: true,
+      );
+    }
+    if (tool == null) {
+      return ToolResult(
+        toolCallId: call.id,
+        toolName: call.name,
+        content: '错误：未知工具 "${call.name}"',
+        isError: true,
+      );
+    }
+    if (!allowedToolNames.contains(call.name) ||
+        !currentPreset.isToolEnabled(call.name)) {
+      return ToolResult(
+        toolCallId: call.id,
+        toolName: call.name,
+        content: '错误：当前预设未启用工具 "${call.name}"，未执行。',
+        isError: true,
+      );
+    }
+    Future<ToolResult> executeSafely() async {
+      try {
+        return await tool.execute(call.id, call.arguments);
+      } catch (e) {
+        return ToolResult(
+          toolCallId: call.id,
+          toolName: call.name,
+          content: '工具 "${call.name}" 执行异常: $e',
+          isError: true,
+        );
+      }
+    }
+
+    return await run.wait(executeSafely()) ??
+        ToolResult(
+          toolCallId: call.id,
+          toolName: call.name,
+          content: '用户已中断；已启动的外部操作可能仍在执行。',
+          isError: true,
+        );
   }
 
   // ---------------------------------------------------------------------------
@@ -944,11 +1191,12 @@ class AgentHarness {
       _messages.removeRange(keepCount, _messages.length);
     }
     recorder?.rewindToMessageCount(keepCount);
+    final keptIds = {for (final m in _messages) m.id};
+    _collapsedImageMessageIds.retainAll(keptIds);
     // 回溯点落在压缩窗口之外时，压缩状态已无意义，重置为完整上下文
     if (keepCount <= _contextStartIndex) {
       _resetCompaction();
     } else {
-      final keptIds = {for (final m in _messages) m.id};
       final droppedDelta = _turnDeltas.keys.any((id) => !keptIds.contains(id));
       if (droppedDelta) {
         _resetMidConversationAnchor(clearMountedTools: true);
@@ -980,14 +1228,38 @@ class AgentHarness {
     }
   }
 
+  Duration _computeBackoffDelay(int attempt) {
+    if (retryBaseDelay == Duration.zero) return Duration.zero;
+    final rawUs = retryBaseDelay.inMicroseconds * (1 << (attempt - 1));
+    final jitterFactor = 0.75 + _retryRandom.nextDouble() * 0.25;
+    final jittered = Duration(microseconds: (rawUs * jitterFactor).round());
+    return jittered > maxRetryDelay ? maxRetryDelay : jittered;
+  }
+
   void _resetCompaction() {
     _invalidateCompaction();
     _resetMidConversationAnchor(clearMountedTools: true);
     memory.clear();
+    _collapsedImageMessageIds.clear();
+    _steeringQueue.clear();
+    _followUpQueue.clear();
     _replySequence = 0;
     _usageFloor = _messages.length;
     _compactionError = null;
     _compactionSummary = null;
+    _compactedMemorySnapshot = null;
     _contextStartIndex = 0;
   }
+}
+
+class _QueuedInput {
+  final String text;
+  final List<AgentMessageImage>? images;
+  final String? llmContext;
+
+  const _QueuedInput({
+    required this.text,
+    this.images,
+    this.llmContext,
+  });
 }

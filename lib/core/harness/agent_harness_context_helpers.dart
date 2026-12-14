@@ -18,13 +18,17 @@ extension _AgentHarnessContextHelpers on AgentHarness {
 
     final summary = _compactionSummary;
     if (summary != null) {
+      final notesSnapshot = _compactedMemorySnapshot;
+      final fullSummary = (notesSnapshot != null && notesSnapshot.isNotEmpty)
+          ? '$summary\n\n$notesSnapshot'
+          : summary;
       result.add(
         AgentMessage(
           id: 'compaction_summary',
           role: AgentRole.user,
           content:
               '以下是本次对话更早内容的压缩摘要 (原始消息已从上下文省略，'
-              '用户界面仍保留完整历史)。请基于摘要继续当前任务：\n\n$summary',
+              '用户界面仍保留完整历史)。请基于摘要继续当前任务：\n\n$fullSummary',
         ),
       );
     }
@@ -39,31 +43,36 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
 
-    // 缓存优先模式：倒序锁定活跃会话内最近 [retainedHistoryImages] 张图片所在消息，
-    // 防止用户每发一句新消息就立刻改写前文触发整段 KV Cache 击穿。
-    final retainedImageIndices = <int>{};
+    // 滞后批次折叠 (Hysteresis / Stepped Eviction)：
+    // 活跃未折叠图片总数未超过 highWatermark 时一张也不折叠，保证 KV 前缀 100% 稳定；
+    // 一旦超过高水位，从最旧的可折叠含图消息起一次性将超出 keepTarget 的旧图批量折叠。
     if (!persistentImages && retainedHistoryImages > 0) {
-      var remainingBudget = retainedHistoryImages;
-      for (var i = _messages.length - 1; i >= _contextStartIndex; i--) {
-        if (remainingBudget <= 0) break;
+      final activeImageEntries = <({String id, int epoch, int count})>[];
+      var totalActiveImages = 0;
+      for (var i = _contextStartIndex; i < _messages.length; i++) {
         final m = _messages[i];
         if (m.role == AgentRole.tool &&
             forgottenToolIds.contains(m.toolCallId)) {
           continue;
         }
         if (memory.forgottenReplies.contains(m.replyNumber)) continue;
-        if (!m.hasVisionImages) continue;
-        // 重启后从磁盘恢复的历史图片 imageEpoch == 0，不重新注入冷启动上下文。
-        if (m.imageEpoch <= 0) continue;
-        final imgCount = m.role == AgentRole.user ? m.images.length : 1;
-        if (m.imageEpoch == _sendEpoch) {
-          retainedImageIndices.add(i);
-          remainingBudget -= imgCount;
-        } else if (imgCount <= remainingBudget) {
-          retainedImageIndices.add(i);
-          remainingBudget -= imgCount;
-        } else {
-          break;
+        if (!m.hasVisionImages || m.imageEpoch <= 0) continue;
+        if (_collapsedImageMessageIds.contains(m.id)) continue;
+        final imgCount = m.role == AgentRole.user
+            ? m.images.where((img) => img.hasImage).length
+            : 1;
+        if (imgCount <= 0) continue;
+        activeImageEntries.add((id: m.id, epoch: m.imageEpoch, count: imgCount));
+        totalActiveImages += imgCount;
+      }
+      final keepTarget = retainedHistoryImages;
+      final highWatermark = math.max(retainedHistoryImages * 2, keepTarget + 2);
+      if (totalActiveImages > highWatermark) {
+        for (final entry in activeImageEntries) {
+          if (totalActiveImages <= keepTarget) break;
+          if (entry.epoch == _sendEpoch) continue;
+          _collapsedImageMessageIds.add(entry.id);
+          totalActiveImages -= entry.count;
         }
       }
     }
@@ -112,26 +121,22 @@ extension _AgentHarnessContextHelpers on AgentHarness {
             : '${m.content}\n\n${m.llmContext!}';
         m = m.copyWith(content: merged);
       }
-      // 本轮新产生的图片、或处于近期缓存保留预算内的活跃图片原样发送；
-      // 更早轮次的图片折叠为固定占位符 (persistentImages 开启时全部原样发送)
-      if (persistentImages ||
-          m.imageEpoch == _sendEpoch ||
-          retainedImageIndices.contains(i) ||
-          !m.hasVisionImages) {
+      // 本轮新产生的图片、或处于滞后批次保留集合内的活跃图片原样发送；
+      // 已落入批量折叠集合或重启恢复的历史图片 (imageEpoch == 0) 折叠为固定占位符
+      final keepImage =
+          !m.hasVisionImages ||
+          persistentImages ||
+          (m.imageEpoch > 0 && m.imageEpoch == _sendEpoch) ||
+          (retainedHistoryImages > 0 &&
+              m.imageEpoch > 0 &&
+              !_collapsedImageMessageIds.contains(m.id));
+      if (keepImage) {
         result.add(m);
       } else {
-        result.add(m.withVisionImagesCollapsed(AgentHarness._kCollapsedImagePlaceholder));
+        result.add(
+          m.withVisionImagesCollapsed(AgentHarness._kCollapsedImagePlaceholder),
+        );
       }
-    }
-    // 会话笔记放在消息窗口末尾，避免增删笔记击穿历史消息的 KV 前缀缓存。
-    if (memory.prompt.isNotEmpty) {
-      result.add(
-        AgentMessage(
-          id: 'context_notes',
-          role: AgentRole.user,
-          content: memory.prompt,
-        ),
-      );
     }
     return result;
   }

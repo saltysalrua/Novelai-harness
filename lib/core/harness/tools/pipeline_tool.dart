@@ -22,6 +22,7 @@ class RunPipelineTool extends AgentTool {
   }) : super(
          name: 'run_pipeline',
          label: '批量编排',
+         executionMode: ToolExecutionMode.sequential,
          description:
              '单轮顺序编排多个工具（含内置二级工具与已连接的 MCP 工具），支持变量组合与中间结果过滤，减少往返与上下文膨胀。\n'
              '• vars: 可选变量表，支持 {"join": [", ", "@a", [...]]} / {"concat": [...]} 组合字符串；\n'

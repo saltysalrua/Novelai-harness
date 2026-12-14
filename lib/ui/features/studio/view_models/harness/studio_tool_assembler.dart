@@ -431,6 +431,8 @@ class StudioToolAssembler {
             : null,
         thinkingParamFormat: activeLlm.thinkingParamFormat.id,
         cacheConfig: activeModel.cacheConfig,
+        providerLabel: harness.providerLabel,
+        supportsVision: activeModel.isMultimodal,
         promptToolUse: activeLlm.promptToolUse,
         streaming: activeLlm.streaming,
         client: host.llmHttpClient,

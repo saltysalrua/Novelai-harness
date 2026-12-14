@@ -7,6 +7,7 @@ import 'endpoint_capability_cache.dart';
 import 'google_interactions_provider.dart';
 import 'llm_provider.dart';
 import 'llm_provider_factory.dart';
+import 'message_transformer.dart';
 import 'prompt_cache_policy.dart';
 import 'prompt_tool_codec.dart';
 import 'protocol_stream_executors.dart';
@@ -35,6 +36,8 @@ class OpenAiCompatibleProvider
   final bool _ownsClient;
   final EndpointCapabilityCache _capabilityCache;
   final LlmCacheConfig cacheConfig;
+  final String? providerLabel;
+  final bool supportsVision;
 
   /// 纯聊天渠道兼容模式：提示词声明工具，正文解析调用。
   final bool promptToolUse;
@@ -56,6 +59,8 @@ class OpenAiCompatibleProvider
     this.thinkingEffort,
     this.thinkingParamFormat,
     this.cacheConfig = const LlmCacheConfig(),
+    this.providerLabel,
+    this.supportsVision = true,
     this.promptToolUse = false,
     this.streaming = true,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
@@ -425,6 +430,8 @@ class OpenAiCompatibleProvider
         thinkingEffort: thinkingEffort ?? 'medium',
         promptToolUse: promptToolUse,
         cacheConfig: cacheConfig,
+        providerLabel: providerLabel,
+        supportsVision: supportsVision,
         streaming: streaming,
         requestStartupTimeout: requestStartupTimeout,
         streamIdleTimeout: streamIdleTimeout,
@@ -461,6 +468,7 @@ class OpenAiCompatibleProvider
     }
 
     final normalizedMessages = normalizeToolCallIds(messages);
+    final targetProvider = providerLabel?.trim() ?? '';
     final promptParser = promptToolUse
         ? PromptToolStreamParser(effectiveTools)
         : null;
@@ -477,6 +485,8 @@ class OpenAiCompatibleProvider
         capabilityCache: _capabilityCache,
         isGoogleHost: _isGoogleHost,
         isGoogleOrGemini: _isGoogleOrGemini,
+        targetProvider: targetProvider,
+        supportsVision: supportsVision,
         shouldOmitTemperature: _shouldOmitResponsesTemperature,
         clampGeminiReasoningEffort: _clampGeminiReasoningEffort,
         requestStartupTimeout: requestStartupTimeout,
@@ -501,6 +511,9 @@ class OpenAiCompatibleProvider
         promptToolUse: promptToolUse,
         streaming: streaming,
         client: _client,
+        capabilityCache: _capabilityCache,
+        targetProvider: targetProvider,
+        supportsVision: supportsVision,
         requestStartupTimeout: requestStartupTimeout,
         streamIdleTimeout: streamIdleTimeout,
       ).execute(
@@ -513,6 +526,13 @@ class OpenAiCompatibleProvider
       );
       return;
     }
+    final transformedMessages = transformMessagesForTarget(
+      normalizedMessages,
+      targetProvider: targetProvider,
+      targetModel: model,
+      supportsVision: supportsVision,
+      allowImagesInErrorToolResult: true,
+    );
     final replayDeepSeekReasoning =
         effectiveTools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
     final requestBody = <String, dynamic>{
@@ -520,9 +540,9 @@ class OpenAiCompatibleProvider
           ? GoogleInteractionsProvider.normalizeModelId(model)
           : model.trim(),
       'messages': promptToolUse
-          ? PromptToolCodec.serialize(normalizedMessages, effectiveTools)
+          ? PromptToolCodec.serialize(transformedMessages, effectiveTools)
           : _serializeMessages(
-              normalizedMessages,
+              transformedMessages,
               replayDeepSeekReasoning: replayDeepSeekReasoning,
             ),
       'stream': streaming,
@@ -858,6 +878,10 @@ class OpenAiCompatibleProvider
       }
 
       // 整条流成功后一次性提交调用，按 index 排序并统一保证与历史 ID 不冲突。
+      final truncatedByLength = finishReason == 'length';
+      if (truncatedByLength) {
+        yield const ResponseTruncatedEvent('length');
+      }
       final completedCalls = <ToolCall>[...?promptParser?.calls];
       final sortedIndices = toolCallsAccumulator.keys.toList()..sort();
       for (final index in sortedIndices) {
@@ -870,11 +894,18 @@ class OpenAiCompatibleProvider
         if (name.isEmpty) continue;
         Map<String, dynamic> args = {};
         if (argsStr.isNotEmpty) {
-          final decoded = jsonDecode(argsStr);
-          if (decoded is! Map) {
-            throw FormatException('工具 "$name" 参数不是合法 JSON 对象');
+          try {
+            final decoded = jsonDecode(argsStr);
+            if (decoded is! Map) {
+              if (!truncatedByLength) {
+                throw FormatException('工具 "$name" 参数不是合法 JSON 对象');
+              }
+            } else {
+              args = Map<String, dynamic>.from(decoded);
+            }
+          } on FormatException {
+            if (!truncatedByLength) rethrow;
           }
-          args = Map<String, dynamic>.from(decoded);
         }
 
         completedCalls.add(

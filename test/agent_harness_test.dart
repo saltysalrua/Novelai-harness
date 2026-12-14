@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -563,6 +565,57 @@ void main() {
       );
     });
 
+    test('服务端 x-should-retry: false 直接放弃重试；retryAfter 超过上限直接报错', () async {
+      final noRetryProvider = MockLlmProvider((messages, toolList) {
+        return const [
+          ErrorEvent(
+            'HTTP 429',
+            transient: true,
+            serverShouldRetry: false,
+          ),
+        ];
+      });
+      final h1 = buildHarness(noRetryProvider);
+      final e1 = await h1.send('Hi').toList();
+      expect(noRetryProvider.callCount, 1);
+      expect(e1.whereType<RetryEvent>(), isEmpty);
+      expect(e1.whereType<ErrorEvent>(), hasLength(1));
+
+      final tooLongProvider = MockLlmProvider((messages, toolList) {
+        return const [
+          ErrorEvent(
+            'HTTP 429',
+            transient: true,
+            retryAfter: Duration(seconds: 120),
+          ),
+        ];
+      });
+      final h2 = buildHarness(tooLongProvider);
+      final e2 = await h2.send('Hi').toList();
+      expect(tooLongProvider.callCount, 1);
+      expect(e2.whereType<RetryEvent>(), isEmpty);
+      expect(e2.whereType<ErrorEvent>().single.error, contains('超过上限'));
+
+      var attempt = 0;
+      final exactDelayProvider = MockLlmProvider((messages, toolList) {
+        attempt++;
+        if (attempt == 1) {
+          return const [
+            ErrorEvent(
+              'HTTP 429',
+              transient: true,
+              retryAfter: Duration(milliseconds: 5),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('ok')];
+      });
+      final h3 = buildHarness(exactDelayProvider);
+      final e3 = await h3.send('Hi').toList();
+      expect(e3.whereType<RetryEvent>().single.delay, const Duration(milliseconds: 5));
+      expect(e3.whereType<TurnEndEvent>(), hasLength(1));
+    });
+
     test('应用内置错误代码穿过 Harness 且不丢失', () async {
       final provider = MockLlmProvider((messages, toolList) {
         return const [
@@ -868,12 +921,13 @@ void main() {
       expect(oldUser.content, contains('图片附件已折叠'));
     });
 
-    test('retainedHistoryImages 保留近期活跃图片不击穿前缀，超限或重启旧图仍折叠', () async {
+    test('retainedHistoryImages 采用滞后批次折叠维持前缀稳定，高水位触发批量折叠且重启旧图仍折叠', () async {
       final receivedBatches = <List<AgentMessage>>[];
       final provider = MockLlmProvider((messages, toolList) {
         receivedBatches.add(messages);
         return [ContentDeltaEvent('OK')];
       });
+      // keepTarget = 2, highWatermark = 4
       final harness = AgentHarness(tools: tools, provider: provider)
         ..retainedHistoryImages = 2;
 
@@ -889,26 +943,36 @@ void main() {
       ]);
 
       await harness.send('图1', images: [img]).toList();
-      await harness.send('微调1').toList();
-      // 仅 1 张活跃图 <= 2：图1 应原样保留，重启旧图保持折叠
+      await harness.send('图2', images: [img]).toList();
+      await harness.send('图3', images: [img]).toList();
+      await harness.send('图4', images: [img]).toList();
+      // 活跃图共 4 张（<= highWatermark 4）：一张也不折叠，前缀保持 100% 稳定；重启旧图仍折叠
       var batch = receivedBatches.last;
       expect(
         batch.firstWhere((m) => m.content.contains('重启前旧图')).images,
         isEmpty,
       );
-      expect(batch.firstWhere((m) => m.content == '图1').images.length, 1);
+      for (final label in ['图1', '图2', '图3', '图4']) {
+        expect(batch.firstWhere((m) => m.content == label).images.length, 1);
+      }
 
-      await harness.send('图2', images: [img]).toList();
-      await harness.send('图3', images: [img]).toList();
-      // 活跃图共 3 张，超过上限 2：保留 图2 和 图3，最旧的 图1 折叠
+      // 第 5 张图进入，突破高水位 4：一次性批量折叠最旧的 图1、图2、图3，保留 图4、图5 (keepTarget = 2)
+      await harness.send('图5', images: [img]).toList();
       batch = receivedBatches.last;
-      final msg1 = batch.firstWhere((m) => m.content.contains('图1'));
-      final msg2 = batch.firstWhere((m) => m.content == '图2');
-      final msg3 = batch.firstWhere((m) => m.content == '图3');
-      expect(msg1.images, isEmpty);
-      expect(msg1.content, contains('图片附件已折叠'));
-      expect(msg2.images.length, 1);
-      expect(msg3.images.length, 1);
+      for (final label in ['图1', '图2', '图3']) {
+        final msg = batch.firstWhere((m) => m.content.contains(label));
+        expect(msg.images, isEmpty);
+        expect(msg.content, contains('图片附件已折叠'));
+      }
+      expect(batch.firstWhere((m) => m.content == '图4').images.length, 1);
+      expect(batch.firstWhere((m) => m.content == '图5').images.length, 1);
+
+      // 第 6 张图进入时未折叠总数 = 3 <= highWatermark 4：不触发折叠，图4 与 图5 保持稳定
+      await harness.send('图6', images: [img]).toList();
+      batch = receivedBatches.last;
+      for (final label in ['图4', '图5', '图6']) {
+        expect(batch.firstWhere((m) => m.content == label).images.length, 1);
+      }
     });
 
     test('pinnedSkillIds 直接内联进静态系统前缀且不重复出现在 available_skills', () {
@@ -1362,6 +1426,271 @@ void main() {
       );
     });
   });
+
+  group('Phase 3 并发调度、截断熔断与双队列', () {
+    test('并行安全工具使用 Future.wait 并发执行并严格按原始顺序写回 _messages', () async {
+      final registry = ToolRegistry();
+      final startedOrder = <String>[];
+      final finishA = Completer<void>();
+      final finishB = Completer<void>();
+      final toolA = _DelayedTestTool(
+        name: 'read_a',
+        mode: ToolExecutionMode.parallel,
+        onExecute: () async {
+          startedOrder.add('a');
+          await finishA.future;
+          return 'res_a';
+        },
+      );
+      final toolB = _DelayedTestTool(
+        name: 'read_b',
+        mode: ToolExecutionMode.parallel,
+        onExecute: () async {
+          startedOrder.add('b');
+          // B 先完成，但最终顺序必须仍然是 A 在 B 之前
+          await finishB.future;
+          return 'res_b';
+        },
+      );
+      registry.registerAll([toolA, toolB]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((messages, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(const ToolCall(id: 'c1', name: 'read_a', arguments: {})),
+            ToolCallEvent(const ToolCall(id: 'c2', name: 'read_b', arguments: {})),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final preset = const AgentPreset(
+        id: 'par',
+        name: 'Parallel',
+        description: '',
+        systemPrompt: 'S',
+        enabledToolNames: ['read_a', 'read_b'],
+      );
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: preset,
+        retryBaseDelay: Duration.zero,
+      );
+
+      final eventsFuture = harness.send('go').toList();
+      await Future<void>.delayed(Duration.zero);
+      // 两个工具均已同时启动（未阻塞等待 A 完成才启动 B）
+      expect(startedOrder, ['a', 'b']);
+
+      // 先完成 B，再完成 A
+      finishB.complete();
+      await Future<void>.delayed(Duration.zero);
+      finishA.complete();
+
+      final events = await eventsFuture;
+      expect(events.whereType<TurnEndEvent>(), hasLength(1));
+      final toolMsgs = harness.messages
+          .where((m) => m.role == AgentRole.tool)
+          .toList();
+      expect(toolMsgs.map((m) => m.content).toList(), ['res_a', 'res_b']);
+      expect(toolMsgs.map((m) => m.toolCallId).toList(), ['c1', 'c2']);
+    });
+
+    test('含 sequential 工具时整批串行按序执行', () async {
+      final registry = ToolRegistry();
+      final log = <String>[];
+      registry.registerAll([
+        _DelayedTestTool(
+          name: 'seq_a',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            log.add('start_a');
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+            log.add('end_a');
+            return 'a';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'par_b',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            log.add('start_b');
+            log.add('end_b');
+            return 'b';
+          },
+        ),
+      ]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(const ToolCall(id: 'c1', name: 'seq_a', arguments: {})),
+            ToolCallEvent(const ToolCall(id: 'c2', name: 'par_b', arguments: {})),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'seq',
+          name: 'Seq',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['seq_a', 'par_b'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+      await harness.send('go').toList();
+      expect(log, ['start_a', 'end_a', 'start_b', 'end_b']);
+    });
+
+    test('ResponseTruncatedEvent 熔断工具执行并回写错误提示让模型自愈重试', () async {
+      final registry = ToolRegistry();
+      var executed = 0;
+      registry.register(
+        _DelayedTestTool(
+          name: 'danger',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            executed++;
+            return 'ok';
+          },
+        ),
+      );
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(const ToolCall(id: 'c1', name: 'danger', arguments: {})),
+            const ResponseTruncatedEvent('length'),
+          ];
+        }
+        return [ContentDeltaEvent('已修正重新生成')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'trunc',
+          name: 'Trunc',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['danger'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final events = await harness.send('go').toList();
+      expect(executed, 0);
+      final toolResult = events.whereType<ToolResultEvent>().single.result;
+      expect(toolResult.isError, isTrue);
+      expect(toolResult.content, contains('参数可能被截断'));
+      expect(events.whereType<TurnEndEvent>().single.finalMessage.content, '已修正重新生成');
+    });
+
+    test('运行中双队列：steering 在工具轮后立即插话纠偏，followUp 在任务完成后顺延执行', () async {
+      final registry = ToolRegistry();
+      final toolStarted = Completer<void>();
+      final allowToolFinish = Completer<void>();
+      registry.register(
+        _DelayedTestTool(
+          name: 'step_tool',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            if (!toolStarted.isCompleted) toolStarted.complete();
+            await allowToolFinish.future;
+            return 'tool_done';
+          },
+        ),
+      );
+
+      var turn = 0;
+      final seenUserMessages = <List<String>>[];
+      final provider = MockLlmProvider((messages, _) {
+        turn++;
+        seenUserMessages.add([
+          for (final m in messages)
+            if (m.role == AgentRole.user) m.content,
+        ]);
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'step_tool', arguments: {}),
+            ),
+          ];
+        }
+        if (turn == 2) {
+          return [ContentDeltaEvent('收到纠偏，完成第一段')];
+        }
+        return [ContentDeltaEvent('顺延任务完成')];
+      });
+
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'queue',
+          name: 'Queue',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['step_tool'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final eventsFuture = harness.send('初始任务').toList();
+      await toolStarted.future;
+      expect(harness.isRunning, isTrue);
+
+      harness.enqueueSteering('中途纠偏指令');
+      harness.enqueueFollowUp('顺延追问');
+      expect(harness.steeringQueueLength, 1);
+      expect(harness.followUpQueueLength, 1);
+
+      allowToolFinish.complete();
+      final events = await eventsFuture;
+
+      expect(turn, 3);
+      expect(seenUserMessages[1], ['初始任务', '中途纠偏指令']);
+      expect(seenUserMessages[2], ['初始任务', '中途纠偏指令', '顺延追问']);
+      expect(events.whereType<TurnEndEvent>(), hasLength(2));
+      expect(harness.isRunning, isFalse);
+      expect(harness.steeringQueueLength, 0);
+      expect(harness.followUpQueueLength, 0);
+    });
+  });
+}
+
+class _DelayedTestTool extends AgentTool {
+  final Future<String> Function() onExecute;
+
+  const _DelayedTestTool({
+    required super.name,
+    required ToolExecutionMode mode,
+    required this.onExecute,
+  }) : super(
+         label: name,
+         description: name,
+         parameters: const {'type': 'object', 'properties': <String, Object?>{}},
+         executionMode: mode,
+       );
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(
+    toolCallId: toolCallId,
+    toolName: name,
+    content: await onExecute(),
+  );
 }
 
 class _NamedTestTool extends AgentTool {

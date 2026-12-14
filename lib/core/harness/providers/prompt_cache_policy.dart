@@ -1,7 +1,8 @@
 import 'llm_cache_config.dart';
 
 /// 对齐 reference/pi 的 OpenAI key / Anthropic 三断点 / affinity 策略。
-/// 自动模式只识别可信域名；中转站必须显式选兼容格式，不按模型名猜协议。
+/// 协议已明确（`/messages`、`/responses`）或可信官方域名在自动模式下自动启用；
+/// 未知 `/chat/completions` 中转站不猜请求体格式，保持 `auto`。
 class PromptCachePolicy {
   final LlmCacheConfig config;
   final Uri endpoint;
@@ -13,8 +14,14 @@ class PromptCachePolicy {
     required this.model,
   });
 
-  LlmCacheMode get mode {
+  LlmCacheMode resolveEffectiveMode({
+    required bool isMessagesEndpoint,
+    required bool isResponsesEndpoint,
+  }) {
+    if (config.mode == LlmCacheMode.off) return LlmCacheMode.off;
     if (config.mode != LlmCacheMode.auto) return config.mode;
+    if (isMessagesEndpoint) return LlmCacheMode.anthropic;
+    if (isResponsesEndpoint) return LlmCacheMode.openai;
     if (endpoint.host == 'api.openai.com') return LlmCacheMode.openai;
     if (endpoint.host == 'api.anthropic.com') return LlmCacheMode.anthropic;
     if (endpoint.host == 'openrouter.ai' &&
@@ -22,6 +29,14 @@ class PromptCachePolicy {
       return LlmCacheMode.anthropic;
     }
     return LlmCacheMode.auto;
+  }
+
+  LlmCacheMode get mode {
+    final path = endpoint.path.toLowerCase();
+    return resolveEffectiveMode(
+      isMessagesEndpoint: path.endsWith('/messages'),
+      isResponsesEndpoint: path.endsWith('/responses'),
+    );
   }
 
   /// 只修改本次请求新建的 JSON，不修改会话消息或工具注册表。
@@ -64,7 +79,7 @@ class PromptCachePolicy {
       body['messages'] = messages;
       for (final message in messages) {
         if (message['role'] == 'system' || message['role'] == 'developer') {
-          _markText(message, marker);
+          _markCacheableBlock(message, marker);
           break;
         }
       }
@@ -80,7 +95,7 @@ class PromptCachePolicy {
       }
       for (final message in messages.reversed) {
         if (const ['user', 'assistant', 'tool'].contains(message['role']) &&
-            _markText(message, marker)) {
+            _markCacheableBlock(message, marker)) {
           break;
         }
       }
@@ -91,15 +106,30 @@ class PromptCachePolicy {
     if (mode == LlmCacheMode.off || sessionId == null || sessionId.isEmpty) {
       return const {};
     }
-    return switch (config.affinity) {
-      LlmCacheAffinity.off => const {},
-      LlmCacheAffinity.openai => {
-        'session_id': sessionId,
-        'x-client-request-id': sessionId,
-        'x-session-affinity': sessionId,
-      },
-      LlmCacheAffinity.openrouter => {'x-session-id': sessionId},
-    };
+    switch (config.affinity) {
+      case LlmCacheAffinity.disabled:
+        return const {};
+      case LlmCacheAffinity.openai:
+        return {
+          'session_id': sessionId,
+          'x-client-request-id': sessionId,
+          'x-session-affinity': sessionId,
+        };
+      case LlmCacheAffinity.openrouter:
+        return {'x-session-id': sessionId};
+      case LlmCacheAffinity.off:
+        if (endpoint.host == 'openrouter.ai') {
+          return {'x-session-id': sessionId};
+        }
+        if (endpoint.path.toLowerCase().endsWith('/responses')) {
+          return {
+            'session_id': sessionId,
+            'x-client-request-id': sessionId,
+            'x-session-affinity': sessionId,
+          };
+        }
+        return const {};
+    }
   }
 
   static String? clampKey(String? key) {
@@ -107,7 +137,7 @@ class PromptCachePolicy {
     return String.fromCharCodes(key.runes.take(64));
   }
 
-  static bool _markText(
+  static bool _markCacheableBlock(
     Map<String, dynamic> message,
     Map<String, dynamic> marker,
   ) {
@@ -122,7 +152,9 @@ class PromptCachePolicy {
       for (var i = content.length - 1; i >= 0; i--) {
         final part = content[i];
         if (part is Map &&
-            (part['type'] == 'text' || part['type'] == 'tool_result')) {
+            (part['type'] == 'text' ||
+                part['type'] == 'image' ||
+                part['type'] == 'tool_result')) {
           message['content'] = [
             ...content.take(i),
             <String, dynamic>{
