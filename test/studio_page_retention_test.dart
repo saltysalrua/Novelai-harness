@@ -272,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     final canvasState = tester.state(find.byType(ImageCanvasCard));
 
-    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.tap(find.byKey(const Key('mobile_dock_parameters_button')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
     expect(parameterScroll.pixels, 250);
@@ -517,10 +517,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(MobileCanvasQuickActions), findsOneWidget);
-    expect(find.byKey(const Key('mobile_canvas_quick_actions')), findsOneWidget);
     expect(find.byType(MobileStudioFloatingDock), findsOneWidget);
     expect(find.byKey(const Key('mobile_studio_floating_dock')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_canvas_inpaint_button')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_canvas_save_button')), findsNothing);
     expect(find.byType(CanvasSaveButton), findsNothing);
 
     // 点融合底栏「更多」弹出 ActionSheet (含尺寸、种子、查看大图、删除历史)
@@ -582,11 +582,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final barRect = tester.getRect(
-      find.byKey(const Key('mobile_canvas_quick_actions')),
+      find.byKey(const Key('mobile_studio_floating_dock')),
     );
+    final inpaintFinder = find.byKey(const Key('mobile_canvas_inpaint_button'));
     final saveFinder = find.byKey(const Key('mobile_canvas_save_button'));
+    expect(inpaintFinder.hitTestable(), findsOneWidget);
     expect(saveFinder.hitTestable(), findsOneWidget);
+    final inpaintRect = tester.getRect(inpaintFinder);
     final saveRect = tester.getRect(saveFinder);
+    expect(inpaintRect.left, greaterThanOrEqualTo(barRect.left));
     expect(saveRect.left, greaterThanOrEqualTo(barRect.left));
     expect(saveRect.right, lessThanOrEqualTo(barRect.right));
     expect(tester.takeException(), isNull);

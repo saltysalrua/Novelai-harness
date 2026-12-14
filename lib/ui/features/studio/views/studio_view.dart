@@ -467,7 +467,7 @@ class _StudioViewState extends State<StudioView> {
                         compact: true,
                         viewModel: _viewModel,
                         onSentToInpaint: () => _openMobileInpaintFromStage(),
-                        onOpenComposer: () => _openMobileComposer(),
+                        onOpenComposer: (tab) => _openMobileComposer(tab: tab),
                         topOverlay: SafeArea(
                           bottom: false,
                           child: _MobileStageATopBar(

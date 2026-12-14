@@ -31,15 +31,6 @@ String shortNaiModelLabel(NaiModel model) => switch (model) {
   NaiModel.v3Furry => 'V3·F',
 };
 
-/// 统计当前激活的参考图总数 (精准参考 + Vibe Transfer + 图生图)
-int activeReferenceCountOf(StudioViewModel viewModel) {
-  if (viewModel.isComfyUiMode) return 0;
-  final wb = viewModel.workbench;
-  return wb.preciseReferences.length +
-      wb.vibeReferences.length +
-      (wb.img2imgReference != null ? 1 : 0);
-}
-
 /// 画板浮层通用白底徽章装饰 (兼容外部调用；桌面悬浮件优先使用毛玻璃药丸)
 BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
   final bg = context != null
@@ -430,233 +421,203 @@ class HistoryToggleButton extends StatelessWidget {
   }
 }
 
-/// 移动端 Stage A 右下上方迷你毛玻璃胶囊：严格仅承载 [修复 | 保存] 两个高频单图动作。
-/// 其余批注、读图元数据、超分、复制、复用参数等收敛于底栏「更多」ActionSheet。
-class MobileCanvasQuickActions extends StatelessWidget {
-  final NaiGeneratedImage image;
-  final StudioViewModel viewModel;
-  final VoidCallback? onInpaintPressed;
-
-  const MobileCanvasQuickActions({
-    super.key,
-    required this.image,
-    required this.viewModel,
-    this.onInpaintPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-
-    return AppFloatingDock(
-      key: const Key('mobile_canvas_quick_actions'),
-      surface: AppFloatingDockSurface.glassPill,
-      radius: AppRadius.pill,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppToolChip(
-            key: const Key('mobile_canvas_inpaint_button'),
-            icon: Icons.auto_fix_high_outlined,
-            label: l10n.sidebarTabInpaint,
-            isSelected: true,
-            variant: AppToolChipVariant.tinted,
-            fontSize: 11.5,
-            iconSize: 14,
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            radius: AppRadius.pill,
-            onTap: () {
-              viewModel.inpaint.sendImage(image);
-              onInpaintPressed?.call();
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Container(
-              width: 1,
-              height: 14,
-              color: colors.borderDefault,
-            ),
-          ),
-          AppToolChip(
-            key: const Key('mobile_canvas_save_button'),
-            icon: Icons.download_rounded,
-            label: l10n.save,
-            isSelected: image.isUnsaved,
-            variant: AppToolChipVariant.tinted,
-            unselectedBackgroundColor: Colors.transparent,
-            unselectedForegroundColor: colors.textPrimary,
-            fontSize: 11.5,
-            iconSize: 14,
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            radius: AppRadius.pill,
-            onTap: () {
-              if (viewModel.canvas.selectedImage?.id != image.id) {
-                viewModel.canvas.selectImage(image);
-              }
-              saveOrExportSelectedCanvasImage(context, viewModel);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 移动端 Stage A 底部融合悬浮主胶囊 (L1 Glass Dock + L2 Circle Icons + L1 Pill CTA)：
-/// 左侧点开全屏创作页 (显示当前 Prompt 与参数摘要) + 中间圆形 `···` 更多菜单 + 右侧主生成胶囊。
+/// 左侧三图标直达全屏创作页 [提示词 | 参数 | 参考] + 分隔线 +
+/// 单图快捷动作 [修复 | 保存] (有图时展开) + `···` 更多菜单 + 右侧主生成胶囊。
 class MobileStudioFloatingDock extends StatelessWidget {
   final StudioViewModel viewModel;
   final NaiGeneratedImage? selectedImage;
-  final VoidCallback? onOpenComposer;
+  final ValueChanged<StudioSidebarTab?>? onOpenComposer;
+  final VoidCallback? onInpaintPressed;
 
   const MobileStudioFloatingDock({
     super.key,
     required this.viewModel,
     required this.selectedImage,
     this.onOpenComposer,
+    this.onInpaintPressed,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        viewModel,
-        viewModel.workbench,
-        viewModel.comfyUi,
-        viewModel.liveProgressController,
-      ]),
+      listenable: Listenable.merge([viewModel, viewModel.workbench]),
       builder: (context, _) {
         final colors = context.colors;
         final l10n = context.l10n;
-        final params = viewModel.params;
-        final rawPrompt = params.prompt.trim().replaceAll(RegExp(r'\s+'), ' ');
-        final promptSummary = rawPrompt.isNotEmpty
-            ? rawPrompt
-            : l10n.tabPrompts;
-        final refCount = activeReferenceCountOf(viewModel);
-        final metaParts = <String>[
-          if (viewModel.isComfyUiMode)
-            'ComfyUI'
-          else
-            shortNaiModelLabel(params.model),
-          '${params.width}×${params.height}',
-          if (!viewModel.isComfyUiMode) '${params.steps}s',
-          if (refCount > 0) 'Ref($refCount)',
-        ];
-        final metaSummary = metaParts.join(' · ');
+        final isComfy = viewModel.isComfyUiMode;
+        final hasActiveRef =
+            !isComfy && viewModel.workbench.hasActiveReferenceGuide;
+        final img = selectedImage;
 
-        return AppFloatingDock(
-          key: const Key('mobile_studio_floating_dock'),
-          surface: AppFloatingDockSurface.glassDock,
-          radius: AppRadius.pill,
-          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-          child: SizedBox(
-            height: 42,
-            child: Row(
-              children: [
-                // 左侧创作摘要触发区 (点击打开 Mobile Composer 创作页)
-                Expanded(
-                  child: InkWell(
+        return AppCardResize(
+          duration: AppMotionDurations.fast,
+          curve: AppMotionCurves.smoothOut,
+          alignment: Alignment.center,
+          child: AppFloatingDock(
+            key: const Key('mobile_studio_floating_dock'),
+            surface: AppFloatingDockSurface.glassDock,
+            radius: AppRadius.pill,
+            padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
+            child: SizedBox(
+              height: 40,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 直达创作页：提示词
+                  AppIconButton(
                     key: const Key('mobile_open_composer_button'),
-                    onTap: onOpenComposer,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: colors.primaryTint,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.tune_rounded,
-                              size: 16.5,
-                              color: colors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  promptSummary,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: rawPrompt.isNotEmpty
-                                        ? colors.textPrimary
-                                        : colors.textMuted,
-                                    height: 1.2,
+                    icon: Icons.edit_note_rounded,
+                    size: 36,
+                    iconSize: 19.5,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.tabPrompts,
+                    onPressed: onOpenComposer != null
+                        ? () => onOpenComposer!(StudioSidebarTab.prompts)
+                        : null,
+                  ),
+                  const SizedBox(width: 1),
+
+                  // 直达创作页：参数
+                  AppIconButton(
+                    key: const Key('mobile_dock_parameters_button'),
+                    icon: Icons.tune_rounded,
+                    size: 36,
+                    iconSize: 18.5,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.sidebarTabParameters,
+                    onPressed: onOpenComposer != null
+                        ? () => onOpenComposer!(StudioSidebarTab.parameters)
+                        : null,
+                  ),
+
+                  // 直达创作页：参考 (挂载参考图 / 图生图时亮起主题色指示点)
+                  if (!isComfy) ...[
+                    const SizedBox(width: 1),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AppIconButton(
+                          key: const Key('mobile_dock_reference_button'),
+                          icon: hasActiveRef
+                              ? Icons.style_rounded
+                              : Icons.style_outlined,
+                          size: 36,
+                          iconSize: 18.5,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.ghost,
+                          iconColor: hasActiveRef ? colors.primary : null,
+                          tooltip: l10n.sidebarTabReference,
+                          onPressed: onOpenComposer != null
+                              ? () => onOpenComposer!(StudioSidebarTab.reference)
+                              : null,
+                        ),
+                        if (hasActiveRef)
+                          Positioned(
+                            top: 5,
+                            right: 5,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 6.5,
+                                height: 6.5,
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colors.cardBackground,
+                                    width: 1,
                                   ),
                                 ),
-                                const SizedBox(height: 1.5),
-                                Text(
-                                  metaSummary,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textSecondary,
-                                    height: 1.2,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
+                      ],
+                    ),
+                  ],
+
+                  // 轻分隔线：区隔创作配置入口与当前图/生成动作
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Container(
+                      width: 1,
+                      height: 18,
+                      color: colors.borderDefault,
                     ),
                   ),
-                ),
 
-                // 中间正圆形更多菜单键 (有图弹完整 ActionSheet，无图支持直接读取图片元数据)
-                AppIconButton(
-                  key: const Key('mobile_canvas_more_button'),
-                  icon: Icons.more_horiz_rounded,
-                  size: 36,
-                  iconSize: 18,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.ghost,
-                  tooltip: selectedImage != null
-                      ? MaterialLocalizations.of(context).showMenuTooltip
-                      : l10n.canvasActionReadMetadata,
-                  onPressed: () {
-                    final img = selectedImage;
-                    if (img != null) {
-                      showMobileImageActionSheet(
-                        context,
-                        viewModel: viewModel,
-                        image: img,
-                      );
-                    } else {
-                      pickAndInspectImageMetadata(context, viewModel);
-                    }
-                  },
-                ),
-                const SizedBox(width: 4),
+                  // 当前图快捷动作：修复 + 未保存时才显示保存键
+                  if (img != null) ...[
+                    AppIconButton(
+                      key: const Key('mobile_canvas_inpaint_button'),
+                      icon: Icons.auto_fix_high_outlined,
+                      size: 36,
+                      iconSize: 18.5,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.sidebarTabInpaint,
+                      onPressed: () {
+                        viewModel.inpaint.sendImage(img);
+                        onInpaintPressed?.call();
+                      },
+                    ),
+                    const SizedBox(width: 1),
+                    if (img.isUnsaved) ...[
+                      AppIconButton(
+                        key: const Key('mobile_canvas_save_button'),
+                        icon: Icons.download_rounded,
+                        size: 36,
+                        iconSize: 18.5,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.ghost,
+                        iconColor: colors.primary,
+                        backgroundColor: colors.primaryTint,
+                        tooltip: l10n.save,
+                        onPressed: () {
+                          if (viewModel.canvas.selectedImage?.id != img.id) {
+                            viewModel.canvas.selectImage(img);
+                          }
+                          saveOrExportSelectedCanvasImage(context, viewModel);
+                        },
+                      ),
+                      const SizedBox(width: 1),
+                    ],
+                  ],
 
-                // 右侧 L1 药丸主 CTA (生成 / 生成中可终止)
-                CanvasQuickGenerateButton(
-                  viewModel: viewModel,
-                  compact: true,
-                  pillEmbedded: true,
-                ),
-              ],
+                  // 正圆形更多菜单键 (有图弹完整 ActionSheet，无图支持直接读取图片元数据)
+                  AppIconButton(
+                    key: const Key('mobile_canvas_more_button'),
+                    icon: Icons.more_horiz_rounded,
+                    size: 36,
+                    iconSize: 18.5,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: img != null
+                        ? MaterialLocalizations.of(context).showMenuTooltip
+                        : l10n.canvasActionReadMetadata,
+                    onPressed: () {
+                      if (img != null) {
+                        showMobileImageActionSheet(
+                          context,
+                          viewModel: viewModel,
+                          image: img,
+                        );
+                      } else {
+                        pickAndInspectImageMetadata(context, viewModel);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 5),
+
+                  // 右侧 L1 药丸主 CTA (生成 / 生成中可终止)
+                  CanvasQuickGenerateButton(
+                    viewModel: viewModel,
+                    compact: true,
+                    pillEmbedded: true,
+                  ),
+                ],
+              ),
             ),
           ),
         );

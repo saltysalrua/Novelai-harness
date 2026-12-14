@@ -21,7 +21,7 @@ class ImageCanvasCard extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final VoidCallback? onSentToInpaint;
-  final VoidCallback? onOpenComposer;
+  final ValueChanged<StudioSidebarTab?>? onOpenComposer;
 
   /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊)：
   /// 渲染于画布流之上、右侧历史抽屉之下，并在批注/定位/历史抽屉展开时自动让路。
@@ -408,35 +408,24 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                               ),
                             ),
 
-                          // 底部操作浮层：窄屏采用 3-Shape 毛玻璃胶囊 [修复|保存] + 底部融合主胶囊；
+                          // 底部操作浮层：窄屏单一居中毛玻璃融合胶囊 (创作直达 + 单图修复/保存 + 更多 + 生成)；
                           // 宽屏保持左下参数胶囊 + 右下保存/快捷生成胶囊。
                           if (!isEditingPositions &&
                               !isAnnotating &&
                               !isInpaintTab)
                             if (widget.compact) ...[
-                              if (selectedImage != null)
-                                Positioned(
-                                  bottom: compactBottomSafe + 92,
-                                  right: 12,
-                                  child: MobileCanvasQuickActions(
-                                    image: selectedImage,
-                                    viewModel: viewModel,
-                                    onInpaintPressed: widget.onSentToInpaint,
-                                  ),
-                                ),
                               Positioned(
                                 bottom: compactBottomSafe + 26,
                                 left: 12,
                                 right: 12,
                                 child: Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 560,
-                                    ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
                                     child: MobileStudioFloatingDock(
                                       viewModel: viewModel,
                                       selectedImage: selectedImage,
                                       onOpenComposer: widget.onOpenComposer,
+                                      onInpaintPressed: widget.onSentToInpaint,
                                     ),
                                   ),
                                 ),
