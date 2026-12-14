@@ -72,8 +72,14 @@ class CanvasGalleryController extends ChangeNotifier {
   NaiGeneratedImage? _selectedImage;
   bool _hasUnseenLatest = false;
 
+  /// 当前选中图片 ID 局部通知器：供卡片边框、底部操作坞等细粒度订阅
+  final ValueNotifier<String?> selectedImageIdNotifier = ValueNotifier<String?>(
+    null,
+  );
+
   /// 自适应取色：最近一次已提取主色的图片 id (去重，避免重复 Isolate 提取)
   String? _lastAccentImageId;
+  Timer? _accentDebounceTimer;
 
   /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层。
   final ValueNotifier<WatermarkConfig> watermarkNotifier;
@@ -151,13 +157,17 @@ class CanvasGalleryController extends ChangeNotifier {
   /// 内部静默切换选中图（供大画布、超分与工具装配等协同路径调用）
   void setSelectedImageQuietly(NaiGeneratedImage? image) {
     _selectedImage = image;
+    selectedImageIdNotifier.value = image?.id;
   }
 
   /// 启动/恢复历史后若当前尚未选中任何图，则自动聚焦最新一张并触发按需加载与自适应取色。
   void selectInitialHistoryImageIfEmpty() {
     if (gallery.isNotEmpty && _selectedImage == null) {
       _selectedImage = gallery.first;
-      unawaited(ensureImageLoaded(_selectedImage!));
+      selectedImageIdNotifier.value = _selectedImage?.id;
+      if (_selectedImage!.displayFilePath == null) {
+        unawaited(ensureImageLoaded(_selectedImage!));
+      }
       scheduleAdaptiveAccent(_selectedImage!);
     }
     _broadcastLocal();
@@ -176,6 +186,7 @@ class CanvasGalleryController extends ChangeNotifier {
   }) {
     if (wasViewingLatest) {
       _selectedImage = image;
+      selectedImageIdNotifier.value = image.id;
       scheduleAdaptiveAccent(image);
       _hasUnseenLatest = false;
     } else {
@@ -196,7 +207,11 @@ class CanvasGalleryController extends ChangeNotifier {
   /// 选择画板当前查看的图片
   void selectImage(NaiGeneratedImage image) {
     _selectedImage = image;
-    ensureImageLoaded(image);
+    selectedImageIdNotifier.value = image.id;
+    // 已落盘图片由 FileImage 直接流式解码，不再急切读完整 PNG 字节进 Dart 堆
+    if (image.displayFilePath == null && image.bytes.isEmpty) {
+      ensureImageLoaded(image);
+    }
     scheduleAdaptiveAccent(image);
     if (gallery.isNotEmpty && image.id == gallery.first.id) {
       _hasUnseenLatest = false;
@@ -210,7 +225,11 @@ class CanvasGalleryController extends ChangeNotifier {
   void selectLatestImage() {
     if (gallery.isNotEmpty) {
       _selectedImage = gallery.first;
-      ensureImageLoaded(gallery.first);
+      selectedImageIdNotifier.value = _selectedImage?.id;
+      if (_selectedImage!.displayFilePath == null &&
+          _selectedImage!.bytes.isEmpty) {
+        ensureImageLoaded(gallery.first);
+      }
       scheduleAdaptiveAccent(gallery.first);
       _hasUnseenLatest = false;
       _broadcastLocal();
@@ -294,30 +313,38 @@ class CanvasGalleryController extends ChangeNotifier {
     }
   }
 
-  /// 自适应取色：后台提取指定图片主色并注入主题强调色
+  /// 自适应取色：后台提取指定图片主色并注入主题强调色 (350ms 防抖 + 优先缩略图)
   ///
   /// 仅 accentMode == adaptive 时生效；按图片 id 去重 (含 LRU 缓存)，
-  /// fire-and-forget 不阻塞选图/生图主流程；结果回来时校验该图
-  /// 仍是当前展示图，避免快速切换图片时旧结果覆盖新种子。
+  /// 快速滑停多张图时取消前一次任务；优先读取轻量缩略图字节避免加载数 MB 原图。
   void scheduleAdaptiveAccent(NaiGeneratedImage image) {
     if (_host.config.accentMode != AppAccentMode.adaptive) return;
     if (_lastAccentImageId == image.id) return;
-    _lastAccentImageId = image.id;
-    unawaited(() async {
-      try {
-        final bytes = await ensureImageLoaded(image) ?? image.bytes;
-        if (bytes.isEmpty) return;
-        final palette = await PaletteService.instance.extract(
-          bytes,
-          cacheKey: image.id,
-        );
-        if (palette == null) return;
-        if (_disposed || _selectedImage?.id != image.id) return;
-        AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
-      } catch (_) {
-        // 取色失败静默降级：保持当前主题不变
-      }
-    }());
+    _accentDebounceTimer?.cancel();
+    _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      if (_disposed || _selectedImage?.id != image.id) return;
+      _lastAccentImageId = image.id;
+      unawaited(() async {
+        try {
+          final thumb = image.thumbnailBytes;
+          final bytes = (thumb != null && thumb.isNotEmpty)
+              ? thumb
+              : (image.bytes.isNotEmpty
+                    ? image.bytes
+                    : (await ensureImageLoaded(image) ?? Uint8List(0)));
+          if (bytes.isEmpty) return;
+          final palette = await PaletteService.instance.extract(
+            bytes,
+            cacheKey: image.id,
+          );
+          if (palette == null) return;
+          if (_disposed || _selectedImage?.id != image.id) return;
+          AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
+        } catch (_) {
+          // 取色失败静默降级：保持当前主题不变
+        }
+      }());
+    });
   }
 
   /// 将指定色设为手动主题强调色种子 (调色盘面板调用，立即生效并落盘)
@@ -588,10 +615,12 @@ class CanvasGalleryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _accentDebounceTimer?.cancel();
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
     }
+    selectedImageIdNotifier.dispose();
     watermarkNotifier.dispose();
     super.dispose();
   }

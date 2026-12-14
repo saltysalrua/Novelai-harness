@@ -82,6 +82,11 @@ class QwenPromptTokenEncoder implements PromptTokenEncoder {
 
   static final List<String> _byteEncoder = _buildByteEncoder();
 
+  /// 释放全部静态缓存实例，允许 GC 回收 24.7 万行 BPE 词表内存。
+  static void clearCache() {
+    _instances.clear();
+  }
+
   /// 按资产路径缓存实例，词表解析只做一次。
   static Future<QwenPromptTokenEncoder> load({required String assetPath}) {
     final existing = _instances[assetPath];

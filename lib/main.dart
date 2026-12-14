@@ -6,7 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 import 'data/services/config_service.dart';
 import 'data/services/media_store_service.dart';
-import 'data/services/tag_dictionary_service.dart';
 import 'data/services/window_state_service.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/core/context_l10n.dart';
@@ -33,8 +32,8 @@ void main() async {
 
   // 按平台差异化设置 Flutter 全局 ImageCache 预算，避免多张 2K/4K 纹理和流式预览把内存撑爆。
   final imageCache = PaintingBinding.instance.imageCache;
-  imageCache.maximumSize = isDesktop ? 250 : 120;
-  imageCache.maximumSizeBytes = isDesktop ? (128 << 20) : (64 << 20);
+  imageCache.maximumSize = isDesktop ? 250 : 50;
+  imageCache.maximumSizeBytes = isDesktop ? (128 << 20) : (28 << 20);
 
   // 启动阶段并行初始化窗口插件、读取窗口几何与全局配置，
   // 避免先 show 空白窗再串行 loadConfig，也避免在 StudioViewModel.init() 重复解析第二遍。
@@ -97,12 +96,6 @@ void main() async {
     final bootResult = await bootConfigFuture;
     _launchApp(bootResult);
   }
-
-  // 首帧绘制完成后再启动 32 万条 Danbooru 词库的后台 Isolate 解压与索引预热，
-  // 不在冷启动瞬间与首帧渲染和工作台数据恢复争抢 I/O 与主线程。
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(TagDictionaryService.instance.ensureLoaded());
-  });
 }
 
 void _launchApp(({AppConfig? config, Object? error}) bootResult) {

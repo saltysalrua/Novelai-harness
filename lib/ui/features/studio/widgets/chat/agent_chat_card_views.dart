@@ -659,7 +659,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
         final message = messages[index];
         final keepAlive =
-            index >= messages.length - AgentChatCardState._maxKeptAliveMessages;
+            index >= messages.length - _maxKeptAliveMessages;
         final isHidden = turnLayout.hiddenIndices.contains(index);
         final processSteps =
             turnLayout.processStepsByAnchor[index] ??
@@ -696,7 +696,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           libraryEntries: libraryEntries,
           onRewind: _handleRewindMessage,
         );
-        if (_messageWidgetCache.length >= AgentChatCardState._maxCachedMessages &&
+        if (_messageWidgetCache.length >= _maxCachedMessages &&
             !_messageWidgetCache.containsKey(message.id)) {
           _messageWidgetCache.remove(_messageWidgetCache.keys.first);
         }

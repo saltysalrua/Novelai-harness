@@ -1,18 +1,16 @@
 part of 'tag_dictionary_service.dart';
 
-/// 内部词条结构 (内存极简化存储，节省内存开销；查询用的小写/空格形态在解析时一次性预计算)
+/// 内部词条结构 (仅用于少量候选行打分与官方专属词，不再全表常驻内存)
 class _DictEntry {
   final String tag;
-  final String tagLower; // 小写形态 (查询预匹配)
-  final String tagSpaced; // 下划线转空格的小写形态 (查询预匹配)
+  final String tagLower;
+  final String tagSpaced;
   final int count;
-  final double popularityBoost; // 基于热度的对数加权 (解析期预计算)
+  final double popularityBoost;
   final String? zh;
-  final String zhLower; // 中文释义小写形态 (中文查询预匹配)
+  final String zhLower;
   final List<String> aliases;
   final DanbooruTagCategory category;
-
-  /// NovelAI 官方专属词条的分组胶囊文案 (Danbooru 词条为 null)
   final String? specialLabel;
 
   const _DictEntry({
@@ -29,86 +27,9 @@ class _DictEntry {
   });
 }
 
-/// 后台 Isolate 顶层解析函数
-List<_DictEntry> _parseDanbooruTsv(String raw) {
-  final list = <_DictEntry>[];
-  final lines = const LineSplitter().convert(raw);
-
-  for (final line in lines) {
-    if (line.isEmpty) continue;
-    final f = line.split('\t');
-    if (f.length < 2) continue;
-
-    final tag = f[0].trim();
-    if (tag.isEmpty) continue;
-
-    final count = int.tryParse(f[1]) ?? 0;
-    // 过滤使用次数 < 10 的极低频冷门词，大幅精简内存
-    if (count < 10) continue;
-
-    String? zh;
-    String zhSearchLower = '';
-    if (f.length > 2 && f[2].trim().isNotEmpty) {
-      final rawZh = f[2].trim();
-      zhSearchLower = rawZh.toLowerCase();
-      // 社区词库逗号/分号多释义取首段展示 (保留 '/' 以免截断 Fate/Grand Order、乱马1/2、束缚带/背带)；
-      // 完整原始多释义全部保留在 zhSearchLower 参与检索，防止次要释义搜索不到。
-      var cut = rawZh.length;
-      for (final sep in const [',', '，', '、', ';', '；', '|']) {
-        final idx = rawZh.indexOf(sep);
-        if (idx >= 0 && idx < cut) cut = idx;
-      }
-      final first = rawZh.substring(0, cut).trim();
-      if (first.isNotEmpty) zh = first;
-    }
-
-    List<String> aliases = const <String>[];
-    if (f.length > 3 && f[3].trim().isNotEmpty) {
-      final parsedAliases = <String>[];
-      for (final a in f[3].split(',')) {
-        final trimmed = a.trim();
-        if (trimmed.isNotEmpty) parsedAliases.add(trimmed);
-      }
-      if (parsedAliases.isNotEmpty) aliases = parsedAliases;
-    }
-
-    // 分类：优先读取第 5 列官方 Danbooru 分类 ID (0/1/3/4/5)，
-    // 旧版 4 列词库缺失时退回启发式推断
-    final cat = f.length > 4
-        ? DanbooruTagCategory.fromCode(f[4])
-        : _inferCategory(tag);
-
-    // 内存优化：已是全小写/无下划线的形态直接复用同一字符串引用，
-    // 避免 30 万级词条各自多拷贝两份字符串
-    final lowered = tag.toLowerCase();
-    final tagLower = tag == lowered ? tag : lowered;
-    final tagSpaced = tagLower.contains('_')
-        ? tagLower.replaceAll('_', ' ')
-        : tagLower;
-    final popularityBoost = count > 0 ? (math.log(count + 1) * 8.0) : 0.0;
-
-    list.add(
-      _DictEntry(
-        tag: tag,
-        tagLower: tagLower,
-        tagSpaced: tagSpaced,
-        count: count,
-        popularityBoost: popularityBoost,
-        zh: zh,
-        zhLower: zhSearchLower,
-        aliases: aliases,
-        category: cat,
-      ),
-    );
-  }
-
-  return list;
-}
-
 /// 旧版 4 列词库的启发式分类推断 (无官方分类数据时兜底)
 DanbooruTagCategory _inferCategory(String tag) {
   if (tag.contains('(') && tag.endsWith(')')) {
-    // 包含原作括号后缀的多为角色 (如 hatsune_miku_(vocaloid))
     return DanbooruTagCategory.character;
   } else if (tag.startsWith('artist:') || tag.startsWith('by_')) {
     return DanbooruTagCategory.artist;
@@ -122,14 +43,7 @@ DanbooruTagCategory _inferCategory(String tag) {
   return DanbooruTagCategory.general;
 }
 
-// ==================== NovelAI 官方专属词条 ====================
-//
-// 官方文档 (docs.novelai.net/en/image/tags) 定义的 Quality / Aesthetic /
-// Complexity / Dataset / Alpha / Renamed / Other 专属标签在 Danbooru 词库中
-// 完全不存在，此处转成与 Danbooru 同构的词条参与统一扫描，使标签补全、
-// 灵感库、提示词高亮与 Agent 离线检索一次性全部获得官方专属词。
-
-/// NovelAI 专属词条的词典视图 (年代标签 year XXXX 为动态合成，不在此列)
+/// NovelAI 官方专属词条视图 (仅几十条，体积极小)
 final List<_DictEntry> _naiSpecialEntries = [
   for (final t in kNaiSpecialTags)
     _DictEntry(
@@ -145,256 +59,415 @@ final List<_DictEntry> _naiSpecialEntries = [
     ),
 ];
 
-/// 官方专属词条的等效热度加权
-///
-/// 专属词条在 Danbooru 词库里没有热度计数 (postCount = 0)，不加权就会被任何
-/// 有热度的同档位词条挤到末尾 (输入 best 时 best quality 会排在 bestiality 之后)。
-/// 此处按「等效 10 万热度」加权 (log(1e5) × 8 ≈ 92)：胜过冷门 Danbooru 词条，
-/// 但仍让位于 long hair (616 万) / looking at viewer (487 万) 这类超高频词，
-/// 因此短前缀查询的热度排序不会被破坏 (加权只影响总分，不影响展示计数)。
 const double _kNaiSpecialBoost = 92.0;
-
-/// 年代标签候选下界 (上界取当前年份，任意年份官方均可用)
 const int _kOldestYearTag = 1900;
 
-// ==================== 后台检索 Isolate (阶段2 性能治理) ====================
-//
-// 32 万词条的解压、解析与线性扫描全部留在常驻 worker isolate 内部：
-// 主线程仅保留轻量反查表 (_tagToZh / _tagToCat)，零全表滞留、零跨 isolate 复制。
-// worker 不可用时 (启动失败或测试 FakeAsync 环境) 自动退回兼容路径。
+// ==================== SQLite 流式建库与检索 ====================
 
-/// 可跨 Isolate 传输的词库源 (原始 TSV 文本或 gzip 压缩资产字节)
-class _DictSource {
-  final String? tsv;
-  final IsolateBytes? gzipBytes;
-
-  const _DictSource.tsv(String this.tsv) : gzipBytes = null;
-  const _DictSource.gzip(IsolateBytes this.gzipBytes) : tsv = null;
-
-  List<_DictEntry> parse() {
-    final text =
-        tsv ?? utf8.decode(GZipCodec().decode(gzipBytes!.materialize()));
-    return _parseDanbooruTsv(text);
+int _buildDiskDbFromTsvTask(
+  ({String tmpPath, String rawTsv, bool fromInstalled}) task,
+) {
+  final tmpFile = File(task.tmpPath);
+  if (tmpFile.existsSync()) tmpFile.deleteSync();
+  final db = sqlite3.open(task.tmpPath);
+  try {
+    return _buildSqliteDatabaseFromTsv(
+      db,
+      task.rawTsv,
+      fromInstalled: task.fromInstalled,
+    );
+  } finally {
+    db.dispose();
   }
 }
 
-/// 由词条表构建轻量中英文反查哈希表 (复用已预计算的 tagSpaced)
-({Map<String, String> tagToZh, Map<String, DanbooruTagCategory> tagToCat})
-_buildLookupMaps(List<_DictEntry> parsed) {
-  final tagToZh = <String, String>{};
-  final tagToCat = <String, DanbooruTagCategory>{};
-  for (final entry in parsed) {
-    final cleanTag = entry.tagSpaced;
-    if (entry.zh != null) {
-      tagToZh[cleanTag] = entry.zh!;
-    }
-    tagToCat[cleanTag] = entry.category;
-  }
-  return (tagToZh: tagToZh, tagToCat: tagToCat);
+int _buildDiskDbFromGzipTask(
+  ({String tmpPath, IsolateBytes gzipBytes, bool fromInstalled}) task,
+) {
+  final raw = utf8.decode(GZipCodec().decode(task.gzipBytes.materialize()));
+  return _buildDiskDbFromTsvTask((
+    tmpPath: task.tmpPath,
+    rawTsv: raw,
+    fromInstalled: task.fromInstalled,
+  ));
 }
 
-List<_DictEntry> _parseDictSourceTask(_DictSource source) => source.parse();
+/// 流式逐行解析 TSV 并写入 SQLite (禁止 LineSplitter().convert 一次性分配 32 万行数组)
+int _buildSqliteDatabaseFromTsv(
+  Database db,
+  String raw, {
+  required bool fromInstalled,
+}) {
+  db.execute('PRAGMA journal_mode = OFF;');
+  db.execute('PRAGMA synchronous = OFF;');
+  db.execute('PRAGMA cache_size = -1024;');
 
-/// worker 词库加载/热替换请求：由 worker 自行解压解析并建反查表
-class _SearchLoadSource {
-  final int id;
-  final _DictSource source;
-  const _SearchLoadSource(this.id, this.source);
-}
+  db.execute('''
+    CREATE TABLE meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE tags (
+      id INTEGER PRIMARY KEY,
+      tag TEXT NOT NULL,
+      tag_spaced TEXT NOT NULL,
+      zh TEXT,
+      zh_full TEXT,
+      aliases TEXT,
+      cat INTEGER NOT NULL,
+      count INTEGER NOT NULL
+    );
+  ''');
 
-/// 将此前主线程已解析的词条迁移进新启动的 worker
-class _SearchSetEntries {
-  final List<_DictEntry> entries;
-  const _SearchSetEntries(this.entries);
-}
-
-/// 运行期切回主线程兜底检索时按需导出现有词条
-class _SearchDumpEntries {
-  final int id;
-  const _SearchDumpEntries(this.id);
-}
-
-/// 词库加载完成回投给主线程的轻量摘要 (仅条目数 + 反查映射)
-class _DictLoadedReply {
-  final int id;
-  final int entryCount;
-  final Map<String, String> tagToZh;
-  final Map<String, DanbooruTagCategory> tagToCat;
-  const _DictLoadedReply(
-    this.id,
-    this.entryCount,
-    this.tagToZh,
-    this.tagToCat,
+  db.execute('BEGIN IMMEDIATE;');
+  final insertStmt = db.prepare(
+    'INSERT OR REPLACE INTO tags (tag, tag_spaced, zh, zh_full, aliases, cat, count) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
-}
 
-/// 词库在 worker 内加载失败的异常通知
-class _DictLoadError {
-  final int id;
-  final String error;
-  const _DictLoadError(this.id, this.error);
-}
+  var inserted = 0;
+  final len = raw.length;
+  var lineStart = 0;
 
-/// 导出的词条回投
-class _SearchEntriesReply {
-  final int id;
-  final List<_DictEntry> entries;
-  const _SearchEntriesReply(this.id, this.entries);
-}
-
-/// 一次检索请求
-class _SearchQuery {
-  final int id;
-  final String rawQuery;
-  final DanbooruTagCategory? category;
-  final int limit;
-  const _SearchQuery(this.id, this.rawQuery, this.category, this.limit);
-}
-
-/// 检索回投结果
-class _SearchReply {
-  final int id;
-  final List<TagSuggestion> results;
-  const _SearchReply(this.id, this.results);
-}
-
-/// 常驻检索 isolate 主入口：持有唯一词条全表，逐请求扫描 Top-K
-void _searchIsolateMain(SendPort replyPort) {
-  List<_DictEntry> entries = const [];
-  final command = ReceivePort();
-  replyPort.send(command.sendPort);
-  command.listen((message) {
-    if (message is _SearchQuery) {
-      List<TagSuggestion> results = const [];
-      try {
-        results = _scanEntries(
-          entries,
-          message.rawQuery,
-          category: message.category,
-          limit: message.limit,
-        );
-      } catch (_) {}
-      replyPort.send(_SearchReply(message.id, results));
-    } else if (message is _SearchLoadSource) {
-      try {
-        entries = message.source.parse();
-        final maps = _buildLookupMaps(entries);
-        replyPort.send(
-          _DictLoadedReply(
-            message.id,
-            entries.length,
-            maps.tagToZh,
-            maps.tagToCat,
-          ),
-        );
-      } catch (e, st) {
-        replyPort.send(_DictLoadError(message.id, '$e\n$st'));
-      }
-    } else if (message is _SearchSetEntries) {
-      entries = message.entries;
-    } else if (message is _SearchDumpEntries) {
-      replyPort.send(_SearchEntriesReply(message.id, entries));
+  while (lineStart < len) {
+    var lineEnd = raw.indexOf('\n', lineStart);
+    if (lineEnd < 0) lineEnd = len;
+    var effectiveEnd = lineEnd;
+    if (effectiveEnd > lineStart && raw.codeUnitAt(effectiveEnd - 1) == 13) {
+      effectiveEnd--;
     }
-  });
+
+    if (effectiveEnd > lineStart) {
+      final line = raw.substring(lineStart, effectiveEnd);
+      final f = line.split('\t');
+      if (f.length >= 2) {
+        final tag = f[0].trim();
+        final count = int.tryParse(f[1]) ?? 0;
+        if (tag.isNotEmpty && count >= 10) {
+          String? zh;
+          String zhFull = '';
+          if (f.length > 2 && f[2].trim().isNotEmpty) {
+            final rawZh = f[2].trim();
+            zhFull = rawZh.toLowerCase();
+            var cut = rawZh.length;
+            for (final sep in const [',', '，', '、', ';', '；', '|']) {
+              final idx = rawZh.indexOf(sep);
+              if (idx >= 0 && idx < cut) cut = idx;
+            }
+            final first = rawZh.substring(0, cut).trim();
+            if (first.isNotEmpty) zh = first;
+          }
+
+          final aliasesRaw = (f.length > 3) ? f[3].trim() : '';
+          final cat = f.length > 4
+              ? DanbooruTagCategory.fromCode(f[4])
+              : _inferCategory(tag);
+          final tagLower = tag.toLowerCase();
+          final tagSpaced = tagLower.contains('_')
+              ? tagLower.replaceAll('_', ' ')
+              : tagLower;
+
+          insertStmt.execute([
+            tag,
+            tagSpaced,
+            zh ?? '',
+            zhFull,
+            aliasesRaw,
+            cat.code,
+            count,
+          ]);
+          inserted++;
+        }
+      }
+    }
+    lineStart = lineEnd + 1;
+  }
+
+  insertStmt.dispose();
+  db.execute(
+    'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)',
+    ['from_installed', fromInstalled ? '1' : '0'],
+  );
+  db.execute(
+    'CREATE UNIQUE INDEX idx_tags_spaced ON tags(tag_spaced);',
+  );
+  db.execute(
+    'CREATE INDEX idx_tags_tag_prefix ON tags(tag COLLATE NOCASE);',
+  );
+  db.execute(
+    'CREATE INDEX idx_tags_count ON tags(count DESC);',
+  );
+  db.execute('''
+    CREATE VIRTUAL TABLE tags_fts USING fts5(
+      tag_spaced,
+      zh_full,
+      aliases,
+      content='tags',
+      content_rowid='id',
+      tokenize='trigram'
+    );
+  ''');
+  db.execute("INSERT INTO tags_fts(tags_fts) VALUES('rebuild');");
+  db.execute('COMMIT;');
+  db.execute('PRAGMA journal_mode = WAL;');
+  db.execute('PRAGMA synchronous = NORMAL;');
+  return inserted;
 }
+
+List<TagSuggestion> _searchDiskDbTask(
+  ({
+    String dbPath,
+    String query,
+    DanbooruTagCategory? category,
+    int limit,
+  })
+  task,
+) {
+  final db = sqlite3.open(task.dbPath, mode: OpenMode.readOnly);
+  try {
+    db.execute('PRAGMA cache_size = -1024;');
+    return _queryDatabase(
+      db,
+      task.query,
+      category: task.category,
+      limit: task.limit,
+    );
+  } finally {
+    db.dispose();
+  }
+}
+
+/// 从 SQLite 召回候选词条后走统一精确打分
+List<TagSuggestion> _queryDatabase(
+  Database db,
+  String rawQ, {
+  DanbooruTagCategory? category,
+  int limit = 10,
+}) {
+  if (limit <= 0) return const [];
+  final qSpace = rawQ.replaceAll('_', ' ');
+  final qUnder = rawQ.replaceAll(' ', '_');
+  final candidateLimit = math.max(limit * 6, 60);
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+
+  final seenIds = <int>{};
+  final candidates = <_DictEntry>[];
+
+  void collectRows(ResultSet rows) {
+    for (final row in rows) {
+      final id = row['id'] as int;
+      if (!seenIds.add(id)) continue;
+      final tag = row['tag'] as String;
+      final tagSpaced = row['tag_spaced'] as String;
+      final zhRaw = row['zh'] as String?;
+      final zhFull = (row['zh_full'] as String?) ?? '';
+      final aliasesRaw = (row['aliases'] as String?) ?? '';
+      final catCode = (row['cat'] as int?) ?? 0;
+      final count = (row['count'] as int?) ?? 0;
+      final aliases = aliasesRaw.isEmpty
+          ? const <String>[]
+          : aliasesRaw
+              .split(',')
+              .map((a) => a.trim())
+              .where((a) => a.isNotEmpty)
+              .toList(growable: false);
+      candidates.add(
+        _DictEntry(
+          tag: tag,
+          tagLower: tag.toLowerCase(),
+          tagSpaced: tagSpaced,
+          count: count,
+          popularityBoost: count > 0 ? (math.log(count + 1) * 8.0) : 0.0,
+          zh: (zhRaw != null && zhRaw.isNotEmpty) ? zhRaw : null,
+          zhLower: zhFull,
+          aliases: aliases,
+          category: DanbooruTagCategory.fromCode(catCode.toString()),
+        ),
+      );
+    }
+  }
+
+  final escapedSpace = _escapeLike(qSpace);
+  final escapedUnder = _escapeLike(qUnder);
+
+  // 1. 高优先级前缀召回 (B-tree 范围扫描，毫秒级)
+  collectRows(
+    db.select(
+      "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
+      "FROM tags t WHERE (t.tag_spaced LIKE ? ESCAPE '\\' OR t.tag LIKE ? ESCAPE '\\')$catFilter "
+      "ORDER BY t.count DESC LIMIT ?",
+      ['$escapedSpace%', '$escapedUnder%', candidateLimit],
+    ),
+  );
+
+  // 2. FTS5 trigram 全文召回 (3+ 字符支持英文子串、中文多字与别名)
+  if (rawQ.length >= 3) {
+    final ftsQuery = '"${qSpace.replaceAll('"', '""')}"';
+    try {
+      collectRows(
+        db.select(
+          'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+          'FROM tags_fts f JOIN tags t ON t.id = f.rowid '
+          'WHERE tags_fts MATCH ?$catFilter '
+          'ORDER BY t.count DESC LIMIT ?',
+          [ftsQuery, candidateLimit],
+        ),
+      );
+    } catch (_) {}
+  }
+
+  // 3. 多词乱序 / 中英混合召回：每个 token 在 tag_spaced / zh_full / aliases 中至少命中一处
+  final queryTokens = qSpace
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList(growable: false);
+  if (queryTokens.length >= 2 && candidates.length < limit) {
+    final whereParts = <String>[];
+    final args = <Object?>[];
+    for (final token in queryTokens) {
+      final esc = _escapeLike(token);
+      final escUnder = _escapeLike(token.replaceAll(' ', '_'));
+      whereParts.add(
+        "(t.tag_spaced LIKE ? ESCAPE '\\' OR t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\')",
+      );
+      args.addAll(['%$esc%', '%$esc%', '%$esc%', '%$escUnder%']);
+    }
+    args.add(candidateLimit);
+    collectRows(
+      db.select(
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tags t WHERE ${whereParts.join(' AND ')}$catFilter '
+        'ORDER BY t.count DESC LIMIT ?',
+        args,
+      ),
+    );
+  }
+
+  // 4. 1~2 字超短中文/别名或候选不足时，走受限扫描补齐
+  if (candidates.length < limit) {
+    final escapedRaw = _escapeLike(rawQ);
+    collectRows(
+      db.select(
+        "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
+        "FROM tags t WHERE (t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.tag_spaced LIKE ? ESCAPE '\\')$catFilter "
+        "ORDER BY t.count DESC LIMIT ?",
+        [
+          '%$escapedRaw%',
+          '%$escapedRaw%',
+          '%$escapedUnder%',
+          '%$escapedSpace%',
+          candidateLimit,
+        ],
+      ),
+    );
+  }
+
+  return _scanEntries(candidates, rawQ, category: category, limit: limit);
+}
+
+String _escapeLike(String input) {
+  return input
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+}
+
+// ==================== 打分与年代/专属词条辅助 ====================
 
 class _ScoredMatch {
   final _DictEntry entry;
-  final double score;
   final String? matchedAlias;
-  final int order;
+  final double score;
 
-  const _ScoredMatch(this.entry, this.score, this.matchedAlias, this.order);
-
-  TagSuggestion toSuggestion() => TagSuggestion(
-        tag: entry.tagSpaced,
-        category: entry.category,
-        postCount: entry.count,
-        translation: entry.zh,
-        aliases: entry.aliases,
-        matchedAlias: matchedAlias,
-        score: score,
-        customCategoryLabel: entry.specialLabel,
-      );
+  const _ScoredMatch(this.entry, this.matchedAlias, this.score);
 }
 
-bool _isWorseMatch(_ScoredMatch a, _ScoredMatch b) =>
-    a.score != b.score ? a.score < b.score : a.order > b.order;
-
-void _topKHeapPush(List<_ScoredMatch> heap, _ScoredMatch item) {
-  var i = heap.length;
+void _heapPushMin(List<_ScoredMatch> heap, _ScoredMatch item) {
   heap.add(item);
+  var i = heap.length - 1;
   while (i > 0) {
-    final p = (i - 1) >> 1;
-    if (!_isWorseMatch(heap[i], heap[p])) break;
-    final tmp = heap[i];
-    heap[i] = heap[p];
-    heap[p] = tmp;
-    i = p;
+    final parent = (i - 1) >> 1;
+    if (heap[parent].score <= heap[i].score) break;
+    final tmp = heap[parent];
+    heap[parent] = heap[i];
+    heap[i] = tmp;
+    i = parent;
   }
 }
 
-void _topKHeapReplaceRoot(List<_ScoredMatch> heap, _ScoredMatch item) {
+void _heapReplaceMin(List<_ScoredMatch> heap, _ScoredMatch item) {
   heap[0] = item;
-  final len = heap.length;
   var i = 0;
+  final n = heap.length;
   while (true) {
-    final l = (i << 1) + 1;
-    if (l >= len) break;
-    final r = l + 1;
-    final w = (r < len && _isWorseMatch(heap[r], heap[l])) ? r : l;
-    if (!_isWorseMatch(heap[w], heap[i])) break;
-    final tmp = heap[i];
-    heap[i] = heap[w];
-    heap[w] = tmp;
-    i = w;
-  }
-}
-
-bool _isZhSegmentBoundary(int codeUnit) =>
-    codeUnit == 0x2C || // ,
-    codeUnit == 0xFF0C || // ，
-    codeUnit == 0x3001 || // 、
-    codeUnit == 0x2F || // /
-    codeUnit == 0x3B || // ;
-    codeUnit == 0xFF1B || // ；
-    codeUnit == 0x7C || // |
-    codeUnit == 0x20; // space
-
-/// 匹配完整中文多释义串 (兼容逗号/斜杠/空格分隔的任意次要释义段)
-double _scoreZhMatch(String zh, String query) {
-  if (zh.isEmpty || query.isEmpty) return 0.0;
-  if (zh == query) return 1500.0;
-  var searchFrom = 0;
-  var best = 0.0;
-  while (true) {
-    final idx = zh.indexOf(query, searchFrom);
-    if (idx == -1) break;
-    final atStart = idx == 0 || _isZhSegmentBoundary(zh.codeUnitAt(idx - 1));
-    final end = idx + query.length;
-    final atEnd = end == zh.length || _isZhSegmentBoundary(zh.codeUnitAt(end));
-    if (atStart && atEnd) return 1450.0;
-    if (atStart) {
-      if (1000.0 > best) best = 1000.0;
-    } else if (600.0 > best) {
-      best = 600.0;
+    final left = (i << 1) + 1;
+    final right = left + 1;
+    var smallest = i;
+    if (left < n && heap[left].score < heap[smallest].score) {
+      smallest = left;
     }
-    searchFrom = idx + 1;
+    if (right < n && heap[right].score < heap[smallest].score) {
+      smallest = right;
+    }
+    if (smallest == i) break;
+    final tmp = heap[i];
+    heap[i] = heap[smallest];
+    heap[smallest] = tmp;
+    i = smallest;
   }
-  return best;
 }
 
-bool _matchesAllTokens(
-  _DictEntry e,
-  List<String> tokens,
+double _scoreZhMatch(String zhLower, String rawQ) {
+  if (zhLower.isEmpty || !zhLower.contains(rawQ)) return 0.0;
+  if (zhLower == rawQ) return 1500.0;
+  if (zhLower.startsWith(rawQ)) return 1000.0;
+  for (final sep in const [',', '，', '、', ';', '；', '|']) {
+    if (zhLower.contains('$sep$rawQ')) return 900.0;
+  }
+  return 420.0;
+}
+
+(String, double)? _matchAlias(
+  List<String> aliases,
+  String rawQ,
+  String qUnderscore,
+  String qSpace,
 ) {
+  if (aliases.isEmpty) return null;
+  String? bestAlias;
+  var bestScore = 0.0;
+  for (final a in aliases) {
+    final aLower = a.toLowerCase();
+    final aSpaced = aLower.contains('_') ? aLower.replaceAll('_', ' ') : aLower;
+    double score = 0.0;
+    if (aLower == rawQ || aLower == qUnderscore || aSpaced == qSpace) {
+      score = 1200.0;
+    } else if (aLower.startsWith(rawQ) ||
+        aLower.startsWith(qUnderscore) ||
+        aSpaced.startsWith(qSpace)) {
+      score = 750.0;
+    } else if (aLower.contains(rawQ) ||
+        aLower.contains(qUnderscore) ||
+        aSpaced.contains(qSpace)) {
+      score = 340.0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestAlias = a;
+    }
+  }
+  return bestAlias == null ? null : (bestAlias, bestScore);
+}
+
+bool _matchesAllTokens(_DictEntry e, List<String> tokens) {
   for (final token in tokens) {
-    final matched =
-        e.tagSpaced.contains(token) ||
+    if (e.tagSpaced.contains(token) ||
         e.tagLower.contains(token) ||
         e.zhLower.contains(token) ||
-        _aliasContains(e.aliases, token);
-    if (!matched) return false;
+        _aliasContains(e.aliases, token)) {
+      continue;
+    }
+    return false;
   }
   return true;
 }
@@ -475,7 +548,6 @@ bool _aliasContains(List<String> aliases, String token) {
   return const (score: 0.0, matchedAlias: null);
 }
 
-/// 词条线性扫描与有界 Top-K 打分 (后台 isolate 与主线程兜底共用同一实现)
 List<TagSuggestion> _scanEntries(
   List<_DictEntry> entries,
   String rawQ, {
@@ -492,7 +564,6 @@ List<TagSuggestion> _scanEntries(
       .toList(growable: false);
   final isCjk = rawQ.runes.any((r) => r >= 0x4E00 && r <= 0x9FFF);
 
-  // 先扫描少量 NovelAI 官方专属词条，记录需要与 Danbooru 同名合并的标签集合
   final specialMatches = <TagSuggestion>[];
   final specialTagSet = <String>{};
   for (final e in _naiSpecialEntries) {
@@ -524,7 +595,6 @@ List<TagSuggestion> _scanEntries(
     }
   }
 
-  // 主词典维持容量为 limit 的最小堆：未进入 Top-K 的低分命中直接丢弃，零对象分配
   final heap = <_ScoredMatch>[];
   final specialDanbooruMerges = <TagSuggestion>[];
   for (var i = 0; i < entries.length; i++) {
@@ -559,95 +629,33 @@ List<TagSuggestion> _scanEntries(
     }
 
     if (heap.length < limit) {
-      _topKHeapPush(heap, _ScoredMatch(e, totalScore, hit.matchedAlias, i));
-    } else {
-      final worst = heap[0];
-      if (totalScore > worst.score ||
-          (totalScore == worst.score && i < worst.order)) {
-        _topKHeapReplaceRoot(
-          heap,
-          _ScoredMatch(e, totalScore, hit.matchedAlias, i),
-        );
-      }
+      _heapPushMin(heap, _ScoredMatch(e, hit.matchedAlias, totalScore));
+    } else if (totalScore > heap[0].score) {
+      _heapReplaceMin(heap, _ScoredMatch(e, hit.matchedAlias, totalScore));
     }
   }
 
-  // 按扫描顺序排好 Top-K，确保后续合并与稳定排序与全量扫描 100% 一致
-  heap.sort((a, b) => a.order.compareTo(b.order));
-  final combined = <TagSuggestion>[
-    ...specialDanbooruMerges,
-    for (final m in heap) m.toSuggestion(),
+  final results = <TagSuggestion>[
     ...specialMatches,
+    ...specialDanbooruMerges,
+    for (final m in heap)
+      TagSuggestion(
+        tag: m.entry.tagSpaced,
+        category: m.entry.category,
+        postCount: m.entry.count,
+        translation: m.entry.zh,
+        aliases: m.entry.aliases,
+        matchedAlias: m.matchedAlias,
+        score: m.score,
+        customCategoryLabel: m.entry.specialLabel,
+      ),
   ];
-  final results = _dedupeSuggestions(combined);
-  results.sort((a, b) => b.score.compareTo(a.score));
-  return results.take(limit).toList();
+
+  final deduped = _dedupeSuggestions(results)
+    ..sort((a, b) => b.score.compareTo(a.score));
+  return deduped.take(limit).toList();
 }
 
-/// 别名匹配：返回命中别名与其档位分数 (精确命中 1100 / 前缀命中 800 / 包含命中 250)，兼容下划线与空格互转
-(String, double)? _matchAlias(
-  List<String> aliases,
-  String rawQ,
-  String qUnderscore,
-  String qSpace,
-) {
-  if (aliases.isEmpty) return null;
-  (String, double)? best;
-  for (final a in aliases) {
-    final aLower = a.toLowerCase();
-    final aSpaced = aLower.contains('_') ? aLower.replaceAll('_', ' ') : aLower;
-    if (aLower == rawQ || aLower == qUnderscore || aSpaced == qSpace) {
-      return (a, 1100.0);
-    }
-    if (aLower.startsWith(rawQ) ||
-        aLower.startsWith(qUnderscore) ||
-        aSpaced.startsWith(qSpace)) {
-      if (best == null || best.$2 < 800.0) best = (a, 800.0);
-    } else if (aLower.contains(rawQ) ||
-        aLower.contains(qUnderscore) ||
-        aSpaced.contains(qSpace)) {
-      best ??= (a, 250.0);
-    }
-  }
-  return best;
-}
-
-/// 同名词条去重 (Danbooru 词库 / NovelAI 专属清单 / 年代合成 / 词组合)
-///
-/// `transparent background`、`alpha transparency` 等词条两侧都有：保留携带官方
-/// 分组胶囊与模型可用范围说明的专属词条，并合并 Danbooru 侧的热度计数与别名。
-List<TagSuggestion> _dedupeSuggestions(List<TagSuggestion> matches) {
-  final byTag = <String, TagSuggestion>{};
-  for (final m in matches) {
-    final prev = byTag[m.tag];
-    byTag[m.tag] = prev == null ? m : _mergeSuggestions(prev, m);
-  }
-  return byTag.values.toList();
-}
-
-TagSuggestion _mergeSuggestions(TagSuggestion a, TagSuggestion b) {
-  final keep = a.customCategoryLabel != null ? a : b;
-  final other = identical(keep, a) ? b : a;
-  return TagSuggestion(
-    tag: keep.tag,
-    category: keep.category,
-    postCount: math.max(keep.postCount, other.postCount),
-    translation: (keep.translation?.isNotEmpty ?? false)
-        ? keep.translation
-        : other.translation,
-    aliases: keep.aliases.isNotEmpty ? keep.aliases : other.aliases,
-    matchedAlias: keep.matchedAlias ?? other.matchedAlias,
-    score: math.max(keep.score, other.score),
-    insertText: keep.insertText ?? other.insertText,
-    customCategoryLabel: keep.customCategoryLabel ?? other.customCategoryLabel,
-    isPromptCombo: keep.isPromptCombo || other.isPromptCombo,
-  );
-}
-
-/// 年代标签 (`year XXXX`) 动态合成
-///
-/// 官方文档：XXXX 可为任意年份，词典无法穷举，故按查询前缀实时生成候选并
-/// 近年优先。支持 `year` / `year 20` / `year 2014` / `year_2014` 与中文 `年*`。
 List<TagSuggestion> _yearTagMatches(
   String rawQ,
   int limit, {
@@ -656,44 +664,92 @@ List<TagSuggestion> _yearTagMatches(
   if (category != null && category != DanbooruTagCategory.meta) {
     return const [];
   }
+  final maxYear = DateTime.now().year;
+  final qSpace = rawQ.replaceAll('_', ' ');
 
-  final q = rawQ.replaceAll('_', ' ').trim();
-  final match = RegExp(r'^year\s*(\d{0,4})$').firstMatch(q);
-  final String digits;
-  if (match != null) {
-    digits = match.group(1) ?? '';
-  } else if (q.startsWith('年')) {
-    digits = ''; // 中文「年 / 年代 / 年份」
-  } else {
-    return const [];
+  final exactYear = parseNaiYearTag(qSpace);
+  if (exactYear != null) {
+    return [
+      TagSuggestion(
+        tag: 'year $exactYear',
+        category: DanbooruTagCategory.meta,
+        postCount: 0,
+        translation: naiYearTagTranslation('year $exactYear'),
+        score: 1500.0 + _kNaiSpecialBoost,
+        customCategoryLabel: NaiSpecialTagGroup.year.pillLabel,
+      ),
+    ];
   }
 
-  if (digits.length == 4) return [_yearSuggestion(digits, exact: true)];
+  String? prefix;
+  if (qSpace == 'year' || qSpace == 'year ') {
+    prefix = '';
+  } else if (qSpace.startsWith('year ')) {
+    final rest = qSpace.substring(5).trim();
+    if (RegExp(r'^\d{1,3}$').hasMatch(rest)) {
+      prefix = rest;
+    }
+  } else if (RegExp(r'^(19|20)\d{0,2}$').hasMatch(qSpace)) {
+    prefix = qSpace;
+  } else if (rawQ == '年代' || rawQ == '年份') {
+    prefix = '';
+  }
 
-  final results = <TagSuggestion>[];
-  for (
-    var year = DateTime.now().year;
-    year >= _kOldestYearTag && results.length < limit;
-    year--
-  ) {
-    if ('$year'.startsWith(digits)) {
-      results.add(_yearSuggestion('$year', exact: false));
+  if (prefix == null) return const [];
+
+  final matches = <TagSuggestion>[];
+  for (var y = maxYear; y >= _kOldestYearTag && matches.length < limit; y--) {
+    final ys = y.toString();
+    if (prefix.isEmpty || ys.startsWith(prefix)) {
+      matches.add(
+        TagSuggestion(
+          tag: 'year $y',
+          category: DanbooruTagCategory.meta,
+          postCount: 0,
+          translation: naiYearTagTranslation('year $y'),
+          score: 1000.0 + _kNaiSpecialBoost - (maxYear - y) * 0.01,
+          customCategoryLabel: NaiSpecialTagGroup.year.pillLabel,
+        ),
+      );
     }
   }
-  return results;
+  return matches;
 }
 
-/// 单条年代建议：[exact] 为真表示查询已给出完整四位年份 (精确档)，
-/// 否则仅是 `year` / `year 20` 这类前缀查询 (前缀档，不越级抬高)
-TagSuggestion _yearSuggestion(String year, {required bool exact}) {
-  final tag = 'year $year';
-  return TagSuggestion(
-    tag: tag,
-    category: DanbooruTagCategory.meta,
-    customCategoryLabel: NaiSpecialTagGroup.year.pillLabel,
-    translation: naiYearTagTranslation(tag),
-    // 同档位内以年份新近度决定先后
-    score:
-        (exact ? 1500.0 : 1000.0) + _kNaiSpecialBoost + int.parse(year) * 0.001,
-  );
+List<TagSuggestion> _dedupeSuggestions(List<TagSuggestion> items) {
+  final map = <String, TagSuggestion>{};
+  for (final item in items) {
+    final key = item.tag.toLowerCase();
+    final existing = map[key];
+    if (existing == null) {
+      map[key] = item;
+    } else if (item.customCategoryLabel != null &&
+        existing.customCategoryLabel == null) {
+      map[key] = TagSuggestion(
+        tag: item.tag,
+        category: item.category,
+        postCount: math.max(item.postCount, existing.postCount),
+        translation: item.translation ?? existing.translation,
+        aliases: item.aliases.isNotEmpty ? item.aliases : existing.aliases,
+        matchedAlias: item.matchedAlias ?? existing.matchedAlias,
+        score: math.max(item.score, existing.score),
+        customCategoryLabel: item.customCategoryLabel,
+      );
+    } else if (existing.customCategoryLabel != null &&
+        item.customCategoryLabel == null) {
+      map[key] = TagSuggestion(
+        tag: existing.tag,
+        category: existing.category,
+        postCount: math.max(item.postCount, existing.postCount),
+        translation: existing.translation ?? item.translation,
+        aliases: existing.aliases.isNotEmpty ? existing.aliases : item.aliases,
+        matchedAlias: existing.matchedAlias ?? item.matchedAlias,
+        score: math.max(item.score, existing.score),
+        customCategoryLabel: existing.customCategoryLabel,
+      );
+    } else if (item.score > existing.score) {
+      map[key] = item;
+    }
+  }
+  return map.values.toList();
 }

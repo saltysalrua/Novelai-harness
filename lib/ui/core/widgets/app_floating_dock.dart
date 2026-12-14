@@ -68,9 +68,18 @@ class AppFloatingDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final brightness = Theme.of(context).brightness;
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final isDesktop = switch (theme.platform) {
+      TargetPlatform.windows ||
+      TargetPlatform.macOS ||
+      TargetPlatform.linux => true,
+      _ => false,
+    };
     final isGlassSurface = surface != AppFloatingDockSurface.card;
     final shouldBlur = enableBlur || isGlassSurface;
+    // 移动端彻底关闭实时 BackdropFilter，消除滚动/切页期间高频 saveLayer 高斯模糊开销
+    final useRealBlur = isDesktop && shouldBlur;
     final effectiveSigma =
         blurSigma ??
         switch (surface) {
@@ -83,14 +92,20 @@ class AppFloatingDock extends StatelessWidget {
         backgroundColor ??
         switch (surface) {
           AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
-            alpha: isDark ? 0.80 : 0.86,
+            alpha: useRealBlur
+                ? (isDark ? 0.80 : 0.86)
+                : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
-            alpha: isDark ? 0.90 : 0.93,
+            alpha: useRealBlur
+                ? (isDark ? 0.90 : 0.93)
+                : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.card =>
             shouldBlur
-                ? colors.cardBackground.withValues(alpha: 0.88)
+                ? colors.cardBackground.withValues(
+                    alpha: useRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
+                  )
                 : colors.cardBackground,
         };
     final effectiveBorder =
@@ -103,8 +118,14 @@ class AppFloatingDock extends StatelessWidget {
     final effectiveShadows =
         shadows ??
         switch (surface) {
-          AppFloatingDockSurface.glassPill => AppGlass.pillShadows(brightness),
-          AppFloatingDockSurface.glassDock => AppGlass.dockShadows(brightness),
+          AppFloatingDockSurface.glassPill =>
+            useRealBlur
+                ? AppGlass.pillShadows(brightness)
+                : AppGlass.mobilePillShadows(brightness),
+          AppFloatingDockSurface.glassDock =>
+            useRealBlur
+                ? AppGlass.dockShadows(brightness)
+                : AppGlass.mobileDockShadows(brightness),
           AppFloatingDockSurface.card => context.shadowElevated,
         };
     final borderRadius = BorderRadius.circular(radius);
@@ -115,12 +136,12 @@ class AppFloatingDock extends StatelessWidget {
         color: effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: shouldBlur ? null : effectiveShadows,
+        boxShadow: useRealBlur ? null : effectiveShadows,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
 
-    if (shouldBlur) {
+    if (useRealBlur) {
       content = RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(

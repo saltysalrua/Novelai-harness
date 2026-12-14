@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// 懒加载视口 (PageView / 横滑卡片) 中的保活页壳。
@@ -16,7 +17,20 @@ class AppKeepAlivePage extends StatefulWidget {
   /// 是否为当前可见页：false 时暂停离屏动画，交互本就被视口裁剪拦截。
   final bool active;
 
-  const AppKeepAlivePage({super.key, required this.child, this.active = true});
+  /// 可选的页索引监听源：提供时仅在内部局部订阅并结合 [pageIndex] 与 [active]
+  /// 切换 [TickerMode]，避免父级因切页触发整树 rebuild。
+  final ValueListenable<int>? pageIndexListenable;
+
+  /// 配合 [pageIndexListenable] 使用的当前页索引。
+  final int? pageIndex;
+
+  const AppKeepAlivePage({
+    super.key,
+    required this.child,
+    this.active = true,
+    this.pageIndexListenable,
+    this.pageIndex,
+  });
 
   @override
   State<AppKeepAlivePage> createState() => _AppKeepAlivePageState();
@@ -30,6 +44,20 @@ class _AppKeepAlivePageState extends State<AppKeepAlivePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final listenable = widget.pageIndexListenable;
+    final pageIndex = widget.pageIndex;
+    if (listenable != null && pageIndex != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: listenable,
+        child: widget.child,
+        builder: (context, currentPage, child) {
+          return TickerMode(
+            enabled: widget.active && currentPage == pageIndex,
+            child: child!,
+          );
+        },
+      );
+    }
     return TickerMode(enabled: widget.active, child: widget.child);
   }
 }

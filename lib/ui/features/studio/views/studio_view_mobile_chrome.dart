@@ -328,14 +328,18 @@ class _MobileStatusPill extends StatelessWidget {
 }
 
 /// 移动端双舞台底部极简页码圆点指示器 (Stage A 画布 ↔ Stage B 助手)
+/// 移动端底部双圆点舞台指示器：直接监听 [PageController] 做平滑圆点宽度插值，
+/// 彻底消除切页触发的根级重建。
 class _MobileStageIndicator extends StatelessWidget {
-  final int activeIndex;
+  final PageController controller;
+  final ValueListenable<int> pageIndexListenable;
   final bool isGenerating;
   final bool isChatStreaming;
   final ValueChanged<int> onSelectStage;
 
   const _MobileStageIndicator({
-    required this.activeIndex,
+    required this.controller,
+    required this.pageIndexListenable,
     required this.isGenerating,
     required this.isChatStreaming,
     required this.onSelectStage,
@@ -344,63 +348,70 @@ class _MobileStageIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
 
-    Widget buildDot({
-      required int index,
-      required Key key,
-      required bool active,
-      required bool hasActivity,
-      required String tooltip,
-    }) {
-      return Tooltip(
-        message: tooltip,
-        child: GestureDetector(
-          key: key,
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onSelectStage(index),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.fast,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              width: active ? 20 : 6.5,
-              height: 6.5,
-              decoration: BoxDecoration(
-                color: active
-                    ? colors.primary
-                    : (hasActivity
-                          ? colors.primary.withValues(alpha: 0.55)
-                          : colors.textMuted.withValues(alpha: 0.35)),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+    return AnimatedBuilder(
+      animation: Listenable.merge([controller, pageIndexListenable]),
+      builder: (context, _) {
+        final page = (controller.hasClients && controller.positions.length == 1)
+            ? (controller.page ?? pageIndexListenable.value.toDouble())
+            : pageIndexListenable.value.toDouble();
+        final t = page.clamp(0.0, 1.0);
+
+        Widget buildDot({
+          required int index,
+          required Key key,
+          required double progress,
+          required bool hasActivity,
+          required String tooltip,
+        }) {
+          final width = 6.5 + (20.0 - 6.5) * progress;
+          final inactiveColor = hasActivity
+              ? colors.primary.withValues(alpha: 0.55)
+              : colors.textMuted.withValues(alpha: 0.35);
+          final color = Color.lerp(inactiveColor, colors.primary, progress)!;
+
+          return Tooltip(
+            message: tooltip,
+            child: GestureDetector(
+              key: key,
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelectStage(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Container(
+                  width: width,
+                  height: 6.5,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
-    }
+          );
+        }
 
-    final l10n = context.l10n;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        buildDot(
-          index: 0,
-          key: const Key('mobile_stage_dot_0'),
-          active: activeIndex == 0,
-          hasActivity: isGenerating,
-          tooltip: l10n.mobileTabCanvas,
-        ),
-        buildDot(
-          index: 1,
-          key: const Key('mobile_stage_dot_1'),
-          active: activeIndex == 1,
-          hasActivity: isChatStreaming,
-          tooltip: l10n.mobileTabChat,
-        ),
-      ],
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            buildDot(
+              index: 0,
+              key: const Key('mobile_stage_dot_0'),
+              progress: 1.0 - t,
+              hasActivity: isGenerating,
+              tooltip: l10n.mobileTabCanvas,
+            ),
+            buildDot(
+              index: 1,
+              key: const Key('mobile_stage_dot_1'),
+              progress: t,
+              hasActivity: isChatStreaming,
+              tooltip: l10n.mobileTabChat,
+            ),
+          ],
+        );
+      },
     );
   }
 }

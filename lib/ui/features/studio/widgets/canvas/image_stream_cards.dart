@@ -139,19 +139,23 @@ class CanvasImageCard extends StatelessWidget {
     final isPositionOverlayActive =
         isEditingPositions && isSelected && isAspectMatching;
 
-    // 按实际显示尺寸解码：全分辨率纹理 (1216px 级) 在多图滚动时
-    // 造成大量纹理内存与光栅化压力
+    // 按实际显示尺寸解码：移动端限制有效 DPR <= 2.0 且 cacheWidth <= 900，
+    // 单张纹理内存减少约 55%，避免多图滚动时的纹理抖动与 OOM
     final displayWidth = maxCardWidth < maxCardHeight * itemAspect
         ? maxCardWidth
         : maxCardHeight * itemAspect;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final cacheWidth = (((displayWidth * dpr) / 128.0).ceil() * 128).clamp(
-      128,
-      4096,
-    );
+    final effectiveDpr = compact ? (dpr > 2.0 ? 2.0 : dpr) : dpr;
+    final maxCacheWidth = compact ? 900 : 4096;
+    final cacheWidth = (((displayWidth * effectiveDpr) / 128.0).ceil() * 128)
+        .clamp(128, maxCacheWidth);
+    final diskPath = item.displayFilePath;
+    final useDiskFirst =
+        item.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
 
-    return Center(
-      child: StudioContextMenuRegion(
+    return RepaintBoundary(
+      child: Center(
+        child: StudioContextMenuRegion(
         key: controller.keyFor(item.id),
         onShow: isPositionOverlayActive
             ? null
@@ -186,7 +190,11 @@ class CanvasImageCard extends StatelessWidget {
               maxHeight: maxCardHeight,
             ),
             padding: const EdgeInsets.all(1.0),
-            decoration: _canvasCardDecoration(context, isSelected),
+            decoration: _canvasCardDecoration(
+              context,
+              isSelected,
+              compact: compact,
+            ),
             foregroundDecoration: _canvasCardForegroundDecoration(
               context,
               isSelected,
@@ -198,64 +206,90 @@ class CanvasImageCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ValueListenableBuilder<Map<String, Uint8List>>(
-                      valueListenable: viewModel.canvas.imageBytesNotifier,
-                      builder: (context, bytesMap, _) {
-                        final fullBytes = item.bytes.isNotEmpty
-                            ? item.bytes
-                            : bytesMap[item.id];
-                        final thumb = item.thumbnailBytes;
-                        final displayBytes =
-                            (fullBytes != null && fullBytes.isNotEmpty)
-                            ? fullBytes
-                            : ((thumb != null && thumb.isNotEmpty)
-                                  ? thumb
-                                  : null);
+                    if (useDiskFirst)
+                      SizedBox.expand(
+                        child: Image.file(
+                          File(diskPath),
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          cacheWidth: cacheWidth,
+                          frameBuilder: (context, child, frame, wasSync) {
+                            if (wasSync || frame != null) return child;
+                            final thumb = item.thumbnailBytes;
+                            if (thumb != null && thumb.isNotEmpty) {
+                              return Image.memory(
+                                thumb,
+                                fit: BoxFit.contain,
+                                gaplessPlayback: true,
+                              );
+                            }
+                            return const AppSkeletonBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                              radius: 0,
+                            );
+                          },
+                        ),
+                      )
+                    else
+                      ValueListenableBuilder<Map<String, Uint8List>>(
+                        valueListenable: viewModel.canvas.imageBytesNotifier,
+                        builder: (context, bytesMap, _) {
+                          final fullBytes = item.bytes.isNotEmpty
+                              ? item.bytes
+                              : bytesMap[item.id];
+                          final thumb = item.thumbnailBytes;
+                          final displayBytes =
+                              (fullBytes != null && fullBytes.isNotEmpty)
+                              ? fullBytes
+                              : ((thumb != null && thumb.isNotEmpty)
+                                    ? thumb
+                                    : null);
 
-                        if (isSelected &&
-                            (fullBytes == null || fullBytes.isEmpty)) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            viewModel.canvas.ensureImageLoaded(item);
-                          });
-                        }
+                          if (isSelected &&
+                              (fullBytes == null || fullBytes.isEmpty)) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              viewModel.canvas.ensureImageLoaded(item);
+                            });
+                          }
 
-                        final hasImage = displayBytes != null;
-                        return AppSkeletonReveal(
-                          isLoaded: hasImage,
-                          enableBlur: false,
-                          skeleton: SizedBox.expand(
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                const AppSkeletonBox(
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  radius: 0,
-                                ),
-                                Center(
-                                  child: AppMatrixDotLoader(
-                                    dotSize: 3.5,
-                                    gap: 2.5,
-                                    variant: AppMatrixDotVariant.pulse,
-                                    activeColor: context.colors.primary,
+                          final hasImage = displayBytes != null;
+                          return AppSkeletonReveal(
+                            isLoaded: hasImage,
+                            enableBlur: false,
+                            skeleton: SizedBox.expand(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  const AppSkeletonBox(
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    radius: 0,
                                   ),
-                                ),
-                              ],
+                                  Center(
+                                    child: AppMatrixDotLoader(
+                                      dotSize: 3.5,
+                                      gap: 2.5,
+                                      variant: AppMatrixDotVariant.pulse,
+                                      activeColor: context.colors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: hasImage
-                              ? SizedBox.expand(
-                                  child: Image.memory(
-                                    displayBytes,
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true,
-                                    cacheWidth: cacheWidth,
-                                  ),
-                                )
-                              : const SizedBox.expand(),
-                        );
-                      },
-                    ),
+                            child: hasImage
+                                ? SizedBox.expand(
+                                    child: Image.memory(
+                                      displayBytes,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                      cacheWidth: cacheWidth,
+                                    ),
+                                  )
+                                : const SizedBox.expand(),
+                          );
+                        },
+                      ),
                     if (isPositionOverlayActive)
                       if (viewModel.canvas.isEditingWatermarkPosition)
                         WatermarkPositionOverlay(viewModel: viewModel)
@@ -268,27 +302,42 @@ class CanvasImageCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
 
 /// 画板流卡片的统一白底选中态装饰
-BoxDecoration _canvasCardDecoration(BuildContext context, bool isSelected) {
+BoxDecoration _canvasCardDecoration(
+  BuildContext context,
+  bool isSelected, {
+  bool compact = false,
+}) {
   final colors = context.colors;
   return BoxDecoration(
     color: colors.cardBackground,
     borderRadius: BorderRadius.circular(AppRadius.md),
-    boxShadow: [
-      BoxShadow(
-        color: isSelected
-            ? colors.primary.withValues(alpha: 0.12)
-            : (context.isDarkMode
-                  ? Colors.black.withValues(alpha: 0.3)
-                  : Colors.black.withValues(alpha: 0.05)),
-        blurRadius: isSelected ? 20 : 12,
-        offset: const Offset(0, 4),
-      ),
-    ],
+    boxShadow: compact
+        ? [
+            BoxShadow(
+              color: context.isDarkMode
+                  ? Colors.black.withValues(alpha: 0.24)
+                  : Colors.black.withValues(alpha: 0.06),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ]
+        : [
+            BoxShadow(
+              color: isSelected
+                  ? colors.primary.withValues(alpha: 0.12)
+                  : (context.isDarkMode
+                        ? Colors.black.withValues(alpha: 0.3)
+                        : Colors.black.withValues(alpha: 0.05)),
+              blurRadius: isSelected ? 20 : 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
   );
 }
 

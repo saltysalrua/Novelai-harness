@@ -97,6 +97,46 @@ class PromptTokenCounterService {
   Future<void>? _t5Loading;
   Future<void>? _qwenLoading;
   final Map<(NaiTokenizerKind, String), int> _singleCountCache = {};
+  DateTime? _lastUsedAt;
+  Timer? _idleReleaseTimer;
+
+  static const Duration defaultIdleThreshold = Duration(seconds: 60);
+
+  /// 移动端是否启用空闲自动卸载分词器 (释放 30~50MB 词表内存)
+  static bool get _shouldAutoEvictOnIdle =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  void _touchUsage() {
+    _lastUsedAt = DateTime.now();
+    if (!_shouldAutoEvictOnIdle) return;
+    _idleReleaseTimer?.cancel();
+    _idleReleaseTimer = Timer(defaultIdleThreshold, () {
+      releaseIdleEncoders();
+    });
+  }
+
+  /// 若超过 [idleThreshold] 未使用分词器，释放内存中的 T5 / Qwen 实例 (保留小容量计数缓存)。
+  void releaseIdleEncoders({Duration idleThreshold = defaultIdleThreshold}) {
+    final last = _lastUsedAt;
+    if (last != null && DateTime.now().difference(last) < idleThreshold) {
+      return;
+    }
+    evictAll();
+  }
+
+  /// 立即释放已加载的分词器实例与静态缓存引用 (响应内存压力 / 切后台 / 空闲超时)。
+  void evictAll() {
+    _idleReleaseTimer?.cancel();
+    _idleReleaseTimer = null;
+    _t5 = null;
+    _qwen = null;
+    _t5Loading = null;
+    _qwenLoading = null;
+    T5PromptTokenEncoder.clearCache();
+    QwenPromptTokenEncoder.clearCache();
+  }
 
   /// 分词器是否已就绪 (CLIP 恒就绪：走启发式估算)。
   bool isReady(NaiModel model) => switch (model.tokenizerKind) {
@@ -105,8 +145,9 @@ class PromptTokenCounterService {
     NaiTokenizerKind.qwen35 => _qwen != null,
   };
 
-  /// 预加载模型所需的分词器 (幂等；按需在应用启动与切模型时调用)。
+  /// 预加载模型所需的分词器 (幂等；仅在用户进入提示词编辑界面时按需触发)。
   Future<void> precache(NaiModel model) {
+    _touchUsage();
     return switch (model.tokenizerKind) {
       NaiTokenizerKind.clip => Future<void>.value(),
       NaiTokenizerKind.t5 => _t5Loading ??= T5PromptTokenEncoder.load(
@@ -159,6 +200,7 @@ class PromptTokenCounterService {
 
   /// 正向提示词计数 (主提示词 + 全部启用角色)。
   PromptTokenUsage countPositive(NaiGenerationParams params) {
+    _touchUsage();
     final model = params.model;
     final characters = params.enabledCharacterPrompts;
     final mainText = params.effectivePrompt;

@@ -98,13 +98,13 @@ class AgentChatCardState extends State<AgentChatCard> {
     return true;
   }
 
-  static const int _maxKeptAliveMessages = 120;
+  int get _maxKeptAliveMessages => widget.compact ? 24 : 120;
   String? _renderedSessionId;
   int _followEpoch = 0;
   bool _followSuspended = false;
 
   /// 消息 Widget 配置缓存上限，逐条淘汰，避免清空整批缓存造成重建尖峰。
-  static const int _maxCachedMessages = 600;
+  int get _maxCachedMessages => widget.compact ? 80 : 600;
 
   /// 用户最近一次主动滚动 (滚轮信号 / 拖拽) 的时间戳。
   /// 流式底部跟随在此后的 [_followCooldown] 内保持沉默，

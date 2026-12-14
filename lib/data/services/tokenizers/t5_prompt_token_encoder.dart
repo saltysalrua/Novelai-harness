@@ -24,6 +24,11 @@ class T5PromptTokenEncoder implements PromptTokenEncoder {
 
   final SentencePieceTokenizer _tokenizer;
 
+  /// 释放全部静态缓存实例，允许 GC 回收 T5 SentencePiece 词表内存。
+  static void clearCache() {
+    _instances.clear();
+  }
+
   static Future<T5PromptTokenEncoder> load({required String assetPath}) {
     final existing = _instances[assetPath];
     if (existing != null) return existing;

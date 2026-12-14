@@ -8,6 +8,7 @@ import 'package:pasteboard/pasteboard.dart';
 import '../../../../data/models/comfyui_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/image_metadata_service.dart';
+import '../../../../data/services/prompt_token_counter_service.dart';
 import '../../../../data/services/window_state_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
@@ -62,7 +63,7 @@ class StudioView extends StatefulWidget {
   State<StudioView> createState() => _StudioViewState();
 }
 
-class _StudioViewState extends State<StudioView> {
+class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   late final StudioViewModel _viewModel;
 
   /// 进入全屏词库前的侧边栏页签 (用于退出词库时恢复)
@@ -80,7 +81,8 @@ class _StudioViewState extends State<StudioView> {
 
   /// 手机/窄屏双舞台水平滑动控制器：Page 0 = Stage A 画布瀑布流，Page 1 = Stage B AI 助手
   late final PageController _mobilePageController;
-  int _mobilePageIndex = 0;
+  final ValueNotifier<int> _mobilePageIndexNotifier = ValueNotifier<int>(0);
+  int get _mobilePageIndex => _mobilePageIndexNotifier.value;
 
   /// 窄屏全屏创作页覆盖层开关及内部活动子页签 (prompts / parameters / reference)
   bool _isMobileComposerOpen = false;
@@ -107,9 +109,6 @@ class _StudioViewState extends State<StudioView> {
   Widget? _cachedLayoutBody;
 
   Object _computeShellSig() {
-    final selected =
-        _viewModel.canvas.selectedImage ??
-        (_viewModel.canvas.gallery.isNotEmpty ? _viewModel.canvas.gallery.first : null);
     return (
       _viewModel.unreadNotificationCount,
       _viewModel.layout.activeSidebarTab,
@@ -122,11 +121,9 @@ class _StudioViewState extends State<StudioView> {
       _viewModel.inpaint.isExecutingInpaint || _viewModel.inpaint.isExecutingAiEdit,
       !_viewModel.isComfyUiMode &&
           _viewModel.workbench.hasActiveReferenceGuide,
-      selected?.id,
       _viewModel.layout.canvasHistoryOpen,
       _isMobileComposerOpen,
       _mobileComposerTab,
-      _mobilePageIndex,
       _isChatTextSelected,
     );
   }
@@ -175,7 +172,20 @@ class _StudioViewState extends State<StudioView> {
     WindowStateService.instance.beforeClose = _handleWindowBeforeClose;
     WindowStateService.instance.beforeDestroy = _handleWindowBeforeDestroy;
     StudioView.testViewModelHook = _viewModel;
+    WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvents);
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    PromptTokenCounterService.instance.evictAll();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      PromptTokenCounterService.instance.evictAll();
+    }
   }
 
   @override
@@ -186,6 +196,7 @@ class _StudioViewState extends State<StudioView> {
     _viewModel.canvas.removeListener(_onViewModelChanged);
     _viewModel.chat.removeListener(_onViewModelChanged);
     _mobilePageController.dispose();
+    _mobilePageIndexNotifier.dispose();
     if (WindowStateService.instance.beforeClose == _handleWindowBeforeClose) {
       WindowStateService.instance.beforeClose = null;
     }
@@ -193,6 +204,7 @@ class _StudioViewState extends State<StudioView> {
         _handleWindowBeforeDestroy) {
       WindowStateService.instance.beforeDestroy = null;
     }
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvents);
     if (StudioView.testViewModelHook == _viewModel) {
       StudioView.testViewModelHook = null;
@@ -478,66 +490,87 @@ class _StudioViewState extends State<StudioView> {
                 maintainAnimation: true,
                 maintainSize: true,
                 maintainInteractivity: false,
-                child: PageView(
-                  controller: _mobilePageController,
-                  physics: lockHorizontalPageSwipe
-                      ? const NeverScrollableScrollPhysics()
-                      : const BouncingScrollPhysics(
-                          parent: PageScrollPhysics(),
-                        ),
-                  onPageChanged: _onMobilePageChanged,
-                  children: [
-                    // Stage A (Page 0): 全出血画布瀑布流 + 顶部无背景毛玻璃胶囊
-                    // 顶部悬浮胶囊通过 topOverlay 注入画布内层，保证历史抽屉展开时层级在其之上且自动让路。
-                    AppKeepAlivePage(
-                      active: !hasAnyFullOverlay && _mobilePageIndex == 0,
-                      child: ImageCanvasCard(
-                        compact: true,
-                        viewModel: _viewModel,
-                        onSentToInpaint: () => _openMobileInpaintFromStage(),
-                        onOpenComposer: (tab) => _openMobileComposer(tab: tab),
-                        topOverlay: SafeArea(
-                          bottom: false,
-                          child: _MobileStageATopBar(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification is ScrollEndNotification &&
+                        notification.depth == 0) {
+                      final settled =
+                          _mobilePageController.page?.round() ?? 0;
+                      _onMobilePageSettled(settled);
+                    }
+                    return false;
+                  },
+                  child: PageView(
+                    controller: _mobilePageController,
+                    physics: lockHorizontalPageSwipe
+                        ? const NeverScrollableScrollPhysics()
+                        : const BouncingScrollPhysics(
+                            parent: PageScrollPhysics(),
+                          ),
+                    children: [
+                      // Stage A (Page 0): 全出血画布瀑布流 + 顶部无背景毛玻璃胶囊
+                      // 顶部悬浮胶囊通过 topOverlay 注入画布内层，保证历史抽屉展开时层级在其之上且自动让路。
+                      RepaintBoundary(
+                        child: AppKeepAlivePage(
+                          active: !hasAnyFullOverlay,
+                          pageIndexListenable: _mobilePageIndexNotifier,
+                          pageIndex: 0,
+                          child: ImageCanvasCard(
+                            compact: true,
                             viewModel: _viewModel,
-                            unreadNotificationCount:
-                                _viewModel.unreadNotificationCount,
-                            onOpenLibrary: _openMobileLibrary,
-                            onOpenNotifications: (anchorContext) =>
-                                NotificationCenterPopover.show(
-                                  anchorContext,
-                                  viewModel: _viewModel,
-                                ),
-                            onOpenCloudSync: () => CloudSyncQuickDialog.show(
-                              context,
-                              viewModel: _viewModel,
+                            onSentToInpaint: () =>
+                                _openMobileInpaintFromStage(),
+                            onOpenComposer: (tab) =>
+                                _openMobileComposer(tab: tab),
+                            topOverlay: SafeArea(
+                              bottom: false,
+                              child: _MobileStageATopBar(
+                                viewModel: _viewModel,
+                                unreadNotificationCount:
+                                    _viewModel.unreadNotificationCount,
+                                onOpenLibrary: _openMobileLibrary,
+                                onOpenNotifications: (anchorContext) =>
+                                    NotificationCenterPopover.show(
+                                      anchorContext,
+                                      viewModel: _viewModel,
+                                    ),
+                                onOpenCloudSync: () =>
+                                    CloudSyncQuickDialog.show(
+                                      context,
+                                      viewModel: _viewModel,
+                                    ),
+                                onOpenSettings: () =>
+                                    SettingsDialog.show(context, _viewModel),
+                              ),
                             ),
-                            onOpenSettings: () =>
-                                SettingsDialog.show(context, _viewModel),
                           ),
                         ),
                       ),
-                    ),
 
-                    // Stage B (Page 1): 全出血 AI 助手
-                    AppKeepAlivePage(
-                      active: !hasAnyFullOverlay && _mobilePageIndex == 1,
-                      child: KeyedSubtree(
-                        key: const ValueKey<String>('narrow_page_chat'),
-                        child: AgentChatCard(
-                          key: _chatCardKey,
-                          compact: true,
-                          viewModel: _viewModel,
-                          onEscape: _handleGlobalEsc,
-                          onOverlayViewChanged: _onChatOverlayViewChanged,
-                          onSelectionActiveChanged: (active) {
-                            if (_isChatTextSelected == active) return;
-                            setState(() => _isChatTextSelected = active);
-                          },
+                      // Stage B (Page 1): 全出血 AI 助手
+                      RepaintBoundary(
+                        child: AppKeepAlivePage(
+                          active: !hasAnyFullOverlay,
+                          pageIndexListenable: _mobilePageIndexNotifier,
+                          pageIndex: 1,
+                          child: KeyedSubtree(
+                            key: const ValueKey<String>('narrow_page_chat'),
+                            child: AgentChatCard(
+                              key: _chatCardKey,
+                              compact: true,
+                              viewModel: _viewModel,
+                              onEscape: _handleGlobalEsc,
+                              onOverlayViewChanged: _onChatOverlayViewChanged,
+                              onSelectionActiveChanged: (active) {
+                                if (_isChatTextSelected == active) return;
+                                setState(() => _isChatTextSelected = active);
+                              },
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
@@ -558,7 +591,8 @@ class _StudioViewState extends State<StudioView> {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Center(
                             child: _MobileStageIndicator(
-                              activeIndex: _mobilePageIndex,
+                              controller: _mobilePageController,
+                              pageIndexListenable: _mobilePageIndexNotifier,
                               isGenerating: _viewModel.isGenerating,
                               isChatStreaming: _viewModel.chat.isChatStreaming,
                               onSelectStage: _setMobilePage,
@@ -859,12 +893,12 @@ class _StudioViewState extends State<StudioView> {
   /// 窄屏双舞台切换单一入口：先落状态再动画，保证指示点与当前页永不脱节。
   void _setMobilePage(int index, {bool animate = true}) {
     if (index < 0 || index > 1) return;
-    if (_mobilePageIndex != index) {
+    if (_mobilePageIndexNotifier.value != index) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() {
-        _mobilePageIndex = index;
-        if (index != 1) _isChatTextSelected = false;
-      });
+      _mobilePageIndexNotifier.value = index;
+      if (index != 1 && _isChatTextSelected) {
+        setState(() => _isChatTextSelected = false);
+      }
     }
     if (!animate) return;
     if (_mobilePageController.hasClients) {
@@ -889,14 +923,14 @@ class _StudioViewState extends State<StudioView> {
     }
   }
 
-  /// 手势横滑翻页后的状态回写 (唯一由 PageView 反向同步索引的入口)
-  void _onMobilePageChanged(int index) {
-    if (_mobilePageIndex != index) {
+  /// 手势横滑完全静止后的状态回写 (延迟至 ScrollEndNotification 避免滑行中段触发整树重建)
+  void _onMobilePageSettled(int index) {
+    if (_mobilePageIndexNotifier.value != index) {
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() {
-        _mobilePageIndex = index;
-        if (index != 1) _isChatTextSelected = false;
-      });
+      _mobilePageIndexNotifier.value = index;
+      if (index != 1 && _isChatTextSelected) {
+        setState(() => _isChatTextSelected = false);
+      }
     }
   }
 

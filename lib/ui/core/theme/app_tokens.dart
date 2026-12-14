@@ -118,6 +118,43 @@ abstract final class AppGlass {
       ),
     ],
   };
+
+  /// 移动端零实时模糊材质使用的轻量单层阴影 (blurRadius <= 10)
+  static List<BoxShadow> mobilePillShadows(Brightness brightness) =>
+      switch (brightness) {
+        Brightness.light => const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+        Brightness.dark => const [
+          BoxShadow(
+            color: Color(0x4D000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      };
+
+  static List<BoxShadow> mobileDockShadows(Brightness brightness) =>
+      switch (brightness) {
+        Brightness.light => const [
+          BoxShadow(
+            color: Color(0x18000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+        Brightness.dark => const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      };
 }
 
 /// 统一阴影层级 (亮暗自适应)

@@ -214,9 +214,6 @@ class WorkbenchController extends ChangeNotifier {
   /// 切换模型并跟随官方出厂默认值。
   void selectModel(NaiModel model) {
     final old = _params;
-    if (model.tokenizerKind != old.model.tokenizerKind) {
-      unawaited(precachePromptTokenizers(model));
-    }
     final scaleUntouched = (old.scale - old.model.defaultScale).abs() < 0.001;
     final stepsUntouched =
         old.steps == old.model.defaultSteps || old.steps == 28;

@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -527,7 +528,9 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           child: ListView.builder(
             controller: controller.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            scrollCacheExtent: const ScrollCacheExtent.pixels(1200),
+            scrollCacheExtent: ScrollCacheExtent.pixels(
+              widget.compact ? 360 : 1200,
+            ),
             addAutomaticKeepAlives: false,
             padding: EdgeInsets.only(
               left: 20,

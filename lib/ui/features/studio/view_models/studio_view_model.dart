@@ -410,8 +410,8 @@ class StudioViewModel extends ChangeNotifier
 
     notifyListeners();
 
-    // 阶段 3：首屏内容全部到位后再启动后台预热、网络查询与历史会话列表扫描。
-    unawaited(workbench.precachePromptTokenizers());
+    // 阶段 3：首屏内容全部到位后再启动后台网络查询与历史会话列表扫描。
+    // 提示词分词器改为进入编辑界面时按需懒加载，不在冷启动预热。
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     unawaited(_promptAndroidStoragePermissionOnce());
 
