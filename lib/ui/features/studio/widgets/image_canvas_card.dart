@@ -21,12 +21,19 @@ class ImageCanvasCard extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final VoidCallback? onSentToInpaint;
+  final VoidCallback? onOpenComposer;
+
+  /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊)：
+  /// 渲染于画布流之上、右侧历史抽屉之下，并在批注/定位/历史抽屉展开时自动让路。
+  final Widget? topOverlay;
 
   const ImageCanvasCard({
     super.key,
     required this.viewModel,
     this.compact = false,
     this.onSentToInpaint,
+    this.onOpenComposer,
+    this.topOverlay,
   });
 
   @override
@@ -177,6 +184,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         !widget.compact &&
         viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
         !isEditingPositions;
+    final hasCompactHistory = !widget.compact || viewModel.canvas.gallery.length > 1;
     return (
       showSidebar:
           _isHistoryOpen &&
@@ -184,6 +192,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
           !isAnnotating &&
           !isInpaintTab,
       showButton:
+          hasCompactHistory &&
           !_isHistoryOpen &&
           !isEditingPositions &&
           !isAnnotating &&
@@ -358,33 +367,11 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         final canAcceptDrop =
             (ModalRoute.of(context)?.isCurrent ?? true) &&
             TickerMode.valuesOf(context).enabled;
-        return DropTarget(
-      enable: canAcceptDrop,
-      onDragEntered: (_) {
-        if (!canAcceptDrop) return;
-        setState(() => _isDraggingOver = true);
-      },
-      onDragExited: (_) => setState(() => _isDraggingOver = false),
-      onDragDone: (details) async {
-        setState(() => _isDraggingOver = false);
-        if (!canAcceptDrop) return;
-        for (final file in details.files) {
-          final bytes = await file.readAsBytes();
-          if (bytes.isNotEmpty) {
-            if (context.mounted) {
-              await _inspectOrImportImage(bytes, file.name);
-            }
-            break;
-          }
-        }
-      },
-      // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
-      // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        clipBehavior: Clip.antiAlias,
-        child: Container(
+        final mediaPadding = MediaQuery.paddingOf(context);
+        final compactTopReserve = mediaPadding.top + 60.0;
+        final compactBottomSafe = mediaPadding.bottom;
+
+        final canvasBody = Container(
           color: context.colors.canvasBackground, // Notion 统一暖纸本底色
           child: Stack(
             fit: StackFit.expand,
@@ -421,47 +408,40 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                               ),
                             ),
 
-                          // 底部操作浮层：窄屏合并为统一胶囊条+快捷生成，宽屏拆分为左下参数徽章 + 右下保存/快捷生成
+                          // 底部操作浮层：窄屏采用 3-Shape 毛玻璃胶囊 [修复|保存] + 底部融合主胶囊；
+                          // 宽屏保持左下参数胶囊 + 右下保存/快捷生成胶囊。
                           if (!isEditingPositions &&
                               !isAnnotating &&
                               !isInpaintTab)
-                            if (widget.compact)
+                            if (widget.compact) ...[
+                              if (selectedImage != null)
+                                Positioned(
+                                  bottom: compactBottomSafe + 92,
+                                  right: 12,
+                                  child: MobileCanvasQuickActions(
+                                    image: selectedImage,
+                                    viewModel: viewModel,
+                                    onInpaintPressed: widget.onSentToInpaint,
+                                  ),
+                                ),
                               Positioned(
-                                bottom: 12,
+                                bottom: compactBottomSafe + 26,
                                 left: 12,
                                 right: 12,
                                 child: Center(
                                   child: ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      maxWidth: 620,
+                                      maxWidth: 560,
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment: selectedImage != null
-                                          ? MainAxisAlignment.center
-                                          : MainAxisAlignment.end,
-                                      children: [
-                                        if (selectedImage != null) ...[
-                                          Expanded(
-                                            child: MobileCanvasActionBar(
-                                              image: selectedImage,
-                                              viewModel: viewModel,
-                                              onInpaintPressed:
-                                                  widget.onSentToInpaint,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
-                                        CanvasQuickGenerateButton(
-                                          viewModel: viewModel,
-                                          compact: true,
-                                          iconOnly: selectedImage != null,
-                                        ),
-                                      ],
+                                    child: MobileStudioFloatingDock(
+                                      viewModel: viewModel,
+                                      selectedImage: selectedImage,
+                                      onOpenComposer: widget.onOpenComposer,
                                     ),
                                   ),
                                 ),
-                              )
-                            else ...[
+                              ),
+                            ] else ...[
                               if (selectedImage != null)
                                 Positioned(
                                   bottom: 18,
@@ -585,7 +565,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
                           // 顶部浮动：新图片生成提示气泡
                           Positioned(
-                            top: 14,
+                            top: widget.compact ? compactTopReserve : 14,
                             left: 0,
                             right: 0,
                             child: IgnorePointer(
@@ -616,23 +596,51 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       ),
                     ),
 
-                    // 1.2 为右侧 History 侧边栏保留与抽屉同步的精确宽度
-                    AnimatedBuilder(
-                      animation: _historyController,
-                      builder: (context, _) {
-                        final t = _historyCurve.value.clamp(0.0, 1.0);
-                        return SizedBox(width: _historySidebarWidth * t);
-                      },
-                    ),
+                    // 1.2 桌面端为右侧 History 侧边栏保留精确宽度；移动端改为悬浮抽屉不挤压画布与底栏
+                    if (!widget.compact)
+                      AnimatedBuilder(
+                        animation: _historyController,
+                        builder: (context, _) {
+                          final t = _historyCurve.value.clamp(0.0, 1.0);
+                          return SizedBox(width: _historySidebarWidth * t);
+                        },
+                      ),
                   ],
                 ),
               ),
 
+              // 1.5 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史抽屉层之下)
+              if (widget.topOverlay != null &&
+                  !isEditingPositions &&
+                  !isAnnotating &&
+                  !isInpaintTab)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: AnimatedBuilder(
+                    animation: _historyController,
+                    builder: (context, child) {
+                      final t = widget.compact
+                          ? _historyCurve.value.clamp(0.0, 1.0)
+                          : 0.0;
+                      return IgnorePointer(
+                        ignoring: t > 0.05,
+                        child: Opacity(
+                          opacity: (1.0 - t).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: widget.topOverlay,
+                  ),
+                ),
+
               // 2. 右上角浮动 History 展开按键 (置于侧边栏层之下：点击即刻清 Tooltip 并 90ms 急速退场，
               //    避免在侧边栏弹出后残留或悬浮于侧栏标题之上；收起时待侧栏让出角落再平滑浮现)
               Positioned(
-                top: 14,
-                right: 14,
+                top: widget.compact ? compactTopReserve : 14,
+                right: widget.compact ? 12 : 14,
                 child: AnimatedBuilder(
                   animation: Listenable.merge([
                     _buttonController,
@@ -673,7 +681,26 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                 ),
               ),
 
-              // 3. 右侧垂直 History 缩略图侧边栏 (位于按键层之上，从右缘完整滑入)
+              // 2.5 移动端历史抽屉展开时的轻暗遮罩 (点击左侧任意空白一键收起抽屉)
+              if (widget.compact)
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _historyController,
+                    builder: (context, _) {
+                      final t = _historyCurve.value.clamp(0.0, 1.0);
+                      if (t <= 0.001) return const SizedBox.shrink();
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _setHistoryOpen(false),
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.24 * t),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+              // 3. 右侧垂直 History 缩略图侧边栏 (位于按键层与顶栏胶囊之上，从右缘完整滑入)
               Positioned(
                 top: 0,
                 bottom: 0,
@@ -683,12 +710,14 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   builder: (context, innerChild) {
                     final t = _historyCurve.value.clamp(0.0, 1.0);
                     if (t <= 0.001) return const SizedBox.shrink();
+                    final drawerWidth =
+                        widget.compact ? 148.0 : _historySidebarWidth;
                     return SizedBox(
-                      width: _historySidebarWidth * t,
+                      width: drawerWidth * t,
                       child: ClipRect(
                         child: OverflowBox(
-                          minWidth: _historySidebarWidth,
-                          maxWidth: _historySidebarWidth,
+                          minWidth: drawerWidth,
+                          maxWidth: drawerWidth,
                           alignment: Alignment.topLeft,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -698,8 +727,13 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                   color: context.colors.borderDefault,
                                 ),
                               ),
+                              boxShadow: widget.compact
+                                  ? context.shadowElevated
+                                  : null,
                             ),
-                            child: innerChild,
+                            child: widget.compact
+                                ? SafeArea(bottom: false, child: innerChild!)
+                                : innerChild,
                           ),
                         ),
                       ),
@@ -716,8 +750,38 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
               ),
             ],
           ),
-        ),
-      ),
+        );
+
+        return DropTarget(
+      enable: canAcceptDrop,
+      onDragEntered: (_) {
+        if (!canAcceptDrop) return;
+        setState(() => _isDraggingOver = true);
+      },
+      onDragExited: (_) => setState(() => _isDraggingOver = false),
+      onDragDone: (details) async {
+        setState(() => _isDraggingOver = false);
+        if (!canAcceptDrop) return;
+        for (final file in details.files) {
+          final bytes = await file.readAsBytes();
+          if (bytes.isNotEmpty) {
+            if (context.mounted) {
+              await _inspectOrImportImage(bytes, file.name);
+            }
+            break;
+          }
+        }
+      },
+      // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
+      // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
+      child: widget.compact
+          ? canvasBody
+          : Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              child: canvasBody,
+            ),
         );
       },
     );

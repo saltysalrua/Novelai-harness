@@ -1207,7 +1207,7 @@
   },
   "chatImageParseFailedNotice": "Image parsing failed, please try another image",
   "chatModelNoVisionBeforeSendNotice": "Current model does not support image input, please switch to a multimodal model before sending",
-  "chatInputHint": "Enter drawing ideas, @ to link character, or /nai for quick generation...",
+  "chatInputHint": "Message...",
   "chatCharacterMentionHeader": "Library Characters",
   "chatLinkedCharacterRemoveTooltip": "Remove linked character",
   "chatSendTooltip": "Send (Enter)",

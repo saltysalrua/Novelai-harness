@@ -1,368 +1,562 @@
 ﻿part of 'studio_view.dart';
 
-/// 移动端 / 窄屏顶部上下文子导航栏：
-///
-/// - 生图页 (Page 0)：呈现 [参数 | 提示词 | 局部修复] 二级分段切换条；
-/// - 画板/助手/词库：呈现当前视图图标与标题 (+ 画板页选中图像时的快捷修复动作)；
-/// - 右侧常驻「通知」与「设置」入口，桌面窄屏窗口额外保留窗口拖拽与三键控制。
-class _MobileTopBar extends StatefulWidget {
-  final int activeIndex;
-  final bool isLibraryTab;
-  final StudioSidebarTab activeSidebarTab;
-  final bool isEditingPositions;
-  final bool isEditingWatermarkPosition;
-  final bool isAnnotating;
-  final bool hasSelectedImage;
-  final bool hasActiveReference;
+/// 移动端 Stage A 顶部无背景毛玻璃悬浮控制栏 (3-Shape Layer 1 Pills)：
+/// 左：状态胶囊 (模型 · 免费/点数 · V5 体力)；
+/// 右：词库胶囊 + 通知/云同步/设置组合胶囊。
+class _MobileStageATopBar extends StatelessWidget {
+  final StudioViewModel viewModel;
   final int unreadNotificationCount;
-  final Listenable cloudSyncNotifier;
-  final bool Function() isCloudSyncing;
-  final bool Function() hasCloudSyncError;
-  final bool Function() hasCloudSyncConflicts;
-  final ValueChanged<StudioSidebarTab> onStudioTabSelected;
+  final VoidCallback onOpenLibrary;
   final ValueChanged<BuildContext> onOpenNotifications;
   final VoidCallback onOpenCloudSync;
   final VoidCallback onOpenSettings;
-  final VoidCallback? onReadImageMetadata;
-  final VoidCallback? onQuickInpaint;
 
-  const _MobileTopBar({
-    required this.activeIndex,
-    required this.isLibraryTab,
-    required this.activeSidebarTab,
-    required this.isEditingPositions,
-    required this.isEditingWatermarkPosition,
-    required this.isAnnotating,
-    required this.hasSelectedImage,
-    this.hasActiveReference = false,
+  const _MobileStageATopBar({
+    required this.viewModel,
     required this.unreadNotificationCount,
-    required this.cloudSyncNotifier,
-    required this.isCloudSyncing,
-    required this.hasCloudSyncError,
-    required this.hasCloudSyncConflicts,
-    required this.onStudioTabSelected,
+    required this.onOpenLibrary,
     required this.onOpenNotifications,
     required this.onOpenCloudSync,
     required this.onOpenSettings,
-    this.onReadImageMetadata,
-    this.onQuickInpaint,
   });
 
-  @override
-  State<_MobileTopBar> createState() => _MobileTopBarState();
-}
-
-class _MobileTopBarState extends WindowControlsState<_MobileTopBar> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final height = isDesktopWindow ? 34.0 : 42.0;
-    final btnSize = isDesktopWindow ? 26.0 : 32.0;
 
-    return SizedBox(
-      key: const ValueKey('mobile_top_bar'),
-      height: height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          border: Border(
-            bottom: BorderSide(color: colors.borderDefault, width: 1),
+    return Padding(
+      key: const ValueKey('mobile_stage_a_top_bar'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // 左侧：L1 毛玻璃状态胶囊 (左贴齐，超窄屏自动收缩省略)
+          Flexible(
+            child: _MobileStatusPill(viewModel: viewModel),
           ),
-        ),
-        child: buildWindowDragArea(
-          child: Row(
+          const SizedBox(width: 8),
+
+          // 右侧：词库胶囊 + 通知/云同步/设置组合胶囊 (右贴齐)
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(child: _buildLeadingContext(context, l10n)),
-
-              if (!widget.isLibraryTab &&
-                  widget.activeIndex == 1 &&
-                  !widget.isEditingPositions &&
-                  !widget.isAnnotating &&
-                  widget.onReadImageMetadata != null)
-                AppIconButton(
-                  key: const Key('mobile_topbar_read_metadata_button'),
-                  icon: Icons.image_search_outlined,
-                  variant: AppIconButtonVariant.ghost,
-                  size: btnSize,
-                  tooltip: l10n.canvasActionReadMetadata,
-                  onPressed: widget.onReadImageMetadata,
-                ),
-
-              if (!widget.isLibraryTab &&
-                  widget.activeIndex == 1 &&
-                  !widget.isEditingPositions &&
-                  !widget.isAnnotating &&
-                  widget.hasSelectedImage &&
-                  widget.onQuickInpaint != null)
-                AppIconButton(
-                  key: const Key('mobile_topbar_inpaint_button'),
-                  icon: Icons.auto_fix_high_outlined,
-                  variant: AppIconButtonVariant.ghost,
-                  size: btnSize,
-                  tooltip: l10n.canvasActionSendToInpaint,
-                  onPressed: widget.onQuickInpaint,
-                ),
-
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Builder(
-                    builder: (buttonContext) => AppIconButton(
-                      key: const Key('mobile_nav_notifications'),
-                      icon: Icons.notifications_none_rounded,
-                      variant: AppIconButtonVariant.ghost,
-                      size: btnSize,
-                      tooltip: l10n.notificationsTooltip,
-                      onPressed: () =>
-                          widget.onOpenNotifications(buttonContext),
-                    ),
-                  ),
-                  if (widget.unreadNotificationCount > 0)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: colors.error,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colors.cardBackground,
-                              width: 1,
-                            ),
+              AppFloatingDock(
+                surface: AppFloatingDockSurface.glassPill,
+                radius: AppRadius.pill,
+                padding: EdgeInsets.zero,
+                child: InkWell(
+                  key: const Key('mobile_nav_library'),
+                  onTap: onOpenLibrary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: SizedBox(
+                    height: 36,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Center(
+                        child: AppIconLabel(
+                          leading: Icon(
+                            Icons.collections_bookmark_outlined,
+                            size: 15,
+                            color: colors.primary,
+                          ),
+                          label: l10n.tabLibrary,
+                          gap: 5,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.primary,
                           ),
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
               ),
-
-              ListenableBuilder(
-                listenable: widget.cloudSyncNotifier,
-                builder: (context, _) {
-                  final syncing = widget.isCloudSyncing();
-                  final hasError = widget.hasCloudSyncError();
-                  final hasConflicts = widget.hasCloudSyncConflicts();
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AppIconButton(
-                        key: const Key('mobile_nav_cloud_sync'),
-                        icon: syncing
-                            ? Icons.sync_rounded
-                            : Icons.cloud_sync_outlined,
-                        variant: AppIconButtonVariant.ghost,
-                        size: btnSize,
-                        tooltip: l10n.cloudSyncSidebarTooltip,
-                        onPressed: widget.onOpenCloudSync,
-                      ),
-                      if (syncing || hasError || hasConflicts)
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: IgnorePointer(
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: hasError
-                                    ? colors.error
-                                    : hasConflicts
-                                    ? colors.warning
-                                    : colors.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colors.cardBackground,
-                                  width: 1,
+              const SizedBox(width: 6),
+              AppFloatingDock(
+                surface: AppFloatingDockSurface.glassPill,
+                radius: AppRadius.pill,
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 通知铃铛
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Builder(
+                          builder: (buttonContext) => AppIconButton(
+                            key: const Key('mobile_nav_notifications'),
+                            icon: Icons.notifications_none_rounded,
+                            variant: AppIconButtonVariant.ghost,
+                            size: 32,
+                            iconSize: 17,
+                            radius: AppRadius.pill,
+                            tooltip: l10n.notificationsTooltip,
+                            onPressed: () => onOpenNotifications(buttonContext),
+                          ),
+                        ),
+                        if (unreadNotificationCount > 0)
+                          Positioned(
+                            top: 5,
+                            right: 5,
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: colors.error,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colors.cardBackground,
+                                    width: 1,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+                      ],
+                    ),
 
-              Padding(
-                padding: EdgeInsets.only(
-                  right: showCustomWindowControls ? 2 : 6,
-                ),
-                child: AppIconButton(
-                  key: const Key('mobile_nav_settings'),
-                  icon: Icons.settings_outlined,
-                  variant: AppIconButtonVariant.ghost,
-                  size: btnSize,
-                  tooltip: l10n.settings,
-                  onPressed: widget.onOpenSettings,
+                    // 云同步快捷入口
+                    ListenableBuilder(
+                      listenable: viewModel.cloudSyncNotifier,
+                      builder: (context, _) {
+                        final ctrl = viewModel.cloudSync;
+                        final syncing = ctrl.isSyncing;
+                        final hasError =
+                            ctrl.lastSyncError != null &&
+                            ctrl.lastSyncError!.isNotEmpty;
+                        final hasConflicts = ctrl.hasPendingConflicts;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AppIconButton(
+                              key: const Key('mobile_nav_cloud_sync'),
+                              icon: syncing
+                                  ? Icons.sync_rounded
+                                  : Icons.cloud_sync_outlined,
+                              variant: AppIconButtonVariant.ghost,
+                              size: 32,
+                              iconSize: 17,
+                              radius: AppRadius.pill,
+                              tooltip: l10n.cloudSyncSidebarTooltip,
+                              onPressed: onOpenCloudSync,
+                            ),
+                            if (syncing || hasError || hasConflicts)
+                              Positioned(
+                                top: 5,
+                                right: 5,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: hasError
+                                          ? colors.error
+                                          : hasConflicts
+                                          ? colors.warning
+                                          : colors.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: colors.cardBackground,
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+
+                    // 全局设置入口
+                    AppIconButton(
+                      key: const Key('mobile_nav_settings'),
+                      icon: Icons.settings_outlined,
+                      variant: AppIconButtonVariant.ghost,
+                      size: 32,
+                      iconSize: 17,
+                      radius: AppRadius.pill,
+                      tooltip: l10n.settings,
+                      onPressed: onOpenSettings,
+                    ),
+                  ],
                 ),
               ),
-
-              if (showCustomWindowControls) ...[
-                AppWindowButton(
-                  icon: Icons.remove,
-                  iconSize: 11,
-                  height: height,
-                  width: 24,
-                  tooltip: l10n.windowMinimize,
-                  onPressed: minimizeWindow,
-                ),
-                AppWindowButton(
-                  icon: windowIsMaximized
-                      ? Icons.filter_none_rounded
-                      : Icons.crop_square_rounded,
-                  iconSize: windowIsMaximized ? 10 : 11,
-                  height: height,
-                  width: 24,
-                  tooltip: windowIsMaximized
-                      ? l10n.windowRestore
-                      : l10n.windowMaximize,
-                  onPressed: toggleMaximizeWindow,
-                ),
-                AppWindowButton(
-                  icon: Icons.close_rounded,
-                  iconSize: 12,
-                  height: height,
-                  width: 24,
-                  tooltip: l10n.close,
-                  isClose: true,
-                  onPressed: closeAppWindow,
-                ),
-              ],
             ],
           ),
-        ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildLeadingContext(BuildContext context, AppLocalizations l10n) {
+/// 移动端 Stage A 顶部左侧状态胶囊 (实时监听模型、预估费用与账号体力 / ComfyUI 状态)
+class _MobileStatusPill extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const _MobileStatusPill({required this.viewModel});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        viewModel,
+        viewModel.workbench,
+        viewModel.comfyUi,
+      ]),
+      builder: (context, _) {
+        final colors = context.colors;
+        final l10n = context.l10n;
+        final isComfy = viewModel.isComfyUiMode;
+        final info = viewModel.accountInfo;
+        final cost = viewModel.estimatedGenerationCost;
+        final model = viewModel.params.model;
+
+        final Color dotColor;
+        final List<InlineSpan> spans;
+
+        if (isComfy) {
+          final status = viewModel.comfyUi.connectionStatus;
+          dotColor = switch (status) {
+            ComfyUiConnectionStatus.connected => colors.success,
+            ComfyUiConnectionStatus.connecting => colors.warning,
+            ComfyUiConnectionStatus.disconnected => colors.error,
+          };
+          spans = [
+            TextSpan(
+              text: 'ComfyUI',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+          ];
+        } else {
+          final isFree = cost == 0;
+          dotColor = info == null
+              ? colors.textMuted
+              : (isFree ? colors.success : colors.warning);
+          final costText = isFree ? 'Free' : (cost > 0 ? '$cost' : 'Anlas');
+          final showStamina = info != null && model.isV5;
+
+          spans = [
+            TextSpan(
+              text: shortNaiModelLabel(model),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            TextSpan(
+              text: ' · ',
+              style: TextStyle(color: colors.textMuted),
+            ),
+            TextSpan(
+              text: costText,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: isFree ? colors.success : colors.warning,
+              ),
+            ),
+            if (showStamina) ...[
+              TextSpan(
+                text: ' · ',
+                style: TextStyle(color: colors.textMuted),
+              ),
+              TextSpan(
+                text: '${info.staminaPercent.toStringAsFixed(0)}%',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ],
+          ];
+        }
+
+        return Tooltip(
+          message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
+          child: AppFloatingDock(
+            key: const Key('mobile_status_pill'),
+            surface: AppFloatingDockSurface.glassPill,
+            radius: AppRadius.pill,
+            padding: EdgeInsets.zero,
+            child: InkWell(
+              onTap: isComfy
+                  ? viewModel.comfyUi.refreshStatus
+                  : () => viewModel.refreshAccountInfo(),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: SizedBox(
+                height: 36,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6.5,
+                        height: 6.5,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(children: spans),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 移动端双舞台底部极简页码圆点指示器 (Stage A 画布 ↔ Stage B 助手)
+class _MobileStageIndicator extends StatelessWidget {
+  final int activeIndex;
+  final bool isGenerating;
+  final bool isChatStreaming;
+  final ValueChanged<int> onSelectStage;
+
+  const _MobileStageIndicator({
+    required this.activeIndex,
+    required this.isGenerating,
+    required this.isChatStreaming,
+    required this.onSelectStage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
 
-    if (!widget.isLibraryTab && widget.activeIndex == 0) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final available = (constraints.maxWidth - 16).clamp(
-            0.0,
-            double.infinity,
-          );
-          // 四项并排时按可用宽自适应：
-          // - >= 320px：图标 + 完整文字；
-          // - 190~319px：隐藏图标让位文字，避免窄屏把中文/英文标签挤没；
-          // - < 190px：自动退化为横向轻滑，杜绝零宽裁剪。
-          final showIcons = available >= 320;
-          final useScrollable = available < 190;
-
-          return Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: isDesktopWindow ? 3 : 5,
+    Widget buildDot({
+      required int index,
+      required Key key,
+      required bool active,
+      required bool hasActivity,
+      required String tooltip,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelectStage(index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: AnimatedContainer(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.fast,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              width: active ? 20 : 6.5,
+              height: 6.5,
+              decoration: BoxDecoration(
+                color: active
+                    ? colors.primary
+                    : (hasActivity
+                          ? colors.primary.withValues(alpha: 0.55)
+                          : colors.textMuted.withValues(alpha: 0.35)),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
             ),
+          ),
+        ),
+      );
+    }
+
+    final l10n = context.l10n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        buildDot(
+          index: 0,
+          key: const Key('mobile_stage_dot_0'),
+          active: activeIndex == 0,
+          hasActivity: isGenerating,
+          tooltip: l10n.mobileTabCanvas,
+        ),
+        buildDot(
+          index: 1,
+          key: const Key('mobile_stage_dot_1'),
+          active: activeIndex == 1,
+          hasActivity: isChatStreaming,
+          tooltip: l10n.mobileTabChat,
+        ),
+      ],
+    );
+  }
+}
+
+/// 移动端全屏创作页顶部导航栏：L2 正圆形返回键 + L1 三段药丸切换器 [提示词 | 参数 | 参考]
+class _MobileComposerHeader extends StatelessWidget {
+  final StudioSidebarTab activeTab;
+  final bool hasActiveReference;
+  final ValueChanged<StudioSidebarTab> onTabChanged;
+  final VoidCallback onBack;
+
+  const _MobileComposerHeader({
+    required this.activeTab,
+    required this.hasActiveReference,
+    required this.onTabChanged,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final effectiveTab = switch (activeTab) {
+      StudioSidebarTab.prompts ||
+      StudioSidebarTab.parameters ||
+      StudioSidebarTab.reference => activeTab,
+      _ => StudioSidebarTab.prompts,
+    };
+
+    return Container(
+      key: const ValueKey('mobile_composer_header'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        border: Border(bottom: BorderSide(color: colors.borderDefault)),
+      ),
+      child: Row(
+        children: [
+          AppIconButton(
+            key: const Key('mobile_composer_back_button'),
+            icon: Icons.arrow_back_rounded,
+            size: 36,
+            iconSize: 18,
+            radius: AppRadius.pill,
+            variant: AppIconButtonVariant.ghost,
+            backgroundColor: colors.mutedBackground,
+            tooltip: l10n.close,
+            onPressed: onBack,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
             child: AppSegmentedCardBar<StudioSidebarTab>(
               items: [
                 AppSegmentedItem(
-                  key: const Key('mobile_nav_parameters'),
-                  value: StudioSidebarTab.parameters,
-                  icon: showIcons ? Icons.tune_outlined : null,
-                  label: l10n.sidebarTabParameters,
-                  tooltip: l10n.tabParameters,
-                ),
-                AppSegmentedItem(
                   key: const Key('mobile_nav_prompts'),
                   value: StudioSidebarTab.prompts,
-                  icon: showIcons ? Icons.edit_note_outlined : null,
                   label: l10n.tabPrompts,
                   tooltip: l10n.tabPrompts,
                 ),
                 AppSegmentedItem(
-                  key: const Key('mobile_nav_reference'),
-                  value: StudioSidebarTab.reference,
-                  icon: showIcons ? Icons.style_outlined : null,
-                  label: l10n.sidebarTabReference,
-                  tooltip: l10n.tabReference,
-                  badge: widget.hasActiveReference,
+                  key: const Key('mobile_nav_parameters'),
+                  value: StudioSidebarTab.parameters,
+                  label: l10n.sidebarTabParameters,
+                  tooltip: l10n.tabParameters,
                 ),
                 AppSegmentedItem(
-                  key: const Key('mobile_nav_inpaint'),
-                  value: StudioSidebarTab.inpaint,
-                  icon: showIcons ? Icons.auto_fix_high_outlined : null,
-                  label: l10n.sidebarTabInpaint,
-                  tooltip: l10n.tabInpaint,
+                  key: const Key('mobile_nav_reference'),
+                  value: StudioSidebarTab.reference,
+                  label: l10n.sidebarTabReference,
+                  tooltip: l10n.tabReference,
+                  badge: hasActiveReference,
                 ),
               ],
-              selectedValue: widget.activeSidebarTab,
-              expand: !useScrollable,
-              scrollable: useScrollable,
+              selectedValue: effectiveTab,
+              expand: true,
+              radius: AppRadius.pill,
               spacing: 2,
-              trackPadding: const EdgeInsets.all(2),
-              itemPadding: EdgeInsets.symmetric(
-                horizontal: showIcons ? 6 : 4,
-                vertical: isDesktopWindow ? 1 : 3,
+              trackPadding: const EdgeInsets.all(3),
+              itemPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 6,
               ),
-              fontSize: isDesktopWindow ? 11.5 : 12.0,
-              iconSize: isDesktopWindow ? 13 : 14,
-              highlightSelectedIcon: true,
-              onValueChanged: widget.onStudioTabSelected,
+              fontSize: 12.5,
+              onValueChanged: onTabChanged,
             ),
-          );
-        },
-      );
-    }
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    IconData icon;
-    String title;
-    String? modeBadge;
-    if (widget.isLibraryTab) {
-      icon = Icons.collections_bookmark_outlined;
-      title = l10n.tabLibrary;
-    } else if (widget.activeIndex == 1) {
-      title = l10n.mobileTabCanvas;
-      if (widget.isAnnotating) {
-        icon = Icons.draw_rounded;
-        modeBadge = l10n.canvasAnnotate;
-      } else if (widget.isEditingWatermarkPosition) {
-        icon = Icons.open_with_rounded;
-        modeBadge = l10n.watermarkPositionTitle;
-      } else if (widget.isEditingPositions) {
-        icon = Icons.open_with_rounded;
-        modeBadge = l10n.charPromptCanvasEdit;
-      } else {
-        icon = Icons.palette_outlined;
-      }
-    } else {
-      icon = Icons.chat_bubble_outline_rounded;
-      title = l10n.mobileTabChat;
-    }
+/// 移动端词库全屏覆盖层顶部返回栏：圆形返回键 + 标题 + 设置键
+class _MobileLibraryOverlayHeader extends StatelessWidget {
+  final VoidCallback onBack;
+  final VoidCallback onOpenSettings;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+  const _MobileLibraryOverlayHeader({
+    required this.onBack,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return Container(
+      key: const ValueKey('mobile_library_header'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        border: Border(bottom: BorderSide(color: colors.borderDefault)),
+      ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: colors.primary),
-          const SizedBox(width: 8),
-          Flexible(
+          AppIconButton(
+            key: const Key('mobile_library_back_button'),
+            icon: Icons.arrow_back_rounded,
+            size: 34,
+            iconSize: 18,
+            radius: AppRadius.pill,
+            variant: AppIconButtonVariant.ghost,
+            backgroundColor: colors.mutedBackground,
+            tooltip: l10n.close,
+            onPressed: onBack,
+          ),
+          const SizedBox(width: 10),
+          Icon(
+            Icons.collections_bookmark_outlined,
+            size: 17,
+            color: colors.primary,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
             child: Text(
-              title,
+              l10n.tabLibrary,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: colors.textPrimary,
               ),
             ),
           ),
-          if (modeBadge != null) ...[
-            const SizedBox(width: 8),
-            AppBadge.pill(
-              label: modeBadge,
-              variant: AppBadgeVariant.primary,
-              fontSize: 10,
-            ),
-          ],
+          AppIconButton(
+            key: const Key('mobile_library_settings_button'),
+            icon: Icons.settings_outlined,
+            size: 34,
+            iconSize: 17,
+            radius: AppRadius.pill,
+            variant: AppIconButtonVariant.ghost,
+            tooltip: l10n.settings,
+            onPressed: onOpenSettings,
+          ),
         ],
       ),
     );

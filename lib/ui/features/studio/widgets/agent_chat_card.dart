@@ -11,10 +11,12 @@ import 'package:flutter/services.dart';
 import '../../../core/context_l10n.dart';
 import '../../../../core/harness/tools/ask_user_tool.dart';
 import '../../../../core/harness/types.dart';
+import '../../../../data/models/novelai_models.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../../core/widgets/stable_scrollbar.dart';
@@ -683,15 +685,38 @@ class AgentChatCardState extends State<AgentChatCard> {
         }
 
         final Widget activeView = switch (_currentView) {
-          _AgentCardView.sessions => AgentSessionListView(
-            viewModel: widget.viewModel,
-            onBack: () => _switchView(_AgentCardView.chat),
-          ),
-          _AgentCardView.rewind => AgentRewindView(
-            viewModel: widget.viewModel,
-            onBack: () => _switchView(_AgentCardView.chat),
-            compact: widget.compact,
-          ),
+          _AgentCardView.sessions => widget.compact
+              ? ColoredBox(
+                  color: context.colors.cardBackground,
+                  child: SafeArea(
+                    bottom: false,
+                    child: AgentSessionListView(
+                      viewModel: widget.viewModel,
+                      onBack: () => _switchView(_AgentCardView.chat),
+                    ),
+                  ),
+                )
+              : AgentSessionListView(
+                  viewModel: widget.viewModel,
+                  onBack: () => _switchView(_AgentCardView.chat),
+                ),
+          _AgentCardView.rewind => widget.compact
+              ? ColoredBox(
+                  color: context.colors.cardBackground,
+                  child: SafeArea(
+                    bottom: false,
+                    child: AgentRewindView(
+                      viewModel: widget.viewModel,
+                      onBack: () => _switchView(_AgentCardView.chat),
+                      compact: true,
+                    ),
+                  ),
+                )
+              : AgentRewindView(
+                  viewModel: widget.viewModel,
+                  onBack: () => _switchView(_AgentCardView.chat),
+                  compact: false,
+                ),
           _AgentCardView.chat => Focus(
             focusNode: _cardFocusNode,
             autofocus: true,
@@ -703,106 +728,29 @@ class AgentChatCardState extends State<AgentChatCard> {
               }
               return KeyEventResult.ignored;
             },
-            child: Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 顶部预设选择栏与会话/回溯管理按钮
-                  _buildPresetHeaderBar(),
-
-                  // 对话消息流展示区域 (列表 + 悬浮回到底部按钮)
-                  Expanded(
-                    child: Stack(
+            child: widget.compact
+                ? _buildCompactChatStage()
+                : Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Positioned.fill(
-                          child: Listener(
-                            key: _messageListAreaKey,
-                            onPointerDown: (event) {
-                              _noteUserScrollIntent();
-                              _pressedPointers++;
-                              // 落在右侧滚动条握把热区：立即冻结渲染内容，
-                              // 冻结期内任何流式增长/收缩都不改内容高度，
-                              // 这里只隔离实时内容变化，懒加载估算变化由 StableScrollbar 处理
-                              if (_isScrollbarZonePress(event) && !_thumbHeld) {
-                                _thumbHeld = true;
-                                _engageExtentFreeze();
-                              }
-                            },
-                            onPointerUp: (_) {
-                              _pressedPointers = _pressedPointers > 0
-                                  ? _pressedPointers - 1
-                                  : 0;
-                              _thumbHeld = false;
-                              _maybeUnfreezeExtent();
-                              _resumeFollowingAtBottom();
-                            },
-                            onPointerCancel: (_) {
-                              _pressedPointers = _pressedPointers > 0
-                                  ? _pressedPointers - 1
-                                  : 0;
-                              _thumbHeld = false;
-                              _maybeUnfreezeExtent();
-                              _resumeFollowingAtBottom();
-                            },
-                            onPointerSignal: _onPointerSignal,
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: _onScrollNotification,
-                              child: _buildMessageList(),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: 14,
-                          bottom: 12,
-                          child: ValueListenableBuilder<bool>(
-                            valueListenable: _showScrollToBottom,
-                            builder: (context, visible, _) {
-                              return AppPanelReveal(
-                                visible: visible,
-                                openDuration: AppMotionDurations.fast,
-                                closeDuration: AppMotionDurations.quick,
-                                slideOffset: AppMotionDistances.medium,
-                                enableBlur: false,
-                                animateSize: false,
-                                alignment: Alignment.bottomRight,
-                                child: IgnorePointer(
-                                  ignoring: !visible,
-                                  child: AppIconButton(
-                                    key: const ValueKey(
-                                      'chat_scroll_to_bottom_button',
-                                    ),
-                                    icon: Icons.arrow_downward_rounded,
-                                    size: 32,
-                                    radius: AppRadius.pill,
-                                    variant: AppIconButtonVariant.elevated,
-                                    tooltip:
-                                        context
-                                            .maybeL10n
-                                            ?.chatScrollToBottomTooltip ??
-                                        '回到底部',
-                                    onPressed: () =>
-                                        _scrollToBottom(animate: true),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                        // 顶部预设选择栏与会话/回溯管理按钮
+                        _buildPresetHeaderBar(),
+
+                        // 对话消息流展示区域 (列表 + 悬浮回到底部按钮)
+                        Expanded(child: _buildChatMessageStage(floatingChrome: false)),
+
+                        // 底部控制与消息输入区
+                        AgentChatInputBar(
+                          viewModel: widget.viewModel,
+                          compact: false,
+                          onSent: _scrollToBottom,
                         ),
                       ],
                     ),
                   ),
-
-                  // 底部控制与消息输入区：桌面与移动端统一结构。
-                  AgentChatInputBar(
-                    viewModel: widget.viewModel,
-                    compact: widget.compact,
-                    onSent: _scrollToBottom,
-                  ),
-                ],
-              ),
-            ),
           ),
         };
 

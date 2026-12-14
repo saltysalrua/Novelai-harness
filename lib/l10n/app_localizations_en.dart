@@ -2799,8 +2799,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Current model does not support image input, please switch to a multimodal model before sending';
 
   @override
-  String get chatInputHint =>
-      'Enter drawing ideas, @ to link character, or /nai for quick generation...';
+  String get chatInputHint => 'Message...';
 
   @override
   String get chatCharacterMentionHeader => 'Library Characters';

@@ -19,7 +19,28 @@ import 'image_canvas_actions.dart';
 import 'notification_center_popover.dart';
 import 'studio_shared.dart';
 
-/// 画板浮层通用白底徽章装饰 (Notion 蓝白卡片，支持 context 语义色与无参回退)
+/// 紧凑短模型名 (用于移动端顶部状态胶囊与底栏摘要)
+String shortNaiModelLabel(NaiModel model) => switch (model) {
+  NaiModel.v5Full => 'V5',
+  NaiModel.v5Curated => 'V5·C',
+  NaiModel.v45Full => 'V4.5',
+  NaiModel.v45Curated => 'V4.5·C',
+  NaiModel.v4Full => 'V4',
+  NaiModel.v4Curated => 'V4·C',
+  NaiModel.v3 => 'V3',
+  NaiModel.v3Furry => 'V3·F',
+};
+
+/// 统计当前激活的参考图总数 (精准参考 + Vibe Transfer + 图生图)
+int activeReferenceCountOf(StudioViewModel viewModel) {
+  if (viewModel.isComfyUiMode) return 0;
+  final wb = viewModel.workbench;
+  return wb.preciseReferences.length +
+      wb.vibeReferences.length +
+      (wb.img2imgReference != null ? 1 : 0);
+}
+
+/// 画板浮层通用白底徽章装饰 (兼容外部调用；桌面悬浮件优先使用毛玻璃药丸)
 BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
   final bg = context != null
       ? context.colors.cardBackground
@@ -39,13 +60,13 @@ BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
 
   return BoxDecoration(
     color: bg,
-    borderRadius: BorderRadius.circular(AppRadius.md),
+    borderRadius: BorderRadius.circular(AppRadius.pill),
     border: Border.all(color: border),
     boxShadow: shadows,
   );
 }
 
-/// 左下角悬浮参数徽章：尺寸 + 种子 (种子点击复制) + 批注按钮
+/// 左下角悬浮参数徽章：尺寸 + 种子 (种子点击复制) + 批注按钮 (L1 轻质毛玻璃胶囊)
 class CanvasParamBadges extends StatelessWidget {
   final NaiGeneratedImage image;
   final StudioViewModel? viewModel;
@@ -63,69 +84,74 @@ class CanvasParamBadges extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 尺寸徽章
-          Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: canvasBadgeDecoration(context),
-            alignment: Alignment.center,
-            child: Text(
-              '${image.params.width}  ×  ${image.params.height}',
-              style: TextStyle(
-                fontSize: 13,
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
+          // 尺寸胶囊
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.glassPill,
+            radius: AppRadius.pill,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+            child: SizedBox(
+              height: 36,
+              child: Center(
+                child: Text(
+                  '${image.params.width}  ×  ${image.params.height}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(width: 8),
 
-          // 种子徽章 (点击可直接复制，非导入参考图时展示)
+          // 种子胶囊 (点击可直接复制，非导入参考图时展示)
           if (!image.isImportedReference) ...[
             _SeedCopyBadge(seed: image.seed, compact: false),
             const SizedBox(width: 8),
           ],
 
-          // 批注快捷按键
+          // 批注快捷胶囊
           if (viewModel != null)
             Tooltip(
               message: l10n.canvasEnterAnnotationTooltip,
-              child: InkWell(
-                onTap: () => viewModel!.board.setAnnotatingImage(
-                  true,
-                  targetImageId: image.id,
-                ),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+              child: AppFloatingDock(
+                surface: AppFloatingDockSurface.glassPill,
+                radius: AppRadius.pill,
+                padding: EdgeInsets.zero,
+                child: InkWell(
+                  onTap: () => viewModel!.board.setAnnotatingImage(
+                    true,
+                    targetImageId: image.id,
                   ),
-                  decoration: canvasBadgeDecoration(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.edit_note_rounded,
-                        size: 17,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 5),
-                      AppTextSwap(
-                        text: image.annotations.isEmpty
-                            ? l10n.canvasAnnotate
-                            : l10n.canvasAnnotateWithCount(
-                                image.annotations.length,
-                              ),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.edit_note_rounded,
+                          size: 16.5,
+                          color: colors.primary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        AppTextSwap(
+                          text: image.annotations.isEmpty
+                              ? l10n.canvasAnnotate
+                              : l10n.canvasAnnotateWithCount(
+                                  image.annotations.length,
+                                ),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -178,57 +204,70 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final iconSize = widget.compact ? 12.0 : 16.0;
+    final iconSize = widget.compact ? 12.0 : 15.5;
+
+    final innerRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIconSwap(
+          swapKey: _copied,
+          child: _copied
+              ? AppSuccessCheck(
+                  key: const ValueKey<String>('seed-copied'),
+                  size: iconSize,
+                  color: colors.success,
+                )
+              : Icon(
+                  Icons.eco_rounded,
+                  key: const ValueKey<String>('seed-icon'),
+                  size: iconSize,
+                  color: colors.primary,
+                ),
+        ),
+        SizedBox(width: widget.compact ? 4 : 6),
+        Text(
+          '${widget.seed}',
+          style: TextStyle(
+            fontSize: widget.compact ? 11 : 12.5,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w600,
+            color: widget.compact ? colors.textSecondary : colors.textPrimary,
+          ),
+        ),
+      ],
+    );
+
+    if (widget.compact) {
+      return Tooltip(
+        message: l10n.canvasCopySeedTooltip,
+        child: InkWell(
+          onTap: _handleCopy,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: colors.mutedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: innerRow,
+          ),
+        ),
+      );
+    }
 
     return Tooltip(
       message: l10n.canvasCopySeedTooltip,
-      child: InkWell(
-        onTap: _handleCopy,
-        borderRadius: BorderRadius.circular(
-          widget.compact ? AppRadius.sm : AppRadius.md,
-        ),
-        child: Container(
-          height: widget.compact ? null : 38,
-          padding: widget.compact
-              ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
-              : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: widget.compact
-              ? BoxDecoration(
-                  color: colors.mutedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                )
-              : canvasBadgeDecoration(context),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIconSwap(
-                swapKey: _copied,
-                child: _copied
-                    ? AppSuccessCheck(
-                        key: const ValueKey<String>('seed-copied'),
-                        size: iconSize,
-                        color: colors.success,
-                      )
-                    : Icon(
-                        Icons.eco_rounded,
-                        key: const ValueKey<String>('seed-icon'),
-                        size: iconSize,
-                        color: colors.primary,
-                      ),
-              ),
-              SizedBox(width: widget.compact ? 4 : 6),
-              Text(
-                '${widget.seed}',
-                style: TextStyle(
-                  fontSize: widget.compact ? 11 : 13,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w600,
-                  color: widget.compact
-                      ? colors.textSecondary
-                      : colors.textPrimary,
-                ),
-              ),
-            ],
+      child: AppFloatingDock(
+        surface: AppFloatingDockSurface.glassPill,
+        radius: AppRadius.pill,
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: _handleCopy,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            child: innerRow,
           ),
         ),
       ),
@@ -236,7 +275,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
   }
 }
 
-/// 右下角手动保存按钮 (自动保存关闭且当前图为未保存缓存图时展示)
+/// 右下角手动保存按钮 (自动保存关闭且当前图为未保存缓存图时展示，L1 毛玻璃胶囊)
 class CanvasSaveButton extends StatelessWidget {
   final StudioViewModel viewModel;
 
@@ -248,27 +287,31 @@ class CanvasSaveButton extends StatelessWidget {
     final l10n = context.l10n;
     return Tooltip(
       message: l10n.canvasSaveButtonTooltip,
-      child: InkWell(
-        onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: canvasBadgeDecoration(context),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.save_rounded, size: 17, color: colors.primary),
-              const SizedBox(width: 6),
-              Text(
-                l10n.canvasSaveImage,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+      child: AppFloatingDock(
+        surface: AppFloatingDockSurface.glassPill,
+        radius: AppRadius.pill,
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.save_rounded, size: 16.5, color: colors.primary),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.canvasSaveImage,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -358,7 +401,7 @@ class UnseenLatestBanner extends StatelessWidget {
   }
 }
 
-/// 右上角浮动 History 展开按键 (仅在侧边栏收回状态时显示)
+/// 右上角浮动 History 展开按键 (仅在侧边栏收回状态时显示，L2 正圆形单图标原子动作)
 class HistoryToggleButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -366,29 +409,35 @@ class HistoryToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton(
-      key: const Key('canvas_open_history_button'),
-      icon: Icons.history_rounded,
-      size: 38,
-      iconSize: 20,
-      variant: AppIconButtonVariant.elevated,
-      tooltip: context.l10n.canvasOpenHistoryTooltip,
-      onPressed: () {
-        Tooltip.dismissAllToolTips();
-        onTap();
-      },
+    return AppFloatingDock(
+      surface: AppFloatingDockSurface.glassPill,
+      radius: AppRadius.pill,
+      padding: EdgeInsets.zero,
+      child: AppIconButton(
+        key: const Key('canvas_open_history_button'),
+        icon: Icons.history_rounded,
+        size: 36,
+        iconSize: 19,
+        radius: AppRadius.pill,
+        variant: AppIconButtonVariant.ghost,
+        tooltip: context.l10n.canvasOpenHistoryTooltip,
+        onPressed: () {
+          Tooltip.dismissAllToolTips();
+          onTap();
+        },
+      ),
     );
   }
 }
 
-/// 窄屏/移动端画板底部统一操作栏：左侧分辨率/可复制种子 + 快捷操作 (修复 / 批注) + 固定右侧主要操作 (保存 / 更多)
-/// 替代宽屏分散的左下参数徽章与右下保存按钮，彻底消除窄屏底栏碰撞重叠，并确保保存按钮在窄屏下始终前置可见无需滑动。
-class MobileCanvasActionBar extends StatelessWidget {
+/// 移动端 Stage A 右下上方迷你毛玻璃胶囊：严格仅承载 [修复 | 保存] 两个高频单图动作。
+/// 其余批注、读图元数据、超分、复制、复用参数等收敛于底栏「更多」ActionSheet。
+class MobileCanvasQuickActions extends StatelessWidget {
   final NaiGeneratedImage image;
   final StudioViewModel viewModel;
   final VoidCallback? onInpaintPressed;
 
-  const MobileCanvasActionBar({
+  const MobileCanvasQuickActions({
     super.key,
     required this.image,
     required this.viewModel,
@@ -401,128 +450,217 @@ class MobileCanvasActionBar extends StatelessWidget {
     final l10n = context.l10n;
 
     return AppFloatingDock(
-      key: const Key('mobile_canvas_action_bar'),
-      radius: AppRadius.lg,
-      enableBlur: true,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      key: const Key('mobile_canvas_quick_actions'),
+      surface: AppFloatingDockSurface.glassPill,
+      radius: AppRadius.pill,
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${image.params.width}×${image.params.height}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w700,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            if (!image.isImportedReference) ...[
-                              const SizedBox(width: 8),
-                              _SeedCopyBadge(seed: image.seed, compact: true),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(width: 8),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppToolChip(
-                              key: const Key('mobile_canvas_inpaint_button'),
-                              icon: Icons.auto_fix_high_outlined,
-                              label: l10n.sidebarTabInpaint,
-                              variant: AppToolChipVariant.tinted,
-                              fontSize: 11,
-                              iconSize: 13,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              radius: AppRadius.sm + 2,
-                              onTap: () {
-                                viewModel.inpaint.sendImage(image);
-                                onInpaintPressed?.call();
-                              },
-                            ),
-                            const SizedBox(width: 4),
-                            AppToolChip(
-                              key: const Key('mobile_canvas_annotate_button'),
-                              icon: Icons.edit_note_rounded,
-                              label: image.annotations.isEmpty
-                                  ? l10n.canvasAnnotate
-                                  : l10n.canvasAnnotateWithCount(
-                                      image.annotations.length,
-                                    ),
-                              variant: AppToolChipVariant.tinted,
-                              fontSize: 11,
-                              iconSize: 14,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              radius: AppRadius.sm + 2,
-                              onTap: () => viewModel.board.setAnnotatingImage(
-                                true,
-                                targetImageId: image.id,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+          AppToolChip(
+            key: const Key('mobile_canvas_inpaint_button'),
+            icon: Icons.auto_fix_high_outlined,
+            label: l10n.sidebarTabInpaint,
+            isSelected: true,
+            variant: AppToolChipVariant.tinted,
+            fontSize: 11.5,
+            iconSize: 14,
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            radius: AppRadius.pill,
+            onTap: () {
+              viewModel.inpaint.sendImage(image);
+              onInpaintPressed?.call();
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Container(
+              width: 1,
+              height: 14,
+              color: colors.borderDefault,
             ),
           ),
-          if (image.isUnsaved) ...[
-            const SizedBox(width: 6),
-            AppToolChip(
-              key: const Key('mobile_canvas_save_button'),
-              icon: Icons.save_rounded,
-              label: l10n.save,
-              isSelected: true,
-              variant: AppToolChipVariant.tinted,
-              fontSize: 11,
-              iconSize: 13,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              radius: AppRadius.sm + 2,
-              onTap: () {
-                if (viewModel.canvas.selectedImage?.id != image.id) {
-                  viewModel.canvas.selectImage(image);
-                }
-                saveOrExportSelectedCanvasImage(context, viewModel);
-              },
-            ),
-          ],
-          const SizedBox(width: 6),
-          AppIconButton(
-            key: const Key('mobile_canvas_more_button'),
-            icon: Icons.more_horiz_rounded,
-            size: 28,
-            iconSize: 16,
-            variant: AppIconButtonVariant.outlined,
-            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-            onPressed: () => showMobileImageActionSheet(
-              context,
-              viewModel: viewModel,
-              image: image,
-            ),
+          AppToolChip(
+            key: const Key('mobile_canvas_save_button'),
+            icon: Icons.download_rounded,
+            label: l10n.save,
+            isSelected: image.isUnsaved,
+            variant: AppToolChipVariant.tinted,
+            unselectedBackgroundColor: Colors.transparent,
+            unselectedForegroundColor: colors.textPrimary,
+            fontSize: 11.5,
+            iconSize: 14,
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            radius: AppRadius.pill,
+            onTap: () {
+              if (viewModel.canvas.selectedImage?.id != image.id) {
+                viewModel.canvas.selectImage(image);
+              }
+              saveOrExportSelectedCanvasImage(context, viewModel);
+            },
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 移动端 Stage A 底部融合悬浮主胶囊 (L1 Glass Dock + L2 Circle Icons + L1 Pill CTA)：
+/// 左侧点开全屏创作页 (显示当前 Prompt 与参数摘要) + 中间圆形 `···` 更多菜单 + 右侧主生成胶囊。
+class MobileStudioFloatingDock extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final NaiGeneratedImage? selectedImage;
+  final VoidCallback? onOpenComposer;
+
+  const MobileStudioFloatingDock({
+    super.key,
+    required this.viewModel,
+    required this.selectedImage,
+    this.onOpenComposer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        viewModel,
+        viewModel.workbench,
+        viewModel.comfyUi,
+        viewModel.liveProgressController,
+      ]),
+      builder: (context, _) {
+        final colors = context.colors;
+        final l10n = context.l10n;
+        final params = viewModel.params;
+        final rawPrompt = params.prompt.trim().replaceAll(RegExp(r'\s+'), ' ');
+        final promptSummary = rawPrompt.isNotEmpty
+            ? rawPrompt
+            : l10n.tabPrompts;
+        final refCount = activeReferenceCountOf(viewModel);
+        final metaParts = <String>[
+          if (viewModel.isComfyUiMode)
+            'ComfyUI'
+          else
+            shortNaiModelLabel(params.model),
+          '${params.width}×${params.height}',
+          if (!viewModel.isComfyUiMode) '${params.steps}s',
+          if (refCount > 0) 'Ref($refCount)',
+        ];
+        final metaSummary = metaParts.join(' · ');
+
+        return AppFloatingDock(
+          key: const Key('mobile_studio_floating_dock'),
+          surface: AppFloatingDockSurface.glassDock,
+          radius: AppRadius.pill,
+          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+          child: SizedBox(
+            height: 42,
+            child: Row(
+              children: [
+                // 左侧创作摘要触发区 (点击打开 Mobile Composer 创作页)
+                Expanded(
+                  child: InkWell(
+                    key: const Key('mobile_open_composer_button'),
+                    onTap: onOpenComposer,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: colors.primaryTint,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.tune_rounded,
+                              size: 16.5,
+                              color: colors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  promptSummary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: rawPrompt.isNotEmpty
+                                        ? colors.textPrimary
+                                        : colors.textMuted,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 1.5),
+                                Text(
+                                  metaSummary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textSecondary,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 中间正圆形更多菜单键 (有图弹完整 ActionSheet，无图支持直接读取图片元数据)
+                AppIconButton(
+                  key: const Key('mobile_canvas_more_button'),
+                  icon: Icons.more_horiz_rounded,
+                  size: 36,
+                  iconSize: 18,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: selectedImage != null
+                      ? MaterialLocalizations.of(context).showMenuTooltip
+                      : l10n.canvasActionReadMetadata,
+                  onPressed: () {
+                    final img = selectedImage;
+                    if (img != null) {
+                      showMobileImageActionSheet(
+                        context,
+                        viewModel: viewModel,
+                        image: img,
+                      );
+                    } else {
+                      pickAndInspectImageMetadata(context, viewModel);
+                    }
+                  },
+                ),
+                const SizedBox(width: 4),
+
+                // 右侧 L1 药丸主 CTA (生成 / 生成中可终止)
+                CanvasQuickGenerateButton(
+                  viewModel: viewModel,
+                  compact: true,
+                  pillEmbedded: true,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -550,17 +688,19 @@ class CanvasEmptyState extends StatelessWidget {
   }
 }
 
-/// 画板快捷生成 / 终止按钮 (窄屏画板底栏与宽屏收起左卡片时复用，支持直接重复出图)
+/// 画板快捷生成 / 终止按钮 (窄屏融合底栏 CTA 与宽屏收起左卡片时复用，统一 L1 药丸主 CTA)
 class CanvasQuickGenerateButton extends StatelessWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final bool iconOnly;
+  final bool pillEmbedded;
 
   const CanvasQuickGenerateButton({
     super.key,
     required this.viewModel,
     this.compact = false,
     this.iconOnly = false,
+    this.pillEmbedded = false,
   });
 
   @override
@@ -595,8 +735,8 @@ class CanvasQuickGenerateButton extends StatelessWidget {
           estimatedCost: estimatedCost,
           compact: compact,
         );
-        final height = compact ? 40.0 : 38.0;
-        final radius = compact ? AppRadius.lg : AppRadius.md;
+        final height = pillEmbedded ? 40.0 : (compact ? 40.0 : 36.0);
+        const radius = AppRadius.pill;
         final fgColor = (!isGenerating && estimatedCost == 0)
             ? context.colors.onPrimary
             : Colors.white;
@@ -617,7 +757,7 @@ class CanvasQuickGenerateButton extends StatelessWidget {
                 padding: iconOnly
                     ? EdgeInsets.zero
                     : EdgeInsets.symmetric(
-                        horizontal: compact ? 12 : 14,
+                        horizontal: pillEmbedded ? 14 : (compact ? 13 : 15),
                         vertical: 8,
                       ),
                 alignment: iconOnly ? Alignment.center : null,
@@ -627,7 +767,7 @@ class CanvasQuickGenerateButton extends StatelessWidget {
                   border: Border.all(
                     color: fgColor.withValues(alpha: 0.14),
                   ),
-                  boxShadow: context.shadowElevated,
+                  boxShadow: pillEmbedded ? null : context.shadowSubtle,
                 ),
                 child: iconOnly
                     ? AppIconSwap(
@@ -653,11 +793,11 @@ class CanvasQuickGenerateButton extends StatelessWidget {
                                   ? Icons.stop_circle_outlined
                                   : Icons.auto_awesome,
                               key: ValueKey<bool>(isGenerating),
-                              size: 16,
+                              size: 15.5,
                               color: fgColor,
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                           Text(
                             label,
                             style: TextStyle(
@@ -680,7 +820,7 @@ class CanvasQuickGenerateButton extends StatelessWidget {
   }
 }
 
-/// 宽屏收起左侧栏与左卡片时，画板左上角的轻量快捷悬浮条：
+/// 宽屏收起左侧栏与左卡片时，画板左上角的轻量快捷悬浮条 (L1 毛玻璃药丸胶囊)：
 /// 展开左侧栏 + 弹出精简提示词浮窗 + 不拉出左卡片直达「词库」「设置」。
 class CanvasCollapsedQuickDock extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -718,9 +858,9 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
 
     return AppFloatingDock(
       key: const Key('canvas_collapsed_quick_dock'),
-      radius: AppRadius.lg,
+      surface: AppFloatingDockSurface.glassPill,
+      radius: AppRadius.pill,
       padding: const EdgeInsets.all(4),
-      enableBlur: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -729,6 +869,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             icon: Icons.keyboard_double_arrow_right_rounded,
             size: 30,
             iconSize: 17,
+            radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
             onPressed: () {
@@ -749,8 +890,8 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             fontSize: 12,
             iconSize: 14,
             height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            radius: AppRadius.md,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            radius: AppRadius.pill,
             onTap: () => viewModel.layout.setActiveSidebarTab(
               StudioSidebarTab.library,
               expandSidebar: false,
@@ -763,6 +904,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               icon: Icons.edit_note_outlined,
               size: 30,
               iconSize: 17,
+              radius: AppRadius.pill,
               variant: AppIconButtonVariant.ghost,
               backgroundColor: _isPromptPopoverOpen ? colors.primaryTint : null,
               iconColor: _isPromptPopoverOpen ? colors.primary : null,
@@ -783,6 +925,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             icon: Icons.settings_outlined,
             size: 30,
             iconSize: 16,
+            radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.settings,
             onPressed: () => SettingsDialog.show(context, viewModel),

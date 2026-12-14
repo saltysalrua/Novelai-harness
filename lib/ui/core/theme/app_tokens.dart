@@ -43,6 +43,83 @@ abstract final class AppRadius {
   static const double pill = 9999.0;
 }
 
+/// 同心圆角计算辅助：innerRadius = (outerRadius - padding).clamp(sm, outer)
+/// 当外层为药丸圆角时，内层保持药丸/正圆弧度。
+double concentricRadius(double outer, double padding) =>
+    outer >= AppRadius.pill
+        ? AppRadius.pill
+        : (outer - padding).clamp(AppRadius.sm, outer).toDouble();
+
+/// 悬浮毛玻璃胶囊规范 (桌面画布悬浮控制条 + 移动端顶/底悬浮栏共用)
+///
+/// 严格遵循暗色模式零彩色外发光原则 (spreadRadius = 0)。
+abstract final class AppGlass {
+  /// 次级悬浮药丸胶囊的毛玻璃模糊半径
+  static const double pillBlurSigma = 18.0;
+
+  /// 主悬浮操作坞的毛玻璃模糊半径
+  static const double dockBlurSigma = 22.0;
+
+  static Color pillFill(Brightness brightness) => switch (brightness) {
+    Brightness.light => const Color(0xD6FFFFFF), // 84% white
+    Brightness.dark => const Color(0xCC222222), // 80% dark
+  };
+
+  static Color dockFill(Brightness brightness) => switch (brightness) {
+    Brightness.light => const Color(0xEBFFFFFF), // 92% white
+    Brightness.dark => const Color(0xE6242424), // 90% dark
+  };
+
+  static Color border(Brightness brightness) => switch (brightness) {
+    Brightness.light => const Color(0x12000000), // 7% black
+    Brightness.dark => const Color(0x1CFFFFFF), // 11% white
+  };
+
+  static List<BoxShadow> pillShadows(Brightness brightness) => switch (brightness) {
+    Brightness.light => const [
+      BoxShadow(
+        color: Color(0x14000000),
+        blurRadius: 16,
+        offset: Offset(0, 4),
+      ),
+      BoxShadow(
+        color: Color(0x0A000000),
+        blurRadius: 2,
+        offset: Offset(0, 1),
+      ),
+    ],
+    Brightness.dark => const [
+      BoxShadow(
+        color: Color(0x5C000000),
+        blurRadius: 16,
+        offset: Offset(0, 4),
+      ),
+    ],
+  };
+
+  static List<BoxShadow> dockShadows(Brightness brightness) => switch (brightness) {
+    Brightness.light => const [
+      BoxShadow(
+        color: Color(0x1C000000),
+        blurRadius: 26,
+        offset: Offset(0, 8),
+      ),
+      BoxShadow(
+        color: Color(0x0D000000),
+        blurRadius: 3,
+        offset: Offset(0, 1),
+      ),
+    ],
+    Brightness.dark => const [
+      BoxShadow(
+        color: Color(0x7A000000),
+        blurRadius: 28,
+        offset: Offset(0, 8),
+      ),
+    ],
+  };
+}
+
 /// 统一阴影层级 (亮暗自适应)
 ///
 /// 亮色模式维持 Notion 轻投影；暗色模式保持克制的深色下沉投影，

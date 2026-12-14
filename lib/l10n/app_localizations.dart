@@ -4889,7 +4889,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatInputHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入绘画构思，@ 关联词库角色，或 /nai 快速生图...'**
+  /// **'输入消息...'**
   String get chatInputHint;
 
   /// No description provided for @chatCharacterMentionHeader.

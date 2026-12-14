@@ -13,6 +13,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_async_icon_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
@@ -610,10 +611,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       modelName: '${activeProvider.name} · ${activeModel.name}',
       sessionUsage: _buildSessionUsageTooltip(context.l10n),
       compact: widget.compact,
+      preferAbove: widget.compact,
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      padding: widget.compact
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 8)
+          : const EdgeInsets.fromLTRB(10, 4, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -623,19 +627,241 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             controller: _overlayController,
             overlayChildBuilder: _buildSlashOverlay,
           ),
-          _buildMessageComposer(
-            activeProvider: activeProvider,
-            activeModel: activeModel,
-            currentEffort: currentEffort,
-            contextStatus: contextStatus,
-          ),
+          widget.compact
+              ? _buildCompactFloatingComposer(contextStatus: contextStatus)
+              : _buildMessageComposer(
+                  activeProvider: activeProvider,
+                  activeModel: activeModel,
+                  currentEffort: currentEffort,
+                  contextStatus: contextStatus,
+                ),
         ],
       ),
     );
   }
 
-  /// 一体化现代聊天输入容器 (桌面/移动端统一): 附件预览 + 多行文本域 + 底部单一聚合工具栏
-  /// (附件、合并模型/思考选择器、上下文、发送/停止)。
+  /// 移动端 Stage B 悬浮毛玻璃胶囊输入栏：
+  /// 单行时呈现 L1 药丸胶囊，换行或附加图片/隐式词库时平滑过渡为 xl=16 圆角矩形；
+  /// 左 `+` (附件/@词库/指令) + 输入框 + 上下文圆环 + 正圆发送/停止键。
+  Widget _buildCompactFloatingComposer({required Widget contextStatus}) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final hasExtraRows =
+        _pendingAttachments.isNotEmpty ||
+        _processingImage ||
+        _implicitMatches.isNotEmpty;
+
+    final Widget send = _ComposerActionMorph(
+      isStreaming: widget.viewModel.chat.isChatStreaming,
+      child: widget.viewModel.chat.isChatStreaming
+          ? AppIconButton(
+              key: const ValueKey('chat_stop_button'),
+              icon: Icons.stop_rounded,
+              size: 36,
+              iconSize: 17,
+              radius: AppRadius.pill,
+              tooltip: l10n.chatStopOutputMobile,
+              iconColor: colors.error,
+              variant: AppIconButtonVariant.outlined,
+              onPressed: widget.viewModel.chat.abortChat,
+            )
+          : AppAsyncIconButton(
+              key: const ValueKey('chat_send_button'),
+              isLoading: false,
+              icon: Icons.arrow_upward_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              tooltip: l10n.chatSendTooltip,
+              loadingTooltip: l10n.chatSendingTooltip,
+              variant: AppIconButtonVariant.primary,
+              onPressed: _handleSend,
+            ),
+    );
+
+    final Widget plusButton = Builder(
+      builder: (btnCtx) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AppIconButton(
+            key: const ValueKey('chat_mobile_tools_button'),
+            icon: Icons.add_rounded,
+            size: 36,
+            iconSize: 19,
+            radius: AppRadius.pill,
+            tooltip: l10n.chatAddAttachmentTooltip,
+            variant: AppIconButtonVariant.ghost,
+            backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
+            onPressed: () => _openCompactToolsPopover(btnCtx),
+          ),
+          if (_pendingAttachments.isNotEmpty)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IgnorePointer(
+                child: Container(
+                  width: 6.5,
+                  height: 6.5,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([_inputFocusNode, _inputController]),
+      builder: (context, _) {
+        final text = _inputController.text;
+        final isMultilineShape =
+            hasExtraRows || text.contains('\n') || text.length > 26;
+        final radius = isMultilineShape ? AppRadius.xl : AppRadius.pill;
+        final borderColor = _inputFocusNode.hasFocus
+            ? colors.primary.withValues(alpha: 0.55)
+            : null;
+
+        return AppFloatingDock(
+          key: const ValueKey('mobile_chat_floating_composer'),
+          surface: AppFloatingDockSurface.glassDock,
+          radius: radius,
+          borderColor: borderColor,
+          padding: EdgeInsets.fromLTRB(
+            7,
+            hasExtraRows ? 6 : 7,
+            7,
+            7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildImplicitAutoLinksPreview(),
+              _buildAttachmentPreview(),
+              Row(
+                crossAxisAlignment: isMultilineShape
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.center,
+                children: [
+                  plusButton,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _buildMessageField(compactSingleLine: true),
+                  ),
+                  const SizedBox(width: 2),
+                  SizedBox(
+                    height: 36,
+                    child: Center(child: contextStatus),
+                  ),
+                  const SizedBox(width: 4),
+                  send,
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// 移动端 Stage B `+` 工具浮层：收纳图片附件、@词库与 /指令
+  Future<void> _openCompactToolsPopover(BuildContext anchorContext) async {
+    if (!mounted) return;
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    final action = await showAnchoredPopover<String>(
+      context: anchorContext,
+      preferAbove: true,
+      maxWidth: 260,
+      maxHeight: 240,
+      builder: (popCtx) {
+        Widget tile({
+          required Key key,
+          required IconData icon,
+          required String title,
+          required String value,
+        }) {
+          return InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: () => Navigator.of(popCtx).pop(value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: [
+                  Icon(icon, size: 17, color: colors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              tile(
+                key: const ValueKey('chat_mobile_tool_attachment'),
+                icon: Icons.attach_file_rounded,
+                title: l10n.chatAddAttachmentTooltip,
+                value: 'attachment',
+              ),
+              tile(
+                key: const ValueKey('chat_mobile_tool_library'),
+                icon: Icons.collections_bookmark_outlined,
+                title: l10n.chatLibraryPickerTooltip,
+                value: 'library',
+              ),
+              tile(
+                key: const ValueKey('chat_mobile_tool_slash'),
+                icon: Icons.terminal_rounded,
+                title: '/',
+                value: 'slash',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'attachment':
+        await _pickImageFiles();
+      case 'library':
+        if (anchorContext.mounted) {
+          await _openLibraryMentionPicker(anchorContext);
+        }
+      case 'slash':
+        _inputFocusNode.requestFocus();
+        if (!_inputController.text.startsWith('/')) {
+          _insertTextAtSelection('/');
+        }
+        _updateComposerSuggestions();
+    }
+  }
+
+  /// 一体化现代聊天输入容器 (桌面端维持 L0 xl=16 圆角矩形 + L2 正圆形发送键):
+  /// 图片附件预览 + 多行文本域 + 底部单一聚合工具栏 (附件、合并模型/思考选择器、上下文、发送/停止)。
   Widget _buildMessageComposer({
     required LlmProviderConfig activeProvider,
     required LlmModelConfig activeModel,
@@ -668,18 +894,17 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         onPressed: () => _openLibraryMentionPicker(btnCtx),
       ),
     );
-    // 生成中发送键原位变成停止键；仅保留单个激活按钮实例并在状态切换时形变弹入。
+    // 生成中发送键原位变成停止键；仅保留单个激活按钮实例并在状态切换时形变弹入 (L2 正圆形)。
     final Widget send = _ComposerActionMorph(
       isStreaming: widget.viewModel.chat.isChatStreaming,
       child: widget.viewModel.chat.isChatStreaming
           ? AppIconButton(
               key: const ValueKey('chat_stop_button'),
               icon: Icons.stop_rounded,
-              size: 28,
+              size: 30,
               iconSize: 15,
-              tooltip: widget.compact
-                  ? l10n.chatStopOutputMobile
-                  : l10n.chatStopOutput,
+              radius: AppRadius.pill,
+              tooltip: l10n.chatStopOutput,
               iconColor: colors.error,
               variant: AppIconButtonVariant.outlined,
               onPressed: widget.viewModel.chat.abortChat,
@@ -687,9 +912,10 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           : AppAsyncIconButton(
               key: const ValueKey('chat_send_button'),
               isLoading: false,
-              icon: Icons.send_rounded,
-              size: 28,
-              iconSize: 15,
+              icon: Icons.arrow_upward_rounded,
+              size: 30,
+              iconSize: 16,
+              radius: AppRadius.pill,
               tooltip: l10n.chatSendTooltip,
               loadingTooltip: l10n.chatSendingTooltip,
               variant: AppIconButtonVariant.primary,
@@ -700,7 +926,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     return ListenableBuilder(
       listenable: _inputFocusNode,
       builder: (context, child) => AppCard(
-        radius: AppRadius.lg,
+        radius: AppRadius.xl,
         backgroundColor: colors.elevatedBackground,
         borderColor: _inputFocusNode.hasFocus
             ? colors.primary.withValues(alpha: 0.65)
@@ -743,7 +969,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
   }
 
-  Widget _buildMessageField() {
+  Widget _buildMessageField({bool compactSingleLine = false}) {
     final colors = context.colors;
     return CompositedTransformTarget(
       link: _layerLink,
@@ -761,19 +987,25 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
               focusNode: _inputFocusNode,
               scrollController: _inputScrollController,
               scrollPadding: EdgeInsets.zero,
-              minLines: 2,
+              minLines: compactSingleLine ? 1 : 2,
               maxLines: 5,
+              textAlignVertical: compactSingleLine
+                  ? TextAlignVertical.center
+                  : null,
               style: TextStyle(
                 fontSize: 13.5,
-                height: 1.5,
+                height: compactSingleLine ? 1.3 : 1.45,
                 color: colors.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: context.l10n.chatInputHint,
+                hintMaxLines: compactSingleLine ? 1 : null,
                 hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
                 isDense: true,
                 filled: false,
-                contentPadding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                contentPadding: compactSingleLine
+                    ? const EdgeInsets.symmetric(horizontal: 4, vertical: 7)
+                    : const EdgeInsets.fromLTRB(12, 10, 12, 4),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

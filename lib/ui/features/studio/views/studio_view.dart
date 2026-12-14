@@ -5,36 +5,36 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
+import '../../../../data/models/comfyui_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/window_state_service.dart';
-import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_page_stack.dart';
 import '../../../core/widgets/app_keep_alive_page.dart';
-import '../../../core/widgets/app_nav_tile.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/custom_title_bar.dart';
 import '../../../core/widgets/resizable_split_view.dart';
-import '../../../core/widgets/window_controls.dart';
 import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
 import '../widgets/agent_chat_card.dart';
 import '../widgets/annotation_history_strip.dart';
+import '../widgets/canvas_overlays.dart';
 import '../widgets/cloud_sync_popover.dart';
+import '../widgets/generate_dock.dart';
 import '../widgets/image_canvas_actions.dart';
 import '../widgets/image_canvas_card.dart';
 import '../widgets/notification_center_popover.dart';
 import '../widgets/parameter_card.dart';
 import '../widgets/prompt_library_view.dart';
-import '../widgets/studio_shared.dart';
 import '../widgets/studio_sidebar.dart';
 
 
@@ -78,9 +78,14 @@ class _StudioViewState extends State<StudioView> {
   /// 全局 Ctrl+V 粘贴动作弹窗防重入锁
   bool _isHandlingGlobalPaste = false;
 
-  /// 手机/窄屏模式三卡片水平滑动控制器
+  /// 手机/窄屏双舞台水平滑动控制器：Page 0 = Stage A 画布瀑布流，Page 1 = Stage B AI 助手
   late final PageController _mobilePageController;
   int _mobilePageIndex = 0;
+
+  /// 窄屏全屏创作页覆盖层开关及内部活动子页签 (prompts / parameters / reference)
+  bool _isMobileComposerOpen = false;
+  bool _hasMountedMobileComposer = false;
+  StudioSidebarTab _mobileComposerTab = StudioSidebarTab.prompts;
 
   /// 窄屏跨屏工作流状态追踪 (用于生成/定位编辑/修复/批注发送时的自动流转)
   bool _isNarrowViewport = false;
@@ -89,7 +94,9 @@ class _StudioViewState extends State<StudioView> {
   bool _wasAnnotating = false;
   StudioSidebarTab? _lastObservedSidebarTab;
   int? _pageBeforePositionEdit;
+  bool _composerWasOpenBeforePositionEdit = false;
   int? _pageBeforeInpaint;
+  bool _composerWasOpenBeforeInpaint = false;
   late Object _lastShellSig;
   int _outerBuildSeq = 0;
   int _cachedOuterBuildSeq = -1;
@@ -113,6 +120,10 @@ class _StudioViewState extends State<StudioView> {
       !_viewModel.isComfyUiMode &&
           _viewModel.workbench.hasActiveReferenceGuide,
       selected?.id,
+      _viewModel.layout.canvasHistoryOpen,
+      _isMobileComposerOpen,
+      _mobileComposerTab,
+      _mobilePageIndex,
     );
   }
 
@@ -146,8 +157,14 @@ class _StudioViewState extends State<StudioView> {
     if (_viewModel.layout.activeSidebarTab != StudioSidebarTab.library) {
       _previousSidebarTab = _viewModel.layout.activeSidebarTab;
     }
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.prompts ||
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.parameters ||
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.reference) {
+      _mobileComposerTab = _viewModel.layout.activeSidebarTab;
+    }
     _lastShellSig = _computeShellSig();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.layout.addListener(_onViewModelChanged);
     _viewModel.canvasMode.addListener(_onViewModelChanged);
     _viewModel.canvas.addListener(_onViewModelChanged);
     _viewModel.chat.addListener(_onViewModelChanged);
@@ -160,6 +177,7 @@ class _StudioViewState extends State<StudioView> {
   @override
   void dispose() {
     _viewModel.removeListener(_onViewModelChanged);
+    _viewModel.layout.removeListener(_onViewModelChanged);
     _viewModel.canvasMode.removeListener(_onViewModelChanged);
     _viewModel.canvas.removeListener(_onViewModelChanged);
     _viewModel.chat.removeListener(_onViewModelChanged);
@@ -371,12 +389,13 @@ class _StudioViewState extends State<StudioView> {
     );
   }
 
-  /// 移动端 / 窄屏方案 A (宽度 < [StudioView.wideLayoutMinWidth])：
-  /// 1. 底部 4 个一级主导航：[生图] (Page 0) / [画板] (Page 1) / [助手] (Page 2) / [词库] (Overlay)；
-  /// 2. 顶部上下文子导航栏：在「生图」页承载 [参数 | 提示词 | 局部修复] 二级分段切换，
-  ///    在画板/助手/词库页显示上下文标题与快捷操作，右侧常驻「设置」入口（及桌面窗口三键）；
-  /// 3. 局部修复在 Page 0 内同屏整合蒙版画板 + 参数抽屉 + 生成坞，画板 Page 1 保持纯粹图像流；
-  /// 4. 支持跨屏工作流自动流转（开始生图 → 画板、编辑位置 → 画板并自动返回、发送修复 → 局部修复、发送批注 → 助手）。
+  /// 移动端 / 窄屏 3-Shape 双舞台架构 (宽度 < [StudioView.wideLayoutMinWidth])：
+  /// 1. 水平 2 页全出血 PageView：
+  ///    - Stage A (Page 0)：全出血画布瀑布流 + 顶部无背景毛玻璃状态/词库/工具胶囊
+  ///      + 右下 [修复|保存] 迷你胶囊 + 底部融合主胶囊 (创作摘要 / ··· / 生成 CTA)；
+  ///    - Stage B (Page 1)：全出血 AI 助手 + 顶部毛玻璃预设/会话/回溯/新建胶囊 + 底部毛玻璃胶囊输入栏；
+  /// 2. 底部极简双圆点指示器控制 Stage A ↔ Stage B 切换；
+  /// 3. 三个全屏覆盖子视图 (创作页 [提示词|参数|参考]、独立修复页、全屏词库) 保活挂载不丢失滚动与输入。
   Widget _buildNarrowLayout(
     BuildContext context, {
     required bool isLibraryTab,
@@ -384,160 +403,326 @@ class _StudioViewState extends State<StudioView> {
     final isEditingPositions =
         _viewModel.workbench.isEditingCharacterPositions ||
         _viewModel.canvas.isEditingWatermarkPosition;
+    final isAnnotating = _viewModel.board.isAnnotatingImage;
+    final isInpaintOverlay =
+        !isLibraryTab &&
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
+        !isEditingPositions;
+    final showComposerOverlay =
+        !isLibraryTab && !isInpaintOverlay && _isMobileComposerOpen;
+    final hasAnyFullOverlay =
+        isLibraryTab || isInpaintOverlay || showComposerOverlay;
+    final isMobileHistoryOpen =
+        _mobilePageIndex == 0 && _viewModel.layout.canvasHistoryOpen;
     final lockHorizontalPageSwipe =
-        _viewModel.board.isAnnotatingImage ||
-        (isEditingPositions && _mobilePageIndex == 1) ||
-        (_viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
-            _mobilePageIndex == 0);
-    final selectedImage =
-        _viewModel.canvas.selectedImage ??
-        (_viewModel.canvas.gallery.isNotEmpty ? _viewModel.canvas.gallery.first : null);
+        hasAnyFullOverlay ||
+        isAnnotating ||
+        isMobileHistoryOpen ||
+        (isEditingPositions && _mobilePageIndex == 0);
+    final showStageChrome =
+        !isAnnotating && !isEditingPositions && !isMobileHistoryOpen;
 
-    return SafeArea(
-      top: true,
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 顶部上下文子导航 + 常驻设置 (+ 桌面端窗口拖拽控制)
-          _MobileTopBar(
-            activeIndex: _mobilePageIndex,
-            isLibraryTab: isLibraryTab,
-            activeSidebarTab: _viewModel.layout.activeSidebarTab,
-            isEditingPositions: isEditingPositions,
-            isEditingWatermarkPosition: _viewModel.canvas.isEditingWatermarkPosition,
-            isAnnotating: _viewModel.board.isAnnotatingImage,
-            hasSelectedImage: selectedImage != null,
-            hasActiveReference:
-                !_viewModel.isComfyUiMode &&
-                _viewModel.workbench.hasActiveReferenceGuide,
-            unreadNotificationCount: _viewModel.unreadNotificationCount,
-            cloudSyncNotifier: _viewModel.cloudSyncNotifier,
-            isCloudSyncing: () => _viewModel.cloudSync.isSyncing,
-            hasCloudSyncError: () =>
-                _viewModel.cloudSync.lastSyncError != null &&
-                _viewModel.cloudSync.lastSyncError!.isNotEmpty,
-            hasCloudSyncConflicts: () =>
-                _viewModel.cloudSync.hasPendingConflicts,
-            onStudioTabSelected: (tab) {
-              _viewModel.layout.setActiveSidebarTab(tab, expandSidebar: false);
-            },
-            onOpenNotifications: (anchorContext) =>
-                NotificationCenterPopover.show(
-                  anchorContext,
-                  viewModel: _viewModel,
-                ),
-            onOpenCloudSync: () =>
-                CloudSyncQuickDialog.show(context, viewModel: _viewModel),
-            onOpenSettings: () => SettingsDialog.show(context, _viewModel),
-            onReadImageMetadata: () =>
-                pickAndInspectImageMetadata(context, _viewModel),
-            onQuickInpaint: selectedImage == null
-                ? null
-                : () {
-                    _viewModel.inpaint.sendImage(selectedImage);
-                    _setMobilePage(0);
-                  },
-          ),
+    final showDesktopTitleBar =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
 
-          // 中间核心区域：三卡片 PageView 始终保活，词库以覆盖层形式叠在其上。
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Visibility(
-                  visible: !isLibraryTab,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  maintainInteractivity: false,
-                  child: PageView(
-                    controller: _mobilePageController,
-                    physics: lockHorizontalPageSwipe
-                        ? const NeverScrollableScrollPhysics()
-                        : const PageScrollPhysics(),
-                    onPageChanged: _onMobilePageChanged,
-                    children: [
-                      // Page 0: 生图工作台面板 (参数 / 提示词 / 同屏局部修复 + 底部生成坞)
-                      AppKeepAlivePage(
-                        active: !isLibraryTab && _mobilePageIndex == 0,
-                        child: ParameterCard(
-                          compact: true,
-                          viewModel: _viewModel,
-                          activeTab: _viewModel.layout.activeSidebarTab,
-                          onExitInpaint: _exitInpaintFromNarrow,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Windows/Linux 窄屏桌面窗口统一复用 CustomTitleBar，与宽屏/设置页像素级一致；
+        // Android/iOS/macOS 零占用，保持移动端 100% 全出血。
+        if (showDesktopTitleBar) const CustomTitleBar(),
+
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. 底层双舞台全出血 PageView (Stage A 画布瀑布流 ↔ Stage B AI 助手)
+              Visibility(
+                visible: !hasAnyFullOverlay,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                maintainInteractivity: false,
+                child: PageView(
+                  controller: _mobilePageController,
+                  physics: lockHorizontalPageSwipe
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(
+                          parent: PageScrollPhysics(),
                         ),
-                      ),
-                      // Page 1: 画板面板 (窄屏模式启用统一底栏与 ActionSheet)
-                      AppKeepAlivePage(
-                        active: !isLibraryTab && _mobilePageIndex == 1,
-                        child: ImageCanvasCard(
-                          compact: true,
-                          viewModel: _viewModel,
-                          onSentToInpaint: () => _setMobilePage(0),
-                        ),
-                      ),
-                      // Page 2: AI 助手面板 (批注模式依然保活助手，不替换为桌面拖拽历史条)
-                      AppKeepAlivePage(
-                        active: !isLibraryTab && _mobilePageIndex == 2,
-                        child: KeyedSubtree(
-                          key: const ValueKey<String>('narrow_page_chat'),
-                          child: AgentChatCard(
-                            key: _chatCardKey,
-                            compact: true,
+                  onPageChanged: _onMobilePageChanged,
+                  children: [
+                    // Stage A (Page 0): 全出血画布瀑布流 + 顶部无背景毛玻璃胶囊
+                    // 顶部悬浮胶囊通过 topOverlay 注入画布内层，保证历史抽屉展开时层级在其之上且自动让路。
+                    AppKeepAlivePage(
+                      active: !hasAnyFullOverlay && _mobilePageIndex == 0,
+                      child: ImageCanvasCard(
+                        compact: true,
+                        viewModel: _viewModel,
+                        onSentToInpaint: () => _openMobileInpaintFromStage(),
+                        onOpenComposer: () => _openMobileComposer(),
+                        topOverlay: SafeArea(
+                          bottom: false,
+                          child: _MobileStageATopBar(
                             viewModel: _viewModel,
-                            onEscape: _handleGlobalEsc,
-                            onOverlayViewChanged: _onChatOverlayViewChanged,
+                            unreadNotificationCount:
+                                _viewModel.unreadNotificationCount,
+                            onOpenLibrary: _openMobileLibrary,
+                            onOpenNotifications: (anchorContext) =>
+                                NotificationCenterPopover.show(
+                                  anchorContext,
+                                  viewModel: _viewModel,
+                                ),
+                            onOpenCloudSync: () => CloudSyncQuickDialog.show(
+                              context,
+                              viewModel: _viewModel,
+                            ),
+                            onOpenSettings: () =>
+                                SettingsDialog.show(context, _viewModel),
                           ),
                         ),
                       ),
-                    ],
+                    ),
+
+                    // Stage B (Page 1): 全出血 AI 助手
+                    AppKeepAlivePage(
+                      active: !hasAnyFullOverlay && _mobilePageIndex == 1,
+                      child: KeyedSubtree(
+                        key: const ValueKey<String>('narrow_page_chat'),
+                        child: AgentChatCard(
+                          key: _chatCardKey,
+                          compact: true,
+                          viewModel: _viewModel,
+                          onEscape: _handleGlobalEsc,
+                          onOverlayViewChanged: _onChatOverlayViewChanged,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 2. 底部双圆点舞台指示器 (软键盘展开/批注/覆盖层时自动让出)
+              if (!hasAnyFullOverlay && showStageChrome)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Builder(
+                    builder: (dotContext) {
+                      if (MediaQuery.viewInsetsOf(dotContext).bottom > 0) {
+                        return const SizedBox.shrink();
+                      }
+                      return SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Center(
+                            child: _MobileStageIndicator(
+                              activeIndex: _mobilePageIndex,
+                              isGenerating: _viewModel.isGenerating,
+                              isChatStreaming: _viewModel.chat.isChatStreaming,
+                              onSelectStage: _setMobilePage,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
+
+              // 3. 覆盖层 A：移动端全屏创作页 (首次打开后永久保活，保留提示词/参数/参考滚动与输入)
+              if (_hasMountedMobileComposer)
                 IgnorePointer(
-                  ignoring: !isLibraryTab,
+                  ignoring: !showComposerOverlay,
                   child: AppPanelReveal(
-                    visible: isLibraryTab,
+                    visible: showComposerOverlay,
                     animateSize: false,
+                    maintainState: true,
                     openDuration: AppMotionDurations.fast,
                     closeDuration: AppMotionDurations.quick,
                     slideOffset: AppMotionDistances.medium,
                     enableBlur: false,
-                    child: PromptLibraryView(
-                      compact: true,
-                      viewModel: _viewModel,
-                      onSentToChat: () {
-                        _viewModel.layout.setActiveSidebarTab(
-                          _previousSidebarTab,
-                          expandSidebar: false,
-                        );
-                        _setMobilePage(2);
-                      },
-                      onClose: () {
-                        _viewModel.layout.setActiveSidebarTab(
-                          _previousSidebarTab,
-                          expandSidebar: false,
-                        );
-                      },
+                    child: ColoredBox(
+                      color: context.colors.canvasBackground,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _MobileComposerHeader(
+                              activeTab: _mobileComposerTab,
+                              hasActiveReference:
+                                  !_viewModel.isComfyUiMode &&
+                                  _viewModel.workbench.hasActiveReferenceGuide,
+                              onTabChanged: (tab) {
+                                setState(() => _mobileComposerTab = tab);
+                                _viewModel.layout.setActiveSidebarTab(
+                                  tab,
+                                  expandSidebar: false,
+                                );
+                              },
+                              onBack: _closeMobileComposer,
+                            ),
+                            Expanded(
+                              child: ParameterCard(
+                                compact: true,
+                                viewModel: _viewModel,
+                                activeTab: _mobileComposerTab,
+                                onExitInpaint: _exitInpaintFromNarrow,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
 
-          // 底部一级主导航栏：[生图] [画板] [助手] [词库]
-          // 软键盘展开时让出底部快捷栏占用，不挤压输入与消息区；
-          // 放在独立 Builder 内订阅 MediaQuery/Theme/Locale，避免被 _cachedLayoutBody 冻结。
-          Builder(
-            builder: (barContext) =>
-                MediaQuery.viewInsetsOf(barContext).bottom == 0
-                ? _buildMobileBottomBar(barContext, isLibraryTab: isLibraryTab)
-                : const SizedBox.shrink(),
+              // 4. 覆盖层 B：独立局部修复沉浸页 (含可折叠参数抽屉与底部开始修复坞)
+              IgnorePointer(
+                ignoring: !isInpaintOverlay,
+                child: AppPanelReveal(
+                  visible: isInpaintOverlay,
+                  animateSize: false,
+                  maintainState: isInpaintOverlay,
+                  openDuration: AppMotionDurations.fast,
+                  closeDuration: AppMotionDurations.quick,
+                  slideOffset: AppMotionDistances.medium,
+                  enableBlur: false,
+                  child: ColoredBox(
+                    key: const ValueKey('mobile_inpaint_overlay'),
+                    color: context.colors.canvasBackground,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: MobileUnifiedInpaintWorkspace(
+                              viewModel: _viewModel,
+                              onExitInpaint: _exitInpaintFromNarrow,
+                            ),
+                          ),
+                          GenerateDock(viewModel: _viewModel, compact: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // 5. 覆盖层 C：全屏词库管理器 (独立返回栏 + 紧凑词库画廊)
+              IgnorePointer(
+                ignoring: !isLibraryTab,
+                child: AppPanelReveal(
+                  visible: isLibraryTab,
+                  animateSize: false,
+                  openDuration: AppMotionDurations.fast,
+                  closeDuration: AppMotionDurations.quick,
+                  slideOffset: AppMotionDistances.medium,
+                  enableBlur: false,
+                  child: ColoredBox(
+                    color: context.colors.canvasBackground,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _MobileLibraryOverlayHeader(
+                            onBack: _closeMobileLibrary,
+                            onOpenSettings: () =>
+                                SettingsDialog.show(context, _viewModel),
+                          ),
+                          Expanded(
+                            child: PromptLibraryView(
+                              compact: true,
+                              viewModel: _viewModel,
+                              onSentToChat: () {
+                                _closeMobileLibrary();
+                                if (_isMobileComposerOpen) {
+                                  setState(() => _isMobileComposerOpen = false);
+                                }
+                                _setMobilePage(1);
+                              },
+                              onClose: _closeMobileLibrary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
+  }
+
+  /// 打开移动端创作页覆盖层 (可选指定进入的子页签)
+  void _openMobileComposer({StudioSidebarTab? tab}) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final targetTab = switch (tab) {
+      StudioSidebarTab.prompts ||
+      StudioSidebarTab.parameters ||
+      StudioSidebarTab.reference => tab!,
+      _ => _mobileComposerTab,
+    };
+    if (_viewModel.layout.activeSidebarTab != targetTab) {
+      _viewModel.layout.setActiveSidebarTab(targetTab, expandSidebar: false);
+    }
+    setState(() {
+      _hasMountedMobileComposer = true;
+      _mobileComposerTab = targetTab;
+      _isMobileComposerOpen = true;
+    });
+  }
+
+  void _closeMobileComposer() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_isMobileComposerOpen) {
+      setState(() => _isMobileComposerOpen = false);
+    }
+  }
+
+  void _openMobileLibrary() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_viewModel.layout.activeSidebarTab != StudioSidebarTab.library) {
+      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
+      _viewModel.layout.setActiveSidebarTab(
+        StudioSidebarTab.library,
+        expandSidebar: false,
+      );
+    }
+  }
+
+  void _closeMobileLibrary() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      final fallback = _previousSidebarTab == StudioSidebarTab.library
+          ? StudioSidebarTab.parameters
+          : _previousSidebarTab;
+      _viewModel.layout.setActiveSidebarTab(fallback, expandSidebar: false);
+    }
+  }
+
+  void _openMobileInpaintFromStage() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _pageBeforeInpaint = _mobilePageIndex;
+    _composerWasOpenBeforeInpaint = _isMobileComposerOpen;
+    if (_isMobileComposerOpen) {
+      setState(() => _isMobileComposerOpen = false);
+    }
+    if (_viewModel.layout.activeSidebarTab != StudioSidebarTab.inpaint) {
+      _viewModel.layout.setActiveSidebarTab(
+        StudioSidebarTab.inpaint,
+        expandSidebar: false,
+      );
+    }
   }
 
   /// 窄屏跨屏工作流状态流转与记忆恢复
@@ -552,55 +737,79 @@ class _StudioViewState extends State<StudioView> {
     if (currentTab != StudioSidebarTab.library) {
       _previousSidebarTab = currentTab;
     }
+    if (currentTab == StudioSidebarTab.prompts ||
+        currentTab == StudioSidebarTab.parameters ||
+        currentTab == StudioSidebarTab.reference) {
+      _mobileComposerTab = currentTab;
+    }
 
     if (mounted && _isNarrowViewport) {
-      // 1. 角色/水印位置编辑：自动前往 Page 1 画板，完成/取消后自动返回来源页
+      // 1. 角色/水印位置编辑：自动收起创作页前往 Stage A 画布，完成/取消后自动恢复来源页
       if (!_wasEditingPositions && isEditingPositions) {
         _pageBeforePositionEdit = _mobilePageIndex;
-        if (_mobilePageIndex != 1) {
-          _setMobilePage(1);
+        _composerWasOpenBeforePositionEdit = _isMobileComposerOpen;
+        if (_isMobileComposerOpen) {
+          _isMobileComposerOpen = false;
+        }
+        if (_mobilePageIndex != 0) {
+          _setMobilePage(0);
         }
       } else if (_wasEditingPositions && !isEditingPositions) {
         final returnPage = _pageBeforePositionEdit;
+        final reopenComposer = _composerWasOpenBeforePositionEdit;
         _pageBeforePositionEdit = null;
-        if (returnPage != null && _mobilePageIndex == 1 && returnPage != 1) {
+        _composerWasOpenBeforePositionEdit = false;
+        if (reopenComposer) {
+          _isMobileComposerOpen = true;
+        } else if (returnPage != null &&
+            _mobilePageIndex == 0 &&
+            returnPage != 0) {
           _setMobilePage(returnPage);
         }
       }
 
-      // 2. 由图片或批注触发「发送到修复」进入局部修复页签时，记录来源页并自动前往 Page 0 同屏工作台
+      // 2. 由图片或批注触发「发送到修复」进入局部修复页签时，记录来源态并展示独立修复页
       if (_lastObservedSidebarTab != null &&
           _lastObservedSidebarTab != StudioSidebarTab.library &&
           _lastObservedSidebarTab != StudioSidebarTab.inpaint &&
           currentTab == StudioSidebarTab.inpaint &&
           !isEditingPositions) {
-        _pageBeforeInpaint = _mobilePageIndex;
-        if (_mobilePageIndex != 0) {
-          _setMobilePage(0);
+        _pageBeforeInpaint ??= _mobilePageIndex;
+        _composerWasOpenBeforeInpaint =
+            _composerWasOpenBeforeInpaint || _isMobileComposerOpen;
+        if (_isMobileComposerOpen) {
+          _isMobileComposerOpen = false;
         }
       } else if (_lastObservedSidebarTab == StudioSidebarTab.inpaint &&
           currentTab != StudioSidebarTab.inpaint &&
           currentTab != StudioSidebarTab.library) {
         _pageBeforeInpaint = null;
+        _composerWasOpenBeforeInpaint = false;
       }
 
-      // 3. 在参数/提示词页开始生图时，自动切换到画板页观看去噪实时流
+      // 3. 在创作页开始生图时，自动收起创作页回到 Stage A 观看去噪实时流
       if (!_wasGenerating &&
           isGenerating &&
           currentTab != StudioSidebarTab.inpaint &&
-          _mobilePageIndex == 0) {
-        _setMobilePage(1);
+          _isMobileComposerOpen) {
+        _isMobileComposerOpen = false;
+        if (_mobilePageIndex != 0) {
+          _setMobilePage(0);
+        }
       }
 
-      // 4. 进入批注模式自动切到画板页；发送批注到 AI 进入流式回复时自动切到助手页
+      // 4. 进入批注模式自动切到 Stage A 画布；发送批注到 AI 进入流式回复时自动切到 Stage B 助手
       if (!_wasAnnotating && isAnnotating) {
-        if (_mobilePageIndex != 1) {
-          _setMobilePage(1);
+        if (_isMobileComposerOpen) {
+          _isMobileComposerOpen = false;
+        }
+        if (_mobilePageIndex != 0) {
+          _setMobilePage(0);
         }
       } else if (_wasAnnotating &&
           !isAnnotating &&
           _viewModel.chat.isChatStreaming) {
-        _setMobilePage(2);
+        _setMobilePage(1);
       }
     }
 
@@ -610,9 +819,9 @@ class _StudioViewState extends State<StudioView> {
     _lastObservedSidebarTab = currentTab;
   }
 
-  /// 窄屏三卡片切换单一入口：先落状态再动画，保证底部高亮与当前页面永不脱节。
+  /// 窄屏双舞台切换单一入口：先落状态再动画，保证指示点与当前页永不脱节。
   void _setMobilePage(int index, {bool animate = true}) {
-    if (index < 0 || index > 2) return;
+    if (index < 0 || index > 1) return;
     if (_mobilePageIndex != index) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => _mobilePageIndex = index);
@@ -648,24 +857,22 @@ class _StudioViewState extends State<StudioView> {
     }
   }
 
-  /// 切换底部一级主导航 (若处于词库覆盖层则先退出回到之前的创作子页签)
-  void _selectMobilePrimaryTab(int index) {
-    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
-    }
-    _setMobilePage(index);
-  }
-
-  /// 窄屏下退出局部修复模式：切回修复前子页签，若由画板跳转而来则返回原页
+  /// 窄屏下退出局部修复模式：切回修复前子页签，并还原进入修复前的舞台/创作页状态
   void _exitInpaintFromNarrow() {
     final returnPage = _pageBeforeInpaint;
+    final reopenComposer = _composerWasOpenBeforeInpaint;
     _pageBeforeInpaint = null;
+    _composerWasOpenBeforeInpaint = false;
     _viewModel.layout.exitInpaintMode(expandSidebar: false);
-    if (_isNarrowViewport &&
-        returnPage != null &&
-        returnPage != 0 &&
-        _mobilePageIndex == 0) {
-      _setMobilePage(returnPage);
+    if (_isNarrowViewport) {
+      if (reopenComposer) {
+        setState(() {
+          _hasMountedMobileComposer = true;
+          _isMobileComposerOpen = true;
+        });
+      } else if (returnPage != null && returnPage != _mobilePageIndex) {
+        _setMobilePage(returnPage);
+      }
     }
   }
 
@@ -679,7 +886,14 @@ class _StudioViewState extends State<StudioView> {
 
   /// 系统返回键是否存在可消费的层内动作 (与 [_handleSystemBack] 分支顺序严格一致)
   bool _hasSystemBackAction({required bool isNarrow}) {
-    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) return true;
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      return true;
+    }
+    if (isNarrow &&
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+      return true;
+    }
+    if (isNarrow && _isMobileComposerOpen) return true;
     // 动态读取卡片当前 State：卡片被批注模式卸载后 currentState 为 null，
     // 判态自然归 false，不会吞掉返回键。
     if (_chatCardKey.currentState?.hasOverlayView ?? false) return true;
@@ -688,7 +902,7 @@ class _StudioViewState extends State<StudioView> {
     if (_viewModel.canvas.isEditingWatermarkPosition) return true;
     if (isNarrow &&
         _mobilePageIndex == 0 &&
-        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+        _viewModel.layout.canvasHistoryOpen) {
       return true;
     }
     if (isNarrow && _mobilePageIndex != 0) return true;
@@ -696,11 +910,20 @@ class _StudioViewState extends State<StudioView> {
   }
 
   /// 系统返回键 (Android 物理键/侧滑手势) 单一处理入口：
-  /// 词库覆盖层 → 对话卡覆盖视图 → 批注/定位编辑模式 → 窄屏修复模式 → 窄屏三卡片回到第 0 卡片；
+  /// 词库覆盖层 → 独立修复页 → 创作页覆盖层 → 对话卡覆盖视图 → 批注/定位编辑模式 → 历史抽屉 → Stage B 回到 Stage A；
   /// 以上均无命中时不动手，由 [PopScope] 的 canPop 交还系统。
   void _handleSystemBack({required bool isNarrow}) {
     if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
+      _closeMobileLibrary();
+      return;
+    }
+    if (isNarrow &&
+        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+      _exitInpaintFromNarrow();
+      return;
+    }
+    if (isNarrow && _isMobileComposerOpen) {
+      _closeMobileComposer();
       return;
     }
     if (_chatCardKey.currentState?.dismissOverlayView() ?? false) return;
@@ -718,153 +941,13 @@ class _StudioViewState extends State<StudioView> {
     }
     if (isNarrow &&
         _mobilePageIndex == 0 &&
-        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
-      _exitInpaintFromNarrow();
+        _viewModel.layout.canvasHistoryOpen) {
+      _viewModel.layout.setCanvasHistoryOpen(false);
       return;
     }
     if (isNarrow && _mobilePageIndex != 0) {
       _setMobilePage(0);
     }
-  }
-
-  /// 移动端方案 A 一级底部主导航栏：生图 / 画板 / 助手 / 词库
-  Widget _buildMobileBottomBar(
-    BuildContext context, {
-    required bool isLibraryTab,
-  }) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border(top: BorderSide(color: colors.borderDefault, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
-          child: SizedBox(
-            height: 46,
-            child: AppSlidingSelectionBar(
-              selectedIndex: isLibraryTab ? 3 : _mobilePageIndex.clamp(0, 2),
-              expand: true,
-              indicatorDecorationBuilder: (context, _) => BoxDecoration(
-                color: colors.primaryTint,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: colors.primary.withValues(alpha: 0.35),
-                  width: 1.0,
-                ),
-              ),
-              children: [
-                // 1. 生图 (工作台参数/提示词/局部修复)
-                _buildBottomBarItem(
-                  context,
-                  key: const Key('segmented_pill_0'),
-                  icon: Icons.auto_awesome_outlined,
-                  label: l10n.mobileTabStudio,
-                  isSelected: !isLibraryTab && _mobilePageIndex == 0,
-                  onTap: () => _selectMobilePrimaryTab(0),
-                ),
-
-                // 2. 画板 (图像流 / 位置编辑 / 自由批注画布)
-                _buildBottomBarItem(
-                  context,
-                  key: const Key('segmented_pill_1'),
-                  icon: Icons.palette_outlined,
-                  label: l10n.mobileTabCanvas,
-                  badgeText: _viewModel.isGenerating ? '●' : null,
-                  isSelected: !isLibraryTab && _mobilePageIndex == 1,
-                  onTap: () => _selectMobilePrimaryTab(1),
-                ),
-
-                // 3. 助手 (AI 对话与智能生图)
-                _buildBottomBarItem(
-                  context,
-                  key: const Key('segmented_pill_2'),
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: l10n.mobileTabChat,
-                  badgeText: _viewModel.chat.isChatStreaming ? '●' : null,
-                  isSelected: !isLibraryTab && _mobilePageIndex == 2,
-                  onTap: () => _selectMobilePrimaryTab(2),
-                ),
-
-                // 4. 词库 (提示词组合管理器覆盖层)
-                _buildBottomBarItem(
-                  context,
-                  key: const Key('mobile_nav_library'),
-                  icon: Icons.collections_bookmark_outlined,
-                  label: l10n.tabLibrary,
-                  isSelected: isLibraryTab,
-                  onTap: () {
-                    if (!isLibraryTab) {
-                      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
-                      _viewModel.layout.setActiveSidebarTab(
-                        StudioSidebarTab.library,
-                        expandSidebar: false,
-                      );
-                    } else {
-                      _viewModel.layout.setActiveSidebarTab(
-                        _previousSidebarTab,
-                        expandSidebar: false,
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomBarItem(
-    BuildContext context, {
-    Key? key,
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    String? badgeText,
-    required VoidCallback onTap,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: AppNavTile(
-            key: key,
-            title: label,
-            icon: icon,
-            isSelected: isSelected,
-            activeBackgroundColor: Colors.transparent,
-            activeBorderColor: Colors.transparent,
-            margin: EdgeInsets.zero,
-            enableSplash: false,
-            onTap: onTap,
-            axis: Axis.vertical,
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          ),
-        ),
-        if (badgeText != null)
-          Positioned(
-            top: 4,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: Center(
-                  child: Transform.translate(
-                    offset: const Offset(11, 0),
-                    child: const StudioBadgePopDot(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }
 

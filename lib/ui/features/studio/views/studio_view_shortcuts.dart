@@ -162,8 +162,8 @@ extension _StudioViewShortcuts on _StudioViewState {
                   switchToTab: true,
                 );
                 if (added > 0 && mounted) {
-                  if (_isNarrowViewport && _mobilePageIndex != 0) {
-                    _setMobilePage(0);
+                  if (_isNarrowViewport) {
+                    _openMobileComposer(tab: StudioSidebarTab.reference);
                   }
                   showCanvasSnackBar(context, context.l10n.canvasAddedToVibe);
                 }
@@ -188,8 +188,12 @@ extension _StudioViewShortcuts on _StudioViewState {
         fileName: resolvedName,
         dialogTitle: context.l10n.pasteDialogTitle,
         onSwitchToStudioPanel: () {
-          if (_isNarrowViewport && _mobilePageIndex != 0) {
-            _setMobilePage(0);
+          if (_isNarrowViewport) {
+            final tab = _viewModel.layout.activeSidebarTab;
+            if (tab != StudioSidebarTab.inpaint &&
+                tab != StudioSidebarTab.library) {
+              _openMobileComposer(tab: tab);
+            }
           }
         },
       );

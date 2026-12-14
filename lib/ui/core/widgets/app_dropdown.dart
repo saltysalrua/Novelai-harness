@@ -79,6 +79,9 @@ class AppDropdown<T> extends StatefulWidget {
   /// 是否在浮层顶部显示实时搜索框；为 null 时在选项数 >= 8 自动开启
   final bool? searchable;
 
+  /// 是否在触发器右侧显示下拉小箭头，默认 true
+  final bool showChevron;
+
   const AppDropdown({
     super.key,
     required this.value,
@@ -95,6 +98,7 @@ class AppDropdown<T> extends StatefulWidget {
     this.menuWidth,
     this.danglingLabel,
     this.searchable,
+    this.showChevron = true,
   });
 
   /// 便捷工厂：从普通对象列表与标签映射构造
@@ -330,20 +334,22 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   const SizedBox(width: 6),
                   currentItem.trailing!,
                 ],
-                const SizedBox(width: 4),
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
-                  duration: chevronDuration,
-                  curve: AppMotionCurves.smoothOut,
-                  builder: (context, scaleY, child) {
-                    return Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                      child: child,
-                    );
-                  },
-                  child: chevronIcon,
-                ),
+                if (widget.showChevron) ...[
+                  const SizedBox(width: 4),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
+                    duration: chevronDuration,
+                    curve: AppMotionCurves.smoothOut,
+                    builder: (context, scaleY, child) {
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                        child: child,
+                      );
+                    },
+                    child: chevronIcon,
+                  ),
+                ],
               ],
             ),
           ),

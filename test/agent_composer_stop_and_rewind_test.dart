@@ -557,7 +557,7 @@ void main() {
     expect(find.byKey(const ValueKey('chat_model_search_field')), findsNothing);
   });
 
-  testWidgets('360px 窄屏一体化底部工具栏同时容纳合并模型思考触发器、上下文与发送键且不溢出', (tester) async {
+  testWidgets('360px 窄屏助手页顶栏承载无底色预设/模型思考/上下文且底栏胶囊不溢出', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -571,20 +571,36 @@ void main() {
       _wrap(
         SizedBox(
           width: 360,
-          height: 260,
-          child: AgentChatInputBar(viewModel: viewModel, compact: true),
+          height: 640,
+          child: AgentChatCard(viewModel: viewModel, compact: true),
         ),
       ),
     );
     await tester.pump();
 
+    expect(
+      find.byKey(const ValueKey('mobile_chat_floating_header')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('chat_model_selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('chat_context_details')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mobile_chat_floating_composer')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('chat_mobile_tools_button')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('chat_model_selector')));
     await tester.pumpAndSettle();
 
+    expect(
+      find.byKey(const ValueKey('chat_preset_selector')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('chat_model_search_field')),
       findsOneWidget,

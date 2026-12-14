@@ -53,16 +53,18 @@ class ParameterCard extends StatelessWidget {
       // page to macOS assistive technology as well.
       excluding: kIsWeb || defaultTargetPlatform != TargetPlatform.macOS,
       child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: ShapeDecoration(
-          color: colors.cardBackground,
-          shape: StudioPanelShapeBorder(
-            outerSide: BorderSide(color: colors.borderDefault),
-            radius: AppRadius.lg,
-            roundLeft: !connectedLeft,
-            roundRight: true,
-          ),
-        ),
+        clipBehavior: compact ? Clip.none : Clip.antiAlias,
+        decoration: compact
+            ? BoxDecoration(color: colors.canvasBackground)
+            : ShapeDecoration(
+                color: colors.cardBackground,
+                shape: StudioPanelShapeBorder(
+                  outerSide: BorderSide(color: colors.borderDefault),
+                  radius: AppRadius.lg,
+                  roundLeft: !connectedLeft,
+                  roundRight: true,
+                ),
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -76,7 +78,7 @@ class ParameterCard extends StatelessWidget {
                   1 => PromptsPage(viewModel: viewModel),
                   2 => PreciseReferencePage(viewModel: viewModel),
                   _ => compact
-                      ? _MobileUnifiedInpaintWorkspace(
+                      ? MobileUnifiedInpaintWorkspace(
                           viewModel: viewModel,
                           onExitInpaint: onExitInpaint,
                         )
@@ -95,22 +97,23 @@ class ParameterCard extends StatelessWidget {
 }
 
 /// 窄屏端局部修复同屏工作台：上方蒙版画板 + 中部可折叠参数抽屉 + 底部共用生成坞
-class _MobileUnifiedInpaintWorkspace extends StatefulWidget {
+class MobileUnifiedInpaintWorkspace extends StatefulWidget {
   final StudioViewModel viewModel;
   final VoidCallback? onExitInpaint;
 
-  const _MobileUnifiedInpaintWorkspace({
+  const MobileUnifiedInpaintWorkspace({
+    super.key,
     required this.viewModel,
     this.onExitInpaint,
   });
 
   @override
-  State<_MobileUnifiedInpaintWorkspace> createState() =>
+  State<MobileUnifiedInpaintWorkspace> createState() =>
       _MobileUnifiedInpaintWorkspaceState();
 }
 
 class _MobileUnifiedInpaintWorkspaceState
-    extends State<_MobileUnifiedInpaintWorkspace> {
+    extends State<MobileUnifiedInpaintWorkspace> {
   bool _paramsExpanded = true;
   bool _wasExecuting = false;
 
@@ -124,7 +127,7 @@ class _MobileUnifiedInpaintWorkspaceState
   }
 
   @override
-  void didUpdateWidget(covariant _MobileUnifiedInpaintWorkspace oldWidget) {
+  void didUpdateWidget(covariant MobileUnifiedInpaintWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.inpaint.removeListener(_onInpaintChanged);

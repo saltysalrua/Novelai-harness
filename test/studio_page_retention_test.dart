@@ -232,13 +232,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄屏三卡片往返保留工作台滚动位置与控件 State', (tester) async {
+  testWidgets('窄屏双舞台与创作页往返保留工作台滚动位置与控件 State', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(430, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const NovelAiHarnessApp());
+    await tester.pumpAndSettle();
+
+    // 默认落于 Stage A (画布瀑布流)，点融合底栏打开创作页并切到参数页
+    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mobile_nav_parameters')));
     await tester.pumpAndSettle();
 
     final parametersState = tester.state(find.byType(ParametersPage));
@@ -256,17 +262,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(parameterScroll.pixels, 250);
 
-    // 窄屏 PageView 视口只构建当前页：离开视口的卡片必须保活，
-    // 不能因为切页就把整张工作台卡片卸载重建 (表现为滚动位置回顶、
-    // 折叠状态与输入框高度一起被重置)。
-    await tester.tap(find.byKey(const Key('segmented_pill_2')));
+    // 关闭创作页切往 Stage B (助手) 再返回打开创作页：参数页必须保活且滚动位置不变
+    await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('segmented_pill_0')));
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_1')));
+    await tester.pumpAndSettle();
+    final chatState = tester.state(find.byType(AgentChatCard));
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_0')));
+    await tester.pumpAndSettle();
+    final canvasState = tester.state(find.byType(ImageCanvasCard));
+
+    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
     expect(parameterScroll.pixels, 250);
 
-    // 底部导航栏在同一张工作台卡片内切页 (参数 ↔ 提示词) 同样不得重置位置
+    // 创作页内切页 (参数 ↔ 提示词) 同样不得重置位置
     await tester.tap(find.byKey(const Key('mobile_nav_prompts')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptsPage), findsOneWidget);
@@ -275,23 +286,19 @@ void main() {
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
     expect(parameterScroll.pixels, 250);
 
-    // 画板与助手卡片同样保留 State，往返不重建
-    await tester.tap(find.byKey(const Key('segmented_pill_2')));
+    // 返回 Stage A 与 Stage B 往返同样保持 State 不重建
+    await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
     await tester.pumpAndSettle();
-    final chatState = tester.state(find.byType(AgentChatCard));
-    await tester.tap(find.byKey(const Key('segmented_pill_1')));
-    await tester.pumpAndSettle();
-    final canvasState = tester.state(find.byType(ImageCanvasCard));
-    await tester.tap(find.byKey(const Key('segmented_pill_2')));
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_1')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(AgentChatCard)), same(chatState));
-    await tester.tap(find.byKey(const Key('segmented_pill_1')));
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_0')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ImageCanvasCard)), same(canvasState));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('方案A 窄屏主导航、顶部设置入口与词库覆盖切换', (tester) async {
+  testWidgets('双舞台窄屏顶部悬浮胶囊、创作页分段与词库覆盖切换', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(430, 900);
     tester.view.devicePixelRatio = 1;
@@ -300,80 +307,57 @@ void main() {
     await tester.pumpWidget(const NovelAiHarnessApp());
     await tester.pumpAndSettle();
 
-    bool isNavSelected(String key) =>
-        tester.widget<AppNavTile>(find.byKey(Key(key))).isSelected;
-
-    expect(isNavSelected('segmented_pill_0'), isTrue);
-    expect(isNavSelected('segmented_pill_1'), isFalse);
-    expect(isNavSelected('segmented_pill_2'), isFalse);
-    expect(isNavSelected('mobile_nav_library'), isFalse);
-
-    final topBar = find.byKey(const ValueKey('mobile_top_bar'));
+    // Stage A 顶部悬浮毛玻璃胶囊完整可见
+    final topBar = find.byKey(const ValueKey('mobile_stage_a_top_bar'));
     expect(topBar, findsOneWidget);
-    expect(
-      find.descendant(
-        of: topBar,
-        matching: find.byKey(const Key('mobile_nav_parameters')),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: topBar,
-        matching: find.byKey(const Key('mobile_nav_prompts')),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: topBar,
-        matching: find.byKey(const Key('mobile_nav_inpaint')),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: topBar,
-        matching: find.byKey(const Key('mobile_nav_settings')),
-      ),
-      findsOneWidget,
-    );
-
-    // 打开词库覆盖层，顶部保留设置入口
-    await tester.tap(find.byKey(const Key('mobile_nav_library')));
-    await tester.pumpAndSettle();
-    expect(find.byType(PromptLibraryView), findsOneWidget);
-    expect(isNavSelected('mobile_nav_library'), isTrue);
+    expect(find.byKey(const Key('mobile_status_pill')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_nav_library')), findsOneWidget);
     expect(find.byKey(const Key('mobile_nav_settings')), findsOneWidget);
 
-    // 词库中直接点击底部「画板」应退出词库并切到画板页
-    await tester.tap(find.byKey(const Key('segmented_pill_1')));
-    await tester.pumpAndSettle();
-    expect(find.byType(PromptLibraryView), findsNothing);
-    expect(isNavSelected('segmented_pill_1'), isTrue);
-    expect(find.byKey(const Key('mobile_nav_settings')), findsOneWidget);
-    expect(
-      find.byKey(const Key('mobile_topbar_read_metadata_button')),
-      findsOneWidget,
-    );
     final canvasEmptyFinder = find.byType(CanvasEmptyState);
     expect(canvasEmptyFinder, findsOneWidget);
     final canvasL10n = AppLocalizations.of(tester.element(canvasEmptyFinder));
     expect(find.text(canvasL10n.canvasActionReadMetadata), findsOneWidget);
 
-    // 再进词库后点击底部「助手」应退出词库并切到助手页
+    // 点底栏打开创作页，验证三段胶囊切换 [提示词 | 参数 | 参考]
+    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mobile_nav_prompts')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_nav_parameters')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_nav_reference')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
+    await tester.pumpAndSettle();
+
+    // 打开全屏词库覆盖层，顶栏保留返回与设置入口
     await tester.tap(find.byKey(const Key('mobile_nav_library')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptLibraryView), findsOneWidget);
-    await tester.tap(find.byKey(const Key('segmented_pill_2')));
+    expect(find.byKey(const Key('mobile_library_back_button')), findsOneWidget);
+    expect(
+      find.byKey(const Key('mobile_library_settings_button')),
+      findsOneWidget,
+    );
+
+    // 关闭词库回到 Stage A，再点击底部指示点切往 Stage B (AI 助手)
+    await tester.tap(find.byKey(const Key('mobile_library_back_button')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptLibraryView), findsNothing);
+
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_1')));
+    await tester.pumpAndSettle();
     expect(find.byType(AgentChatCard), findsOneWidget);
-    expect(isNavSelected('segmented_pill_2'), isTrue);
+    expect(
+      find.byKey(const ValueKey('mobile_chat_floating_header')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('mobile_chat_floating_composer')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('方案A 手机局部修复一体化工作区不劫持画板页且可折叠参数抽屉', (tester) async {
+  testWidgets('手机独立局部修复覆盖页不劫持画板页且可折叠参数抽屉', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(430, 900);
     tester.view.devicePixelRatio = 1;
@@ -382,9 +366,14 @@ void main() {
     await tester.pumpWidget(const NovelAiHarnessApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('mobile_nav_inpaint')));
+    final vm = StudioView.testViewModelHook!;
+    vm.layout.setActiveSidebarTab(
+      StudioSidebarTab.inpaint,
+      expandSidebar: false,
+    );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsOneWidget);
     expect(find.byType(InpaintRepairCanvas), findsOneWidget);
     expect(find.byType(GenerateDock), findsOneWidget);
     expect(
@@ -403,8 +392,8 @@ void main() {
     );
     expect(find.byType(InpaintPage, skipOffstage: false), findsOneWidget);
 
-    // 切到画板页：画板页保持独立作品流/画布，不被修复遮罩劫持
-    await tester.tap(find.byKey(const Key('segmented_pill_1')));
+    // 退出修复回到 Stage A：画板页保持独立作品流/画布，不被修复遮罩劫持
+    await tester.tap(find.byKey(const Key('inpaint_exit_button')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -416,7 +405,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('方案A 跨页自动跳转（角色定位往返）与批注期间助手页/历史选图可达', (tester) async {
+  testWidgets('窄屏跨页自动跳转（角色定位往返）与批注期间历史选图可达', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(430, 900);
     tester.view.devicePixelRatio = 1;
@@ -426,10 +415,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final vm = StudioView.testViewModelHook!;
-    bool isNavSelected(String key) =>
-        tester.widget<AppNavTile>(find.byKey(Key(key))).isSelected;
 
-    // 角色定位开启自动从生图页跳往画板页；结束定位自动返回生图页
+    // 先打开创作页，角色定位开启时自动收起创作页回到 Stage A 画布并锁定横滑；
+    // 结束定位后自动重新展开创作页
+    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mobile_composer_header')), findsOneWidget);
+
     vm.updateParams(
       vm.params.copyWith(
         characterAiPosition: false,
@@ -440,7 +432,10 @@ void main() {
     );
     vm.workbench.setEditingCharacterPositions(true);
     await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_1'), isTrue);
+    expect(
+      find.byKey(const ValueKey('mobile_composer_header')),
+      findsNothing,
+    );
     expect(
       tester.widget<PageView>(find.byType(PageView)).physics,
       isA<NeverScrollableScrollPhysics>(),
@@ -448,17 +443,18 @@ void main() {
 
     vm.workbench.setEditingCharacterPositions(false);
     await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_0'), isTrue);
+    expect(find.byKey(const ValueKey('mobile_composer_header')), findsOneWidget);
+
+    // 关闭创作页后进入批注模式：展示自由大画布与手机「历史记录」选图入口并锁定横滑
+    await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<PageView>(find.byType(PageView)).physics,
       isNot(isA<NeverScrollableScrollPhysics>()),
     );
 
-    // 进入批注模式自动跳转到画板页、锁定横向手势翻页并展示手机「历史记录」选图入口；
-    // 且第 3 页仍可直接切到 Agent 助手对话
     vm.board.setAnnotatingImage(true);
     await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_1'), isTrue);
     expect(find.byType(FreeformAnnotationBoard), findsOneWidget);
     expect(
       find.byKey(const Key('board_pick_history_ref_button')),
@@ -469,14 +465,16 @@ void main() {
       isA<NeverScrollableScrollPhysics>(),
     );
 
-    await tester.tap(find.byKey(const Key('segmented_pill_2')));
+    // 退出批注后可直接切到 Stage B (Agent 助手)
+    vm.board.setAnnotatingImage(false);
     await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_2'), isTrue);
+    await tester.tap(find.byKey(const Key('mobile_stage_dot_1')));
+    await tester.pumpAndSettle();
     expect(find.byType(AgentChatCard), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('方案A 窄屏画板底部统一栏、ActionSheet 与一键送修回调', (tester) async {
+  testWidgets('双舞台窄屏画板悬浮胶囊 [修复|保存]、融合底栏与 ActionSheet', (tester) async {
     tester.view.physicalSize = const Size(430, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -519,15 +517,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(MobileCanvasActionBar), findsOneWidget);
-    expect(find.byKey(const Key('mobile_canvas_action_bar')), findsOneWidget);
+    expect(find.byType(MobileCanvasQuickActions), findsOneWidget);
+    expect(find.byKey(const Key('mobile_canvas_quick_actions')), findsOneWidget);
+    expect(find.byType(MobileStudioFloatingDock), findsOneWidget);
+    expect(find.byKey(const Key('mobile_studio_floating_dock')), findsOneWidget);
     expect(find.byType(CanvasSaveButton), findsNothing);
-    expect(find.text('832×1216'), findsOneWidget);
-    expect(find.text('777888'), findsOneWidget);
 
-    // 点「更多」弹出 ActionSheet
+    // 点融合底栏「更多」弹出 ActionSheet (含尺寸、种子、查看大图、删除历史)
     await tester.tap(find.byKey(const Key('mobile_canvas_more_button')));
     await tester.pumpAndSettle();
+    expect(find.text('832 × 1216'), findsOneWidget);
+    expect(find.text('Seed 777888'), findsOneWidget);
     expect(find.text('查看大图'), findsOneWidget);
     expect(find.text('从历史记录删除'), findsOneWidget);
 
@@ -535,7 +535,7 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // 点「局部修复」触发入修图 + 跳回工作台回调
+    // 点右上悬浮迷你胶囊「修复」触发入修图 + 回调
     await tester.tap(find.byKey(const Key('mobile_canvas_inpaint_button')));
     await tester.pumpAndSettle();
     expect(vm.inpaint.sourceImage?.id, equals(testImage.id));
@@ -544,7 +544,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄屏 360px 下未保存图像的保存按钮固定前置可见，无需滑动即可点击', (tester) async {
+  testWidgets('窄屏 360px 下迷你悬浮胶囊的修复与保存按钮固定前置可见，无需滑动即可点击', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -582,7 +582,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final barRect = tester.getRect(
-      find.byKey(const Key('mobile_canvas_action_bar')),
+      find.byKey(const Key('mobile_canvas_quick_actions')),
     );
     final saveFinder = find.byKey(const Key('mobile_canvas_save_button'));
     expect(saveFinder.hitTestable(), findsOneWidget);
@@ -1105,19 +1105,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final vm = StudioView.testViewModelHook!;
-    bool isNavSelected(String key) =>
-        tester.widget<AppNavTile>(find.byKey(Key(key))).isSelected;
 
-    // 切到画板页 (空画布状态)：仍存在快捷生图按钮
-    await tester.tap(find.byKey(const Key('segmented_pill_1')));
-    await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_1'), isTrue);
+    // 默认在 Stage A 画板 (空画布状态)：融合底栏常驻快捷生图按钮
     expect(
       find.byKey(const Key('canvas_quick_generate_button')),
       findsOneWidget,
     );
 
-    // 注入测试图并选中，再从画板底部一键送入局部修复
+    // 注入测试图并选中，再一键送入局部修复独立覆盖页
     final testImg = NaiGeneratedImage(
       id: 'narrow-roll-img',
       bytes: _kTestPngBytes,
@@ -1133,15 +1128,15 @@ void main() {
     vm.inpaint.setSourceImage(testImg);
     vm.inpaint.sendImage(testImg);
     await tester.pumpAndSettle();
-    expect(isNavSelected('segmented_pill_0'), isTrue);
+    expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsOneWidget);
     expect(vm.layout.activeSidebarTab, StudioSidebarTab.inpaint);
     expect(find.byKey(const Key('inpaint_exit_button')), findsOneWidget);
 
-    // 点击退出修复：恢复参数页并自动回到画板页
+    // 点击退出修复：恢复参数页并自动回到 Stage A 画板
     await tester.tap(find.byKey(const Key('inpaint_exit_button')));
     await tester.pumpAndSettle();
     expect(vm.layout.activeSidebarTab, StudioSidebarTab.parameters);
-    expect(isNavSelected('segmented_pill_1'), isTrue);
+    expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsNothing);
     expect(
       find.byKey(const Key('canvas_quick_generate_button')),
       findsOneWidget,

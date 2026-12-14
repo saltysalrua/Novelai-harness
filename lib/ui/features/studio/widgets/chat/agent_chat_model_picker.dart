@@ -1,5 +1,107 @@
 part of '../agent_chat_input_bar.dart';
 
+/// 公开：弹出合并的模型与思考档位选择浮层 (供桌面端底栏与移动端 Stage B 顶栏共用)
+Future<void> showChatModelThinkingPicker(
+  BuildContext anchorContext,
+  StudioViewModel viewModel, {
+  bool preferAbove = true,
+  bool showPresets = false,
+}) {
+  return showAnchoredPopover<void>(
+    context: anchorContext,
+    preferAbove: preferAbove,
+    maxWidth: 340,
+    maxHeight: showPresets ? 480 : 420,
+    builder: (_) => _ModelThinkingPickerSheet(
+      viewModel: viewModel,
+      showPresets: showPresets,
+    ),
+  );
+}
+
+/// 公开：思考等级档位本地化展示名
+String localizedThinkingEffortLabel(
+  AppLocalizations l10n,
+  ThinkingEffort effort,
+) => _localizedEffortLabel(l10n, effort);
+
+/// 公开：当前会话用量摘要文案 (供桌面端底栏与移动端顶栏上下文详情共用)
+String buildChatSessionUsageTooltip(
+  StudioViewModel viewModel,
+  AppLocalizations l10n,
+) {
+  final usage = viewModel.chat.sessionModelUsage;
+  if (usage.isEmpty) return l10n.chatSessionUsageEmpty;
+
+  final entries = usage.entries.toList()
+    ..sort((a, b) => b.value.total.compareTo(a.value.total));
+  final buffer = StringBuffer(l10n.chatSessionUsageTitle);
+  for (final entry in entries) {
+    final u = entry.value;
+    final detail = StringBuffer(
+      l10n.chatSessionUsageDetail(
+        UsageLedgerService.formatTokens(u.totalInput),
+        UsageLedgerService.formatTokens(u.output),
+        UsageLedgerService.formatTokens(u.total),
+      ),
+    );
+    if (u.cacheRead > 0 || u.cacheReadReported) {
+      final rate = u.cacheHitRate;
+      if (rate != null) {
+        detail.write(
+          l10n.chatSessionUsageCacheReadWithRate(
+            UsageLedgerService.formatTokens(u.cacheRead),
+            (rate * 100).toStringAsFixed(1),
+          ),
+        );
+      } else {
+        detail.write(
+          l10n.chatSessionUsageCacheRead(
+            UsageLedgerService.formatTokens(u.cacheRead),
+          ),
+        );
+      }
+    }
+    if (!u.cacheReadReported) {
+      detail.write(
+        ' · ${u.cacheRead > 0 ? l10n.cacheUsagePartial : l10n.cacheUsageUnreported}',
+      );
+    }
+    buffer.write('\n${entry.key}\n${detail.toString()}');
+  }
+
+  final health = SessionCacheHealth.analyze(viewModel.chat.messages);
+  final activeHitRate = health.activeHitRate;
+  if (health.activeTurns > 0 && activeHitRate != null) {
+    final diag = StringBuffer(
+      l10n.chatSessionCacheActiveHitRate(
+        (activeHitRate * 100).toStringAsFixed(1),
+      ),
+    );
+    if (health.midSessionResets > 0) {
+      diag.write(' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}');
+    }
+    buffer.write('\n${diag.toString()}');
+
+    final activeProvider = viewModel.config.activeLlmProvider;
+    final activeModel = activeProvider.activeModel;
+    final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
+        .toLowerCase();
+    const officialHosts = {
+      'api.openai.com',
+      'api.anthropic.com',
+      'generativelanguage.googleapis.com',
+      'api.deepseek.com',
+    };
+    if (health.midSessionResets > 0 &&
+        activeModel.cacheConfig.affinity == LlmCacheAffinity.off &&
+        (host == null || !officialHosts.contains(host))) {
+      buffer.write('\n${l10n.chatSessionCacheAffinityHint}');
+    }
+  }
+  return buffer.toString();
+}
+
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
   /// 合并模型与思考档位触发胶囊；点击弹出带搜索框的模型与思考切换面板
   Widget _buildModelThinkingTrigger(
@@ -92,12 +194,10 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     if (!mounted) return;
     _mutateState(() => _pickerOpen = true);
     try {
-      await showAnchoredPopover<void>(
-        context: anchorContext,
+      await showChatModelThinkingPicker(
+        anchorContext,
+        widget.viewModel,
         preferAbove: true,
-        maxWidth: 340,
-        maxHeight: 420,
-        builder: (_) => _ModelThinkingPickerSheet(viewModel: widget.viewModel),
       );
     } finally {
       if (mounted) {
@@ -107,93 +207,30 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
   }
 
   /// 悬停模型选择器时展示的当前会话用量摘要
-  String _buildSessionUsageTooltip(AppLocalizations l10n) {
-    final usage = widget.viewModel.chat.sessionModelUsage;
-    if (usage.isEmpty) return l10n.chatSessionUsageEmpty;
-
-    final entries = usage.entries.toList()
-      ..sort((a, b) => b.value.total.compareTo(a.value.total));
-    final buffer = StringBuffer(l10n.chatSessionUsageTitle);
-    for (final entry in entries) {
-      final u = entry.value;
-      final detail = StringBuffer(
-        l10n.chatSessionUsageDetail(
-          UsageLedgerService.formatTokens(u.totalInput),
-          UsageLedgerService.formatTokens(u.output),
-          UsageLedgerService.formatTokens(u.total),
-        ),
-      );
-      if (u.cacheRead > 0 || u.cacheReadReported) {
-        final rate = u.cacheHitRate;
-        if (rate != null) {
-          detail.write(
-            l10n.chatSessionUsageCacheReadWithRate(
-              UsageLedgerService.formatTokens(u.cacheRead),
-              (rate * 100).toStringAsFixed(1),
-            ),
-          );
-        } else {
-          detail.write(
-            l10n.chatSessionUsageCacheRead(
-              UsageLedgerService.formatTokens(u.cacheRead),
-            ),
-          );
-        }
-      }
-      if (!u.cacheReadReported) {
-        detail.write(
-          ' · ${u.cacheRead > 0 ? l10n.cacheUsagePartial : l10n.cacheUsageUnreported}',
-        );
-      }
-      buffer.write('\n${entry.key}\n${detail.toString()}');
-    }
-
-    final health = SessionCacheHealth.analyze(widget.viewModel.chat.messages);
-    final activeHitRate = health.activeHitRate;
-    if (health.activeTurns > 0 && activeHitRate != null) {
-      final diag = StringBuffer(
-        l10n.chatSessionCacheActiveHitRate(
-          (activeHitRate * 100).toStringAsFixed(1),
-        ),
-      );
-      if (health.midSessionResets > 0) {
-        diag.write(' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}');
-      }
-      buffer.write('\n${diag.toString()}');
-
-      final activeProvider = widget.viewModel.config.activeLlmProvider;
-      final activeModel = activeProvider.activeModel;
-      final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
-          .toLowerCase();
-      const officialHosts = {
-        'api.openai.com',
-        'api.anthropic.com',
-        'generativelanguage.googleapis.com',
-        'api.deepseek.com',
-      };
-      if (health.midSessionResets > 0 &&
-          activeModel.cacheConfig.affinity == LlmCacheAffinity.off &&
-          (host == null || !officialHosts.contains(host))) {
-        buffer.write('\n${l10n.chatSessionCacheAffinityHint}');
-      }
-    }
-    return buffer.toString();
-  }
+  String _buildSessionUsageTooltip(AppLocalizations l10n) =>
+      buildChatSessionUsageTooltip(widget.viewModel, l10n);
 }
 
-/// 合并的模型与思考档位选择弹窗：含实时搜索框、思考强度分段控制与模型列表
+/// 合并的预设、模型与思考档位选择弹窗：含实时搜索框、可选预设条、思考强度分段控制与模型列表
 class _ModelThinkingPickerSheet extends StatefulWidget {
   final StudioViewModel viewModel;
+  final bool showPresets;
 
-  const _ModelThinkingPickerSheet({required this.viewModel});
+  const _ModelThinkingPickerSheet({
+    required this.viewModel,
+    this.showPresets = false,
+  });
 
   @override
   State<_ModelThinkingPickerSheet> createState() =>
       _ModelThinkingPickerSheetState();
 }
 
+enum _ChatPickerSection { models, presets }
+
 class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   String _query = '';
+  _ChatPickerSection _section = _ChatPickerSection.models;
 
   @override
   Widget build(BuildContext context) {
@@ -201,12 +238,18 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
     final l10n = context.l10n;
 
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: Listenable.merge([widget.viewModel, widget.viewModel.chat]),
       builder: (context, _) {
         final activeProvider = widget.viewModel.config.activeLlmProvider;
         final activeModel = activeProvider.activeModel;
         final currentEffort = widget.viewModel.currentThinkingEffort;
         final availableLevels = activeModel.availableThinkingLevels;
+        final presets = widget.viewModel.presets;
+        final currentPreset = widget.viewModel.chat.currentPreset;
+        final showSectionTabs = widget.showPresets && presets.isNotEmpty;
+        final isPresetsSection =
+            showSectionTabs && _section == _ChatPickerSection.presets;
+
         final filteredModels = _query.isEmpty
             ? activeProvider.models
             : activeProvider.models
@@ -216,6 +259,15 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                         m.id.toLowerCase().contains(_query),
                   )
                   .toList();
+        final filteredPresets = _query.isEmpty
+            ? presets
+            : presets
+                  .where(
+                    (p) =>
+                        p.name.toLowerCase().contains(_query) ||
+                        p.description.toLowerCase().contains(_query),
+                  )
+                  .toList();
 
         return Padding(
           padding: const EdgeInsets.all(12),
@@ -223,29 +275,80 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (showSectionTabs) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppSegmentedCardBar<_ChatPickerSection>(
+                        key: const ValueKey('chat_preset_selector'),
+                        items: [
+                          AppSegmentedItem<_ChatPickerSection>(
+                            key: const ValueKey('chat_picker_tab_models'),
+                            value: _ChatPickerSection.models,
+                            label: l10n.settingsTabModels,
+                          ),
+                          AppSegmentedItem<_ChatPickerSection>(
+                            key: const ValueKey('chat_picker_tab_presets'),
+                            value: _ChatPickerSection.presets,
+                            label: l10n.settingsTabPresets,
+                          ),
+                        ],
+                        selectedValue: _section,
+                        expand: true,
+                        radius: AppRadius.pill,
+                        itemPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        fontSize: 12.5,
+                        onValueChanged: (next) =>
+                            setState(() => _section = next),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      size: 32,
+                      iconSize: 16,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.close,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+
               Row(
                 children: [
                   Expanded(
                     child: AppSearchField(
                       key: const ValueKey('chat_model_search_field'),
-                      hintText: l10n.settingsSearchModelHint,
+                      hintText: isPresetsSection
+                          ? l10n.settingsTabPresets
+                          : l10n.settingsSearchModelHint,
                       debounceDuration: Duration.zero,
                       onChanged: (q) =>
                           setState(() => _query = q.trim().toLowerCase()),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  AppIconButton(
-                    icon: Icons.close_rounded,
-                    size: 32,
-                    iconSize: 16,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.close,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+                  if (!showSectionTabs) ...[
+                    const SizedBox(width: 6),
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      size: 32,
+                      iconSize: 16,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.close,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
                 ],
               ),
-              if (activeModel.supportsThinking &&
+
+              if (!isPresetsSection &&
+                  activeModel.supportsThinking &&
                   availableLevels.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -291,104 +394,228 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
               ],
               const SizedBox(height: 10),
               Flexible(
-                child: filteredModels.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        child: Center(
-                          child: Icon(
-                            Icons.search_off_rounded,
-                            size: 22,
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: EdgeInsets.zero,
-                        shrinkWrap: true,
-                        itemCount: filteredModels.length,
-                        itemBuilder: (context, index) {
-                          final model = filteredModels[index];
-                          final isSelected = model.id == activeModel.id;
-                          return InkWell(
-                            key: ValueKey('chat_model_option_${model.id}'),
-                            // 选定模型后不立即关闭浮层，便于连续调整思考强度
-                            onTap: () =>
-                                widget.viewModel.switchActiveModel(model.id),
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            child: AnimatedContainer(
-                              duration: AppMotion.resolveDuration(
-                                context,
-                                AppMotionDurations.quick,
-                              ),
-                              curve: AppMotionCurves.smoothOut,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 9,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected ? colors.primaryTint : null,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
+                child: isPresetsSection
+                    ? (filteredPresets.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Center(
+                                child: Icon(
+                                  Icons.search_off_rounded,
+                                  size: 22,
+                                  color: colors.textMuted,
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      model.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                        color: isSelected
-                                            ? colors.primary
-                                            : colors.textPrimary,
+                            )
+                          : ListView.builder(
+                              padding: EdgeInsets.zero,
+                              shrinkWrap: true,
+                              itemCount: filteredPresets.length,
+                              itemBuilder: (context, index) {
+                                final preset = filteredPresets[index];
+                                final isSelected =
+                                    preset.id == currentPreset.id;
+                                final desc = preset.description.trim();
+                                return InkWell(
+                                  key: ValueKey(
+                                    'chat_preset_option_${preset.id}',
+                                  ),
+                                  onTap: () =>
+                                      widget.viewModel.selectPreset(preset),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration: AppMotion.resolveDuration(
+                                      context,
+                                      AppMotionDurations.quick,
+                                    ),
+                                    curve: AppMotionCurves.smoothOut,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? colors.primaryTint
+                                          : null,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
                                       ),
                                     ),
-                                  ),
-                                  if (model.isMultimodal) ...[
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      Icons.visibility_outlined,
-                                      size: 13,
-                                      color: colors.success,
-                                    ),
-                                  ],
-                                  if (model.supportsThinking) ...[
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      Icons.psychology_outlined,
-                                      size: 13,
-                                      color: colors.primary,
-                                    ),
-                                  ],
-                                  const SizedBox(width: 8),
-                                  AppIconSwap(
-                                    swapKey: isSelected,
-                                    enableBlur: false,
-                                    duration: AppMotionDurations.quick,
-                                    child: isSelected
-                                        ? Icon(
-                                            Icons.check_rounded,
-                                            key: const ValueKey(true),
-                                            size: 16,
-                                            color: colors.primary,
-                                          )
-                                        : const SizedBox(
-                                            key: ValueKey(false),
-                                            width: 16,
-                                            height: 16,
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.tune_rounded,
+                                          size: 15,
+                                          color: isSelected
+                                              ? colors.primary
+                                              : colors.textMuted,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                preset.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                  color: isSelected
+                                                      ? colors.primary
+                                                      : colors.textPrimary,
+                                                ),
+                                              ),
+                                              if (desc.isNotEmpty) ...[
+                                                const SizedBox(height: 1.5),
+                                                Text(
+                                                  desc,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: colors.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        AppIconSwap(
+                                          swapKey: isSelected,
+                                          enableBlur: false,
+                                          duration: AppMotionDurations.quick,
+                                          child: isSelected
+                                              ? Icon(
+                                                  Icons.check_rounded,
+                                                  key: const ValueKey(true),
+                                                  size: 16,
+                                                  color: colors.primary,
+                                                )
+                                              : const SizedBox(
+                                                  key: ValueKey(false),
+                                                  width: 16,
+                                                  height: 16,
+                                                ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ],
+                                );
+                              },
+                            ))
+                    : (filteredModels.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Center(
+                                child: Icon(
+                                  Icons.search_off_rounded,
+                                  size: 22,
+                                  color: colors.textMuted,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            )
+                          : ListView.builder(
+                              padding: EdgeInsets.zero,
+                              shrinkWrap: true,
+                              itemCount: filteredModels.length,
+                              itemBuilder: (context, index) {
+                                final model = filteredModels[index];
+                                final isSelected = model.id == activeModel.id;
+                                return InkWell(
+                                  key: ValueKey(
+                                    'chat_model_option_${model.id}',
+                                  ),
+                                  // 选定模型后不立即关闭浮层，便于连续调整思考强度
+                                  onTap: () => widget.viewModel
+                                      .switchActiveModel(model.id),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration: AppMotion.resolveDuration(
+                                      context,
+                                      AppMotionDurations.quick,
+                                    ),
+                                    curve: AppMotionCurves.smoothOut,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? colors.primaryTint
+                                          : null,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            model.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: isSelected
+                                                  ? colors.primary
+                                                  : colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        if (model.isMultimodal) ...[
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            Icons.visibility_outlined,
+                                            size: 13,
+                                            color: colors.success,
+                                          ),
+                                        ],
+                                        if (model.supportsThinking) ...[
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            Icons.psychology_outlined,
+                                            size: 13,
+                                            color: colors.primary,
+                                          ),
+                                        ],
+                                        const SizedBox(width: 8),
+                                        AppIconSwap(
+                                          swapKey: isSelected,
+                                          enableBlur: false,
+                                          duration: AppMotionDurations.quick,
+                                          child: isSelected
+                                              ? Icon(
+                                                  Icons.check_rounded,
+                                                  key: const ValueKey(true),
+                                                  size: 16,
+                                                  color: colors.primary,
+                                                )
+                                              : const SizedBox(
+                                                  key: ValueKey(false),
+                                                  width: 16,
+                                                  height: 16,
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            )),
               ),
             ],
           ),

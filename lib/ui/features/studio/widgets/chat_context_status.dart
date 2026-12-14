@@ -18,6 +18,7 @@ class ChatContextStatus extends StatelessWidget {
   final String modelName;
   final String sessionUsage;
   final bool compact;
+  final bool preferAbove;
 
   const ChatContextStatus({
     super.key,
@@ -25,6 +26,7 @@ class ChatContextStatus extends StatelessWidget {
     required this.modelName,
     required this.sessionUsage,
     this.compact = false,
+    this.preferAbove = false,
   });
 
   String _status(AppLocalizations l10n) =>
@@ -41,7 +43,7 @@ class ChatContextStatus extends StatelessWidget {
   void _showDetails(BuildContext context) {
     showAnchoredPopover<void>(
       context: context,
-      preferAbove: false,
+      preferAbove: preferAbove,
       maxWidth: 320,
       maxHeight: 380,
       builder: (popoverContext) => SingleChildScrollView(

@@ -132,7 +132,7 @@ class GenerateDock extends StatelessWidget {
                         color: buttonFg.withValues(alpha: 0.14),
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                     ),
                     onPressed: isInpaintTab

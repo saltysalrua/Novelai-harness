@@ -2604,7 +2604,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatModelNoVisionBeforeSendNotice => '当前模型不支持图片输入，发送前请切换到多模态模型';
 
   @override
-  String get chatInputHint => '输入绘画构思，@ 关联词库角色，或 /nai 快速生图...';
+  String get chatInputHint => '输入消息...';
 
   @override
   String get chatCharacterMentionHeader => '词库角色';

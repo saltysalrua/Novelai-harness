@@ -14,6 +14,12 @@ import '../theme/theme_context_extensions.dart';
 /// 核心职责：
 /// 统一悬浮工具条的背景层级、边框、自适应立体阴影与圆角标尺，可选毛玻璃质感，
 /// 消除业务层重复拼接 `BoxDecoration` 与硬编码阴影。
+/// 悬浮容器材质预设：
+/// - [card]：沿用主题卡片底色、默认描边与立体阴影（向后兼容既有调用）
+/// - [glassPill]：L1 轻质毛玻璃胶囊（顶部状态/快捷条，sigma=18）
+/// - [glassDock]：L1 主悬浮毛玻璃坞（底部主操作坞/输入坞，sigma=22）
+enum AppFloatingDockSurface { card, glassPill, glassDock }
+
 class AppFloatingDock extends StatelessWidget {
   /// 坞内子组件 (通常为 Row 或 Column 组合的工具项)
   final Widget child;
@@ -27,20 +33,23 @@ class AppFloatingDock extends StatelessWidget {
   /// 圆角半径，默认为 [AppRadius.md] (8px)
   final double radius;
 
-  /// 自定义阴影；若未提供则使用 [context.shadowElevated] (亮暗自适应)
+  /// 自定义阴影；若未提供则按 [surface] 与主题亮度自动解析
   final List<BoxShadow>? shadows;
 
-  /// 自定义背景色；若未提供则使用 [AppColorsExtension.cardBackground]
+  /// 自定义背景色；若未提供则按 [surface] 与主题亮度自动解析
   final Color? backgroundColor;
 
-  /// 自定义边框颜色；若未提供则使用 [AppColorsExtension.borderDefault]
+  /// 自定义边框颜色；若未提供则按 [surface] 与主题亮度自动解析
   final Color? borderColor;
 
-  /// 是否启用毛玻璃背景模糊效果
+  /// 悬浮表面材质预设 (默认 [AppFloatingDockSurface.card])
+  final AppFloatingDockSurface surface;
+
+  /// 是否启用毛玻璃背景模糊效果 (glassPill / glassDock 预设默认开启)
   final bool enableBlur;
 
-  /// 毛玻璃模糊 Sigma，默认 12.0
-  final double blurSigma;
+  /// 毛玻璃模糊 Sigma，未指定时按 [surface] 自动选取
+  final double? blurSigma;
 
   const AppFloatingDock({
     super.key,
@@ -51,30 +60,67 @@ class AppFloatingDock extends StatelessWidget {
     this.shadows,
     this.backgroundColor,
     this.borderColor,
+    this.surface = AppFloatingDockSurface.card,
     this.enableBlur = false,
-    this.blurSigma = 12.0,
+    this.blurSigma,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final effectiveBg = backgroundColor ?? colors.cardBackground;
-    final effectiveBorder = borderColor ?? colors.borderDefault;
-    final effectiveShadows = shadows ?? context.shadowElevated;
+    final brightness = Theme.of(context).brightness;
+    final isGlassSurface = surface != AppFloatingDockSurface.card;
+    final shouldBlur = enableBlur || isGlassSurface;
+    final effectiveSigma =
+        blurSigma ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill => AppGlass.pillBlurSigma,
+          AppFloatingDockSurface.glassDock => AppGlass.dockBlurSigma,
+          AppFloatingDockSurface.card => 12.0,
+        };
+    final isDark = brightness == Brightness.dark;
+    final effectiveBg =
+        backgroundColor ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
+            alpha: isDark ? 0.80 : 0.86,
+          ),
+          AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
+            alpha: isDark ? 0.90 : 0.93,
+          ),
+          AppFloatingDockSurface.card =>
+            shouldBlur
+                ? colors.cardBackground.withValues(alpha: 0.88)
+                : colors.cardBackground,
+        };
+    final effectiveBorder =
+        borderColor ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill ||
+          AppFloatingDockSurface.glassDock => AppGlass.border(brightness),
+          AppFloatingDockSurface.card => colors.borderDefault,
+        };
+    final effectiveShadows =
+        shadows ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill => AppGlass.pillShadows(brightness),
+          AppFloatingDockSurface.glassDock => AppGlass.dockShadows(brightness),
+          AppFloatingDockSurface.card => context.shadowElevated,
+        };
     final borderRadius = BorderRadius.circular(radius);
 
     Widget content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: enableBlur ? effectiveBg.withValues(alpha: 0.88) : effectiveBg,
+        color: effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: enableBlur ? null : effectiveShadows,
+        boxShadow: shouldBlur ? null : effectiveShadows,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
 
-    if (enableBlur) {
+    if (shouldBlur) {
       content = RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -84,7 +130,10 @@ class AppFloatingDock extends StatelessWidget {
           child: ClipRRect(
             borderRadius: borderRadius,
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              filter: ImageFilter.blur(
+                sigmaX: effectiveSigma,
+                sigmaY: effectiveSigma,
+              ),
               child: content,
             ),
           ),

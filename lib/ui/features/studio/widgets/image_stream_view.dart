@@ -63,6 +63,8 @@ class CanvasStreamController {
   double _maxCardWidth = 0;
   double _maxCardHeight = 0;
   bool _compact = false;
+  double _compactTopReserve = 66.0;
+  double _compactBottomReserve = 154.0;
   int _anchorEpoch = 0;
 
   /// 是否正在程序化调整滚动锚点 (期间暂停"居中图自动选中"检测)
@@ -82,12 +84,16 @@ class CanvasStreamController {
     required double maxCardWidth,
     required double maxCardHeight,
     required bool compact,
+    double compactTopReserve = 66.0,
+    double compactBottomReserve = 154.0,
   }) {
     _viewModel = viewModel;
     _viewportHeight = viewportHeight;
     _maxCardWidth = maxCardWidth;
     _maxCardHeight = maxCardHeight;
     _compact = compact;
+    _compactTopReserve = compactTopReserve;
+    _compactBottomReserve = compactBottomReserve;
   }
 
   /// 基于所有历史图真实宽高比计算目标卡片居中的精确滚动偏移
@@ -135,12 +141,15 @@ class CanvasStreamController {
     if (cardIndex < 0 || cardIndex >= itemParams.length) return null;
     if (itemParams.length <= 1) return 0.0;
 
-    final topPadding = canvasStreamCenteringPadding(
+    final calculatedTopPadding = canvasStreamCenteringPadding(
       _viewportHeight,
       itemParams.first,
       _maxCardWidth,
       _maxCardHeight,
     );
+    final topPadding = _compact
+        ? math.max(_compactTopReserve, calculatedTopPadding)
+        : calculatedTopPadding;
     final calculatedBottomPadding = canvasStreamCenteringPadding(
       _viewportHeight,
       itemParams.last,
@@ -148,7 +157,7 @@ class CanvasStreamController {
       _maxCardHeight,
     );
     final bottomPadding = _compact
-        ? math.max(76.0, calculatedBottomPadding)
+        ? math.max(_compactBottomReserve, calculatedBottomPadding)
         : calculatedBottomPadding;
 
     var offset = topPadding;
@@ -391,6 +400,10 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     // 当且仅当正在编辑角色/水印位置，且当前选中的图与目标比例不匹配(或画板无图)时展示临时占位符
     final showPositionPlaceholder = isEditingPositions && !isAspectMatching;
 
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final compactTopReserve = mediaPadding.top + 66.0;
+    final compactBottomReserve = mediaPadding.bottom + 154.0;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxCardHeight = (constraints.maxHeight - 64).clamp(240.0, 1600.0);
@@ -404,6 +417,8 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           maxCardWidth: maxCardWidth,
           maxCardHeight: maxCardHeight,
           compact: widget.compact,
+          compactTopReserve: compactTopReserve,
+          compactBottomReserve: compactBottomReserve,
         );
 
         final firstCardParams = (isGenerating || showPositionPlaceholder)
@@ -413,13 +428,17 @@ class _ImageStreamViewState extends State<ImageStreamView> {
             ? gallery.last.params
             : viewModel.params;
 
-        // 精准动态上下内边距：使顶部第一张图与底部最后一张图在视口中能够 100% 垂直居中展示
-        final topPadding = canvasStreamCenteringPadding(
+        // 精准动态上下内边距：使顶部第一张图与底部最后一张图在视口中能够 100% 垂直居中展示，
+        // 移动端全出血瀑布流额外避让顶部与底部毛玻璃悬浮胶囊。
+        final calculatedTopPadding = canvasStreamCenteringPadding(
           constraints.maxHeight,
           firstCardParams,
           maxCardWidth,
           maxCardHeight,
         );
+        final topPadding = widget.compact
+            ? math.max(compactTopReserve, calculatedTopPadding)
+            : calculatedTopPadding;
         final calculatedBottomPadding = canvasStreamCenteringPadding(
           constraints.maxHeight,
           lastCardParams,
@@ -427,7 +446,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           maxCardHeight,
         );
         final bottomPadding = widget.compact
-            ? math.max(76.0, calculatedBottomPadding)
+            ? math.max(compactBottomReserve, calculatedBottomPadding)
             : calculatedBottomPadding;
 
         // 占位符与历史图总数 (生成中或比例不匹配的位置编辑模式下头部多一个占位符)
@@ -462,20 +481,20 @@ class _ImageStreamViewState extends State<ImageStreamView> {
               compact: widget.compact,
             );
           }
+          final singleTop = widget.compact ? compactTopReserve : 24.0;
+          final singleBottom = widget.compact ? compactBottomReserve : 24.0;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               20,
-              24,
+              singleTop,
               20,
-              widget.compact ? 84 : 24,
+              singleBottom,
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 48).clamp(
-                  0.0,
-                  double.infinity,
-                ),
+                minHeight: (constraints.maxHeight - singleTop - singleBottom)
+                    .clamp(0.0, double.infinity),
               ),
               child: Center(child: card),
             ),
