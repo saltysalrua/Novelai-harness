@@ -435,9 +435,30 @@ class _StudioViewState extends State<StudioView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Windows/Linux 窄屏桌面窗口统一复用 CustomTitleBar，与宽屏/设置页像素级一致；
+        // Windows/Linux 窄屏桌面窗口统一复用 CustomTitleBar，背景色随双舞台/覆盖层实时无缝融合；
         // Android/iOS/macOS 零占用，保持移动端 100% 全出血。
-        if (showDesktopTitleBar) const CustomTitleBar(),
+        if (showDesktopTitleBar)
+          AnimatedBuilder(
+            animation: _mobilePageController,
+            builder: (context, _) {
+              final colors = context.colors;
+              final Color bgColor;
+              if (hasAnyFullOverlay) {
+                bgColor = colors.canvasBackground;
+              } else {
+                final page = _mobilePageController.positions.length == 1
+                    ? (_mobilePageController.page ??
+                          _mobilePageIndex.toDouble())
+                    : _mobilePageIndex.toDouble();
+                bgColor = Color.lerp(
+                  colors.canvasBackground,
+                  colors.cardBackground,
+                  page.clamp(0.0, 1.0),
+                )!;
+              }
+              return CustomTitleBar(backgroundColor: bgColor);
+            },
+          ),
 
         Expanded(
           child: Stack(

@@ -7,7 +7,17 @@ import 'window_controls.dart';
 
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
 class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
-  const CustomTitleBar({super.key});
+  /// 标题栏背景色 (缺省跟随 [AppColorsExtension.canvasBackground])
+  final Color? backgroundColor;
+
+  /// 是否在底部绘制 1px 分隔线，默认 false 以与下方画布/页面自然融合
+  final bool showBottomBorder;
+
+  const CustomTitleBar({
+    super.key,
+    this.backgroundColor,
+    this.showBottomBorder = false,
+  });
 
   @override
   Size get preferredSize => Size.fromHeight(
@@ -28,10 +38,12 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
       child: Container(
         height: widget.preferredSize.height,
         decoration: BoxDecoration(
-          color: colors.canvasBackground,
-          border: Border(
-            bottom: BorderSide(color: colors.borderDefault, width: 1),
-          ),
+          color: widget.backgroundColor ?? colors.canvasBackground,
+          border: widget.showBottomBorder
+              ? Border(
+                  bottom: BorderSide(color: colors.borderDefault, width: 1),
+                )
+              : null,
         ),
         child: Row(
           children: [
