@@ -119,12 +119,28 @@ class SessionLogService implements SessionRecorder {
   /// 串行写队列，保证 JSONL 行序与写入顺序一致
   Future<void> _queue = Future.value();
 
+  /// 孤儿附件回收独立后台队列：与 JSONL 写队列解耦，避免批量删会话后刷新列表被全盘扫描阻塞
+  Future<void> _pruneQueue = Future.value();
+
   /// 将写操作串行排入 [_queue]，隔离单次 I/O 异常避免写队列永久毒化。
   Future<T> _enqueue<T>(Future<T> Function() action) {
     final next = _queue.then((_) => action());
     _queue = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
+
+  /// 将附件垃圾回收排入独立后台队列（互不并发，且不阻塞列表刷新/切会话）
+  Future<T> _enqueuePrune<T>(Future<T> Function() action) {
+    final next = _pruneQueue.then((_) => action());
+    _pruneQueue = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  /// 仅等待 JSONL 写入队列落盘（不等待后台孤儿附件 GC）
+  Future<void> flushWrites() => _queue;
+
+  /// 兼容内部别名
+  Future<void> _flushWrites() => _queue;
 
   /// 列表只缓存轻量元数据；文件大小/修改时间变化时才重新解析。
   final _sessionInfoCache =
@@ -204,17 +220,20 @@ class SessionLogService implements SessionRecorder {
     }
   }
 
-  /// 启动专用合并入口：仅启动一次后台 Isolate，一次性接管最新会话并读取其完整快照与上下文状态，
-  /// 避免 `init()` + `loadLatestSessionAsync()` 连续两次扫描目录并全量解析同一个大 JSONL 文件。
+  /// 启动专用合并入口：仅启动一次后台 Isolate，优先接管上次选中的 [preferredSessionId]
+  /// （若已不存在则回退最新会话文件），并一次性读取其完整快照与上下文状态。
   Future<({SessionSnapshot? snapshot, Map<String, Object?> contextState})>
-  initAndLoadLatest({String? baseDir}) async {
+  initAndLoadLatest({String? baseDir, String? preferredSessionId}) async {
     final dirPath = await resolveBaseDir(baseDir: baseDir);
     final dir = Directory(dirPath);
     await dir.create(recursive: true);
     _baseDir = dir;
 
     final epoch = ++_sessionLoadEpoch;
-    final loaded = await runIsolated(_initAndLoadLatestTask, dirPath);
+    final loaded = await runIsolated(_initAndLoadLatestTask, (
+      directory: dirPath,
+      preferredSessionId: preferredSessionId,
+    ));
     if (epoch != _sessionLoadEpoch || loaded == null) {
       return (snapshot: null, contextState: const <String, Object?>{});
     }
@@ -236,8 +255,12 @@ class SessionLogService implements SessionRecorder {
     SessionSnapshot? snapshot,
     Map<String, Object?> contextState,
   })?
-  _initAndLoadLatestTask(String directory) {
-    final file = _latestSessionInDirectory(directory);
+  _initAndLoadLatestTask(({String directory, String? preferredSessionId}) task) {
+    final preferred = task.preferredSessionId?.trim();
+    final file = (preferred != null && preferred.isNotEmpty)
+        ? (_findSessionInDirectory(task.directory, preferred) ??
+              _latestSessionInDirectory(task.directory))
+        : _latestSessionInDirectory(task.directory);
     if (file == null) return null;
 
     final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
@@ -483,8 +506,11 @@ class SessionLogService implements SessionRecorder {
     return lastKeptId;
   }
 
-  /// 等待所有排队的写入落盘 (测试与退出前调用)
-  Future<void> flush() => _queue;
+  /// 等待所有排队的写入及后台附件清理落盘 (测试与退出前调用)
+  Future<void> flush() async {
+    await _queue;
+    await _pruneQueue;
+  }
 
   // ---------------------------------------------------------------------------
   // 会话管理 (List / Load / Create / Delete / Rename)
@@ -495,7 +521,7 @@ class SessionLogService implements SessionRecorder {
     final dir = _baseDir;
     if (dir == null || !await dir.exists()) return [];
 
-    await flush();
+    await _flushWrites();
 
     final stamps = <String, ({int size, DateTime modified})>{};
     final changed = <String>[];
@@ -549,18 +575,12 @@ class SessionLogService implements SessionRecorder {
     if (file == null) return null;
 
     final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
-    if (snapshot != null) {
-      _currentFile = file;
-      _lastEntryId = snapshot.lastEntryId;
-      _lastRecordedProvider = snapshot.provider;
-      _lastRecordedModelId = snapshot.modelId;
-      _lastRecordedThinkingLevel = snapshot.thinkingLevel;
-    }
+    _adoptLoadedFile(file, snapshot);
     return snapshot;
   }
 
   /// 加载最新会话文件的快照 (消息列表 + 最终模型/思考强度状态)。
-  /// 文件不存在或无可恢复消息时返回 null。
+  /// 文件不存在或无可恢复消息时返回 null，但若文件存在仍接管为当前活跃文件以防串写。
   SessionSnapshot? loadLatestSession() {
     _sessionLoadEpoch++;
     if (_baseDir == null) return null;
@@ -568,14 +588,24 @@ class SessionLogService implements SessionRecorder {
     if (file == null) return null;
 
     final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
+    _adoptLoadedFile(file, snapshot);
+    return snapshot;
+  }
+
+  void _adoptLoadedFile(File file, SessionSnapshot? snapshot) {
+    _currentFile = file;
     if (snapshot != null) {
-      _currentFile = file;
       _lastEntryId = snapshot.lastEntryId;
       _lastRecordedProvider = snapshot.provider;
       _lastRecordedModelId = snapshot.modelId;
       _lastRecordedThinkingLevel = snapshot.thinkingLevel;
+    } else {
+      final tail = _SessionLogCodec._tailMetaOfFile(file);
+      _lastEntryId = tail.lastEntryId;
+      _lastRecordedProvider = tail.provider;
+      _lastRecordedModelId = tail.modelId;
+      _lastRecordedThinkingLevel = tail.thinkingLevel;
     }
-    return snapshot;
   }
 
   Future<SessionSnapshot?> loadSessionAsync(String sessionId) =>
@@ -587,33 +617,64 @@ class SessionLogService implements SessionRecorder {
     final directory = _baseDir?.path;
     if (directory == null) return null;
     final epoch = ++_sessionLoadEpoch;
-    await flush();
+    await _flushWrites();
     final loaded = await runIsolated(_readSessionTask, (
       directory: directory,
       sessionId: sessionId,
     ));
     if (epoch != _sessionLoadEpoch) return null;
-    final snapshot = loaded.snapshot;
-    if (snapshot != null && loaded.path != null) {
+    if (loaded.path != null) {
       _currentFile = File(loaded.path!);
-      _lastEntryId = snapshot.lastEntryId;
-      _lastRecordedProvider = snapshot.provider;
-      _lastRecordedModelId = snapshot.modelId;
-      _lastRecordedThinkingLevel = snapshot.thinkingLevel;
+      _lastEntryId = loaded.lastEntryId;
+      _lastRecordedProvider = loaded.provider;
+      _lastRecordedModelId = loaded.modelId;
+      _lastRecordedThinkingLevel = loaded.thinkingLevel;
     }
-    return snapshot;
+    return loaded.snapshot;
   }
 
-  static ({String? path, SessionSnapshot? snapshot}) _readSessionTask(
-    ({String directory, String? sessionId}) task,
-  ) {
+  static ({
+    String? path,
+    SessionSnapshot? snapshot,
+    String? lastEntryId,
+    String? provider,
+    String? modelId,
+    String? thinkingLevel,
+  })
+  _readSessionTask(({String directory, String? sessionId}) task) {
     final directory = task.directory, sessionId = task.sessionId;
     final file = sessionId == null
         ? _latestSessionInDirectory(directory)
         : _findSessionInDirectory(directory, sessionId);
+    if (file == null) {
+      return (
+        path: null,
+        snapshot: null,
+        lastEntryId: null,
+        provider: null,
+        modelId: null,
+        thinkingLevel: null,
+      );
+    }
+    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
+    if (snapshot != null) {
+      return (
+        path: file.path,
+        snapshot: snapshot,
+        lastEntryId: snapshot.lastEntryId,
+        provider: snapshot.provider,
+        modelId: snapshot.modelId,
+        thinkingLevel: snapshot.thinkingLevel,
+      );
+    }
+    final tail = _SessionLogCodec._tailMetaOfFile(file);
     return (
-      path: file?.path,
-      snapshot: file == null ? null : _SessionLogCodec._loadSnapshotFromFile(file),
+      path: file.path,
+      snapshot: null,
+      lastEntryId: tail.lastEntryId,
+      provider: tail.provider,
+      modelId: tail.modelId,
+      thinkingLevel: tail.thinkingLevel,
     );
   }
 
@@ -623,7 +684,7 @@ class SessionLogService implements SessionRecorder {
       throw StateError('SessionLogService 未初始化');
     }
     _sessionLoadEpoch++;
-    await flush();
+    await _flushWrites();
 
     final now = DateTime.now().toUtc();
     final sessionId = _uuidV4();
@@ -659,15 +720,35 @@ class SessionLogService implements SessionRecorder {
   }
 
   /// 删除指定 sessionId 的会话文件
-  Future<bool> deleteSession(String sessionId) async {
-    if (_baseDir == null) return false;
+  Future<bool> deleteSession(String sessionId) async =>
+      (await deleteSessions([sessionId])) > 0;
+
+  /// 单次目录扫描批量删除多个会话及其附属文件，并在后台合并执行至多一次孤儿附件回收。
+  /// 相比逐条调用 [deleteSession]，彻底消除 `O(N²)` 重复全盘扫描与逐条 Isolate 排队。
+  Future<int> deleteSessions(Iterable<String> sessionIds) async {
+    final basePath = _baseDir?.path;
+    if (basePath == null) return 0;
+    final ids = {
+      for (final raw in sessionIds)
+        if (raw.trim().isNotEmpty) raw.trim(),
+    };
+    if (ids.isEmpty) return 0;
+
     _sessionLoadEpoch++;
-    await flush();
+    await _flushWrites();
 
-    final file = _findSessionFileById(sessionId);
-    if (file == null || !file.existsSync()) return false;
+    final result = await runIsolated(_deleteSessionsInDir, (
+      directory: basePath,
+      sessionIds: ids.toList(growable: false),
+    ));
 
-    if (_currentFile?.path == file.path) {
+    if (result.deletedPaths.isEmpty) return 0;
+
+    final deletedSet = result.deletedPaths.toSet();
+    for (final path in deletedSet) {
+      _sessionInfoCache.remove(path);
+    }
+    if (_currentFile != null && deletedSet.contains(_currentFile!.path)) {
       _currentFile = null;
       _lastEntryId = null;
       _lastRecordedProvider = null;
@@ -675,36 +756,65 @@ class SessionLogService implements SessionRecorder {
       _lastRecordedThinkingLevel = null;
     }
 
-    try {
-      file.deleteSync();
-      _sessionInfoCache.remove(file.path);
-      for (final suffix in ['.context.json', '.context.json.tmp', '.sync.tmp']) {
-        final sidecar = File('${file.path}$suffix');
-        if (sidecar.existsSync()) sidecar.deleteSync();
-      }
-      final basePath = _baseDir?.path;
-      if (basePath != null && _hasAttachmentFiles(basePath)) {
-        unawaited(
-          _enqueue(
-            () => runIsolated(
-              _SessionLogCodec._pruneOrphanedAttachmentsInDir,
-              basePath,
-            ),
-          ).catchError((Object _) => 0),
-        );
-      }
-      return true;
-    } catch (_) {
-      return false;
+    if (result.hasAttachments) {
+      unawaited(
+        _enqueuePrune(
+          () => runIsolated(
+            _SessionLogCodec._pruneOrphanedAttachmentsInDir,
+            basePath,
+          ),
+        ).catchError((Object _) => 0),
+      );
     }
+    return result.deletedPaths.length;
+  }
+
+  static ({List<String> deletedPaths, bool hasAttachments}) _deleteSessionsInDir(
+    ({String directory, List<String> sessionIds}) task,
+  ) {
+    final dir = Directory(task.directory);
+    if (!dir.existsSync()) {
+      return (deletedPaths: const [], hasAttachments: false);
+    }
+    final targetIds = task.sessionIds.toSet();
+    final deletedPaths = <String>[];
+
+    try {
+      for (final entity in dir.listSync(followLinks: false)) {
+        if (entity is! File || !entity.path.endsWith('.jsonl')) continue;
+        final id = _SessionLogCodec._extractSessionIdFromFile(entity);
+        if (id == null || !targetIds.contains(id)) continue;
+        try {
+          entity.deleteSync();
+          deletedPaths.add(entity.path);
+          for (final suffix in [
+            '.context.json',
+            '.context.json.tmp',
+            '.sync.tmp',
+          ]) {
+            final sidecar = File('${entity.path}$suffix');
+            if (sidecar.existsSync()) {
+              try {
+                sidecar.deleteSync();
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    return (
+      deletedPaths: deletedPaths,
+      hasAttachments: deletedPaths.isNotEmpty && _hasAttachmentFiles(task.directory),
+    );
   }
 
   /// 清理 `attachments/` 中不再被任何现存会话 `.jsonl` 引用的孤儿图片文件
   Future<int> pruneOrphanedAttachments() async {
     final basePath = _baseDir?.path;
     if (basePath == null || !_hasAttachmentFiles(basePath)) return 0;
-    await flush();
-    return _enqueue(
+    await _flushWrites();
+    return _enqueuePrune(
       () => runIsolated(
         _SessionLogCodec._pruneOrphanedAttachmentsInDir,
         basePath,
@@ -758,7 +868,7 @@ class SessionLogService implements SessionRecorder {
   Future<({String fileName, String jsonl, String? contextJson, DateTime modifiedAt})?>
   exportSessionFiles(String sessionId) async {
     if (_baseDir == null) return null;
-    await flush();
+    await _flushWrites();
     final file = _findSessionFileById(sessionId);
     if (file == null || !file.existsSync()) return null;
     final stat = await file.stat();
@@ -791,7 +901,7 @@ class SessionLogService implements SessionRecorder {
   }) async {
     final dir = _baseDir;
     if (dir == null) return;
-    await flush();
+    await _flushWrites();
     await _enqueue(() async {
       final existing = _findSessionFileById(sessionId);
       final safeBase = p
@@ -821,7 +931,7 @@ class SessionLogService implements SessionRecorder {
     final directory = _baseDir?.path;
     final trimmedTitle = newTitle.trim();
     if (directory == null || trimmedTitle.isEmpty) return;
-    await flush();
+    await _flushWrites();
     final path = await runIsolated(_findSessionPath, (
       directory: directory,
       sessionId: sessionId,
@@ -947,7 +1057,6 @@ class SessionLogService implements SessionRecorder {
       (f) => f.path.endsWith('.jsonl'),
     );
     for (final f in files) {
-      if (f.path.contains(sessionId)) return f;
       final id = _SessionLogCodec._extractSessionIdFromFile(f);
       if (id == sessionId) return f;
     }

@@ -696,7 +696,8 @@ class CanvasQuickGenerateButton extends StatelessWidget {
           estimatedCost: estimatedCost,
           compact: compact,
         );
-        final height = pillEmbedded ? 40.0 : (compact ? 40.0 : 36.0);
+        // 桌面端外高 38px，与左侧参数胶囊 / 保存按钮 (36px 内高 + 1px*2 描边) 像素级等高齐平
+        final height = pillEmbedded ? 40.0 : (compact ? 40.0 : 38.0);
         const radius = AppRadius.pill;
         final fgColor = (!isGenerating && estimatedCost == 0)
             ? context.colors.onPrimary
@@ -719,9 +720,8 @@ class CanvasQuickGenerateButton extends StatelessWidget {
                     ? EdgeInsets.zero
                     : EdgeInsets.symmetric(
                         horizontal: pillEmbedded ? 14 : (compact ? 13 : 15),
-                        vertical: 8,
                       ),
-                alignment: iconOnly ? Alignment.center : null,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: bgColor,
                   borderRadius: BorderRadius.circular(radius),
@@ -821,7 +821,8 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
       key: const Key('canvas_collapsed_quick_dock'),
       surface: AppFloatingDockSurface.glassPill,
       radius: AppRadius.pill,
-      padding: const EdgeInsets.all(4),
+      // 30px 内部控件 + 3px*2 内边距 + 1px*2 边框 = 38px，与右上角 36px+2px 历史键像素级等高对齐
+      padding: const EdgeInsets.all(3),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

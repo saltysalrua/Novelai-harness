@@ -333,7 +333,10 @@ class StudioViewModel extends ChangeNotifier
           baseDir: _sessionLogBaseDir,
         );
         final results = await Future.wait<Object?>([
-          _sessionLog.initAndLoadLatest(baseDir: sessionDir),
+          _sessionLog.initAndLoadLatest(
+            baseDir: sessionDir,
+            preferredSessionId: bootPrefs.activeSessionId,
+          ),
           _usageLedger.init(baseDir: sessionDir),
           _notificationLog.init(baseDir: sessionDir),
         ]);
@@ -348,6 +351,11 @@ class StudioViewModel extends ChangeNotifier
         final snapshot = restored.snapshot;
         if (snapshot != null) {
           chat.restoreSessionSnapshot(snapshot, restored.contextState);
+        }
+        final resolvedSessionId = _sessionLog.currentSessionId;
+        if (resolvedSessionId != null &&
+            resolvedSessionId != bootPrefs.activeSessionId) {
+          unawaited(_configService.saveActiveSessionId(resolvedSessionId));
         }
         _sessionLog.recordModelChange(
           _config.activeLlmProvider.id,

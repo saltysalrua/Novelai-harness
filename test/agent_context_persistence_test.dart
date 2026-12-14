@@ -109,7 +109,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('助手正文显示可引用的回复编号', (tester) async {
+  testWidgets('助手正文不显示回复编号', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -124,7 +124,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('#42'), findsOneWidget);
+    expect(find.text('#42'), findsNothing);
     expect(find.text('回复正文'), findsOneWidget);
   });
 }

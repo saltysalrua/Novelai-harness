@@ -220,7 +220,7 @@ class ChatSessionController extends ChangeNotifier {
     Map<String, Object?> contextState,
   ) {
     if (snapshot.messages.isNotEmpty) {
-      _harness.restoreMessages(snapshot.messages);
+      _harness.setMessages(snapshot.messages);
       _harness.restoreContextState(contextState);
       _sessionModelUsage = {
         for (final e in snapshot.sessionUsage.entries)
@@ -235,6 +235,7 @@ class ChatSessionController extends ChangeNotifier {
     _harness.clearMessages();
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
+    unawaited(_configService.saveActiveSessionId(currentSessionId));
     _broadcastLocal();
   }
 
@@ -462,6 +463,7 @@ class ChatSessionController extends ChangeNotifier {
       if (!_disposed) {
         _streamingText.reset();
         // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
+        unawaited(_configService.saveActiveSessionId(currentSessionId));
         _broadcastLocal();
         await refreshSessions();
       }
@@ -629,7 +631,7 @@ class ChatSessionController extends ChangeNotifier {
       await abortChat();
     }
     _harness.memoryChanged();
-    await _sessionLog.flush();
+    await _sessionLog.flushWrites();
     if (epoch != _sessionNavigationEpoch) return;
     final snapshot = await _sessionLog.loadSessionAsync(sessionId);
     if (epoch != _sessionNavigationEpoch) return;
@@ -658,8 +660,10 @@ class ChatSessionController extends ChangeNotifier {
       );
     } else {
       _harness.setMessages([]);
+      _harness.restoreContextState(_sessionLog.loadContextState());
       _sessionModelUsage = {};
     }
+    unawaited(_configService.saveActiveSessionId(currentSessionId));
     // 新时间线：以当前工作台参数为基线重新起算
     _paramJournal.reset(_host.params);
     _composerRestore = null;
@@ -684,6 +688,7 @@ class ChatSessionController extends ChangeNotifier {
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
     _composerRestore = null;
+    unawaited(_configService.saveActiveSessionId(currentSessionId));
     _host.setStatusMessage(_host.l10n.vmSessionCreated);
     await refreshSessions(notify: false);
     _broadcastLocal();
@@ -692,7 +697,7 @@ class ChatSessionController extends ChangeNotifier {
   /// 删除指定会话
   Future<void> deleteSession(String sessionId) => deleteSessions([sessionId]);
 
-  /// 批量删除只刷新一次；先中止当前会话，避免删除后又被流式记录重新写回。
+  /// 批量删除只扫描并刷新一次；先中止当前会话，避免删除后又被流式记录重新写回。
   Future<void> deleteSessions(Iterable<String> sessionIds) async {
     final ids = sessionIds.toSet();
     if (ids.isEmpty) return;
@@ -700,9 +705,7 @@ class ChatSessionController extends ChangeNotifier {
     final isCurrent = ids.contains(currentSessionId);
     if (isCurrent && _isChatStreaming) await abortChat();
     if (isCurrent) _harness.memoryChanged();
-    for (final id in ids) {
-      await _sessionLog.deleteSession(id);
-    }
+    await _sessionLog.deleteSessions(ids);
     await _host.recordSessionTombstones(ids);
     _syncChangeBus?.markDirty(SyncChangeSource.sessions);
     if (isCurrent) {

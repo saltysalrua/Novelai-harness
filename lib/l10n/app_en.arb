@@ -1270,6 +1270,25 @@
   "rewindSelectPrompt": "Please select a turn to rewind above",
   "rewindCancelButton": "Cancel",
   "rewindConfirmButton": "Rewind to This Checkpoint",
+  "rewindDiscardSummary": "{count, plural, =1{Undoes 1 later turn; returns this message to input} other{Undoes {count} later turns; returns this message to input}}",
+  "@rewindDiscardSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "rewindRestoreOnlySummary": "Returns this message to input without sending",
+  "rewindImageAttachments": "{count, plural, =1{1 image} other{{count} images}}",
+  "@rewindImageAttachments": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "rewindToolCallsCount": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@rewindToolCallsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "sessionRenameTitle": "Rename Session",
   "sessionRenameHint": "Enter a new session name...",
   "sessionSave": "Save",
@@ -1305,6 +1324,13 @@
       "count": { "type": "int" }
     }
   },
+  "sessionGroupToday": "Today",
+  "sessionGroupYesterday": "Yesterday",
+  "sessionGroupLast7Days": "Last 7 Days",
+  "sessionGroupEarlier": "Earlier",
+  "sessionFilterAll": "All",
+  "sessionFilterEmpty": "Empty",
+  "sessionInvertSelection": "Invert",
   "askCardDefaultHeader": "Question for User",
   "askCardPendingConfirm": "Pending Confirmation",
   "askCardCancel": "Cancel",

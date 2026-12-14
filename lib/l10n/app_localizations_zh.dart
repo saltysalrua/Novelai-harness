@@ -2717,6 +2717,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewindConfirmButton => '回到此时刻';
 
   @override
+  String rewindDiscardSummary(int count) {
+    return '撤回后续 $count 轮，此条消息放回输入框';
+  }
+
+  @override
+  String get rewindRestoreOnlySummary => '此条消息放回输入框，不自动发送';
+
+  @override
+  String rewindImageAttachments(int count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String rewindToolCallsCount(int count) {
+    return '$count 次工具';
+  }
+
+  @override
   String get sessionRenameTitle => '重命名会话';
 
   @override
@@ -2775,6 +2793,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String sessionMessageCount(int count) {
     return '$count 条';
   }
+
+  @override
+  String get sessionGroupToday => '今天';
+
+  @override
+  String get sessionGroupYesterday => '昨天';
+
+  @override
+  String get sessionGroupLast7Days => '近 7 天';
+
+  @override
+  String get sessionGroupEarlier => '更早';
+
+  @override
+  String get sessionFilterAll => '全部';
+
+  @override
+  String get sessionFilterEmpty => '空会话';
+
+  @override
+  String get sessionInvertSelection => '反选';
 
   @override
   String get askCardDefaultHeader => '向用户提问';

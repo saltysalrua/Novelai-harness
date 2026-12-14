@@ -659,4 +659,117 @@ void main() {
       expect(staleSyncTmp.existsSync(), isFalse);
     },
   );
+
+  test(
+    'switching to an empty session updates currentSessionId and does not append into previous session',
+    () async {
+      final sessionA = await service.createSession();
+      service.recordMessage(userMsg('同样的开场白'));
+      service.recordMessage(assistantMsg(content: 'A 的回复'));
+      await service.flush();
+
+      final sessionB = await service.createSession();
+      expect(service.currentSessionId, equals(sessionB.id));
+
+      // 先切回 A，再切回空会话 B（模拟点击历史中的空会话）
+      await service.loadSessionAsync(sessionA.id);
+      expect(service.currentSessionId, equals(sessionA.id));
+
+      final emptySnap = await service.loadSessionAsync(sessionB.id);
+      expect(emptySnap, isNull);
+      expect(service.currentSessionId, equals(sessionB.id));
+
+      // 在 B 中发送同样开场白，绝不能串写拼接到 A 里
+      service.recordMessage(userMsg('同样的开场白'));
+      service.recordMessage(assistantMsg(content: 'B 的回复'));
+      await service.flush();
+
+      final snapA = await service.loadSessionAsync(sessionA.id);
+      final snapB = await service.loadSessionAsync(sessionB.id);
+      expect(snapA!.messages.map((m) => m.content).toList(), [
+        '同样的开场白',
+        'A 的回复',
+      ]);
+      expect(snapB!.messages.map((m) => m.content).toList(), [
+        '同样的开场白',
+        'B 的回复',
+      ]);
+    },
+  );
+
+  test(
+    'initAndLoadLatest restores preferredSessionId instead of newest file, falling back if missing',
+    () async {
+      final older = await service.createSession(title: '较早会话');
+      service.recordMessage(userMsg('旧会话内容'));
+      await service.flush();
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final newer = await service.createSession(title: '最新会话');
+      service.recordMessage(userMsg('新会话内容'));
+      await service.flush();
+
+      final restarted = SessionLogService();
+      final restored = await restarted.initAndLoadLatest(
+        baseDir: tempDir.path,
+        preferredSessionId: older.id,
+      );
+      expect(restarted.currentSessionId, equals(older.id));
+      expect(restored.snapshot!.messages.single.content, equals('旧会话内容'));
+
+      // 首选会话已被删除时回退到最新会话
+      final fallbackSvc = SessionLogService();
+      final fallback = await fallbackSvc.initAndLoadLatest(
+        baseDir: tempDir.path,
+        preferredSessionId: 'deleted-session-id',
+      );
+      expect(fallbackSvc.currentSessionId, equals(newer.id));
+      expect(fallback.snapshot!.messages.single.content, equals('新会话内容'));
+    },
+  );
+
+  test(
+    'deleteSessions removes multiple sessions in one batch and prunes orphaned attachments on flush',
+    () async {
+      final img1 = base64Encode(List<int>.filled(10 * 1024, 71));
+      final imgKeep = base64Encode(List<int>.filled(10 * 1024, 72));
+
+      final toDelete = <String>[];
+      for (var i = 0; i < 6; i++) {
+        final s = await service.createSession(title: 'batch_$i');
+        if (i == 0) {
+          service.recordMessage(
+            AgentMessage(
+              id: 'u_batch_$i',
+              role: AgentRole.user,
+              content: 'img',
+              images: [AgentMessageImage(base64: img1, mimeType: 'image/png')],
+            ),
+          );
+        }
+        toDelete.add(s.id);
+      }
+      final keep = await service.createSession(title: 'keep_session');
+      service.recordMessage(
+        AgentMessage(
+          id: 'u_keep',
+          role: AgentRole.user,
+          content: 'keep',
+          images: [AgentMessageImage(base64: imgKeep, mimeType: 'image/png')],
+        ),
+      );
+      await service.flush();
+
+      final removedCount = await service.deleteSessions(toDelete);
+      expect(removedCount, equals(toDelete.length));
+      final remaining = await service.listSessions();
+      expect(remaining.map((s) => s.id).toList(), equals([keep.id]));
+
+      await service.flush();
+      final attDir = Directory(
+        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+      );
+      expect(attDir.listSync().whereType<File>().length, equals(1));
+    },
+  );
 }

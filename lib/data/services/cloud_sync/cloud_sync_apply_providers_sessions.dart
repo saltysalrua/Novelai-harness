@@ -345,9 +345,11 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           mode == PromptLibrarySyncMode.forcePull) {
         sessionsChanged = true;
         postDownloadApplies.add((downloadedMap) async {
-          for (final delKey in resolved.deletedLocalKeys) {
-            await sessionLog.deleteSession(
-              delKey.replaceFirst('session:', ''),
+          if (resolved.deletedLocalKeys.isNotEmpty) {
+            await sessionLog.deleteSessions(
+              resolved.deletedLocalKeys.map(
+                (delKey) => delKey.replaceFirst('session:', ''),
+              ),
             );
           }
           final allBlobs = <String, Uint8List>{

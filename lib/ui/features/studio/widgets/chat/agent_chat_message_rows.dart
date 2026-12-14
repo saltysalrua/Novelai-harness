@@ -296,7 +296,6 @@ class AssistantMessageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.maybeL10n;
     // 展示层兜底：正文里的 [回复 #N] 标记与残渣一律不上 UI
     final content = ReplyMarker.strip(message.content).trim();
@@ -318,17 +317,6 @@ class AssistantMessageItem extends StatelessWidget {
         builder: (context, hoveredListenable) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (message.replyNumber != null && hasBody)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4, left: 2),
-                child: SelectableText(
-                  '#${message.replyNumber}',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: colors.textMuted.withValues(alpha: 0.72),
-                  ),
-                ),
-              ),
             if (hasProcess)
               AgentProcessTimeline(
                 anchorMessageId: message.id,

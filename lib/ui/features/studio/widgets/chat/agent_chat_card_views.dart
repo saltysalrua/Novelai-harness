@@ -329,49 +329,45 @@ extension _AgentChatCardViews on AgentChatCardState {
     );
   }
 
-  /// 顶部预设切换栏 + 显式回溯 + 会话管理入口 (桌面端保持原布局)
-  Widget _buildPresetHeaderBar() {
-    final colors = context.colors;
-    final currentPreset = widget.viewModel.chat.currentPreset;
-    final presets = widget.viewModel.presets;
+  /// 桌面端无分隔线顶部拆分操作栏：
+  /// 左：会话管理；右：历史回溯 + 新建会话（预设选择已与模型/思考合一移至底栏）。
+  Widget _buildDesktopTopHeader() {
+    final l10n = context.l10n;
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.borderSubtle)),
-      ),
+    return Padding(
+      key: const ValueKey('desktop_chat_top_header'),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
       child: Row(
         children: [
-          Expanded(
-            child: AppDropdown<String>(
-              value: currentPreset.id,
-              danglingLabel: currentPreset.name,
-              variant: AppDropdownVariant.inline,
-              minHeight: 30,
-              menuWidth: 240,
-              items: presets
-                  .map(
-                    (preset) => AppDropdownItem<String>(
-                      value: preset.id,
-                      label: preset.name,
-                      icon: Icons.tune_rounded,
-                      tooltip: preset.description,
-                    ),
-                  )
-                  .toList(),
-              onChanged: (presetId) {
-                final p = presets.firstWhere((e) => e.id == presetId);
-                widget.viewModel.selectPreset(p);
-              },
-            ),
-          ),
-          const SizedBox(width: 6),
           AppIconButton(
+            key: const ValueKey('chat_sessions_button'),
+            icon: Icons.menu_rounded,
+            size: 30,
+            iconSize: 17,
+            radius: AppRadius.pill,
+            tooltip: l10n.chatSessionManagementTooltip,
+            variant: AppIconButtonVariant.ghost,
+            onPressed: () => _switchView(_AgentCardView.sessions),
+          ),
+          const Spacer(),
+          AppIconButton(
+            key: const ValueKey('chat_rewind_button'),
+            icon: Icons.history_rounded,
+            size: 30,
+            iconSize: 16.5,
+            radius: AppRadius.pill,
+            tooltip: l10n.rewindTitle,
+            variant: AppIconButtonVariant.ghost,
+            onPressed: openRewindView,
+          ),
+          const SizedBox(width: 4),
+          AppIconButton(
+            key: const ValueKey('chat_new_session_button'),
             icon: Icons.add_comment_outlined,
-            size: 28,
+            size: 30,
             iconSize: 16,
-            tooltip: context.l10n.sessionNew,
+            radius: AppRadius.pill,
+            tooltip: l10n.sessionNew,
             variant: AppIconButtonVariant.ghost,
             onPressed: widget.viewModel.chat.isChatStreaming
                 ? null
@@ -379,25 +375,6 @@ extension _AgentChatCardViews on AgentChatCardState {
                     await widget.viewModel.chat.createNewSession();
                     if (mounted) _scrollToBottom(animate: false);
                   },
-          ),
-          const SizedBox(width: 4),
-          AppIconButton(
-            key: const ValueKey('chat_rewind_button'),
-            icon: Icons.history_rounded,
-            size: 28,
-            iconSize: 16,
-            tooltip: context.l10n.rewindTitle,
-            variant: AppIconButtonVariant.ghost,
-            onPressed: openRewindView,
-          ),
-          const SizedBox(width: 4),
-          AppIconButton(
-            icon: Icons.forum_outlined,
-            size: 28,
-            iconSize: 16,
-            tooltip: context.l10n.chatSessionManagementTooltip,
-            variant: AppIconButtonVariant.ghost,
-            onPressed: () => _switchView(_AgentCardView.sessions),
           ),
         ],
       ),
@@ -753,65 +730,86 @@ extension _AgentChatCardViews on AgentChatCardState {
   }
 }
 
-/// 单实例方向感知切页动效 (`08-page-side-by-side` 轻量单树版):
-/// 每次仅保留当前激活视图，避免双树叠放导致 GlobalKey 冲突或控件重复；
-/// 切入时按方向滑入 8px 并淡入，静止后自动卸载透明/变换包裹。
-class _ViewSwitchEntrance extends StatefulWidget {
-  final int viewIndex;
-  final Widget child;
+/// 对话卡覆盖层转场容器：
+/// - 底层对话舞台常驻挂载（保持滚轮位置与选区布局有效，杜绝退出瞬间露出外层深底或跳回顶部闪烁）；
+/// - 覆盖视图按触发按钮方位方向进出场：
+///   - 移动端会话管理按钮在左侧：从左侧滑入并退回左侧；
+///   - 回溯历史及桌面端右侧触发按钮：从右侧滑入并退回右侧。
+class _AgentCardOverlayStack extends StatefulWidget {
+  final _AgentCardView? overlayView;
+  final bool compact;
+  final Widget baseChild;
+  final Widget Function(_AgentCardView view) overlayBuilder;
 
-  const _ViewSwitchEntrance({
-    required this.viewIndex,
-    required this.child,
+  const _AgentCardOverlayStack({
+    required this.overlayView,
+    required this.compact,
+    required this.baseChild,
+    required this.overlayBuilder,
   });
 
   @override
-  State<_ViewSwitchEntrance> createState() => _ViewSwitchEntranceState();
+  State<_AgentCardOverlayStack> createState() => _AgentCardOverlayStackState();
 }
 
-class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
+class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
-  late final Animation<double> _opacityAnim;
-  double _direction = 1.0;
-  GlobalKey _childKey = GlobalKey();
+  _AgentCardView? _mountedOverlay;
 
   @override
   void initState() {
     super.initState();
+    _mountedOverlay = widget.overlayView;
     _controller = AnimationController(
       vsync: this,
       duration: AppMotionDurations.fast,
-      value: 1.0,
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          setState(() {});
-        }
-      });
+      reverseDuration: AppMotionDurations.quick,
+      value: widget.overlayView != null ? 1.0 : 0.0,
+    )..addStatusListener(_onAnimationStatus);
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
     );
-    _opacityAnim = Tween<double>(begin: 0.4, end: 1.0).animate(_curved);
+  }
+
+  void _onAnimationStatus(AnimationStatus status) {
+    if (!mounted) return;
+    if (status == AnimationStatus.dismissed && widget.overlayView == null) {
+      setState(() => _mountedOverlay = null);
+    }
   }
 
   @override
-  void didUpdateWidget(_ViewSwitchEntrance oldWidget) {
+  void didUpdateWidget(_AgentCardOverlayStack oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewIndex != widget.viewIndex) {
-      _childKey = GlobalKey();
-      _direction = widget.viewIndex > oldWidget.viewIndex ? 1.0 : -1.0;
-      if (AppMotion.shouldReduceMotion(context)) {
+    final next = widget.overlayView;
+    final prev = oldWidget.overlayView;
+    if (next == prev) return;
+
+    final reduce = AppMotion.shouldReduceMotion(context);
+    if (next != null) {
+      _mountedOverlay = next;
+      if (reduce) {
         _controller.value = 1.0;
       } else {
-        _controller.forward(from: 0.0);
+        _controller.forward(from: prev == null ? 0.0 : _controller.value);
+      }
+    } else {
+      if (reduce) {
+        _controller.value = 0.0;
+        _mountedOverlay = null;
+      } else {
+        _controller.reverse();
       }
     }
   }
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_onAnimationStatus);
     _curved.dispose();
     _controller.dispose();
     super.dispose();
@@ -819,23 +817,80 @@ class _ViewSwitchEntranceState extends State<_ViewSwitchEntrance>
 
   @override
   Widget build(BuildContext context) {
-    final keyedChild = KeyedSubtree(key: _childKey, child: widget.child);
-    if (_controller.isCompleted) return keyedChild;
-    return ClipRect(
-      child: FadeTransition(
-        opacity: _opacityAnim,
-        child: AnimatedBuilder(
-          animation: _curved,
-          child: keyedChild,
-          builder: (context, child) {
-            final t = _curved.value.clamp(0.0, 1.0);
-            return Transform.translate(
-              offset: Offset(_direction * AppMotionDistances.base * (1.0 - t), 0),
-              child: child,
-            );
-          },
+    final activeOverlay = widget.overlayView;
+    final hasActiveOverlay = activeOverlay != null;
+    final mountedView = activeOverlay ?? _mountedOverlay;
+
+    // 底层对话舞台始终保持在 Stack 槽位 1，通过 Offstage 维持 Element、滚动位置与布局有效
+    // （避免卸载重建导致的跳顶闪烁，同时避免遮挡期间干扰语义/文本查找）；
+    // 槽位 0 垫与对话同色的 cardBackground，杜绝淡入淡出时透出外层 canvasBackground 闪烁。
+    final baseLayer = Offstage(
+      offstage: hasActiveOverlay,
+      child: ExcludeFocus(
+        excluding: hasActiveOverlay,
+        child: IgnorePointer(
+          ignoring: hasActiveOverlay,
+          child: widget.baseChild,
         ),
       ),
+    );
+
+    Widget? overlayLayer;
+    if (mountedView != null) {
+      final overlayChild = KeyedSubtree(
+        key: ValueKey('agent_overlay_${mountedView.name}'),
+        child: widget.overlayBuilder(mountedView),
+      );
+      final isExiting = !hasActiveOverlay;
+      // 桌面与移动端会话管理入口均在左上角，统一从左滑入/退回左侧；回溯入口在右上角，从右滑入/退回右侧
+      final enterFromLeft = mountedView == _AgentCardView.sessions;
+      final sign = enterFromLeft ? -1.0 : 1.0;
+      final travel = widget.compact ? 42.0 : 20.0;
+
+      // 保持 FadeTransition + Transform 稳定拓扑，避免动画完成瞬间拆包导致子树重挂载闪烁
+      overlayLayer = Positioned.fill(
+        child: ExcludeFocus(
+          excluding: isExiting,
+          child: ExcludeSemantics(
+            excluding: isExiting,
+            child: IgnorePointer(
+              ignoring: isExiting,
+              child: ClipRect(
+                child: FadeTransition(
+                  opacity: _curved,
+                  child: AnimatedBuilder(
+                    animation: _curved,
+                    child: overlayChild,
+                    builder: (context, child) {
+                      final t = _curved.value.clamp(0.0, 1.0);
+                      return Transform.translate(
+                        offset: Offset(sign * travel * (1.0 - t), 0),
+                        child: child,
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.compact)
+          ColoredBox(color: context.colors.cardBackground)
+        else
+          Card(
+            margin: EdgeInsets.zero,
+            color: context.colors.cardBackground,
+            child: const SizedBox.expand(),
+          ),
+        baseLayer,
+        ?overlayLayer,
+      ],
     );
   }
 }

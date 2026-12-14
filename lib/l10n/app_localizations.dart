@@ -5090,6 +5090,30 @@ abstract class AppLocalizations {
   /// **'回到此时刻'**
   String get rewindConfirmButton;
 
+  /// No description provided for @rewindDiscardSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤回后续 {count} 轮，此条消息放回输入框'**
+  String rewindDiscardSummary(int count);
+
+  /// No description provided for @rewindRestoreOnlySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'此条消息放回输入框，不自动发送'**
+  String get rewindRestoreOnlySummary;
+
+  /// No description provided for @rewindImageAttachments.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 张图片'**
+  String rewindImageAttachments(int count);
+
+  /// No description provided for @rewindToolCallsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 次工具'**
+  String rewindToolCallsCount(int count);
+
   /// No description provided for @sessionRenameTitle.
   ///
   /// In zh, this message translates to:
@@ -5197,6 +5221,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 条'**
   String sessionMessageCount(int count);
+
+  /// No description provided for @sessionGroupToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get sessionGroupToday;
+
+  /// No description provided for @sessionGroupYesterday.
+  ///
+  /// In zh, this message translates to:
+  /// **'昨天'**
+  String get sessionGroupYesterday;
+
+  /// No description provided for @sessionGroupLast7Days.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 7 天'**
+  String get sessionGroupLast7Days;
+
+  /// No description provided for @sessionGroupEarlier.
+  ///
+  /// In zh, this message translates to:
+  /// **'更早'**
+  String get sessionGroupEarlier;
+
+  /// No description provided for @sessionFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get sessionFilterAll;
+
+  /// No description provided for @sessionFilterEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'空会话'**
+  String get sessionFilterEmpty;
+
+  /// No description provided for @sessionInvertSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'反选'**
+  String get sessionInvertSelection;
 
   /// No description provided for @askCardDefaultHeader.
   ///

@@ -418,14 +418,21 @@ class _StudioViewState extends State<StudioView> {
         isLibraryTab || isInpaintOverlay || showComposerOverlay;
     final isMobileHistoryOpen =
         _mobilePageIndex == 0 && _viewModel.layout.canvasHistoryOpen;
+    final isChatOverlayOpen =
+        _mobilePageIndex == 1 &&
+        (_chatCardKey.currentState?.hasOverlayView ?? false);
     final lockHorizontalPageSwipe =
         hasAnyFullOverlay ||
         isAnnotating ||
         isMobileHistoryOpen ||
+        isChatOverlayOpen ||
         (_isChatTextSelected && _mobilePageIndex == 1) ||
         (isEditingPositions && _mobilePageIndex == 0);
     final showStageChrome =
-        !isAnnotating && !isEditingPositions && !isMobileHistoryOpen;
+        !isAnnotating &&
+        !isEditingPositions &&
+        !isMobileHistoryOpen &&
+        !isChatOverlayOpen;
 
     final showDesktopTitleBar =
         !kIsWeb &&

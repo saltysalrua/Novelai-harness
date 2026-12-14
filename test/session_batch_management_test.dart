@@ -44,6 +44,22 @@ void main() {
     expect(vm.chat.messages, isEmpty);
   });
 
+  test('切换至较早会话后重启 StudioViewModel，恢复之前选中的会话而非跳回最新会话', () async {
+    final older = vm.chat.sessions.firstWhere((s) => s.title == '目标 A').id;
+    await vm.chat.switchSession(older);
+    expect(vm.chat.currentSessionId, older);
+    // 让 SharedPreferences 串行写队列落盘
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final restarted = StudioViewModel(sessionLogBaseDir: directory.path);
+    try {
+      await restarted.init();
+      expect(restarted.chat.currentSessionId, older);
+    } finally {
+      restarted.dispose();
+    }
+  });
+
   testWidgets('搜索结果全选后确认批量删除，不删除未命中会话', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

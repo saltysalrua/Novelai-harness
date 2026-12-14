@@ -1270,6 +1270,25 @@
   "rewindSelectPrompt": "请在上方列表中选择要回退的轮次",
   "rewindCancelButton": "取消",
   "rewindConfirmButton": "回到此时刻",
+  "rewindDiscardSummary": "撤回后续 {count} 轮，此条消息放回输入框",
+  "@rewindDiscardSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "rewindRestoreOnlySummary": "此条消息放回输入框，不自动发送",
+  "rewindImageAttachments": "{count} 张图片",
+  "@rewindImageAttachments": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "rewindToolCallsCount": "{count} 次工具",
+  "@rewindToolCallsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "sessionRenameTitle": "重命名会话",
   "sessionRenameHint": "请输入会话新名称...",
   "sessionSave": "保存",
@@ -1305,6 +1324,13 @@
       "count": { "type": "int" }
     }
   },
+  "sessionGroupToday": "今天",
+  "sessionGroupYesterday": "昨天",
+  "sessionGroupLast7Days": "近 7 天",
+  "sessionGroupEarlier": "更早",
+  "sessionFilterAll": "全部",
+  "sessionFilterEmpty": "空会话",
+  "sessionInvertSelection": "反选",
   "askCardDefaultHeader": "向用户提问",
   "askCardPendingConfirm": "待确认",
   "askCardCancel": "取消",

@@ -191,8 +191,9 @@ abstract class _ConfigServiceCore {
   static const String _keyCharacterNegativeHeight =
       'novelai_layout_char_negative_height';
 
-  // Agent 对话草稿输入持久化 Key
+  // Agent 对话草稿与活跃会话持久化 Keys
   static const String _keyChatDraft = 'novelai_chat_draft';
+  static const String _keyActiveSessionId = 'novelai_active_session_id';
 
   // 窗口状态持久化 Keys
   static const String _keyWindowWidth = 'novelai_window_width';

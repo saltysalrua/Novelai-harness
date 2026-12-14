@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_drop_target_overlay.dart';
+import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
@@ -486,12 +488,11 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                               ),
                             ],
 
-                          // 左上角浮动操作栏 (仅桌面端左侧栏收起后平滑浮现：
-                          // 常规画板提供 展开 + 词库/提示词/通知/设置 直达；特殊模式仅保留轻量展开键)
+                          // 左上角浮动操作栏 (与右上角历史键同享 top/inset=14、外高=38px 镜像对齐)
                           if (!widget.compact)
                             Positioned(
-                              top: 8,
-                              left: 8,
+                              top: 14,
+                              left: 14,
                               child: AnimatedBuilder(
                                 animation: _collapsedDockController,
                                 builder: (context, innerChild) {
@@ -529,22 +530,29 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                     (isInpaintTab ||
                                         isEditingPositions ||
                                         isAnnotating)
-                                    ? AppIconButton(
-                                        key: const Key(
-                                          'canvas_expand_sidebar_button',
+                                    ? AppFloatingDock(
+                                        surface:
+                                            AppFloatingDockSurface.glassPill,
+                                        radius: AppRadius.pill,
+                                        padding: EdgeInsets.zero,
+                                        child: AppIconButton(
+                                          key: const Key(
+                                            'canvas_expand_sidebar_button',
+                                          ),
+                                          icon: Icons
+                                              .keyboard_double_arrow_right_rounded,
+                                          size: 36,
+                                          iconSize: 19,
+                                          radius: AppRadius.pill,
+                                          variant: AppIconButtonVariant.ghost,
+                                          tooltip:
+                                              context.l10n.sidebarExpandTooltip,
+                                          onPressed: () {
+                                            Tooltip.dismissAllToolTips();
+                                            viewModel.layout
+                                                .toggleLeftSidebarCollapsed();
+                                          },
                                         ),
-                                        icon: Icons
-                                            .keyboard_double_arrow_right_rounded,
-                                        size: 38,
-                                        iconSize: 20,
-                                        variant: AppIconButtonVariant.elevated,
-                                        tooltip:
-                                            context.l10n.sidebarExpandTooltip,
-                                        onPressed: () {
-                                          Tooltip.dismissAllToolTips();
-                                          viewModel.layout
-                                              .toggleLeftSidebarCollapsed();
-                                        },
                                       )
                                     : CanvasCollapsedQuickDock(
                                         viewModel: viewModel,

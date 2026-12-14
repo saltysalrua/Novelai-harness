@@ -2920,6 +2920,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewindConfirmButton => 'Rewind to This Checkpoint';
 
   @override
+  String rewindDiscardSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Undoes $count later turns; returns this message to input',
+      one: 'Undoes 1 later turn; returns this message to input',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rewindRestoreOnlySummary =>
+      'Returns this message to input without sending';
+
+  @override
+  String rewindImageAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '1 image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rewindToolCallsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get sessionRenameTitle => 'Rename Session';
 
   @override
@@ -2984,6 +3021,27 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get sessionGroupToday => 'Today';
+
+  @override
+  String get sessionGroupYesterday => 'Yesterday';
+
+  @override
+  String get sessionGroupLast7Days => 'Last 7 Days';
+
+  @override
+  String get sessionGroupEarlier => 'Earlier';
+
+  @override
+  String get sessionFilterAll => 'All';
+
+  @override
+  String get sessionFilterEmpty => 'Empty';
+
+  @override
+  String get sessionInvertSelection => 'Invert';
 
   @override
   String get askCardDefaultHeader => 'Question for User';

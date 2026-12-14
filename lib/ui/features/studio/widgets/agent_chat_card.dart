@@ -16,7 +16,6 @@ import '../../../../data/models/novelai_models.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
@@ -616,12 +615,16 @@ class AgentChatCardState extends State<AgentChatCard> {
     return true;
   }
 
-  /// 三视图切换单一入口：回对话主视图时同步贴底
+  /// 三视图切换单一入口：底图对话列表常驻保活，退出覆盖层时保留原阅读位置并恢复焦点
   void _switchView(_AgentCardView view) {
     if (_currentView == view) return;
     setState(() => _currentView = view);
     if (view == _AgentCardView.chat) {
-      _scrollToBottom(animate: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _currentView == _AgentCardView.chat) {
+          _cardFocusNode.requestFocus();
+        }
+      });
     }
     widget.onOverlayViewChanged?.call();
   }
@@ -696,79 +699,62 @@ class AgentChatCardState extends State<AgentChatCard> {
           _syncScrollToBottomButton();
         }
 
-        final Widget activeView = switch (_currentView) {
-          _AgentCardView.sessions => widget.compact
-              ? ColoredBox(
-                  color: context.colors.cardBackground,
-                  child: SafeArea(
-                    bottom: false,
-                    child: AgentSessionListView(
-                      viewModel: widget.viewModel,
-                      onBack: () => _switchView(_AgentCardView.chat),
-                    ),
+        final hasOverlay = _currentView != _AgentCardView.chat;
+        final chatStage = Focus(
+          focusNode: _cardFocusNode,
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.escape) {
+              (widget.onEscape ?? _handleEscKey)();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: widget.compact
+              ? _buildCompactChatStage()
+              : Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 顶部无分隔线拆分操作栏（左：会话管理 / 右：回溯 + 新建）
+                      _buildDesktopTopHeader(),
+
+                      // 对话消息流展示区域 (列表 + 悬浮回到底部按钮)
+                      Expanded(
+                        child: _buildChatMessageStage(floatingChrome: false),
+                      ),
+
+                      // 底部控制与消息输入区
+                      AgentChatInputBar(
+                        viewModel: widget.viewModel,
+                        compact: false,
+                        onSent: _scrollToBottom,
+                      ),
+                    ],
                   ),
-                )
-              : AgentSessionListView(
-                  viewModel: widget.viewModel,
-                  onBack: () => _switchView(_AgentCardView.chat),
                 ),
-          _AgentCardView.rewind => widget.compact
-              ? ColoredBox(
-                  color: context.colors.cardBackground,
-                  child: SafeArea(
-                    bottom: false,
-                    child: AgentRewindView(
-                      viewModel: widget.viewModel,
-                      onBack: () => _switchView(_AgentCardView.chat),
-                      compact: true,
-                    ),
-                  ),
-                )
-              : AgentRewindView(
-                  viewModel: widget.viewModel,
-                  onBack: () => _switchView(_AgentCardView.chat),
-                  compact: false,
-                ),
-          _AgentCardView.chat => Focus(
-            focusNode: _cardFocusNode,
-            autofocus: true,
-            onKeyEvent: (node, event) {
-              if (event is KeyDownEvent &&
-                  event.logicalKey == LogicalKeyboardKey.escape) {
-                (widget.onEscape ?? _handleEscKey)();
-                return KeyEventResult.handled;
-              }
-              return KeyEventResult.ignored;
-            },
-            child: widget.compact
-                ? _buildCompactChatStage()
-                : Card(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 顶部预设选择栏与会话/回溯管理按钮
-                        _buildPresetHeaderBar(),
+        );
 
-                        // 对话消息流展示区域 (列表 + 悬浮回到底部按钮)
-                        Expanded(child: _buildChatMessageStage(floatingChrome: false)),
-
-                        // 底部控制与消息输入区
-                        AgentChatInputBar(
-                          viewModel: widget.viewModel,
-                          compact: false,
-                          onSent: _scrollToBottom,
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-        };
-
-        return _ViewSwitchEntrance(
-          viewIndex: _currentView.index,
-          child: activeView,
+        return _AgentCardOverlayStack(
+          overlayView: hasOverlay ? _currentView : null,
+          compact: widget.compact,
+          baseChild: chatStage,
+          overlayBuilder: (view) => switch (view) {
+            _AgentCardView.sessions => AgentSessionListView(
+              viewModel: widget.viewModel,
+              onBack: () => _switchView(_AgentCardView.chat),
+              compact: widget.compact,
+            ),
+            _AgentCardView.rewind => AgentRewindView(
+              viewModel: widget.viewModel,
+              onBack: () => _switchView(_AgentCardView.chat),
+              compact: widget.compact,
+            ),
+            _AgentCardView.chat => const SizedBox.shrink(),
+          },
         );
       },
     );

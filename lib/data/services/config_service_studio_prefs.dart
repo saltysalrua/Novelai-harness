@@ -22,6 +22,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       double characterPromptHeight,
       double characterNegativeHeight,
       String chatDraft,
+      String? activeSessionId,
       NaiGenerationParams generation,
       InpaintParams inpaint,
     })
@@ -96,6 +97,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       characterNegativeHeight:
           prefs.getDouble(_ConfigServiceCore._keyCharacterNegativeHeight) ?? 56.0,
       chatDraft: prefs.getString(_ConfigServiceCore._keyChatDraft) ?? '',
+      activeSessionId: prefs.getString(_ConfigServiceCore._keyActiveSessionId),
       generation: restored.generation,
       inpaint: restored.inpaint,
     );
@@ -485,6 +487,23 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   Future<void> saveChatDraft(String draft) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(prefs, _ConfigServiceCore._keyChatDraft, draft);
+  });
+
+  /// 保存上次选中的 Agent 会话 ID（重启后恢复，避免默认跳回最新会话）
+  Future<void> saveActiveSessionId(String? sessionId) => _enqueueWrite(() async {
+    final prefs = await SharedPreferences.getInstance();
+    final trimmed = sessionId?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      if (prefs.containsKey(_ConfigServiceCore._keyActiveSessionId)) {
+        await prefs.remove(_ConfigServiceCore._keyActiveSessionId);
+      }
+      return;
+    }
+    await _saveChangedPreference(
+      prefs,
+      _ConfigServiceCore._keyActiveSessionId,
+      trimmed,
+    );
   });
 
   // --- 桌面窗口状态持久化 ---

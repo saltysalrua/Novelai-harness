@@ -103,16 +103,16 @@ String buildChatSessionUsageTooltip(
 }
 
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
-  /// 合并模型与思考档位触发胶囊；点击弹出带搜索框的模型与思考切换面板
+  /// 桌面端底栏一体化单行触发器：预设 · 模型 · 思考档位，点击一站式切换
   Widget _buildModelThinkingTrigger(
     LlmModelConfig activeModel,
     ThinkingEffort currentEffort,
   ) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final thinkingColor = currentEffort == ThinkingEffort.none
-        ? colors.textMuted
-        : colors.primary;
+    final currentPreset = widget.viewModel.chat.currentPreset;
+    final showThinking =
+        activeModel.supportsThinking && currentEffort != ThinkingEffort.none;
 
     return Tooltip(
       message: _buildSessionUsageTooltip(l10n),
@@ -129,6 +129,29 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
+                    flex: 2,
+                    child: AppTextSwap(
+                      text: currentPreset.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      enableBlur: false,
+                      duration: AppMotionDurations.quick,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    ' · ',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                  Flexible(
+                    flex: 3,
                     child: AppTextSwap(
                       text: activeModel.name,
                       maxLines: 1,
@@ -142,23 +165,23 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
                       ),
                     ),
                   ),
-                  if (activeModel.supportsThinking) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.psychology_outlined,
-                      size: 13,
-                      color: thinkingColor,
+                  if (showThinking) ...[
+                    Text(
+                      ' · ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textMuted,
+                      ),
                     ),
-                    const SizedBox(width: 2),
                     AppTextSwap(
                       text: _localizedEffortLabel(l10n, currentEffort),
                       maxLines: 1,
                       enableBlur: false,
                       duration: AppMotionDurations.quick,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: thinkingColor,
+                        color: colors.primary,
                       ),
                     ),
                   ],
@@ -198,6 +221,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
         anchorContext,
         widget.viewModel,
         preferAbove: true,
+        showPresets: true,
       );
     } finally {
       if (mounted) {

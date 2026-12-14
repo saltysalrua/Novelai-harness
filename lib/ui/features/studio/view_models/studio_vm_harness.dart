@@ -93,15 +93,12 @@ mixin _StudioHarnessMixin on _StudioCore {
 
   // ------------------------- 预设管理 -------------------------
 
-  /// 切换 Agent 当前预设
+  /// 切换 Agent 当前预设（仅更新预设与工具配置，不往对话上下文插入提示消息）
   @override
   void selectPreset(AgentPreset preset) {
     _harness.setPreset(preset);
     _config = _config.copyWith(activePresetId: preset.id);
     _configService.saveConfig(_config);
-    _harness.addInfoMessage(
-      vmL10n.vmPresetSwitched(preset.name, preset.description),
-    );
     chat.notifyMessagesChanged();
     notifyListeners();
   }
