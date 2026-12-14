@@ -247,8 +247,12 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     final nx = ((localPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0);
     final ny = ((localPosition.dy / size.height) * 2.0 - 1.0).clamp(-1.0, 1.0);
     final maxRad = _effectiveMaxTiltDeg * math.pi / 180.0;
-    final rotY = nx * maxRad; // 按右侧 -> 右侧下沉 (+rotY)
-    final rotX = -ny * maxRad; // 按下方 -> 下方下沉 (-rotX)
+    // Flutter setEntry(3, 2, +p) 坐标系下 +Z 指向屏幕内 (远离观察者，视觉缩小下沉)，
+    // z' = y * sin(rotX) - x * sin(rotY)，与 CSS perspective(+Z 朝外) 恰好互为反号：
+    // - 按左侧 (nx < 0) -> rotY > 0 -> 左侧 (x < 0) 获得 z' > 0 真实下沉
+    // - 按下方 (ny > 0) -> rotX > 0 -> 下方 (y > 0) 获得 z' > 0 真实下沉
+    final rotY = -nx * maxRad;
+    final rotX = ny * maxRad;
     return (rotX, rotY);
   }
 
