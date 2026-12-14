@@ -163,19 +163,27 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
       animation: animation,
       builder: (context, innerChild) {
         final isClosing = animation.status == AnimationStatus.reverse;
-        final t = AppMotionCurves.smoothOut
-            .transform(animation.value)
+        final raw = animation.value;
+        final opacity = AppMotionCurves.smoothOut
+            .transform(raw)
             .clamp(0.0, 1.0);
-        final startScale = isClosing
-            ? AppMotionScales.dropdownClose
-            : AppMotionScales.dropdown;
-        final scale = startScale + (1.0 - startScale) * t;
+        final geoT = isClosing
+            ? AppMotionCurves.closeEase.transform(raw)
+            : AppMotionCurves.segmentSnap.transform(raw);
+        final startScale = isClosing ? 0.96 : 0.94;
+        final scale = startScale + (1.0 - startScale) * geoT;
+        final dy = isClosing
+            ? 0.0
+            : (originAlignment.y >= 0 ? 6.0 : -6.0) * (1.0 - geoT);
         return Opacity(
-          opacity: t,
-          child: Transform.scale(
-            scale: scale,
-            alignment: originAlignment,
-            child: innerChild,
+          opacity: opacity,
+          child: Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(
+              scale: scale,
+              alignment: originAlignment,
+              child: innerChild,
+            ),
           ),
         );
       },

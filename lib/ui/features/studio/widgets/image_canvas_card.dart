@@ -6,7 +6,6 @@ import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_drop_target_overlay.dart';
-import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
@@ -530,29 +529,23 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                     (isInpaintTab ||
                                         isEditingPositions ||
                                         isAnnotating)
-                                    ? AppFloatingDock(
-                                        surface:
-                                            AppFloatingDockSurface.glassPill,
-                                        radius: AppRadius.pill,
-                                        padding: EdgeInsets.zero,
-                                        child: AppIconButton(
-                                          key: const Key(
-                                            'canvas_expand_sidebar_button',
-                                          ),
-                                          icon: Icons
-                                              .keyboard_double_arrow_right_rounded,
-                                          size: 36,
-                                          iconSize: 19,
-                                          radius: AppRadius.pill,
-                                          variant: AppIconButtonVariant.ghost,
-                                          tooltip:
-                                              context.l10n.sidebarExpandTooltip,
-                                          onPressed: () {
-                                            Tooltip.dismissAllToolTips();
-                                            viewModel.layout
-                                                .toggleLeftSidebarCollapsed();
-                                          },
+                                    ? AppIconButton(
+                                        key: const Key(
+                                          'canvas_expand_sidebar_button',
                                         ),
+                                        icon: Icons
+                                            .keyboard_double_arrow_right_rounded,
+                                        size: 36,
+                                        iconSize: 19,
+                                        radius: AppRadius.pill,
+                                        variant: AppIconButtonVariant.glass,
+                                        tooltip:
+                                            context.l10n.sidebarExpandTooltip,
+                                        onPressed: () {
+                                          Tooltip.dismissAllToolTips();
+                                          viewModel.layout
+                                              .toggleLeftSidebarCollapsed();
+                                        },
                                       )
                                     : CanvasCollapsedQuickDock(
                                         viewModel: viewModel,

@@ -293,19 +293,14 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Row(
                   children: [
-                    AppFloatingDock(
-                      surface: AppFloatingDockSurface.glassPill,
+                    AppIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: l10n.rewindBackTooltip,
+                      size: 36,
+                      iconSize: 18,
                       radius: AppRadius.pill,
-                      padding: EdgeInsets.zero,
-                      child: AppIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        tooltip: l10n.rewindBackTooltip,
-                        size: 36,
-                        iconSize: 18,
-                        radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.ghost,
-                        onPressed: _confirming ? null : widget.onBack,
-                      ),
+                      variant: AppIconButtonVariant.glass,
+                      onPressed: _confirming ? null : widget.onBack,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

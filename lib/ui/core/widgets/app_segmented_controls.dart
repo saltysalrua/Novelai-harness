@@ -1,11 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_colors_extension.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_badge.dart';
 import 'app_icon_label.dart';
+import 'app_tactile_pressable.dart';
 
 part 'app_segmented_cards.dart';
 
@@ -135,13 +137,50 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     _itemKeys = List.generate(widget.items.length, (_) => GlobalKey());
     _slideController = AnimationController(
       vsync: this,
-      duration: AppMotionDurations.fast,
+      duration: AppMotionDurations.segmentGlide,
     );
     _curvedAnimation = CurvedAnimation(
       parent: _slideController,
-      curve: AppMotionCurves.smoothOut,
+      curve: AppMotionCurves.segmentSnap,
     );
     _scheduleMeasure(animate: false);
+  }
+
+  int? _hitTestSegmentIndex(Offset localPosition) {
+    if (_itemRects.isEmpty) return null;
+    for (var i = 0; i < _itemRects.length; i++) {
+      final r = _itemRects[i];
+      if (localPosition.dx >= r.left && localPosition.dx <= r.right) {
+        return i;
+      }
+    }
+    var bestIndex = 0;
+    var bestDist = double.infinity;
+    for (var i = 0; i < _itemRects.length; i++) {
+      final dist = (localPosition.dx - _itemRects[i].center.dx).abs();
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  }
+
+  void _handleHorizontalDragUpdate(DragUpdateDetails details) {
+    if (widget.onValueChanged == null) return;
+    final hitIndex = _hitTestSegmentIndex(details.localPosition);
+    if (hitIndex == null || hitIndex >= widget.items.length) return;
+    final targetValue = widget.items[hitIndex].value;
+    if (targetValue != widget.selectedValue) {
+      AppHaptics.selection();
+      widget.onValueChanged!(targetValue);
+    }
+  }
+
+  void _handleHorizontalDragEnd(DragEndDetails details) {
+    if (widget.onValueChanged != null) {
+      AppHaptics.light();
+    }
   }
 
   @override
@@ -296,6 +335,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       child: SizeChangedLayoutNotifier(
         child: Stack(
           key: _stackKey,
+          clipBehavior: Clip.none,
           children: [
             if (hasMeasured && widget.variant != AppPillVariant.underline)
               Positioned.fill(
@@ -363,6 +403,15 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       return _DesktopHorizontalScroller(child: stack);
     }
 
+    if (widget.onValueChanged != null && widget.items.length > 1) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: _handleHorizontalDragUpdate,
+        onHorizontalDragEnd: _handleHorizontalDragEnd,
+        child: stack,
+      );
+    }
+
     return stack;
   }
 
@@ -425,16 +474,16 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? Duration.zero
         : AppMotionDurations.quick;
 
-    Widget pill = InkWell(
+    Widget pill = AppTactilePressable(
       key: Key('segmented_pill_${item.value}'),
-      onTap: () => widget.onValueChanged?.call(item.value),
-      borderRadius: BorderRadius.circular(widget.radius),
-      splashFactory: NoSplash.splashFactory,
-      hoverColor: widget.variant == AppPillVariant.underline
-          ? colors.textPrimary.withValues(alpha: 0.04)
-          : Colors.transparent,
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
+      tier: AppTactileTier.button,
+      pressScale: 0.95,
+      maxTiltDeg: 5.0,
+      hapticTier: AppHapticTier.light,
+      enabled: widget.onValueChanged != null,
+      onTap: widget.onValueChanged != null
+          ? () => widget.onValueChanged!(item.value)
+          : null,
       child: Container(
         key: itemKey,
         constraints: BoxConstraints(minHeight: widget.minHeight),
@@ -597,11 +646,14 @@ class AppSlidingSelectionBar extends StatefulWidget {
   final BoxDecoration Function(BuildContext context, int selectedIndex)
   indicatorDecorationBuilder;
 
-  /// 滑移动画时长，默认 [AppMotionDurations.fast]
+  /// 滑移动画时长，默认 [AppMotionDurations.segmentGlide] (340ms)
   final Duration duration;
 
-  /// 滑移动画曲线，默认 [AppMotionCurves.smoothOut]
+  /// 滑移动画曲线，默认 [AppMotionCurves.segmentSnap]
   final Curve curve;
+
+  /// 水平拖拽跨档位回调 (仅非滚动模式启用方案 E 拖拽切换)
+  final ValueChanged<int>? onDragIndexChanged;
 
   const AppSlidingSelectionBar({
     super.key,
@@ -611,8 +663,9 @@ class AppSlidingSelectionBar extends StatefulWidget {
     this.spacing = 0.0,
     this.expand = false,
     this.scrollable = false,
-    this.duration = AppMotionDurations.fast,
-    this.curve = AppMotionCurves.smoothOut,
+    this.duration = AppMotionDurations.segmentGlide,
+    this.curve = AppMotionCurves.segmentSnap,
+    this.onDragIndexChanged,
   });
 
   @override
@@ -771,6 +824,45 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     _slideController.forward(from: 0.0);
   }
 
+  int? _hitTestChildIndex(Offset localPosition) {
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stackBox == null || !stackBox.hasSize) return null;
+
+    var bestIndex = -1;
+    var bestDist = double.infinity;
+    for (var i = 0; i < _itemKeys.length; i++) {
+      final box = _itemKeys[i].currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) continue;
+      final topLeft = box.localToGlobal(Offset.zero, ancestor: stackBox);
+      final rect = topLeft & box.size;
+      if (localPosition.dx >= rect.left && localPosition.dx <= rect.right) {
+        return i;
+      }
+      final dist = (localPosition.dx - rect.center.dx).abs();
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
+      }
+    }
+    return bestIndex >= 0 ? bestIndex : null;
+  }
+
+  void _handleHorizontalDragUpdate(DragUpdateDetails details) {
+    final onDrag = widget.onDragIndexChanged;
+    if (onDrag == null) return;
+    final hitIndex = _hitTestChildIndex(details.localPosition);
+    if (hitIndex != null && hitIndex != widget.selectedIndex) {
+      AppHaptics.selection();
+      onDrag(hitIndex);
+    }
+  }
+
+  void _handleHorizontalDragEnd(DragEndDetails details) {
+    if (widget.onDragIndexChanged != null) {
+      AppHaptics.light();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final rowChildren = <Widget>[
@@ -799,6 +891,7 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
       child: SizeChangedLayoutNotifier(
         child: Stack(
           key: _stackKey,
+          clipBehavior: Clip.none,
           children: [
             AnimatedBuilder(
               animation: _curvedAnimation,
@@ -835,6 +928,14 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
 
     if (widget.scrollable && !widget.expand) {
       return _DesktopHorizontalScroller(child: stack);
+    }
+    if (widget.onDragIndexChanged != null && widget.children.length > 1) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: _handleHorizontalDragUpdate,
+        onHorizontalDragEnd: _handleHorizontalDragEnd,
+        child: stack,
+      );
     }
     return stack;
   }

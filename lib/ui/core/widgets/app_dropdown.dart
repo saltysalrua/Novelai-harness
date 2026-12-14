@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../context_l10n.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_search_field.dart';
+import 'app_tactile_pressable.dart';
 import 'overlay_anchor.dart';
 
 /// 下拉组件展示形态变体
@@ -289,69 +291,66 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           : colors.textMuted.withValues(alpha: 0.45),
     );
 
-    final triggerContent = Material(
-      color: switch (widget.variant) {
-        AppDropdownVariant.inline => Colors.transparent,
-        AppDropdownVariant.chip => colors.canvasBackground,
-        _ => colors.cardBackground,
-      },
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: widget.variant == AppDropdownVariant.inline
-            ? BorderSide.none
-            : BorderSide(color: colors.borderDefault),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Builder(
-        builder: (triggerContext) => InkWell(
-          onTap: widget.enabled
-              ? () => _openPopover(triggerContext, effectiveItems, fontSize)
-              : null,
-          borderRadius: BorderRadius.circular(radius),
-          child: Container(
-            height: widget.minHeight == 0 ? effectiveHeight : null,
-            constraints: BoxConstraints(
-              minHeight: widget.minHeight > effectiveHeight
-                  ? widget.minHeight
-                  : effectiveHeight,
-            ),
-            padding: padding,
-            alignment: widget.isExpanded ? Alignment.centerLeft : null,
-            child: Row(
-              mainAxisSize: widget.isExpanded
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: [
-                if (currentItem.icon != null) ...[
-                  Icon(currentItem.icon, size: 14, color: colors.textMuted),
-                  const SizedBox(width: 6),
-                ],
-                if (widget.isExpanded)
-                  Expanded(child: labelWidget)
-                else
-                  Flexible(child: labelWidget),
-                if (currentItem.trailing != null) ...[
-                  const SizedBox(width: 6),
-                  currentItem.trailing!,
-                ],
-                if (widget.showChevron) ...[
-                  const SizedBox(width: 4),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
-                    duration: chevronDuration,
-                    curve: AppMotionCurves.smoothOut,
-                    builder: (context, scaleY, child) {
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                        child: child,
-                      );
-                    },
-                    child: chevronIcon,
-                  ),
-                ],
+    final triggerContent = Builder(
+      builder: (triggerContext) => AppTactilePressable(
+        tier: AppTactileTier.card,
+        pressScale: 0.96,
+        maxTiltDeg: 6.0,
+        hapticTier: AppHapticTier.selection,
+        enabled: widget.enabled,
+        onTap: widget.enabled
+            ? () => _openPopover(triggerContext, effectiveItems, fontSize)
+            : null,
+        child: Container(
+          height: widget.minHeight == 0 ? effectiveHeight : null,
+          constraints: BoxConstraints(
+            minHeight: widget.minHeight > effectiveHeight
+                ? widget.minHeight
+                : effectiveHeight,
+          ),
+          padding: padding,
+          alignment: widget.isExpanded ? Alignment.centerLeft : null,
+          decoration: BoxDecoration(
+            color: switch (widget.variant) {
+              AppDropdownVariant.inline => Colors.transparent,
+              AppDropdownVariant.chip => colors.canvasBackground,
+              _ => colors.cardBackground,
+            },
+            borderRadius: BorderRadius.circular(radius),
+            border: widget.variant == AppDropdownVariant.inline
+                ? null
+                : Border.all(color: colors.borderDefault),
+          ),
+          child: Row(
+            mainAxisSize: widget.isExpanded
+                ? MainAxisSize.max
+                : MainAxisSize.min,
+            children: [
+              if (currentItem.icon != null) ...[
+                Icon(currentItem.icon, size: 14, color: colors.textMuted),
+                const SizedBox(width: 6),
               ],
-            ),
+              if (widget.isExpanded)
+                Expanded(child: labelWidget)
+              else
+                Flexible(child: labelWidget),
+              if (currentItem.trailing != null) ...[
+                const SizedBox(width: 6),
+                currentItem.trailing!,
+              ],
+              if (widget.showChevron) ...[
+                const SizedBox(width: 4),
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
+                  duration: chevronDuration,
+                  curve: AppMotionCurves.segmentSnap,
+                  builder: (context, angle, child) {
+                    return Transform.rotate(angle: angle, child: child);
+                  },
+                  child: chevronIcon,
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -436,17 +435,21 @@ class _AppDropdownPopoverSheetState<T>
                       return Tooltip(
                         message: item.tooltip ?? item.label,
                         waitDuration: AppMotionDurations.verySlow,
-                        child: Material(
-                          color: isSelected
-                              ? colors.primaryTint
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            onTap: () => Navigator.of(
-                              context,
-                            ).pop<({T value})>((value: item.value)),
+                        child: AppTactilePressable(
+                          tier: AppTactileTier.row,
+                          pressScale: 0.97,
+                          maxTiltDeg: 3.0,
+                          hapticTier: AppHapticTier.light,
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pop<({T value})>((value: item.value)),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colors.primaryTint
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
                             child: DropdownMenuItem<T>(
                               value: item.value,
                               child: Padding(

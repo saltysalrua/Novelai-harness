@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_icon_label.dart';
+import 'app_tactile_pressable.dart';
 import 'app_transitions.dart';
 
 /// [AppActionButton] 的视觉变体
@@ -32,8 +34,9 @@ enum AppActionButtonVariant {
 /// AppIconButton 是**纯图标方形小按钮** (24~38px)。
 ///
 /// 参数化驱动、无业务状态；取色一律 `context.colors` 语义色。
-/// 支持图标/加载态切换动效 (`09-icon-swap`)、标签切换动效 (`04-text-states-swap`)
-/// 以及前进箭头悬停微移 (`24-learn-more-hover`)。
+/// 接入方案 C (L2 级直压到底 + 3D 方向倾斜 + 弹簧回正)、分级触感反馈、
+/// 图标/加载态切换动效 (`09-icon-swap`)、标签切换动效 (`04-text-states-swap`)
+/// 以及图标语义微动。
 class AppActionButton extends StatefulWidget {
   /// 按钮文案 (纯大白话，零营销词)
   final String label;
@@ -54,11 +57,14 @@ class AppActionButton extends StatefulWidget {
   /// 自定义内边距，未指定时使用紧凑默认内边距
   final EdgeInsetsGeometry? padding;
 
-  /// 可选固定高度 (传入时覆写 Material 3 默认 40px 最小高度，便于与同排胶囊按钮等高对齐)
+  /// 可选固定高度 (传入时覆写默认最小高度，便于与同排胶囊按钮等高对齐)
   final double? height;
 
   /// 是否显示加载态旋转指示器 (同时禁用点击)
   final bool isLoading;
+
+  /// 可选覆盖移动端触感反馈档位 (缺省：primary=medium, danger=heavy, 其余=light)
+  final AppHapticTier? hapticTier;
 
   const AppActionButton({
     super.key,
@@ -71,6 +77,7 @@ class AppActionButton extends StatefulWidget {
     this.padding,
     this.height,
     this.isLoading = false,
+    this.hapticTier,
   });
 
   @override
@@ -79,18 +86,11 @@ class AppActionButton extends StatefulWidget {
 
 class _AppActionButtonState extends State<AppActionButton> {
   bool _isHovered = false;
+  int _iconTriggerCount = 0;
 
   bool _isDirectionalChevron(IconData? icon) {
-    return icon == Icons.chevron_right ||
-        icon == Icons.chevron_right_rounded ||
-        icon == Icons.arrow_forward ||
-        icon == Icons.arrow_forward_rounded ||
-        icon == Icons.arrow_forward_ios ||
-        icon == Icons.arrow_forward_ios_rounded ||
-        icon == Icons.navigate_next ||
-        icon == Icons.navigate_next_rounded ||
-        icon == Icons.east ||
-        icon == Icons.east_rounded;
+    return resolveTactileIconSemantic(icon) ==
+        AppTactileIconSemantic.chevronRight;
   }
 
   bool _isDoneIcon(IconData? icon) {
@@ -98,6 +98,34 @@ class _AppActionButtonState extends State<AppActionButton> {
         icon == Icons.check_rounded ||
         icon == Icons.done ||
         icon == Icons.done_rounded;
+  }
+
+  AppHapticTier _resolveHapticTier() {
+    if (widget.hapticTier != null) return widget.hapticTier!;
+    return switch (widget.variant) {
+      AppActionButtonVariant.primary => AppHapticTier.medium,
+      AppActionButtonVariant.danger => AppHapticTier.heavy,
+      AppActionButtonVariant.outlined ||
+      AppActionButtonVariant.ghost => AppHapticTier.light,
+    };
+  }
+
+  @override
+  void didUpdateWidget(covariant AppActionButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final enabled = !widget.isLoading && widget.onPressed != null;
+    if (!enabled && _isHovered) {
+      _isHovered = false;
+    }
+  }
+
+  void _handleTap() {
+    if (widget.isLoading || widget.onPressed == null) return;
+    if (widget.icon != null &&
+        resolveTactileIconSemantic(widget.icon) != AppTactileIconSemantic.none) {
+      setState(() => _iconTriggerCount++);
+    }
+    widget.onPressed!();
   }
 
   @override
@@ -115,18 +143,41 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.danger =>
         visuallyActive ? Colors.white : colors.textMuted,
       AppActionButtonVariant.ghost =>
-        visuallyActive ? colors.textSecondary : colors.textMuted,
+        visuallyActive
+            ? (_isHovered && enabled
+                  ? colors.textPrimary
+                  : colors.textSecondary)
+            : colors.textMuted,
     };
     final background = switch (widget.variant) {
-      AppActionButtonVariant.outlined => colors.cardBackground,
+      AppActionButtonVariant.outlined =>
+        (_isHovered && enabled)
+            ? Color.alphaBlend(
+                colors.mutedBackground.withValues(alpha: 0.55),
+                colors.cardBackground,
+              )
+            : colors.cardBackground,
       AppActionButtonVariant.primary =>
-        visuallyActive ? colors.primary : colors.mutedBackground,
+        visuallyActive
+            ? (_isHovered && enabled ? colors.primaryDark : colors.primary)
+            : colors.mutedBackground,
       AppActionButtonVariant.danger =>
-        visuallyActive ? colors.error : colors.mutedBackground,
-      AppActionButtonVariant.ghost => Colors.transparent,
+        visuallyActive
+            ? (_isHovered && enabled
+                  ? Color.alphaBlend(
+                      Colors.black.withValues(alpha: 0.08),
+                      colors.error,
+                    )
+                  : colors.error)
+            : colors.mutedBackground,
+      AppActionButtonVariant.ghost =>
+        (_isHovered && enabled)
+            ? colors.mutedBackground.withValues(alpha: 0.65)
+            : Colors.transparent,
     };
     final borderColor = switch (widget.variant) {
-      AppActionButtonVariant.outlined => colors.borderDefault,
+      AppActionButtonVariant.outlined =>
+        (_isHovered && enabled) ? colors.borderHover : colors.borderDefault,
       AppActionButtonVariant.primary => colors.primary.withValues(
         alpha: visuallyActive ? 1.0 : 0.5,
       ),
@@ -202,54 +253,79 @@ class _AppActionButtonState extends State<AppActionButton> {
         }
       }
 
-      leading = AppIconSwap(
-        swapKey: widget.isLoading ? 'loading' : widget.icon,
-        enableBlur: false,
-        child: rawIcon,
+      leading = AppTactileIconMotion(
+        icon: widget.isLoading ? null : widget.icon,
+        triggerCount: _iconTriggerCount,
+        child: AppIconSwap(
+          swapKey: widget.isLoading ? 'loading' : widget.icon,
+          enableBlur: false,
+          child: rawIcon,
+        ),
       );
     }
 
-    Widget button = OutlinedButton(
-      onPressed: enabled ? widget.onPressed : null,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: background,
-        side: widget.variant == AppActionButtonVariant.ghost
-            ? BorderSide.none
-            : BorderSide(color: borderColor),
-        padding:
-            widget.padding ??
-            (widget.height != null
-                ? const EdgeInsets.symmetric(horizontal: 12)
-                : const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-        minimumSize: widget.height != null ? Size(0, widget.height!) : null,
-        maximumSize: widget.height != null
-            ? Size(double.infinity, widget.height!)
-            : null,
-        visualDensity: widget.height != null ? VisualDensity.standard : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(widget.radius),
-        ),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final effectivePadding =
+        widget.padding ??
+        (widget.height != null
+            ? const EdgeInsets.symmetric(horizontal: 12)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8));
+
+    final innerContent = leading != null
+        ? AppIconLabel(
+            leading: leading,
+            label: widget.label,
+            labelWidget: text,
+            gap: AppSpacing.xs,
+            style: textStyle,
+          )
+        : text;
+
+    final surface = AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.smoothOut,
+      height: widget.height,
+      constraints: widget.height != null
+          ? BoxConstraints(minHeight: widget.height!, maxHeight: widget.height!)
+          : const BoxConstraints(minHeight: 32),
+      padding: effectivePadding,
+      decoration: BoxDecoration(
+        color: background.a == 0 ? null : background,
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: widget.variant == AppActionButtonVariant.ghost
+            ? null
+            : Border.all(color: borderColor),
       ),
-      child: leading != null
-          ? AppIconLabel(
-              leading: leading,
-              label: widget.label,
-              labelWidget: text,
-              gap: AppSpacing.xs,
-              style: textStyle,
-            )
-          : text,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [Flexible(child: innerContent)],
+      ),
     );
 
-    if (enabled && _isDirectionalChevron(widget.icon)) {
+    Widget button = AppTactilePressable(
+      tier: AppTactileTier.button,
+      hapticTier: _resolveHapticTier(),
+      enabled: enabled,
+      onTap: enabled ? _handleTap : null,
+      child: surface,
+    );
+
+    if (enabled) {
       button = MouseRegion(
+        cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _isHovered = true),
         onExit: (_) => setState(() => _isHovered = false),
         child: button,
       );
     }
 
-    return button;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: button,
+    );
   }
 }

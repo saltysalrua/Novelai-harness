@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 import 'context_menu.dart';
 
 /// 缩略图角标方位 (默认右上，对齐 canvas_history_sidebar 既有规范)
@@ -64,7 +66,6 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final hoverDuration = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,
@@ -80,17 +81,16 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
       onExit: (_) => setState(() => _isHovered = false),
       child: StudioContextMenuRegion(
         onShow: widget.onContextMenu,
-        child: GestureDetector(
+        child: AppTactilePressable(
+          tier: AppTactileTier.card,
+          pressScale: 0.95,
+          maxTiltDeg: 8.0,
+          hapticTier: AppHapticTier.light,
+          enabled: widget.onTap != null,
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: hoverDuration,
             curve: AppMotionCurves.smoothOut,
-            transform: Matrix4.translationValues(
-              0,
-              (_isHovered && !reduceMotion) ? -2.0 : 0.0,
-              0,
-            ),
-            transformAlignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.mutedBackground,
               borderRadius: BorderRadius.circular(widget.radius),

@@ -194,6 +194,9 @@ class AppTheme {
               onSurfaceVariant: colors.textSecondary,
             ),
       hoverColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       cardTheme: CardThemeData(
         color: colors.cardBackground,
         elevation: 0,

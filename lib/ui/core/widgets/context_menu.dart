@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 import 'overlay_anchor.dart';
 
 /// 统一上下文手势入口：鼠标右键与触屏长按共用全局坐标回调。
@@ -20,7 +22,10 @@ class StudioContextMenuRegion extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onSecondaryTapUp: (details) => show(details.globalPosition),
-      onLongPressStart: (details) => show(details.globalPosition),
+      onLongPressStart: (details) {
+        AppHaptics.medium();
+        show(details.globalPosition);
+      },
       child: child,
     );
   }
@@ -284,19 +289,25 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                     builder: (context, child) {
                       final isClosing =
                           widget.animation.status == AnimationStatus.reverse;
-                      final t = AppMotionCurves.smoothOut
-                          .transform(widget.animation.value)
+                      final raw = widget.animation.value;
+                      final opacity = AppMotionCurves.smoothOut
+                          .transform(raw)
                           .clamp(0.0, 1.0);
-                      final startScale = isClosing
-                          ? AppMotionScales.dropdownClose
-                          : AppMotionScales.dropdown;
-                      final scale = startScale + (1.0 - startScale) * t;
+                      final geoT = isClosing
+                          ? AppMotionCurves.closeEase.transform(raw)
+                          : AppMotionCurves.segmentSnap.transform(raw);
+                      final startScale = isClosing ? 0.96 : 0.94;
+                      final scale = startScale + (1.0 - startScale) * geoT;
+                      final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
                       return Opacity(
-                        opacity: t,
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: originAlignment,
-                          child: child,
+                        opacity: opacity,
+                        child: Transform.translate(
+                          offset: Offset(0, dy),
+                          child: Transform.scale(
+                            scale: scale,
+                            alignment: originAlignment,
+                            child: child,
+                          ),
                         ),
                       );
                     },
@@ -333,38 +344,110 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
           ? colors.coral.withValues(alpha: 0.08)
           : colors.mutedBackground;
 
-      return InkWell(
+      return _ContextMenuItemRow(
+        icon: action.icon,
+        label: action.label,
+        iconColor: iconColor,
+        textColor: textColor,
+        hoverColor: hoverColor,
+        height: _itemHeight,
+        enabled: isEnabled,
+        isDestructive: isDestructive,
         onTap: isEnabled
             ? () {
                 _handleDismiss();
                 action.onTap!();
               }
             : null,
-        borderRadius: BorderRadius.circular(AppRadius.md - 2),
-        hoverColor: hoverColor,
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
+
+class _ContextMenuItemRow extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final Color iconColor;
+  final Color textColor;
+  final Color hoverColor;
+  final double height;
+  final bool enabled;
+  final bool isDestructive;
+  final VoidCallback? onTap;
+
+  const _ContextMenuItemRow({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    required this.textColor,
+    required this.hoverColor,
+    required this.height,
+    required this.enabled,
+    required this.isDestructive,
+    this.onTap,
+  });
+
+  @override
+  State<_ContextMenuItemRow> createState() => _ContextMenuItemRowState();
+}
+
+class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = (_hovered || _pressed) && widget.enabled
+        ? widget.hoverColor
+        : Colors.transparent;
+
+    return MouseRegion(
+      cursor: widget.enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        pressScale: 0.97,
+        maxTiltDeg: 3.0,
+        hapticTier: widget.isDestructive
+            ? AppHapticTier.heavy
+            : AppHapticTier.light,
+        enabled: widget.enabled,
+        onPressedChanged: (pressed) {
+          if (mounted && _pressed != pressed) {
+            setState(() => _pressed = pressed);
+          }
+        },
+        onTap: widget.onTap,
         child: Container(
-          height: _itemHeight,
+          height: widget.height,
           padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(AppRadius.md - 2),
+          ),
           child: Row(
             children: [
-              Icon(action.icon, size: 16, color: iconColor),
+              Icon(widget.icon, size: 16, color: widget.iconColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  action.label,
+                  widget.label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: textColor,
+                    color: widget.textColor,
                   ),
                 ),
               ),
             ],
           ),
         ),
-      );
-    }
-    return const SizedBox.shrink();
+      ),
+    );
   }
 }

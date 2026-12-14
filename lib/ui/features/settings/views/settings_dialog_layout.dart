@@ -236,12 +236,16 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _isHovered = true),
             onExit: (_) => setState(() => _isHovered = false),
-            child: InkWell(
+            child: AppTactilePressable(
+              tier: AppTactileTier.button,
+              hapticTier: AppHapticTier.light,
               onTap: widget.onTap,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              hoverColor: Colors.transparent,
-              splashColor: colors.primaryTint.withValues(alpha: 0.3),
-              child: Container(
+              child: AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
                 padding: widget.padding,
                 decoration: BoxDecoration(
                   color: _isHovered

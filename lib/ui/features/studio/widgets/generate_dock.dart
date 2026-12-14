@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../data/models/comfyui_models.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -9,6 +10,7 @@ import '../../../core/widgets/app_async_icon_button.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_progress_bar.dart';
+import '../../../core/widgets/app_tactile_pressable.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
 import 'studio_shared.dart';
@@ -115,97 +117,127 @@ class GenerateDock extends StatelessWidget {
                           (!viewModel.isGenerating && estimatedCost == 0))
                       ? colors.onPrimary
                       : Colors.white;
-                  return ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: buttonBg,
-                      foregroundColor: buttonFg,
-                      disabledBackgroundColor: colors.mutedBackground,
-                      disabledForegroundColor: colors.textMuted,
-                      minimumSize: Size(double.infinity, compact ? 44 : 38),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: compact ? 10 : 8,
-                      ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      elevation: 0,
-                      side: BorderSide(
-                        color: buttonFg.withValues(alpha: 0.14),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
+                  final VoidCallback? onTap = isInpaintTab
+                      ? (isRepairing || viewModel.isGenerating
+                            ? null
+                            : () => viewModel.inpaint.executeInpaint())
+                      : (viewModel.isGenerating
+                            ? () => viewModel.abortGeneration()
+                            : () => viewModel.generateImage());
+                  final isEnabled = onTap != null;
+                  final effectiveBg = isEnabled
+                      ? buttonBg
+                      : colors.mutedBackground;
+                  final effectiveFg = isEnabled ? buttonFg : colors.textMuted;
+
+                  final iconWidget = AppIconSwap(
+                    swapKey: (
+                      isInpaintTab,
+                      isAiEditMode,
+                      viewModel.isGenerating,
                     ),
-                    onPressed: isInpaintTab
-                        ? (isRepairing || viewModel.isGenerating
-                              ? null
-                              : () => viewModel.inpaint.executeInpaint())
-                        : (viewModel.isGenerating
-                              ? () => viewModel.abortGeneration()
-                              : () => viewModel.generateImage()),
-                    icon: AppIconSwap(
-                      swapKey: (
-                        isInpaintTab,
-                        isAiEditMode,
-                        viewModel.isGenerating,
-                      ),
-                      enableBlur: false,
-                      child: Icon(
-                        isInpaintTab
-                            ? (isAiEditMode
-                                  ? Icons.auto_awesome
-                                  : Icons.auto_fix_high_outlined)
-                            : (viewModel.isGenerating
-                                  ? Icons.stop_circle_outlined
-                                  : Icons.auto_awesome),
-                        size: 16,
-                      ),
+                    enableBlur: false,
+                    child: Icon(
+                      isInpaintTab
+                          ? (isAiEditMode
+                                ? Icons.auto_awesome
+                                : Icons.auto_fix_high_outlined)
+                          : (viewModel.isGenerating
+                                ? Icons.stop_circle_outlined
+                                : Icons.auto_awesome),
+                      size: 16,
+                      color: effectiveFg,
                     ),
-                    label: isInpaintTab
-                        ? (isRepairing
-                              ? AppShimmerText(
-                                  text: isAiEditMode
-                                      ? context.l10n.dockAiEditing
-                                      : context.l10n.dockInpainting,
-                                  style: labelStyle,
-                                  baseColor: colors.textMuted,
-                                  highlightColor: colors.textPrimary,
-                                  textAlign: TextAlign.center,
-                                )
-                              : AppTextSwap(
-                                  text: isAiEditMode
-                                      ? context.l10n.startAiEdit
-                                      : context.l10n.startInpaint,
-                                  style: labelStyle,
-                                  textAlign: TextAlign.center,
-                                  alignment: Alignment.center,
-                                  enableBlur: false,
-                                ))
-                        : ListenableBuilder(
-                            // 生成中的步数文案仅随实时进度控制器局部刷新
-                            listenable: viewModel.liveProgressController,
-                            builder: (context, _) {
-                              final label = _buildButtonLabel(
-                                context,
-                                estimatedCost,
-                              );
-                              if (viewModel.isGenerating) {
-                                return AppShimmerText(
-                                  text: label,
-                                  style: labelStyle,
-                                  baseColor: buttonFg.withValues(alpha: 0.78),
-                                  highlightColor: buttonFg,
-                                  textAlign: TextAlign.center,
-                                );
-                              }
-                              return AppTextSwap(
-                                text: label,
-                                style: labelStyle,
+                  );
+
+                  final labelWidget = isInpaintTab
+                      ? (isRepairing
+                            ? AppShimmerText(
+                                text: isAiEditMode
+                                    ? context.l10n.dockAiEditing
+                                    : context.l10n.dockInpainting,
+                                style: labelStyle.copyWith(color: effectiveFg),
+                                baseColor: colors.textMuted,
+                                highlightColor: colors.textPrimary,
+                                textAlign: TextAlign.center,
+                              )
+                            : AppTextSwap(
+                                text: isAiEditMode
+                                    ? context.l10n.startAiEdit
+                                    : context.l10n.startInpaint,
+                                style: labelStyle.copyWith(color: effectiveFg),
                                 textAlign: TextAlign.center,
                                 alignment: Alignment.center,
                                 enableBlur: false,
+                              ))
+                      : ListenableBuilder(
+                          // 生成中的步数文案仅随实时进度控制器局部刷新
+                          listenable: viewModel.liveProgressController,
+                          builder: (context, _) {
+                            final label = _buildButtonLabel(
+                              context,
+                              estimatedCost,
+                            );
+                            if (viewModel.isGenerating) {
+                              return AppShimmerText(
+                                text: label,
+                                style: labelStyle.copyWith(color: effectiveFg),
+                                baseColor: effectiveFg.withValues(alpha: 0.78),
+                                highlightColor: effectiveFg,
+                                textAlign: TextAlign.center,
                               );
-                            },
+                            }
+                            return AppTextSwap(
+                              text: label,
+                              style: labelStyle.copyWith(color: effectiveFg),
+                              textAlign: TextAlign.center,
+                              alignment: Alignment.center,
+                              enableBlur: false,
+                            );
+                          },
+                        );
+
+                  return Semantics(
+                    container: true,
+                    button: true,
+                    enabled: isEnabled,
+                    child: AppTactilePressable(
+                      tier: AppTactileTier.button,
+                      hapticTier: AppHapticTier.medium,
+                      enabled: isEnabled,
+                      onTap: onTap,
+                      child: AnimatedContainer(
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotionDurations.quick,
+                        ),
+                        curve: AppMotionCurves.smoothOut,
+                        width: double.infinity,
+                        constraints: BoxConstraints(
+                          minHeight: compact ? 44 : 38,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: compact ? 10 : 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: effectiveBg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: effectiveFg.withValues(alpha: 0.14),
                           ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.max,
+                          children: [
+                            iconWidget,
+                            const SizedBox(width: 8),
+                            Flexible(child: labelWidget),
+                          ],
+                        ),
+                      ),
+                    ),
                   );
                 },
               ),

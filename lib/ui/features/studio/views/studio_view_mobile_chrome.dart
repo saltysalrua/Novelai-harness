@@ -41,14 +41,15 @@ class _MobileStageATopBar extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppFloatingDock(
-                surface: AppFloatingDockSurface.glassPill,
-                radius: AppRadius.pill,
-                padding: EdgeInsets.zero,
-                child: InkWell(
-                  key: const Key('mobile_nav_library'),
-                  onTap: onOpenLibrary,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+              AppTactilePressable(
+                key: const Key('mobile_nav_library'),
+                tier: AppTactileTier.button,
+                hapticTier: AppHapticTier.light,
+                onTap: onOpenLibrary,
+                child: AppFloatingDock(
+                  surface: AppFloatingDockSurface.glassPill,
+                  radius: AppRadius.pill,
+                  padding: EdgeInsets.zero,
                   child: SizedBox(
                     height: 36,
                     child: Padding(
@@ -281,16 +282,17 @@ class _MobileStatusPill extends StatelessWidget {
 
         return Tooltip(
           message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
-          child: AppFloatingDock(
-            key: const Key('mobile_status_pill'),
-            surface: AppFloatingDockSurface.glassPill,
-            radius: AppRadius.pill,
-            padding: EdgeInsets.zero,
-            child: InkWell(
-              onTap: isComfy
-                  ? viewModel.comfyUi.refreshStatus
-                  : () => viewModel.refreshAccountInfo(),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: AppTactilePressable(
+            tier: AppTactileTier.button,
+            hapticTier: AppHapticTier.light,
+            onTap: isComfy
+                ? viewModel.comfyUi.refreshStatus
+                : () => viewModel.refreshAccountInfo(),
+            child: AppFloatingDock(
+              key: const Key('mobile_status_pill'),
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: EdgeInsets.zero,
               child: SizedBox(
                 height: 36,
                 child: Padding(
@@ -445,20 +447,15 @@ class _MobileComposerHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+          AppIconButton(
+            key: const Key('mobile_composer_back_button'),
+            icon: Icons.arrow_back_rounded,
+            size: 36,
+            iconSize: 18,
             radius: AppRadius.pill,
-            padding: EdgeInsets.zero,
-            child: AppIconButton(
-              key: const Key('mobile_composer_back_button'),
-              icon: Icons.arrow_back_rounded,
-              size: 36,
-              iconSize: 18,
-              radius: AppRadius.pill,
-              variant: AppIconButtonVariant.ghost,
-              tooltip: l10n.close,
-              onPressed: onBack,
-            ),
+            variant: AppIconButtonVariant.glass,
+            tooltip: l10n.close,
+            onPressed: onBack,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -523,20 +520,15 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
         children: [
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+          AppIconButton(
+            key: const Key('mobile_library_back_button'),
+            icon: Icons.arrow_back_rounded,
+            size: 36,
+            iconSize: 18,
             radius: AppRadius.pill,
-            padding: EdgeInsets.zero,
-            child: AppIconButton(
-              key: const Key('mobile_library_back_button'),
-              icon: Icons.arrow_back_rounded,
-              size: 36,
-              iconSize: 18,
-              radius: AppRadius.pill,
-              variant: AppIconButtonVariant.ghost,
-              tooltip: l10n.close,
-              onPressed: onBack,
-            ),
+            variant: AppIconButtonVariant.glass,
+            tooltip: l10n.close,
+            onPressed: onBack,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -555,20 +547,15 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
               ),
             ),
           ),
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+          AppIconButton(
+            key: const Key('mobile_library_settings_button'),
+            icon: Icons.settings_outlined,
+            size: 36,
+            iconSize: 17,
             radius: AppRadius.pill,
-            padding: EdgeInsets.zero,
-            child: AppIconButton(
-              key: const Key('mobile_library_settings_button'),
-              icon: Icons.settings_outlined,
-              size: 36,
-              iconSize: 17,
-              radius: AppRadius.pill,
-              variant: AppIconButtonVariant.ghost,
-              tooltip: l10n.settings,
-              onPressed: onOpenSettings,
-            ),
+            variant: AppIconButtonVariant.glass,
+            tooltip: l10n.settings,
+            onPressed: onOpenSettings,
           ),
         ],
       ),

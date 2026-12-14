@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_icon_label.dart';
+import 'app_tactile_pressable.dart';
 
 /// 统一侧栏与导航列表项 (AppNavTile)
 ///
@@ -149,174 +151,166 @@ class _AppNavTileState extends State<AppNavTile> {
 
     return Padding(
       padding: widget.margin,
-      child: Material(
-        color: Colors.transparent,
-        child: MouseRegion(
-          cursor: widget.onTap != null
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(widget.radius),
-            hoverColor: Colors.transparent,
-            splashFactory: widget.enableSplash ? null : NoSplash.splashFactory,
-            splashColor: widget.enableSplash
-                ? (resolvedActiveBg.a == 0
-                          ? colors.primaryTint
-                          : resolvedActiveBg)
-                      .withValues(alpha: 0.3)
-                : Colors.transparent,
-            highlightColor: widget.enableSplash ? null : Colors.transparent,
-            child: Container(
-              padding: widget.padding,
-              decoration: BoxDecoration(
-                color: effectiveBg,
-                borderRadius: BorderRadius.circular(widget.radius),
-                border: Border.all(color: effectiveBorderColor, width: 1.0),
-              ),
-              child: widget.axis == Axis.vertical
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.icon != null) ...[
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Icon(widget.icon, size: 18, color: iconFg),
-                              if (displayBadge != null)
-                                Positioned(
-                                  top: -2,
-                                  right: -4,
-                                  child: Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          widget.badgeColor ??
-                                          resolvedActiveColor,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: colors.cardBackground,
-                                        width: 1,
-                                      ),
+      child: MouseRegion(
+        cursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: AppTactilePressable(
+          tier: widget.axis == Axis.vertical
+              ? AppTactileTier.button
+              : AppTactileTier.row,
+          hapticTier: AppHapticTier.selection,
+          enabled: widget.onTap != null,
+          onTap: widget.onTap,
+          child: Container(
+            padding: widget.padding,
+            decoration: BoxDecoration(
+              color: effectiveBg,
+              borderRadius: BorderRadius.circular(widget.radius),
+              border: Border.all(color: effectiveBorderColor, width: 1.0),
+            ),
+            child: widget.axis == Axis.vertical
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (widget.icon != null) ...[
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(widget.icon, size: 18, color: iconFg),
+                            if (displayBadge != null)
+                              Positioned(
+                                top: -2,
+                                right: -4,
+                                child: Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        widget.badgeColor ??
+                                        resolvedActiveColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: colors.cardBackground,
+                                      width: 1,
                                     ),
                                   ),
                                 ),
-                            ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.2,
+                          fontWeight: widget.isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: effectiveFg,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      if (widget.subtitle == null ||
+                          widget.subtitle!.isEmpty)
+                        Expanded(
+                          child: AppIconLabel(
+                            leading: widget.icon != null
+                                ? Icon(widget.icon, size: 16, color: iconFg)
+                                : null,
+                            label: widget.title,
+                            gap: 10,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.2,
+                              // 未选中态 w500 对齐替换前旧侧栏字重，避免 MiSans w400 过细显糊
+                              fontWeight: widget.isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: effectiveFg,
+                            ),
                           ),
-                          const SizedBox(height: 2),
+                        )
+                      else ...[
+                        if (widget.icon != null) ...[
+                          Icon(widget.icon, size: 16, color: iconFg),
+                          // 图标间距对齐旧设置侧栏的 10px 节奏
+                          const SizedBox(width: 10),
                         ],
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            height: 1.2,
-                            fontWeight: widget.isSelected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: effectiveFg,
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.title,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  // 未选中态 w500 对齐替换前旧侧栏字重，避免 MiSans w400 过细显糊
+                                  fontWeight: widget.isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: effectiveFg,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.subtitle!,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.textMuted,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                    )
-                  : Row(
-                      children: [
-                        if (widget.subtitle == null ||
-                            widget.subtitle!.isEmpty)
-                          Expanded(
-                            child: AppIconLabel(
-                              leading: widget.icon != null
-                                  ? Icon(widget.icon, size: 16, color: iconFg)
-                                  : null,
-                              label: widget.title,
-                              gap: 10,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.2,
-                                // 未选中态 w500 对齐替换前旧侧栏字重，避免 MiSans w400 过细显糊
-                                fontWeight: widget.isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: effectiveFg,
-                              ),
-                            ),
-                          )
-                        else ...[
-                          if (widget.icon != null) ...[
-                            Icon(widget.icon, size: 16, color: iconFg),
-                            // 图标间距对齐旧设置侧栏的 10px 节奏
-                            const SizedBox(width: 10),
-                          ],
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.title,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    // 未选中态 w500 对齐替换前旧侧栏字重，避免 MiSans w400 过细显糊
-                                    fontWeight: widget.isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: effectiveFg,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  widget.subtitle!,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colors.textMuted,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                      if (displayBadge != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: widget.isSelected
+                                ? (widget.badgeColor ?? resolvedActiveColor)
+                                      .withValues(alpha: 0.15)
+                                : colors.mutedBackground,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.pill,
                             ),
                           ),
-                        ],
-                        if (displayBadge != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
+                          child: Text(
+                            displayBadge,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                               color: widget.isSelected
                                   ? (widget.badgeColor ?? resolvedActiveColor)
-                                        .withValues(alpha: 0.15)
-                                  : colors.mutedBackground,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
-                              ),
-                            ),
-                            child: Text(
-                              displayBadge,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: widget.isSelected
-                                    ? (widget.badgeColor ?? resolvedActiveColor)
-                                    : colors.textMuted,
-                              ),
+                                  : colors.textMuted,
                             ),
                           ),
-                        ],
-                        if (widget.trailing != null) ...[
-                          const SizedBox(width: 6),
-                          widget.trailing!,
-                        ],
+                        ),
                       ],
-                    ),
-            ),
+                      if (widget.trailing != null) ...[
+                        const SizedBox(width: 6),
+                        widget.trailing!,
+                      ],
+                    ],
+                  ),
           ),
         ),
       ),

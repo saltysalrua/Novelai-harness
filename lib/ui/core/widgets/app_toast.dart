@@ -3,9 +3,11 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 
 /// Toast 与堆叠横幅的语义色调
 enum AppToastTone {
@@ -143,31 +145,32 @@ class AppToastCard extends StatelessWidget {
               ),
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(width: AppSpacing.sm),
-                TextButton(
-                  onPressed: onAction,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.primary,
+                AppTactilePressable(
+                  tier: AppTactileTier.button,
+                  hapticTier: AppHapticTier.light,
+                  onTap: onAction,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
                       vertical: AppSpacing.xs,
                     ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    actionLabel!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                    child: Text(
+                      actionLabel!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
                     ),
                   ),
                 ),
               ],
               if (onDismiss != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                InkWell(
+                AppTactilePressable(
+                  tier: AppTactileTier.micro,
+                  hapticTier: AppHapticTier.light,
                   onTap: onDismiss,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
                     padding: const EdgeInsets.all(2),
                     child: Icon(
@@ -261,6 +264,14 @@ VoidCallback showAppToast(
   );
 
   overlay.insert(entry);
+  switch (tone) {
+    case AppToastTone.success:
+      AppHaptics.light();
+    case AppToastTone.warning || AppToastTone.error:
+      AppHaptics.medium();
+    case AppToastTone.info:
+      break;
+  }
   return dismiss;
 }
 

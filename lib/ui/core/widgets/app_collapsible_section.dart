@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 
 /// 统一手风琴式可折叠面板 (Collapsible Section / Accordion, `21-accordion`)
 ///
@@ -85,7 +89,8 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     with SingleTickerProviderStateMixin {
   late bool _expanded;
   late final AnimationController _controller;
-  late final Animation<double> _curved;
+  late final Animation<double> _bodyCurved;
+  late final Animation<double> _arrowCurved;
   bool _reduceMotion = false;
 
   bool get _isEffectiveExpanded => widget.isExpanded ?? _expanded;
@@ -95,10 +100,13 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     super.initState();
     _expanded = widget.isExpanded ?? widget.initiallyExpanded;
     _controller = AnimationController(
-      duration: AppMotionDurations.fast,
+      duration: const Duration(milliseconds: 320),
       vsync: this,
     );
-    _curved = _controller.drive(CurveTween(curve: AppMotionCurves.smoothOut));
+    _bodyCurved = _controller.drive(CurveTween(curve: AppMotionCurves.morphOut));
+    _arrowCurved = _controller.drive(
+      CurveTween(curve: AppMotionCurves.segmentSnap),
+    );
 
     if (_isEffectiveExpanded) {
       _controller.value = 1.0;
@@ -181,9 +189,11 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           ],
         );
 
-    Widget headerRow = InkWell(
+    Widget headerRow = AppTactilePressable(
+      tier: AppTactileTier.row,
+      maxTiltDeg: 4.0,
+      hapticTier: AppHapticTier.selection,
       onTap: _handleToggle,
-      borderRadius: BorderRadius.circular(widget.radius),
       child: Padding(
         padding: widget.headerPadding,
         child: Row(
@@ -195,12 +205,10 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
             ],
             const SizedBox(width: AppSpacing.xs),
             AnimatedBuilder(
-              animation: _curved,
+              animation: _arrowCurved,
               builder: (context, child) {
-                final scaleY = 1.0 - 2.0 * _curved.value;
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                return Transform.rotate(
+                  angle: math.pi * _arrowCurved.value,
                   child: child,
                 );
               },
@@ -217,18 +225,22 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
     Widget body = ClipRect(
       child: AnimatedBuilder(
-        animation: _curved,
+        animation: _bodyCurved,
         builder: (context, child) {
           if (_controller.isDismissed && !_isEffectiveExpanded) {
             return const SizedBox.shrink();
           }
-          final t = _curved.value.clamp(0.0, 1.0);
+          final t = _bodyCurved.value.clamp(0.0, 1.0);
+          final dy = _reduceMotion ? 0.0 : -6.0 * (1.0 - t);
           return ExcludeFocus(
             excluding: !_isEffectiveExpanded,
             child: Align(
               alignment: Alignment.topLeft,
               heightFactor: t,
-              child: Opacity(opacity: t, child: child),
+              child: Opacity(
+                opacity: t,
+                child: Transform.translate(offset: Offset(0, dy), child: child),
+              ),
             ),
           );
         },

@@ -100,20 +100,15 @@ extension _AgentChatCardViews on AgentChatCardState {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // 正圆形会话抽屉按钮 (L2 Circle, 36px)
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+          AppIconButton(
+            key: const ValueKey('chat_sessions_button'),
+            icon: Icons.menu_rounded,
+            size: 36,
+            iconSize: 18,
             radius: AppRadius.pill,
-            padding: EdgeInsets.zero,
-            child: AppIconButton(
-              key: const ValueKey('chat_sessions_button'),
-              icon: Icons.menu_rounded,
-              size: 36,
-              iconSize: 18,
-              radius: AppRadius.pill,
-              tooltip: l10n.chatSessionManagementTooltip,
-              variant: AppIconButtonVariant.ghost,
-              onPressed: () => _switchView(_AgentCardView.sessions),
-            ),
+            tooltip: l10n.chatSessionManagementTooltip,
+            variant: AppIconButtonVariant.glass,
+            onPressed: () => _switchView(_AgentCardView.sessions),
           ),
           const SizedBox(width: 8),
 

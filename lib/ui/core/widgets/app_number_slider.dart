@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 
@@ -265,6 +266,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                             snapped.toStringAsFixed(widget.fractionDigits),
                           );
                           if (_dragValue == rounded) return;
+                          AppHaptics.selection();
                           setState(() => _dragValue = rounded);
                           _controller.text = _format(rounded);
                         }
@@ -273,6 +275,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                       ? (_) {
                           final committed = _dragValue;
                           if (committed == null) return;
+                          AppHaptics.light();
                           if (committed != widget.value) {
                             widget.onChanged(committed);
                             // 延后至帧末清理：若父级同步回传新 value，didUpdateWidget 会无缝清掉 _dragValue；

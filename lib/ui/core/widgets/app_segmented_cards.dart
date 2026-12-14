@@ -91,6 +91,13 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
         spacing: spacing,
         expand: expand,
         scrollable: scrollable,
+        onDragIndexChanged: _isInteractive
+            ? (index) {
+                if (index >= 0 && index < items.length) {
+                  onValueChanged?.call(items[index].value);
+                }
+              }
+            : null,
         indicatorDecorationBuilder: (context, index) {
           final item = (index >= 0 && index < items.length)
               ? items[index]
@@ -158,16 +165,14 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
         ? Duration.zero
         : AppMotionDurations.quick;
 
-    Widget card = InkWell(
+    Widget card = AppTactilePressable(
       key: item.key ?? Key('segmented_card_${item.value}'),
+      tier: AppTactileTier.button,
+      pressScale: 0.96,
+      maxTiltDeg: 5.0,
+      hapticTier: AppHapticTier.light,
+      enabled: interactive,
       onTap: interactive ? () => onValueChanged?.call(item.value) : null,
-      borderRadius: BorderRadius.circular(innerRadius),
-      splashFactory: NoSplash.splashFactory,
-      hoverColor: interactive && !isSelected
-          ? colors.textPrimary.withValues(alpha: 0.04)
-          : Colors.transparent,
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
       child: Container(
         constraints: BoxConstraints(minHeight: minHeight),
         padding: itemPadding,
@@ -310,7 +315,6 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final duration = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,
@@ -332,25 +336,18 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: InkWell(
+      child: AppTactilePressable(
+        tier: AppTactileTier.card,
+        pressScale: 0.95,
+        maxTiltDeg: 8.0,
+        hapticTier: AppHapticTier.light,
         onTap: () {
           widget.onTap?.call();
           widget.onSelected?.call(widget.value);
         },
-        borderRadius: BorderRadius.circular(widget.radius),
-        splashFactory: NoSplash.splashFactory,
-        hoverColor: Colors.transparent,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
         child: AnimatedContainer(
           duration: duration,
           curve: AppMotionCurves.smoothOut,
-          transform: Matrix4.translationValues(
-            0,
-            (_isHovered && !widget.isSelected && !reduceMotion) ? -1.5 : 0.0,
-            0,
-          ),
-          transformAlignment: Alignment.center,
           padding: widget.padding,
           decoration: BoxDecoration(
             color: bgColor,

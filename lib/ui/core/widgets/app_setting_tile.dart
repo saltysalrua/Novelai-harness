@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_action_button.dart';
+import 'app_tactile_pressable.dart';
 import 'app_toggle_controls.dart';
 
 /// 统一设置项/开关卡片组件 (用于设置弹窗与参数高级选项)
@@ -177,15 +179,16 @@ class _AppSettingTileState extends State<AppSettingTile> {
       ),
     );
 
-    // 整行可点击 (如开关行整行切换)；控件自身命中时由内部手势优先接管，
-    // 不会与外层点击形成双触发
+    // 整行可点击 (如开关行整行切换)；控件自身命中时由内部手势与 AppTactilePressable 优先接管，
+    // 不会与外层点击形成双下沉或双触发
     if (!interactive) return card;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        hapticTier: AppHapticTier.selection,
         onTap: widget.onTap,
         child: card,
       ),

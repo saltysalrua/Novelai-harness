@@ -8,6 +8,9 @@ abstract final class AppMotionDurations {
   /// 40ms - 逐项交错延迟步长 (`--duration-stagger`)
   static const Duration stagger = Duration(milliseconds: 40);
 
+  /// 45ms - 方案 C 物理按压直压到底时长
+  static const Duration tactilePress = Duration(milliseconds: 45);
+
   /// 50ms - 思考状态切换间隙 / Tooltip 退场 (`--think-gap`, `--tt-out-dur`)
   static const Duration gap = Duration(milliseconds: 50);
 
@@ -32,14 +35,26 @@ abstract final class AppMotionDurations {
   /// 280ms - 错误晃动总时长 (80 * 2 + 60 * 2) (`--shake-dur-a * 2 + --shake-dur-b * 2`)
   static const Duration shakeTotal = Duration(milliseconds: 280);
 
+  /// 280ms - 条件控件显隐宽缩时长 (如移动端底栏下载键、标签退场)
+  static const Duration morphVisibility = Duration(milliseconds: 280);
+
   /// 300ms - 卡片尺寸自适应 (`--resize-dur`)
   static const Duration cardResize = Duration(milliseconds: 300);
 
   /// 320ms - 头像/标签悬停抬升 (`--avatar-dur`)
   static const Duration avatarHover = Duration(milliseconds: 320);
 
+  /// 320ms - SF Symbols 风格图标语义微动时长
+  static const Duration iconMicro = Duration(milliseconds: 320);
+
+  /// 340ms - 方案 E 滑块 / 二维选中框滑移时长
+  static const Duration segmentGlide = Duration(milliseconds: 340);
+
   /// 350ms - 中等过渡 (面板关闭、Toast 打开、流式淡入) (`--duration-medium`)
   static const Duration medium = Duration(milliseconds: 350);
+
+  /// 360ms - 方案 C 松手弹性回正时长
+  static const Duration tactileRelease = Duration(milliseconds: 360);
 
   /// 400ms - 较慢过渡 (面板打开、骨架屏揭示、悬浮倾斜跟随) (`--duration-slow`)
   static const Duration slow = Duration(milliseconds: 400);
@@ -176,6 +191,22 @@ abstract final class AppMotionCurves {
 
   /// 滚轮数字平滑减速曲线 (`cubic-bezier(0.16, 1.0, 0.3, 1.0)`)
   static const Curve reel = Cubic(0.16, 1.0, 0.3, 1.0);
+
+  /// 方案 C 按下直达目标深度 (零迟滞)
+  static const Curve tactilePress = Curves.linear;
+
+  /// 方案 C 松手回弹与图标语义弹跳 (`cubic-bezier(0.34, 1.48, 0.64, 1.0)`)
+  ///
+  /// **警告：仅限空间位移、缩放、旋转等几何变换使用，严禁用于透明度 (Opacity) 或模糊半径。**
+  static const Curve tactileBounce = Cubic(0.34, 1.48, 0.64, 1.0);
+
+  /// 方案 E 滑块磁吸落位与下拉菜单弹出 (`cubic-bezier(0.22, 1.24, 0.36, 1.0)`)
+  ///
+  /// **警告：仅限空间位移、缩放等几何变换使用，严禁用于透明度 (Opacity) 或模糊半径。**
+  static const Curve segmentSnap = Cubic(0.22, 1.24, 0.36, 1.0);
+
+  /// 宽缩收起与手风琴高度平滑过渡 (`cubic-bezier(0.20, 0.90, 0.30, 1.0)`)
+  static const Curve morphOut = Cubic(0.20, 0.90, 0.30, 1.0);
 }
 
 /// 全局动效位移动距令牌 (Motion Distance Tokens, 逻辑像素 dp)
@@ -227,6 +258,36 @@ abstract final class AppMotionScales {
 
   /// 1.05 - 悬停元素强调放大比例 (`--avatar-scale`)
   static const double avatarHover = 1.05;
+
+  /// L1 微型/圆形按钮按压缩放 (24–44dp)
+  static const double tactileL1 = 0.86;
+
+  /// L2 标准按钮/胶囊按压缩放
+  static const double tactileL2 = 0.93;
+
+  /// L3 卡片/网格项/下拉触发器按压缩放
+  static const double tactileL3 = 0.955;
+
+  /// L4 整行列表/标题栏按压缩放
+  static const double tactileL4 = 0.985;
+}
+
+/// 方案 C 3D 方向倾斜角度与透视令牌
+abstract final class AppMotionTilts {
+  /// 透视系数 (等效 CSS perspective(520px))
+  static const double perspective = 0.0019;
+
+  /// L1 微型/圆形按钮最大倾角 (度)
+  static const double l1 = 12.0;
+
+  /// L2 标准按钮/胶囊最大倾角 (度)
+  static const double l2 = 8.0;
+
+  /// L3 卡片/网格项最大倾角 (度)
+  static const double l3 = 7.0;
+
+  /// L4 整行列表/标题栏最大倾角 (度)
+  static const double l4 = 3.5;
 }
 
 /// 全局动效高斯模糊半径令牌 (Motion Blur Sigma Tokens)

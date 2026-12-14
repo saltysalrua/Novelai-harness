@@ -13,7 +13,6 @@ import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_prompt_dialog.dart';
@@ -661,19 +660,14 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                     child: Row(
                       children: [
-                        AppFloatingDock(
-                          surface: AppFloatingDockSurface.glassPill,
+                        AppIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: l10n.sessionBackTooltip,
+                          size: 36,
+                          iconSize: 18,
                           radius: AppRadius.pill,
-                          padding: EdgeInsets.zero,
-                          child: AppIconButton(
-                            icon: Icons.arrow_back_rounded,
-                            tooltip: l10n.sessionBackTooltip,
-                            size: 36,
-                            iconSize: 18,
-                            radius: AppRadius.pill,
-                            variant: AppIconButtonVariant.ghost,
-                            onPressed: _busy ? null : widget.onBack,
-                          ),
+                          variant: AppIconButtonVariant.glass,
+                          onPressed: _busy ? null : widget.onBack,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -704,24 +698,19 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                         ),
                         const SizedBox(width: 8),
                         if (sessions.isNotEmpty) ...[
-                          AppFloatingDock(
-                            surface: AppFloatingDockSurface.glassPill,
+                          AppIconButton(
+                            icon: _selecting
+                                ? Icons.close_rounded
+                                : Icons.checklist_rounded,
+                            tooltip: _selecting
+                                ? l10n.sessionCancel
+                                : l10n.sessionManage,
+                            size: 36,
+                            iconSize: 18,
                             radius: AppRadius.pill,
-                            padding: EdgeInsets.zero,
-                            child: AppIconButton(
-                              icon: _selecting
-                                  ? Icons.close_rounded
-                                  : Icons.checklist_rounded,
-                              tooltip: _selecting
-                                  ? l10n.sessionCancel
-                                  : l10n.sessionManage,
-                              size: 36,
-                              iconSize: 18,
-                              radius: AppRadius.pill,
-                              iconColor: _selecting ? colors.primary : null,
-                              variant: AppIconButtonVariant.ghost,
-                              onPressed: _busy ? null : _toggleSelecting,
-                            ),
+                            iconColor: _selecting ? colors.primary : null,
+                            variant: AppIconButtonVariant.glass,
+                            onPressed: _busy ? null : _toggleSelecting,
                           ),
                           const SizedBox(width: 6),
                         ],

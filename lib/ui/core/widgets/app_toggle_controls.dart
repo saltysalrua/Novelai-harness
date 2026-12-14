@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 
 /// 弹簧回弹开关控件 (`27-toggle`)
 ///
@@ -53,10 +55,12 @@ class AppSwitch extends StatefulWidget {
 }
 
 class _AppSwitchState extends State<AppSwitch>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _thumbCurve;
+  late final AnimationController _stretchController;
   bool _reduceMotion = false;
+  bool _isPressed = false;
 
   @override
   void initState() {
@@ -71,6 +75,10 @@ class _AppSwitchState extends State<AppSwitch>
       curve: AppMotionCurves.toggleBounce,
       reverseCurve: AppMotionCurves.toggleBounce.flipped,
     );
+    _stretchController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+    );
   }
 
   @override
@@ -79,6 +87,7 @@ class _AppSwitchState extends State<AppSwitch>
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion) {
       _controller.value = widget.value ? 1.0 : 0.0;
+      _stretchController.value = 0.0;
     }
   }
 
@@ -94,10 +103,35 @@ class _AppSwitchState extends State<AppSwitch>
         _controller.reverse();
       }
     }
+    if (widget.onChanged == null && _isPressed) {
+      _setPressed(false);
+    }
+  }
+
+  void _setPressed(bool pressed) {
+    if (_isPressed == pressed) return;
+    _isPressed = pressed;
+    if (_reduceMotion) return;
+    if (pressed) {
+      _stretchController.forward();
+    } else {
+      _stretchController.reverse();
+    }
+  }
+
+  void _handleToggle() {
+    final onChanged = widget.onChanged;
+    if (onChanged == null) return;
+    final nextValue = !widget.value;
+    AppHaptics.trigger(
+      nextValue ? AppHapticTier.light : AppHapticTier.selection,
+    );
+    onChanged(nextValue);
   }
 
   @override
   void dispose() {
+    _stretchController.dispose();
     _thumbCurve.dispose();
     _controller.dispose();
     super.dispose();
@@ -119,6 +153,8 @@ class _AppSwitchState extends State<AppSwitch>
       0.0,
       widget.width,
     );
+    // 按下未松手时，白色圆点向切换方向拉伸 (+5dp，不超出轨道宽)
+    final maxStretch = (travel * 0.45).clamp(0.0, 5.0);
 
     Widget control = Semantics(
       toggled: widget.value,
@@ -128,14 +164,20 @@ class _AppSwitchState extends State<AppSwitch>
         cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
+          onTapDown: enabled ? (_) => _setPressed(true) : null,
+          onTapUp: enabled ? (_) => _setPressed(false) : null,
+          onTapCancel: enabled ? () => _setPressed(false) : null,
+          onTap: enabled ? _handleToggle : null,
           child: Opacity(
             opacity: enabled ? 1.0 : 0.5,
             child: AnimatedBuilder(
-              animation: _controller,
+              animation: Listenable.merge([_controller, _stretchController]),
               builder: (context, _) {
                 final colorT = AppMotionCurves.smoothOut
                     .transform(_controller.value)
+                    .clamp(0.0, 1.0);
+                final stretchT = AppMotionCurves.smoothOut
+                    .transform(_stretchController.value)
                     .clamp(0.0, 1.0);
                 final trackColor =
                     Color.lerp(inactiveTrack, activeTrack, colorT) ??
@@ -150,7 +192,11 @@ class _AppSwitchState extends State<AppSwitch>
                 final thumbFill =
                     Color.lerp(inactiveThumb, activeThumb, colorT) ??
                     inactiveThumb;
-                final thumbLeft = 2.0 + travel * _thumbCurve.value;
+                final stretchWidth = maxStretch * stretchT;
+                final thumbWidth = thumbDiameter + stretchWidth;
+                // 关闭态向右拉伸，开启态向左拉伸（右边缘锚定在滑块原右边界）
+                final baseLeft = 2.0 + travel * _thumbCurve.value;
+                final thumbLeft = baseLeft - stretchWidth * colorT;
 
                 return Container(
                   width: widget.width,
@@ -167,11 +213,13 @@ class _AppSwitchState extends State<AppSwitch>
                       Positioned(
                         left: thumbLeft,
                         child: Container(
-                          width: thumbDiameter,
+                          width: thumbWidth,
                           height: thumbDiameter,
                           decoration: BoxDecoration(
                             color: thumbFill,
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.circular(
+                              thumbDiameter / 2,
+                            ),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.16),
@@ -259,7 +307,7 @@ class _AppCheckboxState extends State<AppCheckbox>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: AppMotionDurations.medium,
+      duration: const Duration(milliseconds: 240),
       reverseDuration: AppMotionDurations.quick,
       value: widget.value ? 1.0 : 0.0,
     );
@@ -308,34 +356,40 @@ class _AppCheckboxState extends State<AppCheckbox>
       AppMotionDurations.quick,
     );
 
-    final box = AnimatedContainer(
-      duration: boxDuration,
-      curve: AppMotionCurves.smoothOut,
-      width: widget.size,
-      height: widget.size,
-      decoration: BoxDecoration(
-        color: widget.value ? activeBg : colors.cardBackground,
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        border: Border.all(
-          color: widget.value ? activeBg : inactiveBorder,
-          width: 1.5,
-        ),
-      ),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          final t = AppMotionCurves.smoothOut
-              .transform(_controller.value)
-              .clamp(0.0, 1.0);
-          return CustomPaint(
-            painter: _CheckboxCheckPainter(
-              progress: t,
-              color: strokeColor,
-              strokeWidth: (widget.size * 0.12).clamp(1.6, 2.6),
+    final box = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final v = _controller.value;
+        final t = AppMotionCurves.smoothOut.transform(v).clamp(0.0, 1.0);
+        // 勾选瞬间外框微弹 (scale 1.0 -> 1.06 -> 1.0)
+        final pop = (!_reduceMotion && _controller.status == AnimationStatus.forward)
+            ? 1.0 + 0.06 * (v < 0.5 ? v * 2.0 : (1.0 - v) * 2.0)
+            : 1.0;
+        return Transform.scale(
+          scale: pop,
+          child: AnimatedContainer(
+            duration: boxDuration,
+            curve: AppMotionCurves.smoothOut,
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              color: widget.value ? activeBg : colors.cardBackground,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              border: Border.all(
+                color: widget.value ? activeBg : inactiveBorder,
+                width: 1.5,
+              ),
             ),
-          );
-        },
-      ),
+            child: CustomPaint(
+              painter: _CheckboxCheckPainter(
+                progress: t,
+                color: strokeColor,
+                strokeWidth: (widget.size * 0.12).clamp(1.6, 2.6),
+              ),
+            ),
+          ),
+        );
+      },
     );
 
     Widget content = box;
@@ -361,13 +415,12 @@ class _AppCheckboxState extends State<AppCheckbox>
       checked: widget.value,
       enabled: enabled,
       label: widget.semanticLabel ?? widget.label,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-          child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
-        ),
+      child: AppTactilePressable(
+        tier: AppTactileTier.button,
+        hapticTier: AppHapticTier.selection,
+        enabled: enabled,
+        onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
+        child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
       ),
     );
   }

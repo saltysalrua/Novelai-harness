@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_colors_extension.dart';
+import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_floating_dock.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_morph_visibility.dart';
+import '../../../core/widgets/app_tactile_pressable.dart';
 import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../settings/views/settings_dialog.dart';
@@ -107,16 +110,17 @@ class CanvasParamBadges extends StatelessWidget {
           if (viewModel != null)
             Tooltip(
               message: l10n.canvasEnterAnnotationTooltip,
-              child: AppFloatingDock(
-                surface: AppFloatingDockSurface.glassPill,
-                radius: AppRadius.pill,
-                padding: EdgeInsets.zero,
-                child: InkWell(
-                  onTap: () => viewModel!.board.setAnnotatingImage(
-                    true,
-                    targetImageId: image.id,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: AppTactilePressable(
+                tier: AppTactileTier.button,
+                hapticTier: AppHapticTier.light,
+                onTap: () => viewModel!.board.setAnnotatingImage(
+                  true,
+                  targetImageId: image.id,
+                ),
+                child: AppFloatingDock(
+                  surface: AppFloatingDockSurface.glassPill,
+                  radius: AppRadius.pill,
+                  padding: EdgeInsets.zero,
                   child: Container(
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -231,9 +235,10 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
     if (widget.compact) {
       return Tooltip(
         message: l10n.canvasCopySeedTooltip,
-        child: InkWell(
+        child: AppTactilePressable(
+          tier: AppTactileTier.button,
+          hapticTier: AppHapticTier.light,
           onTap: _handleCopy,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
@@ -248,13 +253,14 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
 
     return Tooltip(
       message: l10n.canvasCopySeedTooltip,
-      child: AppFloatingDock(
-        surface: AppFloatingDockSurface.glassPill,
-        radius: AppRadius.pill,
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: _handleCopy,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: AppTactilePressable(
+        tier: AppTactileTier.button,
+        hapticTier: AppHapticTier.light,
+        onTap: _handleCopy,
+        child: AppFloatingDock(
+          surface: AppFloatingDockSurface.glassPill,
+          radius: AppRadius.pill,
+          padding: EdgeInsets.zero,
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -278,13 +284,14 @@ class CanvasSaveButton extends StatelessWidget {
     final l10n = context.l10n;
     return Tooltip(
       message: l10n.canvasSaveButtonTooltip,
-      child: AppFloatingDock(
-        surface: AppFloatingDockSurface.glassPill,
-        radius: AppRadius.pill,
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: AppTactilePressable(
+        tier: AppTactileTier.button,
+        hapticTier: AppHapticTier.light,
+        onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
+        child: AppFloatingDock(
+          surface: AppFloatingDockSurface.glassPill,
+          radius: AppRadius.pill,
+          padding: EdgeInsets.zero,
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -324,68 +331,68 @@ class UnseenLatestBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onViewLatest,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: colors.primary.withValues(alpha: 0.5),
-              width: 1.2,
+    return AppTactilePressable(
+      tier: AppTactileTier.button,
+      hapticTier: AppHapticTier.light,
+      onTap: onViewLatest,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(
+            color: colors.primary.withValues(alpha: 0.5),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colors.primary.withValues(alpha: 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: colors.primary.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: colors.primaryTint,
+                shape: BoxShape.circle,
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: colors.primaryTint,
-                  shape: BoxShape.circle,
-                ),
+              child: Icon(
+                Icons.arrow_upward_rounded,
+                size: 13,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              context.l10n.canvasUnseenLatestBanner,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 6),
+            AppTactilePressable(
+              tier: AppTactileTier.micro,
+              pressScale: 0.80,
+              hapticTier: AppHapticTier.light,
+              onTap: onDismiss,
+              child: Padding(
+                padding: const EdgeInsets.all(2.0),
                 child: Icon(
-                  Icons.arrow_upward_rounded,
-                  size: 13,
-                  color: colors.primary,
+                  Icons.close_rounded,
+                  size: 14,
+                  color: colors.textSecondary,
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                context.l10n.canvasUnseenLatestBanner,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: 6),
-              InkWell(
-                onTap: onDismiss,
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.all(2.0),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -400,23 +407,18 @@ class HistoryToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppFloatingDock(
-      surface: AppFloatingDockSurface.glassPill,
+    return AppIconButton(
+      key: const Key('canvas_open_history_button'),
+      icon: Icons.history_rounded,
+      size: 36,
+      iconSize: 19,
       radius: AppRadius.pill,
-      padding: EdgeInsets.zero,
-      child: AppIconButton(
-        key: const Key('canvas_open_history_button'),
-        icon: Icons.history_rounded,
-        size: 36,
-        iconSize: 19,
-        radius: AppRadius.pill,
-        variant: AppIconButtonVariant.ghost,
-        tooltip: context.l10n.canvasOpenHistoryTooltip,
-        onPressed: () {
-          Tooltip.dismissAllToolTips();
-          onTap();
-        },
-      ),
+      variant: AppIconButtonVariant.glass,
+      tooltip: context.l10n.canvasOpenHistoryTooltip,
+      onPressed: () {
+        Tooltip.dismissAllToolTips();
+        onTap();
+      },
     );
   }
 }
@@ -547,9 +549,11 @@ class MobileStudioFloatingDock extends StatelessWidget {
                     ),
                   ),
 
-                  // 当前图快捷动作：修复 + 未保存时才显示保存键
-                  if (img != null) ...[
-                    AppIconButton(
+                  // 当前图快捷动作：修复 + 未保存时才显示保存键 (条件宽缩显隐，相邻按钮平滑靠拢零瞬移)
+                  AppMorphVisibility(
+                    visible: img != null,
+                    trailingGap: 1,
+                    child: AppIconButton(
                       key: const Key('mobile_canvas_inpaint_button'),
                       icon: Icons.auto_fix_high_outlined,
                       size: 36,
@@ -557,33 +561,41 @@ class MobileStudioFloatingDock extends StatelessWidget {
                       radius: AppRadius.pill,
                       variant: AppIconButtonVariant.ghost,
                       tooltip: l10n.sidebarTabInpaint,
-                      onPressed: () {
-                        viewModel.inpaint.sendImage(img);
-                        onInpaintPressed?.call();
-                      },
+                      onPressed: img != null
+                          ? () {
+                              viewModel.inpaint.sendImage(img);
+                              onInpaintPressed?.call();
+                            }
+                          : null,
                     ),
-                    const SizedBox(width: 1),
-                    if (img.isUnsaved) ...[
-                      AppIconButton(
-                        key: const Key('mobile_canvas_save_button'),
-                        icon: Icons.download_rounded,
-                        size: 36,
-                        iconSize: 18.5,
-                        radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.ghost,
-                        iconColor: colors.primary,
-                        backgroundColor: colors.primaryTint,
-                        tooltip: l10n.save,
-                        onPressed: () {
-                          if (viewModel.canvas.selectedImage?.id != img.id) {
-                            viewModel.canvas.selectImage(img);
-                          }
-                          saveOrExportSelectedCanvasImage(context, viewModel);
-                        },
-                      ),
-                      const SizedBox(width: 1),
-                    ],
-                  ],
+                  ),
+                  AppMorphVisibility(
+                    visible: img != null && img.isUnsaved,
+                    trailingGap: 1,
+                    child: AppIconButton(
+                      key: const Key('mobile_canvas_save_button'),
+                      icon: Icons.download_rounded,
+                      size: 36,
+                      iconSize: 18.5,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.ghost,
+                      iconColor: colors.primary,
+                      backgroundColor: colors.primaryTint,
+                      tooltip: l10n.save,
+                      onPressed: img != null
+                          ? () {
+                              if (viewModel.canvas.selectedImage?.id !=
+                                  img.id) {
+                                viewModel.canvas.selectImage(img);
+                              }
+                              saveOrExportSelectedCanvasImage(
+                                context,
+                                viewModel,
+                              );
+                            }
+                          : null,
+                    ),
+                  ),
 
                   // 正圆形更多菜单键 (有图弹完整 ActionSheet，无图支持直接读取图片元数据)
                   AppIconButton(
@@ -705,15 +717,23 @@ class CanvasQuickGenerateButton extends StatelessWidget {
 
         return Tooltip(
           message: fullTooltip,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
+          child: Semantics(
+            container: true,
+            button: true,
+            label: fullTooltip,
+            child: AppTactilePressable(
               key: const Key('canvas_quick_generate_button'),
+              tier: iconOnly ? AppTactileTier.micro : AppTactileTier.button,
+              hapticTier: AppHapticTier.medium,
               onTap: isGenerating
                   ? () => viewModel.abortGeneration()
                   : () => viewModel.generateImage(),
-              borderRadius: BorderRadius.circular(radius),
-              child: Container(
+              child: AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
                 width: iconOnly ? height : null,
                 height: height,
                 padding: iconOnly

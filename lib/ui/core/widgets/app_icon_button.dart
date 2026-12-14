@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_floating_dock.dart';
+import 'app_tactile_pressable.dart';
 import 'app_transitions.dart';
 
 /// [AppIconButton] 的视觉变体
@@ -17,6 +20,9 @@ enum AppIconButtonVariant {
 
   /// 幽灵按钮/中性纯图标 (无外框无底色，仅 Hover 时显现背景)
   ghost,
+
+  /// 独立毛玻璃悬浮圆钮 (整颗毛玻璃底盘/边框/阴影纳入按压缩放与 3D 倾斜)
+  glass,
 }
 
 /// 统一紧凑型方形操作按钮 (AppIconButton)
@@ -78,6 +84,9 @@ class AppIconButton extends StatefulWidget {
   final Widget Function(BuildContext context, Color fgColor, double iconSize)?
   contentBuilder;
 
+  /// 可选覆盖移动端触感反馈档位 (缺省：心形/主色按钮=medium，其余=light)
+  final AppHapticTier? hapticTier;
+
   const AppIconButton({
     super.key,
     required this.icon,
@@ -94,6 +103,7 @@ class AppIconButton extends StatefulWidget {
     this.enabled = true,
     this.busy = false,
     this.contentBuilder,
+    this.hapticTier,
   });
 
   @override
@@ -102,6 +112,26 @@ class AppIconButton extends StatefulWidget {
 
 class _AppIconButtonState extends State<AppIconButton> {
   bool _isHovered = false;
+  int _iconTriggerCount = 0;
+
+  AppHapticTier _resolveHapticTier() {
+    if (widget.hapticTier != null) return widget.hapticTier!;
+    if (widget.variant == AppIconButtonVariant.primary ||
+        resolveTactileIconSemantic(widget.icon) ==
+            AppTactileIconSemantic.favorite) {
+      return AppHapticTier.medium;
+    }
+    return AppHapticTier.light;
+  }
+
+  void _handleTap() {
+    if (!(widget.enabled && !widget.busy && widget.onPressed != null)) return;
+    if (resolveTactileIconSemantic(widget.icon) !=
+        AppTactileIconSemantic.none) {
+      setState(() => _iconTriggerCount++);
+    }
+    widget.onPressed!();
+  }
 
   @override
   void didUpdateWidget(covariant AppIconButton oldWidget) {
@@ -169,29 +199,76 @@ class _AppIconButtonState extends State<AppIconButton> {
                 : colors.textSecondary),
         null,
       ),
+      AppIconButtonVariant.glass => (
+        widget.backgroundColor ?? Colors.transparent,
+        widget.borderColor ?? Colors.transparent,
+        widget.iconColor ??
+            (_isHovered && isInteractive
+                ? colors.textPrimary
+                : colors.textSecondary),
+        null,
+      ),
     };
 
     final isGhost = widget.variant == AppIconButtonVariant.ghost;
+    final isGlass = widget.variant == AppIconButtonVariant.glass;
     final Color? effectiveBg = showActiveSurface
         ? (bg.a == 0 ? null : bg)
-        : (isGhost ? null : colors.mutedBackground.withValues(alpha: 0.5));
+        : (isGhost || isGlass
+              ? null
+              : colors.mutedBackground.withValues(alpha: 0.5));
     final effectiveFg = showActiveSurface
         ? fg
         : colors.textMuted.withValues(alpha: 0.45);
     final effectiveBorder = showActiveSurface
         ? border
-        : (isGhost ? Colors.transparent : colors.borderSubtle);
+        : (isGhost || isGlass ? Colors.transparent : colors.borderSubtle);
 
-    Widget button = InkWell(
-      onTap: isInteractive ? widget.onPressed : null,
-      borderRadius: BorderRadius.circular(widget.radius),
-      hoverColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      focusColor: Colors.transparent,
-      splashColor: isInteractive
-          ? colors.primaryTint.withValues(alpha: 0.3)
-          : Colors.transparent,
-      child: AnimatedContainer(
+    final Widget iconChild = widget.contentBuilder != null
+        ? widget.contentBuilder!(context, effectiveFg, effectiveIconSize)
+        : AppIconSwap(
+            swapKey: widget.icon,
+            enableBlur: false,
+            child: Icon(
+              widget.icon,
+              key: ValueKey<IconData>(widget.icon),
+              size: effectiveIconSize,
+              color: effectiveFg,
+            ),
+          );
+
+    final Widget innerIcon = AppTactileIconMotion(
+      icon: widget.busy ? null : widget.icon,
+      triggerCount: _iconTriggerCount,
+      child: iconChild,
+    );
+
+    final Widget surface;
+    if (isGlass) {
+      // 毛玻璃独立按钮：将整颗毛玻璃外壳纳入 AppTactilePressable 内部，
+      // 按下时整颗圆形底盘、描边、阴影与图标一体缩放倾斜，避免仅内部 hover 圈缩小露白边。
+      final Color? glassHoverBg =
+          widget.backgroundColor ??
+          (_isHovered && isInteractive
+              ? Color.alphaBlend(
+                  colors.mutedBackground.withValues(alpha: 0.55),
+                  colors.cardBackground,
+                )
+              : null);
+      surface = AppFloatingDock(
+        surface: AppFloatingDockSurface.glassPill,
+        radius: widget.radius,
+        padding: EdgeInsets.zero,
+        backgroundColor: glassHoverBg,
+        borderColor: widget.borderColor,
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Center(child: innerIcon),
+        ),
+      );
+    } else {
+      surface = AnimatedContainer(
         duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
         width: widget.size,
@@ -205,19 +282,16 @@ class _AppIconButtonState extends State<AppIconButton> {
           boxShadow: shadow,
         ),
         alignment: Alignment.center,
-        child: widget.contentBuilder != null
-            ? widget.contentBuilder!(context, effectiveFg, effectiveIconSize)
-            : AppIconSwap(
-                swapKey: widget.icon,
-                enableBlur: false,
-                child: Icon(
-                  widget.icon,
-                  key: ValueKey<IconData>(widget.icon),
-                  size: effectiveIconSize,
-                  color: effectiveFg,
-                ),
-              ),
-      ),
+        child: innerIcon,
+      );
+    }
+
+    Widget button = AppTactilePressable(
+      tier: AppTactileTier.micro,
+      hapticTier: _resolveHapticTier(),
+      enabled: isInteractive,
+      onTap: isInteractive ? _handleTap : null,
+      child: surface,
     );
 
     if (isInteractive) {

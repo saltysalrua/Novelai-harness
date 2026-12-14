@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
 import 'app_icon_label.dart';
+import 'app_tactile_pressable.dart';
 
 /// 工具坞按钮视觉呈现风格
 enum AppToolChipVariant {
@@ -66,6 +68,9 @@ class AppToolChip extends StatefulWidget {
   /// 悬浮提示文案
   final String? tooltip;
 
+  /// 可选移动端触感反馈档位，默认 [AppHapticTier.selection]
+  final AppHapticTier hapticTier;
+
   const AppToolChip({
     super.key,
     this.icon,
@@ -82,6 +87,7 @@ class AppToolChip extends StatefulWidget {
     this.unselectedForegroundColor,
     this.borderColor,
     this.tooltip,
+    this.hapticTier = AppHapticTier.selection,
   });
 
   @override
@@ -90,6 +96,16 @@ class AppToolChip extends StatefulWidget {
 
 class _AppToolChipState extends State<AppToolChip> {
   bool _isHovered = false;
+  int _iconTriggerCount = 0;
+
+  void _handleTap() {
+    if (widget.onTap == null) return;
+    if (widget.icon != null &&
+        resolveTactileIconSemantic(widget.icon) != AppTactileIconSemantic.none) {
+      setState(() => _iconTriggerCount++);
+    }
+    widget.onTap!();
+  }
 
   @override
   void didUpdateWidget(covariant AppToolChip oldWidget) {
@@ -143,7 +159,6 @@ class _AppToolChipState extends State<AppToolChip> {
             : (isEnabled ? enabledUnselectedFg : colors.textMuted),
     };
 
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final animDuration = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,
@@ -157,7 +172,15 @@ class _AppToolChipState extends State<AppToolChip> {
         final effectiveFg = animatedFg ?? fgColor;
         return AppIconLabel(
           leading: widget.icon != null
-              ? Icon(widget.icon, size: widget.iconSize, color: effectiveFg)
+              ? AppTactileIconMotion(
+                  icon: widget.icon,
+                  triggerCount: _iconTriggerCount,
+                  child: Icon(
+                    widget.icon,
+                    size: widget.iconSize,
+                    color: effectiveFg,
+                  ),
+                )
               : null,
           label: widget.label,
           gap: 4,
@@ -175,12 +198,6 @@ class _AppToolChipState extends State<AppToolChip> {
       duration: animDuration,
       curve: AppMotionCurves.smoothOut,
       height: widget.height,
-      transform: Matrix4.translationValues(
-        0,
-        (_isHovered && isEnabled && !reduceMotion) ? -1.0 : 0.0,
-        0,
-      ),
-      transformAlignment: Alignment.center,
       padding: widget.padding,
       decoration: BoxDecoration(
         color: bgColor.a == 0 ? null : bgColor,
@@ -199,9 +216,12 @@ class _AppToolChipState extends State<AppToolChip> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _isHovered = true),
         onExit: (_) => setState(() => _isHovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          behavior: HitTestBehavior.opaque,
+        child: AppTactilePressable(
+          tier: AppTactileTier.button,
+          pressScale: 0.92,
+          maxTiltDeg: 9.0,
+          hapticTier: widget.hapticTier,
+          onTap: _handleTap,
           child: content,
         ),
       );

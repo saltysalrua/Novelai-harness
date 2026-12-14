@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_tactile_pressable.dart';
 import 'context_menu.dart';
 
 /// 统一标准卡片外壳与选区包装器 (Standard Card Shell)
@@ -206,7 +208,6 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
       shadows = context.shadowSubtle;
     }
 
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final borderRadius = BorderRadius.circular(widget.radius);
     Widget inner = widget.padding != null
         ? Padding(padding: widget.padding!, child: widget.child)
@@ -225,12 +226,6 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     Widget content = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      transform: Matrix4.translationValues(
-        0,
-        (_isHovered && isInteractive && !reduceMotion) ? -2.0 : 0.0,
-        0,
-      ),
-      transformAlignment: Alignment.center,
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: borderRadius,
@@ -250,9 +245,11 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         onExit: (_) => _setHovered(false),
         child: StudioContextMenuRegion(
           onShow: widget.onContextMenu,
-          child: GestureDetector(
+          child: AppTactilePressable(
+            tier: AppTactileTier.card,
+            hapticTier: AppHapticTier.light,
+            enabled: widget.onTap != null,
             onTap: widget.onTap,
-            behavior: HitTestBehavior.opaque,
             child: content,
           ),
         ),

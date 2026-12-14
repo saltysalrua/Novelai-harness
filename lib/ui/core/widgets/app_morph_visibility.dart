@@ -1,0 +1,166 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_motion.dart';
+
+/// 条件控件动态宽缩显隐容器（如移动端底栏条件下载键、可删除标签胶囊）
+///
+/// 显隐过渡组合 `SizeTransition` + `ScaleTransition(0.65 -> 1.0)` + `FadeTransition(0.0 -> 1.0)`，
+/// 收起时宽度与附带间距同步归零，相邻按钮平滑靠拢零瞬移；完全收起后卸载子组件，
+/// 避免不可见子树占用命中测试与语义树。
+class AppMorphVisibility extends StatefulWidget {
+  /// 是否可见
+  final bool visible;
+
+  /// 子组件
+  final Widget child;
+
+  /// 伸缩方向，默认水平展开/收起
+  final Axis axis;
+
+  /// 可选附带尾随间距（收起时随宽度同步归零，避免相邻按钮留空白）
+  final double trailingGap;
+
+  /// 可选附带前置间距（收起时随宽度同步归零）
+  final double leadingGap;
+
+  /// 过渡时长，默认 [AppMotionDurations.morphVisibility] (280ms)
+  final Duration duration;
+
+  /// 起始缩放比例，默认 0.65
+  final double hiddenScale;
+
+  /// 伸缩锚点，默认居中
+  final double axisAlignment;
+
+  const AppMorphVisibility({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.axis = Axis.horizontal,
+    this.leadingGap = 0.0,
+    this.trailingGap = 0.0,
+    this.duration = AppMotionDurations.morphVisibility,
+    this.hiddenScale = 0.65,
+    this.axisAlignment = 0.0,
+  });
+
+  @override
+  State<AppMorphVisibility> createState() => _AppMorphVisibilityState();
+}
+
+class _AppMorphVisibilityState extends State<AppMorphVisibility>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: widget.visible ? 1.0 : 0.0,
+    )..addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = AppMotion.shouldReduceMotion(context);
+    if (_reduceMotion) {
+      _controller.value = widget.visible ? 1.0 : 0.0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppMorphVisibility oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
+    if (oldWidget.visible != widget.visible) {
+      if (_reduceMotion) {
+        _controller.value = widget.visible ? 1.0 : 0.0;
+      } else if (widget.visible) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_handleStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _buildPaddedChild() {
+    if (widget.leadingGap == 0.0 && widget.trailingGap == 0.0) {
+      return widget.child;
+    }
+    final padding = widget.axis == Axis.horizontal
+        ? EdgeInsets.only(left: widget.leadingGap, right: widget.trailingGap)
+        : EdgeInsets.only(top: widget.leadingGap, bottom: widget.trailingGap);
+    return Padding(padding: padding, child: widget.child);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.visible && (_reduceMotion || _controller.isDismissed)) {
+      return const SizedBox.shrink();
+    }
+    final paddedChild = _buildPaddedChild();
+    if (_reduceMotion) {
+      return paddedChild;
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        if (!widget.visible && _controller.isDismissed) {
+          return const SizedBox.shrink();
+        }
+        final raw = _controller.value;
+        final isClosing = _controller.status == AnimationStatus.reverse;
+        final sizeT = (isClosing
+                ? AppMotionCurves.morphOut.transform(raw)
+                : AppMotionCurves.smoothOut.transform(raw))
+            .clamp(0.0, 1.0);
+        final scaleCurve = isClosing
+            ? AppMotionCurves.morphOut
+            : AppMotionCurves.tactileBounce;
+        final scaleT = scaleCurve.transform(raw);
+        final scale =
+            widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
+        final opacity = AppMotionCurves.smoothOut
+            .transform(raw)
+            .clamp(0.0, 1.0);
+
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.center,
+            widthFactor: widget.axis == Axis.horizontal ? sizeT : null,
+            heightFactor: widget.axis == Axis.vertical ? sizeT : null,
+            child: Opacity(
+              opacity: opacity,
+              child: Transform.scale(
+                scale: scale.clamp(0.0, 1.2),
+                alignment: Alignment.center,
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+      child: paddedChild,
+    );
+  }
+}
