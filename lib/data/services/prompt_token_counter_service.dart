@@ -145,6 +145,16 @@ class PromptTokenCounterService {
     NaiTokenizerKind.qwen35 => _qwen != null,
   };
 
+  /// 分词器是否正在后台异步加载中。
+  bool isLoading(NaiModel model) => switch (model.tokenizerKind) {
+    NaiTokenizerKind.clip => false,
+    NaiTokenizerKind.t5 => _t5 == null && _t5Loading != null,
+    NaiTokenizerKind.qwen35 => _qwen == null && _qwenLoading != null,
+  };
+
+  /// 分词器加载完成或被回收时的版本号通知器。
+  final ValueNotifier<int> readyRevision = ValueNotifier<int>(0);
+
   /// 预加载模型所需的分词器 (幂等；仅在用户进入提示词编辑界面时按需触发)。
   Future<void> precache(NaiModel model) {
     _touchUsage();
@@ -155,6 +165,7 @@ class PromptTokenCounterService {
       ).then((encoder) {
         _t5 = encoder;
         _singleCountCache.removeWhere((k, _) => k.$1 == NaiTokenizerKind.t5);
+        readyRevision.value++;
       }).catchError((Object e, StackTrace st) {
         _t5Loading = null;
         Error.throwWithStackTrace(e, st);
@@ -166,6 +177,7 @@ class PromptTokenCounterService {
         _singleCountCache.removeWhere(
           (k, _) => k.$1 == NaiTokenizerKind.qwen35,
         );
+        readyRevision.value++;
       }).catchError((Object e, StackTrace st) {
         _qwenLoading = null;
         Error.throwWithStackTrace(e, st);
@@ -259,6 +271,7 @@ class PromptTokenCounterService {
 
   /// 负面提示词计数 (生效负面词 + 角色负面)。
   PromptTokenUsage countNegative(NaiGenerationParams params) {
+    _touchUsage();
     final model = params.model;
     final characters = params.enabledCharacterPrompts;
     final mainText = params.effectiveNegativePrompt;

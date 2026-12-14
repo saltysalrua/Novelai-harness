@@ -240,8 +240,10 @@ class WorkbenchController extends ChangeNotifier {
   /// 预载当前 (或指定) 模型的提示词分词器；完成后通知提示词面板局部重建。
   Future<void> precachePromptTokenizers([NaiModel? model]) async {
     final target = model ?? _params.model;
+    final service = PromptTokenCounterService.instance;
+    if (service.isReady(target) || service.isLoading(target)) return;
     try {
-      await PromptTokenCounterService.instance.precache(target);
+      await service.precache(target);
     } catch (_) {
       return;
     }

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/prompt_token_counter_service.dart';
@@ -166,19 +167,29 @@ class _PromptsPageState extends State<PromptsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isVisible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // 保活隐藏页暂停订阅；切回提示词页时自动读取最新参数。
       listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) ...[
+        if (isVisible) ...[
           widget.viewModel,
           widget.viewModel.workbench,
           widget.viewModel.layout,
+          PromptTokenCounterService.instance.readyRevision,
         ],
       ]),
       builder: (context, _) {
         final l10n = context.l10n;
         final viewModel = widget.viewModel;
         _syncFromViewModel();
+
+        // 仅当提示词页实际可见且处于 NovelAI 模式时，按需懒加载当前模型分词器
+        if (isVisible && !viewModelIsComfyUi) {
+          final model = viewModel.params.model;
+          if (!PromptTokenCounterService.instance.isReady(model)) {
+            unawaited(viewModel.workbench.precachePromptTokenizers(model));
+          }
+        }
 
         // 同步设置项：标签分类着色开关 (设置弹窗保存后 viewModel 通知重建)
         final showCategoryColors = viewModel.config.showTagCategoryColors;

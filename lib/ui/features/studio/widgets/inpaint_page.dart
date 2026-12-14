@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/prompt_token_counter_service.dart';
@@ -90,14 +91,16 @@ class _InpaintPageState extends State<InpaintPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final isVisible = TickerMode.valuesOf(context).enabled;
     return ListenableBuilder(
       // 保活隐藏页暂停表单订阅，避免在后台重复计算修复几何与提示词布局。
       listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) ...[
+        if (isVisible) ...[
           widget.viewModel,
           widget.viewModel.workbench,
           widget.viewModel.inpaint,
           widget.viewModel.canvas,
+          PromptTokenCounterService.instance.readyRevision,
         ],
       ]),
       builder: (context, _) {
@@ -106,6 +109,15 @@ class _InpaintPageState extends State<InpaintPage> {
         final geometry = vm.inpaint.geometry;
         final isFocus = inpaint.mode == InpaintMode.focus;
         final isAiEdit = inpaint.mode == InpaintMode.aiEdit;
+        if (isVisible &&
+            !isAiEdit &&
+            !vm.isComfyUiMode &&
+            (!inpaint.useMainPrompt || !inpaint.useMainNegative)) {
+          final model = vm.params.model;
+          if (!PromptTokenCounterService.instance.isReady(model)) {
+            unawaited(vm.workbench.precachePromptTokenizers(model));
+          }
+        }
         final isAiUpscale =
             isAiEdit && inpaint.aiEditTask == AiImageEditTask.upscale;
         final isAiDecompose =

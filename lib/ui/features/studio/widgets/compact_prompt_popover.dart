@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 
 import '../../../../data/models/novelai_models.dart';
@@ -102,13 +103,21 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     return KeyedSubtree(
       key: const Key('compact_prompt_popover'),
       child: ListenableBuilder(
-        listenable: Listenable.merge([viewModel, viewModel.workbench]),
+        listenable: Listenable.merge([
+          viewModel,
+          viewModel.workbench,
+          PromptTokenCounterService.instance.readyRevision,
+        ]),
         builder: (context, _) {
           _syncFromViewModel();
           final colors = context.colors;
           final l10n = context.l10n;
           final params = viewModel.params;
           final isComfyUi = viewModel.isComfyUiMode;
+          if (!isComfyUi &&
+              !PromptTokenCounterService.instance.isReady(params.model)) {
+            unawaited(viewModel.workbench.precachePromptTokenizers(params.model));
+          }
 
           final showCategoryColors = viewModel.config.showTagCategoryColors;
           _promptController.setHighlightOptions(
