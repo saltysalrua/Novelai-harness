@@ -3,8 +3,11 @@ import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
 import '../../core/harness/tools/agent_tool.dart';
 import 'cloud_sync_models.dart';
+import 'mobile_dock_config.dart';
 import 'novelai_models.dart';
 import 'semantic_search_models.dart';
+
+export 'mobile_dock_config.dart';
 
 /// 主题模式偏好 (跟随系统 / 亮色 / 深色)
 ///
@@ -185,6 +188,9 @@ class AppConfig {
   /// 全局 UI 缩放系数 (浏览器式 Ctrl+=/- 整体缩放)，1.0 = 100%；
   /// 由 AppUiZoomController 在 MaterialApp 根节点 Transform 生效
   final double uiZoom;
+
+  /// 移动端 Stage A 底部悬浮栏自定义配置（行为模式、图标排序与显隐）
+  final MobileDockConfig mobileDockConfig;
 
   /// 最大渲染帧率上限（`0` = 不限制，跟随显示器原生刷新率）；
   /// 由 AppFrameRateController 与 AppWidgetsFlutterBinding 协同生效
@@ -392,6 +398,7 @@ class AppConfig {
     this.customDarkBackgroundColor,
     this.localePreference = AppLocalePreference.system,
     this.uiZoom = 1.0,
+    this.mobileDockConfig = const MobileDockConfig(),
     this.maxFrameRate = 0,
     this.enableStreamPreview = true,
     this.enableTagAutocomplete = true,
@@ -489,6 +496,7 @@ class AppConfig {
     bool clearCustomDarkBackgroundColor = false,
     AppLocalePreference? localePreference,
     double? uiZoom,
+    MobileDockConfig? mobileDockConfig,
     int? maxFrameRate,
     bool? enableStreamPreview,
     bool? enableTagAutocomplete,
@@ -581,6 +589,7 @@ class AppConfig {
           : (customDarkBackgroundColor ?? this.customDarkBackgroundColor),
       localePreference: localePreference ?? this.localePreference,
       uiZoom: uiZoom ?? this.uiZoom,
+      mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,
       maxFrameRate: maxFrameRate ?? this.maxFrameRate,
       enableStreamPreview: enableStreamPreview ?? this.enableStreamPreview,
       enableTagAutocomplete:

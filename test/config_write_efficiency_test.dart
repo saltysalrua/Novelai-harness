@@ -164,4 +164,39 @@ void main() {
     await service.saveStudioParameters(generation, inpaint);
     expect(writes, isEmpty);
   });
+
+  test('MobileDockConfig 支持模式原地切换、排序/显隐与 ConfigService 持久化往返', () async {
+    const initial = MobileDockConfig();
+    expect(initial.isDefault, isTrue);
+    expect(initial.hiddenItems, isEmpty);
+
+    // 1. 切换为平铺展开模式：原地将 composer 展开为 prompts / parameters / reference
+    final expanded = initial.withComposerMode(MobileDockComposerMode.expanded);
+    expect(expanded.composerMode, MobileDockComposerMode.expanded);
+    expect(expanded.items.take(3).toList(), [
+      MobileDockItem.prompts,
+      MobileDockItem.parameters,
+      MobileDockItem.reference,
+    ]);
+
+    // 2. 隐藏导入图片并将参考移到最前
+    final customized = expanded
+        .removeItem(MobileDockItem.importImage)
+        .moveItem(2, 0);
+    expect(customized.items.first, MobileDockItem.reference);
+    expect(customized.hiddenItems, [MobileDockItem.importImage]);
+
+    // 3. 切回合并长按模式：原地将首个创作项折叠为 composer，保留导入图片隐藏状态
+    final backToMerged = customized.withComposerMode(
+      MobileDockComposerMode.merged,
+    );
+    expect(backToMerged.items.first, MobileDockItem.composer);
+    expect(backToMerged.hiddenItems, [MobileDockItem.importImage]);
+
+    // 4. 持久化往返
+    final base = await service.loadConfig();
+    await service.saveConfig(base.copyWith(mobileDockConfig: customized));
+    final reloaded = await service.loadConfig();
+    expect(reloaded.mobileDockConfig, customized);
+  });
 }

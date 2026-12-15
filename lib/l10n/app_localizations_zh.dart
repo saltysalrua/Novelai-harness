@@ -5984,4 +5984,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatModelErrorRetryHistory(int count) {
     return '重试记录（$count 次）';
   }
+
+  @override
+  String get settingsSectionMobileDock => '移动端底部栏';
+
+  @override
+  String get settingsMobileDockBehaviorTitle => '创作入口方式';
+
+  @override
+  String get settingsMobileDockModeMerged => '合并长按';
+
+  @override
+  String get settingsMobileDockModeExpanded => '平铺展开';
+
+  @override
+  String get settingsMobileDockReset => '恢复默认';
+
+  @override
+  String get settingsMobileDockVisibleTitle => '已启用图标';
+
+  @override
+  String get settingsMobileDockHiddenTitle => '未启用图标';
+
+  @override
+  String get settingsMobileDockEmptyHint => '已隐藏全部快捷图标，仅保留右侧生成按钮';
+
+  @override
+  String get settingsMobileDockItemComposer => '创作入口（提示词 / 参数 / 参考）';
+
+  @override
+  String get settingsMobileDockItemConditionImage => '有图时';
+
+  @override
+  String get settingsMobileDockItemConditionUnsaved => '未保存时';
+
+  @override
+  String get settingsMobileDockMoveUpTooltip => '前移';
+
+  @override
+  String get settingsMobileDockMoveDownTooltip => '后移';
+
+  @override
+  String get settingsMobileDockHideTooltip => '隐藏图标';
+
+  @override
+  String get settingsMobileDockItemMore => '更多';
 }

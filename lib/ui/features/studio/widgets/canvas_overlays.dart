@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../data/models/mobile_dock_config.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_colors_extension.dart';
@@ -19,6 +20,7 @@ import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
 import 'compact_prompt_popover.dart';
 import 'image_canvas_actions.dart';
+import 'mobile_composer_dock_switcher.dart';
 import 'notification_center_popover.dart';
 import 'studio_shared.dart';
 
@@ -424,11 +426,12 @@ class HistoryToggleButton extends StatelessWidget {
 }
 
 /// 移动端 Stage A 底部融合悬浮主胶囊 (L1 Glass Dock + L2 Circle Icons + L1 Pill CTA)：
-/// 左侧三图标直达全屏创作页 [提示词 | 参数 | 参考] + 分隔线 +
-/// 单图快捷动作 [修复 | 保存] (有图时展开) + `···` 更多菜单 + 右侧主生成胶囊。
+/// 左侧三合一创作入口 (短按进上次退出页 / 长按呼出 [提示词 | 参数 | 参考] 拖选或点选) + 分隔线 +
+/// 导入图片 + 单图快捷动作 [修复 | 保存 | 更多] (有图时展开) + 右侧主生成胶囊。
 class MobileStudioFloatingDock extends StatefulWidget {
   final StudioViewModel viewModel;
   final NaiGeneratedImage? selectedImage;
+  final StudioSidebarTab activeComposerTab;
   final ValueChanged<StudioSidebarTab?>? onOpenComposer;
   final VoidCallback? onInpaintPressed;
 
@@ -436,6 +439,7 @@ class MobileStudioFloatingDock extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.selectedImage,
+    this.activeComposerTab = StudioSidebarTab.prompts,
     this.onOpenComposer,
     this.onInpaintPressed,
   });
@@ -483,197 +487,288 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
         final hasActiveRef =
             !isComfy && viewModel.workbench.hasActiveReferenceGuide;
         final img = selectedImage;
+        final dockConfig = viewModel.config.mobileDockConfig.normalized();
+        final configuredItems = <MobileDockItem>[
+          for (final item in dockConfig.items)
+            if (!(isComfy && item == MobileDockItem.reference)) item,
+        ];
+        final composerOptions = <MobileComposerDockOption>[
+          MobileComposerDockOption(
+            tab: StudioSidebarTab.prompts,
+            buttonKey: const Key('mobile_dock_prompts_button'),
+            icon: Icons.edit_note_rounded,
+            activeIcon: Icons.edit_note_rounded,
+            label: l10n.tabPrompts,
+          ),
+          MobileComposerDockOption(
+            tab: StudioSidebarTab.parameters,
+            buttonKey: const Key('mobile_dock_parameters_button'),
+            icon: Icons.tune_rounded,
+            activeIcon: Icons.tune_rounded,
+            label: l10n.sidebarTabParameters,
+          ),
+          if (!isComfy)
+            MobileComposerDockOption(
+              tab: StudioSidebarTab.reference,
+              buttonKey: const Key('mobile_dock_reference_button'),
+              icon: Icons.style_outlined,
+              activeIcon: Icons.style_rounded,
+              label: l10n.sidebarTabReference,
+              showBadge: hasActiveRef,
+            ),
+        ];
+        final effectiveComposerTab =
+            (isComfy && widget.activeComposerTab == StudioSidebarTab.reference)
+            ? StudioSidebarTab.prompts
+            : widget.activeComposerTab;
 
-        return AppCardResize(
-          duration: AppMotionDurations.fast,
-          curve: AppMotionCurves.smoothOut,
-          alignment: Alignment.center,
-          child: AppFloatingDock(
-            key: const Key('mobile_studio_floating_dock'),
-            surface: AppFloatingDockSurface.glassDock,
-            radius: AppRadius.pill,
-            padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
-            child: SizedBox(
-              height: 40,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 直达创作页：提示词
-                  AppIconButton(
-                    key: const Key('mobile_open_composer_button'),
-                    icon: Icons.edit_note_rounded,
-                    size: 36,
-                    iconSize: 19.5,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.tabPrompts,
-                    onPressed: onOpenComposer != null
-                        ? () => onOpenComposer(StudioSidebarTab.prompts)
-                        : null,
-                  ),
-                  const SizedBox(width: 1),
+        bool isItemCurrentlyVisible(MobileDockItem item) => switch (item) {
+          MobileDockItem.inpaint || MobileDockItem.more => img != null,
+          MobileDockItem.save => img != null && img.isUnsaved,
+          _ => true,
+        };
 
-                  // 直达创作页：参数
-                  AppIconButton(
-                    key: const Key('mobile_dock_parameters_button'),
-                    icon: Icons.tune_rounded,
-                    size: 36,
-                    iconSize: 18.5,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.sidebarTabParameters,
-                    onPressed: onOpenComposer != null
-                        ? () => onOpenComposer(StudioSidebarTab.parameters)
-                        : null,
-                  ),
+        // 仅当创作入口与画板动作自然分界、且两侧均有当前可见图标时展示轻分隔线
+        int? dividerIndex;
+        if (configuredItems.length >= 2) {
+          var firstAction = -1;
+          for (var i = 0; i < configuredItems.length; i++) {
+            if (!configuredItems[i].isComposerEntry) {
+              firstAction = i;
+              break;
+            }
+          }
+          if (firstAction > 0) {
+            final isPureGrouped = configuredItems
+                .skip(firstAction)
+                .every((e) => !e.isComposerEntry);
+            final hasLeftVisible = configuredItems
+                .take(firstAction)
+                .any(isItemCurrentlyVisible);
+            final hasRightVisible = configuredItems
+                .skip(firstAction)
+                .any(isItemCurrentlyVisible);
+            if (isPureGrouped && hasLeftVisible && hasRightVisible) {
+              dividerIndex = firstAction;
+            }
+          }
+        }
+        final hasAnyVisibleLeftItem = configuredItems.any(
+          isItemCurrentlyVisible,
+        );
 
-                  // 直达创作页：参考 (挂载参考图 / 图生图时亮起主题色指示点)
-                  if (!isComfy) ...[
-                    const SizedBox(width: 1),
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        AppIconButton(
-                          key: const Key('mobile_dock_reference_button'),
-                          icon: hasActiveRef
-                              ? Icons.style_rounded
-                              : Icons.style_outlined,
-                          size: 36,
-                          iconSize: 18.5,
-                          radius: AppRadius.pill,
-                          variant: AppIconButtonVariant.ghost,
-                          iconColor: hasActiveRef ? colors.primary : null,
-                          tooltip: l10n.sidebarTabReference,
-                          onPressed: onOpenComposer != null
-                              ? () => onOpenComposer(StudioSidebarTab.reference)
-                              : null,
-                        ),
-                        if (hasActiveRef)
-                          Positioned(
-                            top: 5,
-                            right: 5,
-                            child: IgnorePointer(
-                              child: Container(
-                                width: 6.5,
-                                height: 6.5,
-                                decoration: BoxDecoration(
-                                  color: colors.primary,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: colors.cardBackground,
-                                    width: 1,
-                                  ),
-                                ),
+        Widget buildDockItem(MobileDockItem item, {required double leadingGap}) {
+          switch (item) {
+            case MobileDockItem.composer:
+              return Padding(
+                padding: EdgeInsets.only(left: leadingGap),
+                child: MobileComposerDockSwitcher(
+                  activeTab: effectiveComposerTab,
+                  options: composerOptions,
+                  showBadge: hasActiveRef,
+                  onSelect: onOpenComposer,
+                ),
+              );
+            case MobileDockItem.prompts:
+              return Padding(
+                padding: EdgeInsets.only(left: leadingGap),
+                child: AppIconButton(
+                  key: const Key('mobile_open_composer_button'),
+                  icon: Icons.edit_note_rounded,
+                  size: 36,
+                  iconSize: 19.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.tabPrompts,
+                  onPressed: onOpenComposer != null
+                      ? () => onOpenComposer(StudioSidebarTab.prompts)
+                      : null,
+                ),
+              );
+            case MobileDockItem.parameters:
+              return Padding(
+                padding: EdgeInsets.only(left: leadingGap),
+                child: AppIconButton(
+                  key: const Key('mobile_dock_parameters_button'),
+                  icon: Icons.tune_rounded,
+                  size: 36,
+                  iconSize: 18.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.sidebarTabParameters,
+                  onPressed: onOpenComposer != null
+                      ? () => onOpenComposer(StudioSidebarTab.parameters)
+                      : null,
+                ),
+              );
+            case MobileDockItem.reference:
+              return Padding(
+                padding: EdgeInsets.only(left: leadingGap),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AppIconButton(
+                      key: const Key('mobile_dock_reference_button'),
+                      icon: hasActiveRef
+                          ? Icons.style_rounded
+                          : Icons.style_outlined,
+                      size: 36,
+                      iconSize: 18.5,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.ghost,
+                      iconColor: hasActiveRef ? colors.primary : null,
+                      tooltip: l10n.sidebarTabReference,
+                      onPressed: onOpenComposer != null
+                          ? () => onOpenComposer(StudioSidebarTab.reference)
+                          : null,
+                    ),
+                    if (hasActiveRef)
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 6.5,
+                            height: 6.5,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colors.cardBackground,
+                                width: 1,
                               ),
                             ),
                           ),
-                      ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            case MobileDockItem.importImage:
+              return Padding(
+                padding: EdgeInsets.only(left: leadingGap),
+                child: AppIconButton(
+                  key: const Key('mobile_canvas_import_button'),
+                  icon: Icons.add_photo_alternate_outlined,
+                  size: 36,
+                  iconSize: 18.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.importImageDialogTitle,
+                  onPressed: () => pickAndImportImage(
+                    context,
+                    viewModel,
+                    onSwitchToStudioPanel: () {
+                      final tab = viewModel.layout.activeSidebarTab;
+                      if (tab == StudioSidebarTab.inpaint) {
+                        onInpaintPressed?.call();
+                      } else if (tab == StudioSidebarTab.prompts ||
+                          tab == StudioSidebarTab.parameters ||
+                          tab == StudioSidebarTab.reference) {
+                        onOpenComposer?.call(tab);
+                      }
+                    },
+                  ),
+                ),
+              );
+            case MobileDockItem.inpaint:
+              return AppMorphVisibility(
+                visible: img != null,
+                leadingGap: leadingGap,
+                child: AppIconButton(
+                  key: const Key('mobile_canvas_inpaint_button'),
+                  icon: Icons.auto_fix_high_outlined,
+                  size: 36,
+                  iconSize: 18.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.sidebarTabInpaint,
+                  onPressed: img != null
+                      ? () {
+                          viewModel.inpaint.sendImage(img);
+                          onInpaintPressed?.call();
+                        }
+                      : null,
+                ),
+              );
+            case MobileDockItem.save:
+              return AppMorphVisibility(
+                visible: img != null && img.isUnsaved,
+                leadingGap: leadingGap,
+                child: AppIconButton(
+                  key: const Key('mobile_canvas_save_button'),
+                  icon: Icons.download_rounded,
+                  size: 36,
+                  iconSize: 18.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  iconColor: colors.primary,
+                  backgroundColor: colors.primaryTint,
+                  tooltip: l10n.save,
+                  onPressed: img != null
+                      ? () {
+                          if (viewModel.canvas.selectedImage?.id != img.id) {
+                            viewModel.canvas.selectImage(img);
+                          }
+                          saveOrExportSelectedCanvasImage(context, viewModel);
+                        }
+                      : null,
+                ),
+              );
+            case MobileDockItem.more:
+              return AppMorphVisibility(
+                visible: img != null,
+                leadingGap: leadingGap,
+                child: AppIconButton(
+                  key: const Key('mobile_canvas_more_button'),
+                  icon: Icons.more_horiz_rounded,
+                  size: 36,
+                  iconSize: 18.5,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                  onPressed: img != null
+                      ? () => showMobileImageActionSheet(
+                          context,
+                          viewModel: viewModel,
+                          image: img,
+                        )
+                      : null,
+                ),
+              );
+          }
+        }
+
+        return AppFloatingDock(
+          key: const Key('mobile_studio_floating_dock'),
+          surface: AppFloatingDockSurface.glassDock,
+          radius: AppRadius.pill,
+          padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
+          child: SizedBox(
+            height: 40,
+            child: AppCardResize(
+              duration: AppMotionDurations.fast,
+              curve: AppMotionCurves.smoothOut,
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < configuredItems.length; i++) ...[
+                    if (dividerIndex == i)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Container(
+                          width: 1,
+                          height: 18,
+                          color: colors.borderDefault,
+                        ),
+                      ),
+                    buildDockItem(
+                      configuredItems[i],
+                      leadingGap: (i == 0 || dividerIndex == i) ? 0 : 1,
                     ),
                   ],
-
-                  // 轻分隔线：区隔创作配置入口与当前图/生成动作
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Container(
-                      width: 1,
-                      height: 18,
-                      color: colors.borderDefault,
-                    ),
-                  ),
-
-                  // 导入外部图片 (常驻可见，支持读取参数 / 导入画板 / 图生图 / 修复 / 参考 / Vibe / 大画布)
-                  AppIconButton(
-                    key: const Key('mobile_canvas_import_button'),
-                    icon: Icons.add_photo_alternate_outlined,
-                    size: 36,
-                    iconSize: 18.5,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.importImageDialogTitle,
-                    onPressed: () => pickAndImportImage(
-                      context,
-                      viewModel,
-                      onSwitchToStudioPanel: () {
-                        final tab = viewModel.layout.activeSidebarTab;
-                        if (tab == StudioSidebarTab.inpaint) {
-                          onInpaintPressed?.call();
-                        } else if (tab == StudioSidebarTab.prompts ||
-                            tab == StudioSidebarTab.parameters ||
-                            tab == StudioSidebarTab.reference) {
-                          onOpenComposer?.call(tab);
-                        }
-                      },
-                    ),
-                  ),
-
-                  // 当前图快捷动作：修复 + 未保存时保存 + 更多菜单 (条件宽缩显隐，相邻按钮平滑靠拢零瞬移)
-                  AppMorphVisibility(
-                    visible: img != null,
-                    leadingGap: 1,
-                    child: AppIconButton(
-                      key: const Key('mobile_canvas_inpaint_button'),
-                      icon: Icons.auto_fix_high_outlined,
-                      size: 36,
-                      iconSize: 18.5,
-                      radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.ghost,
-                      tooltip: l10n.sidebarTabInpaint,
-                      onPressed: img != null
-                          ? () {
-                              viewModel.inpaint.sendImage(img);
-                              onInpaintPressed?.call();
-                            }
-                          : null,
-                    ),
-                  ),
-                  AppMorphVisibility(
-                    visible: img != null && img.isUnsaved,
-                    leadingGap: 1,
-                    child: AppIconButton(
-                      key: const Key('mobile_canvas_save_button'),
-                      icon: Icons.download_rounded,
-                      size: 36,
-                      iconSize: 18.5,
-                      radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.ghost,
-                      iconColor: colors.primary,
-                      backgroundColor: colors.primaryTint,
-                      tooltip: l10n.save,
-                      onPressed: img != null
-                          ? () {
-                              if (viewModel.canvas.selectedImage?.id !=
-                                  img.id) {
-                                viewModel.canvas.selectImage(img);
-                              }
-                              saveOrExportSelectedCanvasImage(
-                                context,
-                                viewModel,
-                              );
-                            }
-                          : null,
-                    ),
-                  ),
-                  AppMorphVisibility(
-                    visible: img != null,
-                    leadingGap: 1,
-                    child: AppIconButton(
-                      key: const Key('mobile_canvas_more_button'),
-                      icon: Icons.more_horiz_rounded,
-                      size: 36,
-                      iconSize: 18.5,
-                      radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.ghost,
-                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-                      onPressed: img != null
-                          ? () => showMobileImageActionSheet(
-                              context,
-                              viewModel: viewModel,
-                              image: img,
-                            )
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
+                  if (hasAnyVisibleLeftItem) const SizedBox(width: 5),
 
                   // 右侧 L1 药丸主 CTA (生成 / 生成中可终止)
                   CanvasQuickGenerateButton(

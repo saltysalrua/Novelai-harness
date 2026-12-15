@@ -6373,4 +6373,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatModelErrorRetryHistory(int count) {
     return 'Retry history ($count)';
   }
+
+  @override
+  String get settingsSectionMobileDock => 'Mobile Bottom Dock';
+
+  @override
+  String get settingsMobileDockBehaviorTitle => 'Composer Entry';
+
+  @override
+  String get settingsMobileDockModeMerged => 'Merged (Hold)';
+
+  @override
+  String get settingsMobileDockModeExpanded => 'Expanded';
+
+  @override
+  String get settingsMobileDockReset => 'Reset';
+
+  @override
+  String get settingsMobileDockVisibleTitle => 'Active Icons';
+
+  @override
+  String get settingsMobileDockHiddenTitle => 'Hidden Icons';
+
+  @override
+  String get settingsMobileDockEmptyHint =>
+      'All shortcut icons hidden (Generate button remains)';
+
+  @override
+  String get settingsMobileDockItemComposer =>
+      'Composer (Prompts / Params / Ref)';
+
+  @override
+  String get settingsMobileDockItemConditionImage => 'With image';
+
+  @override
+  String get settingsMobileDockItemConditionUnsaved => 'Unsaved';
+
+  @override
+  String get settingsMobileDockMoveUpTooltip => 'Move left';
+
+  @override
+  String get settingsMobileDockMoveDownTooltip => 'Move right';
+
+  @override
+  String get settingsMobileDockHideTooltip => 'Hide icon';
+
+  @override
+  String get settingsMobileDockItemMore => 'More';
 }

@@ -526,6 +526,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                             viewModel: _viewModel,
                             onSentToInpaint: () =>
                                 _openMobileInpaintFromStage(),
+                            activeComposerTab: _mobileComposerTab,
                             onOpenComposer: (tab) =>
                                 _openMobileComposer(tab: tab),
                             topOverlay: SafeArea(
@@ -733,11 +734,17 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   /// 打开移动端创作页覆盖层 (可选指定进入的子页签)
   void _openMobileComposer({StudioSidebarTab? tab}) {
     FocusManager.instance.primaryFocus?.unfocus();
+    final fallbackTab =
+        (_viewModel.isComfyUiMode &&
+            _mobileComposerTab == StudioSidebarTab.reference)
+        ? StudioSidebarTab.prompts
+        : _mobileComposerTab;
     final targetTab = switch (tab) {
       StudioSidebarTab.prompts ||
-      StudioSidebarTab.parameters ||
-      StudioSidebarTab.reference => tab!,
-      _ => _mobileComposerTab,
+      StudioSidebarTab.parameters => tab!,
+      StudioSidebarTab.reference =>
+        _viewModel.isComfyUiMode ? StudioSidebarTab.prompts : tab!,
+      _ => fallbackTab,
     };
     if (_viewModel.layout.activeSidebarTab != targetTab) {
       _viewModel.layout.setActiveSidebarTab(targetTab, expandSidebar: false);

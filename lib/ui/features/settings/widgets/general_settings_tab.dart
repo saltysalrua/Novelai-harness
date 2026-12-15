@@ -25,6 +25,7 @@ import '../../../core/widgets/app_setting_tile.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import 'image_save_template_settings.dart';
+import 'mobile_dock_settings_section.dart';
 import 'semantic_search_settings_section.dart';
 import 'settings_shared.dart';
 
@@ -77,6 +78,7 @@ class GeneralSettingsDraft {
       customDarkBackgroundColor = config.customDarkBackgroundColor,
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
+      mobileDockConfig = config.mobileDockConfig,
       maxFrameRate = config.maxFrameRate,
       enableStreamPreview = config.enableStreamPreview,
       enableTagAutocomplete = config.enableTagAutocomplete,
@@ -181,6 +183,9 @@ class GeneralSettingsDraft {
   /// 全局 UI 缩放 (浏览器式整体缩放)，保存时聚合进 AppConfig
   double uiZoom;
 
+  /// 移动端底部悬浮栏自定义配置（创作入口行为、图标位置与显隐）
+  MobileDockConfig mobileDockConfig;
+
   /// 最大渲染帧率上限 (`0` = 不限制)，保存时聚合进 AppConfig
   int maxFrameRate;
   bool enableStreamPreview;
@@ -263,6 +268,14 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _AppearanceSection(draft: draft),
+              const SizedBox(height: AppSpacing.lg),
+              MobileDockSettingsSection(
+                config: draft.mobileDockConfig,
+                onChanged: (next) {
+                  setState(() => draft.mobileDockConfig = next);
+                  draft.notifyChanged();
+                },
+              ),
               const SizedBox(height: AppSpacing.lg),
               _NovelAiSection(draft: draft),
               const SizedBox(height: AppSpacing.lg),

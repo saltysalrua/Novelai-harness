@@ -476,6 +476,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             base.customDarkBackgroundColor ||
         _generalDraft.localePreference != base.localePreference ||
         _generalDraft.uiZoom != base.uiZoom ||
+        _generalDraft.mobileDockConfig != base.mobileDockConfig ||
         _generalDraft.maxFrameRate != base.maxFrameRate ||
         _generalDraft.enableStreamPreview != base.enableStreamPreview ||
         _generalDraft.enableTagAutocomplete != base.enableTagAutocomplete ||
@@ -685,6 +686,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           _generalDraft.customDarkBackgroundColor == null,
       localePreference: _generalDraft.localePreference,
       uiZoom: _generalDraft.uiZoom,
+      mobileDockConfig: _generalDraft.mobileDockConfig,
       maxFrameRate: _generalDraft.maxFrameRate,
       enableStreamPreview: _generalDraft.enableStreamPreview,
       enableTagAutocomplete: _generalDraft.enableTagAutocomplete,

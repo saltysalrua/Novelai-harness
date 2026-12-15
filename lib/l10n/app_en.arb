@@ -2750,5 +2750,20 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "settingsSectionMobileDock": "Mobile Bottom Dock",
+  "settingsMobileDockBehaviorTitle": "Composer Entry",
+  "settingsMobileDockModeMerged": "Merged (Hold)",
+  "settingsMobileDockModeExpanded": "Expanded",
+  "settingsMobileDockReset": "Reset",
+  "settingsMobileDockVisibleTitle": "Active Icons",
+  "settingsMobileDockHiddenTitle": "Hidden Icons",
+  "settingsMobileDockEmptyHint": "All shortcut icons hidden (Generate button remains)",
+  "settingsMobileDockItemComposer": "Composer (Prompts / Params / Ref)",
+  "settingsMobileDockItemConditionImage": "With image",
+  "settingsMobileDockItemConditionUnsaved": "Unsaved",
+  "settingsMobileDockMoveUpTooltip": "Move left",
+  "settingsMobileDockMoveDownTooltip": "Move right",
+  "settingsMobileDockHideTooltip": "Hide icon",
+  "settingsMobileDockItemMore": "More"
 }

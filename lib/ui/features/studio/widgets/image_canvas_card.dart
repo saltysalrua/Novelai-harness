@@ -24,6 +24,7 @@ class ImageCanvasCard extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
   final VoidCallback? onSentToInpaint;
+  final StudioSidebarTab activeComposerTab;
   final ValueChanged<StudioSidebarTab?>? onOpenComposer;
 
   /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊)：
@@ -35,6 +36,7 @@ class ImageCanvasCard extends StatefulWidget {
     required this.viewModel,
     this.compact = false,
     this.onSentToInpaint,
+    this.activeComposerTab = StudioSidebarTab.prompts,
     this.onOpenComposer,
     this.topOverlay,
   });
@@ -469,6 +471,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                   child: MobileStudioFloatingDock(
                                     viewModel: viewModel,
                                     selectedImage: selectedImage,
+                                    activeComposerTab: widget.activeComposerTab,
                                     onOpenComposer: widget.onOpenComposer,
                                     onInpaintPressed: widget.onSentToInpaint,
                                   ),

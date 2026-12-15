@@ -183,6 +183,7 @@ class CloudSyncCodecs {
       'customLightBackgroundColor': config.customLightBackgroundColor,
       'customDarkBackgroundColor': config.customDarkBackgroundColor,
       'localePreference': localePreferenceStorage(config.localePreference),
+      'mobileDockConfig': config.mobileDockConfig.toJson(),
       'enableStreamPreview': config.enableStreamPreview,
       'enableTagAutocomplete': config.enableTagAutocomplete,
       'showTagTranslations': config.showTagTranslations,
@@ -309,6 +310,11 @@ class CloudSyncCodecs {
       localePreference: payload['localePreference'] is String
           ? parseLocalePreference(payload['localePreference'] as String)
           : base.localePreference,
+      mobileDockConfig: payload['mobileDockConfig'] is Map<String, dynamic>
+          ? MobileDockConfig.fromJson(
+              payload['mobileDockConfig'] as Map<String, dynamic>,
+            )
+          : base.mobileDockConfig,
       enableStreamPreview: payload['enableStreamPreview'] is bool
           ? payload['enableStreamPreview'] as bool
           : base.enableStreamPreview,

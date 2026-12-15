@@ -2750,5 +2750,20 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "settingsSectionMobileDock": "移动端底部栏",
+  "settingsMobileDockBehaviorTitle": "创作入口方式",
+  "settingsMobileDockModeMerged": "合并长按",
+  "settingsMobileDockModeExpanded": "平铺展开",
+  "settingsMobileDockReset": "恢复默认",
+  "settingsMobileDockVisibleTitle": "已启用图标",
+  "settingsMobileDockHiddenTitle": "未启用图标",
+  "settingsMobileDockEmptyHint": "已隐藏全部快捷图标，仅保留右侧生成按钮",
+  "settingsMobileDockItemComposer": "创作入口（提示词 / 参数 / 参考）",
+  "settingsMobileDockItemConditionImage": "有图时",
+  "settingsMobileDockItemConditionUnsaved": "未保存时",
+  "settingsMobileDockMoveUpTooltip": "前移",
+  "settingsMobileDockMoveDownTooltip": "后移",
+  "settingsMobileDockHideTooltip": "隐藏图标",
+  "settingsMobileDockItemMore": "更多"
 }

@@ -271,13 +271,27 @@ void main() {
     await tester.pumpAndSettle();
     final canvasState = tester.state(find.byType(ImageCanvasCard));
 
-    await tester.tap(find.byKey(const Key('mobile_dock_parameters_button')));
+    // 短按三合一入口直接回到上次退出的参数页，保活且滚动位置不变
+    await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
     expect(parameterScroll.pixels, 250);
 
-    // 创作页内切页 (参数 ↔ 提示词) 同样不得重置位置
-    await tester.tap(find.byKey(const Key('mobile_nav_prompts')));
+    // 退出后长按三合一入口呼出子页浮层并点击切换到提示词页
+    await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('mobile_dock_prompts_button')), findsOneWidget);
+    expect(find.byKey(const Key('mobile_dock_parameters_button')), findsOneWidget);
+    final dockRect = tester.getRect(
+      find.byKey(const Key('mobile_studio_floating_dock')),
+    );
+    final popupOptionRect = tester.getRect(
+      find.byKey(const Key('mobile_dock_prompts_button')),
+    );
+    expect(popupOptionRect.bottom, lessThan(dockRect.top));
+    await tester.tap(find.byKey(const Key('mobile_dock_prompts_button')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptsPage), findsOneWidget);
     await tester.tap(find.byKey(const Key('mobile_nav_parameters')));

@@ -67,6 +67,7 @@ abstract class _ConfigServiceCore {
       'novelai_custom_dark_background';
   static const String _keyLocalePreference = 'novelai_locale_preference';
   static const String _keyUiZoom = 'novelai_ui_zoom';
+  static const String _keyMobileDockConfig = 'novelai_mobile_dock_config_json';
   static const String _keyMaxFrameRate = 'novelai_max_frame_rate';
   static const String _keyEnableStreamPreview = 'novelai_enable_stream_preview';
   static const String _keyEnableTagAutocomplete =
@@ -554,6 +555,18 @@ abstract class _ConfigServiceCore {
         await _secretStore.read(_keySemanticEmbeddingApiKey) ?? '';
     final String semanticRerankKey =
         await _secretStore.read(_keySemanticRerankApiKey) ?? '';
+    Map<String, dynamic>? mobileDockJson;
+    final rawMobileDockJson = prefs.getString(_keyMobileDockConfig);
+    if (rawMobileDockJson != null && rawMobileDockJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawMobileDockJson);
+        if (decoded is Map<String, dynamic>) {
+          mobileDockJson = decoded;
+        }
+      } catch (_) {}
+    }
+    final mobileDockConfig = MobileDockConfig.fromJson(mobileDockJson);
+
     Map<String, dynamic>? semanticJson;
     final rawSemanticJson = prefs.getString(_keySemanticSearchConfig);
     if (rawSemanticJson != null && rawSemanticJson.trim().isNotEmpty) {
@@ -599,6 +612,7 @@ abstract class _ConfigServiceCore {
       customDarkBackgroundColor: customDarkBackgroundColor,
       localePreference: localePref,
       uiZoom: uiZoom,
+      mobileDockConfig: mobileDockConfig,
       maxFrameRate: maxFrameRate,
       enableStreamPreview: enableStream,
       enableTagAutocomplete: enableTagAc,
@@ -766,6 +780,7 @@ abstract class _ConfigServiceCore {
       _keyCustomDarkBackground: config.customDarkBackgroundColor,
       _keyLocalePreference: localePreferenceStorage(config.localePreference),
       _keyUiZoom: ConfigService.clampUiZoom(config.uiZoom),
+      _keyMobileDockConfig: jsonEncode(config.mobileDockConfig.toJson()),
       _keyMaxFrameRate: ConfigService.clampMaxFrameRate(config.maxFrameRate),
       _keyEnableStreamPreview: config.enableStreamPreview,
       _keyEnableTagAutocomplete: config.enableTagAutocomplete,

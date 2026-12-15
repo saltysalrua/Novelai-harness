@@ -10937,6 +10937,96 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重试记录（{count} 次）'**
   String chatModelErrorRetryHistory(int count);
+
+  /// No description provided for @settingsSectionMobileDock.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动端底部栏'**
+  String get settingsSectionMobileDock;
+
+  /// No description provided for @settingsMobileDockBehaviorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'创作入口方式'**
+  String get settingsMobileDockBehaviorTitle;
+
+  /// No description provided for @settingsMobileDockModeMerged.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并长按'**
+  String get settingsMobileDockModeMerged;
+
+  /// No description provided for @settingsMobileDockModeExpanded.
+  ///
+  /// In zh, this message translates to:
+  /// **'平铺展开'**
+  String get settingsMobileDockModeExpanded;
+
+  /// No description provided for @settingsMobileDockReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get settingsMobileDockReset;
+
+  /// No description provided for @settingsMobileDockVisibleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已启用图标'**
+  String get settingsMobileDockVisibleTitle;
+
+  /// No description provided for @settingsMobileDockHiddenTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未启用图标'**
+  String get settingsMobileDockHiddenTitle;
+
+  /// No description provided for @settingsMobileDockEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已隐藏全部快捷图标，仅保留右侧生成按钮'**
+  String get settingsMobileDockEmptyHint;
+
+  /// No description provided for @settingsMobileDockItemComposer.
+  ///
+  /// In zh, this message translates to:
+  /// **'创作入口（提示词 / 参数 / 参考）'**
+  String get settingsMobileDockItemComposer;
+
+  /// No description provided for @settingsMobileDockItemConditionImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'有图时'**
+  String get settingsMobileDockItemConditionImage;
+
+  /// No description provided for @settingsMobileDockItemConditionUnsaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'未保存时'**
+  String get settingsMobileDockItemConditionUnsaved;
+
+  /// No description provided for @settingsMobileDockMoveUpTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'前移'**
+  String get settingsMobileDockMoveUpTooltip;
+
+  /// No description provided for @settingsMobileDockMoveDownTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'后移'**
+  String get settingsMobileDockMoveDownTooltip;
+
+  /// No description provided for @settingsMobileDockHideTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏图标'**
+  String get settingsMobileDockHideTooltip;
+
+  /// No description provided for @settingsMobileDockItemMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多'**
+  String get settingsMobileDockItemMore;
 }
 
 class _AppLocalizationsDelegate
