@@ -331,7 +331,16 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       imageBytes: bytes,
       fileName: fileName,
       dialogTitle: context.l10n.importImageDialogTitle,
-      onSwitchToStudioPanel: widget.onSentToInpaint,
+      onSwitchToStudioPanel: () {
+        final tab = widget.viewModel.layout.activeSidebarTab;
+        if (tab == StudioSidebarTab.inpaint) {
+          widget.onSentToInpaint?.call();
+        } else if (tab == StudioSidebarTab.prompts ||
+            tab == StudioSidebarTab.parameters ||
+            tab == StudioSidebarTab.reference) {
+          widget.onOpenComposer?.call(tab);
+        }
+      },
     );
   }
 

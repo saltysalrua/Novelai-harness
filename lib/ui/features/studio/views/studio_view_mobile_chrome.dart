@@ -254,7 +254,10 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
         final model = viewModel.params.model;
 
         final Color dotColor;
-        final List<InlineSpan> spans;
+        final List<List<InlineSpan>> spanCandidates;
+
+        TextSpan sepSpan() =>
+            TextSpan(text: ' · ', style: TextStyle(color: colors.textMuted));
 
         if (isComfy) {
           final status = viewModel.comfyUi.connectionStatus;
@@ -263,14 +266,16 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
             ComfyUiConnectionStatus.connecting => colors.warning,
             ComfyUiConnectionStatus.disconnected => colors.error,
           };
-          spans = [
-            TextSpan(
-              text: 'ComfyUI',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
+          spanCandidates = [
+            [
+              TextSpan(
+                text: 'ComfyUI',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: colors.textPrimary,
+                ),
               ),
-            ),
+            ],
           ];
         } else {
           final isFree = cost == 0;
@@ -280,41 +285,60 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
           final costText = isFree ? 'Free' : (cost > 0 ? '$cost' : 'Anlas');
           final showStamina = info != null && model.isV5;
 
-          spans = [
-            TextSpan(
-              text: shortNaiModelLabel(model),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
-              ),
+          final modelSpan = TextSpan(
+            text: shortNaiModelLabel(model),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: colors.textPrimary,
             ),
-            TextSpan(
-              text: ' · ',
-              style: TextStyle(color: colors.textMuted),
+          );
+          final costSpan = TextSpan(
+            text: costText,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: isFree ? colors.success : colors.warning,
             ),
-            TextSpan(
-              text: costText,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isFree ? colors.success : colors.warning,
-              ),
-            ),
-            if (showStamina) ...[
-              TextSpan(
-                text: ' · ',
-                style: TextStyle(color: colors.textMuted),
-              ),
-              TextSpan(
-                text: '${info.staminaPercent.toStringAsFixed(0)}%',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-            ],
-          ];
+          );
+          final staminaSpan = showStamina
+              ? TextSpan(
+                  text: '${info.staminaPercent.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.textPrimary,
+                  ),
+                )
+              : null;
+
+          // 挤压优先级：额度百分比 > 付费点数 > 模型短名 > Free（绿点本身已表达免费状态）
+          if (staminaSpan != null) {
+            if (isFree) {
+              spanCandidates = [
+                [modelSpan, sepSpan(), costSpan, sepSpan(), staminaSpan],
+                [modelSpan, sepSpan(), staminaSpan],
+                [staminaSpan],
+              ];
+            } else {
+              spanCandidates = [
+                [modelSpan, sepSpan(), costSpan, sepSpan(), staminaSpan],
+                [costSpan, sepSpan(), staminaSpan],
+                [staminaSpan],
+              ];
+            }
+          } else if (isFree) {
+            spanCandidates = [
+              [modelSpan, sepSpan(), costSpan],
+              [modelSpan],
+            ];
+          } else {
+            spanCandidates = [
+              [modelSpan, sepSpan(), costSpan],
+              [costSpan],
+            ];
+          }
         }
+
+        const baseTextStyle = TextStyle(fontSize: 11.5);
 
         return Tooltip(
           message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
@@ -346,11 +370,21 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                       ),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text.rich(
-                          TextSpan(children: spans),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final chosen = _pickFittingSpans(
+                              context,
+                              candidates: spanCandidates,
+                              baseStyle: baseTextStyle,
+                              maxWidth: constraints.maxWidth,
+                            );
+                            return Text.rich(
+                              TextSpan(children: chosen),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: baseTextStyle,
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -362,6 +396,35 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
         );
       },
     );
+  }
+
+  /// 按当前可用宽度从高完整度到高优先级依次筛选首个不溢出的文案段，
+  /// 避免挤压时由右向左截断把 V5 额度百分比先吞掉、反倒留下 Free。
+  List<InlineSpan> _pickFittingSpans(
+    BuildContext context, {
+    required List<List<InlineSpan>> candidates,
+    required TextStyle baseStyle,
+    required double maxWidth,
+  }) {
+    if (candidates.length <= 1 || !maxWidth.isFinite || maxWidth <= 0) {
+      return candidates.first;
+    }
+    final resolvedStyle = DefaultTextStyle.of(context).style.merge(baseStyle);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+
+    for (var i = 0; i < candidates.length - 1; i++) {
+      final painter = TextPainter(
+        text: TextSpan(style: resolvedStyle, children: candidates[i]),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final fits = painter.width <= maxWidth + 0.5;
+      painter.dispose();
+      if (fits) return candidates[i];
+    }
+    return candidates.last;
   }
 }
 

@@ -1140,33 +1140,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 1. 条件浮现二级胶囊 (运行状态 / 修复对比应用 / 笔刷尺寸，三者互斥永不堆叠)
-          if (isExecuting) ...[
-            AppFloatingDock(
-              key: const ValueKey('inpaint-status'),
-              surface: AppFloatingDockSurface.glassPill,
-              radius: AppRadius.pill,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: AppIconLabel(
-                leading: SizedBox(
-                  width: 13,
-                  height: 13,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-                  ),
-                ),
-                label: l10n.inpaintOverlayInProgress,
-                gap: 8,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ] else if (hasImage && vm.inpaint.hasResults) ...[
+          // 1. 条件浮现二级胶囊 (修复对比应用 / 笔刷尺寸，二者互斥永不堆叠；执行中由底部主按钮承载进度，不重复显示状态条)
+          if (!isExecuting && hasImage && vm.inpaint.hasResults) ...[
             _buildResultReviewPill(
               context,
               vm,

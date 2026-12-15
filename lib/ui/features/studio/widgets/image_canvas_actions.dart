@@ -266,6 +266,53 @@ Future<void> executeImportedImageAction(
   }
 }
 
+/// 弹出系统文件选择器导入本地图片，并展示统一动作选择弹窗
+/// (读取生成参数 / 导入画板 / 设为图生图 / 局部修复 / 精准参考 / Vibe Transfer / 大画布参考图)
+Future<void> pickAndImportImage(
+  BuildContext context,
+  StudioViewModel viewModel, {
+  VoidCallback? onSwitchToStudioPanel,
+}) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
+      allowMultiple: false,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    final bytes = await _readPickedFileBytes(file);
+    if (bytes == null || bytes.isEmpty) {
+      if (context.mounted) {
+        showCanvasSnackBar(
+          context,
+          context.l10n.metadataPickImageFailed('empty file'),
+          tone: AppToastTone.error,
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await promptAndHandleImportedImage(
+      context,
+      viewModel,
+      imageBytes: bytes,
+      fileName: file.name,
+      dialogTitle: context.l10n.importImageDialogTitle,
+      onSwitchToStudioPanel: onSwitchToStudioPanel,
+    );
+  } catch (e) {
+    if (context.mounted) {
+      showCanvasSnackBar(
+        context,
+        context.l10n.metadataPickImageFailed(e.toString()),
+        tone: AppToastTone.error,
+      );
+    }
+  }
+}
+
 /// 弹出文件选择器导入本地图片作为局部修复底图
 Future<void> pickAndImportImageForInpaint(
   BuildContext context,

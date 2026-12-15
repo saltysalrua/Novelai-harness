@@ -581,10 +581,35 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                     ),
                   ),
 
-                  // 当前图快捷动作：修复 + 未保存时才显示保存键 (条件宽缩显隐，相邻按钮平滑靠拢零瞬移)
+                  // 导入外部图片 (常驻可见，支持读取参数 / 导入画板 / 图生图 / 修复 / 参考 / Vibe / 大画布)
+                  AppIconButton(
+                    key: const Key('mobile_canvas_import_button'),
+                    icon: Icons.add_photo_alternate_outlined,
+                    size: 36,
+                    iconSize: 18.5,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.importImageDialogTitle,
+                    onPressed: () => pickAndImportImage(
+                      context,
+                      viewModel,
+                      onSwitchToStudioPanel: () {
+                        final tab = viewModel.layout.activeSidebarTab;
+                        if (tab == StudioSidebarTab.inpaint) {
+                          onInpaintPressed?.call();
+                        } else if (tab == StudioSidebarTab.prompts ||
+                            tab == StudioSidebarTab.parameters ||
+                            tab == StudioSidebarTab.reference) {
+                          onOpenComposer?.call(tab);
+                        }
+                      },
+                    ),
+                  ),
+
+                  // 当前图快捷动作：修复 + 未保存时保存 + 更多菜单 (条件宽缩显隐，相邻按钮平滑靠拢零瞬移)
                   AppMorphVisibility(
                     visible: img != null,
-                    trailingGap: 1,
+                    leadingGap: 1,
                     child: AppIconButton(
                       key: const Key('mobile_canvas_inpaint_button'),
                       icon: Icons.auto_fix_high_outlined,
@@ -603,7 +628,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                   ),
                   AppMorphVisibility(
                     visible: img != null && img.isUnsaved,
-                    trailingGap: 1,
+                    leadingGap: 1,
                     child: AppIconButton(
                       key: const Key('mobile_canvas_save_button'),
                       icon: Icons.download_rounded,
@@ -628,29 +653,25 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                           : null,
                     ),
                   ),
-
-                  // 正圆形更多菜单键 (有图弹完整 ActionSheet，无图支持直接读取图片元数据)
-                  AppIconButton(
-                    key: const Key('mobile_canvas_more_button'),
-                    icon: Icons.more_horiz_rounded,
-                    size: 36,
-                    iconSize: 18.5,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: img != null
-                        ? MaterialLocalizations.of(context).showMenuTooltip
-                        : l10n.canvasActionReadMetadata,
-                    onPressed: () {
-                      if (img != null) {
-                        showMobileImageActionSheet(
-                          context,
-                          viewModel: viewModel,
-                          image: img,
-                        );
-                      } else {
-                        pickAndInspectImageMetadata(context, viewModel);
-                      }
-                    },
+                  AppMorphVisibility(
+                    visible: img != null,
+                    leadingGap: 1,
+                    child: AppIconButton(
+                      key: const Key('mobile_canvas_more_button'),
+                      icon: Icons.more_horiz_rounded,
+                      size: 36,
+                      iconSize: 18.5,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                      onPressed: img != null
+                          ? () => showMobileImageActionSheet(
+                              context,
+                              viewModel: viewModel,
+                              image: img,
+                            )
+                          : null,
+                    ),
                   ),
                   const SizedBox(width: 5),
 
