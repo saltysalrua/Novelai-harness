@@ -631,6 +631,19 @@ extension _AgentChatCardViews on AgentChatCardState {
       }
     }
 
+    // 当最后一条可见助手消息仍有未返回结果的活跃工具调用时，由其过程时间线承载执行状态，
+    // 底部不挂载空流式气泡，避免工具执行期间重复渲染或出现多余的“构思中...”占位。
+    final lastProcessSteps = lastVisibleIndex >= 0
+        ? (turnLayout.processStepsByAnchor[lastVisibleIndex] ??
+              const <AgentProcessStep>[])
+        : const <AgentProcessStep>[];
+    final hasActiveToolTurn =
+        isStreaming &&
+        lastProcessSteps.any(
+          (step) => step is AgentToolStep && step.result == null,
+        );
+    final showStreamingBubble = isStreaming && !hasActiveToolTurn;
+
     final list = ListView.builder(
       key: ValueKey(widget.viewModel.chat.currentSessionId),
       controller: _scrollController,
@@ -640,10 +653,10 @@ extension _AgentChatCardViews on AgentChatCardState {
       addAutomaticKeepAlives: true,
       itemCount:
           messages.length +
-          (isStreaming ? 1 : 0) +
+          (showStreamingBubble ? 1 : 0) +
           (activePrompt != null ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == messages.length && isStreaming) {
+        if (index == messages.length && showStreamingBubble) {
           // 流式增量局部刷新：只重建气泡子树，主工作台与参数面板零重绘；
           // 气泡内容增长时顺带驱动底部跟随滚动判定。
           // 拖拽冻结期间返回最近一次构建的气泡实体，内容高度不动
@@ -669,7 +682,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           );
         }
         if (activePrompt != null &&
-            index == messages.length + (isStreaming ? 1 : 0)) {
+            index == messages.length + (showStreamingBubble ? 1 : 0)) {
           return InlineAgentQuestionCard(prompt: activePrompt);
         }
 
@@ -680,11 +693,7 @@ extension _AgentChatCardViews on AgentChatCardState {
         final processSteps =
             turnLayout.processStepsByAnchor[index] ??
             const <AgentProcessStep>[];
-        final hasPendingTool = processSteps.any(
-          (step) => step is AgentToolStep && step.result == null,
-        );
-        final isActiveTurn =
-            isStreaming && hasPendingTool && index == lastVisibleIndex;
+        final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&

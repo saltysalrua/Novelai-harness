@@ -125,6 +125,10 @@ class ChatSessionController extends ChangeNotifier {
   bool _isChatStreaming = false;
   bool _isThinkingExpanded = false;
 
+  /// 当前 `_streamingText` 正在累积的助手消息 ID；
+  /// 一旦该消息写入 `_harness.messages`（如进入工具执行或回复落库），立即清零流式缓冲避免重复渲染。
+  String? _streamingAssistantMsgId;
+
   /// Agent 对话草稿输入文本
   String _chatDraft = '';
   Timer? _chatDraftSaveTimer;
@@ -203,7 +207,27 @@ class ChatSessionController extends ChangeNotifier {
   }
 
   /// 宿主或斜杠指令写入系统/信息消息或变更上下文状态时通知对话视图刷新。
-  void notifyMessagesChanged() => _broadcastLocal();
+  void notifyMessagesChanged() {
+    _resetStreamingIfCommitted();
+    _broadcastLocal();
+  }
+
+  bool _isMessageCommitted(String messageId) {
+    final list = _harness.messages;
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (list[i].id == messageId) return true;
+    }
+    return false;
+  }
+
+  void _resetStreamingIfCommitted() {
+    final id = _streamingAssistantMsgId;
+    if (id == null) return;
+    if (_isMessageCommitted(id)) {
+      _streamingAssistantMsgId = null;
+      _streamingText.reset();
+    }
+  }
 
   // ------------------------- 初始化与草稿生命周期 -------------------------
 
@@ -403,6 +427,7 @@ class ChatSessionController extends ChangeNotifier {
 
     // 2. 正常 Agent 对话循环 (发出前记录参数快照，供回溯时回滚)
     _isChatStreaming = true;
+    _streamingAssistantMsgId = null;
     _streamingText.reset();
     _host.clearErrorMessage();
     _paramJournal.record(_host.params);
@@ -429,14 +454,28 @@ class ChatSessionController extends ChangeNotifier {
         (event) {
           if (_disposed) return;
           if (event is ThoughtDeltaEvent) {
-            // 高频增量：只驱动对话气泡局部刷新 (40ms 批量)
-            _streamingText.appendThoughts(event.delta);
+            // 高频增量：只驱动对话气泡局部刷新 (40ms 批量)；
+            // 若本轮消息已落库（如进入工具调用），忽略迟到微任务尾部避免污染流式缓冲
+            if (_streamingAssistantMsgId != null) {
+              _streamingText.appendThoughts(event.delta);
+            }
           } else if (event is ContentDeltaEvent) {
-            _streamingText.appendContent(event.delta);
+            if (_streamingAssistantMsgId != null) {
+              _streamingText.appendContent(event.delta);
+            }
           } else if (event is TurnStartEvent) {
-            // 工具循环每轮开始：清空流式气泡，上一轮正文已作为独立消息
-            // 落入列表，若不清会把上一轮文本残留拼进本轮造成“重复语句”
+            // 工具循环每轮开始：记录本轮目标消息 ID 并复位流式气泡；
+            // 若极速同步流下该消息已落库，则保持空态避免重复渲染
+            _streamingAssistantMsgId = _isMessageCommitted(event.messageId)
+                ? null
+                : event.messageId;
             _streamingText.reset();
+            _broadcastLocal();
+          } else if (event is TurnEndEvent) {
+            if (_streamingAssistantMsgId == event.finalMessage.id) {
+              _streamingAssistantMsgId = null;
+              _streamingText.reset();
+            }
             _broadcastLocal();
           } else if (event is RetryEvent) {
             // 瞬态错误自动重试：在流式气泡顶部提示用户，等待退避后重发
@@ -462,6 +501,7 @@ class ChatSessionController extends ChangeNotifier {
             );
             _broadcastLocal();
           } else if (event is ToolResultEvent) {
+            _resetStreamingIfCommitted();
             _broadcastLocal();
           } else if (event is ErrorEvent) {
             _host.reportError(
@@ -497,6 +537,7 @@ class ChatSessionController extends ChangeNotifier {
       _chatSubscription = null;
       _chatCompletion = null;
       _isChatStreaming = false;
+      _streamingAssistantMsgId = null;
       if (!_disposed) {
         _streamingText.reset();
         // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
