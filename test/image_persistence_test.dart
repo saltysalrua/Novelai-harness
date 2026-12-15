@@ -399,6 +399,8 @@ void main() {
       expect(find.text('可持久化图像上限'), findsOneWidget);
       expect(find.text('50 张'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('50 张'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('50 张'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('100 张').last);
