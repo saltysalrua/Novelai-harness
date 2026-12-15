@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/harness/tools/vision_image_codec.dart';
 import '../../../../core/harness/types.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
@@ -22,6 +23,18 @@ const int kChatImageMaxSide = 1024;
 /// 返回 base64 形态的 [AgentMessageImage]；解码失败返回 null。
 Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
   if (rawBytes.isEmpty) return null;
+  if (probeImageHeaderSize(rawBytes) != null) {
+    final compressed = await compressVisionImage(
+      rawBytes,
+      maxSide: kChatImageMaxSide,
+    );
+    if (compressed.bytes.isNotEmpty) {
+      return AgentMessageImage.fromBytes(
+        bytes: compressed.bytes,
+        mimeType: compressed.mimeType,
+      );
+    }
+  }
   ui.Codec? codec;
   ui.Image? source;
   ui.Picture? picture;
@@ -52,9 +65,16 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
     }
 
     final data = await target.toByteData(format: ui.ImageByteFormat.png);
-    final imageBytes = data?.buffer.asUint8List();
-    if (imageBytes == null || imageBytes.isEmpty) return null;
-    return AgentMessageImage.fromBytes(bytes: imageBytes);
+    final pngBytes = data?.buffer.asUint8List();
+    if (pngBytes == null || pngBytes.isEmpty) return null;
+    final compressed = await compressVisionImage(
+      pngBytes,
+      maxSide: kChatImageMaxSide,
+    );
+    return AgentMessageImage.fromBytes(
+      bytes: compressed.bytes,
+      mimeType: compressed.mimeType,
+    );
   } catch (_) {
     return null;
   } finally {

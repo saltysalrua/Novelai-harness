@@ -58,6 +58,12 @@ class AgentHarness {
   ///   击穿整段 KV Cache；超出上限的最旧图片以及重启后恢复的旧图 (`imageEpoch == 0`)
   ///   仍折叠为固定占位符。
   int retainedHistoryImages = 0;
+
+  /// 单次 send() 的多轮工具循环内，最多同时原样保留最近多少条工具消息的图片附件
+  /// （仅在 [persistentImages] 为 false 时生效；null 表示不限制）。
+  /// 超过上限的更早工具图自动折叠为占位文本，防止连续 read_inbox / view_canvas_image
+  /// 将几十张图叠加进同一次请求体导致中转网关 524 超时；用户当前轮附件不受此限制。
+  int? maxActiveToolImagesPerSend = 4;
   LlmProvider? compactionProvider;
   int compactionModelWindowTokens = 128000;
   Duration compactionTimeout = const Duration(minutes: 2);

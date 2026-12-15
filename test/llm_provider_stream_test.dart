@@ -1506,6 +1506,32 @@ void main() {
       expect(events.whereType<ResponseTruncatedEvent>().single.reason, 'max_tokens');
       expect(events.whereType<ToolCallEvent>().single.toolCall.name, 'echo_protocol');
     });
+
+    test('Cloudflare 524 HTML 错误页被净化为精炼提示且标记为瞬态可重试', () async {
+      const cfHtml =
+          '<!DOCTYPE html><html><head><title>api.example.com | 524: A timeout occurred</title></head><body><h1>A timeout occurred</h1></body></html>';
+      final provider = OpenAiCompatibleProvider(
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'gpt-4o',
+        client: MockClient.streaming((request, _) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(utf8.encode(cfHtml)),
+            524,
+            headers: const {'content-type': 'text/html; charset=utf-8'},
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.transient, isTrue);
+      expect(err.error, contains('Cloudflare 524'));
+      expect(err.error, contains('524: A timeout occurred'));
+      expect(err.error, isNot(contains('<html')));
+    });
   });
 }
 

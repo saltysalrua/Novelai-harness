@@ -279,6 +279,45 @@ class ProviderHttpTransport {
     return (streamedResponse, null);
   }
 
+  /// 净化网关/反代返回的整页 HTML 错误体（如 Cloudflare 524/522/520/502），
+  /// 提取可读标题并补充精炼说明，避免数 KB 的 HTML/CSS 源码直接淹没日志与错误卡片。
+  static String summarizeHttpErrorBody(int statusCode, String rawBody) {
+    final trimmed = rawBody.trim();
+    if (trimmed.isEmpty) {
+      if (statusCode == 524) {
+        return '网关等待源站响应超时 (Cloudflare 524：单次请求体积过大或上游响应超过 100 秒)';
+      }
+      return '(空响应体)';
+    }
+    final lower = trimmed.toLowerCase();
+    final isHtml =
+        lower.startsWith('<!doctype html') ||
+        lower.startsWith('<html') ||
+        (lower.contains('<html') && lower.contains('</html>'));
+    if (!isHtml) {
+      if (statusCode == 524 && !trimmed.contains('Cloudflare 524')) {
+        return '网关等待源站响应超时 (Cloudflare 524)：$trimmed';
+      }
+      return trimmed;
+    }
+    final titleMatch = RegExp(
+      r'<title[^>]*>([\s\S]*?)</title>',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    final title = titleMatch
+        ?.group(1)
+        ?.replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (statusCode == 524) {
+      final detail = (title != null && title.isNotEmpty) ? ' [$title]' : '';
+      return '网关等待源站响应超时 (Cloudflare 524：单次请求图片过多/体积过大或上游响应超过 100 秒)$detail';
+    }
+    if (title != null && title.isNotEmpty) {
+      return '$title (网关返回 HTML 错误页)';
+    }
+    return '网关返回 HTML 错误页 (HTTP $statusCode)';
+  }
+
   /// 读取非 200 HTTP 响应体并封装为 [ErrorEvent]（附带服务端退避信号）。
   static Future<ErrorEvent> readHttpErrorEvent(
     http.StreamedResponse response, {
@@ -295,8 +334,9 @@ class ProviderHttpTransport {
         abortTrigger: abortTrigger,
         timeoutMessage: '读取错误响应超时',
       );
+      final summary = summarizeHttpErrorBody(response.statusCode, errBody);
       return ErrorEvent(
-        'LLM API 响应错误 (HTTP ${response.statusCode}): $errBody',
+        'LLM API 响应错误 (HTTP ${response.statusCode}): $summary',
         transient: transient,
         retryAfter: retrySignals.retryAfter,
         serverShouldRetry: retrySignals.serverShouldRetry,

@@ -483,6 +483,8 @@ class InboxOrganizerController extends ChangeNotifier {
     );
     harness.contextWindowTokens = modelCfg.contextWindow;
     harness.compactionEnabled = false;
+    // 后台批量整理逐条读取图片，仅保留最近 2 张工具图原样发送，防止长队列滚雪球触发网关 524
+    harness.maxActiveToolImagesPerSend = 2;
     _harness = harness;
 
     final taskPrompt = inboxItemId != null

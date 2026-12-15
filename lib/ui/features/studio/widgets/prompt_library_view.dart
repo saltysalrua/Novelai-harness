@@ -19,6 +19,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/context_menu.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../settings/widgets/settings_shared.dart';

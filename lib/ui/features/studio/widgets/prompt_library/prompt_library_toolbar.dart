@@ -511,44 +511,53 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         }
         return Container(
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: colors.primaryTint.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
           ),
           child: Row(
             children: [
               SizedBox(
-                width: 13,
-                height: 13,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colors.primary,
+                width: 14,
+                height: 14,
+                child: Center(
+                  child: AppMatrixDotLoader(
+                    variant: AppMatrixDotVariant.orbit,
+                    rounded: true,
+                    dotSize: 1.9,
+                    gap: 1.4,
+                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    activeColor: colors.primary,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               Expanded(
-                child: Text(
-                  vm.inboxOrganizer.status ?? l10n.libraryInboxRunningBanner,
+                child: AppShimmerText(
+                  text:
+                      vm.inboxOrganizer.status ?? l10n.libraryInboxRunningBanner,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  baseColor: colors.textSecondary,
+                  highlightColor: colors.textPrimary,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                     color: colors.textPrimary,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               AppActionButton(
-                icon: Icons.terminal_rounded,
+                icon: Icons.notes_rounded,
                 label: l10n.libraryInboxViewLogs,
-                variant: AppActionButtonVariant.outlined,
+                variant: AppActionButtonVariant.ghost,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 onPressed: () => _mutateState(() => _showOrganizerLogs = true),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               AppActionButton(
                 icon: Icons.stop_rounded,
                 label: l10n.libraryInboxStopOrganizing,

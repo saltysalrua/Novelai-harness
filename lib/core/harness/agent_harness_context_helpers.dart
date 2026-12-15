@@ -77,6 +77,28 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
 
+    // 单次 send() 内多轮工具调用的活跃工具图窗口上限：
+    // 保留最近 maxActiveToolImagesPerSend 条工具返回图，更早的工具图自动折叠为占位符，
+    // 防止连续看图/整理几十张待整理项时请求体滚雪球触发反代 524 超时。
+    final currentTurnOverflowToolIds = <String>{};
+    final toolImageLimit = maxActiveToolImagesPerSend;
+    if (!persistentImages && toolImageLimit != null && toolImageLimit > 0) {
+      final currentTurnToolImageIds = <String>[];
+      for (var i = _contextStartIndex; i < _messages.length; i++) {
+        final m = _messages[i];
+        if (m.role != AgentRole.tool) continue;
+        if (forgottenToolIds.contains(m.toolCallId)) continue;
+        if (!m.hasVisionImages || m.imageEpoch != _sendEpoch) continue;
+        currentTurnToolImageIds.add(m.id);
+      }
+      if (currentTurnToolImageIds.length > toolImageLimit) {
+        final dropCount = currentTurnToolImageIds.length - toolImageLimit;
+        for (var k = 0; k < dropCount; k++) {
+          currentTurnOverflowToolIds.add(currentTurnToolImageIds[k]);
+        }
+      }
+    }
+
     for (var i = _contextStartIndex; i < _messages.length; i++) {
       var m = _messages[i];
       if (m.role == AgentRole.tool && forgottenToolIds.contains(m.toolCallId)) {
@@ -121,12 +143,15 @@ extension _AgentHarnessContextHelpers on AgentHarness {
             : '${m.content}\n\n${m.llmContext!}';
         m = m.copyWith(content: merged);
       }
-      // 本轮新产生的图片、或处于滞后批次保留集合内的活跃图片原样发送；
+      // 本轮新产生的图片（工具图受 maxActiveToolImagesPerSend 窗口约束）、
+      // 或处于滞后批次保留集合内的活跃图片原样发送；
       // 已落入批量折叠集合或重启恢复的历史图片 (imageEpoch == 0) 折叠为固定占位符
       final keepImage =
           !m.hasVisionImages ||
           persistentImages ||
-          (m.imageEpoch > 0 && m.imageEpoch == _sendEpoch) ||
+          (m.imageEpoch > 0 &&
+              m.imageEpoch == _sendEpoch &&
+              !currentTurnOverflowToolIds.contains(m.id)) ||
           (retainedHistoryImages > 0 &&
               m.imageEpoch > 0 &&
               !_collapsedImageMessageIds.contains(m.id));

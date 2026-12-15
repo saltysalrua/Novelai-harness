@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
+import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 import 'agent_harness_test.dart' show MockLlmProvider, TestEchoTool;
@@ -497,4 +500,103 @@ void main() {
     }
     h.dispose();
   });
+
+  test('compressVisionImage 将高分辨率 PNG 缩放至上限内并重编码为紧凑 JPEG', () async {
+    final source = img.Image(width: 1600, height: 1200, numChannels: 4);
+    for (var y = 0; y < source.height; y += 4) {
+      for (var x = 0; x < source.width; x += 4) {
+        final r = (x * 255 ~/ source.width);
+        final g = (y * 255 ~/ source.height);
+        final b = ((x + y) * 127 ~/ (source.width + source.height));
+        source.setPixelRgba(x, y, r, g, b, 255);
+      }
+    }
+    final pngBytes = Uint8List.fromList(img.encodePng(source));
+
+    final payload = await compressVisionImage(pngBytes);
+    expect(payload.mimeType, 'image/jpeg');
+    expect(payload.bytes.length, lessThan(pngBytes.length));
+
+    final decoded = img.decodeImage(payload.bytes);
+    expect(decoded, isNotNull);
+    expect(decoded!.width, 1024);
+    expect(decoded.height, 768);
+  });
+
+  test('单次 send 内工具图超过 maxActiveToolImagesPerSend 时仅保留最近 N 张并保留用户附件图', () async {
+    final tools = ToolRegistry()..register(_VisionImageTool());
+    final snapshots = <List<AgentMessage>>[];
+    var turn = 0;
+    final provider = MockLlmProvider((messages, _) {
+      snapshots.add(List.of(messages));
+      turn++;
+      if (turn <= 4) {
+        return [
+          ToolCallEvent(
+            ToolCall(
+              id: 'img_call_$turn',
+              name: 'vision_tool',
+              arguments: {'index': turn},
+            ),
+          ),
+        ];
+      }
+      return [ContentDeltaEvent('全部处理完成')];
+    });
+
+    final h = AgentHarness(
+      tools: tools,
+      provider: provider,
+      initialPreset: const AgentPreset(
+        id: 'test',
+        name: 'test',
+        description: '',
+        systemPrompt: 'system',
+        enabledSkillIds: [],
+        enabledToolNames: ['vision_tool'],
+      ),
+    )..maxActiveToolImagesPerSend = 2;
+    addTearDown(h.dispose);
+
+    await h.send(
+      '看这些图',
+      images: const [
+        AgentMessageImage(base64: 'VVNFUl9JTUdfMQ==', mimeType: 'image/jpeg'),
+      ],
+    ).toList();
+
+    final finalRequest = snapshots.last;
+    final userMsg = finalRequest.firstWhere((m) => m.role == AgentRole.user);
+    expect(userMsg.images.single.base64, 'VVNFUl9JTUdfMQ==');
+
+    final toolMsgs = finalRequest
+        .where((m) => m.role == AgentRole.tool)
+        .toList();
+    expect(toolMsgs, hasLength(4));
+    expect(toolMsgs[0].hasVisionImages, isFalse);
+    expect(toolMsgs[1].hasVisionImages, isFalse);
+    expect(toolMsgs[2].hasVisionImages, isTrue);
+    expect(toolMsgs[3].hasVisionImages, isTrue);
+  });
+}
+
+class _VisionImageTool extends AgentTool {
+  const _VisionImageTool()
+    : super(
+        name: 'vision_tool',
+        label: 'vision_tool',
+        description: 'Return a fake tool image',
+        parameters: const {'type': 'object', 'properties': {}},
+      );
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(
+    toolCallId: toolCallId,
+    content: 'image #${args['index']}',
+    imageBase64: 'VE9PTF9JTUc=',
+    imageMimeType: 'image/jpeg',
+  );
 }

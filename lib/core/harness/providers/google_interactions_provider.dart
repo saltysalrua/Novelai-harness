@@ -249,8 +249,12 @@ class GoogleInteractionsProvider
         final isTransient =
             retrySignals.serverShouldRetry ??
             ProviderHttpTransport.isTransientStatus(status);
+        final summary = ProviderHttpTransport.summarizeHttpErrorBody(
+          status,
+          _extractErrorMessage(errorBody),
+        );
         yield ErrorEvent(
-          'LLM API 响应错误 (HTTP $status): ${_extractErrorMessage(errorBody)}',
+          'LLM API 响应错误 (HTTP $status): $summary',
           transient: isTransient,
           retryAfter: retrySignals.retryAfter,
           serverShouldRetry: retrySignals.serverShouldRetry,
