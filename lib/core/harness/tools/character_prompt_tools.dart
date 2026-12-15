@@ -39,13 +39,17 @@ String buildCharacterPromptsReport(
   final lines = characters.asMap().entries.map((entry) {
     final index = entry.key;
     final c = entry.value;
-    final position = c.useCustomPosition
-        ? '手动 (${(c.positionX * 100).toStringAsFixed(0)}%, ${(c.positionY * 100).toStringAsFixed(0)}%)'
-        : '自动布局';
+    final showCoords = !aiPosition || c.useCustomPosition;
+    final position = !aiPosition
+        ? (c.useCustomPosition
+              ? '手动 (${(c.positionX * 100).toStringAsFixed(0)}%, ${(c.positionY * 100).toStringAsFixed(0)}%)'
+              : '自动布局')
+        : 'AI 自动布局';
     return [
       '[$index] ${c.name} (id: ${c.id})',
       '    状态: ${c.enabled ? '启用' : '停用'} | 定位: $position',
-      '    坐标原值: position_x: ${c.positionX} | position_y: ${c.positionY}',
+      if (showCoords)
+        '    坐标原值: position_x: ${c.positionX} | position_y: ${c.positionY}',
       '    正向: ${visible(c.prompt)}',
       '    负面: ${visible(c.negativePrompt)}',
     ].join('\n');
@@ -131,13 +135,14 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
          description:
              '为工作台添加一个多角色提示词 (V5 最多 22 个，V4/V4.5 最多 6 个)；'
              '需要一次添加复数角色时改用 characters 数组，一次调用即可，不要逐条多次调用。'
+             '默认交由 AI 自动布局 (AI\'s Choice)：除非用户明确要求固定站位、漫画分镜占格或固定角落文字，否则严禁传 position_x/position_y（传坐标会强制切为自定义定位并限制自然构图）。'
              '添加后可配合 novelai_generate 进行多角色隔离生图；修改已有角色请用 update_character_prompt。',
          parameters: const {
            'type': 'object',
            'properties': {
              'name': {
                'type': 'string',
-               'description': '角色名称 (仅本地标识，如 "左边的银发少女"；留空自动命名)',
+               'description': '角色名称 (仅本地标识，如 "银发少女"；留空自动命名)',
              },
              'prompt': {
                'type': 'string',
@@ -151,15 +156,17 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
              'position_x': {
                'type': 'number',
                'description':
-                   '定位坐标 X，0.0=画面最左，1.0=最右 (仅全局自定义定位模式下生效，V5 为连续小数，V4/V4.5 量化到 5x5 网格)',
+                   '可选：手动定位坐标 X (0.0=最左, 1.0=最右)。默认留空不传，交由 AI 自动布局；仅在确需强制固定位置时传入（传入将自动切为自定义定位）',
              },
              'position_y': {
                'type': 'number',
-               'description': '定位坐标 Y，0.0=画面最上，1.0=最下',
+               'description':
+                   '可选：手动定位坐标 Y (0.0=最上, 1.0=最下)。默认留空不传，仅在确需强制固定位置时传入',
              },
              'characters': {
                'type': 'array',
-               'description': '批量添加多个角色：每项字段与顶层同名参数一致 (prompt 必填)，本次调用内一次全部添加',
+               'description':
+                   '批量添加多个角色：每项字段与顶层同名参数一致 (prompt 必填；position_x/y 默认留空不传，除非确需手动定位)，本次调用内一次全部添加',
                'items': {
                  'type': 'object',
                  'properties': {
@@ -171,11 +178,11 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
                    },
                    'position_x': {
                      'type': 'number',
-                     'description': '定位坐标 X (0.0~1.0)',
+                     'description': '可选：手动定位 X (0.0~1.0)，默认留空交由 AI 自动布局',
                    },
                    'position_y': {
                      'type': 'number',
-                     'description': '定位坐标 Y (0.0~1.0)',
+                     'description': '可选：手动定位 Y (0.0~1.0)，默认留空交由 AI 自动布局',
                    },
                  },
                  'required': ['prompt'],
@@ -315,11 +322,13 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
              },
              'position_x': {
                'type': 'number',
-               'description': '定位坐标 X (0.0~1.0，传入即视为手动定位)',
+               'description':
+                   '可选：手动定位坐标 X (0.0~1.0)。非必要勿传，传入将切为手动定位',
              },
              'position_y': {
                'type': 'number',
-               'description': '定位坐标 Y (0.0~1.0)',
+               'description':
+                   '可选：手动定位坐标 Y (0.0~1.0)。非必要勿传，传入将切为手动定位',
              },
              'use_auto_position': {
                'type': 'boolean',
@@ -594,9 +603,11 @@ class CharacterPromptsTool extends AgentTool {
          label: '角色提示词管理',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '统一管理多主体/角色提示词槽位。通过 action 选择操作：\n'
+             '统一管理多主体/角色提示词槽位。默认使用 AI 自动布局 (AI\'s Choice)：'
+             '除非用户明确要求固定站位、漫画分镜占格或固定角落文字，否则 add/update 一律不要传 position_x/position_y（传坐标会强制切为自定义定位并限制自然构图）。\n'
+             '通过 action 选择操作：\n'
              '- list: 查看当前全部角色槽位与定位模式；\n'
-             '- add: 新增单个或批量角色槽位（支持 name/prompt/negative_prompt/position_x/y 或 characters 数组）；\n'
+             '- add: 新增单个或批量角色槽位（支持 name/prompt/negative_prompt 或 characters 数组；坐标仅在确需手动定位时传）；\n'
              '- update: 按 id 或 updates 数组批量修改角色槽位；\n'
              '- remove: 按 id 或 ids 数组批量删除角色槽位。',
          parameters: const {
@@ -622,16 +633,19 @@ class CharacterPromptsTool extends AgentTool {
              'enabled': {'type': 'boolean', 'description': '是否启用该槽位'},
              'position_x': {
                'type': 'number',
-               'description': '水平锚点 0.0~1.0 (0=左, 0.5=中, 1=右)',
+               'description':
+                   '可选：手动水平锚点 0.0~1.0 (0=左, 0.5=中, 1=右)。默认留空不传，交由 AI 自动布局；仅在用户明确要求固定站位/分镜占格时传入',
              },
              'position_y': {
                'type': 'number',
-               'description': '垂直锚点 0.0~1.0 (0=上, 0.5=中, 1=下)',
+               'description':
+                   '可选：手动垂直锚点 0.0~1.0 (0=上, 0.5=中, 1=下)。默认留空不传，仅在确需手动定位时传入',
              },
              'characters': {
                'type': 'array',
                'items': {'type': 'object'},
-               'description': '批量新增的角色数组 (add)',
+               'description':
+                   '批量新增的角色数组 (add；每项含 prompt，position_x/y 默认留空不传)',
              },
              'updates': {
                'type': 'array',

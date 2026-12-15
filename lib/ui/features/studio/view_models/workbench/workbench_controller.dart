@@ -346,6 +346,10 @@ class WorkbenchController extends ChangeNotifier {
       characterPrompts: includes(MetadataImportField.characters)
           ? charPrompts
           : null,
+      // 元数据导入角色不含手动坐标时，默认恢复 AI 自动布局，避免沿用旧的自定义定位状态
+      characterAiPosition: includes(MetadataImportField.characters)
+          ? true
+          : null,
     );
 
     _host.setStatusMessage(_host.l10n.vmMetadataApplied);
@@ -356,7 +360,16 @@ class WorkbenchController extends ChangeNotifier {
   // ------------------------- 多角色提示词 -------------------------
 
   void setCharacterPrompts(List<NaiCharacterPrompt> characters) {
-    updateParams(_params.copyWith(characterPrompts: characters));
+    final resetToAiPosition =
+        characters.isEmpty ||
+        (_params.characterPrompts.isEmpty &&
+            !characters.any((c) => c.useCustomPosition));
+    updateParams(
+      _params.copyWith(
+        characterPrompts: characters,
+        characterAiPosition: resetToAiPosition ? true : null,
+      ),
+    );
   }
 
   int get characterPromptLimit => _params.model.maxCharacterPrompts;

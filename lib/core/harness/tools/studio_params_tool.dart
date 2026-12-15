@@ -446,7 +446,7 @@ class NovelAiUpdateParamsTool extends AgentTool {
              'character_ai_position': {
                'type': 'boolean',
                'description':
-                   '全局角色位置模式：true = AI 自动布局 (AI\'s Choice，不发送位置参数)，false = 自定义定位 (发送各角色 center，需先用 add_character_prompt 配置角色与坐标)',
+                   '全局角色位置模式：默认推荐 true = AI 自动布局 (AI\'s Choice，不发送位置参数，构图更自然)；仅在用户明确要求固定站位、分镜占格或角落文字时才设为 false = 自定义定位',
              },
            },
          },

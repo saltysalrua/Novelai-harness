@@ -432,9 +432,10 @@ class ImageMetadataService {
           );
         }
         if (transparentBg == true) {
-          prompt = NovelAiPromptText.stripTrailingTagSegments(
+          prompt = NovelAiPromptText.stripTrailingTagSegmentsTextAware(
             prompt,
             'transparent background',
+            supportsTextRendering: naiModel.supportsTextRendering,
           );
         }
         if (ucPreset != null) {

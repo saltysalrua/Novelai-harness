@@ -505,11 +505,16 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
           : [...params.characterPrompts, ...incomingChars];
     }
 
+    final resetCharacterAiPosition =
+        nextCharacters != null &&
+        (replace || params.characterPrompts.isEmpty);
+
     _host.updateParams(
       params.copyWith(
         prompt: nextPrompt,
         negativePrompt: nextNegativePrompt,
         characterPrompts: nextCharacters,
+        characterAiPosition: resetCharacterAiPosition ? true : null,
       ),
     );
   }

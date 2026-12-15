@@ -652,6 +652,16 @@ void main() {
       expect(result.content, contains('银发少女'));
       expect(result.content, contains('自定义定位'));
     });
+
+    test('AI position mode report hides default coordinates to avoid nudging custom positioning', () {
+      final report = buildCharacterPromptsReport(
+        characters,
+        aiPosition: true,
+      );
+      expect(report, contains('AI 自动布局'));
+      expect(report, isNot(contains('position_x')));
+      expect(report, isNot(contains('position_y')));
+    });
   });
 
   group('Character Preset Tests', () {

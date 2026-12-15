@@ -110,26 +110,41 @@ class NaiGenerationParams {
     return BannedWordSanitizer.strip(text, bannedWords);
   }
 
-  /// 组合最终正向词 (词缀 + 核心词 + 透明背景标签)
+  /// 组合最终正向词 (前缀 + 核心词 + 后缀 + 透明背景标签)。
+  ///
+  /// 后缀与透明背景标签走官网两层追加逻辑 ([NovelAiPromptText.applySuffix])：
+  /// V4+ 模型支持 `text:` 文字渲染时自动插在 `text:` 标记之前，避免被模型当成画面文字。
   String get finalPrompt {
-    final parts = <String>[];
+    final headParts = <String>[];
     if (applyFixedPrompts &&
         prefixPrompt != null &&
         prefixPrompt!.trim().isNotEmpty) {
-      parts.add(prefixPrompt!.trim());
+      headParts.add(prefixPrompt!.trim());
     }
     if (prompt.trim().isNotEmpty) {
-      parts.add(prompt.trim());
+      headParts.add(prompt.trim());
     }
+    var result = headParts.join(', ');
+
     if (applyFixedPrompts &&
         suffixPrompt != null &&
         suffixPrompt!.trim().isNotEmpty) {
-      parts.add(suffixPrompt!.trim());
+      result = NovelAiPromptText.applySuffix(
+        result,
+        suffixPrompt!.trim(),
+        isV4OrAbove: model.isV4OrAbove,
+        supportsTextRendering: model.supportsTextRendering,
+      );
     }
     if (transparentBg) {
-      parts.add('transparent background');
+      result = NovelAiPromptText.applySuffix(
+        result,
+        'transparent background',
+        isV4OrAbove: model.isV4OrAbove,
+        supportsTextRendering: model.supportsTextRendering,
+      );
     }
-    return parts.join(', ');
+    return result;
   }
 
   /// 组合实际发送的正向词：

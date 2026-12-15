@@ -61,6 +61,50 @@ void main() {
       },
     );
 
+    test(
+      'finalPrompt and effectivePrompt insert fixed suffix and transparentBg before text: marker on V4+',
+      () {
+        const params = NaiGenerationParams(
+          prompt: '1girl, holding sign, text: Hello World',
+          prefixPrompt: 'artist:foo',
+          suffixPrompt: 'detailed background, soft lighting',
+          transparentBg: true,
+          model: NaiModel.v5Full,
+        );
+        expect(
+          params.finalPrompt,
+          equals(
+            'artist:foo, 1girl, holding sign, detailed background, soft lighting, transparent background text: Hello World',
+          ),
+        );
+        expect(
+          params.effectivePrompt,
+          equals(
+            'artist:foo, 1girl, holding sign, detailed background, soft lighting, transparent background, very aesthetic, masterpiece, no text text: Hello World',
+          ),
+        );
+
+        // 仅含段首 text:xxxx 时，固定后缀同样前置，不掉进画面文字段
+        const textOnly = NaiGenerationParams(
+          prompt: 'text:SALE 50%',
+          suffixPrompt: 'clean lineart',
+          qualityToggle: false,
+          model: NaiModel.v45Full,
+        );
+        expect(textOnly.finalPrompt, equals('clean lineart text:SALE 50%'));
+        expect(textOnly.effectivePrompt, equals('clean lineart text:SALE 50%'));
+
+        // V3 不支持 text: 文字渲染段，保持末尾常规追加
+        const v3Params = NaiGenerationParams(
+          prompt: '1girl, text: Hello',
+          suffixPrompt: 'highres',
+          qualityToggle: false,
+          model: NaiModel.v3,
+        );
+        expect(v3Params.finalPrompt, equals('1girl, text: Hello, highres'));
+      },
+    );
+
     test('toApiPayload structures V5 request correctly with v4_prompt', () {
       const params = NaiGenerationParams(
         prompt: '1girl in rain',
