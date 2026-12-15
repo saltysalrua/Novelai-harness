@@ -614,8 +614,12 @@ extension _AgentChatCardViews on AgentChatCardState {
       final diffIds = _initialMessagesCaptured
           ? liveIds.difference(_knownMessageIds)
           : const <String>{};
-      // 批量加载历史消息（超过 3 条）不触发逐条入场动效，仅对运行期实时新入列消息执行轻量淡入
-      newMessageIds = diffIds.length <= 3 ? diffIds : const <String>{};
+      // 批量加载历史消息（超过 3 条）或当前页处于离屏静默态时不触发入场淡入动效，
+      // 仅对可见态下实时新入列消息执行轻量淡入，避免离屏落库消息冻结在半透明状态
+      final isPageTickerActive = TickerMode.valuesOf(context).enabled;
+      newMessageIds = (isPageTickerActive && diffIds.length <= 3)
+          ? diffIds
+          : const <String>{};
       _knownMessageIds.addAll(liveIds);
       _initialMessagesCaptured = true;
       turnLayout = _computeTurnLayout(messages);
@@ -808,22 +812,37 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) {
+      if (widget.overlayView != null) {
+        _controller.value = 1.0;
+      } else {
+        _controller.value = 0.0;
+        _mountedOverlay = null;
+      }
+    }
+  }
+
+  @override
   void didUpdateWidget(_AgentCardOverlayStack oldWidget) {
     super.didUpdateWidget(oldWidget);
     final next = widget.overlayView;
     final prev = oldWidget.overlayView;
     if (next == prev) return;
 
-    final reduce = AppMotion.shouldReduceMotion(context);
+    final skipAnimation =
+        AppMotion.shouldReduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled;
     if (next != null) {
       _mountedOverlay = next;
-      if (reduce) {
+      if (skipAnimation) {
         _controller.value = 1.0;
       } else {
         _controller.forward(from: prev == null ? 0.0 : _controller.value);
       }
     } else {
-      if (reduce) {
+      if (skipAnimation) {
         _controller.value = 0.0;
         _mountedOverlay = null;
       } else {

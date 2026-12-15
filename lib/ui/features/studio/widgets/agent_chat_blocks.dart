@@ -102,6 +102,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
   late final AnimationController _controller;
   late final Animation<double> _curved;
   bool _reduceMotion = false;
+  bool _tickerEnabled = true;
 
   bool get _effectiveExpanded => widget.isExpanded ?? _expanded;
 
@@ -120,7 +121,8 @@ class _CollapsibleTileState extends State<CollapsibleTile>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = AppMotion.shouldReduceMotion(context);
-    if (_reduceMotion) {
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (_reduceMotion || !_tickerEnabled) {
       _controller.value = _effectiveExpanded ? 1.0 : 0.0;
     }
   }
@@ -136,7 +138,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
   }
 
   void _syncController(bool expanded) {
-    if (_reduceMotion || !widget.animate) {
+    if (_reduceMotion || !_tickerEnabled || !widget.animate) {
       _controller.value = expanded ? 1.0 : 0.0;
     } else if (expanded) {
       _controller.forward();

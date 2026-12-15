@@ -507,6 +507,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   },
                   child: PageView(
                     controller: _mobilePageController,
+                    onPageChanged: _onMobilePageSettled,
                     physics: lockHorizontalPageSwipe
                         ? const NeverScrollableScrollPhysics()
                         : const BouncingScrollPhysics(

@@ -680,7 +680,8 @@ class _StreamingBlockFadeState extends State<_StreamingBlockFade>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller.isCompleted) return;
-    if (AppMotion.shouldReduceMotion(context)) {
+    if (AppMotion.shouldReduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       _controller.value = 1.0;
     } else if (!_controller.isAnimating && _controller.value == 0.0) {
       _controller.forward();

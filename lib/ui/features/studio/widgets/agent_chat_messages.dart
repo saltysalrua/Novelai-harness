@@ -120,7 +120,10 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
     super.didChangeDependencies();
     final controller = _entryController;
     if (controller == null || controller.isCompleted) return;
-    if (AppMotion.shouldReduceMotion(context)) {
+    // 减弱动态或当前页处于离屏静默态 (TickerMode=false) 时立即落位满不透明，
+    // 防止切回助手页时新消息被冻结在 0.25 透明度的半透明白雾态。
+    if (AppMotion.shouldReduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled) {
       controller.value = 1.0;
     } else if (!controller.isAnimating && controller.value == 0.0) {
       controller.forward(from: 0.0);
