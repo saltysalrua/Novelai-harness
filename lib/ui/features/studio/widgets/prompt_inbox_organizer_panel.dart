@@ -11,7 +11,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_icon_button.dart';
@@ -160,42 +159,87 @@ class _PromptInboxOrganizerLogPanelState
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: running
-                                ? AppShimmerText(
-                                    text: status,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    baseColor: colors.textSecondary,
-                                    highlightColor: colors.textPrimary,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: colors.textPrimary,
-                                    ),
-                                  )
-                                : Text(
-                                    status,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.textPrimary,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final statusWidget = running
+                              ? AppShimmerText(
+                                  text: status,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  baseColor: colors.textSecondary,
+                                  highlightColor: colors.textPrimary,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textPrimary,
+                                  ),
+                                )
+                              : Text(
+                                  status,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                );
+                          final hasModel =
+                              modelLabel != null && modelLabel.isNotEmpty;
+                          if (!hasModel) {
+                            return statusWidget;
+                          }
+                          if (constraints.maxWidth < 280) {
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                statusWidget,
+                                const SizedBox(height: 1),
+                                Text(
+                                  modelLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    height: 1.2,
+                                    color: colors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Flexible(child: statusWidget),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.mutedBackground,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
                                     ),
                                   ),
-                          ),
-                          if (modelLabel != null && modelLabel.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            AppBadge.pill(
-                              label: modelLabel,
-                              variant: AppBadgeVariant.neutral,
-                              fontSize: 10.5,
-                            ),
-                          ],
-                        ],
+                                  child: Text(
+                                    modelLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                     if (running) ...[
