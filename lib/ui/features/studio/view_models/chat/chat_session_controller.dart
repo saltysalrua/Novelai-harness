@@ -48,6 +48,21 @@ class ComposerInsertion {
   });
 }
 
+/// Agent 对话卡片内嵌展示的模型调用错误记录（仅 UI 展示态，不写入 LLM 对话协议历史）。
+class ChatModelError {
+  final String message;
+  final String? modelLabel;
+  final List<String> attemptReasons;
+  final DateTime occurredAt;
+
+  const ChatModelError({
+    required this.message,
+    this.modelLabel,
+    this.attemptReasons = const [],
+    required this.occurredAt,
+  });
+}
+
 /// 只翻译应用内置错误；供应商返回的详情与协议原文保持不变。
 String localizeHarnessError(AppLocalizations l10n, ErrorEvent event) =>
     switch (event.code) {
@@ -142,6 +157,7 @@ class ChatSessionController extends ChangeNotifier {
   int _composerInsertionEpoch = 0;
 
   AgentQuestionPrompt? _activeQuestionPrompt;
+  ChatModelError? _lastModelError;
   int _sessionNavigationEpoch = 0;
   bool _disposed = false;
 
@@ -185,6 +201,57 @@ class ChatSessionController extends ChangeNotifier {
   }
 
   AgentQuestionPrompt? get activeQuestionPrompt => _activeQuestionPrompt;
+
+  /// 最近一次模型调用失败的卡片内联错误（新发消息 / 切换会话 / 手动关闭时自动清空）
+  ChatModelError? get lastModelError => _lastModelError;
+
+  /// 关闭当前 Agent 卡片内的模型错误提示
+  void dismissModelError() {
+    if (_lastModelError == null) return;
+    _lastModelError = null;
+    _broadcastLocal();
+  }
+
+  String? _resolveCurrentModelLabel() {
+    final provider = _harness.providerLabel?.trim();
+    final model = _harness.provider?.modelId.trim();
+    if (provider != null &&
+        provider.isNotEmpty &&
+        model != null &&
+        model.isNotEmpty) {
+      return _host.displayNameForModelKey('$provider/$model');
+    }
+    if (model != null && model.isNotEmpty) return model;
+    if (provider != null && provider.isNotEmpty) return provider;
+    final activeProvider = _host.config.activeLlmProvider;
+    final activeModel = activeProvider.activeModel;
+    final providerName = activeProvider.name.trim().isNotEmpty
+        ? activeProvider.name.trim()
+        : activeProvider.id.trim();
+    final modelName = activeModel.name.trim().isNotEmpty
+        ? activeModel.name.trim()
+        : activeModel.id.trim();
+    if (providerName.isNotEmpty && modelName.isNotEmpty) {
+      return '$providerName / $modelName';
+    }
+    if (modelName.isNotEmpty) return modelName;
+    if (providerName.isNotEmpty) return providerName;
+    return null;
+  }
+
+  void _recordModelError(
+    String message, {
+    List<String> attemptReasons = const [],
+  }) {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return;
+    _lastModelError = ChatModelError(
+      message: trimmed,
+      modelLabel: _resolveCurrentModelLabel(),
+      attemptReasons: List<String>.unmodifiable(attemptReasons),
+      occurredAt: DateTime.now(),
+    );
+  }
 
   /// 本会话内各模型 (provider/model) 的累计 Token 用量
   Map<String, TokenUsage> get sessionModelUsage =>
@@ -246,6 +313,7 @@ class ChatSessionController extends ChangeNotifier {
     SessionSnapshot snapshot,
     Map<String, Object?> contextState,
   ) {
+    _lastModelError = null;
     if (snapshot.messages.isNotEmpty) {
       _harness.setMessages(snapshot.messages);
       _harness.restoreContextState(contextState);
@@ -259,6 +327,7 @@ class ChatSessionController extends ChangeNotifier {
 
   /// `/clear` 斜杠指令清空当前会话消息与用量
   void clearChatState() {
+    _lastModelError = null;
     _harness.clearMessages();
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
@@ -428,6 +497,7 @@ class ChatSessionController extends ChangeNotifier {
     // 2. 正常 Agent 对话循环 (发出前记录参数快照，供回溯时回滚)
     _isChatStreaming = true;
     _streamingAssistantMsgId = null;
+    _lastModelError = null;
     _streamingText.reset();
     _host.clearErrorMessage();
     _paramJournal.record(_host.params);
@@ -435,6 +505,7 @@ class ChatSessionController extends ChangeNotifier {
 
     final completer = Completer<void>();
     _chatCompletion = completer;
+    final attemptReasons = <String>[];
 
     try {
       final llmContext = resolveLibraryCharactersForMessage(
@@ -472,12 +543,22 @@ class ChatSessionController extends ChangeNotifier {
             _streamingText.reset();
             _broadcastLocal();
           } else if (event is TurnEndEvent) {
+            attemptReasons.clear();
+            _lastModelError = null;
             if (_streamingAssistantMsgId == event.finalMessage.id) {
               _streamingAssistantMsgId = null;
               _streamingText.reset();
             }
             _broadcastLocal();
           } else if (event is RetryEvent) {
+            final failedAttempt = (event.attempt - 1).clamp(
+              1,
+              event.maxAttempts,
+            );
+            final reason = event.reason.trim();
+            if (reason.isNotEmpty) {
+              attemptReasons.add('#$failedAttempt: $reason');
+            }
             // 瞬态错误自动重试：在流式气泡顶部提示用户，等待退避后重发
             _streamingText.setNotice(
               _host.l10n.vmChatRetryNotice(
@@ -501,11 +582,27 @@ class ChatSessionController extends ChangeNotifier {
             );
             _broadcastLocal();
           } else if (event is ToolResultEvent) {
+            attemptReasons.clear();
             _resetStreamingIfCommitted();
             _broadcastLocal();
           } else if (event is ErrorEvent) {
+            final localized = localizeHarnessError(_host.l10n, event);
+            var cardMessage = localized;
+            if (event.code == HarnessErrorCode.contextWindowInsufficient) {
+              final colonIdx = event.error.indexOf(': ');
+              if (colonIdx >= 0 && colonIdx + 2 < event.error.length) {
+                final providerDetail = event.error
+                    .substring(colonIdx + 2)
+                    .trim();
+                if (providerDetail.isNotEmpty &&
+                    !localized.contains(providerDetail)) {
+                  cardMessage = '$localized\n$providerDetail';
+                }
+              }
+            }
+            _recordModelError(cardMessage, attemptReasons: attemptReasons);
             _host.reportError(
-              localizeHarnessError(_host.l10n, event),
+              localized,
               source: AppNoticeSource.agent,
               notify: false,
             );
@@ -513,8 +610,10 @@ class ChatSessionController extends ChangeNotifier {
           }
         },
         onError: (e) {
+          final msg = _host.l10n.vmChatError('$e');
+          _recordModelError(msg, attemptReasons: attemptReasons);
           _host.reportError(
-            _host.l10n.vmChatError('$e'),
+            msg,
             source: AppNoticeSource.agent,
             notify: false,
           );
@@ -528,8 +627,10 @@ class ChatSessionController extends ChangeNotifier {
 
       await completer.future;
     } catch (e) {
+      final msg = _host.l10n.vmChatError('$e');
+      _recordModelError(msg, attemptReasons: attemptReasons);
       _host.reportError(
-        _host.l10n.vmChatError('$e'),
+        msg,
         source: AppNoticeSource.agent,
         notify: false,
       );
@@ -745,6 +846,7 @@ class ChatSessionController extends ChangeNotifier {
     // 新时间线：以当前工作台参数为基线重新起算
     _paramJournal.reset(_host.params);
     _composerRestore = null;
+    _lastModelError = null;
     await refreshSessions(notify: false);
     _broadcastLocal();
     if (thinkingEffortChanged) {
@@ -766,6 +868,7 @@ class ChatSessionController extends ChangeNotifier {
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
     _composerRestore = null;
+    _lastModelError = null;
     unawaited(_configService.saveActiveSessionId(currentSessionId));
     _host.setStatusMessage(_host.l10n.vmSessionCreated);
     await refreshSessions(notify: false);
@@ -851,6 +954,7 @@ class ChatSessionController extends ChangeNotifier {
       paramsRewound = true;
     }
     _recomputeSessionUsage();
+    _lastModelError = null;
     _host.setStatusMessage(
       restoreToInput
           ? (paramsRewound

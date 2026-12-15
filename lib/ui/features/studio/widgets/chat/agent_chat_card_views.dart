@@ -591,6 +591,9 @@ extension _AgentChatCardViews on AgentChatCardState {
     final activePrompt = frozen
         ? _frozenQuestion
         : widget.viewModel.chat.activeQuestionPrompt;
+    final modelError = frozen
+        ? _frozenModelError
+        : widget.viewModel.chat.lastModelError;
     final thinkingExpanded = frozen
         ? _frozenThinkingExpanded
         : widget.viewModel.chat.isThinkingExpanded;
@@ -648,6 +651,10 @@ extension _AgentChatCardViews on AgentChatCardState {
         );
     final showStreamingBubble = isStreaming && !hasActiveToolTurn;
 
+    final streamingSlot = showStreamingBubble ? 1 : 0;
+    final promptSlot = activePrompt != null ? 1 : 0;
+    final errorSlot = modelError != null ? 1 : 0;
+
     final list = ListView.builder(
       key: ValueKey(widget.viewModel.chat.currentSessionId),
       controller: _scrollController,
@@ -655,10 +662,7 @@ extension _AgentChatCardViews on AgentChatCardState {
       // 提高预渲染视口，配合 Widget 缓存让快速滚动不逐帧解析 Markdown
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       addAutomaticKeepAlives: true,
-      itemCount:
-          messages.length +
-          (showStreamingBubble ? 1 : 0) +
-          (activePrompt != null ? 1 : 0),
+      itemCount: messages.length + streamingSlot + promptSlot + errorSlot,
       itemBuilder: (context, index) {
         if (index == messages.length && showStreamingBubble) {
           // 流式增量局部刷新：只重建气泡子树，主工作台与参数面板零重绘；
@@ -685,9 +689,20 @@ extension _AgentChatCardViews on AgentChatCardState {
             },
           );
         }
-        if (activePrompt != null &&
-            index == messages.length + (showStreamingBubble ? 1 : 0)) {
+        if (activePrompt != null && index == messages.length + streamingSlot) {
           return InlineAgentQuestionCard(prompt: activePrompt);
+        }
+        if (modelError != null &&
+            index == messages.length + streamingSlot + promptSlot) {
+          return ZoomSafeSelectableItem(
+            child: ChatModelErrorCard(
+              key: const ValueKey('chat_model_error_card'),
+              message: modelError.message,
+              modelLabel: modelError.modelLabel,
+              attemptReasons: modelError.attemptReasons,
+              onDismiss: widget.viewModel.chat.dismissModelError,
+            ),
+          );
         }
 
         final message = messages[index];

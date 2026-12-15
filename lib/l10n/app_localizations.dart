@@ -10919,6 +10919,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已复制错误信息'**
   String get cloudSyncErrorCopied;
+
+  /// No description provided for @chatModelErrorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型调用失败'**
+  String get chatModelErrorTitle;
+
+  /// No description provided for @chatModelErrorDismissTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭错误提示'**
+  String get chatModelErrorDismissTooltip;
+
+  /// No description provided for @chatModelErrorRetryHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试记录（{count} 次）'**
+  String chatModelErrorRetryHistory(int count);
 }
 
 class _AppLocalizationsDelegate

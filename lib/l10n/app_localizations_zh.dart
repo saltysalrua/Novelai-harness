@@ -5973,4 +5973,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSyncErrorCopied => '已复制错误信息';
+
+  @override
+  String get chatModelErrorTitle => '模型调用失败';
+
+  @override
+  String get chatModelErrorDismissTooltip => '关闭错误提示';
+
+  @override
+  String chatModelErrorRetryHistory(int count) {
+    return '重试记录（$count 次）';
+  }
 }

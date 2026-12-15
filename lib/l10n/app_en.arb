@@ -2742,5 +2742,13 @@
       "count": {"type": "int"}
     }
   },
-  "cloudSyncErrorCopied": "Error copied"
+  "cloudSyncErrorCopied": "Error copied",
+  "chatModelErrorTitle": "Model request failed",
+  "chatModelErrorDismissTooltip": "Dismiss error",
+  "chatModelErrorRetryHistory": "Retry history ({count})",
+  "@chatModelErrorRetryHistory": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

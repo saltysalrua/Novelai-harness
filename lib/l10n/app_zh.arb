@@ -2742,5 +2742,13 @@
       "count": {"type": "int"}
     }
   },
-  "cloudSyncErrorCopied": "已复制错误信息"
+  "cloudSyncErrorCopied": "已复制错误信息",
+  "chatModelErrorTitle": "模型调用失败",
+  "chatModelErrorDismissTooltip": "关闭错误提示",
+  "chatModelErrorRetryHistory": "重试记录（{count} 次）",
+  "@chatModelErrorRetryHistory": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

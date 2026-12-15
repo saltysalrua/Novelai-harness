@@ -6362,4 +6362,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncErrorCopied => 'Error copied';
+
+  @override
+  String get chatModelErrorTitle => 'Model request failed';
+
+  @override
+  String get chatModelErrorDismissTooltip => 'Dismiss error';
+
+  @override
+  String chatModelErrorRetryHistory(int count) {
+    return 'Retry history ($count)';
+  }
 }

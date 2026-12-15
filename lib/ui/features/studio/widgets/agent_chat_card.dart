@@ -138,6 +138,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   List<AgentMessage>? _frozenMessages;
   bool _frozenStreamingActive = false;
   AgentQuestionPrompt? _frozenQuestion;
+  ChatModelError? _frozenModelError;
   bool _frozenThinkingExpanded = false;
   Widget? _frozenStreamingBubble;
 
@@ -370,6 +371,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     _frozenMessages = List<AgentMessage>.of(widget.viewModel.chat.messages);
     _frozenStreamingActive = widget.viewModel.chat.isChatStreaming;
     _frozenQuestion = widget.viewModel.chat.activeQuestionPrompt;
+    _frozenModelError = widget.viewModel.chat.lastModelError;
     _frozenThinkingExpanded = widget.viewModel.chat.isThinkingExpanded;
   }
 
@@ -380,6 +382,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     if (_frozenMessages == null) return;
     _frozenMessages = null;
     _frozenQuestion = null;
+    _frozenModelError = null;
     _frozenStreamingBubble = null;
     final backAtBottom = !_followSuspended;
     setState(() {});
@@ -393,6 +396,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     _listDragActive = false;
     _frozenMessages = null;
     _frozenQuestion = null;
+    _frozenModelError = null;
     _frozenStreamingBubble = null;
   }
 
