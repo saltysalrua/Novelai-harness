@@ -5578,10 +5578,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep at least one category enabled';
 
   @override
-  String get libraryInboxOrganizerPresetTitle => 'Organizer Preset';
+  String get libraryInboxOrganizerPresetTitle => 'Additional System Preset';
 
   @override
-  String get libraryInboxOrganizerPresetDefault => 'Built-in Organizer Rules';
+  String get libraryInboxOrganizerPresetDefault => 'None (Built-in Rules Only)';
 
   @override
   String get libraryInboxOrganizerCustomInstructionsTitle =>

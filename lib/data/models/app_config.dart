@@ -310,7 +310,7 @@ class AppConfig {
   /// 禁止后台整理 Agent 拆分出的分类名列表 (空 = 允许全部标准分类)
   final List<String> inboxOrganizerExcludedCategories;
 
-  /// 后台整理 Agent 选用的系统预设 ID (留空 = 使用内置词库整理规则)
+  /// 后台整理 Agent 附加的系统预设 ID（置顶叠加，内置词库整理规则始终生效；留空 = 仅内置规则）
   final String inboxOrganizerPresetId;
 
   /// 后台整理 Agent 额外自定义指令 (可选，注入整理系统提示词末尾)

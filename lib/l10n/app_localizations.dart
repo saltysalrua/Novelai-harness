@@ -9564,13 +9564,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryInboxOrganizerPresetTitle.
   ///
   /// In zh, this message translates to:
-  /// **'整理预设'**
+  /// **'附加系统预设'**
   String get libraryInboxOrganizerPresetTitle;
 
   /// No description provided for @libraryInboxOrganizerPresetDefault.
   ///
   /// In zh, this message translates to:
-  /// **'内置整理规则'**
+  /// **'不附加（仅内置规则）'**
   String get libraryInboxOrganizerPresetDefault;
 
   /// No description provided for @libraryInboxOrganizerCustomInstructionsTitle.

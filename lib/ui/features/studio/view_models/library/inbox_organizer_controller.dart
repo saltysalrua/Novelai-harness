@@ -400,7 +400,7 @@ class InboxOrganizerController extends ChangeNotifier {
             '${resolvedThinkingEffort != null ? '思考: ${resolvedThinkingEffort.id} · ' : ''}'
             '视觉: ${multimodal ? '支持' : '纯文本'} · '
             '自动重跑预览图: ${autoRerun ? '开启' : '关闭'}'
-            '${selectedPreset != null ? ' · 预设: ${selectedPreset.name}' : ''}'
+            '${selectedPreset != null ? ' · 附加预设: ${selectedPreset.name} (+内置规则)' : ' · 规则: 仅内置规则'}'
             '${customInstructions.isNotEmpty ? ' · 已附自定义指令' : ''}'
             '${excludedSet.isNotEmpty ? ' · 允许分类: ${allowedCategories.join('/')}' : ''}',
       ),
@@ -440,7 +440,7 @@ class InboxOrganizerController extends ChangeNotifier {
       if (autoRerun) 'generate_library_preview',
     ];
 
-    final systemPrompt = _buildSystemPrompt(
+    final systemPrompt = buildSystemPrompt(
       excludedSet: excludedSet,
       allowedCategories: allowedCategories,
       autoRerun: autoRerun,
@@ -645,21 +645,45 @@ class InboxOrganizerController extends ChangeNotifier {
     }
   }
 
-  static String _buildSystemPrompt({
+  /// 拼装后台整理系统提示词：
+  /// 1. 附加系统预设（可选，置顶作为前置身份/内容处理立场/风格框架）；
+  /// 2. 内置词库整理规则（始终生效，并显式隔离预设中无关的画板生图/聊天流程）；
+  /// 3. 用户自定义整理指令（可选，末尾补充或微调拆解偏好）。
+  @visibleForTesting
+  static String buildSystemPrompt({
     required Set<String> excludedSet,
     required List<String> allowedCategories,
     required bool autoRerun,
     required AgentPreset? selectedPreset,
     required String customInstructions,
   }) {
-    final systemPrompt = StringBuffer()
-      ..writeln('你是 NovelAI Harness 的后台词库整理助手，运行在独立后台任务中。')
+    final presetPrompt = selectedPreset?.systemPrompt.trim() ?? '';
+    final hasPreset = selectedPreset != null && presetPrompt.isNotEmpty;
+    final trimmedCustom = customInstructions.trim();
+    final systemPrompt = StringBuffer();
+
+    if (hasPreset) {
+      systemPrompt
+        ..writeln('【前置系统预设：${selectedPreset.name}】')
+        ..writeln(presetPrompt)
+        ..writeln()
+        ..writeln('---')
+        ..writeln();
+    }
+
+    systemPrompt
+      ..writeln(hasPreset ? '【内置词库整理规则（始终生效）】' : '【内置词库整理规则】')
+      ..writeln(
+        hasPreset
+            ? '你当前正在执行 NovelAI Harness 的独立后台词库整理任务。上方前置系统预设仅用于设定基础身份、内容处理立场与标签风格；请自动忽略其中与画板生图、主对话回复或未开放工具相关的通用流程，并始终严格执行以下内置整理规则（当前仅开放词库整理工具）。'
+            : '你是 NovelAI Harness 的后台词库整理助手，运行在独立后台任务中。',
+      )
       ..writeln(
         '你的职责是将「词库待整理区」中用户收集的图片和提示词（含主提示词与多角色提示词）拆解、提炼、去重后归档到正式词库。',
       )
-      ..writeln('工作流程与默认规范（除非用户在下方自定义指令中明确覆盖，否则必须严格遵守）：')
+      ..writeln('工作流程与核心规范（始终严格遵守，除非下方「用户自定义整理指令」对某项拆解偏好作了明确微调）：')
       ..writeln(
-        '1. 调用 prompt_library(action: "list_inbox") 查看待整理清单，再用 read_inbox 逐条读取完整主提示词、角色提示词和图片。',
+        '1. 调用 prompt_library(action: "list_inbox") 查看待整理清单，再用 read_inbox 逐条读取完整主提示词、角色提示词和图片（若某条目无需看图即可依据提示词准确拆解，也可传 include_image: false 仅读取文本）。',
       )
       ..writeln(
         '2. 【严格查重与宁缺毋滥协议】拆解归档前，先不带 query 按分类盘点正式词库目录（例如 prompt_library(action: "search", category: "角色", limit: 50, include_prompt_preview: true)），一并看清已有条目与现有系列名，再按需用核心特征词检索核对。严禁只凭猜测的单一英文 tag（如 fox girl）搜一次未命中就断定词库里没有——已有角色可能用 fox ears / kitsune 或中文名记录。',
@@ -689,22 +713,15 @@ class InboxOrganizerController extends ChangeNotifier {
             : '6. 当前未开启自动重跑预览图，直接用 preview_inbox_id 复用原图作为预览图即可。',
       )
       ..writeln(
-        '7. 确认处理完毕后，调用 prompt_library(action: "delete_inbox") 清理已整理完毕的待整理项，最后用简明中文汇报整理结果（新增/更新/跳过了哪些条目、为何跳重、是否重跑了预览图）。',
+        '7. 【提示词隔离与简洁汇报】所有拆解后的标签与具体描述仅写入工具参数，回复正文保持简明中性（只汇报新增/更新/跳过了哪些条目、为何跳重、是否重跑了预览图），不复述提示词原文细节；确认处理完毕后，调用 prompt_library(action: "delete_inbox") 清理已整理完毕的待整理项。',
       );
 
-    if (selectedPreset != null &&
-        selectedPreset.systemPrompt.trim().isNotEmpty) {
+    if (trimmedCustom.isNotEmpty) {
       systemPrompt
         ..writeln()
-        ..writeln('【已选用整理预设：${selectedPreset.name}】')
-        ..writeln(selectedPreset.systemPrompt.trim())
-        ..writeln('（请在遵循上述预设风格与标签规范的前提下，严格执行词库工具流程与允许拆分分类限制。）');
-    }
-    if (customInstructions.isNotEmpty) {
-      systemPrompt
-        ..writeln()
-        ..writeln('【用户自定义整理指令（高优先级）】')
-        ..writeln(customInstructions);
+        ..writeln('【用户自定义整理指令（补充与微调）】')
+        ..writeln('以下指令仅用于补充或微调整理偏好；未明确覆盖的内置查重、分类限制、工具流程与清理规则仍继续生效：')
+        ..writeln(trimmedCustom);
     }
     return systemPrompt.toString();
   }

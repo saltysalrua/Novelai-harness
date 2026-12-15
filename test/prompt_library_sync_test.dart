@@ -1302,10 +1302,30 @@ void main() {
           overrideMultimodalForTest: false,
         );
 
-        // Verify system prompt injected selected preset + custom instructions + one-way link rule
-        expect(capturedSystemPrompt, contains('已选用整理预设'));
+        // Verify system prompt layers selected preset at top, preserves built-in
+        // organizer rules cleanly, and appends custom instructions at the end.
+        final presetIdx = capturedSystemPrompt.indexOf('【前置系统预设：');
+        final builtinIdx = capturedSystemPrompt.indexOf('【内置词库整理规则（始终生效）】');
+        final customIdx = capturedSystemPrompt.indexOf('【用户自定义整理指令（补充与微调）】');
+        expect(presetIdx, greaterThanOrEqualTo(0));
+        expect(builtinIdx, greaterThan(presetIdx));
+        expect(customIdx, greaterThan(builtinIdx));
+        expect(capturedSystemPrompt, contains('忽略其中与画板生图、主对话回复或未开放工具相关的通用流程'));
         expect(capturedSystemPrompt, contains('优先保留画师标签，不要翻译角色英文名'));
         expect(capturedSystemPrompt, contains('单向引用'));
+        expect(capturedSystemPrompt, contains('提示词隔离与简洁汇报'));
+
+        // Verify built-in-only mode omits the preset wrapper cleanly.
+        final builtinOnlyPrompt = InboxOrganizerController.buildSystemPrompt(
+          excludedSet: const {},
+          allowedCategories: PromptComboCategories.defaults,
+          autoRerun: false,
+          selectedPreset: null,
+          customInstructions: '',
+        );
+        expect(builtinOnlyPrompt, contains('【内置词库整理规则】'));
+        expect(builtinOnlyPrompt, isNot(contains('【前置系统预设：')));
+        expect(builtinOnlyPrompt, isNot(contains('上方前置系统预设')));
 
         // Must not have pushed mid-run
         expect(midRunPushCountAfterTurn1, 0);

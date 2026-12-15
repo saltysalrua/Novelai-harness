@@ -5208,10 +5208,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryInboxOrganizerAtLeastOneCategory => '至少保留一个允许拆分的分类';
 
   @override
-  String get libraryInboxOrganizerPresetTitle => '整理预设';
+  String get libraryInboxOrganizerPresetTitle => '附加系统预设';
 
   @override
-  String get libraryInboxOrganizerPresetDefault => '内置整理规则';
+  String get libraryInboxOrganizerPresetDefault => '不附加（仅内置规则）';
 
   @override
   String get libraryInboxOrganizerCustomInstructionsTitle => '自定义整理指令';
