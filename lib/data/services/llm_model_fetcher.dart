@@ -63,7 +63,7 @@ class LlmModelFetcher {
       base = base.substring(0, base.length - 1);
     }
 
-    // 移除尾部可能附带的特定对话端点
+    // 移除尾部可能附带的特定对话或图像端点
     if (base.endsWith('/chat/completions')) {
       base = base.substring(0, base.length - '/chat/completions'.length);
     } else if (base.endsWith('/responses')) {
@@ -72,6 +72,8 @@ class LlmModelFetcher {
       base = base.substring(0, base.length - '/messages'.length);
     } else if (base.endsWith('/interactions')) {
       base = base.substring(0, base.length - '/interactions'.length);
+    } else if (base.endsWith('/images/generations')) {
+      base = base.substring(0, base.length - '/images/generations'.length);
     }
 
     if (protocol == LlmProtocol.googleInteractions) {
@@ -289,6 +291,7 @@ class LlmModelFetcher {
           dev,
           existingModels,
           suppressReasoning: suppressAnthropicCompatibilityReasoning,
+          forceImageOutput: protocol == LlmProtocol.openAiImages,
           defaultCacheConfig: defaultCacheConfig,
         ),
       );
@@ -416,6 +419,7 @@ class LlmModelFetcher {
     ModelsDevModelInfo? dev,
     List<LlmModelConfig> existingModels, {
     bool suppressReasoning = false,
+    bool forceImageOutput = false,
     LlmCacheConfig defaultCacheConfig = const LlmCacheConfig(),
   }) {
     final existing = existingModels.where((m) => m.id == raw.id).firstOrNull;
@@ -457,9 +461,11 @@ class LlmModelFetcher {
         (isGeminiReasoning ? 65536 : 8192);
 
     final imageOutput =
-        raw.imageOutput ??
-        dev?.imageOutput ??
-        (existing?.imageOutput ?? false) || detectImageOutputCapability(raw.id);
+        forceImageOutput ||
+        (raw.imageOutput ??
+            dev?.imageOutput ??
+            (existing?.imageOutput ?? false) ||
+                detectImageOutputCapability(raw.id));
 
     // 用户改过名字 (name != id) 则保留，否则采用远端显示名
     final name = (existing != null && existing.name != existing.id)

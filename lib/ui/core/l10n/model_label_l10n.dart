@@ -47,6 +47,7 @@ String llmProtocolLabelOf(AppLocalizations l10n, LlmProtocol protocol) =>
       LlmProtocol.openAiResponses => l10n.llmProtocolOpenAiResponses,
       LlmProtocol.anthropicMessages => l10n.llmProtocolAnthropicMessages,
       LlmProtocol.googleInteractions => l10n.llmProtocolGoogleInteractions,
+      LlmProtocol.openAiImages => l10n.llmProtocolOpenAiImages,
     };
 
 /// 思考参数请求格式展示名。

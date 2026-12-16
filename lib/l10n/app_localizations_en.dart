@@ -3147,6 +3147,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Google Interactions (/interactions)';
 
   @override
+  String get llmProtocolOpenAiImages =>
+      'Image Generation (/images/generations)';
+
+  @override
   String get thinkingFormatAuto => 'Auto (detect by endpoint)';
 
   @override

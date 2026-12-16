@@ -338,6 +338,100 @@ extension _ImageEditMediaResolverExt on ImageEditService {
     );
   }
 
+  /// 从 `/images/generations` 响应 (Seedream / OpenAI Images) 提取全部位图候选与图层描述
+  ///
+  /// 支持 `data[].url` 与 `data[].b64_json`；若图层拆分条目包含 `z_index`，
+  /// 按 `z_index` 升序稳定排列，保证 Layer 0 (底图) 始终位于首位。
+  static ({
+    List<_MediaCandidate> candidates,
+    String? textReply,
+    String? interactionId,
+  })
+  _extractImagesGenerationsAssets(dynamic decoded) {
+    if (decoded is! Map<String, dynamic>) {
+      return (candidates: const [], textReply: null, interactionId: null);
+    }
+    final rawData = decoded['data'];
+    if (rawData is! List || rawData.isEmpty) {
+      return _extractChatAssets(decoded);
+    }
+
+    final indexed = <({int index, int? zIndex, Map<String, dynamic> item})>[];
+    for (var i = 0; i < rawData.length; i++) {
+      final entry = rawData[i];
+      if (entry is! Map) continue;
+      final map = Map<String, dynamic>.from(entry);
+      final rawZ = map['z_index'];
+      final zIndex = rawZ is num ? rawZ.toInt() : null;
+      indexed.add((index: i, zIndex: zIndex, item: map));
+    }
+
+    final hasZIndex = indexed.any((e) => e.zIndex != null);
+    if (hasZIndex) {
+      indexed.sort((a, b) {
+        final za = a.zIndex ?? (1 << 30);
+        final zb = b.zIndex ?? (1 << 30);
+        final cmp = za.compareTo(zb);
+        return cmp != 0 ? cmp : a.index.compareTo(b.index);
+      });
+    }
+
+    final candidates = <_MediaCandidate>[];
+    final seen = <String>{};
+    final notes = <String>[];
+
+    void addCandidate(_MediaCandidate candidate) {
+      if (candidate.source.isEmpty) return;
+      if (seen.add(candidate.source)) {
+        candidates.add(candidate);
+      }
+    }
+
+    for (final entry in indexed) {
+      final item = entry.item;
+      final rawFormat = (item['output_format'] as String? ?? '')
+          .trim()
+          .toLowerCase();
+      final mime = switch (rawFormat) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'png' => 'image/png',
+        _ => (item['mime_type'] as String?) ?? 'image/png',
+      };
+
+      final url = (item['url'] as String?)?.trim() ?? '';
+      final b64 = (item['b64_json'] as String?)?.trim() ?? '';
+      if (url.isNotEmpty) {
+        addCandidate(_MediaCandidate(source: url, mimeType: mime));
+      } else if (b64.isNotEmpty) {
+        final dataUrl = b64.startsWith('data:')
+            ? b64
+            : 'data:$mime;base64,$b64';
+        addCandidate(_MediaCandidate(source: dataUrl, mimeType: mime));
+      }
+
+      final name = (item['name'] as String?)?.trim() ?? '';
+      final desc = (item['description'] as String?)?.trim() ?? '';
+      final revised = (item['revised_prompt'] as String?)?.trim() ?? '';
+      if (name.isNotEmpty || desc.isNotEmpty) {
+        final layerTag = entry.zIndex != null ? 'Layer ${entry.zIndex}' : 'Layer ${entry.index}';
+        final detail = [name, desc].where((s) => s.isNotEmpty).join(' - ');
+        notes.add('$layerTag: $detail');
+      } else if (revised.isNotEmpty) {
+        notes.add(revised);
+      }
+    }
+
+    if (candidates.isEmpty) {
+      return _extractChatAssets(decoded);
+    }
+
+    return (
+      candidates: candidates,
+      textReply: notes.isEmpty ? null : notes.join('\n'),
+      interactionId: null,
+    );
+  }
 }
 
 abstract final class _ImageEditResponseParser {

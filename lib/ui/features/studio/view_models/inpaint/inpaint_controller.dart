@@ -327,6 +327,9 @@ class InpaintController extends ChangeNotifier {
         .where((p) => p.id == pid)
         .firstOrNull;
     if (provider == null) return const [];
+    if (provider.protocol == LlmProtocol.openAiImages) {
+      return List<LlmModelConfig>.unmodifiable(provider.models);
+    }
     return provider.models.where((m) => m.imageOutput).toList(growable: false);
   }
 
@@ -335,8 +338,12 @@ class InpaintController extends ChangeNotifier {
     final providers = availableImageEditProviders;
     final target = providers.where((p) => p.id == providerId).firstOrNull;
     final nextProviderId = target?.id ?? '';
-    final nextModelId =
-        target?.models.where((m) => m.imageOutput).firstOrNull?.id ?? '';
+    final nextModelId = target == null
+        ? ''
+        : (target.protocol == LlmProtocol.openAiImages
+                  ? target.models.firstOrNull?.id
+                  : target.models.where((m) => m.imageOutput).firstOrNull?.id) ??
+              '';
     if (_host.config.imageEditProviderId == nextProviderId &&
         _host.config.imageEditModelId == nextModelId) {
       return;

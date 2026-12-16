@@ -92,11 +92,14 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   Future<void> _addModel() async {
     final l10n = context.l10n;
     _draft.syncFromForm(l10n.settingsCustomProviderDefaultName);
+    final isImagesProtocol = _draft.protocol == LlmProtocol.openAiImages;
     final result = await ModelProfileDialog.show(
       context,
       model: LlmModelConfig(
         id: '',
         name: '',
+        input: isImagesProtocol ? const ['text', 'image'] : const ['text'],
+        imageOutput: isImagesProtocol,
         cacheConfig: _draft.defaultCacheConfig,
       ),
       isNew: true,

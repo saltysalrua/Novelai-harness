@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -57,7 +58,7 @@ class _MediaCandidate {
       source.toLowerCase().startsWith('data:image/svg+xml');
 }
 
-/// AI 整图编辑服务：支持双协议调用外部绘图 / 图像编辑模型
+/// AI 整图编辑服务：支持三协议调用外部绘图 / 图像编辑模型
 ///
 /// 1. **Google Interactions API (`LlmProtocol.googleInteractions`)**：
 ///    原生对接 `gemini-nano-banana-3` 等模型的 `/v1beta/interactions` 接口，
@@ -68,6 +69,11 @@ class _MediaCandidate {
 /// 2. **OpenAI 兼容接口 (`/chat/completions`)**：
 ///    兼容 OpenRouter / new-api 等网关，附带 `modalities: ['image', 'text']`、
 ///    顶层 `image_config` 与 `extra_body.google`，并提取全部返回图片与 SVG。
+/// 3. **图像生成协议 (`LlmProtocol.openAiImages` / `/images/generations`)**：
+///    原生对接火山方舟 AgentPlan Seedream 5.0 (`doubao-seedream-5-0-flash` /
+///    `doubao-seedream-5.0-pro`) 及标准 OpenAI Images 接口，支持图生图编辑、
+///    `1K`/`1.5K`/`2K` 与按比例换算 `WxH`、透明背景编辑与 `layer_decomposition`
+///    多图层拆分（按 `z_index` 排序返回）。
 class ImageEditService {
   /// Google Interactions API Nano Banana 3 推荐修订版本头
   static const String googleInteractionsApiRevision = '2026-05-20';
@@ -147,6 +153,35 @@ class ImageEditService {
       return '$endpoint/v1beta/interactions';
     }
     return '$endpoint/interactions';
+  }
+
+  /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
+  static String imagesGenerationsEndpoint(String baseUrl) {
+    var endpoint = baseUrl.trim();
+    if (endpoint.isEmpty) return '';
+    while (endpoint.endsWith('/')) {
+      endpoint = endpoint.substring(0, endpoint.length - 1);
+    }
+    for (final suffix in const [
+      '/chat/completions',
+      '/responses',
+      '/messages',
+      '/interactions',
+    ]) {
+      if (endpoint.endsWith(suffix)) {
+        endpoint = endpoint.substring(0, endpoint.length - suffix.length);
+        break;
+      }
+    }
+    if (endpoint.endsWith('/images/generations')) {
+      return endpoint;
+    }
+    return '$endpoint/images/generations';
+  }
+
+  /// 是否为火山方舟 Seedream 系列模型 ID
+  static bool isSeedreamModel(String modelId) {
+    return modelId.trim().toLowerCase().contains('seedream');
   }
 
   /// 规范化 Google Interactions API 模型 ID (剥离前导 `models/`)
@@ -253,13 +288,195 @@ class ImageEditService {
     };
   }
 
-  /// 规范化分辨率档位 (1K / 2K / 4K / 8K)
+  /// 规范化分辨率档位 (1K / 2K / 4K / 8K，用于 Interactions 与 Chat 协议)
   static String _normalizeResolution(String raw) {
     final upper = raw.trim().toUpperCase();
     return switch (upper) {
       '1K' || '2K' || '4K' || '8K' => upper,
       _ => '',
     };
+  }
+
+  /// 规范化图像生成协议分辨率档位 (含 Seedream 专属 1.5K 与 auto)
+  static String _normalizeImagesResolution(String raw) {
+    final upper = raw.trim().toUpperCase();
+    return switch (upper) {
+      'AUTO' => 'auto',
+      '1K' || '1.5K' || '2K' || '4K' || '8K' => upper,
+      _ => '',
+    };
+  }
+
+  /// 按目标比例 (`W:H`) 与分辨率档位计算合规像素尺寸 (`WxH`)
+  ///
+  /// Seedream 5.0 自定义尺寸要求：像素总量 `[921600, 4624220]`、宽高比 `[1/16, 16]`。
+  static String? _computeSizedDimensions({
+    required String aspectRatio,
+    required String resolution,
+    required bool clampSeedreamPixels,
+  }) {
+    final parts = aspectRatio.trim().split(':');
+    if (parts.length != 2) return null;
+    final rw = double.tryParse(parts[0].trim());
+    final rh = double.tryParse(parts[1].trim());
+    if (rw == null || rh == null || rw <= 0 || rh <= 0) return null;
+
+    final ratio = rw / rh;
+    if (ratio < 1 / 16 || ratio > 16) return null;
+
+    final baseSide = switch (resolution.toUpperCase()) {
+      '1K' => 1024.0,
+      '1.5K' => 1536.0,
+      '4K' => 4096.0,
+      '8K' => 8192.0,
+      _ => 2048.0,
+    };
+    var targetArea = baseSide * baseSide;
+    const minSeedreamPixels = 921600.0;
+    const maxSeedreamPixels = 4624220.0;
+    final shouldClamp =
+        clampSeedreamPixels &&
+        resolution.toUpperCase() != '4K' &&
+        resolution.toUpperCase() != '8K';
+    if (shouldClamp) {
+      targetArea = targetArea.clamp(minSeedreamPixels, maxSeedreamPixels);
+    }
+
+    int align16(double value) => math.max(16, (value / 16.0).round() * 16);
+    var width = align16(math.sqrt(targetArea * ratio));
+    var height = align16(math.sqrt(targetArea / ratio));
+
+    if (shouldClamp) {
+      while (width * height > maxSeedreamPixels && width > 16 && height > 16) {
+        if (width >= height) {
+          width -= 16;
+        } else {
+          height -= 16;
+        }
+      }
+      while (width * height < minSeedreamPixels) {
+        if (width <= height) {
+          height += 16;
+        } else {
+          width += 16;
+        }
+      }
+    }
+    return '${width}x$height';
+  }
+
+  /// 计算 `/images/generations` 协议的 `size` 参数
+  static String _resolveImagesSize({
+    required String modelId,
+    required String aspectRatio,
+    required String imageResolution,
+    required AiImageEditTask task,
+  }) {
+    final isSeedream = isSeedreamModel(modelId);
+    final normRes = _normalizeImagesResolution(imageResolution);
+
+    if (task == AiImageEditTask.decompose) {
+      // Seedream 图层拆分仅支持 auto / 1K / 1.5K / 2K 预设，不允许自定义 WxH
+      if (isSeedream) {
+        return switch (normRes) {
+          '1K' || '1.5K' || '2K' || 'auto' => normRes,
+          _ => 'auto',
+        };
+      }
+      return normRes;
+    }
+
+    if (task == AiImageEditTask.upscale) {
+      return switch (normRes) {
+        '2K' || '4K' || '8K' => normRes,
+        _ => '2K',
+      };
+    }
+
+    final trimmedAspect = aspectRatio.trim();
+    if (trimmedAspect.isNotEmpty) {
+      final computed = _computeSizedDimensions(
+        aspectRatio: trimmedAspect,
+        resolution: normRes,
+        clampSeedreamPixels: isSeedream,
+      );
+      if (computed != null) return computed;
+    }
+
+    if (normRes.isNotEmpty && normRes != 'auto') {
+      return normRes;
+    }
+    return isSeedream ? '2K' : '';
+  }
+
+  /// 构建 `/images/generations` 请求体 (火山方舟 Seedream 5.0 / OpenAI Images)
+  static Map<String, dynamic> buildImagesGenerationsRequestBody({
+    required String modelId,
+    required String prompt,
+    required Uint8List imageBytes,
+    String aspectRatio = '',
+    String imageResolution = '',
+    AiImageEditTask task = AiImageEditTask.edit,
+    bool transparentBackground = false,
+  }) {
+    if (task == AiImageEditTask.svgLayering) {
+      throw Exception(
+        '当前 /images/generations 协议不支持分层 SVG 导出，请切换到标准编辑或图层拆分。',
+      );
+    }
+
+    final trimmedModel = modelId.trim();
+    final trimmedPrompt = prompt.trim();
+    final isSeedream = isSeedreamModel(trimmedModel);
+    final isDecompose = task == AiImageEditTask.decompose;
+    final enableTransparent =
+        transparentBackground &&
+        !isDecompose &&
+        task != AiImageEditTask.upscale;
+
+    final effectivePrompt = switch (task) {
+      AiImageEditTask.upscale =>
+        trimmedPrompt.isNotEmpty ? trimmedPrompt : defaultUpscaleChatPrompt,
+      // Seedream 图层拆分允许省略 prompt 自动全拆
+      AiImageEditTask.decompose => trimmedPrompt,
+      AiImageEditTask.edit => trimmedPrompt,
+      AiImageEditTask.svgLayering => trimmedPrompt,
+    };
+
+    final size = _resolveImagesSize(
+      modelId: trimmedModel,
+      aspectRatio: aspectRatio,
+      imageResolution: imageResolution,
+      task: task,
+    );
+
+    final body = <String, dynamic>{
+      'model': trimmedModel,
+      if (effectivePrompt.isNotEmpty) 'prompt': effectivePrompt,
+      if (size.isNotEmpty) 'size': size,
+      'response_format': 'url',
+    };
+
+    if (imageBytes.isNotEmpty) {
+      final inputMime = detectImageMimeType(imageBytes);
+      body['image'] = 'data:$inputMime;base64,${base64Encode(imageBytes)}';
+    }
+
+    if (isSeedream) {
+      body['output_format'] = 'png';
+      body['watermark'] = false;
+    } else if (enableTransparent || isDecompose) {
+      body['output_format'] = 'png';
+    }
+
+    if (isDecompose) {
+      body['layer_decomposition'] = true;
+    }
+    if (enableTransparent) {
+      body['background'] = 'transparent';
+    }
+
+    return body;
   }
 
   /// 规范化思考强度 (minimal / medium / high)
@@ -481,10 +698,10 @@ class ImageEditService {
 
   /// 执行整图编辑 / 直接超分 / 图层拆分 / 分层 SVG 导出
   ///
-  /// [protocol] 决定走 Google 原生 `/interactions` 还是 OpenAI 兼容
-  /// `/chat/completions`。
+  /// [protocol] 决定走 Google 原生 `/interactions`、OpenAI 兼容
+  /// `/chat/completions`，还是图像生成 `/images/generations` (Seedream 等)。
   /// [aspectRatio] 生图比例 (如 "16:9" / "1:4" / "8:1"，空 = 跟随原图)。
-  /// [imageResolution] 分辨率档位 ("1K" / "2K" / "4K" / "8K"，空 = 默认)。
+  /// [imageResolution] 分辨率档位 ("1K" / "1.5K" / "2K" / "4K" / "8K"，空 = 默认)。
   /// [task] 任务类型 (标准编辑 / 直接超分 / 图层拆分 / 分层 SVG)。
   /// [transparentBackground] 透明背景 RGBA PNG (图层拆分与直接超分时忽略)。
   /// [thinkingLevel] 思考深度 ("minimal" / "medium" / "high"，空 = 默认)。
@@ -505,9 +722,12 @@ class ImageEditService {
     Duration timeout = const Duration(seconds: 300),
   }) async {
     final useInteractions = protocol == LlmProtocol.googleInteractions;
-    final endpoint = useInteractions
-        ? interactionsEndpoint(baseUrl)
-        : chatCompletionsEndpoint(baseUrl);
+    final useImagesApi = protocol == LlmProtocol.openAiImages;
+    final endpoint = switch (protocol) {
+      LlmProtocol.googleInteractions => interactionsEndpoint(baseUrl),
+      LlmProtocol.openAiImages => imagesGenerationsEndpoint(baseUrl),
+      _ => chatCompletionsEndpoint(baseUrl),
+    };
     if (endpoint.isEmpty) {
       throw Exception('请先在设置中配置绘图模型供应商的基础 URL');
     }
@@ -524,6 +744,16 @@ class ImageEditService {
             transparentBackground: transparentBackground,
             thinkingLevel: thinkingLevel,
             previousInteractionId: previousInteractionId,
+          )
+        : useImagesApi
+        ? buildImagesGenerationsRequestBody(
+            modelId: modelId,
+            prompt: prompt,
+            imageBytes: imageBytes,
+            aspectRatio: aspectRatio,
+            imageResolution: imageResolution,
+            task: task,
+            transparentBackground: transparentBackground,
           )
         : buildChatCompletionsRequestBody(
             modelId: modelId,
@@ -609,6 +839,8 @@ class ImageEditService {
 
     final extracted = useInteractions
         ? _ImageEditMediaResolverExt._extractInteractionsAssets(decoded)
+        : useImagesApi
+        ? _ImageEditMediaResolverExt._extractImagesGenerationsAssets(decoded)
         : _ImageEditMediaResolverExt._extractChatAssets(decoded);
 
     if (extracted.candidates.isEmpty) {

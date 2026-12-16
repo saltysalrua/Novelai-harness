@@ -28,9 +28,9 @@ class AiEditImageTool extends AgentTool {
          label: 'AI 整图编辑',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '把整张图片发给外部绘图模型 (如 Nano Banana 3 / gpt-image)，'
-             '按自然语言指令重绘整张图片，或执行直接超分 (2K/4K/8K)、透明背景抠图、'
-             '图层拆分 (3~6 张全画幅透明 PNG 图层) 与分层可编辑 SVG 导出。\n'
+             '把整张图片发给外部绘图模型 (如 Nano Banana 3 / Seedream 5.0 / gpt-image)，'
+             '按自然语言指令重绘整张图片，或执行直接超分 (2K/4K/8K)、透明背景抠图/编辑、'
+             '图层拆分 (全画幅透明 PNG 图层) 与分层可编辑 SVG 导出。\n'
              '适用场景：全局风格转换、整体构图调整、精准对象编辑/HEX 改色、透明立绘抠图、'
              '拆层与矢量海报导出 (NovelAI 局部修复只擅长小区域细节重绘，整图级改动请用本工具)。\n'
              '不消耗 Anlas 点数，计费走绘图模型供应商 (需在设置 Models 页配置)。\n'
@@ -74,9 +74,9 @@ class AiEditImageTool extends AgentTool {
              },
              'resolution': {
                'type': 'string',
-               'enum': ['1K', '2K', '4K', '8K'],
+               'enum': ['1K', '1.5K', '2K', '4K', '8K'],
                'description':
-                   '生图分辨率档位，留空 = 默认 (1K)；Nano Banana 3 支持 1K/2K/4K 及直接超分 8K',
+                   '生图分辨率档位，留空 = 默认；Nano Banana 3 支持 1K/2K/4K/8K，Seedream 5.0 支持 1K/1.5K/2K',
              },
              'transparent_background': {
                'type': 'boolean',

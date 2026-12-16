@@ -891,4 +891,207 @@ void main() {
       expect(result.textReply, '已拆出图层并导出矢量');
     });
   });
+
+  group('ImageEditService /images/generations (Seedream 5.0)', () {
+    test('imagesGenerationsEndpoint 规范化各类基础地址', () {
+      expect(
+        ImageEditService.imagesGenerationsEndpoint(
+          'https://ark.cn-beijing.volces.com/api/plan/v3',
+        ),
+        'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+      );
+      expect(
+        ImageEditService.imagesGenerationsEndpoint(
+          'https://ark.cn-beijing.volces.com/api/plan/v3/',
+        ),
+        'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+      );
+      expect(
+        ImageEditService.imagesGenerationsEndpoint(
+          'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+        ),
+        'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+      );
+      expect(
+        ImageEditService.imagesGenerationsEndpoint(
+          'https://api.example.com/v1/chat/completions',
+        ),
+        'https://api.example.com/v1/images/generations',
+      );
+    });
+
+    test('Seedream 5.0 整图编辑发送官方字段并从跨域 URL 下载结果图', () async {
+      final sourcePng = fakePngBytes();
+      final outPng = Uint8List.fromList([...fakePngBytes(), 0x77]);
+      http.Request? postReq;
+      http.Request? downloadReq;
+
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            postReq = request;
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'data': [
+                    {
+                      'url': 'https://ark-content.tos-cn-beijing.volces.com/out.png',
+                      'output_format': 'png',
+                    },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }
+          downloadReq = request;
+          return http.Response.bytes(
+            outPng,
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+        apiKey: 'ark-test-key',
+        modelId: 'doubao-seedream-5-0-flash',
+        prompt: '把天空改成黄昏晚霞',
+        imageBytes: sourcePng,
+        protocol: LlmProtocol.openAiImages,
+        imageResolution: '1.5K',
+        transparentBackground: true,
+      );
+
+      expect(
+        postReq!.url.toString(),
+        'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+      );
+      expect(postReq!.headers['Authorization'], 'Bearer ark-test-key');
+
+      final sent = jsonDecode(postReq!.body) as Map<String, dynamic>;
+      expect(sent['model'], 'doubao-seedream-5-0-flash');
+      expect(sent['prompt'], '把天空改成黄昏晚霞');
+      expect(sent['size'], '1.5K');
+      expect(sent['response_format'], 'url');
+      expect(sent['output_format'], 'png');
+      expect(sent['watermark'], isFalse);
+      expect(sent['background'], 'transparent');
+      expect(sent['image'], startsWith('data:image/png;base64,'));
+      expect(sent.containsKey('layer_decomposition'), isFalse);
+
+      // 跨域下载不附带上游 Authorization 头
+      expect(downloadReq!.headers.containsKey('Authorization'), isFalse);
+      expect(result.images.length, 1);
+      expect(result.imageBytes, outPng);
+    });
+
+    test('Seedream 5.0 指定比例时换算合规 WxH 像素尺寸', () {
+      final body = ImageEditService.buildImagesGenerationsRequestBody(
+        modelId: 'doubao-seedream-5.0-pro',
+        prompt: '改成宽画幅电影海报',
+        imageBytes: fakePngBytes(),
+        aspectRatio: '16:9',
+        imageResolution: '2K',
+      );
+      final size = body['size'] as String;
+      final match = RegExp(r'^(\d+)x(\d+)$').firstMatch(size);
+      expect(match, isNotNull);
+      final w = int.parse(match!.group(1)!);
+      final h = int.parse(match.group(2)!);
+      expect(w * h, inInclusiveRange(921600, 4624220));
+      expect(w / h, closeTo(16 / 9, 0.05));
+    });
+
+    test('Seedream 5.0 图层拆分省略空 prompt 并按 z_index 升序排列多图层', () async {
+      final layer0 = Uint8List.fromList([...fakePngBytes(), 0x00]);
+      final layer1 = Uint8List.fromList([...fakePngBytes(), 0x01]);
+      final layer2 = Uint8List.fromList([...fakePngBytes(), 0x02]);
+      http.Request? captured;
+
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  {
+                    'z_index': 2,
+                    'name': '标题文字',
+                    'output_format': 'png',
+                    'b64_json': base64Encode(layer2),
+                  },
+                  {
+                    'z_index': 0,
+                    'name': '背景底图',
+                    'output_format': 'png',
+                    'b64_json': base64Encode(layer0),
+                  },
+                  {
+                    'z_index': 1,
+                    'name': '前景角色',
+                    'output_format': 'png',
+                    'b64_json': base64Encode(layer1),
+                  },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+        apiKey: 'ark-test-key',
+        modelId: 'doubao-seedream-5-0-flash',
+        prompt: '',
+        imageBytes: fakePngBytes(),
+        protocol: LlmProtocol.openAiImages,
+        task: AiImageEditTask.decompose,
+        transparentBackground: true,
+      );
+
+      final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
+      expect(sent.containsKey('prompt'), isFalse);
+      expect(sent['layer_decomposition'], isTrue);
+      expect(sent['size'], 'auto');
+      // 拆图层不传 background: transparent
+      expect(sent.containsKey('background'), isFalse);
+
+      expect(result.images.length, 3);
+      expect(result.images[0], layer0);
+      expect(result.images[1], layer1);
+      expect(result.images[2], layer2);
+      expect(result.textReply, contains('Layer 0: 背景底图'));
+      expect(result.textReply, contains('Layer 1: 前景角色'));
+      expect(result.textReply, contains('Layer 2: 标题文字'));
+    });
+
+    test('/images/generations 协议拒绝分层 SVG 任务且不发起请求', () async {
+      var called = false;
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          called = true;
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await expectLater(
+        service.editImage(
+          baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+          apiKey: 'ark-test-key',
+          modelId: 'doubao-seedream-5-0-flash',
+          prompt: '转矢量',
+          imageBytes: fakePngBytes(),
+          protocol: LlmProtocol.openAiImages,
+          task: AiImageEditTask.svgLayering,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(called, isFalse);
+    });
+  });
 }

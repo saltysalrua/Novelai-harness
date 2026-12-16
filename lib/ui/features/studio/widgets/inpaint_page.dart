@@ -38,7 +38,7 @@ const _aiEditAspectRatios = [
   '8:1',
 ];
 
-const _aiEditResolutions = ['', '1K', '2K', '4K', '8K'];
+const _aiEditResolutions = ['', '1K', '1.5K', '2K', '4K', '8K'];
 const _aiEditUpscaleResolutions = ['2K', '4K', '8K'];
 const _aiEditThinkingLevels = ['', 'minimal', 'medium', 'high'];
 

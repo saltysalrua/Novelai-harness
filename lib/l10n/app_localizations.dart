@@ -5468,6 +5468,12 @@ abstract class AppLocalizations {
   /// **'Google Interactions (/interactions)'**
   String get llmProtocolGoogleInteractions;
 
+  /// No description provided for @llmProtocolOpenAiImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'图像生成 (/images/generations)'**
+  String get llmProtocolOpenAiImages;
+
   /// No description provided for @thinkingFormatAuto.
   ///
   /// In zh, this message translates to:

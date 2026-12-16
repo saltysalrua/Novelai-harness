@@ -1366,6 +1366,7 @@
   "llmProtocolOpenAiResponses": "Response (/responses)",
   "llmProtocolAnthropicMessages": "Message (/messages)",
   "llmProtocolGoogleInteractions": "Google Interactions (/interactions)",
+  "llmProtocolOpenAiImages": "Image Generation (/images/generations)",
   "thinkingFormatAuto": "Auto (detect by endpoint)",
   "thinkingFormatOpenai": "OpenAI (reasoning_effort)",
   "thinkingFormatDeepseek": "DeepSeek (thinking)",

@@ -9,7 +9,8 @@ enum LlmProtocol {
   openAiChat('openai', '/chat/completions'),
   openAiResponses('responses', '/responses'),
   anthropicMessages('messages', '/messages'),
-  googleInteractions('interactions', '/interactions');
+  googleInteractions('interactions', '/interactions'),
+  openAiImages('images', '/images/generations');
 
   final String id;
   final String defaultPath;
@@ -926,6 +927,38 @@ class LlmProviderConfig {
           contextWindow: 32000,
           maxTokens: 8192,
           temperature: 1.0,
+        ),
+      ],
+    ),
+
+    // 7. VolcEngine Seedream (AgentPlan 图像生成与编辑)
+    const LlmProviderConfig(
+      id: 'volcengine_seedream',
+      name: 'VolcEngine Seedream',
+      baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+      protocol: LlmProtocol.openAiImages,
+      apiKey: '',
+      activeModelId: 'doubao-seedream-5-0-flash',
+      models: [
+        LlmModelConfig(
+          id: 'doubao-seedream-5-0-flash',
+          name: 'Seedream 5.0 Flash',
+          reasoning: false,
+          input: ['text', 'image'],
+          contextWindow: 32000,
+          maxTokens: 4096,
+          temperature: 1.0,
+          imageOutput: true,
+        ),
+        LlmModelConfig(
+          id: 'doubao-seedream-5.0-pro',
+          name: 'Seedream 5.0 Pro',
+          reasoning: false,
+          input: ['text', 'image'],
+          contextWindow: 32000,
+          maxTokens: 4096,
+          temperature: 1.0,
+          imageOutput: true,
         ),
       ],
     ),

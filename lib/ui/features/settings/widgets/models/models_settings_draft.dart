@@ -315,11 +315,16 @@ class ModelsSettingsDraft {
     apiKeyController.dispose();
   }
 
-  /// AI 整图编辑供应商下的模型列表 (仅显示具备图像输出能力的绘图模型)
+  /// AI 整图编辑供应商下的模型列表 (仅显示具备图像输出能力的绘图模型；
+  /// `/images/generations` 协议供应商天然为绘图接口，直接开放全部模型)
   List<LlmModelConfig> get imageEditProviderModels {
     final provider = providers.where((p) => p.id == imageEditProviderId);
     if (provider.isEmpty) return const [];
-    return provider.first.models.where((m) => m.imageOutput).toList();
+    final p = provider.first;
+    if (p.protocol == LlmProtocol.openAiImages) {
+      return List<LlmModelConfig>.unmodifiable(p.models);
+    }
+    return p.models.where((m) => m.imageOutput).toList();
   }
 
   /// 校验绘图模型选择：供应商不存在或模型不存在时自动回落到首个可用候选
@@ -330,10 +335,13 @@ class ModelsSettingsDraft {
       imageEditModelId = '';
       return;
     }
-    final models = provider.first.models;
+    final p = provider.first;
+    final models = p.models;
     if (!models.any((m) => m.id == imageEditModelId)) {
-      // 优先回落到具备图像输出能力的模型，否则清空模型选择
-      final imageModel = models.where((m) => m.imageOutput).firstOrNull;
+      // 优先回落到具备图像输出能力的模型；图像生成协议供应商直接回落首个模型
+      final imageModel = p.protocol == LlmProtocol.openAiImages
+          ? models.firstOrNull
+          : models.where((m) => m.imageOutput).firstOrNull;
       imageEditModelId = imageModel?.id ?? '';
     }
   }

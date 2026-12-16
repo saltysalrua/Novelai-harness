@@ -2919,6 +2919,9 @@ class AppLocalizationsZh extends AppLocalizations {
       'Google Interactions (/interactions)';
 
   @override
+  String get llmProtocolOpenAiImages => '图像生成 (/images/generations)';
+
+  @override
   String get thinkingFormatAuto => '自动 (按端点识别)';
 
   @override
