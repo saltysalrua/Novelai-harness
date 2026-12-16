@@ -11,7 +11,8 @@ name: Release
 #   3. build-windows → Windows x64 绿色包 (zip)
 #   4. build-android → Android 分 ABI APK (arm64-v8a / armeabi-v7a / x86_64)
 #   5. build-macos   → macOS Apple Silicon (arm64) 应用包 (zip) + 签名与沙盒权限校验
-#   6. release       → 汇总产物、生成 SHA256SUMS.txt 与变更说明并创建 GitHub Release
+#   6. build-linux   → Linux x64 便携包 (tar.gz)
+#   7. release       → 汇总产物、生成 SHA256SUMS.txt 与变更说明并创建 GitHub Release
 #
 # Android 签名（可选）：在仓库 Secrets 中配置下列四项后自动启用正式签名，
 # 未配置时回退 debug 签名（APK 仍可直接侧载安装）：
@@ -325,17 +326,72 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # 阶段二 D：构建 Linux (x64) 发行包
+  build-linux:
+    name: Build Linux (x64)
+    needs: [check, verify]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.check.outputs.should_build == 'true' &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Linux release
+        run: |
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release \
+            --build-number "${{ github.run_number }}"
+
+      - name: Package Linux build
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="build/linux/x64/release/bundle"
+          test -x "$bundle/novelai_harness"
+          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
+          archive="${pkg_dir}.tar.gz"
+          rm -rf "$RUNNER_TEMP/$pkg_dir"
+          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
+          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
+          ls -lh "$archive"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-x64
+          path: NovelAI-Harness-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   # 阶段三：汇总产物、生成校验和与变更说明并创建 Release
   release:
     name: Create GitHub Release
-    needs: [check, verify, build-windows, build-android, build-macos]
+    needs: [check, verify, build-windows, build-android, build-macos, build-linux]
     if: >-
       !failure() && !cancelled() &&
       needs.check.outputs.should_release == 'true' &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
       needs.build-windows.result == 'success' &&
       needs.build-android.result == 'success' &&
-      needs.build-macos.result == 'success'
+      needs.build-macos.result == 'success' &&
+      needs.build-linux.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -353,7 +409,7 @@ jobs:
 
       - name: Generate SHA-256 checksums
         run: |
-          (cd dist && sha256sum *.zip *.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum *.zip *.tar.gz *.apk > SHA256SUMS.txt)
           ls -lh dist
           cat dist/SHA256SUMS.txt
 
@@ -416,12 +472,14 @@ jobs:
 
             WIN_ZIP="NovelAI-Harness-v${VERSION}-windows-x64.zip"
             MAC_ZIP="NovelAI-Harness-v${VERSION}-macos-arm64.zip"
+            LINUX_TAR="NovelAI-Harness-v${VERSION}-linux-x64.tar.gz"
             echo "### 下载"
             echo ""
             echo "| 平台 | 文件 |"
             echo "| --- | --- |"
             echo "| Windows x64 | \`$WIN_ZIP\` |"
             echo "| macOS (Apple Silicon / arm64) | \`$MAC_ZIP\` |"
+            echo "| Linux x64 | \`$LINUX_TAR\` |"
             for APK in dist/NovelAI-Harness-v${VERSION}-android-*.apk; do
               [ -e "$APK" ] || continue
               APK_NAME=$(basename "$APK")
@@ -451,4 +509,4 @@ jobs:
             --title "NovelAI Harness v${VERSION}" \
             --notes-file release_notes.md \
             $PRERELEASE_FLAG \
-            dist/*.zip dist/*.apk dist/SHA256SUMS.txt
+            dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt

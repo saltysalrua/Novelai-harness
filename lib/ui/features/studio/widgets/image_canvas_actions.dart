@@ -67,14 +67,16 @@ Future<void> copyImageToClipboard(
       // 走原生通道写缓存文件 + FileProvider URI，完整 PNG 字节含元数据。
       await mediaStore.copyImageToClipboard(bytes);
       success = true;
-    } else if (raw) {
-      // 原图复制走临时文件路径，保留完整 PNG Chunks 元数据 (位图化会丢失元数据)
+    } else if (raw || (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
+      // 原图复制走临时文件路径保留完整 PNG Chunks 元数据；
+      // Linux 端 pasteboard 插件未实现 writeImage，同样回退到 writeFiles。
       final tempDir = await getTemporaryDirectory();
       unawaited(_pruneOldClipboardRawFiles(tempDir));
+      final tag = raw ? 'raw' : 'img';
       final tempFile = File(
         p.join(
           tempDir.path,
-          'nai_clipboard_raw_${DateTime.now().millisecondsSinceEpoch}.png',
+          'nai_clipboard_${tag}_${DateTime.now().millisecondsSinceEpoch}.png',
         ),
       );
       await tempFile.writeAsBytes(bytes);
@@ -102,7 +104,9 @@ Future<void> _pruneOldClipboardRawFiles(Directory tempDir) async {
     await for (final entity in tempDir.list(followLinks: false)) {
       if (entity is! File) continue;
       final name = p.basename(entity.path);
-      if (!name.startsWith('nai_clipboard_raw_') || !name.endsWith('.png')) {
+      if ((!name.startsWith('nai_clipboard_raw_') &&
+              !name.startsWith('nai_clipboard_img_')) ||
+          !name.endsWith('.png')) {
         continue;
       }
       try {
