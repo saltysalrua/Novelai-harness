@@ -1,39 +1,29 @@
 name: Release
 
-# 触发方式：
-#   - push 到 master 且 pubspec.yaml 有变动时（版本号更新自动发布）
-#   - workflow_dispatch 手动触发（支持仅构建不发 Release / 跳过测试）
-# 若 pubspec 里的 version 对应 Release 已存在，检查阶段会自动跳过（build_only=true 除外）。
+# 正式发布流水线（仅手动 / Agent 通过 workflow_dispatch 触发）：
+#   - 不会在 push 时自动触发，避免日常提交频繁占用 macOS runner
+#   - 必须传入由 Agent 编写的 Markdown 更新日志（release_notes），不自动堆砌 commit 列表
+#   - 默认构建 Windows (x64) / Linux (x64) / Android (split ABI) / macOS (arm64) 四端产物
+#   - 以 `v{version}` 创建正式 GitHub Release，并在完成后自动清理本次 run 的临时 Artifacts
 #
-# 流水线阶段：
-#   1. check         → 解析并校验版本号，判断是否需要构建/发布（ubuntu-latest）
-#   2. verify        → 运行 dart analyze 与 flutter test 门禁（ubuntu-latest，与构建并行）
-#   3. build-windows → Windows x64 绿色包 (zip)
-#   4. build-android → Android 分 ABI APK (arm64-v8a / armeabi-v7a / x86_64)
-#   5. build-macos   → macOS Apple Silicon (arm64) 应用包 (zip) + 签名与沙盒权限校验
-#   6. build-linux   → Linux x64 便携包 (tar.gz)
-#   7. release       → 汇总产物、生成 SHA256SUMS.txt 与变更说明并创建 GitHub Release
-#
-# Android 签名（可选）：在仓库 Secrets 中配置下列四项后自动启用正式签名，
-# 未配置时回退 debug 签名（APK 仍可直接侧载安装）：
-#   ANDROID_KEYSTORE_BASE64
-#   ANDROID_KEYSTORE_PASSWORD
-#   ANDROID_KEY_ALIAS
-#   ANDROID_KEY_PASSWORD
+# 示例（由 Agent 触发）：
+#   gh workflow run release.yml \
+#     -f release_notes="### 本次更新\n- ..."
 on:
-  push:
-    branches: [master]
-    paths: ["pubspec.yaml"]
   workflow_dispatch:
     inputs:
-      build_only:
-        description: "仅构建并上传 Actions 产物，不创建 GitHub Release（即使版本已发布也会构建）"
-        type: boolean
-        default: false
+      release_notes:
+        description: "正式版更新日志（Markdown 文本，或仓库内 .md 文件路径）"
+        type: string
+        required: true
       skip_tests:
         description: "跳过静态检查与单元测试门禁"
         type: boolean
         default: false
+      include_macos:
+        description: "是否构建 macOS (arm64) 发行包"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -47,24 +37,25 @@ env:
   FLUTTER_CHANNEL: "stable"
 
 jobs:
-  # 阶段一：读取版本号并校验格式，判断是否需要构建与发布（跑在 ubuntu 上开销最低）
   check:
-    name: Check version
+    name: Validate version & notes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       version: ${{ steps.ver.outputs.version }}
-      should_build: ${{ steps.decide.outputs.should_build }}
-      should_release: ${{ steps.decide.outputs.should_release }}
     steps:
       - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
 
-      - name: Read and validate version from pubspec.yaml
+      - name: Validate version and release notes
         id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAW_NOTES: ${{ inputs.release_notes }}
         run: |
           python3 - <<'PY'
           import os
           import re
+          import subprocess
           from pathlib import Path
 
           text = Path('pubspec.yaml').read_text(encoding='utf-8')
@@ -77,44 +68,32 @@ jobs:
               raise SystemExit('Expected a semantic version in pubspec.yaml')
 
           version = match.group(1)
+          raw_notes = os.environ.get('RAW_NOTES', '').strip()
+          if not raw_notes:
+              raise SystemExit('release_notes 不能为空，请由 Agent 提供更新日志。')
+          if '\n' not in raw_notes and raw_notes.endswith('.md') and Path(raw_notes).is_file():
+              file_notes = Path(raw_notes).read_text(encoding='utf-8').strip()
+              if not file_notes:
+                  raise SystemExit(f'更新日志文件为空: {raw_notes}')
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          check_release = subprocess.run(
+              ['gh', 'release', 'view', f'v{version}', '--repo', repo],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+          )
+          if check_release.returncode == 0:
+              raise SystemExit(f'正式版 Release v{version} 已存在，请先更新 pubspec.yaml 版本号。')
+
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
-          print(f'解析到版本号: {version}')
+          print(f'校验通过，准备构建正式版 v{version}。')
           PY
 
-      - name: Decide build & release plan
-        id: decide
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.ver.outputs.version }}
-          BUILD_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.build_only == true }}
-        run: |
-          RELEASE_EXISTS=false
-          if gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            RELEASE_EXISTS=true
-          fi
-
-          if [ "$BUILD_ONLY" = "true" ]; then
-            echo "手动触发仅构建模式 (build_only=true)，跳过 Release 发布。"
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
-          elif [ "$RELEASE_EXISTS" = "true" ]; then
-            echo "Release v${VERSION} 已存在，无事可做。"
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "准备构建并发布 v${VERSION}。"
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-            echo "should_release=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  # 阶段二（门禁）：静态检查与全量测试（与各平台构建并行，失败则阻断 Release 发布）
   verify:
     name: Analyze & Test
     needs: check
-    if: >-
-      needs.check.outputs.should_build == 'true' &&
-      !(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)
+    if: "inputs.skip_tests != true"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -137,13 +116,11 @@ jobs:
       - name: Run all tests
         run: dart run tool/gates.dart test --concurrency=2 --reporter=expanded --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false
 
-  # 阶段二 A：构建 Windows 发行包
   build-windows:
     name: Build Windows (x64)
     needs: [check, verify]
     if: >-
       !failure() && !cancelled() &&
-      needs.check.outputs.should_build == 'true' &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: windows-latest
     timeout-minutes: 30
@@ -180,24 +157,71 @@ jobs:
           name: windows-x64
           path: NovelAI-Harness-*-windows-x64.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
-  # 阶段二 B：构建 Android 分 ABI APK
-  # --split-per-abi 由 Flutter Gradle 插件接管 ABI 拆分，
-  # 各 APK 自动携带互不冲突的 versionCode，可直接上架/侧载。
-  build-android:
-    name: Build Android (split ABI)
+  build-linux:
+    name: Build Linux (x64)
     needs: [check, verify]
     if: >-
       !failure() && !cancelled() &&
-      needs.check.outputs.should_build == 'true' &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
 
-      # AGP 8.11 / Kotlin 2.2 需要 JDK 17+，同时顺带缓存 ~/.gradle
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Linux release
+        run: |
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release \
+            --build-number "${{ github.run_number }}"
+
+      - name: Package Linux build
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="build/linux/x64/release/bundle"
+          test -x "$bundle/novelai_harness"
+          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
+          archive="${pkg_dir}.tar.gz"
+          rm -rf "$RUNNER_TEMP/$pkg_dir"
+          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
+          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
+          ls -lh "$archive"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-x64
+          path: NovelAI-Harness-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  build-android:
+    name: Build Android (split ABI)
+    needs: [check, verify]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
@@ -231,11 +255,12 @@ jobs:
           } > android/key.properties
           echo "已写入 android/key.properties（正式签名）。"
 
-      - name: Build Android APK (split per ABI)
+      - name: Build Android APK (split per ABI, stripped symbols)
         run: |
           flutter config --no-analytics
           flutter pub get
           flutter build apk --release --split-per-abi \
+            --split-debug-info=build/app/outputs/symbols \
             --build-number "${{ github.run_number }}"
 
       - name: Rename APKs
@@ -255,15 +280,14 @@ jobs:
           name: android-apk
           path: NovelAI-Harness-*-android-*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
-  # 阶段二 C：构建 macOS (Apple Silicon / arm64) 发行包
   build-macos:
     name: Build macOS (arm64)
     needs: [check, verify]
     if: >-
       !failure() && !cancelled() &&
-      needs.check.outputs.should_build == 'true' &&
+      inputs.include_macos == true &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: macos-15
     timeout-minutes: 45
@@ -324,82 +348,25 @@ jobs:
           name: macos-arm64
           path: NovelAI-Harness-*-macos-arm64.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
-  # 阶段二 D：构建 Linux (x64) 发行包
-  build-linux:
-    name: Build Linux (x64)
-    needs: [check, verify]
-    if: >-
-      !failure() && !cancelled() &&
-      needs.check.outputs.should_build == 'true' &&
-      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-
-      - name: Install Linux desktop build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
-
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Build Linux release
-        run: |
-          flutter config --no-analytics --enable-linux-desktop
-          flutter pub get
-          flutter build linux --release \
-            --build-number "${{ github.run_number }}"
-
-      - name: Package Linux build
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          set -euo pipefail
-          bundle="build/linux/x64/release/bundle"
-          test -x "$bundle/novelai_harness"
-          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
-          archive="${pkg_dir}.tar.gz"
-          rm -rf "$RUNNER_TEMP/$pkg_dir"
-          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
-          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
-          ls -lh "$archive"
-
-      - name: Upload Linux artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: linux-x64
-          path: NovelAI-Harness-*-linux-x64.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
-  # 阶段三：汇总产物、生成校验和与变更说明并创建 Release
   release:
     name: Create GitHub Release
-    needs: [check, verify, build-windows, build-android, build-macos, build-linux]
+    needs: [check, verify, build-windows, build-linux, build-android, build-macos]
     if: >-
       !failure() && !cancelled() &&
-      needs.check.outputs.should_release == 'true' &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
       needs.build-windows.result == 'success' &&
+      needs.build-linux.result == 'success' &&
       needs.build-android.result == 'success' &&
-      needs.build-macos.result == 'success' &&
-      needs.build-linux.result == 'success'
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-        with:
-          fetch-depth: 0 # 完整历史，用于生成 commit 总结
 
       - name: Download all artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -409,104 +376,78 @@ jobs:
 
       - name: Generate SHA-256 checksums
         run: |
+          set -euo pipefail
+          shopt -s nullglob
           (cd dist && sha256sum *.zip *.tar.gz *.apk > SHA256SUMS.txt)
           ls -lh dist
           cat dist/SHA256SUMS.txt
 
-      - name: Generate commit summary
+      - name: Assemble release notes
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          RAW_NOTES: ${{ inputs.release_notes }}
         run: |
-          # 找到上一个版本标签（排除当前版本号），确定 commit 范围
-          PREV_TAG=$(git tag --merged HEAD --sort=-v:refname \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
-            | grep -vx "v${VERSION}" \
-            | head -n 1 || true)
-          if [ -n "$PREV_TAG" ]; then
-            RANGE="${PREV_TAG}..HEAD"
-            RANGE_DESC="自上一版本 ${PREV_TAG} 以来"
-          else
-            FIRST=$(git rev-list --max-parents=0 HEAD | tail -n 1)
-            RANGE="${FIRST}..HEAD"
-            RANGE_DESC="首次发布"
-          fi
-          echo "commit 范围: $RANGE"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
 
-          NOTES="release_notes.md"
-          {
-            echo "## NovelAI Harness v${VERSION}"
-            echo ""
-            echo "${RANGE_DESC}的变更："
-            echo ""
+          version = os.environ['VERSION']
+          raw = os.environ['RAW_NOTES'].strip()
+          if '\n' not in raw and raw.endswith('.md') and Path(raw).is_file():
+              body = Path(raw).read_text(encoding='utf-8').strip()
+          else:
+              body = raw.replace('\\n', '\n')
 
-            emit() {
-              local title="$1" re="$2"
-              local body
-              body=$(git log "$RANGE" --no-merges \
-                     --extended-regexp --regexp-ignore-case \
-                     --format='- %s (%h)' --grep="$re" || true)
-              if [ -n "$body" ]; then
-                echo "### $title"
-                echo ""
-                echo "$body"
-                echo ""
-              fi
-            }
+          dist = Path('dist')
+          rows = []
+          for p in sorted(dist.glob('NovelAI-Harness-*-windows-x64.zip')):
+              rows.append(f'| Windows x64 | `{p.name}` |')
+          for p in sorted(dist.glob('NovelAI-Harness-*-macos-arm64.zip')):
+              rows.append(f'| macOS (Apple Silicon / arm64) | `{p.name}` |')
+          for p in sorted(dist.glob('NovelAI-Harness-*-linux-x64.tar.gz')):
+              rows.append(f'| Linux x64 | `{p.name}` |')
+          for p in sorted(dist.glob('NovelAI-Harness-*-android-*.apk')):
+              abi = p.name.split('-android-', 1)[1].removesuffix('.apk')
+              rows.append(f'| Android ({abi}) | `{p.name}` |')
+          rows.append('| 校验和 | `SHA256SUMS.txt` |')
 
-            emit "新功能" '^feat(\([^)]+\))?!?:'
-            emit "修复" '^fix(\([^)]+\))?!?:'
-            emit "性能" '^perf(\([^)]+\))?!?:'
-            emit "重构" '^refactor(\([^)]+\))?!?:'
-            emit "文档" '^docs(\([^)]+\))?!?:'
-
-            OTHERS=$(git log "$RANGE" --no-merges --format='%s|%h' \
-              | grep -viE \
-                -e '^(feat|fix|perf|refactor|docs|test|chore|build|ci|style)(\([^)]+\))?!?:' \
-              | awk -F'|' '{printf "- %s (%s)\n", $1, $NF}' || true)
-            if [ -n "$OTHERS" ]; then
-              echo "### 其他"
-              echo ""
-              echo "$OTHERS"
-              echo ""
-            fi
-
-            WIN_ZIP="NovelAI-Harness-v${VERSION}-windows-x64.zip"
-            MAC_ZIP="NovelAI-Harness-v${VERSION}-macos-arm64.zip"
-            LINUX_TAR="NovelAI-Harness-v${VERSION}-linux-x64.tar.gz"
-            echo "### 下载"
-            echo ""
-            echo "| 平台 | 文件 |"
-            echo "| --- | --- |"
-            echo "| Windows x64 | \`$WIN_ZIP\` |"
-            echo "| macOS (Apple Silicon / arm64) | \`$MAC_ZIP\` |"
-            echo "| Linux x64 | \`$LINUX_TAR\` |"
-            for APK in dist/NovelAI-Harness-v${VERSION}-android-*.apk; do
-              [ -e "$APK" ] || continue
-              APK_NAME=$(basename "$APK")
-              ABI="${APK_NAME#NovelAI-Harness-v${VERSION}-android-}"
-              ABI="${ABI%.apk}"
-              echo "| Android ($ABI) | \`$APK_NAME\` |"
-            done
-            echo "| 校验和 | \`SHA256SUMS.txt\` |"
-            echo ""
-          } > "$NOTES"
-
-          echo "----- 生成的 Release 说明 -----"
-          cat "$NOTES"
+          notes = '\n'.join([
+              f'## NovelAI Harness v{version}',
+              '',
+              body,
+              '',
+              '### 下载',
+              '',
+              '| 平台 | 文件 |',
+              '| --- | --- |',
+              *rows,
+              '',
+          ])
+          Path('release_notes.md').write_text(notes, encoding='utf-8')
+          print(notes)
+          PY
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          PRERELEASE_FLAG=""
-          if [[ "$VERSION" == *-* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-          fi
+          set -euo pipefail
+          shopt -s nullglob
+          FILES=(dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt)
           gh release create "v${VERSION}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "NovelAI Harness v${VERSION}" \
             --notes-file release_notes.md \
-            $PRERELEASE_FLAG \
-            dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt
+            "${FILES[@]}"
+
+      - name: Cleanup workflow run artifacts
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)
+          for id in $IDS; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+          done

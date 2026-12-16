@@ -1,0 +1,422 @@
+name: Pre-release
+
+# 滚动预发布流水线：
+#   - push 到 master 且 pubspec.yaml 有变动时自动触发
+#   - 也支持 workflow_dispatch 手动触发（可选仅构建 / 跳过测试）
+#   - 仅构建 Windows (x64) / Linux (x64) / Android (split ABI)，不构建 macOS
+#   - 始终复用并刷新单一滚动 tag `prerelease`，避免堆积大量版本 tag 与历史预发布
+#   - 发布完成后自动删除本次 run 的临时 Actions Artifacts，节省存储额度
+on:
+  push:
+    branches: [master]
+    paths: ["pubspec.yaml"]
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: "仅构建并上传 Actions 产物（保留 1 天），不刷新 Pre-release"
+        type: boolean
+        default: false
+      skip_tests:
+        description: "跳过静态检查与单元测试门禁"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prerelease
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.4"
+  FLUTTER_CHANNEL: "stable"
+  PRERELEASE_TAG: "prerelease"
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - name: Read and validate version from pubspec.yaml
+        id: ver
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          text = Path('pubspec.yaml').read_text(encoding='utf-8')
+          match = re.search(
+              r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9]+)?[\'"]?\s*(?:#.*)?$',
+              text,
+              re.MULTILINE,
+          )
+          if match is None:
+              raise SystemExit('Expected a semantic version in pubspec.yaml')
+
+          version = match.group(1)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'version={version}\n')
+          print(f'解析到预发布版本号: {version}')
+          PY
+
+  verify:
+    name: Analyze & Test
+    needs: check
+    if: "!(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Resolve dependencies
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+
+      - name: Analyze
+        run: dart run tool/gates.dart analyze
+
+      - name: Run all tests
+        run: dart run tool/gates.dart test --concurrency=2 --reporter=expanded --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false
+
+  build-windows:
+    name: Build Windows (x64)
+    needs: [check, verify]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Windows release
+        shell: bash
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+          flutter build windows --release \
+            --build-number "${{ github.run_number }}"
+
+      - name: Package Windows build
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          $zip = "NovelAI-Harness-v${env:VERSION}-windows-x64.zip"
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "$zip" -Force
+          Get-Item "$zip" | Select-Object Name, Length
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-x64
+          path: NovelAI-Harness-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  build-linux:
+    name: Build Linux (x64)
+    needs: [check, verify]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Linux release
+        run: |
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release \
+            --build-number "${{ github.run_number }}"
+
+      - name: Package Linux build
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="build/linux/x64/release/bundle"
+          test -x "$bundle/novelai_harness"
+          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
+          archive="${pkg_dir}.tar.gz"
+          rm -rf "$RUNNER_TEMP/$pkg_dir"
+          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
+          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
+          ls -lh "$archive"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-x64
+          path: NovelAI-Harness-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  build-android:
+    name: Build Android (split ABI)
+    needs: [check, verify]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Configure release signing (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "未配置 ANDROID_KEYSTORE_BASE64，改用 debug 签名构建。"
+            exit 0
+          fi
+          STORE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$STORE"
+          {
+            echo "storeFile=$STORE"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          echo "已写入 android/key.properties（正式签名）。"
+
+      - name: Build Android APK (split per ABI, stripped symbols)
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+          flutter build apk --release --split-per-abi \
+            --split-debug-info=build/app/outputs/symbols \
+            --build-number "${{ github.run_number }}"
+
+      - name: Rename APKs
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            out="NovelAI-Harness-v${VERSION}-android-${abi}.apk"
+            cp "$apk" "$out"
+          done
+          ls -lh NovelAI-Harness-*-android-*.apk
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-apk
+          path: NovelAI-Harness-*-android-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-prerelease:
+    name: Refresh Pre-release
+    needs: [check, verify, build-windows, build-linux, build-android]
+    if: >-
+      !failure() && !cancelled() &&
+      !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
+      needs.build-windows.result == 'success' &&
+      needs.build-linux.result == 'success' &&
+      needs.build-android.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+        with:
+          fetch-depth: 0
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          (cd dist && sha256sum *.zip *.tar.gz *.apk > SHA256SUMS.txt)
+          ls -lh dist
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate commit summary
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          PREV_TAG=$(git tag --merged HEAD --sort=-v:refname \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+            | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="${PREV_TAG}..HEAD"
+            RANGE_DESC="自上一正式版 ${PREV_TAG} 以来的最新提交"
+          else
+            FIRST=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+            RANGE="${FIRST}..HEAD"
+            RANGE_DESC="当前最新提交"
+          fi
+          SHORT_SHA=$(git rev-parse --short HEAD)
+
+          NOTES="release_notes.md"
+          {
+            echo "## NovelAI Harness Pre-release (v${VERSION} · \`${SHORT_SHA}\`)"
+            echo ""
+            echo "滚动预发布构建（不含 macOS，macOS 仅随正式 Release 构建）。${RANGE_DESC}："
+            echo ""
+
+            emit() {
+              local title="$1" re="$2"
+              local body
+              body=$(git log "$RANGE" --no-merges \
+                     --extended-regexp --regexp-ignore-case \
+                     --format='- %s (%h)' --grep="$re" || true)
+              if [ -n "$body" ]; then
+                echo "### $title"
+                echo ""
+                echo "$body"
+                echo ""
+              fi
+            }
+
+            emit "新功能" '^feat(\([^)]+\))?!?:'
+            emit "修复" '^fix(\([^)]+\))?!?:'
+            emit "性能" '^perf(\([^)]+\))?!?:'
+            emit "重构" '^refactor(\([^)]+\))?!?:'
+            emit "文档" '^docs(\([^)]+\))?!?:'
+
+            OTHERS=$(git log "$RANGE" --no-merges --format='%s|%h' \
+              | grep -viE \
+                -e '^(feat|fix|perf|refactor|docs|test|chore|build|ci|style)(\([^)]+\))?!?:' \
+              | awk -F'|' '{printf "- %s (%s)\n", $1, $NF}' || true)
+            if [ -n "$OTHERS" ]; then
+              echo "### 其他"
+              echo ""
+              echo "$OTHERS"
+              echo ""
+            fi
+
+            echo "### 下载"
+            echo ""
+            echo "| 平台 | 文件 |"
+            echo "| --- | --- |"
+            for F in dist/NovelAI-Harness-*-windows-x64.zip; do
+              echo "| Windows x64 | \`$(basename "$F")\` |"
+            done
+            for F in dist/NovelAI-Harness-*-linux-x64.tar.gz; do
+              echo "| Linux x64 | \`$(basename "$F")\` |"
+            done
+            for APK in dist/NovelAI-Harness-*-android-*.apk; do
+              APK_NAME=$(basename "$APK")
+              ABI="${APK_NAME##*-android-}"
+              ABI="${ABI%.apk}"
+              echo "| Android ($ABI) | \`$APK_NAME\` |"
+            done
+            echo "| 校验和 | \`SHA256SUMS.txt\` |"
+            echo ""
+          } > "$NOTES"
+
+          cat "$NOTES"
+
+      - name: Move rolling tag and refresh Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ env.PRERELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+
+          FILES=(dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt)
+          TITLE="NovelAI Harness Pre-release (v${VERSION})"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            OLD_ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            for asset in $OLD_ASSETS; do
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
+            done
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --prerelease \
+              --title "$TITLE" \
+              --notes-file release_notes.md
+            gh release upload "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber \
+              "${FILES[@]}"
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "$TITLE" \
+              --notes-file release_notes.md \
+              "${FILES[@]}"
+          fi
+
+      - name: Cleanup workflow run artifacts
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)
+          for id in $IDS; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+          done

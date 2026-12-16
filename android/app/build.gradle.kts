@@ -69,6 +69,22 @@ android {
                 }
         }
     }
+
+    packaging {
+        jniLibs {
+            // 侧载分包场景启用传统压缩打包，将 libapp.so / libflutter.so / libsqlite3.so
+            // 以 Deflate 压缩存进 APK，单包下载体积可减少约 15 MB。
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.kotlin_module",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+            )
+        }
+    }
 }
 
 flutter {
