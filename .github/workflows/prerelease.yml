@@ -53,17 +53,20 @@ jobs:
 
           text = Path('pubspec.yaml').read_text(encoding='utf-8')
           match = re.search(
-              r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9]+)?[\'"]?\s*(?:#.*)?$',
+              r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\+([0-9]+)[\'"]?\s*(?:#.*)?$',
               text,
               re.MULTILINE,
           )
           if match is None:
-              raise SystemExit('Expected a semantic version in pubspec.yaml')
+              raise SystemExit('Expected version with build number (x.y.z+N) in pubspec.yaml')
 
           version = match.group(1)
+          build_number = int(match.group(2))
+          if build_number <= 0:
+              raise SystemExit('Build number in pubspec.yaml must be a positive integer')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
-          print(f'解析到预发布版本号: {version}')
+          print(f'解析到预发布版本号: {version}+{build_number}')
           PY
 
   verify:
@@ -114,8 +117,7 @@ jobs:
         run: |
           flutter config --no-analytics
           flutter pub get
-          flutter build windows --release \
-            --build-number "${{ github.run_number }}"
+          flutter build windows --release
 
       - name: Package Windows build
         shell: pwsh
@@ -162,8 +164,7 @@ jobs:
         run: |
           flutter config --no-analytics --enable-linux-desktop
           flutter pub get
-          flutter build linux --release \
-            --build-number "${{ github.run_number }}"
+          flutter build linux --release
 
       - name: Package Linux build
         env:
@@ -236,8 +237,7 @@ jobs:
           flutter config --no-analytics
           flutter pub get
           flutter build apk --release --split-per-abi \
-            --split-debug-info=build/app/outputs/symbols \
-            --build-number "${{ github.run_number }}"
+            --split-debug-info=build/app/outputs/symbols
 
       - name: Rename APKs
         env:
