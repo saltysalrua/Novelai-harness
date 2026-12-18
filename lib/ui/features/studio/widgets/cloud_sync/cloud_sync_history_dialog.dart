@@ -726,7 +726,9 @@ class _HistoryRecordRowContent extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${record.httpRequests} req',
+                  context.l10n.cloudSyncHistoryRequestsLabel(
+                    record.httpRequests,
+                  ),
                   style: TextStyle(fontSize: 10.5, color: colors.textMuted),
                 ),
               ],

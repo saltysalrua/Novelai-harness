@@ -611,7 +611,9 @@ class _AppPanelRevealState extends State<AppPanelReveal>
         );
 
         if (widget.animateSize) {
+          // 仅在展开/收起过渡期间裁剪防溢出；完全展开后释放裁剪，避免裁掉子组件的胶囊阴影或外发光。
           result = ClipRect(
+            clipBehavior: t >= 1.0 ? Clip.none : Clip.hardEdge,
             child: Align(
               alignment: widget.alignment,
               heightFactor: widget.axis == Axis.vertical ? t : null,

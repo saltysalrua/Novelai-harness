@@ -480,29 +480,27 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
               ],
             ),
           ),
+          footerLeading: AppActionButton(
+            icon: Icons.tune_rounded,
+            label: l10n.cloudSyncOpenSettings,
+            variant: AppActionButtonVariant.outlined,
+            onPressed: syncing
+                ? null
+                : () {
+                    Navigator.of(context).pop();
+                    SettingsDialog.show(
+                      context,
+                      widget.viewModel,
+                      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                    );
+                  },
+          ),
           actions: [
-            AppActionButton(
-              icon: Icons.tune_rounded,
-              label: l10n.cloudSyncOpenSettings,
-              variant: AppActionButtonVariant.outlined,
-              onPressed: syncing
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      SettingsDialog.show(
-                        context,
-                        widget.viewModel,
-                        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
-                      );
-                    },
-            ),
-            const SizedBox(width: 8),
             AppActionButton(
               label: l10n.close,
               variant: AppActionButtonVariant.ghost,
               onPressed: syncing ? null : () => Navigator.of(context).pop(),
             ),
-            const SizedBox(width: 8),
             AppActionButton(
               icon: Icons.cloud_sync_outlined,
               label: syncing
@@ -556,26 +554,9 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              AppBadge.pill(label: badgeLabel, variant: badgeVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  host != null
-                      ? '$host · ${draft.normalizedNamespace}'
-                      : lastSyncText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              AppActionButton(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final testButton = AppActionButton(
                 icon: Icons.network_check_rounded,
                 label: _testing
                     ? l10n.librarySyncTesting
@@ -589,8 +570,48 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 onPressed: (!isReady || _testing || syncing)
                     ? null
                     : _handleTestConnection,
-              ),
-            ],
+              );
+              final statusText = Text(
+                host != null
+                    ? '$host · ${draft.normalizedNamespace}'
+                    : lastSyncText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textSecondary,
+                ),
+              );
+              if (constraints.maxWidth < 340) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        AppBadge.pill(label: badgeLabel, variant: badgeVariant),
+                        testButton,
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    statusText,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  AppBadge.pill(label: badgeLabel, variant: badgeVariant),
+                  const SizedBox(width: 8),
+                  Expanded(child: statusText),
+                  const SizedBox(width: 8),
+                  testButton,
+                ],
+              );
+            },
           ),
           if (host != null) ...[
             const SizedBox(height: 6),
@@ -677,32 +698,43 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
           ),
           if (_autoSyncEnabled) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.settingsLibrarySyncAutoIntervalTitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 340;
+                final labelWidget = Text(
+                  l10n.settingsLibrarySyncAutoIntervalTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textSecondary,
                   ),
-                ),
-                const SizedBox(width: 10),
-                AppDropdown<int>.simple(
+                );
+                final dropdown = AppDropdown<int>.simple(
                   key: const Key('library_sync_auto_interval_dropdown'),
                   value: _autoSyncIntervalMinutes,
                   items: PromptLibrarySyncConfig.allowedAutoSyncIntervals,
                   labelOf: intervalLabel,
                   variant: AppDropdownVariant.compact,
-                  width: 170,
-                  isExpanded: false,
+                  width: isNarrow ? null : 170,
+                  isExpanded: isNarrow,
                   enabled: !syncing,
                   onChanged: (v) =>
                       _updateAutoSyncSetting(intervalMinutes: v),
-                ),
-              ],
+                );
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [labelWidget, const SizedBox(height: 6), dropdown],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: labelWidget),
+                    const SizedBox(width: 10),
+                    dropdown,
+                  ],
+                );
+              },
             ),
           ],
         ],
@@ -746,42 +778,67 @@ class _OverwriteActionRow extends StatelessWidget {
               : colors.borderSubtle,
         ),
       ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color: isSelected ? colors.error : colors.textSecondary,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 340;
+          final header = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: isSelected ? colors.error : colors.textSecondary,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 11, color: colors.textMuted),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          AppActionButton(
+              ),
+            ],
+          );
+          final actionBtn = AppActionButton(
             label: buttonLabel,
             variant: AppActionButtonVariant.outlined,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             onPressed: enabled ? onPressed : null,
-          ),
-        ],
+          );
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerRight, child: actionBtn),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: header),
+              const SizedBox(width: 10),
+              actionBtn,
+            ],
+          );
+        },
       ),
     );
   }

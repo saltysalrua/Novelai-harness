@@ -129,6 +129,25 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
     );
   }
 
+  bool _hasUnsavedEdits(PromptInboxItem current) {
+    final orig = widget.item;
+    if (current.prompt != orig.prompt.trim() ||
+        current.negativePrompt != orig.negativePrompt.trim() ||
+        current.characterPrompts.length != orig.characterPrompts.length) {
+      return true;
+    }
+    for (var i = 0; i < current.characterPrompts.length; i++) {
+      final a = current.characterPrompts[i];
+      final b = orig.characterPrompts[i];
+      if (a.name != b.name.trim() ||
+          a.prompt != b.prompt.trim() ||
+          a.negativePrompt != b.negativePrompt.trim()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -142,9 +161,41 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
         tone: AppToastTone.success,
         duration: const Duration(milliseconds: 1400),
       );
+    } catch (e) {
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: context.l10n.libraryEditSaveFailed(e.toString()),
+        tone: AppToastTone.error,
+        duration: const Duration(seconds: 2),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _organizeWithAgent() async {
+    if (_saving) return;
+    final current = _buildCurrentItem();
+    if (_hasUnsavedEdits(current)) {
+      setState(() => _saving = true);
+      try {
+        await widget.viewModel.library.updateInboxItem(current);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        showAppToast(
+          context,
+          message: context.l10n.libraryEditSaveFailed(e.toString()),
+          tone: AppToastTone.error,
+          duration: const Duration(seconds: 2),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    widget.onOrganizeWithAgent();
   }
 
   @override
@@ -162,6 +213,8 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
       width: 660,
       maxHeight: 680,
       minimalChrome: true,
+      barrierDismissible: !_saving,
+      onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
@@ -291,6 +344,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                             decoration: settingsSoftInputDecoration(
                               context,
                               hintText: l10n.libraryInboxCharacterNameHint,
+                              fillColor: colors.cardBackground,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 6,
@@ -328,6 +382,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       decoration: settingsSoftInputDecoration(
                         context,
                         hintText: l10n.libraryInboxCharacterPromptHint,
+                        fillColor: colors.cardBackground,
                         contentPadding: const EdgeInsets.all(8),
                       ),
                     ),
@@ -344,6 +399,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       decoration: settingsSoftInputDecoration(
                         context,
                         hintText: l10n.libraryInboxCharacterNegativeHint,
+                        fillColor: colors.cardBackground,
                         contentPadding: const EdgeInsets.all(8),
                       ),
                     ),
@@ -354,38 +410,37 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
           ],
         ),
       ),
+      footerLeading: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          AppActionButton(
+            icon: Icons.library_add_outlined,
+            label: l10n.libraryInboxManualConvert,
+            variant: AppActionButtonVariant.outlined,
+            onPressed: _saving
+                ? null
+                : () {
+                    final snapshot = _buildCurrentItem();
+                    Navigator.of(context).pop();
+                    widget.onManualConvert(snapshot);
+                  },
+          ),
+          AppActionButton(
+            icon: Icons.auto_awesome_outlined,
+            label: l10n.libraryInboxAskAgentOne,
+            variant: AppActionButtonVariant.outlined,
+            onPressed: _saving ? null : _organizeWithAgent,
+          ),
+        ],
+      ),
       actions: [
         AppActionButton(
           label: l10n.cancel,
           variant: AppActionButtonVariant.ghost,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 6),
-        AppActionButton(
-          icon: Icons.library_add_outlined,
-          label: l10n.libraryInboxManualConvert,
-          variant: AppActionButtonVariant.outlined,
-          onPressed: _saving
-              ? null
-              : () {
-                  final snapshot = _buildCurrentItem();
-                  Navigator.of(context).pop();
-                  widget.onManualConvert(snapshot);
-                },
-        ),
-        const SizedBox(width: 6),
-        AppActionButton(
-          icon: Icons.auto_awesome_outlined,
-          label: l10n.libraryInboxAskAgentOne,
-          variant: AppActionButtonVariant.outlined,
-          onPressed: _saving
-              ? null
-              : () {
-                  Navigator.of(context).pop();
-                  widget.onOrganizeWithAgent();
-                },
-        ),
-        const SizedBox(width: 6),
         AppActionButton(
           icon: Icons.check_rounded,
           label: l10n.save,

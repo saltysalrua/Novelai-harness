@@ -11,6 +11,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_collapsible_section.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_page_stack.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
@@ -253,6 +254,16 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
 
   Future<void> _handleResetDefault() async {
     if (_saving || widget.onResetDefault == null) return;
+    final l10n = context.l10n;
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.skillResetDefault,
+      message: widget.skill?.name ?? widget.skill?.id ?? '',
+      confirmLabel: l10n.skillResetDefault,
+      cancelLabel: l10n.cancel,
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
       await widget.onResetDefault!.call();
@@ -288,43 +299,49 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 视图切换模式 + 状态徽标
-            Row(
-              children: [
-                AppSegmentedCardBar<_SkillEditorViewMode>(
-                  items: [
-                    AppSegmentedItem(
-                      value: _SkillEditorViewMode.structured,
-                      label: l10n.skillEditorTabStructured,
-                    ),
-                    AppSegmentedItem(
-                      value: _SkillEditorViewMode.raw,
-                      label: l10n.skillEditorTabRaw,
-                    ),
-                  ],
-                  selectedValue: _viewMode,
-                  onValueChanged: (mode) {
-                    if (mode == _SkillEditorViewMode.structured &&
-                        _viewMode == _SkillEditorViewMode.raw) {
-                      if (!_syncFromRaw()) return;
-                    } else if (mode == _SkillEditorViewMode.raw &&
-                        _viewMode == _SkillEditorViewMode.structured) {
-                      _syncToRaw();
-                    }
-                    setState(() => _viewMode = mode);
-                  },
-                ),
-                const Spacer(),
-                if (widget.skill != null)
-                  AppBadge(
-                    label: isBuiltin
-                        ? l10n.settingsBadgeBuiltin
-                        : l10n.settingsBadgeCustom,
-                    variant: isBuiltin
-                        ? AppBadgeVariant.neutral
-                        : AppBadgeVariant.warning,
-                    fontSize: 10.5,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppSegmentedCardBar<_SkillEditorViewMode>(
+                    items: [
+                      AppSegmentedItem(
+                        value: _SkillEditorViewMode.structured,
+                        label: l10n.skillEditorTabStructured,
+                      ),
+                      AppSegmentedItem(
+                        value: _SkillEditorViewMode.raw,
+                        label: l10n.skillEditorTabRaw,
+                      ),
+                    ],
+                    selectedValue: _viewMode,
+                    onValueChanged: (mode) {
+                      if (mode == _SkillEditorViewMode.structured &&
+                          _viewMode == _SkillEditorViewMode.raw) {
+                        if (!_syncFromRaw()) return;
+                      } else if (mode == _SkillEditorViewMode.raw &&
+                          _viewMode == _SkillEditorViewMode.structured) {
+                        _syncToRaw();
+                      }
+                      setState(() => _viewMode = mode);
+                    },
                   ),
-              ],
+                  if (widget.skill != null)
+                    AppBadge(
+                      label: isBuiltin
+                          ? l10n.settingsBadgeBuiltin
+                          : l10n.settingsBadgeCustom,
+                      variant: isBuiltin
+                          ? AppBadgeVariant.neutral
+                          : AppBadgeVariant.warning,
+                      fontSize: 10.5,
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             if (widget.skill?.resourcePaths.isNotEmpty == true) ...[
@@ -486,8 +503,10 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           ],
         ),
       ),
-      footerLeading: Row(
-        mainAxisSize: MainAxisSize.min,
+      footerLeading: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           AppActionButton(
             label: l10n.skillCopySkillMd,
@@ -497,8 +516,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           ),
           if (isBuiltin &&
               widget.isOverridden &&
-              widget.onResetDefault != null) ...[
-            const SizedBox(width: 8),
+              widget.onResetDefault != null)
             AppActionButton(
               label: l10n.skillResetDefault,
               icon: Icons.restart_alt_rounded,
@@ -506,7 +524,6 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
               variant: AppActionButtonVariant.ghost,
               onPressed: _saving ? null : _handleResetDefault,
             ),
-          ],
         ],
       ),
       actions: [
@@ -516,7 +533,6 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.skillSave,
           height: SettingsMetrics.controlHeight,
@@ -536,39 +552,47 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SettingsFieldLabel(label: l10n.skillFieldId),
-                    const SizedBox(height: 6),
-                    SettingsTextField(
-                      controller: _idController,
-                      enabled: !isBuiltin,
-                      readOnly: isBuiltin,
-                      monospace: true,
-                      hintText: l10n.skillFieldIdHint,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SettingsFieldLabel(label: l10n.skillFieldName),
-                    const SizedBox(height: 6),
-                    SettingsTextField(
-                      controller: _nameController,
-                      hintText: l10n.skillFieldNameHint,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final idField = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SettingsFieldLabel(label: l10n.skillFieldId),
+                  const SizedBox(height: 6),
+                  SettingsTextField(
+                    controller: _idController,
+                    enabled: !isBuiltin,
+                    readOnly: isBuiltin,
+                    monospace: true,
+                    hintText: l10n.skillFieldIdHint,
+                  ),
+                ],
+              );
+              final nameField = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SettingsFieldLabel(label: l10n.skillFieldName),
+                  const SizedBox(height: 6),
+                  SettingsTextField(
+                    controller: _nameController,
+                    hintText: l10n.skillFieldNameHint,
+                  ),
+                ],
+              );
+              if (constraints.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [idField, const SizedBox(height: 10), nameField],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: idField),
+                  const SizedBox(width: 12),
+                  Expanded(child: nameField),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           SettingsFieldLabel(label: l10n.skillFieldDescription),
@@ -584,34 +608,53 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          SettingsFieldLabel(
-            label: l10n.skillFieldPrompt,
-            trailing: InkWell(
-              onTap: () =>
-                  setState(() => _disableInvocation = !_disableInvocation),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppCheckbox(
-                      value: _disableInvocation,
-                      size: 15,
-                      onChanged: (v) =>
-                          setState(() => _disableInvocation = v),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.skillFieldDisableInvocation,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  l10n.skillFieldPrompt,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
                 ),
-              ),
+                InkWell(
+                  onTap: () =>
+                      setState(() => _disableInvocation = !_disableInvocation),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppCheckbox(
+                          value: _disableInvocation,
+                          size: 15,
+                          onChanged: (v) =>
+                              setState(() => _disableInvocation = v),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.skillFieldDisableInvocation,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 6),

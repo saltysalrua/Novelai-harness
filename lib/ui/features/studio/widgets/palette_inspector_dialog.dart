@@ -56,6 +56,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
   ImagePalette? _palette;
+  int? _previewSeedArgb;
   bool _loading = true;
   String? _error;
 
@@ -91,6 +92,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
     setState(() {
       _loading = false;
       _palette = palette;
+      _previewSeedArgb = palette?.seed;
       _error = palette == null ? context.l10n.paletteExtractFailed : null;
     });
   }
@@ -98,6 +100,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   void _applySeed(int argb) {
     widget.viewModel.canvas.setManualAccentSeed(Color(argb));
     if (mounted) {
+      setState(() => _previewSeedArgb = argb);
       showCanvasSnackBar(context, context.l10n.paletteAppliedAccent);
     }
   }
@@ -147,7 +150,9 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
                                 final picked = await AppColorPickerDialog.show(
                                   context,
                                   initialColor: Color(
-                                    _palette?.seed ?? 0xFF0075DE,
+                                    _previewSeedArgb ??
+                                        _palette?.seed ??
+                                        0xFF0075DE,
                                   ),
                                 );
                                 if (picked == null) return;
@@ -157,7 +162,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
                             const SizedBox(height: AppSpacing.xl),
                             _buildM3Preview(
                               context,
-                              _palette!,
+                              _previewSeedArgb ?? _palette!.seed,
                               accentState.variant,
                             ),
                           ],
@@ -201,33 +206,44 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
     );
   }
 
-  /// 主色色块网格
+  /// 主色色块网格 (移动端自适应三列均分，宽屏紧凑排布)
   Widget _buildSwatchGrid(BuildContext context) {
     final palette = _palette;
     if (palette == null) return const SizedBox.shrink();
-    return Wrap(
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.md,
-      children: [
-        for (final color in palette.colors)
-          _PaletteSwatchTile(
-            color: color,
-            onTap: () => _applySeed(color.argb),
-            onSecondaryTap: () => _copyHex(color.argb),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = AppSpacing.md;
+        final isNarrow = constraints.maxWidth < 360;
+        final tileWidth = isNarrow
+            ? ((constraints.maxWidth - spacing * 2) / 3).floorToDouble()
+            : 92.0;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final color in palette.colors)
+              _PaletteSwatchTile(
+                color: color,
+                width: tileWidth,
+                isSelected: _previewSeedArgb == color.argb,
+                onTap: () => _applySeed(color.argb),
+                onSecondaryTap: () => _copyHex(color.argb),
+              ),
+          ],
+        );
+      },
     );
   }
 
-  /// MD3 取色方案预览 (亮/暗两套令牌)
+  /// MD3 取色方案预览 (亮/暗两套令牌，实时跟随当前选中的颜色)
   Widget _buildM3Preview(
     BuildContext context,
-    ImagePalette palette,
+    int seedArgb,
     AppAccentVariant variant,
   ) {
     final l10n = context.l10n;
     final colors = context.colors;
-    final seed = Color(palette.seed);
+    final seed = Color(seedArgb);
     final light = buildM3AccentTokens(
       seed: seed,
       brightness: Brightness.light,
@@ -257,14 +273,18 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   }
 }
 
-/// 单个主色色块 (点击设为主题强调色，右键复制色值)
+/// 单个主色色块 (点击设为主题强调色，右键/长按复制色值)
 class _PaletteSwatchTile extends StatefulWidget {
   final PaletteColor color;
+  final double width;
+  final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onSecondaryTap;
 
   const _PaletteSwatchTile({
     required this.color,
+    required this.width,
+    required this.isSelected,
     required this.onTap,
     required this.onSecondaryTap,
   });
@@ -295,7 +315,7 @@ class _PaletteSwatchTileState extends State<_PaletteSwatchTile> {
           child: AnimatedContainer(
             duration: reduceMotion ? Duration.zero : AppMotionDurations.quick,
             curve: AppMotionCurves.smoothOut,
-            width: 92,
+            width: widget.width,
             padding: const EdgeInsets.all(1.0),
             decoration: BoxDecoration(
               color: colors.mutedBackground,
@@ -304,9 +324,12 @@ class _PaletteSwatchTileState extends State<_PaletteSwatchTile> {
             foregroundDecoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
-                color: _hovered
+                color: widget.isSelected
+                    ? colors.primary
+                    : _hovered
                     ? colors.primary.withValues(alpha: 0.55)
                     : colors.borderDefault,
+                width: widget.isSelected ? 1.6 : 1.0,
               ),
             ),
             child: ClipRRect(
@@ -366,8 +389,8 @@ class _M3PreviewRow extends StatelessWidget {
     final l10n = context.l10n;
     return Row(
       children: [
-        SizedBox(
-          width: 40,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44),
           child: Text(
             label,
             style: context.typography.bodySmall?.copyWith(

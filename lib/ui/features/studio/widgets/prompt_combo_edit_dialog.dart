@@ -1,4 +1,5 @@
 ﻿import 'dart:io';
+import 'dart:math' as math;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -643,9 +644,19 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final screenSize = MediaQuery.sizeOf(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final hMargin = screenSize.width < 600 ? 24.0 : 48.0;
     final vMargin = screenSize.height < 600 ? 24.0 : 48.0;
+    final safeBottom = math.max(mediaPadding.bottom, viewInsets.bottom);
+    final availWidth = math.max(
+      240.0,
+      screenSize.width - mediaPadding.horizontal - hMargin,
+    );
+    final availHeight = math.max(
+      200.0,
+      screenSize.height - mediaPadding.top - safeBottom - vMargin,
+    );
     final dialogWidth = (screenSize.width * 0.74).clamp(620.0, 1020.0);
     final dialogHeight = (screenSize.height * 0.80).clamp(480.0, 720.0);
 
@@ -680,15 +691,14 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
               color: Colors.transparent,
               child: Container(
                 width: dialogWidth,
-                height: dialogHeight,
+                height: math.min(dialogHeight, availHeight),
                 constraints: BoxConstraints(
-                  maxWidth: (screenSize.width - hMargin).clamp(240.0, 1200.0),
-                  maxHeight: (screenSize.height - viewInsets.bottom - vMargin)
-                      .clamp(220.0, 1000.0),
+                  maxWidth: availWidth,
+                  maxHeight: availHeight,
                 ),
             decoration: BoxDecoration(
               color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(color: colors.borderDefault),
               boxShadow: context.shadowDialog,
             ),

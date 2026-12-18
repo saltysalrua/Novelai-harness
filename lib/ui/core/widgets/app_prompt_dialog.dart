@@ -121,7 +121,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
       width: 420,
       barrierDismissible: widget.barrierDismissible,
       onClose: widget.barrierDismissible ? cancelAction : null,
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
         child: AppErrorShake(
           controller: _shakeController,
@@ -131,6 +131,12 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
             style: TextStyle(fontSize: 13, color: colors.textPrimary),
             decoration: InputDecoration(
               isDense: true,
+              prefixIcon: widget.icon != null
+                  ? Icon(widget.icon, size: 16, color: colors.textMuted)
+                  : null,
+              prefixIconConstraints: widget.icon != null
+                  ? const BoxConstraints(minWidth: 36, minHeight: 36)
+                  : null,
               hintText:
                   widget.hintText ??
                   context.maybeL10n?.commonInputHint ??
@@ -181,7 +187,6 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: cancelAction,
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: widget.confirmLabel ?? context.maybeL10n?.confirm ?? '确定',
           variant: AppActionButtonVariant.primary,

@@ -12,8 +12,8 @@ import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/media_store_service.dart';
 import '../../../../data/services/prompt_image_probe.dart';
 import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/context_menu.dart';
@@ -793,136 +793,99 @@ Future<void> showMobileImageActionSheet(
   ];
   final colors = context.colors;
 
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
-    backgroundColor: colors.cardBackground,
-    barrierColor: Colors.black.withValues(alpha: 0.5),
-    isScrollControlled: true,
-    shape: RoundedRectangleBorder(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
-      side: BorderSide(color: colors.borderDefault),
+    maxHeightFactor: 0.78,
+    header: Row(
+      children: [
+        Text(
+          '${image.params.width} × ${image.params.height}',
+          style: TextStyle(
+            fontSize: 13,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+          ),
+        ),
+        if (!image.isImportedReference) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Seed ${image.seed}',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontFamily: 'monospace',
+                color: colors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ],
     ),
     builder: (sheetContext) {
-      final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.78;
-      return SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.borderHover,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: Row(
-                  children: [
-                    Text(
-                      '${image.params.width} × ${image.params.height}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (!image.isImportedReference) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Seed ${image.seed}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                            color: colors.textSecondary,
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 2, bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final action in actions)
+              if (action is ContextMenuDivider)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 4,
+                  ),
+                  child: Divider(
+                    height: 1,
+                    color: colors.borderSubtle,
+                  ),
+                )
+              else if (action is ContextMenuItem)
+                InkWell(
+                  onTap: action.onTap == null
+                      ? null
+                      : () {
+                          Navigator.of(sheetContext).pop();
+                          action.onTap!();
+                        },
+                  child: SizedBox(
+                    height: 46,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Row(
+                        children: [
+                          Icon(
+                            action.icon,
+                            size: 18,
+                            color: action.onTap == null
+                                ? colors.textMuted
+                                : (action.isDestructive
+                                      ? colors.coral
+                                      : colors.textSecondary),
                           ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: colors.borderDefault),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final action in actions)
-                        if (action is ContextMenuDivider)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            child: Divider(
-                              height: 1,
-                              color: colors.borderSubtle,
-                            ),
-                          )
-                        else if (action is ContextMenuItem)
-                          InkWell(
-                            onTap: action.onTap == null
-                                ? null
-                                : () {
-                                    Navigator.of(sheetContext).pop();
-                                    action.onTap!();
-                                  },
-                            child: SizedBox(
-                              height: 46,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      action.icon,
-                                      size: 18,
-                                      color: action.onTap == null
-                                          ? colors.textMuted
-                                          : (action.isDestructive
-                                                ? colors.coral
-                                                : colors.textSecondary),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        action.label,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: action.onTap == null
-                                              ? colors.textMuted
-                                              : (action.isDestructive
-                                                    ? colors.coral
-                                                    : colors.textPrimary),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              action.label,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: action.onTap == null
+                                    ? colors.textMuted
+                                    : (action.isDestructive
+                                          ? colors.coral
+                                          : colors.textPrimary),
                               ),
                             ),
                           ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+          ],
         ),
       );
     },

@@ -119,16 +119,37 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
     });
   }
 
-  void _submitHex() {
+  bool _submitHex() {
     final parsed = parseHexField(_hexController.text);
     if (parsed == null) {
       setState(() {
         _hexError = context.l10n.colorPickerHexInvalid;
       });
       _hexShakeController.shake();
-      return;
+      return false;
     }
     _update(HSVColor.fromColor(parsed));
+    return true;
+  }
+
+  void _handleSave() {
+    final rawText = _hexController.text.trim();
+    final currentHex = (seedColorText(_currentColor.toARGB32()) ?? '')
+        .toUpperCase();
+    // 若用户刚在十六进制框里输入了新色值但未先回车/失焦，点保存时即时校验并采纳
+    if (rawText.toUpperCase() != currentHex) {
+      final parsed = parseHexField(rawText);
+      if (parsed == null) {
+        setState(() {
+          _hexError = context.l10n.colorPickerHexInvalid;
+        });
+        _hexShakeController.shake();
+        return;
+      }
+      Navigator.of(context).pop(parsed);
+      return;
+    }
+    Navigator.of(context).pop(_currentColor);
   }
 
   @override
@@ -150,11 +171,10 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: AppSpacing.sm),
         AppActionButton(
           label: l10n.save,
           variant: AppActionButtonVariant.primary,
-          onPressed: () => Navigator.of(context).pop(current),
+          onPressed: _handleSave,
         ),
       ],
       body: SingleChildScrollView(
@@ -186,9 +206,24 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
                             controller: _hexController,
                             focusNode: _hexFocus,
                             errorText: _hexError,
+                            onChanged: (_) {
+                              if (_hexError != null) {
+                                setState(() => _hexError = null);
+                              }
+                            },
                             onSubmitted: (_) => _submitHex(),
                           ),
                         ),
+                        if (_hexError != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            _hexError!,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colors.error,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           'H ${_hsv.hue.round()}°  '
@@ -284,12 +319,14 @@ class _HexField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final String? errorText;
+  final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
 
   const _HexField({
     required this.controller,
     required this.focusNode,
     required this.errorText,
+    required this.onChanged,
     required this.onSubmitted,
   });
 
@@ -302,6 +339,7 @@ class _HexField extends StatelessWidget {
       child: TextField(
         controller: controller,
         focusNode: focusNode,
+        onChanged: onChanged,
         onSubmitted: onSubmitted,
         style: TextStyle(
           fontSize: 13,
@@ -357,8 +395,8 @@ class _PresetSwatch extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 26,
-          height: 26,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -430,7 +468,7 @@ class _GradientSlider extends StatelessWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             return SizedBox(
-              height: 22,
+              height: 30,
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
@@ -451,7 +489,7 @@ class _GradientSlider extends StatelessWidget {
                     // 渐变条带
                     Positioned.fill(
                       child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 7),
+                        margin: const EdgeInsets.symmetric(vertical: 11),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(colors: gradient),
                           borderRadius: BorderRadius.circular(AppRadius.pill),

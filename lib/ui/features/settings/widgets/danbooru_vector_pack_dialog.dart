@@ -165,12 +165,16 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          '${_tierLabel(l10n, pack.tier)} · ${pack.quantLabel}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
+                        Flexible(
+                          child: Text(
+                            '${_tierLabel(l10n, pack.tier)} · ${pack.quantLabel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
                         if (installed) ...[
@@ -198,7 +202,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${pack.count} 词 · ${pack.dimensions}d · ${pack.model} · ${pack.sizeMb.toStringAsFixed(1)} MB',
+                      '${l10n.settingsDanbooruVectorIndexInfo(pack.count, pack.dimensions, pack.quantLabel, pack.sizeMb.toStringAsFixed(1))} · ${pack.model}',
                       style: TextStyle(
                         fontSize: 11.5,
                         color: colors.textSecondary,
@@ -253,6 +257,8 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       title: l10n.settingsDanbooruVectorPackDialogTitle,
       width: 520,
       minimalChrome: true,
+      barrierDismissible: !_isBusy,
+      onClose: _isBusy ? null : () => Navigator.of(context).pop(),
       body: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 460),
         child: SingleChildScrollView(

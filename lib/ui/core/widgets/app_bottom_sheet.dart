@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_tokens.dart';
+import '../theme/theme_context_extensions.dart';
+
+/// 统一移动端底部弹层 (BottomSheet) 原子外壳：
+/// - 顶部 [AppRadius.xl] 圆角与居中拖动手柄；
+/// - 零四周硬边框、零硬分割线，与全站 Notion 极简浮窗视觉语言一致；
+/// - 自动处理底部安全区 (`SafeArea(top: false)`) 与最大高度约束，内容少时紧凑贴合。
+Future<T?> showAppBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Widget? header,
+  double maxHeightFactor = 0.78,
+  bool useRootNavigator = false,
+}) {
+  final colors = context.colors;
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: useRootNavigator,
+    backgroundColor: colors.cardBackground,
+    barrierColor: Colors.black.withValues(alpha: 0.5),
+    isScrollControlled: true,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+    ),
+    builder: (sheetContext) {
+      final sheetColors = sheetContext.colors;
+      final maxHeight = MediaQuery.sizeOf(sheetContext).height * maxHeightFactor;
+      return SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: sheetColors.borderHover,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              if (header != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                  child: header,
+                )
+              else
+                const SizedBox(height: 8),
+              Flexible(child: Builder(builder: builder)),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

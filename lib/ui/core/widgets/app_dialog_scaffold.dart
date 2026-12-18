@@ -41,7 +41,7 @@ class AppDialogScaffold extends StatelessWidget {
   /// 底部操作栏左侧附加槽位 (如删除模型、复制源码等次级动作)
   final Widget? footerLeading;
 
-  /// 外框圆角半径，默认 [AppRadius.lg] (12px)；匹配设置页风格时可传 [AppRadius.xl] (16px)
+  /// 外框圆角半径，默认 [AppRadius.xl] (16px，对齐设置页与云同步弹窗风格)
   final double radius;
 
   /// 弹窗整体底色 (未传时默认使用 [AppColorsExtension.cardBackground])
@@ -60,9 +60,9 @@ class AppDialogScaffold extends StatelessWidget {
     this.barrierDismissible = true,
     this.sidebar,
     this.sidebarWidth = 200.0,
-    this.minimalChrome = false,
+    this.minimalChrome = true,
     this.footerLeading,
-    this.radius = AppRadius.lg,
+    this.radius = AppRadius.xl,
     this.surfaceColor,
   });
 
@@ -80,17 +80,34 @@ class AppDialogScaffold extends StatelessWidget {
     );
   }
 
+  /// 过滤掉旧调用方手动塞入的水平间隔占位 [SizedBox]，统一由操作栏 [Wrap.spacing] 控制间距，
+  /// 防止窄屏折行时行首/行尾残留空白占位导致对齐错位。
+  static List<Widget> _normalizeActions(List<Widget> raw) {
+    return [
+      for (final item in raw)
+        if (item is! SizedBox || item.child != null || item.height != null)
+          item,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final screenSize = MediaQuery.sizeOf(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final horizontalMargin = screenSize.width < 600 ? 24.0 : 48.0;
     final verticalMargin = screenSize.height < 600 ? 24.0 : 48.0;
-    final availWidth = math.max(240.0, screenSize.width - horizontalMargin);
+    // 外层路由已含 SafeArea，计算弹窗可用宽高时需同步扣除安全区与软键盘高度，
+    // 防止刘海屏、底部手势条或横屏弹键盘时发生垂直溢出。
+    final safeBottomInset = math.max(mediaPadding.bottom, viewInsets.bottom);
+    final availWidth = math.max(
+      240.0,
+      screenSize.width - mediaPadding.horizontal - horizontalMargin,
+    );
     final availHeight = math.max(
-      200.0,
-      screenSize.height - viewInsets.bottom - verticalMargin,
+      180.0,
+      screenSize.height - mediaPadding.top - safeBottomInset - verticalMargin,
     );
     final effectiveMaxHeight = maxHeight != null
         ? math.min(maxHeight!, availHeight)
@@ -101,6 +118,10 @@ class AppDialogScaffold extends StatelessWidget {
     final VoidCallback? effectiveClose =
         onClose ?? (barrierDismissible ? () => Navigator.of(context).pop() : null);
     final resolvedSurface = surfaceColor ?? colors.cardBackground;
+    final normalizedActions = actions == null
+        ? null
+        : _normalizeActions(actions!);
+    final isNarrowSidebar = sidebar != null && availWidth < 560;
 
     return PopScope(
       canPop: barrierDismissible,
@@ -223,13 +244,34 @@ class AppDialogScaffold extends StatelessWidget {
                       ),
                     ),
 
-                    // 内容主体 (可选双栏: 左 sidebar 贯穿 + 右 body；单栏无固定高度时随内容紧凑贴合)
+                    // 内容主体 (可选双栏: 宽屏左 sidebar 贯穿 + 右 body，窄屏自动退化为上下堆叠)
                     Flexible(
                       fit: effectiveHeight != null || sidebar != null
                           ? FlexFit.tight
                           : FlexFit.loose,
                       child: sidebar == null
                           ? body
+                          : isNarrowSidebar
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 160,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.elevatedBackground,
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: colors.borderDefault,
+                                      ),
+                                    ),
+                                  ),
+                                  child: sidebar,
+                                ),
+                                Expanded(child: body),
+                              ],
+                            )
                           : Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -251,7 +293,8 @@ class AppDialogScaffold extends StatelessWidget {
                     ),
 
                     // 可选底部操作栏
-                    if (actions != null && actions!.isNotEmpty)
+                    if (normalizedActions != null &&
+                        normalizedActions.isNotEmpty)
                       Container(
                         padding: minimalChrome
                             ? EdgeInsets.fromLTRB(
@@ -291,8 +334,9 @@ class AppDialogScaffold extends StatelessWidget {
                               Wrap(
                                 alignment: WrapAlignment.end,
                                 crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: AppSpacing.sm,
                                 runSpacing: AppSpacing.sm,
-                                children: actions!,
+                                children: normalizedActions,
                               ),
                             ],
                           ),

@@ -328,7 +328,6 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
                     variant: AppActionButtonVariant.outlined,
                     onPressed: syncing ? null : () => _openSettings(context),
                   ),
-                  const SizedBox(width: 8),
                   AppActionButton(
                     icon: Icons.cloud_sync_outlined,
                     label: syncing

@@ -891,6 +891,35 @@ class _PromptInboxOrganizerSettingsDialogState
     _persist();
   }
 
+  Widget _buildResponsiveDropdownRow({
+    required String label,
+    required TextStyle labelStyle,
+    required Widget Function(bool isNarrow) dropdownBuilder,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 340;
+        if (isNarrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(label, style: labelStyle),
+              const SizedBox(height: 6),
+              dropdownBuilder(true),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: Text(label, style: labelStyle)),
+            const SizedBox(width: 10),
+            dropdownBuilder(false),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -931,120 +960,97 @@ class _PromptInboxOrganizerSettingsDialogState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.libraryInboxOrganizerProviderTitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
-                          ),
-                        ),
+                  _buildResponsiveDropdownRow(
+                    label: l10n.libraryInboxOrganizerProviderTitle,
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                    dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
+                      value: selectedProvider?.id ?? '',
+                      items: ['', ...providers.map((p) => p.id)],
+                      labelOf: (id) => id.isEmpty
+                          ? l10n.settingsFollowMainModel
+                          : providers.firstWhere((p) => p.id == id).name,
+                      variant: AppDropdownVariant.compact,
+                      width: isNarrow ? null : 190,
+                      isExpanded: isNarrow,
+                      onChanged: (id) {
+                        setState(() {
+                          _providerId = id;
+                          _modelId = '';
+                          _thinkingEffort = '';
+                        });
+                        _persist();
+                      },
+                    ),
+                  ),
+                  if (selectedProvider != null) ...[
+                    const SizedBox(height: 10),
+                    _buildResponsiveDropdownRow(
+                      label: l10n.libraryInboxOrganizerModelTitle,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
                       ),
-                      const SizedBox(width: 10),
-                      AppDropdown<String>.simple(
-                        value: selectedProvider?.id ?? '',
-                        items: ['', ...providers.map((p) => p.id)],
+                      dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
+                        value: models.any((m) => m.id == _modelId)
+                            ? _modelId
+                            : '',
+                        items: ['', ...models.map((m) => m.id)],
                         labelOf: (id) => id.isEmpty
                             ? l10n.settingsFollowMainModel
-                            : providers.firstWhere((p) => p.id == id).name,
+                            : models.firstWhere((m) => m.id == id).name,
                         variant: AppDropdownVariant.compact,
-                        width: 190,
-                        isExpanded: false,
+                        width: isNarrow ? null : 190,
+                        isExpanded: isNarrow,
                         onChanged: (id) {
                           setState(() {
-                            _providerId = id;
-                            _modelId = '';
-                            _thinkingEffort = '';
+                            _modelId = id;
+                            final nextModel = _resolveEffectiveModel(providers);
+                            if (nextModel == null ||
+                                !nextModel.availableThinkingLevels.any(
+                                  (e) => e.id == _thinkingEffort,
+                                )) {
+                              _thinkingEffort = '';
+                            }
                           });
                           _persist();
                         },
                       ),
-                    ],
-                  ),
-                  if (selectedProvider != null) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.libraryInboxOrganizerModelTitle,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        AppDropdown<String>.simple(
-                          value: models.any((m) => m.id == _modelId)
-                              ? _modelId
-                              : '',
-                          items: ['', ...models.map((m) => m.id)],
-                          labelOf: (id) => id.isEmpty
-                              ? l10n.settingsFollowMainModel
-                              : models.firstWhere((m) => m.id == id).name,
-                          variant: AppDropdownVariant.compact,
-                          width: 190,
-                          isExpanded: false,
-                          onChanged: (id) {
-                            setState(() {
-                              _modelId = id;
-                              final nextModel = _resolveEffectiveModel(
-                                providers,
-                              );
-                              if (nextModel == null ||
-                                  !nextModel.availableThinkingLevels.any(
-                                    (e) => e.id == _thinkingEffort,
-                                  )) {
-                                _thinkingEffort = '';
-                              }
-                            });
-                            _persist();
-                          },
-                        ),
-                      ],
                     ),
                   ],
                   if (thinkingLevels.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.libraryInboxOrganizerThinkingEffortTitle,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: colors.textSecondary,
-                            ),
-                          ),
+                    _buildResponsiveDropdownRow(
+                      label: l10n.libraryInboxOrganizerThinkingEffortTitle,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
+                      ),
+                      dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
+                        key: const Key(
+                          'inbox_organizer_thinking_effort_dropdown',
                         ),
-                        const SizedBox(width: 10),
-                        AppDropdown<String>.simple(
-                          key: const Key(
-                            'inbox_organizer_thinking_effort_dropdown',
-                          ),
-                          value: validThinkingEffortId,
-                          items: ['', ...thinkingLevels.map((e) => e.id)],
-                          labelOf: (id) => id.isEmpty
-                              ? defaultEffortLabel
-                              : thinkingEffortLabelOf(
-                                  l10n,
-                                  ThinkingEffort.fromId(id),
-                                ),
-                          variant: AppDropdownVariant.compact,
-                          width: 190,
-                          isExpanded: false,
-                          onChanged: (id) {
-                            setState(() => _thinkingEffort = id);
-                            _persist();
-                          },
-                        ),
-                      ],
+                        value: validThinkingEffortId,
+                        items: ['', ...thinkingLevels.map((e) => e.id)],
+                        labelOf: (id) => id.isEmpty
+                            ? defaultEffortLabel
+                            : thinkingEffortLabelOf(
+                                l10n,
+                                ThinkingEffort.fromId(id),
+                              ),
+                        variant: AppDropdownVariant.compact,
+                        width: isNarrow ? null : 190,
+                        isExpanded: isNarrow,
+                        onChanged: (id) {
+                          setState(() => _thinkingEffort = id);
+                          _persist();
+                        },
+                      ),
                     ),
                   ],
                 ],
@@ -1128,44 +1134,37 @@ class _PromptInboxOrganizerSettingsDialogState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.libraryInboxOrganizerPresetTitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      AppDropdown<String>.simple(
-                        value: validPresetId,
-                        items: ['', ...presets.map((p) => p.id)],
-                        labelOf: (id) => id.isEmpty
-                            ? l10n.libraryInboxOrganizerPresetDefault
-                            : presets
-                                  .firstWhere(
-                                    (p) => p.id == id,
-                                    orElse: () => AgentPreset(
-                                      id: id,
-                                      name: id,
-                                      description: '',
-                                      systemPrompt: '',
-                                    ),
-                                  )
-                                  .name,
-                        variant: AppDropdownVariant.compact,
-                        width: 190,
-                        isExpanded: false,
-                        onChanged: (id) {
-                          setState(() => _presetId = id);
-                          _persist();
-                        },
-                      ),
-                    ],
+                  _buildResponsiveDropdownRow(
+                    label: l10n.libraryInboxOrganizerPresetTitle,
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                    dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
+                      value: validPresetId,
+                      items: ['', ...presets.map((p) => p.id)],
+                      labelOf: (id) => id.isEmpty
+                          ? l10n.libraryInboxOrganizerPresetDefault
+                          : presets
+                                .firstWhere(
+                                  (p) => p.id == id,
+                                  orElse: () => AgentPreset(
+                                    id: id,
+                                    name: id,
+                                    description: '',
+                                    systemPrompt: '',
+                                  ),
+                                )
+                                .name,
+                      variant: AppDropdownVariant.compact,
+                      width: isNarrow ? null : 190,
+                      isExpanded: isNarrow,
+                      onChanged: (id) {
+                        setState(() => _presetId = id);
+                        _persist();
+                      },
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -1204,7 +1203,7 @@ class _PromptInboxOrganizerSettingsDialogState
       actions: [
         AppActionButton(
           label: l10n.close,
-          variant: AppActionButtonVariant.primary,
+          variant: AppActionButtonVariant.outlined,
           onPressed: () {
             _instructionsSaveTimer?.cancel();
             _instructionsSaveTimer = null;

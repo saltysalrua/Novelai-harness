@@ -10,6 +10,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_badge.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_drop_target_overlay.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_floating_dock.dart';
@@ -724,140 +725,98 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return showModalBottomSheet<void>(
+    return showAppBottomSheet<void>(
       context: context,
-      backgroundColor: colors.cardBackground,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadius.lg),
-        ),
-        side: BorderSide(color: colors.borderDefault),
-      ),
-      builder: (sheetContext) {
-        final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.65;
-        return SafeArea(
-          top: false,
-          child: SizedBox(
-            height: maxHeight,
-            child: Column(
-              children: [
-                const SizedBox(height: 8),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.borderHover,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.collections_outlined,
-                        size: 16,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.annotHistoryTitle.trim(),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AppBadge.pill(
-                        label: '${gallery.length}',
-                        variant: AppBadgeVariant.primary,
-                        fontSize: 11,
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: colors.borderDefault),
-                Expanded(
-                  child: gallery.isEmpty
-                      ? AppEmptyState(
-                          icon: Icons.photo_library_outlined,
-                          title: l10n.annotHistoryEmpty,
-                          isCompact: true,
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.all(12),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 3,
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 8,
-                                childAspectRatio: 0.85,
-                              ),
-                          itemCount: gallery.length,
-                          itemBuilder: (_, index) {
-                            final item = gallery[index];
-                            final isSelected = item.id == selectedId;
-                            final thumb =
-                                item.thumbnailBytes ??
-                                (item.bytes.isNotEmpty ? item.bytes : null);
-                            return InkWell(
-                              onTap: () {
-                                widget.viewModel.board.addImageNodeToBoard(
-                                  item,
-                                );
-                                Navigator.of(sheetContext).pop();
-                                showCanvasSnackBar(
-                                  context,
-                                  l10n.annotHistoryAddedAsReference,
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              child: Container(
-                                padding: const EdgeInsets.all(1.0),
-                                decoration: BoxDecoration(
-                                  color: colors.mutedBackground,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
-                                  ),
-                                ),
-                                foregroundDecoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
-                                  ),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? colors.primary
-                                        : colors.borderDefault,
-                                    width: isSelected ? 2 : 1,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm - 1.0,
-                                  ),
-                                  child: thumb != null && thumb.isNotEmpty
-                                      ? Image.memory(
-                                          thumb,
-                                          fit: BoxFit.cover,
-                                          gaplessPlayback: true,
-                                          cacheWidth: 240,
-                                        )
-                                      : Icon(
-                                          Icons.image_outlined,
-                                          color: colors.textMuted,
-                                        ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
+      maxHeightFactor: 0.65,
+      header: Row(
+        children: [
+          Icon(
+            Icons.collections_outlined,
+            size: 16,
+            color: colors.primary,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              l10n.annotHistoryTitle.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
             ),
           ),
+          const SizedBox(width: 8),
+          AppBadge.pill(
+            label: '${gallery.length}',
+            variant: AppBadgeVariant.primary,
+            fontSize: 11,
+          ),
+        ],
+      ),
+      builder: (sheetContext) {
+        if (gallery.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            child: AppEmptyState(
+              icon: Icons.photo_library_outlined,
+              title: l10n.annotHistoryEmpty,
+              isCompact: true,
+            ),
+          );
+        }
+        return GridView.builder(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.85,
+          ),
+          itemCount: gallery.length,
+          itemBuilder: (_, index) {
+            final item = gallery[index];
+            final isSelected = item.id == selectedId;
+            final thumb =
+                item.thumbnailBytes ??
+                (item.bytes.isNotEmpty ? item.bytes : null);
+            return InkWell(
+              onTap: () {
+                widget.viewModel.board.addImageNodeToBoard(item);
+                Navigator.of(sheetContext).pop();
+                showCanvasSnackBar(context, l10n.annotHistoryAddedAsReference);
+              },
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Container(
+                padding: const EdgeInsets.all(1.0),
+                decoration: BoxDecoration(
+                  color: colors.mutedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: isSelected ? colors.primary : colors.borderDefault,
+                    width: isSelected ? 2 : 1,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.sm - 1.0),
+                  child: thumb != null && thumb.isNotEmpty
+                      ? Image.memory(
+                          thumb,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          cacheWidth: 240,
+                        )
+                      : Icon(Icons.image_outlined, color: colors.textMuted),
+                ),
+              ),
+            );
+          },
         );
       },
     );

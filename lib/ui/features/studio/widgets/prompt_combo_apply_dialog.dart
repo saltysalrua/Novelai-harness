@@ -305,10 +305,15 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     color: colors.elevatedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        Text(
                           l10n.librarySelectiveApplyRefModeLabel,
                           style: TextStyle(
                             fontSize: 12,
@@ -316,28 +321,28 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                             color: colors.textSecondary,
                           ),
                         ),
-                      ),
-                      AppSegmentedPillBar<bool>(
-                        variant: AppPillVariant.soft,
-                        selectedValue: _replaceReferences,
-                        onValueChanged: (v) =>
-                            setState(() => _replaceReferences = v),
-                        itemPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
+                        AppSegmentedPillBar<bool>(
+                          variant: AppPillVariant.soft,
+                          selectedValue: _replaceReferences,
+                          onValueChanged: (v) =>
+                              setState(() => _replaceReferences = v),
+                          itemPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          items: [
+                            AppSegmentedItem<bool>(
+                              value: false,
+                              label: l10n.librarySelectiveApplyModeAppend,
+                            ),
+                            AppSegmentedItem<bool>(
+                              value: true,
+                              label: l10n.librarySelectiveApplyModeReplace,
+                            ),
+                          ],
                         ),
-                        items: [
-                          AppSegmentedItem<bool>(
-                            value: false,
-                            label: l10n.librarySelectiveApplyModeAppend,
-                          ),
-                          AppSegmentedItem<bool>(
-                            value: true,
-                            label: l10n.librarySelectiveApplyModeReplace,
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -350,7 +355,6 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.librarySelectiveApplyConfirm,
           icon: Icons.bolt_outlined,

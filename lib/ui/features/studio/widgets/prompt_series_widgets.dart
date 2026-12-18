@@ -535,105 +535,134 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
         })
         .toList(growable: false);
 
+    final formHeader = <Widget>[
+      Text(
+        l10n.librarySeriesNameLabel,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: colors.textMuted,
+        ),
+      ),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _nameController,
+        autofocus: currentName.isEmpty,
+        style: TextStyle(fontSize: 13, color: colors.textPrimary),
+        decoration: settingsSoftInputDecoration(
+          context,
+          hintText: l10n.librarySeriesNameHint,
+        ),
+        onSubmitted: (_) {
+          if (widget.singleEntryMode && currentName.isNotEmpty) {
+            _submit();
+          }
+        },
+      ),
+      if (existingSeries.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 84),
+          child: SingleChildScrollView(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final name in existingSeries.take(14))
+                  AppToolChip(
+                    icon: Icons.layers_outlined,
+                    label: name,
+                    isSelected: name.toLowerCase() == currentNameLower,
+                    variant: AppToolChipVariant.tinted,
+                    unselectedBackgroundColor: colors.elevatedBackground,
+                    fontSize: 11.5,
+                    iconSize: 12.5,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    onTap: () {
+                      _nameController.text = name;
+                      if (!widget.singleEntryMode) {
+                        setState(() {
+                          for (final e in widget.allEntries) {
+                            if (e.series.trim().toLowerCase() ==
+                                name.toLowerCase()) {
+                              _selectedIds.add(e.id);
+                            }
+                          }
+                        });
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ];
+
     return AppDialogScaffold(
       title: l10n.librarySeriesManageTitle,
       width: widget.singleEntryMode ? 440 : 560,
       maxHeight: widget.singleEntryMode ? 420 : 620,
       minimalChrome: true,
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.librarySeriesNameLabel,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: colors.textMuted,
+      body: widget.singleEntryMode
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: formHeader,
               ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _nameController,
-              autofocus: currentName.isEmpty,
-              style: TextStyle(fontSize: 13, color: colors.textPrimary),
-              decoration: settingsSoftInputDecoration(
-                context,
-                hintText: l10n.librarySeriesNameHint,
-              ),
-              onSubmitted: (_) {
-                if (widget.singleEntryMode && currentName.isNotEmpty) {
-                  _submit();
-                }
-              },
-            ),
-            if (existingSeries.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 84),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final name in existingSeries.take(14))
-                        AppToolChip(
-                          icon: Icons.layers_outlined,
-                          label: name,
-                          isSelected: name.toLowerCase() == currentNameLower,
-                          variant: AppToolChipVariant.tinted,
-                          unselectedBackgroundColor: colors.elevatedBackground,
-                          fontSize: 11.5,
-                          iconSize: 12.5,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          onTap: () {
-                            _nameController.text = name;
-                            if (!widget.singleEntryMode) {
-                              setState(() {
-                                for (final e in widget.allEntries) {
-                                  if (e.series.trim().toLowerCase() ==
-                                      name.toLowerCase()) {
-                                    _selectedIds.add(e.id);
-                                  }
-                                }
-                              });
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            if (!widget.singleEntryMode) ...[
-              const SizedBox(height: 14),
-              Row(
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${l10n.librarySeriesSelectEntries} (${_selectedIds.length})',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textMuted,
-                    ),
+                  ...formHeader,
+                  const SizedBox(height: 14),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 360;
+                      final countLabel = Text(
+                        '${l10n.librarySeriesSelectEntries} (${_selectedIds.length})',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textMuted,
+                        ),
+                      );
+                      final searchBox = SizedBox(
+                        width: isNarrow ? double.infinity : 190,
+                        height: 30,
+                        child: AppSearchField(
+                          hintText: l10n.librarySearchHint,
+                          debounceDuration: Duration.zero,
+                          onChanged: (v) => setState(() => _searchQuery = v),
+                        ),
+                      );
+                      if (isNarrow) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            countLabel,
+                            const SizedBox(height: 6),
+                            searchBox,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: countLabel),
+                          const SizedBox(width: 8),
+                          searchBox,
+                        ],
+                      );
+                    },
                   ),
-                  const Spacer(),
-                  SizedBox(
-                    width: 190,
-                    height: 30,
-                    child: AppSearchField(
-                      hintText: l10n.librarySearchHint,
-                      debounceDuration: Duration.zero,
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: 8),
               AppSegmentedPillBar<String>(
                 scrollable: true,
@@ -782,10 +811,15 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                     ),
                                     const SizedBox(width: 6),
                                     if (entry.hasSeries) ...[
-                                      AppBadge.pill(
-                                        label: entry.series.trim(),
-                                        variant: AppBadgeVariant.neutral,
-                                        fontSize: 9.5,
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 104,
+                                        ),
+                                        child: AppBadge.pill(
+                                          label: entry.series.trim(),
+                                          variant: AppBadgeVariant.neutral,
+                                          fontSize: 9.5,
+                                        ),
                                       ),
                                       const SizedBox(width: 4),
                                     ],
@@ -809,10 +843,9 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                         ),
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
+                ],
+              ),
+            ),
       footerLeading:
           widget.singleEntryMode && widget.initialSeriesName.trim().isNotEmpty
           ? AppActionButton(
@@ -827,7 +860,6 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.save,
           icon: Icons.check_rounded,

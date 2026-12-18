@@ -81,7 +81,6 @@ class AppConfirmDialog extends StatelessWidget {
           variant: AppActionButtonVariant.ghost,
           onPressed: cancelAction,
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: confirmLabel ?? context.maybeL10n?.confirm ?? '确定',
           variant: isDestructive

@@ -5,6 +5,7 @@ import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_number_slider.dart';
 import '../../../core/widgets/app_toggle_controls.dart';
@@ -128,6 +129,24 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
         _levels.add(level);
       }
     });
+  }
+
+  Future<void> _confirmDelete() async {
+    final l10n = context.l10n;
+    final displayName = widget.model.name.trim().isNotEmpty
+        ? widget.model.name.trim()
+        : widget.model.id;
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.settingsDeleteModel,
+      message: displayName,
+      confirmLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
+      isDestructive: true,
+    );
+    if (confirmed == true && mounted) {
+      Navigator.of(context).pop(const ModelProfileResult.deleted());
+    }
   }
 
   void _save() {
@@ -327,8 +346,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
               icon: Icons.delete_outline_rounded,
               label: l10n.settingsDeleteModel,
               color: colors.error,
-              onTap: () =>
-                  Navigator.of(context).pop(const ModelProfileResult.deleted()),
+              onTap: _confirmDelete,
             )
           : null,
       actions: [
@@ -338,7 +356,6 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: widget.isNew ? l10n.settingsAdd : l10n.save,
           height: SettingsMetrics.controlHeight,

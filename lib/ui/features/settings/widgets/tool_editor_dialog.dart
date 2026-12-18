@@ -151,7 +151,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
               AppActionButton(
                 label: l10n.close,
                 height: SettingsMetrics.controlHeight,
-                variant: AppActionButtonVariant.primary,
+                variant: AppActionButtonVariant.outlined,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ]
@@ -162,7 +162,6 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                 variant: AppActionButtonVariant.ghost,
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              const SizedBox(width: 8),
               AppActionButton(
                 label: l10n.toolSave,
                 height: SettingsMetrics.controlHeight,
@@ -253,41 +252,50 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
   }
 
   Widget _buildEditableFormBody(BuildContext context) {
+    final colors = context.colors;
     final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.toolFieldId),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _nameController,
-                    monospace: true,
-                    hintText: l10n.toolFieldIdHint,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.toolFieldName),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _labelController,
-                    hintText: l10n.toolFieldNameHint,
-                  ),
-                ],
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final idField = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SettingsFieldLabel(label: l10n.toolFieldId),
+                const SizedBox(height: 6),
+                SettingsTextField(
+                  controller: _nameController,
+                  monospace: true,
+                  hintText: l10n.toolFieldIdHint,
+                ),
+              ],
+            );
+            final nameField = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SettingsFieldLabel(label: l10n.toolFieldName),
+                const SizedBox(height: 6),
+                SettingsTextField(
+                  controller: _labelController,
+                  hintText: l10n.toolFieldNameHint,
+                ),
+              ],
+            );
+            if (constraints.maxWidth < 420) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [idField, const SizedBox(height: 10), nameField],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: idField),
+                const SizedBox(width: 12),
+                Expanded(child: nameField),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
         SettingsFieldLabel(label: l10n.toolFieldDescription),
@@ -303,18 +311,35 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ),
         ),
         const SizedBox(height: 12),
-        SettingsFieldLabel(
-          label: l10n.toolFieldSchema,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              SettingsInlineLink(
-                label: l10n.toolFormatSchema,
-                icon: Icons.auto_fix_high_rounded,
-                onTap: _formatSchemaJson,
+              Text(
+                l10n.toolFieldSchema,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textSecondary,
+                ),
               ),
-              const SizedBox(width: 8),
-              _buildCopySchemaAction(context),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SettingsInlineLink(
+                    label: l10n.toolFormatSchema,
+                    icon: Icons.auto_fix_high_rounded,
+                    onTap: _formatSchemaJson,
+                  ),
+                  _buildCopySchemaAction(context),
+                ],
+              ),
             ],
           ),
         ),

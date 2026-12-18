@@ -523,7 +523,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(null),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           key: const Key('cloud_sync_diff_confirm_button'),
           icon: Icons.cloud_done_outlined,

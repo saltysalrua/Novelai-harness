@@ -375,12 +375,13 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.skillBatchImportButton(_selectedIndices.length),
+          height: SettingsMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _selectedIndices.isEmpty
               ? null

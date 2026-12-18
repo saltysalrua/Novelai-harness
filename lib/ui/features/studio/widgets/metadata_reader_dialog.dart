@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
@@ -9,6 +11,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_collapsible_section.dart';
 import '../../../core/widgets/app_copyable_box.dart';
+import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_key_value_row.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/app_tool_chip.dart';
@@ -114,6 +117,19 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     final hasImage =
         widget.imageBytes != null && widget.imageBytes!.isNotEmpty;
     final screenSize = MediaQuery.sizeOf(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final hMargin = screenSize.width < 600 ? 24.0 : 32.0;
+    final vMargin = screenSize.height < 600 ? 24.0 : 40.0;
+    final safeBottom = math.max(mediaPadding.bottom, viewInsets.bottom);
+    final availWidth = math.max(
+      240.0,
+      screenSize.width - mediaPadding.horizontal - hMargin,
+    );
+    final availHeight = math.max(
+      200.0,
+      screenSize.height - mediaPadding.top - safeBottom - vMargin,
+    );
     final dialogWidth = hasImage
         ? (screenSize.width * 0.76).clamp(620.0, 1060.0)
         : (screenSize.width * 0.56).clamp(420.0, 680.0);
@@ -131,23 +147,25 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         Navigator.of(context).pop();
         return KeyEventResult.handled;
       },
-      child: Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: dialogWidth,
-            height: dialogHeight,
-            constraints: BoxConstraints(
-              maxWidth: screenSize.width - 32,
-              maxHeight: screenSize.height - 40,
-            ),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.borderDefault),
-              boxShadow: context.shadowDialog,
-            ),
-            clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: dialogWidth,
+              height: math.min(dialogHeight, availHeight),
+              constraints: BoxConstraints(
+                maxWidth: availWidth,
+                maxHeight: availHeight,
+              ),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: colors.borderDefault),
+                boxShadow: context.shadowDialog,
+              ),
+              clipBehavior: Clip.antiAlias,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 720;
@@ -254,6 +272,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -294,15 +313,13 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ],
           ),
         ),
-        IconButton(
-          icon: Icon(
-            Icons.close_rounded,
-            size: 18,
-            color: colors.textSecondary,
-          ),
-          splashRadius: 16,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        const SizedBox(width: 8),
+        AppIconButton(
+          icon: Icons.close_rounded,
+          size: 28,
+          iconSize: 17,
+          variant: AppIconButtonVariant.ghost,
+          tooltip: l10n.close,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -897,30 +914,35 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     ImageMetadataResult meta,
   ) {
     final l10n = context.l10n;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        AppActionButton(
-          label: l10n.close,
-          variant: AppActionButtonVariant.ghost,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        const SizedBox(width: 8),
-        AppActionButton(
-          icon: Icons.auto_fix_high_rounded,
-          label: l10n.metadataApplyToWorkbench,
-          variant: AppActionButtonVariant.primary,
-          onPressed: _selectedFields.isEmpty
-              ? null
-              : () {
-                  widget.viewModel.applyMetadataToWorkbench(
-                    meta,
-                    fields: _selectedFields,
-                  );
-                  Navigator.of(context).pop();
-                },
-        ),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          AppActionButton(
+            label: l10n.close,
+            variant: AppActionButtonVariant.ghost,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          AppActionButton(
+            icon: Icons.auto_fix_high_rounded,
+            label: l10n.metadataApplyToWorkbench,
+            variant: AppActionButtonVariant.primary,
+            onPressed: _selectedFields.isEmpty
+                ? null
+                : () {
+                    widget.viewModel.applyMetadataToWorkbench(
+                      meta,
+                      fields: _selectedFields,
+                    );
+                    Navigator.of(context).pop();
+                  },
+          ),
+        ],
+      ),
     );
   }
 }

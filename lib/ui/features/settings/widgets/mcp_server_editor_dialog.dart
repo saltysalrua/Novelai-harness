@@ -314,7 +314,6 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.save,
           height: SettingsMetrics.controlHeight,
@@ -392,7 +391,6 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
         AppActionButton(
           label: l10n.mcpImportJson,
           height: SettingsMetrics.controlHeight,

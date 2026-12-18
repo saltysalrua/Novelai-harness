@@ -16,6 +16,7 @@ import '../../../core/widgets/app_dialog_scaffold.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_prompt_dialog.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -263,70 +264,19 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   Future<void> _handleImport() async {
     final l10n = context.l10n;
-    final controller = TextEditingController();
-    try {
-      final result = await AppDialogScaffold.show<bool>(
-        context: context,
-        builder: (ctx) => AppDialogScaffold(
-          title: l10n.libraryImportDialogTitle,
-          width: 480,
-          minimalChrome: true,
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
-            child: TextField(
-              controller: controller,
-              maxLines: 6,
-              style: TextStyle(
-                fontSize: 12,
-                fontFamily: 'monospace',
-                color: ctx.colors.textPrimary,
-              ),
-              decoration: settingsSoftInputDecoration(
-                ctx,
-                hintText: '[{"title": "...", "prompt": "..."}]',
-                contentPadding: const EdgeInsets.all(12),
-              ),
-            ),
-          ),
-          actions: [
-            AppActionButton(
-              label: l10n.cancel,
-              variant: AppActionButtonVariant.ghost,
-              onPressed: () => Navigator.of(ctx).pop(false),
-            ),
-            const SizedBox(width: 8),
-            AppActionButton(
-              label: l10n.import,
-              variant: AppActionButtonVariant.primary,
-              onPressed: () => Navigator.of(ctx).pop(true),
-            ),
-          ],
-        ),
+    final count = await AppDialogScaffold.show<int>(
+      context: context,
+      builder: (ctx) => _PromptLibraryImportDialog(
+        onImport: widget.viewModel.library.importJson,
+      ),
+    );
+    if (count != null && mounted) {
+      showAppToast(
+        context,
+        message: l10n.libraryImportSuccess(count),
+        tone: AppToastTone.success,
+        duration: const Duration(seconds: 2),
       );
-
-      final text = controller.text.trim();
-      if (result == true && text.isNotEmpty) {
-        try {
-          final count = await widget.viewModel.library.importJson(text);
-          if (!mounted) return;
-          showAppToast(
-            context,
-            message: l10n.libraryImportSuccess(count),
-            tone: AppToastTone.success,
-            duration: const Duration(seconds: 2),
-          );
-        } catch (e) {
-          if (!mounted) return;
-          showAppToast(
-            context,
-            message: l10n.libraryImportFailed(e.toString()),
-            tone: AppToastTone.error,
-            duration: const Duration(seconds: 2),
-          );
-        }
-      }
-    } finally {
-      controller.dispose();
     }
   }
 
@@ -594,59 +544,26 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   Future<void> _renameSeries(String oldName) async {
     final l10n = context.l10n;
-    final controller = TextEditingController(text: oldName);
-    try {
-      final confirmed = await AppDialogScaffold.show<bool>(
-        context: context,
-        builder: (ctx) => AppDialogScaffold(
-          title: l10n.libraryMenuRenameSeries,
-          width: 400,
-          minimalChrome: true,
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              style: TextStyle(fontSize: 13, color: ctx.colors.textPrimary),
-              decoration: settingsSoftInputDecoration(
-                ctx,
-                hintText: l10n.librarySeriesNameHint,
-              ),
-              onSubmitted: (_) => Navigator.of(ctx).pop(true),
-            ),
-          ),
-          actions: [
-            AppActionButton(
-              label: l10n.cancel,
-              variant: AppActionButtonVariant.ghost,
-              onPressed: () => Navigator.of(ctx).pop(false),
-            ),
-            const SizedBox(width: 8),
-            AppActionButton(
-              label: l10n.save,
-              variant: AppActionButtonVariant.primary,
-              onPressed: () => Navigator.of(ctx).pop(true),
-            ),
-          ],
-        ),
-      );
-      final nextName = controller.text.trim();
-      if (confirmed == true && nextName.isNotEmpty && nextName != oldName) {
-        await widget.viewModel.library.renameSeries(oldName, nextName);
-        if (!mounted) return;
-        if (_activeSeriesFilter?.toLowerCase() == oldName.toLowerCase()) {
-          setState(() => _activeSeriesFilter = nextName);
-        }
-        showAppToast(
-          context,
-          message: l10n.librarySeriesUpdatedToast(nextName),
-          tone: AppToastTone.success,
-          duration: const Duration(milliseconds: 1400),
-        );
-      }
-    } finally {
-      controller.dispose();
+    final nextName = await showAppPromptDialog(
+      context,
+      title: l10n.libraryMenuRenameSeries,
+      initialValue: oldName,
+      hintText: l10n.librarySeriesNameHint,
+      confirmLabel: l10n.save,
+      cancelLabel: l10n.cancel,
+    );
+    if (nextName == null || nextName.isEmpty || nextName == oldName) return;
+    await widget.viewModel.library.renameSeries(oldName, nextName);
+    if (!mounted) return;
+    if (_activeSeriesFilter?.toLowerCase() == oldName.toLowerCase()) {
+      setState(() => _activeSeriesFilter = nextName);
     }
+    showAppToast(
+      context,
+      message: l10n.librarySeriesUpdatedToast(nextName),
+      tone: AppToastTone.success,
+      duration: const Duration(milliseconds: 1400),
+    );
   }
 
   Future<void> _confirmDissolveSeries(String seriesName) async {
@@ -898,4 +815,112 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
 
   void _mutateState(VoidCallback fn) => setState(fn);
+}
+
+/// 词库 JSON 导入弹窗：弹窗内校验并执行导入，格式出错时保留输入内容便于直接修正。
+class _PromptLibraryImportDialog extends StatefulWidget {
+  final Future<int> Function(String rawJson) onImport;
+
+  const _PromptLibraryImportDialog({required this.onImport});
+
+  @override
+  State<_PromptLibraryImportDialog> createState() =>
+      _PromptLibraryImportDialogState();
+}
+
+class _PromptLibraryImportDialogState
+    extends State<_PromptLibraryImportDialog> {
+  final TextEditingController _controller = TextEditingController();
+  final AppErrorShakeController _shakeController = AppErrorShakeController();
+  bool _importing = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_importing) return;
+    final l10n = context.l10n;
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _errorText = l10n.commonRequiredInput);
+      _shakeController.shake();
+      return;
+    }
+    setState(() {
+      _importing = true;
+      _errorText = null;
+    });
+    try {
+      final count = await widget.onImport(text);
+      if (!mounted) return;
+      Navigator.of(context).pop(count);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _errorText = l10n.libraryImportFailed(e.toString());
+      });
+      _shakeController.shake();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    return AppDialogScaffold(
+      title: l10n.libraryImportDialogTitle,
+      width: 500,
+      minimalChrome: true,
+      barrierDismissible: !_importing,
+      onClose: _importing ? null : () => Navigator.of(context).pop(),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 14),
+        child: AppErrorShake(
+          controller: _shakeController,
+          child: TextField(
+            controller: _controller,
+            enabled: !_importing,
+            minLines: 5,
+            maxLines: 10,
+            style: TextStyle(
+              fontSize: 12,
+              fontFamily: 'monospace',
+              height: 1.45,
+              color: colors.textPrimary,
+            ),
+            decoration: settingsSoftInputDecoration(
+              context,
+              hintText: '[{"title": "...", "prompt": "..."}]',
+              errorText: _errorText,
+              errorMaxLines: 3,
+              contentPadding: const EdgeInsets.all(12),
+            ),
+            onChanged: (_) {
+              if (_errorText != null) setState(() => _errorText = null);
+            },
+          ),
+        ),
+      ),
+      actions: [
+        AppActionButton(
+          label: l10n.cancel,
+          variant: AppActionButtonVariant.ghost,
+          onPressed: _importing ? null : () => Navigator.of(context).pop(),
+        ),
+        AppActionButton(
+          label: l10n.import,
+          variant: AppActionButtonVariant.primary,
+          isLoading: _importing,
+          onPressed: _importing ? null : _submit,
+        ),
+      ],
+    );
+  }
 }

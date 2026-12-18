@@ -499,7 +499,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                       ignoring: !selectedImage.isUnsaved,
                                       child: AppPanelReveal(
                                         visible: selectedImage.isUnsaved,
-                                        animateSize: true,
+                                        animateSize: false,
                                         enableBlur: false,
                                         slideOffset: AppMotionDistances.base,
                                         child: Padding(
