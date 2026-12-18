@@ -68,120 +68,138 @@ class ModelCacheSettings extends StatelessWidget {
         (value.mode != LlmCacheMode.auto && value.mode != LlmCacheMode.off) ||
         value.affinity != LlmCacheAffinity.off;
 
-    final tierPicker = AppSegmentedPillBar<_CacheTier>(
-      selectedValue: tier,
-      variant: AppPillVariant.soft,
-      scrollable: true,
-      onValueChanged: _selectTier,
-      items: [
-        AppSegmentedItem(
-          value: _CacheTier.off,
-          label: l10n.settingsCacheTierOff,
-        ),
-        AppSegmentedItem(
-          value: _CacheTier.standard,
-          label: l10n.settingsCacheTierStandard,
-        ),
-        AppSegmentedItem(
-          value: _CacheTier.long,
-          label: l10n.settingsCacheTierLong,
-        ),
-      ],
-    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 400;
 
-    final formatMode = value.mode == LlmCacheMode.off
-        ? LlmCacheMode.auto
-        : value.mode;
-    final formatDropdown = AppDropdown<LlmCacheMode>.simple(
-      value: formatMode,
-      items: const [
-        LlmCacheMode.auto,
-        LlmCacheMode.openai,
-        LlmCacheMode.anthropic,
-      ],
-      width: SettingsMetrics.dropdownWidth,
-      height: SettingsMetrics.controlHeight,
-      isExpanded: true,
-      labelOf: (mode) => switch (mode) {
-        LlmCacheMode.auto => l10n.settingsCacheModeAuto,
-        LlmCacheMode.off => l10n.settingsCacheModeOff,
-        LlmCacheMode.openai => 'OpenAI',
-        LlmCacheMode.anthropic => 'Anthropic',
-      },
-      onChanged: (mode) => onChanged(value.copyWith(mode: mode)),
-    );
+        final tierPicker = AppSegmentedPillBar<_CacheTier>(
+          selectedValue: tier,
+          variant: AppPillVariant.soft,
+          scrollable: true,
+          onValueChanged: _selectTier,
+          items: [
+            AppSegmentedItem(
+              value: _CacheTier.off,
+              label: l10n.settingsCacheTierOff,
+            ),
+            AppSegmentedItem(
+              value: _CacheTier.standard,
+              label: l10n.settingsCacheTierStandard,
+            ),
+            AppSegmentedItem(
+              value: _CacheTier.long,
+              label: l10n.settingsCacheTierLong,
+            ),
+          ],
+        );
 
-    final affinityDropdown = AppDropdown<LlmCacheAffinity>.simple(
-      value: value.affinity,
-      items: const [
-        LlmCacheAffinity.off,
-        LlmCacheAffinity.disabled,
-        LlmCacheAffinity.openai,
-        LlmCacheAffinity.openrouter,
-      ],
-      width: SettingsMetrics.dropdownWidth,
-      height: SettingsMetrics.controlHeight,
-      isExpanded: true,
-      labelOf: (affinity) => switch (affinity) {
-        LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
-        LlmCacheAffinity.disabled => l10n.settingsCacheAffinityDisabled,
-        LlmCacheAffinity.openai => 'OpenAI',
-        LlmCacheAffinity.openrouter => 'OpenRouter',
-      },
-      onChanged: (affinity) => onChanged(value.copyWith(affinity: affinity)),
-    );
+        final formatMode = value.mode == LlmCacheMode.off
+            ? LlmCacheMode.auto
+            : value.mode;
+        final formatDropdown = AppDropdown<LlmCacheMode>.simple(
+          value: formatMode,
+          items: const [
+            LlmCacheMode.auto,
+            LlmCacheMode.openai,
+            LlmCacheMode.anthropic,
+          ],
+          width: isNarrow ? null : SettingsMetrics.dropdownWidth,
+          height: SettingsMetrics.controlHeight,
+          isExpanded: true,
+          labelOf: (mode) => switch (mode) {
+            LlmCacheMode.auto => l10n.settingsCacheModeAuto,
+            LlmCacheMode.off => l10n.settingsCacheModeOff,
+            LlmCacheMode.openai => 'OpenAI',
+            LlmCacheMode.anthropic => 'Anthropic',
+          },
+          onChanged: (mode) => onChanged(value.copyWith(mode: mode)),
+        );
 
-    final advancedSection = AppPanelReveal(
-      visible: tier != _CacheTier.off,
-      enableBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: AppCollapsibleSection(
-          title: l10n.settingsCacheAdvanced,
-          isCard: !embedded,
-          initiallyExpanded: hasCustomAdvanced,
-          headerPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          contentPadding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+        final affinityDropdown = AppDropdown<LlmCacheAffinity>.simple(
+          value: value.affinity,
+          items: const [
+            LlmCacheAffinity.off,
+            LlmCacheAffinity.disabled,
+            LlmCacheAffinity.openai,
+            LlmCacheAffinity.openrouter,
+          ],
+          width: isNarrow ? null : SettingsMetrics.dropdownWidth,
+          height: SettingsMetrics.controlHeight,
+          isExpanded: true,
+          labelOf: (affinity) => switch (affinity) {
+            LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
+            LlmCacheAffinity.disabled => l10n.settingsCacheAffinityDisabled,
+            LlmCacheAffinity.openai => 'OpenAI',
+            LlmCacheAffinity.openrouter => 'OpenRouter',
+          },
+          onChanged: (affinity) => onChanged(value.copyWith(affinity: affinity)),
+        );
+
+        final advancedSection = AppPanelReveal(
+          visible: tier != _CacheTier.off,
+          enableBlur: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: AppCollapsibleSection(
+              title: l10n.settingsCacheAdvanced,
+              isCard: !embedded,
+              initiallyExpanded: hasCustomAdvanced,
+              headerPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              contentPadding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _EmbeddedRow(
+                    label: l10n.settingsCacheFormatOverride,
+                    control: formatDropdown,
+                    stacked: isNarrow,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _EmbeddedRow(
+                    label: l10n.settingsCacheAffinity,
+                    control: affinityDropdown,
+                    stacked: isNarrow,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        if (!embedded) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSettingTile(title: l10n.settingsCachePolicy, control: tierPicker),
+              advancedSection,
+            ],
+          );
+        }
+
+        return SettingsSoftContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _EmbeddedRow(
-                label: l10n.settingsCacheFormatOverride,
-                control: formatDropdown,
+                label: l10n.settingsCachePolicy,
+                stacked: isNarrow,
+                expandControl: !isNarrow,
+                control: isNarrow
+                    ? tierPicker
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: tierPicker,
+                      ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _EmbeddedRow(
-                label: l10n.settingsCacheAffinity,
-                control: affinityDropdown,
-              ),
+              advancedSection,
             ],
           ),
-        ),
-      ),
-    );
-
-    if (!embedded) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSettingTile(title: l10n.settingsCachePolicy, control: tierPicker),
-          advancedSection,
-        ],
-      );
-    }
-
-    return SettingsSoftContainer(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _EmbeddedRow(
-            label: l10n.settingsCachePolicy,
-            control: Flexible(child: Align(alignment: Alignment.centerRight, child: tierPicker)),
-          ),
-          advancedSection,
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -189,22 +207,38 @@ class ModelCacheSettings extends StatelessWidget {
 class _EmbeddedRow extends StatelessWidget {
   final String label;
   final Widget control;
+  final bool stacked;
+  final bool expandControl;
 
-  const _EmbeddedRow({required this.label, required this.control});
+  const _EmbeddedRow({
+    required this.label,
+    required this.control,
+    this.stacked = false,
+    this.expandControl = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final labelWidget = Text(
+      label,
+      style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          labelWidget,
+          const SizedBox(height: 6),
+          control,
+        ],
+      );
+    }
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
-          ),
-        ),
+        if (expandControl) labelWidget else Expanded(child: labelWidget),
         const SizedBox(width: AppSpacing.md),
-        control,
+        if (expandControl) Expanded(child: control) else control,
       ],
     );
   }

@@ -486,6 +486,7 @@ class _DesktopHorizontalScrollerState
         child: SingleChildScrollView(
           controller: _controller,
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 1),
           child: widget.child,
         ),
       ),

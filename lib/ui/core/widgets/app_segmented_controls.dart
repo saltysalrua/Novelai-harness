@@ -488,8 +488,16 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         key: itemKey,
         constraints: BoxConstraints(minHeight: widget.minHeight),
         padding: widget.itemPadding,
+        // 测量前后始终保留同等边框占位 (1px 或底部 2px)，避免首帧测得高度含边框、
+        // 次帧撤掉 decoration 后 Row 缩窄 2px，导致选中指示器底部描边被横向滚动视口裁掉 1~2px。
         decoration: hasMeasured
-            ? null
+            ? BoxDecoration(
+                border: widget.variant == AppPillVariant.underline
+                    ? const Border(
+                        bottom: BorderSide(color: Colors.transparent, width: 2),
+                      )
+                    : Border.all(color: Colors.transparent),
+              )
             : BoxDecoration(
                 color: bg,
                 borderRadius: widget.variant == AppPillVariant.underline
