@@ -336,10 +336,14 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         final mediaPadding = MediaQuery.paddingOf(overlayContext);
         final viewInsets = MediaQuery.viewInsetsOf(overlayContext);
         final platform = Theme.of(overlayContext).platform;
-        final isMobileBar =
+        final isTouchPlatform =
             platform == TargetPlatform.android ||
-            platform == TargetPlatform.iOS ||
-            screenSize.width < 600;
+            platform == TargetPlatform.iOS;
+        // 窄屏始终使用键盘顶部单行建议条；平板横屏等宽屏仅在软键盘弹出时切换为单行条，
+        // 宽屏无软键盘（外接键盘 / 桌面多栏）继续沿用右侧悬浮完整补全卡。
+        final isMobileBar =
+            screenSize.width < 600 ||
+            (isTouchPlatform && viewInsets.bottom > 0);
 
         if (isMobileBar) {
           final bottomInset = viewInsets.bottom > 0
