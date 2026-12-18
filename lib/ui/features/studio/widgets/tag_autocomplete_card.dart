@@ -19,6 +19,12 @@ class TagAutocompleteCard extends StatefulWidget {
   /// 是否为键盘按键导航触发 (键盘导航时平滑滚动入视野，鼠标 hover 绝不触发滚动)
   final bool isKeyboardNavigated;
 
+  /// 是否使用标准 onTap 代替 onTapDown (移动端触摸滑动列表时防误触上屏)
+  final bool useTapOnSelect;
+
+  /// 卡片最大高度 (默认 320，移动端展开时按键盘上方剩余空间动态约束)
+  final double maxHeight;
+
   final ValueChanged<TagSuggestion> onSelect;
   final ValueChanged<int> onHover;
 
@@ -29,6 +35,8 @@ class TagAutocompleteCard extends StatefulWidget {
     required this.query,
     this.showTranslation = true,
     this.isKeyboardNavigated = false,
+    this.useTapOnSelect = false,
+    this.maxHeight = 320,
     required this.onSelect,
     required this.onHover,
   });
@@ -136,7 +144,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 320),
+          constraints: BoxConstraints(maxHeight: widget.maxHeight),
           child: ListView.separated(
             controller: _scrollController,
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -151,129 +159,138 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
                   ? _itemKeys[index]
                   : null;
 
-              return Container(
-                key: itemKey,
-                child: MouseRegion(
-                  onHover: (e) => _handlePointerHover(e, index),
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (_) {
-                      // 立即在 pointer down 时执行精准上屏
-                      widget.onSelect(item);
-                    },
-                    child: AnimatedContainer(
-                      duration: AppMotion.resolveDuration(
-                        context,
-                        AppMotionDurations.micro,
-                      ),
-                      curve: AppMotionCurves.smoothOut,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      color: isSelected
-                          ? colors.primary.withValues(alpha: 0.08)
-                          : colors.primary.withValues(alpha: 0.0),
-                      child: Row(
+              final tileBody = AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.micro,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: widget.useTapOnSelect ? 9 : 6,
+                ),
+                color: isSelected && !widget.useTapOnSelect
+                    ? colors.primary.withValues(alpha: 0.08)
+                    : colors.primary.withValues(alpha: 0.0),
+                child: Row(
+                  children: [
+                    // 分类标识胶囊
+                    TagCategoryPill(
+                      category: item.category,
+                      customLabel: item.customCategoryLabel,
+                    ),
+                    const SizedBox(width: 8),
+
+                    // 英文 Tag + 匹配高亮
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          // 分类标识胶囊
-                          TagCategoryPill(
-                            category: item.category,
-                            customLabel: item.customCategoryLabel,
+                          _buildHighlightedTag(
+                            context,
+                            item.tag,
+                            widget.query,
+                            isSelected && !widget.useTapOnSelect,
                           ),
-                          const SizedBox(width: 8),
-
-                          // 英文 Tag + 匹配高亮
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildHighlightedTag(
-                                  context,
-                                  item.tag,
-                                  widget.query,
-                                  isSelected,
+                          if (widget.showTranslation &&
+                              item.translation != null &&
+                              item.translation!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Text(
+                                item.translation!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isSelected && !widget.useTapOnSelect
+                                      ? colors.primary
+                                      : colors.textSecondary,
                                 ),
-                                if (widget.showTranslation &&
-                                    item.translation != null &&
-                                    item.translation!.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 1),
-                                    child: Text(
-                                      item.translation!,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: isSelected
-                                            ? colors.primary
-                                            : colors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                              ),
                             ),
-                          ),
-
-                          // 词库特殊标识 / 别名 / 热度统计
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (item.isPromptCombo)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.mutedBackground,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: colors.textSecondary.withValues(
-                                        alpha: 0.3,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.collections_bookmark_outlined,
-                                        size: 10,
-                                        color: colors.textPrimary,
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        l10n.tabLibrary,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                TagCountText(
-                                  formattedCount: item.formattedCount,
-                                ),
-                              if (item.matchedAlias != null)
-                                Text(
-                                  l10n.tagAcAlias(item.matchedAlias!),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: colors.textMuted,
-                                  ),
-                                ),
-                            ],
-                          ),
                         ],
                       ),
                     ),
-                  ),
+
+                    const SizedBox(width: 6),
+
+                    // 词库特殊标识 / 别名 / 热度统计
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (item.isPromptCombo)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.mutedBackground,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: colors.textSecondary.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.collections_bookmark_outlined,
+                                  size: 10,
+                                  color: colors.textPrimary,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  l10n.tabLibrary,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          TagCountText(formattedCount: item.formattedCount),
+                        if (item.matchedAlias != null)
+                          Text(
+                            l10n.tagAcAlias(item.matchedAlias!),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
+              );
+
+              return Container(
+                key: itemKey,
+                child: widget.useTapOnSelect
+                    ? InkWell(
+                        onTap: () => widget.onSelect(item),
+                        child: tileBody,
+                      )
+                    : MouseRegion(
+                        onHover: (e) => _handlePointerHover(e, index),
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (_) {
+                            // 桌面端鼠标在 pointer down 时精准上屏
+                            widget.onSelect(item);
+                          },
+                          child: tileBody,
+                        ),
+                      ),
               );
             },
           ),
@@ -322,6 +339,277 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               decoration: TextDecoration.underline,
+            ),
+          ),
+          if (after.isNotEmpty) TextSpan(text: after),
+        ],
+      ),
+    );
+  }
+}
+
+/// 移动端贴合软键盘顶部的横向自动补全候选栏：
+/// - 默认呈单行横向滚动胶囊条，贴在键盘正上方零遮挡输入框；
+/// - 使用标准 `InkWell(onTap)`，滑动浏览候选项绝不误触上屏；
+/// - 右侧支持一键向上展开完整竖排列表（查看热度/别名）与一键收起（不关闭键盘）。
+class MobileTagAutocompleteBar extends StatelessWidget {
+  final List<TagSuggestion> suggestions;
+  final String query;
+  final bool showTranslation;
+  final bool expanded;
+  final double maxExpandedHeight;
+  final ValueChanged<TagSuggestion> onSelect;
+  final VoidCallback onToggleExpand;
+  final VoidCallback onDismiss;
+
+  const MobileTagAutocompleteBar({
+    super.key,
+    required this.suggestions,
+    required this.query,
+    required this.showTranslation,
+    required this.expanded,
+    required this.maxExpandedHeight,
+    required this.onSelect,
+    required this.onToggleExpand,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final hasAnyTranslation =
+        showTranslation &&
+        suggestions.any(
+          (s) => s.translation != null && s.translation!.isNotEmpty,
+        );
+    final barHeight = hasAnyTranslation ? 52.0 : 44.0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (expanded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: TagAutocompleteCard(
+              suggestions: suggestions,
+              selectedIndex: 0,
+              query: query,
+              showTranslation: showTranslation,
+              useTapOnSelect: true,
+              maxHeight: maxExpandedHeight,
+              onSelect: onSelect,
+              onHover: (_) {},
+            ),
+          ),
+        Material(
+          color: colors.cardBackground,
+          elevation: 0,
+          child: Container(
+            height: barHeight,
+            decoration: BoxDecoration(
+              color: colors.cardBackground,
+              border: Border(
+                top: BorderSide(color: colors.borderDefault),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, -2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    itemCount: suggestions.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (context, index) => _MobileTagChip(
+                      item: suggestions[index],
+                      query: query,
+                      showTranslation: showTranslation,
+                      onTap: () => onSelect(suggestions[index]),
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 22,
+                  color: colors.borderSubtle,
+                ),
+                if (suggestions.length > 1)
+                  InkWell(
+                    onTap: onToggleExpand,
+                    child: SizedBox(
+                      width: 38,
+                      height: barHeight,
+                      child: Icon(
+                        expanded
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_up_rounded,
+                        size: 20,
+                        color: expanded ? colors.primary : colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                InkWell(
+                  onTap: onDismiss,
+                  child: SizedBox(
+                    width: 38,
+                    height: barHeight,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MobileTagChip extends StatelessWidget {
+  final TagSuggestion item;
+  final String query;
+  final bool showTranslation;
+  final VoidCallback onTap;
+
+  const _MobileTagChip({
+    required this.item,
+    required this.query,
+    required this.showTranslation,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final categoryColor = item.customCategoryLabel != null
+        ? colors.primary
+        : context.tagCategoryColor(item.category);
+    final hasTranslation =
+        showTranslation &&
+        item.translation != null &&
+        item.translation!.isNotEmpty;
+
+    return Material(
+      color: colors.elevatedBackground,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (item.isPromptCombo)
+                Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: Icon(
+                    Icons.collections_bookmark_outlined,
+                    size: 12,
+                    color: colors.primary,
+                  ),
+                )
+              else
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: categoryColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildCompactHighlightedTag(context, item.tag, query),
+                    if (hasTranslation)
+                      Text(
+                        item.translation!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.15,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactHighlightedTag(
+    BuildContext context,
+    String tag,
+    String q,
+  ) {
+    final colors = context.colors;
+    final lowerTag = tag.toLowerCase();
+    final lowerQ = q.toLowerCase();
+    final matchIndex = lowerQ.isEmpty ? -1 : lowerTag.indexOf(lowerQ);
+
+    final baseStyle = TextStyle(
+      fontSize: 12.5,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+      color: colors.textPrimary,
+    );
+
+    if (matchIndex < 0) {
+      return Text(
+        tag,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: baseStyle,
+      );
+    }
+
+    final before = tag.substring(0, matchIndex);
+    final match = tag.substring(matchIndex, matchIndex + q.length);
+    final after = tag.substring(matchIndex + q.length);
+
+    return Text.rich(
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      TextSpan(
+        style: baseStyle,
+        children: [
+          if (before.isNotEmpty) TextSpan(text: before),
+          TextSpan(
+            text: match,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: colors.primary,
             ),
           ),
           if (after.isNotEmpty) TextSpan(text: after),

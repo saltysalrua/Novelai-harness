@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -52,6 +53,8 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   List<TagSuggestion> _suggestions = [];
   int _selectedIndex = 0;
   String _activeQuery = '';
+  String? _dismissedQuery;
+  bool _mobileExpanded = false;
   int _replaceStart = 0;
   int _replaceEnd = 0;
   int _fullSegmentEnd = 0;
@@ -148,11 +151,20 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
     final queryData = PromptAstEngine.extractActiveQuery(text, selection.start);
     if (queryData == null || queryData.query.isEmpty) {
+      _dismissedQuery = null;
       _hideOverlay();
       return;
     }
 
     final q = queryData.query;
+    if (_dismissedQuery != null && _dismissedQuery == q) {
+      _hideOverlay();
+      return;
+    }
+    if (_dismissedQuery != null && _dismissedQuery != q) {
+      _dismissedQuery = null;
+    }
+
     _replaceStart = queryData.replaceStart;
     _replaceEnd = queryData.replaceEnd;
     _fullSegmentEnd = queryData.fullSegmentEnd;
@@ -164,6 +176,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     }
 
     _activeQuery = q;
+    _mobileExpanded = false;
     final epoch = ++_searchEpoch;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 80), () {
@@ -261,6 +274,14 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     _searchEpoch++;
     _dismissOverlayOnly();
     _activeQuery = '';
+    _mobileExpanded = false;
+  }
+
+  /// 移动端用户主动点关闭：记住被手动关闭的查询词，保持输入框焦点与软键盘不收起，
+  /// 直到查询词改变才重新弹出。
+  void _dismissCurrentQuery() {
+    _dismissedQuery = _activeQuery;
+    _hideOverlay();
   }
 
   /// 仅移除悬浮卡片但保留当前查询词 (在线慢路径检索期间先收起旧结果，
@@ -310,39 +331,80 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
   OverlayEntry _createOverlayEntry() {
     return OverlayEntry(
-      builder: (context) {
-        final renderBox = this.context.findRenderObject() as RenderBox?;
-        final screenSize = MediaQuery.sizeOf(context);
+      builder: (overlayContext) {
+        final screenSize = MediaQuery.sizeOf(overlayContext);
+        final mediaPadding = MediaQuery.paddingOf(overlayContext);
+        final viewInsets = MediaQuery.viewInsetsOf(overlayContext);
+        final platform = Theme.of(overlayContext).platform;
+        final isMobileBar =
+            platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS ||
+            screenSize.width < 600;
+
+        if (isMobileBar) {
+          final bottomInset = viewInsets.bottom > 0
+              ? viewInsets.bottom
+              : mediaPadding.bottom;
+          final availAboveBar =
+              screenSize.height - bottomInset - mediaPadding.top - 120.0;
+          final maxExpandedHeight = availAboveBar.clamp(120.0, 240.0);
+
+          return Positioned(
+            left: 0,
+            right: 0,
+            bottom: bottomInset,
+            child: TextFieldTapRegion(
+              child: RepaintBoundary(
+                child: MobileTagAutocompleteBar(
+                  suggestions: _suggestions,
+                  query: _activeQuery,
+                  showTranslation: widget.showTranslation,
+                  expanded: _mobileExpanded,
+                  maxExpandedHeight: maxExpandedHeight,
+                  onSelect: _applySuggestion,
+                  onToggleExpand: () {
+                    _mobileExpanded = !_mobileExpanded;
+                    _overlayEntry?.markNeedsBuild();
+                  },
+                  onDismiss: _dismissCurrentQuery,
+                ),
+              ),
+            ),
+          );
+        }
+
+        final renderBox = context.findRenderObject() as RenderBox?;
         bool placeOnRight = true;
         double caretY = _cachedCaretY;
+        final cardWidth = math.min(320.0, screenSize.width - 16.0);
 
         if (renderBox != null && renderBox.hasSize) {
           // 窗口全局坐标 → Overlay 布局坐标 (UI 缩放感知)：
           // globalOffset 是窗口坐标，而 screenSize 是缩放后逻辑屏幕尺寸，
           // 直接比较在 zoom≠1 时左右翻转与底部防溢出判定全部失真
           final anchorInOverlay = globalToOverlayOf(
-            context,
+            overlayContext,
             renderBox.localToGlobal(Offset.zero),
             rootOverlay: false,
           );
           final rightEdge = anchorInOverlay.dx + renderBox.size.width;
-          if (rightEdge + 340 > screenSize.width ||
+          if (rightEdge + cardWidth + 20 > screenSize.width ||
               renderBox.size.width > screenSize.width * 0.6) {
             placeOnRight = false;
           }
 
-          // 屏幕底部防溢出保护：若光标处弹出卡片会超出屏幕底边缘，适度上移
+          // 屏幕底部防溢出保护：若光标处弹出卡片会超出屏幕底边缘 (扣除软键盘)，适度上移
+          final safeBottom = screenSize.height - viewInsets.bottom - 20;
           final globalCaretY = anchorInOverlay.dy + caretY;
           const estimatedCardHeight = 280.0;
-          if (globalCaretY + estimatedCardHeight > screenSize.height - 20) {
-            final overflow =
-                (globalCaretY + estimatedCardHeight) - (screenSize.height - 20);
+          if (globalCaretY + estimatedCardHeight > safeBottom) {
+            final overflow = (globalCaretY + estimatedCardHeight) - safeBottom;
             caretY = (caretY - overflow).clamp(0.0, double.infinity);
           }
         }
 
         return Positioned(
-          width: 320,
+          width: cardWidth,
           child: CompositedTransformFollower(
             link: _layerLink,
             showWhenUnlinked: false,
@@ -351,44 +413,46 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
                 : Alignment.bottomLeft,
             followerAnchor: Alignment.topLeft,
             offset: placeOnRight ? Offset(12, caretY) : Offset(0, caretY + 24),
-            child: RepaintBoundary(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0.0, end: 1.0),
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                builder: (context, t, child) {
-                  if (t >= 1.0) return child!;
-                  final scale =
-                      AppMotionScales.dropdown +
-                      (1.0 - AppMotionScales.dropdown) * t;
-                  return Opacity(
-                    opacity: t.clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: scale,
-                      alignment: placeOnRight
-                          ? Alignment.topLeft
-                          : Alignment.topCenter,
-                      child: child,
-                    ),
-                  );
-                },
-                child: TagAutocompleteCard(
-                  suggestions: _suggestions,
-                  selectedIndex: _selectedIndex,
-                  query: _activeQuery,
-                  showTranslation: widget.showTranslation,
-                  isKeyboardNavigated: _isKeyboardNavigating,
-                  onSelect: _applySuggestion,
-                  onHover: (idx) {
-                    if (_selectedIndex != idx) {
-                      _selectedIndex = idx;
-                      _isKeyboardNavigating = false;
-                      _overlayEntry?.markNeedsBuild();
-                    }
+            child: TextFieldTapRegion(
+              child: RepaintBoundary(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0.0, end: 1.0),
+                  duration: AppMotion.resolveDuration(
+                    overlayContext,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  builder: (context, t, child) {
+                    if (t >= 1.0) return child!;
+                    final scale =
+                        AppMotionScales.dropdown +
+                        (1.0 - AppMotionScales.dropdown) * t;
+                    return Opacity(
+                      opacity: t.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: scale,
+                        alignment: placeOnRight
+                            ? Alignment.topLeft
+                            : Alignment.topCenter,
+                        child: child,
+                      ),
+                    );
                   },
+                  child: TagAutocompleteCard(
+                    suggestions: _suggestions,
+                    selectedIndex: _selectedIndex,
+                    query: _activeQuery,
+                    showTranslation: widget.showTranslation,
+                    isKeyboardNavigated: _isKeyboardNavigating,
+                    onSelect: _applySuggestion,
+                    onHover: (idx) {
+                      if (_selectedIndex != idx) {
+                        _selectedIndex = idx;
+                        _isKeyboardNavigating = false;
+                        _overlayEntry?.markNeedsBuild();
+                      }
+                    },
+                  ),
                 ),
               ),
             ),
