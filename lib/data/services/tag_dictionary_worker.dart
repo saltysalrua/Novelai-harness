@@ -209,7 +209,8 @@ int _buildSqliteDatabaseFromTsv(
   ''');
   db.execute("INSERT INTO tags_fts(tags_fts) VALUES('rebuild');");
   db.execute('COMMIT;');
-  db.execute('PRAGMA journal_mode = WAL;');
+  // 词库构建完成后仅以只读模式查询；切回 DELETE 避免 Windows 下遗留 -wal/-shm 文件锁导致热替换 rename errno=5
+  db.execute('PRAGMA journal_mode = DELETE;');
   db.execute('PRAGMA synchronous = NORMAL;');
   return inserted;
 }

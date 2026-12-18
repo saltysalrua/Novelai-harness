@@ -245,7 +245,7 @@ class TagDictionaryUpdateService {
   }
 
   static final RegExp _staleTempFilePattern = RegExp(
-    r'^(?:tag_download_\d+\.tmp\.sqlite|danbooru(?:\.[^.]+)?\.tmp\.tsv)$',
+    r'^(?:tag_download_\d+\.tmp\.sqlite|danbooru(?:\.[^.]+)?\.tmp\.tsv|danbooru_dict\.db(?:\.\d+)?\.tmp)$',
   );
 
   /// 清理上次更新中途崩溃/强杀残留的词库临时文件 (tag_download_*.tmp.sqlite / danbooru*.tmp.tsv)

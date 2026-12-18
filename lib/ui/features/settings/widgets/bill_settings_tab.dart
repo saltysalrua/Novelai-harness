@@ -118,15 +118,6 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
     });
   }
 
-  String _hitRateLabel(TokenUsage usage) {
-    final rate = usage.cacheHitRate;
-    if (rate != null) return '${(rate * 100).toStringAsFixed(1)}%';
-    if (usage.totalInput == 0) return '-';
-    return usage.cacheRead > 0
-        ? context.l10n.cacheUsagePartial
-        : context.l10n.cacheUsageUnreported;
-  }
-
   String _periodLabel(AppLocalizations l10n, BillPeriod period) =>
       switch (period) {
         BillPeriod.today => l10n.billPeriodToday,
@@ -338,7 +329,12 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                 ),
                 BillKpiItem(
                   label: l10n.billMetricCacheHitRate,
-                  value: _hitRateLabel(filteredUsage),
+                  value: '',
+                  valueBuilder: (_, style) => BillCacheHitValue(
+                    usage: filteredUsage,
+                    textStyle: style,
+                    badgeSize: 13.5,
+                  ),
                 ),
               ],
             ),
@@ -364,7 +360,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                   : null,
             )
           else if (isCompact)
-            BillModelCardList(rows: filtered, hitRateLabel: _hitRateLabel)
+            BillModelCardList(rows: filtered)
           else
             BillModelTable(
               rows: filtered,
@@ -372,7 +368,6 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
               totalUsage: filteredUsage,
               totalCostUsd: filteredCost,
               hasAnyPriced: pricedCount > 0,
-              hitRateLabel: _hitRateLabel,
             ),
         ],
       ),

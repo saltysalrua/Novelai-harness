@@ -657,8 +657,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
       if (!needsPush && !needsPull) continue;
 
-      final localCount = _ledgerRecordCount(local);
-      final remoteCount = rInline != null ? _ledgerRecordCount(rInline) : null;
+      final localSummary = local != null ? _formatLedgerBucketSummary(local) : null;
+      final remoteSummary = hasRemote
+          ? (rInline != null ? _formatLedgerBucketSummary(rInline) : '云端压缩归档')
+          : null;
       final action = needsPull && !needsPush
           ? CloudSyncDiffAction.download
           : CloudSyncDiffAction.upload;
@@ -681,10 +683,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
             title: '用量账单 · $month',
             subtitle: needsPull && needsPush ? '按月幂等双向合并' : '月度账单分桶',
             action: action,
-            localSummary: local != null ? '$localCount 条请求记录' : null,
-            remoteSummary: hasRemote
-                ? (remoteCount != null ? '$remoteCount 条请求记录' : '云端压缩归档')
-                : null,
+            localSummary: localSummary,
+            remoteSummary: remoteSummary,
             defaultResolution: defRes,
           ),
         ),
@@ -700,12 +700,73 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
   }
 
-  int _ledgerRecordCount(Map<String, dynamic>? bucket) {
-    if (bucket == null) return 0;
-    final recs = bucket['records'];
-    if (recs is Map) return recs.length;
-    if (recs is List) return recs.length;
-    return bucket.length;
+  String _formatLedgerBucketSummary(Map<String, dynamic> bucket) {
+    final counts = _ledgerBucketCounts(bucket);
+    if (counts.requests > 0 && counts.images > 0) {
+      return '${counts.requests} 条请求 · ${counts.images} 张生图';
+    }
+    if (counts.images > 0) {
+      return '${counts.images} 张生图';
+    }
+    return '${counts.requests} 条请求记录';
+  }
+
+  ({int requests, int images}) _ledgerBucketCounts(
+    Map<String, dynamic> bucket,
+  ) {
+    var requests = 0;
+    final keys = bucket['keys'];
+    if (keys is Map) {
+      requests += keys.length;
+    } else if (bucket['records'] is Map) {
+      requests += (bucket['records'] as Map).length;
+    } else if (bucket['records'] is List) {
+      requests += (bucket['records'] as List).length;
+    }
+
+    final archivedDays = bucket['archivedDays'];
+    if (archivedDays is Map) {
+      for (final providers in archivedDays.values) {
+        if (providers is! Map) continue;
+        for (final models in providers.values) {
+          if (models is! Map) continue;
+          for (final leaf in models.values) {
+            if (leaf is Map) {
+              requests += (leaf['requests'] as num?)?.toInt() ?? 0;
+            }
+          }
+        }
+      }
+    }
+
+    var images = 0;
+    final imageKeys = bucket['imageKeys'];
+    if (imageKeys is Map) {
+      for (final rec in imageKeys.values) {
+        if (rec is Map) {
+          final count = (rec['count'] as num?)?.toInt() ?? 1;
+          if (count > 0) images += count;
+        }
+      }
+    }
+
+    final archivedImageDays = bucket['archivedImageDays'];
+    if (archivedImageDays is Map) {
+      for (final sources in archivedImageDays.values) {
+        if (sources is! Map) continue;
+        for (final models in sources.values) {
+          if (models is! Map) continue;
+          for (final leaf in models.values) {
+            if (leaf is Map) {
+              final count = (leaf['count'] as num?)?.toInt() ?? 0;
+              if (count > 0) images += count;
+            }
+          }
+        }
+      }
+    }
+
+    return (requests: requests, images: images);
   }
 
 }

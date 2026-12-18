@@ -2240,6 +2240,18 @@ abstract class AppLocalizations {
   /// **'缓存命中率'**
   String get billMetricCacheHitRate;
 
+  /// No description provided for @billCacheHitUnreportedReason.
+  ///
+  /// In zh, this message translates to:
+  /// **'未报告缓存读数，已按 0% 命中计入'**
+  String get billCacheHitUnreportedReason;
+
+  /// No description provided for @billCacheHitPartialReason.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分请求未报告缓存读数，未报告部分已按 0% 命中计入'**
+  String get billCacheHitPartialReason;
+
   /// No description provided for @billMetricImageTotal.
   ///
   /// In zh, this message translates to:

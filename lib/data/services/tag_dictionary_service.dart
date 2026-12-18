@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Directory, File, GZipCodec;
+import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -44,11 +44,14 @@ class TagDictionaryService {
 
   Database? _db;
   PreparedStatement? _lookupStmt;
+  String? _canonicalDbPath;
   String? _dbPath;
   bool _loaded = false;
   bool _loadedFromInstalled = false;
   int _entryCount = 0;
   int _revision = 0;
+  int _activeSearchCount = 0;
+  Completer<void>? _searchDrainCompleter;
   Future<void> _replaceQueue = Future.value();
   Future<void>? _loadingFuture;
 
@@ -109,15 +112,16 @@ class TagDictionaryService {
   }
 
   Future<String?> _resolveDbPath() async {
-    if (_dbPath != null) return _dbPath;
+    if (_canonicalDbPath != null) return _canonicalDbPath;
     try {
       final dir = await getApplicationSupportDirectory();
       final dbDir = Directory(p.join(dir.path, 'tagdict'));
       if (!dbDir.existsSync()) {
         dbDir.createSync(recursive: true);
       }
-      _dbPath = p.join(dbDir.path, _dbFileName);
-      return _dbPath;
+      _canonicalDbPath = p.join(dbDir.path, _dbFileName);
+      _dbPath ??= _canonicalDbPath;
+      return _canonicalDbPath;
     } catch (_) {
       // 纯 Dart / 无 path_provider 绑定的测试环境回退内存 SQLite
       return null;
@@ -200,13 +204,18 @@ class TagDictionaryService {
       return;
     }
 
-    final tmpPath = '$dbPath.tmp';
+    final tmpPath = '$dbPath.${DateTime.now().microsecondsSinceEpoch}.tmp';
     final total = await runIsolated(_buildDiskDbFromTsvTask, (
       tmpPath: tmpPath,
       rawTsv: rawTsv,
       fromInstalled: fromInstalled,
     ));
-    _atomicReplaceAndOpen(tmpPath, dbPath, total, fromInstalled: fromInstalled);
+    await _atomicReplaceAndOpen(
+      tmpPath,
+      dbPath,
+      total,
+      fromInstalled: fromInstalled,
+    );
   }
 
   Future<void> _rebuildFromGzip(Uint8List compressed) async {
@@ -219,32 +228,119 @@ class TagDictionaryService {
       return;
     }
 
-    final tmpPath = '$dbPath.tmp';
+    final tmpPath = '$dbPath.${DateTime.now().microsecondsSinceEpoch}.tmp';
     final total = await runIsolated(_buildDiskDbFromGzipTask, (
       tmpPath: tmpPath,
       gzipBytes: IsolateBytes(compressed),
       fromInstalled: false,
     ));
-    _atomicReplaceAndOpen(tmpPath, dbPath, total, fromInstalled: false);
+    await _atomicReplaceAndOpen(tmpPath, dbPath, total, fromInstalled: false);
   }
 
-  void _atomicReplaceAndOpen(
+  Future<void> _waitForActiveSearches() async {
+    while (_activeSearchCount > 0) {
+      _searchDrainCompleter ??= Completer<void>();
+      await _searchDrainCompleter!.future;
+    }
+  }
+
+  static void _tryDeleteSidecarFiles(String dbPath) {
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('$dbPath$suffix');
+      if (sidecar.existsSync()) {
+        try {
+          sidecar.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Windows 下将临时 SQLite 替换到目标路径：等待在途检索释放句柄、清理残留 WAL/SHM、
+  /// 失败时短退避重试；若目标文件仍被外部进程/杀毒占用，则降级切至带时间戳的独立 DB 文件，
+  /// 避免直接失败回退旧词库。
+  @visibleForTesting
+  static Future<String> replaceDbFileSafely(
+    String tmpPath,
+    String dbPath, {
+    List<Duration> retryDelays = const [
+      Duration(milliseconds: 30),
+      Duration(milliseconds: 80),
+      Duration(milliseconds: 160),
+      Duration(milliseconds: 300),
+    ],
+  }) async {
+    final tmpFile = File(tmpPath);
+    final target = File(dbPath);
+
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+      _tryDeleteSidecarFiles(dbPath);
+      if (target.existsSync()) {
+        try {
+          target.deleteSync();
+        } catch (_) {}
+      }
+      try {
+        tmpFile.renameSync(dbPath);
+        _tryDeleteSidecarFiles(tmpPath);
+        return dbPath;
+      } on FileSystemException {
+        if (attempt < retryDelays.length) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+      }
+    }
+
+    // 目标文件持续被外部占用 (典型为 Windows errno=5): 启用独立版本化 DB 文件，不丢失在线词库
+    final dir = p.dirname(dbPath);
+    final baseName = p.basenameWithoutExtension(dbPath);
+    final ext = p.extension(dbPath);
+    final fallbackPath = p.join(
+      dir,
+      '${baseName}_${DateTime.now().microsecondsSinceEpoch}$ext',
+    );
+    tmpFile.renameSync(fallbackPath);
+    _tryDeleteSidecarFiles(tmpPath);
+    return fallbackPath;
+  }
+
+  Future<void> _atomicReplaceAndOpen(
     String tmpPath,
     String dbPath,
     int total, {
     required bool fromInstalled,
-  }) {
+  }) async {
+    await _waitForActiveSearches();
     _closeDb();
-    final target = File(dbPath);
-    if (target.existsSync()) {
-      try {
-        target.deleteSync();
-      } catch (_) {}
-    }
-    File(tmpPath).renameSync(dbPath);
-    final db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
+    final activePath = await replaceDbFileSafely(tmpPath, dbPath);
+    _dbPath = activePath;
+    final db = sqlite3.open(activePath, mode: OpenMode.readOnly);
     db.execute('PRAGMA cache_size = -1024;');
     _swapDb(db, total, fromInstalled: fromInstalled);
+    _pruneStaleDbFiles(p.dirname(activePath), keepPath: activePath);
+  }
+
+  static void _pruneStaleDbFiles(String dirPath, {required String keepPath}) {
+    try {
+      final keepBase = p.basename(keepPath).toLowerCase();
+      final dir = Directory(dirPath);
+      if (!dir.existsSync()) return;
+      for (final entity in dir.listSync(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        final lower = name.toLowerCase();
+        if (lower == keepBase) continue;
+        final isStaleTemp =
+            lower.startsWith('danbooru_dict.db.') && lower.endsWith('.tmp');
+        final isOldVersioned =
+            lower.startsWith('danbooru_dict_') && lower.endsWith('.db');
+        if (!isStaleTemp && !isOldVersioned) continue;
+        try {
+          entity.deleteSync();
+          _tryDeleteSidecarFiles(entity.path);
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   void _swapDb(Database db, int total, {required bool fromInstalled}) {
@@ -373,12 +469,24 @@ class TagDictionaryService {
     final List<TagSuggestion> dictMatches;
     final dbPath = _dbPath;
     if (backgroundSearchEnabled && dbPath != null && File(dbPath).existsSync()) {
-      dictMatches = await runIsolated(_searchDiskDbTask, (
-        dbPath: dbPath,
-        query: rawQ,
-        category: category,
-        limit: limit,
-      ));
+      _activeSearchCount++;
+      try {
+        dictMatches = await runIsolated(_searchDiskDbTask, (
+          dbPath: dbPath,
+          query: rawQ,
+          category: category,
+          limit: limit,
+        ));
+      } finally {
+        _activeSearchCount--;
+        if (_activeSearchCount == 0) {
+          final completer = _searchDrainCompleter;
+          _searchDrainCompleter = null;
+          if (completer != null && !completer.isCompleted) {
+            completer.complete();
+          }
+        }
+      }
     } else {
       dictMatches = _queryDatabase(
         _db!,

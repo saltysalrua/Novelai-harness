@@ -528,6 +528,8 @@
   },
   "billMetricTotalTokens": "总 Token",
   "billMetricCacheHitRate": "缓存命中率",
+  "billCacheHitUnreportedReason": "未报告缓存读数，已按 0% 命中计入",
+  "billCacheHitPartialReason": "部分请求未报告缓存读数，未报告部分已按 0% 命中计入",
   "billMetricImageTotal": "总生图数",
   "billMetricImageOpusFree": "Opus 免费",
   "billMetricImagePaidOrOther": "其他 / 需点数",

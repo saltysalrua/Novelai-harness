@@ -528,6 +528,8 @@
   },
   "billMetricTotalTokens": "Total Tokens",
   "billMetricCacheHitRate": "Cache Hit",
+  "billCacheHitUnreportedReason": "Cache read unreported; counted as 0% hit",
+  "billCacheHitPartialReason": "Some requests omitted cache read; unreported portion counted as 0% hit",
   "billMetricImageTotal": "Total Images",
   "billMetricImageOpusFree": "Opus Free",
   "billMetricImagePaidOrOther": "Paid / Other",

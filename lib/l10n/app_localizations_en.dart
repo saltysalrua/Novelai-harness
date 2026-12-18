@@ -1256,6 +1256,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billMetricCacheHitRate => 'Cache Hit';
 
   @override
+  String get billCacheHitUnreportedReason =>
+      'Cache read unreported; counted as 0% hit';
+
+  @override
+  String get billCacheHitPartialReason =>
+      'Some requests omitted cache read; unreported portion counted as 0% hit';
+
+  @override
   String get billMetricImageTotal => 'Total Images';
 
   @override

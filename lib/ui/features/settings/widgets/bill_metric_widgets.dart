@@ -7,16 +7,135 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_badge.dart';
 
+/// 账单页缓存命中率上报完整度
+enum BillCacheReportStatus { complete, partial, unreported }
+
+/// 账单页缓存命中率展示数据：未报告或部分报告的未报告部分按 0% 命中计入。
+class BillCacheHitInfo {
+  final String displayValue;
+  final BillCacheReportStatus status;
+
+  const BillCacheHitInfo({
+    required this.displayValue,
+    required this.status,
+  });
+
+  bool get needsNotice => status != BillCacheReportStatus.complete;
+
+  factory BillCacheHitInfo.fromUsage(TokenUsage usage) {
+    if (usage.totalInput <= 0) {
+      return const BillCacheHitInfo(
+        displayValue: '-',
+        status: BillCacheReportStatus.complete,
+      );
+    }
+    final ratio = usage.cacheRead / usage.totalInput;
+    final label = '${(ratio * 100).toStringAsFixed(1)}%';
+    if (usage.cacheReadReported) {
+      return BillCacheHitInfo(
+        displayValue: label,
+        status: BillCacheReportStatus.complete,
+      );
+    }
+    return BillCacheHitInfo(
+      displayValue: label,
+      status: usage.cacheRead > 0
+          ? BillCacheReportStatus.partial
+          : BillCacheReportStatus.unreported,
+    );
+  }
+}
+
+/// 缓存命中率数值 + 右上角说明角标（桌面端悬停、移动端/桌面端点击均可查看原因）
+class BillCacheHitValue extends StatelessWidget {
+  final TokenUsage usage;
+  final TextStyle textStyle;
+  final double badgeSize;
+
+  /// 在居中表格列中对称预留左右占位，确保纯数字本身严格居中对齐表头，不受右侧角标影响。
+  final bool centerNumberWithBadge;
+
+  const BillCacheHitValue({
+    super.key,
+    required this.usage,
+    required this.textStyle,
+    this.badgeSize = 11.5,
+    this.centerNumberWithBadge = false,
+  });
+
+  static const double badgeGap = 2.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = BillCacheHitInfo.fromUsage(usage);
+    final slotWidth = badgeGap + badgeSize;
+    if (!info.needsNotice) {
+      return Text(
+        info.displayValue,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textStyle,
+      );
+    }
+
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final reason = switch (info.status) {
+      BillCacheReportStatus.partial => l10n.billCacheHitPartialReason,
+      BillCacheReportStatus.unreported => l10n.billCacheHitUnreportedReason,
+      BillCacheReportStatus.complete => '',
+    };
+    final badgeColor = info.status == BillCacheReportStatus.partial
+        ? colors.warning
+        : colors.textMuted;
+
+    return Tooltip(
+      message: reason,
+      triggerMode: TooltipTriggerMode.tap,
+      waitDuration: const Duration(milliseconds: 200),
+      showDuration: const Duration(seconds: 4),
+      preferBelow: false,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (centerNumberWithBadge) SizedBox(width: slotWidth),
+            Flexible(
+              child: Text(
+                info.displayValue,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle,
+              ),
+            ),
+            const SizedBox(width: badgeGap),
+            Icon(
+              Icons.info_outline_rounded,
+              size: badgeSize,
+              color: badgeColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 账单页单个汇总指标数据
 class BillKpiItem {
   final String label;
   final String value;
+  final Widget Function(BuildContext context, TextStyle valueStyle)?
+  valueBuilder;
   final String? footnote;
   final bool emphasize;
 
   const BillKpiItem({
     required this.label,
     required this.value,
+    this.valueBuilder,
     this.footnote,
     this.emphasize = false,
   });
@@ -108,16 +227,24 @@ class _BillKpiCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            item.value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: item.emphasize ? colors.primary : colors.textPrimary,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          Builder(
+            builder: (context) {
+              final valueStyle = TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: item.emphasize ? colors.primary : colors.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              );
+              if (item.valueBuilder != null) {
+                return item.valueBuilder!(context, valueStyle);
+              }
+              return Text(
+                item.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: valueStyle,
+              );
+            },
           ),
           if (item.footnote != null && item.footnote!.isNotEmpty) ...[
             const SizedBox(height: 2),
@@ -141,7 +268,6 @@ class BillModelTable extends StatelessWidget {
   final TokenUsage totalUsage;
   final double totalCostUsd;
   final bool hasAnyPriced;
-  final String Function(TokenUsage usage) hitRateLabel;
 
   const BillModelTable({
     super.key,
@@ -150,7 +276,6 @@ class BillModelTable extends StatelessWidget {
     required this.totalUsage,
     required this.totalCostUsd,
     required this.hasAnyPriced,
-    required this.hitRateLabel,
   });
 
   @override
@@ -158,6 +283,7 @@ class BillModelTable extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     const tabular = [FontFeature.tabularFigures()];
+    const hitRateBadgeSize = 11.5;
 
     TextStyle headerStyle() => TextStyle(
       fontSize: 11,
@@ -175,7 +301,7 @@ class BillModelTable extends StatelessWidget {
 
     Widget textCell(
       String text, {
-      TextAlign align = TextAlign.right,
+      TextAlign align = TextAlign.center,
       TextStyle? style,
     }) {
       return Padding(
@@ -233,7 +359,18 @@ class BillModelTable extends StatelessWidget {
                 ? fmt(model.usage.cacheRead)
                 : '-',
           ),
-          textCell(hitRateLabel(model.usage)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Align(
+              alignment: Alignment.center,
+              child: BillCacheHitValue(
+                usage: model.usage,
+                textStyle: cellStyle(),
+                badgeSize: hitRateBadgeSize,
+                centerNumberWithBadge: true,
+              ),
+            ),
+          ),
           textCell(fmt(model.usage.total), style: cellStyle(weight: FontWeight.w600)),
           textCell(
             hasCost
@@ -315,9 +452,17 @@ class BillModelTable extends StatelessWidget {
                     : '-',
                 style: cellStyle(weight: FontWeight.w700),
               ),
-              textCell(
-                hitRateLabel(totalUsage),
-                style: cellStyle(weight: FontWeight.w700),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Align(
+                  alignment: Alignment.center,
+                  child: BillCacheHitValue(
+                    usage: totalUsage,
+                    textStyle: cellStyle(weight: FontWeight.w700),
+                    badgeSize: hitRateBadgeSize,
+                    centerNumberWithBadge: true,
+                  ),
+                ),
               ),
               textCell(
                 fmt(totalUsage.total),
@@ -341,13 +486,8 @@ class BillModelTable extends StatelessWidget {
 /// 移动端 LLM 模型用量卡片列表：无横向挤压，每张卡片清晰展示模型、供应商、金额与 6 项核心指标。
 class BillModelCardList extends StatelessWidget {
   final List<BillModelUsage> rows;
-  final String Function(TokenUsage usage) hitRateLabel;
 
-  const BillModelCardList({
-    super.key,
-    required this.rows,
-    required this.hitRateLabel,
-  });
+  const BillModelCardList({super.key, required this.rows});
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +496,7 @@ class BillModelCardList extends StatelessWidget {
       children: [
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0) const SizedBox(height: AppSpacing.sm),
-          _BillModelMobileCard(row: rows[i], hitRateLabel: hitRateLabel),
+          _BillModelMobileCard(row: rows[i]),
         ],
       ],
     );
@@ -365,12 +505,8 @@ class BillModelCardList extends StatelessWidget {
 
 class _BillModelMobileCard extends StatelessWidget {
   final BillModelUsage row;
-  final String Function(TokenUsage usage) hitRateLabel;
 
-  const _BillModelMobileCard({
-    required this.row,
-    required this.hitRateLabel,
-  });
+  const _BillModelMobileCard({required this.row});
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +596,11 @@ class _BillModelMobileCard extends StatelessWidget {
                     Expanded(
                       child: _MiniMetric(
                         label: l10n.billTableHeaderHitRate,
-                        value: hitRateLabel(row.usage),
+                        value: '',
+                        valueBuilder: (_, style) => BillCacheHitValue(
+                          usage: row.usage,
+                          textStyle: style,
+                        ),
                       ),
                     ),
                   ],
@@ -504,17 +644,25 @@ class _BillModelMobileCard extends StatelessWidget {
 class _MiniMetric extends StatelessWidget {
   final String label;
   final String value;
+  final Widget Function(BuildContext context, TextStyle style)? valueBuilder;
   final bool bold;
 
   const _MiniMetric({
     required this.label,
     required this.value,
+    this.valueBuilder,
     this.bold = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final valueStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+      color: colors.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -525,17 +673,15 @@ class _MiniMetric extends StatelessWidget {
           style: TextStyle(fontSize: 10, color: colors.textMuted),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-            color: colors.textPrimary,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        if (valueBuilder != null)
+          valueBuilder!(context, valueStyle)
+        else
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: valueStyle,
           ),
-        ),
       ],
     );
   }
@@ -576,7 +722,7 @@ class BillImageTable extends StatelessWidget {
 
     Widget textCell(
       String text, {
-      TextAlign align = TextAlign.right,
+      TextAlign align = TextAlign.center,
       TextStyle? style,
     }) {
       return Padding(

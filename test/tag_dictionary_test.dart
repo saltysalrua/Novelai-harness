@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -253,6 +256,60 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
         limit: 3,
       );
       expect(mixed.any((r) => r.tag == 'hatsune miku'), isTrue);
+    });
+
+    test('replaceDbFileSafely 正常替换并在目标被占用时降级到独立版本化 DB 文件', () async {
+      final dir = await Directory.systemTemp.createTemp('nai_tagdict_lock_');
+      try {
+        final targetPath = p.join(dir.path, 'danbooru_dict.db');
+        final tmp1 = p.join(dir.path, 'danbooru_dict.db.1.tmp');
+
+        // 1. 无占用时直接原子替换到目标路径
+        final db1 = sqlite3.open(tmp1);
+        db1.execute('CREATE TABLE t (v INT); INSERT INTO t VALUES (1);');
+        db1.dispose();
+
+        final active1 = await TagDictionaryService.replaceDbFileSafely(
+          tmp1,
+          targetPath,
+          retryDelays: const [Duration(milliseconds: 5)],
+        );
+        expect(active1, equals(targetPath));
+        expect(File(targetPath).existsSync(), isTrue);
+        expect(File(tmp1).existsSync(), isFalse);
+
+        // 2. 模拟外部进程/杀毒持续占用 targetPath (Windows 下会触发 rename errno=5)
+        final lockedHandle = sqlite3.open(targetPath, mode: OpenMode.readOnly);
+        final tmp2 = p.join(dir.path, 'danbooru_dict.db.2.tmp');
+        try {
+          final db2 = sqlite3.open(tmp2);
+          db2.execute('CREATE TABLE t (v INT); INSERT INTO t VALUES (2);');
+          db2.dispose();
+
+          final active2 = await TagDictionaryService.replaceDbFileSafely(
+            tmp2,
+            targetPath,
+            retryDelays: const [Duration(milliseconds: 5)],
+          );
+          expect(File(active2).existsSync(), isTrue);
+          expect(File(tmp2).existsSync(), isFalse);
+          if (Platform.isWindows) {
+            expect(active2, isNot(equals(targetPath)));
+          }
+          final verifyDb = sqlite3.open(active2, mode: OpenMode.readOnly);
+          try {
+            expect(verifyDb.select('SELECT v FROM t').first['v'], equals(2));
+          } finally {
+            verifyDb.dispose();
+          }
+        } finally {
+          lockedHandle.dispose();
+        }
+      } finally {
+        try {
+          await dir.delete(recursive: true);
+        } catch (_) {}
+      }
     });
   });
 }

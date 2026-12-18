@@ -1171,6 +1171,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billMetricCacheHitRate => '缓存命中率';
 
   @override
+  String get billCacheHitUnreportedReason => '未报告缓存读数，已按 0% 命中计入';
+
+  @override
+  String get billCacheHitPartialReason => '部分请求未报告缓存读数，未报告部分已按 0% 命中计入';
+
+  @override
   String get billMetricImageTotal => '总生图数';
 
   @override
