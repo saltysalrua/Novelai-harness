@@ -570,6 +570,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           ma.temperature != mb.temperature ||
           ma.imageOutput != mb.imageOutput ||
           ma.cacheConfig != mb.cacheConfig ||
+          ma.pricing != mb.pricing ||
           !listEquals(ma.input, mb.input) ||
           !listEquals(
             ma.supportedThinkingLevels,

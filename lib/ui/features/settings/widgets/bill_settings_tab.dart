@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 import '../../../../core/harness/types.dart';
+import '../../../../data/services/models_dev_catalog.dart';
 import '../../../../data/services/usage_ledger_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
+import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_control_flow.dart';
+import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_page_stack.dart';
+import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import 'bill_metric_widgets.dart';
 
-/// Bill 页：按周期统计各模型的 Token 用量账单 (只读)
-///
-/// 阶段 3 垂直切片：周期胶囊组 → AppSegmentedPillBar，
-/// 空状态 → AppEmptyState，表格取色 → context.colors 语义色。
+enum _BillSection { models, images }
+
+/// Bill 页：按周期与维度统计 LLM Token 费用账单及独立生图统计 (只读)
 class BillSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
 
@@ -27,40 +30,94 @@ class BillSettingsTab extends StatefulWidget {
 }
 
 class _BillSettingsTabState extends State<BillSettingsTab> {
+  static const double _compactBreakpoint = 680.0;
+
+  _BillSection _section = _BillSection.models;
   BillPeriod _billPeriod = BillPeriod.today;
-  late final SmoothWheelScrollController _scrollController =
+
+  String _selectedProvider = '';
+  String _modelQuery = '';
+  String _selectedImageSource = '';
+  String _imageModelQuery = '';
+
+  late final TextEditingController _modelSearchController =
+      TextEditingController();
+  late final TextEditingController _imageSearchController =
+      TextEditingController();
+  late final SmoothWheelScrollController _modelScrollController =
       SmoothWheelScrollController();
+  late final SmoothWheelScrollController _imageScrollController =
+      SmoothWheelScrollController();
+
   late BillSummary _cachedSummary;
+  late BillImageSummary _cachedImageSummary;
 
   @override
   void initState() {
     super.initState();
-    _cachedSummary = widget.viewModel.buildBillSummary(_billPeriod);
+    _refreshSummaries();
+    _warmCatalogIfNeeded();
   }
 
   @override
   void didUpdateWidget(covariant BillSettingsTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
-      _cachedSummary = widget.viewModel.buildBillSummary(_billPeriod);
+      _refreshSummaries();
+      _warmCatalogIfNeeded();
     }
+  }
+
+  @override
+  void dispose() {
+    _modelSearchController.dispose();
+    _imageSearchController.dispose();
+    _modelScrollController.dispose();
+    _imageScrollController.dispose();
+    super.dispose();
+  }
+
+  void _refreshSummaries() {
+    _cachedSummary = widget.viewModel.buildBillSummary(_billPeriod);
+    _cachedImageSummary = widget.viewModel.buildImageBillSummary(_billPeriod);
+  }
+
+  void _warmCatalogIfNeeded() {
+    if (_cachedSummary.unpricedModelCount <= 0 ||
+        ModelsDevCatalog.instance.isLoaded) {
+      return;
+    }
+    ModelsDevCatalog.instance.ensureLoaded().then((loaded) {
+      if (!loaded || !mounted) return;
+      setState(_refreshSummaries);
+    });
   }
 
   void _selectPeriod(BillPeriod period) {
     if (_billPeriod == period) return;
     setState(() {
       _billPeriod = period;
-      _cachedSummary = widget.viewModel.buildBillSummary(period);
+      _refreshSummaries();
+    });
+    _warmCatalogIfNeeded();
+  }
+
+  void _resetModelFilters() {
+    _modelSearchController.clear();
+    setState(() {
+      _selectedProvider = '';
+      _modelQuery = '';
     });
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
+  void _resetImageFilters() {
+    _imageSearchController.clear();
+    setState(() {
+      _selectedImageSource = '';
+      _imageModelQuery = '';
+    });
   }
 
-  /// 缓存命中率单元格文案 (无数据时显示 -)
   String _hitRateLabel(TokenUsage usage) {
     final rate = usage.cacheHitRate;
     if (rate != null) return '${(rate * 100).toStringAsFixed(1)}%';
@@ -78,197 +135,431 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
         BillPeriod.all => l10n.billPeriodAll,
       };
 
+  String _imageSourceLabel(AppLocalizations l10n, String source) =>
+      switch (source) {
+        ImageGenSource.novelai => l10n.billImageSourceNovelAi,
+        ImageGenSource.inpaint => l10n.billImageSourceInpaint,
+        ImageGenSource.upscale => l10n.billImageSourceUpscale,
+        ImageGenSource.comfyui => l10n.billImageSourceComfyUi,
+        ImageGenSource.aiEdit => l10n.billImageSourceAiEdit,
+        ImageGenSource.preview => l10n.billImageSourcePreview,
+        _ => source,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
-    final summary = _cachedSummary;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 1184
-            ? (constraints.maxWidth - 1120) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        return SingleChildScrollView(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
-          child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppSectionHeader(title: l10n.settingsSectionUsageBill),
+        final width = constraints.maxWidth;
+        final isCompact = width < _compactBreakpoint;
+        final hPad = width > 1184
+            ? (width - 1120) / 2
+            : (width < 560 ? 16.0 : 32.0);
 
-          // 周期切换胶囊组 (宽屏首尾分居，窄屏自动折行)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: SizedBox(
-              width: double.infinity,
-              child: AppControlFlow(
-                spacing: AppSpacing.md,
-                alignment: WrapAlignment.spaceBetween,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppSegmentedCardBar<BillPeriod>(
-                    scrollable: true,
-                    items: [
-                      for (final period in BillPeriod.values)
-                        AppSegmentedItem(
-                          value: period,
-                          label: _periodLabel(l10n, period),
-                        ),
+                  AppSectionHeader(title: l10n.settingsSectionUsageBill),
+                  AppControlFlow(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.sm,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      AppSegmentedCardBar<_BillSection>(
+                        scrollable: true,
+                        items: [
+                          AppSegmentedItem(
+                            value: _BillSection.models,
+                            label: l10n.billTabModelUsage,
+                            icon: Icons.receipt_long_rounded,
+                          ),
+                          AppSegmentedItem(
+                            value: _BillSection.images,
+                            label: l10n.billTabImageStats,
+                            icon: Icons.photo_library_outlined,
+                          ),
+                        ],
+                        selectedValue: _section,
+                        onValueChanged: (next) {
+                          if (_section == next) return;
+                          setState(() => _section = next);
+                        },
+                      ),
+                      AppSegmentedCardBar<BillPeriod>(
+                        scrollable: true,
+                        items: [
+                          for (final period in BillPeriod.values)
+                            AppSegmentedItem(
+                              value: period,
+                              label: _periodLabel(l10n, period),
+                            ),
+                        ],
+                        selectedValue: _billPeriod,
+                        onValueChanged: _selectPeriod,
+                      ),
                     ],
-                    selectedValue: _billPeriod,
-                    onValueChanged: _selectPeriod,
-                  ),
-                  Text(
-                    l10n.billSummaryRequestsAndTokens(
-                      summary.requests,
-                      UsageLedgerService.formatTokens(summary.usage.total),
-                    ),
-                    style: TextStyle(fontSize: 12, color: colors.textMuted),
                   ),
                 ],
               ),
             ),
-          ),
-
-          // 账单表格
-          AnimatedSwitcher(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.quick,
-            ),
-            switchInCurve: AppMotionCurves.inOut,
-            switchOutCurve: AppMotionCurves.inOut,
-            layoutBuilder: (currentChild, previousChildren) {
-              return Stack(
-                alignment: Alignment.topCenter,
-                children: [...previousChildren, ?currentChild],
-              );
-            },
-            child: summary.models.isEmpty
-                ? KeyedSubtree(
-                    key: const ValueKey<String>('empty'),
-                    child: AppEmptyState(
-                      icon: Icons.receipt_long_rounded,
-                      title: l10n.billEmptyRecords,
-                      isCompact: true,
-                    ),
-                  )
-                : KeyedSubtree(
-                    key: const ValueKey<String>('table'),
-                    child: _buildBillTable(summary),
+            Expanded(
+              child: AppPageStack(
+                index: _section.index,
+                itemCount: _BillSection.values.length,
+                itemBuilder: (context, index) => switch (_BillSection
+                    .values[index]) {
+                  _BillSection.models => _buildModelUsagePage(
+                    context,
+                    hPad: hPad,
+                    isCompact: isCompact,
                   ),
-          ),
-        ],
-      ),
-    );
+                  _BillSection.images => _buildImageStatsPage(
+                    context,
+                    hPad: hPad,
+                    isCompact: isCompact,
+                  ),
+                },
+              ),
+            ),
+          ],
+        );
       },
     );
   }
 
-  /// 账单表格 (对齐 pi-bill 的列: Model / Reqs / Input / Output / Cache R / Total)
-  Widget _buildBillTable(BillSummary summary) {
-    final colors = context.colors;
+  Widget _buildModelUsagePage(
+    BuildContext context, {
+    required double hPad,
+    required bool isCompact,
+  }) {
     final l10n = context.l10n;
+    final summary = _cachedSummary;
 
-    TextStyle headerStyle() => TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
-      color: colors.textMuted,
-    );
-    TextStyle cellStyle() => TextStyle(fontSize: 12, color: colors.textPrimary);
-    TextStyle totalStyle() => TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      color: colors.textPrimary,
-    );
+    final providers = <String>{
+      for (final m in summary.models)
+        if (m.provider.isNotEmpty) m.provider,
+    }.toList()..sort();
 
-    String fmt(int v) => UsageLedgerService.formatTokens(v);
+    final effectiveProvider = providers.contains(_selectedProvider)
+        ? _selectedProvider
+        : '';
+    final normalizedQuery = _modelQuery.trim().toLowerCase();
 
-    TableRow buildRow(
-      List<String> cells, {
-      TextStyle Function()? style,
-      Color? background,
-      bool topBorder = false,
-    }) {
-      return TableRow(
-        decoration: BoxDecoration(
-          color: background,
-          border: topBorder
-              ? Border(top: BorderSide(color: colors.borderDefault))
-              : null,
-        ),
-        children: cells
-            .map(
-              (c) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                child: Text(c, style: style?.call() ?? cellStyle()),
-              ),
-            )
-            .toList(),
-      );
+    final filtered = summary.models.where((row) {
+      if (effectiveProvider.isNotEmpty && row.provider != effectiveProvider) {
+        return false;
+      }
+      if (normalizedQuery.isNotEmpty &&
+          !row.name.toLowerCase().contains(normalizedQuery) &&
+          !row.modelId.toLowerCase().contains(normalizedQuery)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    var filteredReqs = 0;
+    var filteredUsage = const TokenUsage();
+    var filteredCost = 0.0;
+    var pricedCount = 0;
+    var unpricedCount = 0;
+    for (final row in filtered) {
+      filteredReqs += row.requests;
+      filteredUsage = filteredUsage.add(row.usage);
+      if (row.costUsd != null) {
+        filteredCost += row.costUsd!;
+        pricedCount++;
+      } else {
+        unpricedCount++;
+      }
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderDefault),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Table(
-        columnWidths: const {
-          0: FlexColumnWidth(2.6),
-          1: FlexColumnWidth(1),
-          2: FlexColumnWidth(1.1),
-          3: FlexColumnWidth(1.1),
-          4: FlexColumnWidth(1.1),
-          5: FlexColumnWidth(1.1),
-          6: FlexColumnWidth(1),
-        },
+    final hasFilters = effectiveProvider.isNotEmpty || normalizedQuery.isNotEmpty;
+
+    return SingleChildScrollView(
+      controller: _modelScrollController,
+      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          buildRow(
-            [
-              l10n.billTableHeaderModel,
-              l10n.billTableHeaderRequests,
-              l10n.cacheUsageInputUncached,
-              l10n.billTableHeaderOutput,
-              l10n.billTableHeaderCacheRead,
-              l10n.billTableHeaderHitRate,
-              l10n.billTableHeaderTotal,
-            ],
-            style: headerStyle,
-            background: colors.mutedBackground,
-          ),
-          for (final model in summary.models)
-            buildRow([
-              model.name,
-              model.requests.toString(),
-              fmt(model.usage.input),
-              fmt(model.usage.output),
-              model.usage.cacheReadReported || model.usage.cacheRead > 0
-                  ? fmt(model.usage.cacheRead)
-                  : '-',
-              _hitRateLabel(model.usage),
-              fmt(model.usage.total),
-            ]),
-          buildRow(
-            [
-              l10n.billTableTotalRow,
-              summary.requests.toString(),
-              fmt(summary.usage.input),
-              fmt(summary.usage.output),
-              summary.usage.cacheReadReported || summary.usage.cacheRead > 0
-                  ? fmt(summary.usage.cacheRead)
-                  : '-',
-              _hitRateLabel(summary.usage),
-              fmt(summary.usage.total),
-            ],
-            style: totalStyle,
-            background: colors.mutedBackground,
-            topBorder: true,
-          ),
+          if (summary.models.isNotEmpty) ...[
+            _buildFilterBar(
+              isCompact: isCompact,
+              dropdown: AppDropdown<String>(
+                value: effectiveProvider,
+                variant: AppDropdownVariant.compact,
+                height: 34,
+                items: [
+                  AppDropdownItem(
+                    value: '',
+                    label: l10n.billFilterAllProviders,
+                  ),
+                  for (final p in providers)
+                    AppDropdownItem(value: p, label: p),
+                ],
+                onChanged: (v) => setState(() => _selectedProvider = v),
+              ),
+              searchField: AppSearchField(
+                controller: _modelSearchController,
+                hintText: l10n.billFilterSearchHint,
+                height: 34,
+                debounceDuration: Duration.zero,
+                onChanged: (v) => setState(() => _modelQuery = v),
+                onClear: () => setState(() => _modelQuery = ''),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            BillKpiGrid(
+              isCompact: isCompact,
+              items: [
+                BillKpiItem(
+                  label: l10n.billMetricEstimatedCost,
+                  value: pricedCount > 0
+                      ? UsageLedgerService.formatUsd(filteredCost)
+                      : '-',
+                  footnote: unpricedCount > 0
+                      ? l10n.billMetricUnpricedCount(unpricedCount)
+                      : null,
+                  emphasize: pricedCount > 0,
+                ),
+                BillKpiItem(
+                  label: l10n.billTableHeaderRequests,
+                  value: filteredReqs.toString(),
+                ),
+                BillKpiItem(
+                  label: l10n.billMetricTotalTokens,
+                  value: UsageLedgerService.formatTokens(filteredUsage.total),
+                ),
+                BillKpiItem(
+                  label: l10n.billMetricCacheHitRate,
+                  value: _hitRateLabel(filteredUsage),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (summary.models.isEmpty)
+            AppEmptyState(
+              icon: Icons.receipt_long_rounded,
+              title: l10n.billEmptyRecords,
+              isCompact: true,
+            )
+          else if (filtered.isEmpty)
+            AppEmptyState(
+              icon: Icons.filter_list_off_rounded,
+              title: l10n.billFilterEmptyRecords,
+              isCompact: true,
+              action: hasFilters
+                  ? AppActionButton(
+                      label: l10n.billFilterReset,
+                      variant: AppActionButtonVariant.ghost,
+                      onPressed: _resetModelFilters,
+                    )
+                  : null,
+            )
+          else if (isCompact)
+            BillModelCardList(rows: filtered, hitRateLabel: _hitRateLabel)
+          else
+            BillModelTable(
+              rows: filtered,
+              totalRequests: filteredReqs,
+              totalUsage: filteredUsage,
+              totalCostUsd: filteredCost,
+              hasAnyPriced: pricedCount > 0,
+              hitRateLabel: _hitRateLabel,
+            ),
         ],
       ),
+    );
+  }
+
+  Widget _buildImageStatsPage(
+    BuildContext context, {
+    required double hPad,
+    required bool isCompact,
+  }) {
+    final l10n = context.l10n;
+    final summary = _cachedImageSummary;
+
+    final observedSources = summary.bySource.keys.toList()
+      ..sort((a, b) {
+        final ia = ImageGenSource.knownOrder.indexOf(a);
+        final ib = ImageGenSource.knownOrder.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return a.compareTo(b);
+      });
+
+    final effectiveSource = observedSources.contains(_selectedImageSource)
+        ? _selectedImageSource
+        : '';
+    final normalizedQuery = _imageModelQuery.trim().toLowerCase();
+
+    final filtered = summary.rows.where((row) {
+      if (effectiveSource.isNotEmpty && row.source != effectiveSource) {
+        return false;
+      }
+      if (normalizedQuery.isNotEmpty &&
+          !row.model.toLowerCase().contains(normalizedQuery) &&
+          !_imageSourceLabel(l10n, row.source)
+              .toLowerCase()
+              .contains(normalizedQuery)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    var filteredTotal = 0;
+    var filteredOpusFree = 0;
+    var filteredPaid = 0;
+    final filteredBySource = <String, int>{};
+    for (final row in filtered) {
+      filteredTotal += row.count;
+      filteredOpusFree += row.opusFreeCount;
+      filteredPaid += row.paidCount;
+      filteredBySource[row.source] =
+          (filteredBySource[row.source] ?? 0) + row.count;
+    }
+
+    String topSourceValue = '-';
+    String? topSourceFootnote;
+    if (filteredBySource.isNotEmpty) {
+      final topEntry = filteredBySource.entries.reduce(
+        (a, b) => a.value >= b.value ? a : b,
+      );
+      topSourceValue = _imageSourceLabel(l10n, topEntry.key);
+      topSourceFootnote = l10n.billImageCountUnit(topEntry.value);
+    }
+
+    final hasFilters =
+        effectiveSource.isNotEmpty || normalizedQuery.isNotEmpty;
+
+    return SingleChildScrollView(
+      controller: _imageScrollController,
+      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (summary.rows.isNotEmpty) ...[
+            _buildFilterBar(
+              isCompact: isCompact,
+              dropdown: AppDropdown<String>(
+                value: effectiveSource,
+                variant: AppDropdownVariant.compact,
+                height: 34,
+                items: [
+                  AppDropdownItem(value: '', label: l10n.billFilterAllSources),
+                  for (final s in observedSources)
+                    AppDropdownItem(
+                      value: s,
+                      label: _imageSourceLabel(l10n, s),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _selectedImageSource = v),
+              ),
+              searchField: AppSearchField(
+                controller: _imageSearchController,
+                hintText: l10n.billFilterSearchHint,
+                height: 34,
+                debounceDuration: Duration.zero,
+                onChanged: (v) => setState(() => _imageModelQuery = v),
+                onClear: () => setState(() => _imageModelQuery = ''),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            BillKpiGrid(
+              isCompact: isCompact,
+              items: [
+                BillKpiItem(
+                  label: l10n.billMetricImageTotal,
+                  value: l10n.billImageCountUnit(filteredTotal),
+                  emphasize: filteredTotal > 0,
+                ),
+                BillKpiItem(
+                  label: l10n.billMetricImageOpusFree,
+                  value: filteredOpusFree.toString(),
+                  footnote: filteredTotal > 0
+                      ? '${(filteredOpusFree * 100 / filteredTotal).toStringAsFixed(0)}%'
+                      : null,
+                ),
+                BillKpiItem(
+                  label: l10n.billMetricImagePaidOrOther,
+                  value: filteredPaid.toString(),
+                ),
+                BillKpiItem(
+                  label: l10n.billMetricImageTopSource,
+                  value: topSourceValue,
+                  footnote: topSourceFootnote,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (summary.rows.isEmpty)
+            AppEmptyState(
+              icon: Icons.photo_library_outlined,
+              title: l10n.billImageEmptyRecords,
+              isCompact: true,
+            )
+          else if (filtered.isEmpty)
+            AppEmptyState(
+              icon: Icons.filter_list_off_rounded,
+              title: l10n.billFilterEmptyRecords,
+              isCompact: true,
+              action: hasFilters
+                  ? AppActionButton(
+                      label: l10n.billFilterReset,
+                      variant: AppActionButtonVariant.ghost,
+                      onPressed: _resetImageFilters,
+                    )
+                  : null,
+            )
+          else if (isCompact)
+            BillImageCardList(
+              rows: filtered,
+              totalCount: filteredTotal,
+              sourceLabel: _imageSourceLabel,
+            )
+          else
+            BillImageTable(
+              rows: filtered,
+              totalCount: filteredTotal,
+              totalOpusFree: filteredOpusFree,
+              sourceLabel: _imageSourceLabel,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterBar({
+    required bool isCompact,
+    required Widget dropdown,
+    required Widget searchField,
+  }) {
+    if (isCompact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          dropdown,
+          const SizedBox(height: AppSpacing.sm),
+          searchField,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        SizedBox(width: 200, child: dropdown),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(child: searchField),
+      ],
     );
   }
 }

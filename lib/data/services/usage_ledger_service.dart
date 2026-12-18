@@ -5,9 +5,9 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../core/harness/types.dart';
+import '../models/llm_model_pricing.dart';
 import 'atomic_file_writer.dart';
 
-/// 账单统计周期
 /// 账单统计周期 (纯结构化枚举，UI 文案由 l10n billPeriod* 词条接管)
 enum BillPeriod { today, last7d, last30d, all }
 
@@ -16,12 +16,30 @@ class BillModelUsage {
   final String name; // "provider/model"
   final int requests;
   final TokenUsage usage;
+  final LlmModelPricing? pricing;
+  final double? costUsd;
 
   const BillModelUsage({
     required this.name,
     required this.requests,
     required this.usage,
+    this.pricing,
+    this.costUsd,
   });
+
+  /// 供应商段 (取首个 '/' 之前；无斜杠时为空)
+  String get provider {
+    final slash = name.indexOf('/');
+    return slash > 0 ? name.substring(0, slash) : '';
+  }
+
+  /// 模型 ID 段 (取首个 '/' 之后；无斜杠时返回完整 name)
+  String get modelId {
+    final slash = name.indexOf('/');
+    return slash > 0 && slash < name.length - 1
+        ? name.substring(slash + 1)
+        : name;
+  }
 }
 
 /// 一个周期内的账单汇总
@@ -30,12 +48,75 @@ class BillSummary {
   final int requests;
   final TokenUsage usage;
   final List<BillModelUsage> models;
+  final double totalCostUsd;
+  final int pricedModelCount;
+  final int unpricedModelCount;
 
   const BillSummary({
     required this.period,
     required this.requests,
     required this.usage,
     required this.models,
+    this.totalCostUsd = 0.0,
+    this.pricedModelCount = 0,
+    this.unpricedModelCount = 0,
+  });
+
+  bool get hasAnyPricedModel => pricedModelCount > 0;
+}
+
+/// 生图统计来源标识常量 (稳定持久化键，UI 文案由 l10n 映射)
+class ImageGenSource {
+  static const String novelai = 'novelai';
+  static const String inpaint = 'inpaint';
+  static const String upscale = 'upscale';
+  static const String comfyui = 'comfyui';
+  static const String aiEdit = 'ai_edit';
+  static const String preview = 'preview';
+
+  static const List<String> knownOrder = [
+    novelai,
+    inpaint,
+    upscale,
+    comfyui,
+    aiEdit,
+    preview,
+  ];
+}
+
+/// 单个「来源 + 模型」的生图统计行
+class BillImageUsageRow {
+  final String source;
+  final String model;
+  final int count;
+  final int opusFreeCount;
+  final int paidCount;
+
+  const BillImageUsageRow({
+    required this.source,
+    required this.model,
+    required this.count,
+    this.opusFreeCount = 0,
+    this.paidCount = 0,
+  });
+}
+
+/// 一个周期内的生图统计汇总
+class BillImageSummary {
+  final BillPeriod period;
+  final int totalCount;
+  final int opusFreeCount;
+  final int paidCount;
+  final Map<String, int> bySource;
+  final List<BillImageUsageRow> rows;
+
+  const BillImageSummary({
+    required this.period,
+    required this.totalCount,
+    required this.opusFreeCount,
+    required this.paidCount,
+    required this.bySource,
+    required this.rows,
   });
 }
 
@@ -81,6 +162,8 @@ class UsageLedgerService {
     'days': <String, dynamic>{},
     'keys': <String, dynamic>{},
     'archivedDays': <String, dynamic>{},
+    'imageKeys': <String, dynamic>{},
+    'archivedImageDays': <String, dynamic>{},
   };
 
   bool get isInitialized => _ledgerFile != null;
@@ -248,6 +331,163 @@ class UsageLedgerService {
     );
   }
 
+  /// 记录一次生图次数 (与 LLM Token 账单独立统计)。key 重复时跳过 (去重)。
+  bool recordImageGeneration({
+    required String key,
+    required String source,
+    required String model,
+    bool opusFree = false,
+    int count = 1,
+    DateTime? timestamp,
+  }) {
+    if (_ledgerFile == null) return false;
+    if (count <= 0) return false;
+    final cleanKey = key.trim();
+    if (cleanKey.isEmpty) return false;
+
+    final imageKeys = _mapOf(
+      _data.putIfAbsent('imageKeys', () => <String, dynamic>{}),
+    );
+    if (imageKeys.containsKey(cleanKey)) return false;
+
+    final now = timestamp ?? DateTime.now();
+    final day = _localDay(now);
+    final normalizedSource = source.trim().isEmpty
+        ? ImageGenSource.novelai
+        : source.trim();
+    final normalizedModel = model.trim().isEmpty ? 'unknown' : model.trim();
+
+    imageKeys[cleanKey] = {
+      'key': cleanKey,
+      'day': day,
+      'source': normalizedSource,
+      'model': normalizedModel,
+      'count': count,
+      'opusFree': opusFree,
+    };
+
+    final cap = maxRetainedKeys < 0 ? 0 : maxRetainedKeys;
+    if (imageKeys.length > cap) {
+      final archivedImageDays = _mapOf(
+        _data.putIfAbsent('archivedImageDays', () => <String, dynamic>{}),
+      );
+      while (imageKeys.length > cap) {
+        final oldestKey = imageKeys.keys.first;
+        final evicted = imageKeys.remove(oldestKey);
+        if (evicted is! Map) continue;
+        final evDay = evicted['day'] as String? ?? '';
+        final evSource = evicted['source'] as String? ?? ImageGenSource.novelai;
+        final evModel = evicted['model'] as String? ?? 'unknown';
+        final evCount = (evicted['count'] as num?)?.toInt() ?? 1;
+        if (evCount <= 0) continue;
+        final evOpusFree = evicted['opusFree'] as bool? ?? false;
+
+        final archDay = _mapOf(
+          archivedImageDays.putIfAbsent(evDay, () => <String, dynamic>{}),
+        );
+        final archSource = _mapOf(
+          archDay.putIfAbsent(evSource, () => <String, dynamic>{}),
+        );
+        final archModel = _mapOf(
+          archSource.putIfAbsent(evModel, () => <String, dynamic>{}),
+        );
+        final prevCount = (archModel['count'] as num?)?.toInt() ?? 0;
+        final prevFree = (archModel['opusFree'] as num?)?.toInt() ?? 0;
+        final prevPaid = (archModel['paid'] as num?)?.toInt() ?? 0;
+        archSource[evModel] = {
+          'count': prevCount + evCount,
+          'opusFree': prevFree + (evOpusFree ? evCount : 0),
+          'paid': prevPaid + (evOpusFree ? 0 : evCount),
+        };
+      }
+    }
+
+    _dirty = true;
+    _schedulePersist();
+    return true;
+  }
+
+  /// 按周期聚合生图次数统计
+  BillImageSummary aggregateImages(BillPeriod period, {DateTime? now}) {
+    final currentTime = now ?? DateTime.now();
+    final startDay = _periodStartDay(period, currentTime);
+
+    var totalCount = 0;
+    var opusFreeCount = 0;
+    var paidCount = 0;
+    final bySource = <String, int>{};
+    final rowMap = <String, BillImageUsageRow>{};
+
+    void accumulate(String source, String model, int count, int free, int paid) {
+      if (count <= 0) return;
+      totalCount += count;
+      opusFreeCount += free;
+      paidCount += paid;
+      bySource[source] = (bySource[source] ?? 0) + count;
+      final rowKey = '$source\u0000$model';
+      final existing = rowMap[rowKey];
+      rowMap[rowKey] = BillImageUsageRow(
+        source: source,
+        model: model,
+        count: (existing?.count ?? 0) + count,
+        opusFreeCount: (existing?.opusFreeCount ?? 0) + free,
+        paidCount: (existing?.paidCount ?? 0) + paid,
+      );
+    }
+
+    final archivedImageDays = _mapOf(_data['archivedImageDays']);
+    for (final dayEntry in archivedImageDays.entries) {
+      final day = dayEntry.key;
+      if (startDay != null && day.compareTo(startDay) < 0) continue;
+      final sources = _mapOf(dayEntry.value);
+      for (final srcEntry in sources.entries) {
+        final source = srcEntry.key;
+        final modelsMap = _mapOf(srcEntry.value);
+        for (final modelEntry in modelsMap.entries) {
+          final leaf = _mapOf(modelEntry.value);
+          final count = (leaf['count'] as num?)?.toInt() ?? 0;
+          if (count <= 0) continue;
+          final free = (leaf['opusFree'] as num?)?.toInt() ?? 0;
+          final paid =
+              (leaf['paid'] as num?)?.toInt() ?? (count - free).clamp(0, count);
+          accumulate(source, modelEntry.key, count, free, paid);
+        }
+      }
+    }
+
+    final imageKeys = _mapOf(_data['imageKeys']);
+    for (final record in imageKeys.values) {
+      if (record is! Map) continue;
+      final day = record['day'] as String? ?? '';
+      if (startDay != null && day.compareTo(startDay) < 0) continue;
+      final source = record['source'] as String? ?? ImageGenSource.novelai;
+      final model = record['model'] as String? ?? 'unknown';
+      final count = (record['count'] as num?)?.toInt() ?? 1;
+      if (count <= 0) continue;
+      final free = (record['opusFree'] as bool? ?? false) ? count : 0;
+      final paid = count - free;
+      accumulate(source, model, count, free, paid);
+    }
+
+    final rows = rowMap.values.toList()
+      ..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        if (byCount != 0) return byCount;
+        final bySrc = a.source.compareTo(b.source);
+        if (bySrc != 0) return bySrc;
+        return a.model.compareTo(b.model);
+      });
+
+    return BillImageSummary(
+      period: period,
+      totalCount: totalCount,
+      opusFreeCount: opusFreeCount,
+      paidCount: paidCount,
+      bySource: bySource,
+      rows: rows,
+    );
+  }
+
   /// 按 `YYYY-MM` 月份分桶导出账本数据（供云同步极省行写分桶传输）
   Map<String, Map<String, dynamic>> exportMonthlyBuckets() {
     final buckets = <String, Map<String, dynamic>>{};
@@ -280,6 +520,28 @@ class UsageLedgerService {
           jsonDecode(jsonEncode(dayEntry.value));
     }
 
+    final imageKeys = _mapOf(_data['imageKeys']);
+    for (final entry in imageKeys.entries) {
+      if (entry.value is! Map) continue;
+      final rec = Map<String, dynamic>.from(entry.value as Map);
+      final day = rec['day'] as String? ?? '';
+      final bucket = bucketFor(day);
+      final target =
+          bucket.putIfAbsent('imageKeys', () => <String, dynamic>{})
+              as Map<String, dynamic>;
+      target[entry.key] = rec;
+    }
+
+    final archivedImageDays = _mapOf(_data['archivedImageDays']);
+    for (final dayEntry in archivedImageDays.entries) {
+      if (dayEntry.value is! Map) continue;
+      final bucket = bucketFor(dayEntry.key);
+      final target =
+          bucket.putIfAbsent('archivedImageDays', () => <String, dynamic>{})
+              as Map<String, dynamic>;
+      target[dayEntry.key] = jsonDecode(jsonEncode(dayEntry.value));
+    }
+
     return buckets;
   }
 
@@ -295,6 +557,8 @@ class UsageLedgerService {
         'days': <String, dynamic>{},
         'keys': <String, dynamic>{},
         'archivedDays': <String, dynamic>{},
+        'imageKeys': <String, dynamic>{},
+        'archivedImageDays': <String, dynamic>{},
       };
       changes++;
     }
@@ -304,6 +568,12 @@ class UsageLedgerService {
     );
     final localArchived = _mapOf(
       _data.putIfAbsent('archivedDays', () => <String, dynamic>{}),
+    );
+    final localImageKeys = _mapOf(
+      _data.putIfAbsent('imageKeys', () => <String, dynamic>{}),
+    );
+    final localArchivedImages = _mapOf(
+      _data.putIfAbsent('archivedImageDays', () => <String, dynamic>{}),
     );
 
     for (final bucket in remoteBuckets.values) {
@@ -346,6 +616,59 @@ class UsageLedgerService {
                 lProv[mod] = {
                   ...rUsage.toJson(),
                   'requests': rReqs > lReqs ? rReqs : lReqs,
+                };
+                changes++;
+              }
+            }
+          }
+        }
+      }
+
+      final rImageKeys = _mapOf(bucket['imageKeys']);
+      for (final entry in rImageKeys.entries) {
+        if (localImageKeys.containsKey(entry.key)) continue;
+        if (entry.value is! Map) continue;
+        localImageKeys[entry.key] = Map<String, dynamic>.from(
+          entry.value as Map,
+        );
+        changes++;
+      }
+
+      final rArchImages = _mapOf(bucket['archivedImageDays']);
+      for (final dayEntry in rArchImages.entries) {
+        final day = dayEntry.key;
+        final rSources = _mapOf(dayEntry.value);
+        final lDay = _mapOf(
+          localArchivedImages.putIfAbsent(day, () => <String, dynamic>{}),
+        );
+        for (final srcEntry in rSources.entries) {
+          final src = srcEntry.key;
+          final rModels = _mapOf(srcEntry.value);
+          final lSrc = _mapOf(
+            lDay.putIfAbsent(src, () => <String, dynamic>{}),
+          );
+          for (final modEntry in rModels.entries) {
+            final mod = modEntry.key;
+            final rLeaf = _mapOf(modEntry.value);
+            final rCount = (rLeaf['count'] as num?)?.toInt() ?? 0;
+            final rFree = (rLeaf['opusFree'] as num?)?.toInt() ?? 0;
+            final rPaid =
+                (rLeaf['paid'] as num?)?.toInt() ??
+                (rCount - rFree).clamp(0, rCount);
+            final lLeaf = lSrc[mod];
+            if (lLeaf is! Map) {
+              lSrc[mod] = {'count': rCount, 'opusFree': rFree, 'paid': rPaid};
+              changes++;
+            } else {
+              final lMap = Map<String, dynamic>.from(lLeaf);
+              final lCount = (lMap['count'] as num?)?.toInt() ?? 0;
+              final lFree = (lMap['opusFree'] as num?)?.toInt() ?? 0;
+              final lPaid = (lMap['paid'] as num?)?.toInt() ?? 0;
+              if (rCount > lCount) {
+                lSrc[mod] = {
+                  'count': rCount,
+                  'opusFree': rFree > lFree ? rFree : lFree,
+                  'paid': rPaid > lPaid ? rPaid : lPaid,
                 };
                 changes++;
               }
@@ -399,6 +722,15 @@ class UsageLedgerService {
     return value.toString();
   }
 
+  /// 格式化美元金额 (极小金额保留 4 位，<$1 保留 3 位，>=$1 保留 2 位)
+  static String formatUsd(double amount) {
+    if (!amount.isFinite || amount <= 0) return '\$0.00';
+    if (amount < 0.0001) return '<\$0.0001';
+    if (amount < 0.01) return '\$${amount.toStringAsFixed(4)}';
+    if (amount < 1.0) return '\$${amount.toStringAsFixed(3)}';
+    return '\$${amount.toStringAsFixed(2)}';
+  }
+
   // ---------------------------------------------------------------------------
   // 内部实现
   // ---------------------------------------------------------------------------
@@ -411,6 +743,8 @@ class UsageLedgerService {
         'days': <String, dynamic>{},
         'keys': <String, dynamic>{},
         'archivedDays': <String, dynamic>{},
+        'imageKeys': <String, dynamic>{},
+        'archivedImageDays': <String, dynamic>{},
       };
     }
     try {
@@ -424,6 +758,9 @@ class UsageLedgerService {
           'days': decoded['days'] ?? <String, dynamic>{},
           'keys': decoded['keys'] ?? <String, dynamic>{},
           'archivedDays': decoded['archivedDays'] ?? <String, dynamic>{},
+          'imageKeys': decoded['imageKeys'] ?? <String, dynamic>{},
+          'archivedImageDays':
+              decoded['archivedImageDays'] ?? <String, dynamic>{},
         };
       }
     } catch (_) {}
@@ -432,6 +769,8 @@ class UsageLedgerService {
       'days': <String, dynamic>{},
       'keys': <String, dynamic>{},
       'archivedDays': <String, dynamic>{},
+      'imageKeys': <String, dynamic>{},
+      'archivedImageDays': <String, dynamic>{},
     };
   }
 

@@ -205,32 +205,132 @@ mixin _StudioCore on ChangeNotifier {
     return key;
   }
 
-  /// 按周期聚合账单 (供应商 id 自动映射为名称，同名行合并)
+  /// 查找模型计费单价：优先匹配当前供应商配置，其次全局配置同 id 模型，最后回退 models.dev 本地缓存。
+  LlmModelPricing? _resolvePricingForBillRow(String provider, String modelId) {
+    final trimmedModel = modelId.trim();
+    if (trimmedModel.isEmpty) return null;
+    final lowerModel = trimmedModel.toLowerCase();
+
+    LlmModelPricing? matchInProvider(LlmProviderConfig p) {
+      for (final m in p.models) {
+        if ((m.id == trimmedModel || m.id.toLowerCase() == lowerModel) &&
+            m.pricing != null &&
+            m.pricing!.hasAnyPrice) {
+          return m.pricing;
+        }
+      }
+      return null;
+    }
+
+    // 1. 精确匹配同供应商下的模型单价
+    for (final p in _config.llmProviders) {
+      if (p.name == provider || p.id == provider) {
+        final hit = matchInProvider(p);
+        if (hit != null) return hit;
+      }
+    }
+    // 2. 跨供应商回退 (历史账单供应商改名或已删除时仍能复用本地模型单价)
+    for (final p in _config.llmProviders) {
+      final hit = matchInProvider(p);
+      if (hit != null) return hit;
+    }
+    // 3. 回退 models.dev 官方参考单价缓存
+    return ModelsDevCatalog.instance.lookupCached(trimmedModel)?.pricing;
+  }
+
+  /// 按周期聚合账单 (供应商 id 自动映射为名称，同名行合并，并按定价计算美元费用)
   BillSummary buildBillSummary(BillPeriod period) {
     final summary = _usageLedger.aggregate(period);
     if (summary.models.isEmpty) return summary;
 
-    final merged = <String, BillModelUsage>{};
-    var remapped = false;
+    final merged = <String, ({int requests, TokenUsage usage})>{};
     for (final row in summary.models) {
       final displayName = displayNameForModelKey(row.name);
-      if (displayName != row.name) remapped = true;
       final existing = merged[displayName];
-      merged[displayName] = BillModelUsage(
-        name: displayName,
+      merged[displayName] = (
         requests: (existing?.requests ?? 0) + row.requests,
         usage: (existing?.usage ?? const TokenUsage()).add(row.usage),
       );
     }
-    if (!remapped) return summary;
 
-    final models = merged.values.toList()
-      ..sort((a, b) => b.usage.total.compareTo(a.usage.total));
+    var totalCostUsd = 0.0;
+    var pricedCount = 0;
+    var unpricedCount = 0;
+    final models = <BillModelUsage>[];
+    for (final entry in merged.entries) {
+      final slash = entry.key.indexOf('/');
+      final provider = slash > 0 ? entry.key.substring(0, slash) : '';
+      final modelId = slash > 0 && slash < entry.key.length - 1
+          ? entry.key.substring(slash + 1)
+          : entry.key;
+      final pricing = _resolvePricingForBillRow(provider, modelId);
+      final costUsd = pricing?.estimateCostUsd(entry.value.usage);
+      if (costUsd != null) {
+        totalCostUsd += costUsd;
+        pricedCount++;
+      } else {
+        unpricedCount++;
+      }
+      models.add(
+        BillModelUsage(
+          name: entry.key,
+          requests: entry.value.requests,
+          usage: entry.value.usage,
+          pricing: pricing,
+          costUsd: costUsd,
+        ),
+      );
+    }
+
+    models.sort((a, b) => b.usage.total.compareTo(a.usage.total));
     return BillSummary(
       period: period,
       requests: summary.requests,
       usage: summary.usage,
       models: models,
+      totalCostUsd: totalCostUsd,
+      pricedModelCount: pricedCount,
+      unpricedModelCount: unpricedCount,
+    );
+  }
+
+  /// 按周期聚合生图次数统计 (与 LLM 账单独立展示)
+  BillImageSummary buildImageBillSummary(BillPeriod period) =>
+      _usageLedger.aggregateImages(period);
+
+  /// 记录一张已生成图片到生图统计账本 (外部导入参考图自动忽略，按图片 id 幂等去重)
+  void recordGeneratedImageStat(NaiGeneratedImage image, {String? source}) {
+    if (image.isImportedReference) return;
+    final resolvedSource = (source != null && source.isNotEmpty)
+        ? source
+        : image.isAiEdited
+        ? ImageGenSource.aiEdit
+        : image.isInpainted
+        ? ImageGenSource.inpaint
+        : image.isUpscaled
+        ? ImageGenSource.upscale
+        : ((image.outputModel?.toLowerCase().contains('comfy') ?? false) ||
+              image.id.startsWith('comfy_'))
+        ? ImageGenSource.comfyui
+        : ImageGenSource.novelai;
+
+    final outputModel = image.outputModel?.trim();
+    final resolvedModel = (outputModel != null && outputModel.isNotEmpty)
+        ? outputModel
+        : image.params.model.label;
+
+    final isNovelAiFamily =
+        resolvedSource == ImageGenSource.novelai ||
+        resolvedSource == ImageGenSource.inpaint ||
+        resolvedSource == ImageGenSource.upscale ||
+        resolvedSource == ImageGenSource.preview;
+
+    _usageLedger.recordImageGeneration(
+      key: 'img_${image.id}',
+      source: resolvedSource,
+      model: resolvedModel,
+      opusFree: isNovelAiFamily && image.isOpusFree,
+      timestamp: image.createdAt,
     );
   }
 

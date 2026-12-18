@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 
 void main() {
@@ -269,5 +270,128 @@ void main() {
     expect(diskSummary.requests, equals(5));
     expect(diskSummary.usage.total, equals(225));
     expect(diskSummary.models.length, equals(2));
+  });
+
+  test('LlmModelPricing calculates USD cost with cache rates and fallbacks', () {
+    const pricing = LlmModelPricing(
+      inputPerMillion: 2.0,
+      outputPerMillion: 10.0,
+      cacheReadPerMillion: 0.5,
+      cacheWritePerMillion: 2.5,
+    );
+    final cost = pricing.estimateCostUsd(
+      const TokenUsage(
+        input: 500000,
+        output: 100000,
+        cacheRead: 200000,
+        cacheWrite: 100000,
+      ),
+    );
+    // 0.5*2 + 0.1*10 + 0.2*0.5 + 0.1*2.5 = 1.0 + 1.0 + 0.1 + 0.25 = 2.35
+    expect(cost, closeTo(2.35, 1e-9));
+
+    const fallbackPricing = LlmModelPricing(
+      inputPerMillion: 4.0,
+      outputPerMillion: 8.0,
+    );
+    final fallbackCost = fallbackPricing.estimateCostUsd(
+      const TokenUsage(input: 250000, cacheRead: 250000, output: 125000),
+    );
+    // cacheRead 回退 inputPerMillion: (0.25 + 0.25)*4 + 0.125*8 = 3.0
+    expect(fallbackCost, closeTo(3.0, 1e-9));
+
+    const freeModel = LlmModelPricing(inputPerMillion: 0, outputPerMillion: 0);
+    expect(freeModel.estimateCostUsd(const TokenUsage(input: 1000)), 0.0);
+
+    const empty = LlmModelPricing();
+    expect(empty.estimateCostUsd(const TokenUsage(input: 1000)), isNull);
+
+    expect(UsageLedgerService.formatUsd(0), '\$0.00');
+    expect(UsageLedgerService.formatUsd(0.00005), '<\$0.0001');
+    expect(UsageLedgerService.formatUsd(0.0045), '\$0.0045');
+    expect(UsageLedgerService.formatUsd(0.256), '\$0.256');
+    expect(UsageLedgerService.formatUsd(12.345), '\$12.35');
+  });
+
+  test('image generation stats deduplicate, archive, and sync via monthly buckets', () async {
+    final capped = UsageLedgerService(maxRetainedKeys: 2);
+    await capped.init(baseDir: tempDir.path);
+    final now = DateTime(2026, 12, 18, 12);
+    final yesterday = DateTime(2026, 12, 17, 12);
+
+    expect(
+      capped.recordImageGeneration(
+        key: 'img_1',
+        source: ImageGenSource.novelai,
+        model: 'NAI-Diffusion-v5-Full',
+        opusFree: true,
+        timestamp: yesterday,
+      ),
+      isTrue,
+    );
+    // 同 key 去重
+    expect(
+      capped.recordImageGeneration(
+        key: 'img_1',
+        source: ImageGenSource.novelai,
+        model: 'NAI-Diffusion-v5-Full',
+        opusFree: true,
+        timestamp: yesterday,
+      ),
+      isFalse,
+    );
+    expect(
+      capped.recordImageGeneration(
+        key: 'img_2',
+        source: ImageGenSource.inpaint,
+        model: 'NAI-Diffusion-v5-Full',
+        opusFree: false,
+        timestamp: now,
+      ),
+      isTrue,
+    );
+    expect(
+      capped.recordImageGeneration(
+        key: 'img_3',
+        source: ImageGenSource.comfyui,
+        model: 'comfyui',
+        opusFree: false,
+        timestamp: now,
+      ),
+      isTrue,
+    );
+    await capped.flush();
+
+    final todayImg = capped.aggregateImages(BillPeriod.today, now: now);
+    expect(todayImg.totalCount, 2);
+    expect(todayImg.opusFreeCount, 0);
+    expect(todayImg.paidCount, 2);
+
+    final allImg = capped.aggregateImages(BillPeriod.all, now: now);
+    expect(allImg.totalCount, 3);
+    expect(allImg.opusFreeCount, 1);
+    expect(allImg.paidCount, 2);
+    expect(allImg.bySource[ImageGenSource.novelai], 1);
+    expect(allImg.bySource[ImageGenSource.inpaint], 1);
+    expect(allImg.bySource[ImageGenSource.comfyui], 1);
+
+    // 月桶导出 + 合并到全新账本应完整还原 (包含已归档的 img_1 与活跃的 img_2/img_3)
+    final buckets = capped.exportMonthlyBuckets();
+    final peerDir = await Directory.systemTemp.createTemp('nai_ledger_peer_');
+    try {
+      final peer = UsageLedgerService();
+      await peer.init(baseDir: peerDir.path);
+      final changes = await peer.mergeMonthlyBuckets(buckets);
+      expect(changes, greaterThan(0));
+      final merged = peer.aggregateImages(BillPeriod.all, now: now);
+      expect(merged.totalCount, 3);
+      expect(merged.opusFreeCount, 1);
+      expect(merged.paidCount, 2);
+      await peer.flush();
+    } finally {
+      try {
+        await peerDir.delete(recursive: true);
+      } catch (_) {}
+    }
   });
 }

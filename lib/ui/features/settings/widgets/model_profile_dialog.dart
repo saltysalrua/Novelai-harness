@@ -68,6 +68,10 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
   late final TextEditingController _idController;
   late final TextEditingController _contextController;
   late final TextEditingController _maxTokensController;
+  late final TextEditingController _inputPriceController;
+  late final TextEditingController _outputPriceController;
+  late final TextEditingController _cacheReadPriceController;
+  late final TextEditingController _cacheWritePriceController;
   late final SmoothWheelScrollController _scrollController;
   late bool _reasoning;
   late bool _supportsThinkingOff;
@@ -90,6 +94,18 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     );
     _maxTokensController = TextEditingController(
       text: m.maxTokens > 0 ? '${m.maxTokens}' : '',
+    );
+    _inputPriceController = TextEditingController(
+      text: LlmModelPricing.formatRate(m.pricing?.inputPerMillion),
+    );
+    _outputPriceController = TextEditingController(
+      text: LlmModelPricing.formatRate(m.pricing?.outputPerMillion),
+    );
+    _cacheReadPriceController = TextEditingController(
+      text: LlmModelPricing.formatRate(m.pricing?.cacheReadPerMillion),
+    );
+    _cacheWritePriceController = TextEditingController(
+      text: LlmModelPricing.formatRate(m.pricing?.cacheWritePerMillion),
     );
     _scrollController = SmoothWheelScrollController();
     _reasoning = m.reasoning || m.supportedThinkingLevels.isNotEmpty;
@@ -114,6 +130,10 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     _idController.dispose();
     _contextController.dispose();
     _maxTokensController.dispose();
+    _inputPriceController.dispose();
+    _outputPriceController.dispose();
+    _cacheReadPriceController.dispose();
+    _cacheWritePriceController.dispose();
     super.dispose();
   }
 
@@ -176,6 +196,21 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           ].where(_levels.contains).toList())
         : const <ThinkingEffort>[];
 
+    double? parsePrice(TextEditingController ctrl) {
+      final raw = ctrl.text.trim();
+      if (raw.isEmpty) return null;
+      final value = double.tryParse(raw);
+      if (value == null || !value.isFinite || value < 0) return null;
+      return value;
+    }
+
+    final parsedPricing = LlmModelPricing(
+      inputPerMillion: parsePrice(_inputPriceController),
+      outputPerMillion: parsePrice(_outputPriceController),
+      cacheReadPerMillion: parsePrice(_cacheReadPriceController),
+      cacheWritePerMillion: parsePrice(_cacheWritePriceController),
+    );
+
     Navigator.of(context).pop(
       ModelProfileResult.saved(
         LlmModelConfig(
@@ -193,6 +228,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           temperature: _temperature,
           imageOutput: _imageOutput,
           cacheConfig: _cacheConfig,
+          pricing: parsedPricing.hasAnyPrice ? parsedPricing : null,
         ),
       ),
     );
@@ -336,6 +372,15 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                   embedded: true,
                   onChanged: (value) => setState(() => _cacheConfig = value),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // 5. 模型单价 ($ / 1M tokens)
+                SettingsFieldLabel(label: l10n.settingsModelSectionPricing),
+                const SizedBox(height: 6),
+                SettingsSoftContainer(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  child: _buildPricingFields(context, isNarrow: isNarrow),
+                ),
               ],
             ),
           );
@@ -467,6 +512,72 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
         Expanded(child: contextField),
         const SizedBox(width: 12),
         Expanded(child: maxTokensField),
+      ],
+    );
+  }
+
+  Widget _buildPricingFields(BuildContext context, {required bool isNarrow}) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final decimalFormatter = FilteringTextInputFormatter.allow(
+      RegExp(r'^\d*\.?\d*$'),
+    );
+
+    Widget field(String label, TextEditingController controller) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+          ),
+          const SizedBox(height: 5),
+          SettingsTextField(
+            controller: controller,
+            hintText: '-',
+            monospace: true,
+            fillColor: colors.cardBackground,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [decimalFormatter],
+          ),
+        ],
+      );
+    }
+
+    final inputField = field(l10n.settingsModelPriceInput, _inputPriceController);
+    final outputField = field(
+      l10n.settingsModelPriceOutput,
+      _outputPriceController,
+    );
+    final cacheReadField = field(
+      l10n.settingsModelPriceCacheRead,
+      _cacheReadPriceController,
+    );
+    final cacheWriteField = field(
+      l10n.settingsModelPriceCacheWrite,
+      _cacheWritePriceController,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: inputField),
+            const SizedBox(width: 12),
+            Expanded(child: outputField),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: cacheReadField),
+            const SizedBox(width: 12),
+            Expanded(child: cacheWriteField),
+          ],
+        ),
       ],
     );
   }

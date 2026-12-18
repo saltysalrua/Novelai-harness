@@ -17,6 +17,7 @@ import '../../../../../data/models/prompt_library_models.dart';
 import '../../../../../data/repositories/novelai_repository.dart';
 import '../../../../../data/services/anlas_calculator.dart';
 import '../../../../../data/services/config_service.dart';
+import '../../../../../data/services/usage_ledger_service.dart';
 import '../inbox_organizer_models.dart';
 import 'prompt_library_controller.dart';
 
@@ -33,6 +34,12 @@ abstract interface class InboxOrganizerHost {
     required String provider,
     required String model,
     required TokenUsage usage,
+  });
+  void recordImageGeneration({
+    required String key,
+    required String source,
+    required String model,
+    required bool opusFree,
   });
 }
 
@@ -290,6 +297,12 @@ class InboxOrganizerController extends ChangeNotifier {
       if (rawBytes == null || rawBytes.isEmpty) {
         return (ok: false, message: '预览图生成返回空字节。');
       }
+      _host.recordImageGeneration(
+        key: 'preview_${entry.id}_${DateTime.now().millisecondsSinceEpoch}',
+        source: ImageGenSource.preview,
+        model: genParams.model.label,
+        opusFree: estimatedCost == 0,
+      );
       final scaled = await downscalePreviewBytes(rawBytes);
       if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
       final savedPath = await _library.savePreviewFromBytes(

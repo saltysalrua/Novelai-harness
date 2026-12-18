@@ -2,7 +2,9 @@
 library;
 
 import 'llm_cache_config.dart';
+import 'llm_model_pricing.dart';
 export 'llm_cache_config.dart';
+export 'llm_model_pricing.dart';
 
 /// LLM 接口协议类型 (纯结构化枚举，UI 展示名由 model_label_l10n 接管)
 enum LlmProtocol {
@@ -90,6 +92,9 @@ class LlmModelConfig {
   final bool imageOutput;
   final LlmCacheConfig cacheConfig;
 
+  /// 模型计费单价 (USD / 1M tokens)；为空时在账单页尝试回退 models.dev 参考价
+  final LlmModelPricing? pricing;
+
   const LlmModelConfig({
     required this.id,
     required this.name,
@@ -103,6 +108,7 @@ class LlmModelConfig {
     this.temperature = 1.0,
     this.imageOutput = false,
     this.cacheConfig = const LlmCacheConfig(),
+    this.pricing,
   });
 
   /// 是否具备多模态 / 图像视觉理解能力
@@ -160,6 +166,8 @@ class LlmModelConfig {
     double? temperature,
     bool? imageOutput,
     LlmCacheConfig? cacheConfig,
+    LlmModelPricing? pricing,
+    bool clearPricing = false,
   }) {
     return LlmModelConfig(
       id: id ?? this.id,
@@ -176,6 +184,7 @@ class LlmModelConfig {
       temperature: temperature ?? this.temperature,
       imageOutput: imageOutput ?? this.imageOutput,
       cacheConfig: cacheConfig ?? this.cacheConfig,
+      pricing: clearPricing ? null : (pricing ?? this.pricing),
     );
   }
 
@@ -195,6 +204,7 @@ class LlmModelConfig {
     'temperature': temperature,
     if (imageOutput) 'imageOutput': true,
     'cacheConfig': cacheConfig.toJson(),
+    if (pricing != null && pricing!.hasAnyPrice) 'pricing': pricing!.toJson(),
   };
 
   factory LlmModelConfig.fromJson(Map<String, dynamic> json) {
@@ -232,6 +242,7 @@ class LlmModelConfig {
       temperature: (json['temperature'] as num?)?.toDouble() ?? 1.0,
       imageOutput: json['imageOutput'] as bool? ?? false,
       cacheConfig: LlmCacheConfig.fromJson(json['cacheConfig']),
+      pricing: LlmModelPricing.fromJson(json['pricing']),
     );
   }
 }

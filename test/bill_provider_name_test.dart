@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/models/nai_image_result.dart';
+import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,5 +100,129 @@ void main() {
     );
     // 无斜杠分隔的键不处理
     expect(viewModel.displayNameForModelKey('plain'), equals('plain'));
+  });
+
+  test('buildBillSummary 按模型单价与 models.dev 缓存汇总费用', () async {
+    const pricedProvider = LlmProviderConfig(
+      id: 'relay',
+      name: '中转站',
+      baseUrl: 'https://relay.example.com/v1',
+      apiKey: '',
+      activeModelId: 'claude-custom',
+      models: [
+        LlmModelConfig(
+          id: 'claude-custom',
+          name: 'Claude Custom',
+          pricing: LlmModelPricing(
+            inputPerMillion: 3.0,
+            outputPerMillion: 15.0,
+            cacheReadPerMillion: 0.3,
+          ),
+        ),
+      ],
+    );
+    await viewModel.updateConfig(
+      viewModel.config.copyWith(
+        llmProviders: const [pricedProvider],
+        activeLlmProviderId: 'relay',
+      ),
+    );
+
+    ModelsDevCatalog.instance.debugSeedIndex({
+      'gpt-4o': const [
+        ModelsDevModelInfo(
+          providerId: 'openai',
+          id: 'gpt-4o',
+          name: 'GPT-4o',
+          reasoning: false,
+          thinkingLevels: [],
+          input: ['text', 'image'],
+          pricing: LlmModelPricing(
+            inputPerMillion: 2.5,
+            outputPerMillion: 10.0,
+          ),
+        ),
+      ],
+    });
+    addTearDown(ModelsDevCatalog.instance.debugReset);
+
+    viewModel.usageLedger.record(
+      key: 'cost_1',
+      provider: 'relay',
+      model: 'claude-custom',
+      usage: const TokenUsage(
+        input: 1000000,
+        output: 100000,
+        cacheRead: 1000000,
+      ),
+    );
+    viewModel.usageLedger.record(
+      key: 'cost_2',
+      provider: 'OpenAI',
+      model: 'gpt-4o',
+      usage: const TokenUsage(input: 200000, output: 100000),
+    );
+    viewModel.usageLedger.record(
+      key: 'cost_3',
+      provider: 'Local',
+      model: 'unpriced-model',
+      usage: const TokenUsage(input: 5000),
+    );
+
+    final summary = viewModel.buildBillSummary(BillPeriod.all);
+    expect(summary.pricedModelCount, 2);
+    expect(summary.unpricedModelCount, 1);
+    // relay: 1*3 + 0.1*15 + 1*0.3 = 4.8; gpt-4o: 0.2*2.5 + 0.1*10 = 1.5; total = 6.3
+    expect(summary.totalCostUsd, closeTo(6.3, 1e-9));
+
+    final unpricedRow = summary.models.singleWhere(
+      (m) => m.modelId == 'unpriced-model',
+    );
+    expect(unpricedRow.costUsd, isNull);
+  });
+
+  test('recordGeneratedImageStat 分类生图来源并忽略外部导入参考图', () {
+    final now = DateTime.now();
+    NaiGeneratedImage makeImage({
+      required String id,
+      bool isOpusFree = false,
+      bool isImportedReference = false,
+      bool isInpainted = false,
+      bool isAiEdited = false,
+      String? outputModel,
+    }) => NaiGeneratedImage(
+      id: id,
+      bytes: Uint8List(0),
+      params: const NaiGenerationParams(prompt: '1girl'),
+      outputModel: outputModel,
+      createdAt: now,
+      seed: 1,
+      isOpusFree: isOpusFree,
+      isImportedReference: isImportedReference,
+      isInpainted: isInpainted,
+      isAiEdited: isAiEdited,
+    );
+
+    viewModel.recordGeneratedImageStat(
+      makeImage(id: 'gen_1', isOpusFree: true),
+    );
+    viewModel.recordGeneratedImageStat(
+      makeImage(id: 'inpaint_1', isInpainted: true, isOpusFree: false),
+    );
+    viewModel.recordGeneratedImageStat(
+      makeImage(id: 'edit_1', isAiEdited: true, outputModel: 'gpt-image-1'),
+    );
+    // 外部导入图不计入生图统计
+    viewModel.recordGeneratedImageStat(
+      makeImage(id: 'ref_1', isImportedReference: true),
+    );
+
+    final imgSummary = viewModel.buildImageBillSummary(BillPeriod.all);
+    expect(imgSummary.totalCount, 3);
+    expect(imgSummary.opusFreeCount, 1);
+    expect(imgSummary.paidCount, 2);
+    expect(imgSummary.bySource[ImageGenSource.novelai], 1);
+    expect(imgSummary.bySource[ImageGenSource.inpaint], 1);
+    expect(imgSummary.bySource[ImageGenSource.aiEdit], 1);
   });
 }

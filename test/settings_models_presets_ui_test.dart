@@ -54,6 +54,17 @@ class _FakeStudioViewModel implements StudioViewModel {
       );
 
   @override
+  BillImageSummary buildImageBillSummary(BillPeriod period) =>
+      BillImageSummary(
+        period: period,
+        totalCount: 0,
+        opusFreeCount: 0,
+        paidCount: 0,
+        bySource: const {},
+        rows: const [],
+      );
+
+  @override
   List<Skill> get availableSkills => const [
     Skill(
       id: 'skill-alpha',
@@ -575,16 +586,16 @@ void main() {
 
       expect(find.byType(Table), findsOneWidget);
       expect(find.text('TodayModel'), findsOneWidget);
-      expect(find.text('1 次请求 · 总计 150 tokens'), findsOneWidget);
+      expect(find.text('150'), findsWidgets);
 
-      // 非空 -> 非空周期切换：复用同一表格结构及汇总文案原地更新，过渡期不叠放旧内容
+      // 非空 -> 非空周期切换：复用同一表格结构及汇总指标原地更新，过渡期不叠放旧内容
       await tester.tap(find.text('近 7 天'));
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byType(Table), findsOneWidget);
       expect(find.text('WeekModel'), findsOneWidget);
       expect(find.text('TodayModel'), findsNothing);
-      expect(find.text('3 次请求 · 总计 540 tokens'), findsOneWidget);
-      expect(find.text('1 次请求 · 总计 150 tokens'), findsNothing);
+      expect(find.text('540'), findsWidgets);
+      expect(find.text('150'), findsNothing);
       await tester.pumpAndSettle();
 
       // 非空 -> 空周期切换

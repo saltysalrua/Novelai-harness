@@ -30,6 +30,7 @@ import '../../../../../data/repositories/novelai_repository.dart';
 import '../../../../../data/services/annotation_overlay_renderer.dart';
 import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/skill_package_service.dart';
+import '../../../../../data/services/usage_ledger_service.dart';
 import '../board/board_controller.dart';
 import '../library/prompt_library_controller.dart';
 import '../streaming_controllers.dart';
@@ -67,6 +68,7 @@ abstract interface class StudioToolAssemblerHost {
     required bool wasViewingLatest,
   });
   void setSelectedImage(NaiGeneratedImage image);
+  void recordImageGeneration(NaiGeneratedImage image, {String? source});
   Future<void> refreshAccountInfo({bool showError = false});
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
   Future<bool> ensurePendingVibesEncoded();
@@ -212,6 +214,7 @@ class StudioToolAssembler {
         repository: host.repository,
         configService: host.configService,
         onUpscaled: (image) {
+          host.recordImageGeneration(image, source: ImageGenSource.upscale);
           host.setSelectedImage(image);
           host.notifyHost();
         },

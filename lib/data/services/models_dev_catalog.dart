@@ -17,7 +17,10 @@ class ModelsDevCatalog {
 
   /// 小写索引键 -> 候选模型条目 (同一 id 可能出现在多个供应商下)，加载成功后缓存
   Future<Map<String, List<ModelsDevModelInfo>>>? _loading;
+  Map<String, List<ModelsDevModelInfo>>? _cachedIndex;
   bool _loadFailed = false;
+
+  bool get isLoaded => _cachedIndex != null && _cachedIndex!.isNotEmpty;
 
   /// 官方目录地址
   static const String catalogUrl = 'https://models.dev/api.json';
@@ -61,7 +64,31 @@ class ModelsDevCatalog {
     if (decoded is! Map<String, dynamic>) {
       throw Exception('models.dev 目录格式异常');
     }
-    return _buildIndex(decoded);
+    final index = _buildIndex(decoded);
+    _cachedIndex = index;
+    return index;
+  }
+
+  /// 确保目录已尝试加载到内存缓存；返回目录是否可用。
+  Future<bool> ensureLoaded() async {
+    if (isLoaded) return true;
+    final loading = _getLoading();
+    if (loading == null) return false;
+    final index = await loading;
+    return index.isNotEmpty;
+  }
+
+  /// 从已加载的内存缓存中同步查询模型元数据 (不触发网络请求)。
+  ModelsDevModelInfo? lookupCached(String modelId) {
+    final index = _cachedIndex;
+    if (index == null || index.isEmpty) return null;
+    final trimmed = modelId.trim();
+    if (trimmed.isEmpty) return null;
+    for (final key in candidateKeys(trimmed)) {
+      final entries = index[key];
+      if (entries != null && entries.isNotEmpty) return entries.first;
+    }
+    return null;
   }
 
   /// 解析目录 JSON 并构建查找索引
@@ -165,6 +192,7 @@ class ModelsDevCatalog {
       imageOutput: imageOutput,
       contextWindow: context,
       maxTokens: outputLimit,
+      pricing: LlmModelPricing.fromPerMillionMap(json['cost']),
     );
   }
 
@@ -265,6 +293,15 @@ class ModelsDevCatalog {
   @visibleForTesting
   void debugReset() {
     _loading = null;
+    _cachedIndex = null;
+    _loadFailed = false;
+  }
+
+  /// 仅用于测试：直接注入内存索引
+  @visibleForTesting
+  void debugSeedIndex(Map<String, List<ModelsDevModelInfo>> index) {
+    _cachedIndex = index;
+    _loading = Future.value(index);
     _loadFailed = false;
   }
 }
@@ -284,6 +321,9 @@ class ModelsDevModelInfo {
   final int? contextWindow;
   final int? maxTokens;
 
+  /// models.dev 官方参考单价 (USD / 1M tokens)
+  final LlmModelPricing? pricing;
+
   const ModelsDevModelInfo({
     required this.providerId,
     required this.id,
@@ -294,5 +334,6 @@ class ModelsDevModelInfo {
     this.imageOutput = false,
     this.contextWindow,
     this.maxTokens,
+    this.pricing,
   });
 }

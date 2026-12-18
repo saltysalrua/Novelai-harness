@@ -173,6 +173,9 @@ mixin _StudioGenerationMixin on _StudioCore {
             results.first,
             wasViewingLatest: wasViewingLatest || canvas.isViewingLatest,
           );
+          for (final extra in results.skip(1)) {
+            recordGeneratedImageStat(extra, source: ImageGenSource.novelai);
+          }
           if (_params.seedTiming == NaiSeedTiming.after) {
             _applySeedMutationAfter(results.first.seed);
           }
@@ -277,7 +280,11 @@ mixin _StudioGenerationMixin on _StudioCore {
         autoSave: _config.autoSaveImages,
         imageSaveTemplate: _config.imageSaveTemplate,
       );
-      canvas.applyGeneratedImage(upscaled, wasViewingLatest: true);
+      canvas.applyGeneratedImage(
+        upscaled,
+        wasViewingLatest: true,
+        generationSource: ImageGenSource.upscale,
+      );
       _statusMessage = upscaled.isUnsaved
           ? vmL10n.vmUpscaleDoneUnsaved(
               upscaled.params.width,
@@ -324,7 +331,8 @@ mixin _StudioGenerationMixin on _StudioCore {
         imageSaveTemplate: config.imageSaveTemplate,
       );
       if (_rtxDisposed) return;
-      canvas.applyGeneratedImage(result, wasViewingLatest: true);
+      // 本地 RTX VSR 放大属于本地后处理，不计入 AI 生图统计
+      canvas.applyGeneratedImage(result, wasViewingLatest: true, recordStat: false);
       _statusMessage = result.isUnsaved
           ? vmL10n.vmUpscaleDoneUnsaved(
               result.params.width,

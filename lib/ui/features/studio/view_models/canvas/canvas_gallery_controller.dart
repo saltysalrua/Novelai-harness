@@ -36,6 +36,7 @@ abstract interface class CanvasGalleryHost {
   void debounceSaveConfig();
   Future<void> updateConfig(AppConfig nextConfig);
   void setStatusMessage(String? message);
+  void recordImageGeneration(NaiGeneratedImage image, {String? source});
   void reportError(
     String message, {
     AppNoticeSource source = AppNoticeSource.generation,
@@ -183,7 +184,12 @@ class CanvasGalleryController extends ChangeNotifier {
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
     bool notify = true,
+    String? generationSource,
+    bool recordStat = true,
   }) {
+    if (recordStat && !image.isImportedReference) {
+      _host.recordImageGeneration(image, source: generationSource);
+    }
     if (wasViewingLatest) {
       _selectedImage = image;
       selectedImageIdNotifier.value = image.id;

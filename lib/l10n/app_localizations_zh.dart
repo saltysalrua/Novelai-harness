@@ -1136,6 +1136,94 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billTableTotalRow => '总计';
 
   @override
+  String get billTabModelUsage => '模型用量';
+
+  @override
+  String get billTabImageStats => '生图统计';
+
+  @override
+  String get billFilterAllProviders => '全部供应商';
+
+  @override
+  String get billFilterAllSources => '全部来源';
+
+  @override
+  String get billFilterSearchHint => '筛选模型…';
+
+  @override
+  String get billFilterEmptyRecords => '当前筛选条件下无记录';
+
+  @override
+  String get billFilterReset => '重置筛选';
+
+  @override
+  String get billMetricEstimatedCost => '预估金额';
+
+  @override
+  String billMetricUnpricedCount(int count) {
+    return '含 $count 项未定价';
+  }
+
+  @override
+  String get billMetricTotalTokens => '总 Token';
+
+  @override
+  String get billMetricCacheHitRate => '缓存命中率';
+
+  @override
+  String get billMetricImageTotal => '总生图数';
+
+  @override
+  String get billMetricImageOpusFree => 'Opus 免费';
+
+  @override
+  String get billMetricImagePaidOrOther => '其他 / 需点数';
+
+  @override
+  String get billMetricImageTopSource => '主力来源';
+
+  @override
+  String get billTableHeaderCost => '金额';
+
+  @override
+  String get billTableHeaderSource => '来源';
+
+  @override
+  String get billTableHeaderCount => '次数';
+
+  @override
+  String get billTableHeaderShare => '占比';
+
+  @override
+  String get billCostUnpriced => '未定价';
+
+  @override
+  String get billImageEmptyRecords => '该周期内暂无生图记录';
+
+  @override
+  String get billImageSourceNovelAi => 'NovelAI';
+
+  @override
+  String get billImageSourceInpaint => '局部修复';
+
+  @override
+  String get billImageSourceUpscale => '官方超分';
+
+  @override
+  String get billImageSourceComfyUi => 'ComfyUI';
+
+  @override
+  String get billImageSourceAiEdit => 'AI 整图编辑';
+
+  @override
+  String get billImageSourcePreview => '词库预览';
+
+  @override
+  String billImageCountUnit(int count) {
+    return '$count 张';
+  }
+
+  @override
   String get paramsPageTitle => '参数设置';
 
   @override
@@ -4136,6 +4224,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsModelSectionCache => '提示词缓存';
+
+  @override
+  String get settingsModelSectionPricing => '单价 (\$ / 1M tokens)';
+
+  @override
+  String get settingsModelPriceInput => '输入';
+
+  @override
+  String get settingsModelPriceOutput => '输出';
+
+  @override
+  String get settingsModelPriceCacheRead => '缓存读';
+
+  @override
+  String get settingsModelPriceCacheWrite => '缓存写';
 
   @override
   String get settingsConfirmDeleteProviderTitle => '删除供应商';

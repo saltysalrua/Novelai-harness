@@ -28,6 +28,7 @@ import '../../../../data/services/config_service.dart';
 import '../../../../data/services/danbooru_search_service.dart';
 import '../../../../data/services/danbooru_vector_index_service.dart';
 import '../../../../data/services/media_store_service.dart';
+import '../../../../data/services/models_dev_catalog.dart';
 import '../../../../data/services/notification_history_service.dart';
 import '../../../../data/services/rtx_upscale_service.dart';
 import '../../../../data/services/prompt_library_service.dart';

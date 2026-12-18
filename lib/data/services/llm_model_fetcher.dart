@@ -12,6 +12,7 @@ class _RawModelEntry {
   final bool? imageOutput;
   final int? contextWindow;
   final int? maxTokens;
+  final LlmModelPricing? pricing;
 
   const _RawModelEntry({
     required this.id,
@@ -21,6 +22,7 @@ class _RawModelEntry {
     this.imageOutput,
     this.contextWindow,
     this.maxTokens,
+    this.pricing,
   });
 }
 
@@ -402,6 +404,11 @@ class LlmModelFetcher {
       }
     }
 
+    // 模型定价: OpenRouter pricing (USD / 1 token) 或兼容网关 cost (USD / 1M tokens)
+    final pricing =
+        LlmModelPricing.fromPerTokenMap(item['pricing']) ??
+        LlmModelPricing.fromPerMillionMap(item['cost']);
+
     return _RawModelEntry(
       id: id,
       displayName: displayName,
@@ -410,6 +417,7 @@ class LlmModelFetcher {
       imageOutput: imageOutput,
       contextWindow: contextWindow,
       maxTokens: maxTokens,
+      pricing: pricing,
     );
   }
 
@@ -492,6 +500,7 @@ class LlmModelFetcher {
       temperature: temperature,
       imageOutput: imageOutput,
       cacheConfig: existing?.cacheConfig ?? defaultCacheConfig,
+      pricing: raw.pricing ?? existing?.pricing ?? dev?.pricing,
     );
   }
 }

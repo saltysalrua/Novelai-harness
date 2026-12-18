@@ -156,6 +156,10 @@ class _StudioCanvasGalleryHost implements CanvasGalleryHost {
   void setStatusMessage(String? message) => _vm._statusMessage = message;
 
   @override
+  void recordImageGeneration(NaiGeneratedImage image, {String? source}) =>
+      _vm.recordGeneratedImageStat(image, source: source);
+
+  @override
   void reportError(
     String message, {
     AppNoticeSource source = AppNoticeSource.generation,
@@ -299,6 +303,19 @@ class _StudioInboxOrganizerHost implements InboxOrganizerHost {
     provider: provider,
     model: model,
     usage: usage,
+  );
+
+  @override
+  void recordImageGeneration({
+    required String key,
+    required String source,
+    required String model,
+    required bool opusFree,
+  }) => _vm._usageLedger.recordImageGeneration(
+    key: key,
+    source: source,
+    model: model,
+    opusFree: opusFree,
   );
 }
 
@@ -454,6 +471,10 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   @override
   void setSelectedImage(NaiGeneratedImage image) =>
       _vm.canvas.setSelectedImageQuietly(image);
+
+  @override
+  void recordImageGeneration(NaiGeneratedImage image, {String? source}) =>
+      _vm.recordGeneratedImageStat(image, source: source);
 
   @override
   Future<void> refreshAccountInfo({bool showError = false}) =>

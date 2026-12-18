@@ -1221,6 +1221,95 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billTableTotalRow => 'Total';
 
   @override
+  String get billTabModelUsage => 'Model Usage';
+
+  @override
+  String get billTabImageStats => 'Image Stats';
+
+  @override
+  String get billFilterAllProviders => 'All Providers';
+
+  @override
+  String get billFilterAllSources => 'All Sources';
+
+  @override
+  String get billFilterSearchHint => 'Filter models…';
+
+  @override
+  String get billFilterEmptyRecords => 'No matching records';
+
+  @override
+  String get billFilterReset => 'Reset Filters';
+
+  @override
+  String get billMetricEstimatedCost => 'Est. Cost';
+
+  @override
+  String billMetricUnpricedCount(int count) {
+    return '$count unpriced';
+  }
+
+  @override
+  String get billMetricTotalTokens => 'Total Tokens';
+
+  @override
+  String get billMetricCacheHitRate => 'Cache Hit';
+
+  @override
+  String get billMetricImageTotal => 'Total Images';
+
+  @override
+  String get billMetricImageOpusFree => 'Opus Free';
+
+  @override
+  String get billMetricImagePaidOrOther => 'Paid / Other';
+
+  @override
+  String get billMetricImageTopSource => 'Top Source';
+
+  @override
+  String get billTableHeaderCost => 'Cost';
+
+  @override
+  String get billTableHeaderSource => 'Source';
+
+  @override
+  String get billTableHeaderCount => 'Count';
+
+  @override
+  String get billTableHeaderShare => 'Share';
+
+  @override
+  String get billCostUnpriced => 'Unpriced';
+
+  @override
+  String get billImageEmptyRecords =>
+      'No image generation records in this period';
+
+  @override
+  String get billImageSourceNovelAi => 'NovelAI';
+
+  @override
+  String get billImageSourceInpaint => 'Inpaint';
+
+  @override
+  String get billImageSourceUpscale => 'Upscale';
+
+  @override
+  String get billImageSourceComfyUi => 'ComfyUI';
+
+  @override
+  String get billImageSourceAiEdit => 'AI Edit';
+
+  @override
+  String get billImageSourcePreview => 'Library Preview';
+
+  @override
+  String billImageCountUnit(int count) {
+    return '$count';
+  }
+
+  @override
   String get paramsPageTitle => 'Parameters';
 
   @override
@@ -4465,6 +4554,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsModelSectionCache => 'Prompt Cache';
+
+  @override
+  String get settingsModelSectionPricing => 'Pricing (\$ / 1M tokens)';
+
+  @override
+  String get settingsModelPriceInput => 'Input';
+
+  @override
+  String get settingsModelPriceOutput => 'Output';
+
+  @override
+  String get settingsModelPriceCacheRead => 'Cache Read';
+
+  @override
+  String get settingsModelPriceCacheWrite => 'Cache Write';
 
   @override
   String get settingsConfirmDeleteProviderTitle => 'Delete Provider';

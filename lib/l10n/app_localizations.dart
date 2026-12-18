@@ -2174,6 +2174,174 @@ abstract class AppLocalizations {
   /// **'总计'**
   String get billTableTotalRow;
 
+  /// No description provided for @billTabModelUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型用量'**
+  String get billTabModelUsage;
+
+  /// No description provided for @billTabImageStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'生图统计'**
+  String get billTabImageStats;
+
+  /// No description provided for @billFilterAllProviders.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部供应商'**
+  String get billFilterAllProviders;
+
+  /// No description provided for @billFilterAllSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部来源'**
+  String get billFilterAllSources;
+
+  /// No description provided for @billFilterSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选模型…'**
+  String get billFilterSearchHint;
+
+  /// No description provided for @billFilterEmptyRecords.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前筛选条件下无记录'**
+  String get billFilterEmptyRecords;
+
+  /// No description provided for @billFilterReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置筛选'**
+  String get billFilterReset;
+
+  /// No description provided for @billMetricEstimatedCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'预估金额'**
+  String get billMetricEstimatedCost;
+
+  /// No description provided for @billMetricUnpricedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'含 {count} 项未定价'**
+  String billMetricUnpricedCount(int count);
+
+  /// No description provided for @billMetricTotalTokens.
+  ///
+  /// In zh, this message translates to:
+  /// **'总 Token'**
+  String get billMetricTotalTokens;
+
+  /// No description provided for @billMetricCacheHitRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存命中率'**
+  String get billMetricCacheHitRate;
+
+  /// No description provided for @billMetricImageTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'总生图数'**
+  String get billMetricImageTotal;
+
+  /// No description provided for @billMetricImageOpusFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'Opus 免费'**
+  String get billMetricImageOpusFree;
+
+  /// No description provided for @billMetricImagePaidOrOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他 / 需点数'**
+  String get billMetricImagePaidOrOther;
+
+  /// No description provided for @billMetricImageTopSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'主力来源'**
+  String get billMetricImageTopSource;
+
+  /// No description provided for @billTableHeaderCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'金额'**
+  String get billTableHeaderCost;
+
+  /// No description provided for @billTableHeaderSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get billTableHeaderSource;
+
+  /// No description provided for @billTableHeaderCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'次数'**
+  String get billTableHeaderCount;
+
+  /// No description provided for @billTableHeaderShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'占比'**
+  String get billTableHeaderShare;
+
+  /// No description provided for @billCostUnpriced.
+  ///
+  /// In zh, this message translates to:
+  /// **'未定价'**
+  String get billCostUnpriced;
+
+  /// No description provided for @billImageEmptyRecords.
+  ///
+  /// In zh, this message translates to:
+  /// **'该周期内暂无生图记录'**
+  String get billImageEmptyRecords;
+
+  /// No description provided for @billImageSourceNovelAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'NovelAI'**
+  String get billImageSourceNovelAi;
+
+  /// No description provided for @billImageSourceInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'局部修复'**
+  String get billImageSourceInpaint;
+
+  /// No description provided for @billImageSourceUpscale.
+  ///
+  /// In zh, this message translates to:
+  /// **'官方超分'**
+  String get billImageSourceUpscale;
+
+  /// No description provided for @billImageSourceComfyUi.
+  ///
+  /// In zh, this message translates to:
+  /// **'ComfyUI'**
+  String get billImageSourceComfyUi;
+
+  /// No description provided for @billImageSourceAiEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 整图编辑'**
+  String get billImageSourceAiEdit;
+
+  /// No description provided for @billImageSourcePreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库预览'**
+  String get billImageSourcePreview;
+
+  /// No description provided for @billImageCountUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 张'**
+  String billImageCountUnit(int count);
+
   /// No description provided for @paramsPageTitle.
   ///
   /// In zh, this message translates to:
@@ -7645,6 +7813,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'提示词缓存'**
   String get settingsModelSectionCache;
+
+  /// No description provided for @settingsModelSectionPricing.
+  ///
+  /// In zh, this message translates to:
+  /// **'单价 (\$ / 1M tokens)'**
+  String get settingsModelSectionPricing;
+
+  /// No description provided for @settingsModelPriceInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入'**
+  String get settingsModelPriceInput;
+
+  /// No description provided for @settingsModelPriceOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出'**
+  String get settingsModelPriceOutput;
+
+  /// No description provided for @settingsModelPriceCacheRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存读'**
+  String get settingsModelPriceCacheRead;
+
+  /// No description provided for @settingsModelPriceCacheWrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存写'**
+  String get settingsModelPriceCacheWrite;
 
   /// No description provided for @settingsConfirmDeleteProviderTitle.
   ///

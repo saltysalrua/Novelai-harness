@@ -14,6 +14,11 @@ final Map<String, dynamic> sampleCatalog = {
         'name': 'GPT-4o',
         'reasoning': false,
         'limit': {'context': 128000, 'output': 16384},
+        'cost': {
+          'input': 2.5,
+          'output': 10.0,
+          'cache_read': 1.25,
+        },
         'modalities': {
           'input': ['text', 'image'],
           'output': ['text'],
@@ -422,6 +427,70 @@ void main() {
       expect(model.id, 'llama3.3:latest');
       expect(model.reasoning, isFalse);
       expect(model.contextWindow, 128000);
+    });
+
+    test('解析 models.dev cost 与 OpenRouter pricing 单价并按优先级合并', () async {
+      final catalog = buildCatalog();
+      expect(catalog.lookupCached('gpt-4o'), isNull);
+      expect(await catalog.ensureLoaded(), isTrue);
+      final cachedGpt4o = catalog.lookupCached('gpt-4o-2024-08-06');
+      expect(cachedGpt4o?.pricing?.inputPerMillion, 2.5);
+      expect(cachedGpt4o?.pricing?.outputPerMillion, 10.0);
+      expect(cachedGpt4o?.pricing?.cacheReadPerMillion, 1.25);
+
+      final fetcher = LlmModelFetcher(
+        client: MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'id': 'openai/gpt-4o',
+                  'pricing': {
+                    'prompt': '0.000003',
+                    'completion': '0.000012',
+                    'input_cache_read': '0.0000015',
+                    'input_cache_write': '-1',
+                  },
+                },
+                {'id': 'gpt-4o'},
+                {'id': 'custom-relay-model'},
+              ],
+            }),
+            200,
+          ),
+        ),
+        modelsDevCatalog: catalog,
+      );
+
+      final result = await fetcher.fetchRemoteModels(
+        baseUrl: 'https://openrouter.ai/api/v1',
+        protocol: LlmProtocol.openAiChat,
+        apiKey: '',
+        existingModels: const [
+          LlmModelConfig(
+            id: 'custom-relay-model',
+            name: 'Relay Model',
+            pricing: LlmModelPricing(inputPerMillion: 0.8, outputPerMillion: 2.4),
+          ),
+        ],
+      );
+
+      final orGpt4o = result.models.firstWhere((m) => m.id == 'openai/gpt-4o');
+      expect(orGpt4o.pricing?.inputPerMillion, 3.0);
+      expect(orGpt4o.pricing?.outputPerMillion, 12.0);
+      expect(orGpt4o.pricing?.cacheReadPerMillion, 1.5);
+      // 负哨兵值 (-1) 忽略，不写入脏单价
+      expect(orGpt4o.pricing?.cacheWritePerMillion, isNull);
+
+      final bareGpt4o = result.models.firstWhere((m) => m.id == 'gpt-4o');
+      expect(bareGpt4o.pricing?.inputPerMillion, 2.5);
+      expect(bareGpt4o.pricing?.outputPerMillion, 10.0);
+
+      final relay = result.models.firstWhere(
+        (m) => m.id == 'custom-relay-model',
+      );
+      expect(relay.pricing?.inputPerMillion, 0.8);
+      expect(relay.pricing?.outputPerMillion, 2.4);
     });
   });
 }
