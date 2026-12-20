@@ -160,9 +160,11 @@ List<AgentMessage> transformMessagesForTarget(
       continue;
     }
     if (m.isError && m.hasVisionImages) {
-      final b64 = m.imageBase64 ?? '';
-      if (b64.isNotEmpty ||
-          (m.imageFilePath != null && m.imageFilePath!.isNotEmpty)) {
+      final hasPath = m.imageFilePath != null && m.imageFilePath!.isNotEmpty;
+      final b64 = m.hasInlineImageBase64
+          ? (m.imageBase64 ?? '')
+          : (hasPath ? '' : (m.imageBase64 ?? ''));
+      if (b64.isNotEmpty || hasPath) {
         pendingErrorToolImages.add(
           AgentMessageImage(
             base64: b64,

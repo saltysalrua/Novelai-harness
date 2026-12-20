@@ -9,7 +9,6 @@ import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/ai_edit_image_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_inpaint_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
-import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';

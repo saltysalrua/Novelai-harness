@@ -775,6 +775,61 @@ void main() {
   );
 
   test(
+    'recordMessage defers attachment disk writes to async queue, preserves FIFO order, and completes on flushWrites',
+    () async {
+      final largeBytes = List<int>.generate(
+        256 * 1024,
+        (i) => (i * 31) & 0xFF,
+      );
+      final largeB64 = base64Encode(largeBytes);
+      final attDir = Directory(
+        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+      );
+
+      final sw = Stopwatch()..start();
+      service.recordMessage(
+        AgentMessage(
+          id: 'u_async_1',
+          role: AgentRole.user,
+          content: 'first with image',
+          images: [AgentMessageImage(base64: largeB64, mimeType: 'image/png')],
+        ),
+      );
+      service.recordMessage(assistantMsg(content: 'second text reply'));
+      service.recordMessage(
+        AgentMessage(
+          id: 't_async_3',
+          role: AgentRole.tool,
+          toolCallId: 'tc_1',
+          toolName: 'view_canvas_image',
+          content: 'third tool image',
+          imageBase64: largeB64,
+          imageMimeType: 'image/png',
+        ),
+      );
+      sw.stop();
+
+      // 主线程 recordMessage 不再同步解码/哈希/fsync，应瞬时返回且尚未在同步调用栈上落盘
+      expect(sw.elapsedMilliseconds, lessThan(50));
+      expect(attDir.existsSync(), isFalse);
+
+      // flushWrites 等待附件落盘与 JSONL 写入全部完成
+      await service.flushWrites();
+      expect(attDir.existsSync(), isTrue);
+      expect(attDir.listSync().whereType<File>().length, equals(1));
+
+      final snap = service.loadLatestSession();
+      expect(snap, isNotNull);
+      expect(snap!.messages.length, equals(3));
+      expect(snap.messages[0].content, equals('first with image'));
+      expect(snap.messages[0].images.single.filePath, isNotNull);
+      expect(snap.messages[1].content, equals('second text reply'));
+      expect(snap.messages[2].content, equals('third tool image'));
+      expect(snap.messages[2].imageFilePath, isNotNull);
+    },
+  );
+
+  test(
     'importSessionFiles rejects path traversal sessionIds and writes nothing outside baseDir',
     () async {
       final sandboxDir = await Directory.systemTemp.createTemp(

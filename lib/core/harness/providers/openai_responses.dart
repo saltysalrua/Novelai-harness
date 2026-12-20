@@ -67,10 +67,17 @@ class OpenAiResponses {
     bool promptToolUse = false,
     bool includeTemperature = true,
     bool includeEncryptedReasoning = false,
+    Map<Object, String>? preloadedBase64,
   }) {
     final encoded = promptToolUse
-        ? encodeChatMessages(PromptToolCodec.serialize(messages, tools))
-        : encodeMessages(messages);
+        ? encodeChatMessages(
+            PromptToolCodec.serialize(
+              messages,
+              tools,
+              preloadedBase64: preloadedBase64,
+            ),
+          )
+        : encodeMessages(messages, preloadedBase64: preloadedBase64);
     final effort = reasoningEffort?.trim();
     final previous = previousResponseId?.trim();
     final sendTools = tools.isNotEmpty && !promptToolUse;
@@ -97,7 +104,10 @@ class OpenAiResponses {
 
   /// 把本应用消息编成 Responses `instructions` + `input`。
   static ({String instructions, List<Map<String, dynamic>> input})
-  encodeMessages(List<AgentMessage> messages) {
+  encodeMessages(
+    List<AgentMessage> messages, {
+    Map<Object, String>? preloadedBase64,
+  }) {
     final instructionParts = <String>[];
     final input = <Map<String, dynamic>>[];
     // 待回应的 function_call 队列，用于给缺失 toolCallId 的工具结果回填 call_id。
@@ -124,10 +134,15 @@ class OpenAiResponses {
           final content = <Map<String, dynamic>>[
             if (message.content.isNotEmpty)
               {'type': 'input_text', 'text': message.content},
-            for (final image in message.images)
-              if (image.base64.isNotEmpty)
-                {'type': 'input_image', 'image_url': image.dataUrl},
           ];
+          for (final image in message.images) {
+            final b64 = preloadedBase64?[image] ?? image.base64;
+            if (b64.isEmpty) continue;
+            content.add({
+              'type': 'input_image',
+              'image_url': 'data:${image.mimeType};base64,$b64',
+            });
+          }
           if (content.isNotEmpty) {
             input.add({'role': 'user', 'content': content});
           }
@@ -158,7 +173,10 @@ class OpenAiResponses {
           }
         case AgentRole.tool:
           sawConversationStep = true;
-          final hasImage = message.hasVisionImages;
+          final toolImgB64 = message.hasVisionImages
+              ? (preloadedBase64?[message] ?? message.imageBase64)
+              : null;
+          final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
           var callId = message.toolCallId ?? '';
           if (callId.isEmpty) {
             // 回填最近的未回应调用，保证 function_call 与 output 成对。
@@ -178,7 +196,7 @@ class OpenAiResponses {
                 {
                   'type': 'input_image',
                   'image_url':
-                      'data:${message.imageMimeType};base64,${message.imageBase64}',
+                      'data:${message.imageMimeType};base64,$toolImgB64',
                 },
             ];
             if (content.length > 1 || fallbackText.isNotEmpty) {
@@ -197,7 +215,7 @@ class OpenAiResponses {
                   {
                     'type': 'input_image',
                     'image_url':
-                        'data:${message.imageMimeType};base64,${message.imageBase64}',
+                        'data:${message.imageMimeType};base64,$toolImgB64',
                   },
                 ]
               : message.content;

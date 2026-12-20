@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 
 /// 等待一个真实 40ms 批量窗口过期 (真实计时器，普通 test() 环境可用)
 Future<void> _flushWindow() =>
@@ -153,6 +154,183 @@ void main() {
       expect(controller.progress, 0.0);
 
       controller.dispose();
+    });
+  });
+
+  group('extractReasoningTailForTest', () {
+    test('空文本、纯空白与单行返回 hasTwoLines = false', () {
+      expect(extractReasoningTailForTest('').hasTwoLines, isFalse);
+      expect(extractReasoningTailForTest('   \n\t\n  ').hasTwoLines, isFalse);
+      expect(extractReasoningTailForTest('仅有一行思考').hasTwoLines, isFalse);
+      expect(
+        extractReasoningTailForTest('\n  仅有一行思考  \n\n').hasTwoLines,
+        isFalse,
+      );
+    });
+
+    test('多行与尾部空行能反向提取最后两条非空行及起点偏移', () {
+      const raw = '第一行\n\n  第二行思考  \n\n\t第三行最新内容  \n\n   ';
+      final tail = extractReasoningTailForTest(raw);
+      expect(tail.hasTwoLines, isTrue);
+      expect(tail.previousLine, '第二行思考');
+      expect(tail.currentLine, '第三行最新内容');
+      expect(
+        raw.substring(tail.currentLineStart, tail.currentLineStart + tail.currentLine.length),
+        '第三行最新内容',
+      );
+    });
+
+    test('500 行推理长文逐行流式提取与 split 参考结果完全一致', () {
+      final buf = StringBuffer();
+      final sw = Stopwatch()..start();
+      for (var i = 0; i < 500; i++) {
+        buf.writeln('  Step $i: analyzing prompt composition and lighting tags  ');
+        if (i.isEven) {
+          buf.writeln('   ');
+        }
+        final text = buf.toString();
+        final tail = extractReasoningTailForTest(text);
+        if (i == 0) {
+          expect(tail.hasTwoLines, isFalse);
+        } else {
+          expect(tail.hasTwoLines, isTrue);
+          expect(
+            tail.previousLine,
+            'Step ${i - 1}: analyzing prompt composition and lighting tags',
+          );
+          expect(
+            tail.currentLine,
+            'Step $i: analyzing prompt composition and lighting tags',
+          );
+        }
+      }
+      sw.stop();
+      // 反向扫描只需检查末尾 2 行，500 次调用应在毫秒级完成
+      expect(sw.elapsedMilliseconds, lessThan(200));
+    });
+  });
+
+  group('StreamingMarkdownBlockScanner', () {
+    test('增量段落仅在空行且后继到达时提交，同一尾段追加不重复切块', () {
+      final scanner = StreamingMarkdownBlockScanner();
+
+      expect(scanner.advance('Paragraph one'), isFalse);
+      expect(scanner.committedBlocks, isEmpty);
+      expect(scanner.tailOf('Paragraph one'), 'Paragraph one');
+
+      const twoParas = 'Paragraph one\n\nParagraph two';
+      expect(scanner.advance(twoParas), isFalse);
+      expect(scanner.committedBlocks, ['Paragraph one\n']);
+      expect(scanner.tailOf(twoParas), 'Paragraph two');
+
+      // 同一尾段继续逐 token 追加，已提交块不变
+      const twoParasMore = 'Paragraph one\n\nParagraph two with more tokens!';
+      expect(scanner.advance(twoParasMore), isFalse);
+      expect(scanner.committedBlocks.length, 1);
+      expect(scanner.tailOf(twoParasMore), 'Paragraph two with more tokens!');
+
+      // 第三段到达，仅新增提交第二段
+      const threeParas = '$twoParasMore\n\nParagraph three';
+      expect(scanner.advance(threeParas), isFalse);
+      expect(scanner.committedBlocks, [
+        'Paragraph one\n',
+        'Paragraph two with more tokens!\n',
+      ]);
+      expect(scanner.tailOf(threeParas), 'Paragraph three');
+    });
+
+    test('围栏代码块 (``` 与 ~~~) 内部空行不会被误拆块，闭合后整块提交', () {
+      final scanner = StreamingMarkdownBlockScanner();
+
+      const step1 = 'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;';
+      scanner.advance(step1);
+      expect(scanner.committedBlocks, ['Intro paragraph\n']);
+
+      const step2 = '$step1\n```\n\nMiddle';
+      scanner.advance(step2);
+      expect(scanner.committedBlocks.length, 2);
+      expect(scanner.committedBlocks[1], contains('final a = 1;\n\nfinal b = 2;'));
+      expect(scanner.tailOf(step2), 'Middle');
+
+      const step3 = '$step2\n\n~~~\nline A\n\nline B';
+      scanner.advance(step3);
+      expect(scanner.committedBlocks.length, 3);
+
+      const step4 = '$step3\n~~~\n\nEnding';
+      scanner.advance(step4);
+      expect(scanner.committedBlocks.length, 4);
+      expect(scanner.committedBlocks[3], contains('line A\n\nline B'));
+      expect(scanner.tailOf(step4), 'Ending');
+    });
+
+    test('流式收尾复用普通文档缓存，但对引用式链接与宽松有序列表回退整篇渲染', () {
+      final normalScanner = StreamingMarkdownBlockScanner();
+      const normalText = 'Block A\n\nBlock B\n\nBlock C';
+      normalScanner.advance(normalText);
+      expect(normalScanner.committedBlocks.length, 2);
+      expect(normalScanner.canReuseOnFinish('$normalText.'), isTrue);
+
+      // 跨段落引用式链接定义
+      final refScanner = StreamingMarkdownBlockScanner();
+      const refText = 'See [docs][1] for details.\n\n[1]: https://example.com';
+      refScanner.advance(refText);
+      expect(refScanner.committedBlocks.length, 1);
+      expect(StreamingMarkdownBlockScanner.needsFullDocumentRender(refText), isTrue);
+      expect(refScanner.canReuseOnFinish(refText), isFalse);
+
+      // 代码围栏内的 [1]: 不应误判为引用式链接定义
+      const fencedRefText = 'Intro\n\n```\n[1]: https://example.com\n```\n\nOutro';
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(fencedRefText),
+        isFalse,
+      );
+
+      // 宽松有序列表（项之间带空行）
+      final listScanner = StreamingMarkdownBlockScanner();
+      const looseListText = '1. First item\n\n2. Second item\n\n3. Third item';
+      listScanner.advance(looseListText);
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(looseListText),
+        isTrue,
+      );
+      expect(listScanner.canReuseOnFinish(looseListText), isFalse);
+
+      // 紧凑有序列表（无空行分隔）可继续复用分块缓存
+      const tightListText = 'Summary\n\n1. First\n2. Second\n3. Third';
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(tightListText),
+        isFalse,
+      );
+    });
+
+    test('前缀发生非追加变化时安全重置缓存并返回 didReset = true', () {
+      final scanner = StreamingMarkdownBlockScanner();
+      expect(scanner.advance('Old Para 1\n\nOld Para 2'), isFalse);
+      expect(scanner.committedBlocks, ['Old Para 1\n']);
+
+      expect(scanner.advance('Fresh Para X\n\nFresh Para Y'), isTrue);
+      expect(scanner.committedBlocks, ['Fresh Para X\n']);
+      expect(scanner.tailOf('Fresh Para X\n\nFresh Para Y'), 'Fresh Para Y');
+    });
+
+    test('200 段落流式长文基准：累计扫描字符数与提交块数严格线性 O(N)', () {
+      final scanner = StreamingMarkdownBlockScanner();
+      final buf = StringBuffer();
+      final sw = Stopwatch()..start();
+      const totalParagraphs = 200;
+
+      for (var i = 0; i < totalParagraphs; i++) {
+        if (i > 0) buf.write('\n\n');
+        buf.write('Paragraph #$i with **bold** and `inline_code_$i` content.');
+        scanner.advance(buf.toString());
+      }
+      sw.stop();
+
+      final fullText = buf.toString();
+      expect(scanner.committedBlocks.length, totalParagraphs - 1);
+      // 每行最多被扫描一次，累计扫描字符数 <= 全文长度
+      expect(scanner.totalScannedChars, lessThanOrEqualTo(fullText.length));
+      expect(sw.elapsedMilliseconds, lessThan(200));
     });
   });
 }

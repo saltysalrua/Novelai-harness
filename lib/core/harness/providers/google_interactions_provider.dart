@@ -191,6 +191,9 @@ class GoogleInteractionsProvider
       supportsVision: supportsVision,
       allowImagesInErrorToolResult: true,
     );
+    final preloadedBase64 = await preloadMessageImagesBase64(
+      normalizedMessages,
+    );
     final requestBody = buildRequestBody(
       messages: normalizedMessages,
       tools: tools,
@@ -201,6 +204,7 @@ class GoogleInteractionsProvider
       temperature: temperature,
       stream: streaming,
       disableToolCalling: disableToolCalling,
+      preloadedBase64: preloadedBase64,
     );
 
     final cachePolicy = PromptCachePolicy(
@@ -286,6 +290,7 @@ class GoogleInteractionsProvider
     double? temperature,
     bool stream = true,
     bool disableToolCalling = false,
+    Map<Object, String>? preloadedBase64,
   }) {
     final normalizedMessages = normalizeToolCallIds(messages);
     final supportsMidSystem = supportsMidConversationSystemInputForModel(
@@ -306,7 +311,11 @@ class GoogleInteractionsProvider
     };
 
     if (promptToolUse) {
-      final serialized = PromptToolCodec.serialize(normalizedMessages, tools);
+      final serialized = PromptToolCodec.serialize(
+        normalizedMessages,
+        tools,
+        preloadedBase64: preloadedBase64,
+      );
       var sawConversationStep = false;
       final pendingPromptSystemTexts = <String>[];
 
@@ -495,14 +504,16 @@ class GoogleInteractionsProvider
             final contentParts = <Map<String, dynamic>>[
               if (msg.content.isNotEmpty || msg.images.isEmpty)
                 {'type': 'text', 'text': msg.content},
-              for (final img in msg.images)
-                if (img.base64.isNotEmpty)
-                  {
-                    'type': 'image',
-                    'data': img.base64,
-                    'mime_type': img.mimeType,
-                  },
             ];
+            for (final img in msg.images) {
+              final b64 = preloadedBase64?[img] ?? img.base64;
+              if (b64.isEmpty) continue;
+              contentParts.add({
+                'type': 'image',
+                'data': b64,
+                'mime_type': img.mimeType,
+              });
+            }
             if (contentParts.isEmpty) {
               contentParts.add({'type': 'text', 'text': ''});
             }
@@ -568,8 +579,10 @@ class GoogleInteractionsProvider
                 (msg.toolName != null && msg.toolName!.isNotEmpty)
                 ? msg.toolName!
                 : (toolNameByCallId[callId] ?? 'tool');
-            final hasImage =
-                msg.imageBase64 != null && msg.imageBase64!.isNotEmpty;
+            final toolImgB64 = msg.hasToolImage
+                ? (preloadedBase64?[msg] ?? msg.imageBase64)
+                : null;
+            final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
             if (callId.isEmpty) {
               // 孤立工具结果无法配对 call_id，降级为 user_input 避免空 call_id 触发 400
               final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'.trim();
@@ -580,7 +593,7 @@ class GoogleInteractionsProvider
                   if (hasImage)
                     {
                       'type': 'image',
-                      'data': msg.imageBase64,
+                      'data': toolImgB64,
                       'mime_type': msg.imageMimeType,
                     },
                 ],
@@ -614,7 +627,7 @@ class GoogleInteractionsProvider
                 },
                 {
                   'type': 'image',
-                  'data': msg.imageBase64,
+                  'data': toolImgB64,
                   'mime_type': msg.imageMimeType,
                 },
               ]);
