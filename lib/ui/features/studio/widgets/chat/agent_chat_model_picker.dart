@@ -108,6 +108,23 @@ String buildChatSessionUsageTooltip(
 }
 
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
+  double _measureSingleLineTextWidth(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) {
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: effectiveStyle),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   /// 桌面端底栏一体化单行触发器：预设 · 模型 · 思考档位，点击一站式切换
   Widget _buildModelThinkingTrigger(
     LlmModelConfig activeModel,
@@ -118,103 +135,154 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     final currentPreset = widget.viewModel.chat.currentPreset;
     final showThinking =
         activeModel.supportsThinking && currentEffort != ThinkingEffort.none;
+    final effortLabel = showThinking
+        ? _localizedEffortLabel(l10n, currentEffort)
+        : '';
 
-    return Tooltip(
-      message: _buildSessionUsageTooltip(l10n),
-      child: Builder(
-        builder: (triggerContext) => InkWell(
-          key: const ValueKey('chat_model_selector'),
-          onTap: () => _openModelThinkingPicker(triggerContext),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 28),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    flex: 2,
-                    child: AppTextSwap(
-                      text: currentPreset.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      enableBlur: false,
-                      duration: AppMotionDurations.quick,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
+    final presetStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: colors.textPrimary,
+    );
+    final sepStyle = TextStyle(
+      fontSize: 12,
+      color: colors.textMuted,
+    );
+    final modelStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: colors.textSecondary,
+    );
+    final effortStyle = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w600,
+      color: colors.primary,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        double? presetMaxWidth;
+        if (constraints.hasBoundedWidth) {
+          final presetW = _measureSingleLineTextWidth(
+            context,
+            currentPreset.name,
+            presetStyle,
+          );
+          final modelW = _measureSingleLineTextWidth(
+            context,
+            activeModel.name,
+            modelStyle,
+          );
+          final sepW = _measureSingleLineTextWidth(context, ' · ', sepStyle);
+          final effortW = showThinking
+              ? _measureSingleLineTextWidth(context, effortLabel, effortStyle)
+              : 0.0;
+          // 扣除左右内边距(16) + 分隔符 + 思考标签 + 间距(2) + 下拉箭头(15) + 浮点舍入余量(2)
+          final fixedW =
+              16.0 + sepW + (showThinking ? sepW + effortW : 0.0) + 19.0;
+          final available = (constraints.maxWidth - fixedW).clamp(
+            0.0,
+            constraints.maxWidth,
+          );
+
+          // 水填法动态分配宽度：优先让短文本完整展示，把剩余空间全部分给长文本，
+          // 避免双 Flexible 按固定 flex 切分导致明明右侧有空余却提前省略。
+          if (presetW + modelW <= available) {
+            presetMaxWidth = (presetW + 1.0).clamp(0.0, available);
+          } else {
+            final sharePreset = available * 0.42;
+            final shareModel = available - sharePreset;
+            if (presetW <= sharePreset) {
+              presetMaxWidth = (presetW + 1.0).clamp(0.0, available);
+            } else if (modelW <= shareModel) {
+              presetMaxWidth = (available - modelW).clamp(0.0, available);
+            } else {
+              presetMaxWidth = sharePreset;
+            }
+          }
+        }
+
+        final Widget presetWidget = AppTextSwap(
+          text: currentPreset.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          enableBlur: false,
+          duration: AppMotionDurations.quick,
+          style: presetStyle,
+        );
+
+        return Tooltip(
+          message: _buildSessionUsageTooltip(l10n),
+          child: Builder(
+            builder: (triggerContext) => InkWell(
+              key: const ValueKey('chat_model_selector'),
+              onTap: () => _openModelThinkingPicker(triggerContext),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 28),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-                  Text(
-                    ' · ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                  Flexible(
-                    flex: 3,
-                    child: AppTextSwap(
-                      text: activeModel.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      enableBlur: false,
-                      duration: AppMotionDurations.quick,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textSecondary,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (presetMaxWidth != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: presetMaxWidth),
+                          child: presetWidget,
+                        )
+                      else
+                        presetWidget,
+                      Text(' · ', style: sepStyle),
+                      Flexible(
+                        child: AppTextSwap(
+                          text: activeModel.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          enableBlur: false,
+                          duration: AppMotionDurations.quick,
+                          style: modelStyle,
+                        ),
                       ),
-                    ),
-                  ),
-                  if (showThinking) ...[
-                    Text(
-                      ' · ',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.textMuted,
+                      if (showThinking) ...[
+                        Text(' · ', style: sepStyle),
+                        AppTextSwap(
+                          text: effortLabel,
+                          maxLines: 1,
+                          enableBlur: false,
+                          duration: AppMotionDurations.quick,
+                          style: effortStyle,
+                        ),
+                      ],
+                      const SizedBox(width: 2),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotionDurations.fast,
+                        ),
+                        curve: AppMotionCurves.smoothOut,
+                        builder: (context, scaleY, child) => Transform.scale(
+                          scaleX: 1.0,
+                          scaleY: scaleY,
+                          child: child,
+                        ),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: colors.textMuted,
+                        ),
                       ),
-                    ),
-                    AppTextSwap(
-                      text: _localizedEffortLabel(l10n, currentEffort),
-                      maxLines: 1,
-                      enableBlur: false,
-                      duration: AppMotionDurations.quick,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 2),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
-                    duration: AppMotion.resolveDuration(
-                      context,
-                      AppMotionDurations.fast,
-                    ),
-                    curve: AppMotionCurves.smoothOut,
-                    builder: (context, scaleY, child) => Transform.scale(
-                      scaleX: 1.0,
-                      scaleY: scaleY,
-                      child: child,
-                    ),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 15,
-                      color: colors.textMuted,
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

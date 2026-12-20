@@ -188,6 +188,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: AppTactilePressable(
         tier: AppTactileTier.row,
+        maxTiltDeg: 0.0,
         hapticTier: AppHapticTier.selection,
         onTap: widget.onTap,
         child: card,

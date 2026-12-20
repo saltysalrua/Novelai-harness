@@ -239,6 +239,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   }
 
   (double rotX, double rotY) _computeTilt(Offset localPosition) {
+    if (_effectiveMaxTiltDeg <= 0.0) return (0.0, 0.0);
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null || !renderBox.hasSize) return (0.0, 0.0);
     final size = renderBox.size;
@@ -382,11 +383,16 @@ class _AppTactilePressableState extends State<AppTactilePressable>
           );
         }
         final (scale, rotX, rotY) = _sampleCurrentTransform();
-        final matrix = Matrix4.identity()
-          ..setEntry(3, 2, AppMotionTilts.perspective)
-          ..rotateX(rotX)
-          ..rotateY(rotY)
-          ..multiply(Matrix4.diagonal3Values(scale, scale, 1.0));
+        final Matrix4 matrix;
+        if (rotX == 0.0 && rotY == 0.0) {
+          matrix = Matrix4.diagonal3Values(scale, scale, 1.0);
+        } else {
+          matrix = Matrix4.identity()
+            ..setEntry(3, 2, AppMotionTilts.perspective)
+            ..rotateX(rotX)
+            ..rotateY(rotY)
+            ..multiply(Matrix4.diagonal3Values(scale, scale, 1.0));
+        }
         return Transform(
           alignment: Alignment.center,
           transform: matrix,

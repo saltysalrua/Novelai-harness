@@ -191,7 +191,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
     Widget headerRow = AppTactilePressable(
       tier: AppTactileTier.row,
-      maxTiltDeg: 4.0,
+      maxTiltDeg: 0.0,
       hapticTier: AppHapticTier.selection,
       onTap: _handleToggle,
       child: Padding(
