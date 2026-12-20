@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -108,7 +109,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   final OverlayPortalController _overlayController = OverlayPortalController();
   final Object _tapRegionGroupId = Object();
 
-  Duration? _lastTapTimestamp;
+  Timer? _doubleTapTimer;
   bool _isHovered = false;
   bool _isFocused = false;
   bool _isBarFocused = false;
@@ -125,7 +126,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   void didUpdateWidget(covariant AppResizeDivider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) {
-      _lastTapTimestamp = null;
+      _cancelDoubleTapWindow();
       _isHovered = false;
       _isFocused = false;
       _isBarFocused = false;
@@ -134,6 +135,17 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
       _isDragging = false;
       _hideBarImmediately();
     }
+  }
+
+  @override
+  void dispose() {
+    _cancelDoubleTapWindow();
+    super.dispose();
+  }
+
+  void _cancelDoubleTapWindow() {
+    _doubleTapTimer?.cancel();
+    _doubleTapTimer = null;
   }
 
   void _setOverlayVisible(bool visible) {
@@ -196,7 +208,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   }
 
   void _dismissControls() {
-    _lastTapTimestamp = null;
+    _cancelDoubleTapWindow();
     if (_isTapPinned) {
       setState(() => _isTapPinned = false);
     }
@@ -205,17 +217,18 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
 
   void _handleTap() {
     if (!widget.enabled) return;
-    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
-    final lastTap = _lastTapTimestamp;
-    if (widget.onReset != null &&
-        lastTap != null &&
-        now - lastTap <= kDoubleTapTimeout) {
-      _lastTapTimestamp = null;
+    if (widget.onReset != null && _doubleTapTimer != null) {
+      _cancelDoubleTapWindow();
       _dismissControls();
       _applyReset();
       return;
     }
-    _lastTapTimestamp = now;
+    if (widget.onReset != null) {
+      _cancelDoubleTapWindow();
+      _doubleTapTimer = Timer(kDoubleTapTimeout, () {
+        _doubleTapTimer = null;
+      });
+    }
     setState(() => _isTapPinned = !_isTapPinned);
     _syncBarVisibility();
   }
@@ -459,7 +472,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
         onTap: _handleTap,
         onVerticalDragStart: isVertical
             ? (_) {
-                _lastTapTimestamp = null;
+                _cancelDoubleTapWindow();
                 setState(() {
                   _isDragging = true;
                   _isTapPinned = false;
@@ -487,7 +500,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
             : null,
         onHorizontalDragStart: !isVertical
             ? (_) {
-                _lastTapTimestamp = null;
+                _cancelDoubleTapWindow();
                 setState(() {
                   _isDragging = true;
                   _isTapPinned = false;
