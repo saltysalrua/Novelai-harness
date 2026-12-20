@@ -1,6 +1,6 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -33,7 +33,7 @@ class _DismissResizeControlsIntent extends Intent {
 /// 核心职责：
 /// 参数化方向 `Axis.horizontal | Axis.vertical`，统一鼠标悬停反馈、`SystemMouseCursors` 方向光标、
 /// 拖拽手势、双击重置、键盘方向键步进 (`24px` / `Shift` `72px`)、`Enter`/`Home` 重置，
-/// 以及悬停/聚焦/单击时浮现的单指针步进与重置工具条 (WCAG 2.2 SC 2.1.1 & SC 2.5.7)。
+/// 以及键盘聚焦或单击时浮现的单指针步进与重置工具条 (WCAG 2.2 SC 2.1.1 & SC 2.5.7)。
 class AppResizeDivider extends StatefulWidget {
   /// 拖拽方向；[Axis.vertical] 为上下拉伸，[Axis.horizontal] 为左右拉伸
   final Axis axis;
@@ -108,9 +108,8 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   final OverlayPortalController _overlayController = OverlayPortalController();
   final Object _tapRegionGroupId = Object();
 
-  Timer? _hideBarTimer;
+  Duration? _lastTapTimestamp;
   bool _isHovered = false;
-  bool _isBarHovered = false;
   bool _isFocused = false;
   bool _isBarFocused = false;
   bool _isTapPinned = false;
@@ -120,18 +119,14 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   bool get _shouldShowBar =>
       widget.enabled &&
       !_isDragging &&
-      (_isHovered ||
-          _isBarHovered ||
-          _isFocused ||
-          _isBarFocused ||
-          _isTapPinned);
+      (_showFocusHighlight || _isBarFocused || _isTapPinned);
 
   @override
   void didUpdateWidget(covariant AppResizeDivider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) {
+      _lastTapTimestamp = null;
       _isHovered = false;
-      _isBarHovered = false;
       _isFocused = false;
       _isBarFocused = false;
       _isTapPinned = false;
@@ -139,12 +134,6 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
       _isDragging = false;
       _hideBarImmediately();
     }
-  }
-
-  @override
-  void dispose() {
-    _hideBarTimer?.cancel();
-    super.dispose();
   }
 
   void _setOverlayVisible(bool visible) {
@@ -172,8 +161,6 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   }
 
   void _hideBarImmediately() {
-    _hideBarTimer?.cancel();
-    _hideBarTimer = null;
     if (_overlayController.isShowing) {
       if (SchedulerBinding.instance.schedulerPhase ==
           SchedulerPhase.persistentCallbacks) {
@@ -189,25 +176,12 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
     }
   }
 
-  void _syncBarVisibility({bool immediate = false}) {
-    _hideBarTimer?.cancel();
-    _hideBarTimer = null;
-
+  void _syncBarVisibility() {
     if (_shouldShowBar) {
       _setOverlayVisible(true);
       return;
     }
-
-    if (immediate) {
-      _hideBarImmediately();
-      return;
-    }
-
-    _hideBarTimer = Timer(const Duration(milliseconds: 180), () {
-      _hideBarTimer = null;
-      if (!mounted) return;
-      _setOverlayVisible(false);
-    });
+    _hideBarImmediately();
   }
 
   void _applyStep(double delta) {
@@ -222,10 +196,28 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
   }
 
   void _dismissControls() {
+    _lastTapTimestamp = null;
     if (_isTapPinned) {
       setState(() => _isTapPinned = false);
     }
-    _syncBarVisibility(immediate: true);
+    _syncBarVisibility();
+  }
+
+  void _handleTap() {
+    if (!widget.enabled) return;
+    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    final lastTap = _lastTapTimestamp;
+    if (widget.onReset != null &&
+        lastTap != null &&
+        now - lastTap <= kDoubleTapTimeout) {
+      _lastTapTimestamp = null;
+      _dismissControls();
+      _applyReset();
+      return;
+    }
+    _lastTapTimestamp = now;
+    setState(() => _isTapPinned = !_isTapPinned);
+    _syncBarVisibility();
   }
 
   Map<ShortcutActivator, Intent> _buildShortcuts() {
@@ -336,72 +328,62 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
       child: TapRegion(
         groupId: _tapRegionGroupId,
         onTapOutside: (_) => _dismissControls(),
-        child: MouseRegion(
-          onEnter: (_) {
-            _isBarHovered = true;
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (hasFocus) {
+            _isBarFocused = hasFocus;
             _syncBarVisibility();
           },
-          onExit: (_) {
-            _isBarHovered = false;
-            _syncBarVisibility();
-          },
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onFocusChange: (hasFocus) {
-              _isBarFocused = hasFocus;
-              _syncBarVisibility(immediate: !hasFocus);
-            },
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: colors.borderDefault),
-                  boxShadow: context.shadowElevated,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIconButton(
-                      key: const Key('resize_step_decrease'),
-                      icon: isVertical
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.chevron_left_rounded,
-                      tooltip: decreaseLabel,
-                      size: 24,
-                      iconSize: 16,
-                      variant: AppIconButtonVariant.ghost,
-                      onPressed: () => _applyStep(-widget.stepSize),
-                    ),
-                    if (hasReset) ...[
-                      const SizedBox(width: 2),
-                      AppIconButton(
-                        key: const Key('resize_step_reset'),
-                        icon: Icons.restart_alt_rounded,
-                        tooltip: resetLabel,
-                        size: 24,
-                        iconSize: 14,
-                        variant: AppIconButtonVariant.ghost,
-                        onPressed: _applyReset,
-                      ),
-                    ],
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: colors.borderDefault),
+                boxShadow: context.shadowElevated,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    key: const Key('resize_step_decrease'),
+                    icon: isVertical
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.chevron_left_rounded,
+                    tooltip: decreaseLabel,
+                    size: 24,
+                    iconSize: 16,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: () => _applyStep(-widget.stepSize),
+                  ),
+                  if (hasReset) ...[
                     const SizedBox(width: 2),
                     AppIconButton(
-                      key: const Key('resize_step_increase'),
-                      icon: isVertical
-                          ? Icons.keyboard_arrow_down_rounded
-                          : Icons.chevron_right_rounded,
-                      tooltip: increaseLabel,
+                      key: const Key('resize_step_reset'),
+                      icon: Icons.restart_alt_rounded,
+                      tooltip: resetLabel,
                       size: 24,
-                      iconSize: 16,
+                      iconSize: 14,
                       variant: AppIconButtonVariant.ghost,
-                      onPressed: () => _applyStep(widget.stepSize),
+                      onPressed: _applyReset,
                     ),
                   ],
-                ),
+                  const SizedBox(width: 2),
+                  AppIconButton(
+                    key: const Key('resize_step_increase'),
+                    icon: isVertical
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.chevron_right_rounded,
+                    tooltip: increaseLabel,
+                    size: 24,
+                    iconSize: 16,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: () => _applyStep(widget.stepSize),
+                  ),
+                ],
               ),
             ),
           ),
@@ -474,18 +456,10 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
     if (widget.enabled) {
       content = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          setState(() => _isTapPinned = !_isTapPinned);
-          _syncBarVisibility(immediate: !_isTapPinned);
-        },
-        onDoubleTap: widget.onReset != null
-            ? () {
-                _dismissControls();
-                _applyReset();
-              }
-            : null,
+        onTap: _handleTap,
         onVerticalDragStart: isVertical
             ? (_) {
+                _lastTapTimestamp = null;
                 setState(() {
                   _isDragging = true;
                   _isTapPinned = false;
@@ -513,6 +487,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
             : null,
         onHorizontalDragStart: !isVertical
             ? (_) {
+                _lastTapTimestamp = null;
                 setState(() {
                   _isDragging = true;
                   _isTapPinned = false;
@@ -561,18 +536,21 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
           if (_isFocused != hasFocus) {
             setState(() => _isFocused = hasFocus);
           }
+          if (!hasFocus && _showFocusHighlight) {
+            setState(() => _showFocusHighlight = false);
+          }
           _syncBarVisibility();
         },
         onShowFocusHighlight: (show) {
           if (_showFocusHighlight != show) {
             setState(() => _showFocusHighlight = show);
+            _syncBarVisibility();
           }
         },
         onShowHoverHighlight: (hovered) {
           if (_isHovered != hovered) {
             setState(() => _isHovered = hovered);
           }
-          _syncBarVisibility();
         },
         child: content,
       );

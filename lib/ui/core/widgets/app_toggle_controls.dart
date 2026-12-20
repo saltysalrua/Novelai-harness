@@ -248,10 +248,7 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
       onTapUp: enabled ? (_) => _setPressed(false) : null,
       onTapCancel: enabled ? () => _setPressed(false) : null,
       onTap: enabled ? _handleToggle : null,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
-        child: Align(widthFactor: 1.0, heightFactor: 1.0, child: track),
-      ),
+      child: track,
     );
 
     if (enabled && widget.canRequestFocus) {
@@ -290,7 +287,11 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
       toggled: widget.value,
       enabled: enabled,
       label: widget.semanticLabel,
-      child: interactive,
+      child: AppMinHitTarget(
+        minWidth: 24.0,
+        minHeight: 24.0,
+        child: interactive,
+      ),
     );
   }
 }
@@ -467,19 +468,16 @@ class _AppCheckboxState extends State<AppCheckbox>
       checked: widget.value,
       enabled: enabled,
       label: widget.semanticLabel ?? widget.label,
-      child: AppTactilePressable(
-        tier: AppTactileTier.button,
-        hapticTier: AppHapticTier.selection,
-        enabled: enabled,
-        focusBorderRadius: BorderRadius.circular(widget.borderRadius),
-        onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
-          child: Align(
-            widthFactor: 1.0,
-            heightFactor: 1.0,
-            child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
-          ),
+      child: AppMinHitTarget(
+        minWidth: 24.0,
+        minHeight: 24.0,
+        child: AppTactilePressable(
+          tier: AppTactileTier.button,
+          hapticTier: AppHapticTier.selection,
+          enabled: enabled,
+          focusBorderRadius: BorderRadius.circular(widget.borderRadius),
+          onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
+          child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
         ),
       ),
     );

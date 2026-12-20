@@ -296,10 +296,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       enabled: isInteractive,
       focusBorderRadius: BorderRadius.circular(widget.radius),
       onTap: isInteractive ? _handleTap : null,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
-        child: Align(widthFactor: 1.0, heightFactor: 1.0, child: surface),
-      ),
+      child: surface,
     );
 
     if (isInteractive) {
@@ -310,6 +307,8 @@ class _AppIconButtonState extends State<AppIconButton> {
         child: button,
       );
     }
+
+    button = AppMinHitTarget(minWidth: 24.0, minHeight: 24.0, child: button);
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
       button = Tooltip(

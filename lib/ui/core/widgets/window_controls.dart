@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../../data/services/window_state_service.dart';
-import '../theme/theme_context_extensions.dart';
 
 /// 桌面窗口控制 (窗口移动 / 双击最大化 / 最小化、最大化、关闭) 共用状态机。
 ///
@@ -91,72 +90,13 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
     } catch (_) {}
   }
 
-  /// 窗口拖拽区：桌面端可拖动移动 + 双击最大化 + 键盘焦点激活切换最大化；移动端原样返回
+  /// 窗口拖拽区：桌面端可拖动移动 + 双击最大化；移动端原样返回
   Widget buildWindowDragArea({required Widget child}) {
     if (!isDesktopWindow) return child;
-    return _FocusableWindowDragArea(
-      onToggleMaximize: toggleMaximizeWindow,
-      child: child,
-    );
-  }
-}
-
-class _FocusableWindowDragArea extends StatefulWidget {
-  final VoidCallback onToggleMaximize;
-  final Widget child;
-
-  const _FocusableWindowDragArea({
-    required this.onToggleMaximize,
-    required this.child,
-  });
-
-  @override
-  State<_FocusableWindowDragArea> createState() =>
-      _FocusableWindowDragAreaState();
-}
-
-class _FocusableWindowDragAreaState extends State<_FocusableWindowDragArea> {
-  bool _showFocusHighlight = false;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget content = GestureDetector(
+    return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onDoubleTap: widget.onToggleMaximize,
-      child: DragToMoveArea(child: widget.child),
-    );
-
-    if (_showFocusHighlight) {
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: context.colors.borderFocus, width: 2.0),
-        ),
-        child: content,
-      );
-    }
-
-    return FocusableActionDetector(
-      onShowFocusHighlight: (show) {
-        if (_showFocusHighlight != show) {
-          setState(() => _showFocusHighlight = show);
-        }
-      },
-      actions: <Type, Action<Intent>>{
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onToggleMaximize();
-            return null;
-          },
-        ),
-        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-          onInvoke: (_) {
-            widget.onToggleMaximize();
-            return null;
-          },
-        ),
-      },
-      child: content,
+      onDoubleTap: toggleMaximizeWindow,
+      child: DragToMoveArea(child: child),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
@@ -775,5 +776,74 @@ class _AppTactileIconMotionState extends State<AppTactileIconMotion>
       },
       child: widget.child,
     );
+  }
+}
+
+/// 在不改变子组件布局尺寸的前提下，将指针命中测试区域对称扩展至至少 [minWidth] × [minHeight]。
+///
+/// 适用于紧凑工具栏或卡片顶栏中的小型交互控件（如 `AppIconButton`、`AppSwitch`、`AppCheckbox`），
+/// 既满足 WCAG 2.2 SC 2.5.8 的 24×24 最小可点击热区，又不会撑大布局约束导致 `RenderFlex` 溢出。
+class AppMinHitTarget extends SingleChildRenderObjectWidget {
+  final double minWidth;
+  final double minHeight;
+
+  const AppMinHitTarget({
+    super.key,
+    this.minWidth = 24.0,
+    this.minHeight = 24.0,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderAppMinHitTarget(minWidth: minWidth, minHeight: minHeight);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    if (renderObject is _RenderAppMinHitTarget) {
+      renderObject
+        ..minWidth = minWidth
+        ..minHeight = minHeight;
+    }
+  }
+}
+
+class _RenderAppMinHitTarget extends RenderProxyBox {
+  double minWidth;
+  double minHeight;
+
+  _RenderAppMinHitTarget({required this.minWidth, required this.minHeight});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (size.isEmpty) return false;
+    final double dx = math.max(0.0, (minWidth - size.width) / 2.0);
+    final double dy = math.max(0.0, (minHeight - size.height) / 2.0);
+    if (dx == 0.0 && dy == 0.0) {
+      return super.hitTest(result, position: position);
+    }
+    final Rect expandedRect = Rect.fromLTRB(
+      -dx,
+      -dy,
+      size.width + dx,
+      size.height + dy,
+    );
+    if (!expandedRect.contains(position)) {
+      return false;
+    }
+    final Offset clampedPosition = Offset(
+      position.dx.clamp(0.0, math.max(0.0, size.width - 0.001)),
+      position.dy.clamp(0.0, math.max(0.0, size.height - 0.001)),
+    );
+    if (hitTestChildren(result, position: clampedPosition) ||
+        hitTestSelf(position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }
