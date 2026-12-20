@@ -6173,4 +6173,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsMobileDockItemMore => '更多';
+
+  @override
+  String get sessionMoreActions => '更多操作';
+
+  @override
+  String get resizeDecreaseTooltip => '减小尺寸';
+
+  @override
+  String get resizeResetTooltip => '重置尺寸';
+
+  @override
+  String get resizeIncreaseTooltip => '增大尺寸';
 }

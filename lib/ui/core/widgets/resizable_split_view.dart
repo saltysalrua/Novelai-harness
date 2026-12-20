@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../theme/app_colors_extension.dart';
 import '../theme/app_motion.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_resize_divider.dart';
 
 /// 可拖拽三栏自适应分割容器 (仅负责宽屏三栏)。
 ///
@@ -174,6 +174,19 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
           totalWidth - 16.0 - _rightWidth - _dividerWidth,
         );
 
+        final maxAllowedLeft =
+            (totalWidth -
+                    _rightWidth -
+                    widget.minCenterWidth -
+                    dividerTotalWidth)
+                .clamp(widget.minLeftWidth, widget.maxLeftWidth);
+        final maxAllowedRight =
+            (totalWidth -
+                    activeLeftWidth -
+                    widget.minCenterWidth -
+                    dividerTotalWidth)
+                .clamp(widget.minRightWidth, widget.maxRightWidth);
+
         // 左侧面板与左侧分割条组成定宽子树，收起/展开时由外层 ClipRect + OverflowBox
         // 向左缘平滑滑动裁剪，内部卡片零重排零重绘，且完整保活子树 State 与滚动位置。
         final leftSlotContent = Row(
@@ -183,24 +196,32 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
               width: _leftWidth,
               child: RepaintBoundary(child: widget.leftChild),
             ),
-            _buildDivider(
-              colors: colors,
-              isDragging: _isDraggingLeft,
-              onHorizontalDragStart: () =>
-                  setState(() => _isDraggingLeft = true),
-              onHorizontalDragEnd: () {
-                setState(() => _isDraggingLeft = false);
+            AppResizeDivider(
+              key: const Key('split_view_left_divider'),
+              axis: Axis.horizontal,
+              hitThickness: _dividerWidth,
+              enabled: !widget.leftCollapsed,
+              onDragStart: () => setState(() => _isDraggingLeft = true),
+              onDragEnd: () {
+                if (_isDraggingLeft) {
+                  setState(() => _isDraggingLeft = false);
+                }
                 widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
               },
-              onHorizontalDragUpdate: (delta) {
+              onDelta: (delta) {
                 setState(() {
                   _leftWidth = (_leftWidth + delta).clamp(
                     widget.minLeftWidth,
-                    (totalWidth -
-                            _rightWidth -
-                            widget.minCenterWidth -
-                            dividerTotalWidth)
-                        .clamp(widget.minLeftWidth, widget.maxLeftWidth),
+                    maxAllowedLeft,
+                  );
+                });
+                widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
+              },
+              onReset: () {
+                setState(() {
+                  _leftWidth = widget.initialLeftWidth.clamp(
+                    widget.minLeftWidth,
+                    maxAllowedLeft,
                   );
                 });
                 widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
@@ -230,16 +251,19 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
                     offstage: isOffstage,
                     child: TickerMode(
                       enabled: !isOffstage,
-                      child: IgnorePointer(
-                        ignoring: widget.leftCollapsed,
-                        child: SizedBox(
-                          width: slotWidth,
-                          child: ClipRect(
-                            child: OverflowBox(
-                              minWidth: fullLeftSlotWidth,
-                              maxWidth: fullLeftSlotWidth,
-                              alignment: Alignment.centerRight,
-                              child: innerChild,
+                      child: ExcludeFocus(
+                        excluding: widget.leftCollapsed,
+                        child: IgnorePointer(
+                          ignoring: widget.leftCollapsed,
+                          child: SizedBox(
+                            width: slotWidth,
+                            child: ClipRect(
+                              child: OverflowBox(
+                                minWidth: fullLeftSlotWidth,
+                                maxWidth: fullLeftSlotWidth,
+                                alignment: Alignment.centerRight,
+                                child: innerChild,
+                              ),
                             ),
                           ),
                         ),
@@ -254,24 +278,31 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
               Expanded(child: RepaintBoundary(child: widget.centerChild)),
 
               // 右侧拖拽分割条
-              _buildDivider(
-                colors: colors,
-                isDragging: _isDraggingRight,
-                onHorizontalDragStart: () =>
-                    setState(() => _isDraggingRight = true),
-                onHorizontalDragEnd: () {
-                  setState(() => _isDraggingRight = false);
+              AppResizeDivider(
+                key: const Key('split_view_right_divider'),
+                axis: Axis.horizontal,
+                hitThickness: _dividerWidth,
+                onDragStart: () => setState(() => _isDraggingRight = true),
+                onDragEnd: () {
+                  if (_isDraggingRight) {
+                    setState(() => _isDraggingRight = false);
+                  }
                   widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
                 },
-                onHorizontalDragUpdate: (delta) {
+                onDelta: (delta) {
                   setState(() {
                     _rightWidth = (_rightWidth - delta).clamp(
                       widget.minRightWidth,
-                      (totalWidth -
-                              activeLeftWidth -
-                              widget.minCenterWidth -
-                              dividerTotalWidth)
-                          .clamp(widget.minRightWidth, widget.maxRightWidth),
+                      maxAllowedRight,
+                    );
+                  });
+                  widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
+                },
+                onReset: () {
+                  setState(() {
+                    _rightWidth = widget.initialRightWidth.clamp(
+                      widget.minRightWidth,
+                      maxAllowedRight,
                     );
                   });
                   widget.onWidthsChanged?.call(_leftWidth, _rightWidth);
@@ -287,38 +318,6 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
           ),
         );
       },
-    );
-  }
-
-  Widget _buildDivider({
-    required AppColorsExtension colors,
-    required bool isDragging,
-    required VoidCallback onHorizontalDragStart,
-    required VoidCallback onHorizontalDragEnd,
-    required ValueChanged<double> onHorizontalDragUpdate,
-  }) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeColumn,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: (_) => onHorizontalDragStart(),
-        onHorizontalDragEnd: (_) => onHorizontalDragEnd(),
-        onHorizontalDragUpdate: (details) =>
-            onHorizontalDragUpdate(details.primaryDelta ?? 0),
-        child: Container(
-          width: 8,
-          alignment: Alignment.center,
-          color: Colors.transparent,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: isDragging ? 2 : 0,
-            height: double.infinity,
-            color: isDragging
-                ? colors.primary
-                : colors.primary.withValues(alpha: 0.0),
-          ),
-        ),
-      ),
     );
   }
 }

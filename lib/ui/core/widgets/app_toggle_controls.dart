@@ -38,6 +38,9 @@ class AppSwitch extends StatefulWidget {
   /// 无障碍语义标签
   final String? semanticLabel;
 
+  /// 是否允许获取键盘焦点（被整行可聚焦的 [AppSettingTile.switchTile] 包裹时可设为 false 避免双重 Tab 停驻）
+  final bool canRequestFocus;
+
   const AppSwitch({
     super.key,
     required this.value,
@@ -48,20 +51,21 @@ class AppSwitch extends StatefulWidget {
     this.inactiveColor,
     this.thumbColor,
     this.semanticLabel,
+    this.canRequestFocus = true,
   });
 
   @override
   State<AppSwitch> createState() => _AppSwitchState();
 }
 
-class _AppSwitchState extends State<AppSwitch>
-    with TickerProviderStateMixin {
+class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _thumbCurve;
   late final AnimationController _stretchController;
   late final Listenable _paintListenable;
   bool _reduceMotion = false;
   bool _isPressed = false;
+  bool _showFocusHighlight = false;
 
   @override
   void initState() {
@@ -107,6 +111,10 @@ class _AppSwitchState extends State<AppSwitch>
     }
     if (widget.onChanged == null && _isPressed) {
       _setPressed(false);
+    }
+    if ((widget.onChanged == null || !widget.canRequestFocus) &&
+        _showFocusHighlight) {
+      _showFocusHighlight = false;
     }
   }
 
@@ -158,91 +166,132 @@ class _AppSwitchState extends State<AppSwitch>
     // 按下未松手时，白色圆点向切换方向拉伸 (+5dp，不超出轨道宽)
     final maxStretch = (travel * 0.45).clamp(0.0, 5.0);
 
-    Widget control = Semantics(
-      toggled: widget.value,
-      enabled: enabled,
-      label: widget.semanticLabel,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => _setPressed(true) : null,
-          onTapUp: enabled ? (_) => _setPressed(false) : null,
-          onTapCancel: enabled ? () => _setPressed(false) : null,
-          onTap: enabled ? _handleToggle : null,
-          child: Opacity(
-            opacity: enabled ? 1.0 : 0.5,
-            child: AnimatedBuilder(
-              animation: _paintListenable,
-              builder: (context, _) {
-                final colorT = AppMotionCurves.smoothOut
-                    .transform(_controller.value)
-                    .clamp(0.0, 1.0);
-                final stretchT = AppMotionCurves.smoothOut
-                    .transform(_stretchController.value)
-                    .clamp(0.0, 1.0);
-                final trackColor =
-                    Color.lerp(inactiveTrack, activeTrack, colorT) ??
-                    inactiveTrack;
-                final borderColor =
-                    Color.lerp(
-                      colors.borderDefault,
-                      activeTrack.withValues(alpha: 0.0),
-                      colorT,
-                    ) ??
-                    colors.borderDefault;
-                final thumbFill =
-                    Color.lerp(inactiveThumb, activeThumb, colorT) ??
-                    inactiveThumb;
-                final stretchWidth = maxStretch * stretchT;
-                final thumbWidth = thumbDiameter + stretchWidth;
-                // 关闭态向右拉伸，开启态向左拉伸（右边缘锚定在滑块原右边界）
-                final baseLeft = 2.0 + travel * _thumbCurve.value;
-                final thumbLeft = baseLeft - stretchWidth * colorT;
+    Widget track = Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: AnimatedBuilder(
+        animation: _paintListenable,
+        builder: (context, _) {
+          final colorT = AppMotionCurves.smoothOut
+              .transform(_controller.value)
+              .clamp(0.0, 1.0);
+          final stretchT = AppMotionCurves.smoothOut
+              .transform(_stretchController.value)
+              .clamp(0.0, 1.0);
+          final trackColor =
+              Color.lerp(inactiveTrack, activeTrack, colorT) ?? inactiveTrack;
+          final borderColor =
+              Color.lerp(
+                colors.borderDefault,
+                activeTrack.withValues(alpha: 0.0),
+                colorT,
+              ) ??
+              colors.borderDefault;
+          final thumbFill =
+              Color.lerp(inactiveThumb, activeThumb, colorT) ?? inactiveThumb;
+          final stretchWidth = maxStretch * stretchT;
+          final thumbWidth = thumbDiameter + stretchWidth;
+          // 关闭态向右拉伸，开启态向左拉伸（右边缘锚定在滑块原右边界）
+          final baseLeft = 2.0 + travel * _thumbCurve.value;
+          final thumbLeft = baseLeft - stretchWidth * colorT;
 
-                return Container(
-                  width: widget.width,
-                  height: widget.height,
-                  decoration: BoxDecoration(
-                    color: trackColor,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: borderColor, width: 1),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Positioned(
-                        left: thumbLeft,
-                        child: Container(
-                          width: thumbWidth,
-                          height: thumbDiameter,
-                          decoration: BoxDecoration(
-                            color: thumbFill,
-                            borderRadius: BorderRadius.circular(
-                              thumbDiameter / 2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.16),
-                                blurRadius: 3,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: trackColor,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: borderColor, width: 1),
             ),
-          ),
-        ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.centerLeft,
+              children: [
+                Positioned(
+                  left: thumbLeft,
+                  child: Container(
+                    width: thumbWidth,
+                    height: thumbDiameter,
+                    decoration: BoxDecoration(
+                      color: thumbFill,
+                      borderRadius: BorderRadius.circular(thumbDiameter / 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.16),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
 
-    return control;
+    if (_showFocusHighlight && enabled && widget.canRequestFocus) {
+      track = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: colors.borderFocus, width: 2.0),
+        ),
+        child: track,
+      );
+    }
+
+    Widget interactive = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: enabled ? (_) => _setPressed(true) : null,
+      onTapUp: enabled ? (_) => _setPressed(false) : null,
+      onTapCancel: enabled ? () => _setPressed(false) : null,
+      onTap: enabled ? _handleToggle : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+        child: Align(widthFactor: 1.0, heightFactor: 1.0, child: track),
+      ),
+    );
+
+    if (enabled && widget.canRequestFocus) {
+      interactive = FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (show) {
+          if (_showFocusHighlight != show) {
+            setState(() => _showFocusHighlight = show);
+          }
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _handleToggle();
+              return null;
+            },
+          ),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) {
+              _handleToggle();
+              return null;
+            },
+          ),
+        },
+        child: interactive,
+      );
+    } else {
+      interactive = MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: interactive,
+      );
+    }
+
+    return Semantics(
+      toggled: widget.value,
+      enabled: enabled,
+      label: widget.semanticLabel,
+      child: interactive,
+    );
   }
 }
 
@@ -364,7 +413,8 @@ class _AppCheckboxState extends State<AppCheckbox>
         final v = _controller.value;
         final t = AppMotionCurves.smoothOut.transform(v).clamp(0.0, 1.0);
         // 勾选瞬间外框微弹 (scale 1.0 -> 1.06 -> 1.0)
-        final pop = (!_reduceMotion && _controller.status == AnimationStatus.forward)
+        final pop =
+            (!_reduceMotion && _controller.status == AnimationStatus.forward)
             ? 1.0 + 0.06 * (v < 0.5 ? v * 2.0 : (1.0 - v) * 2.0)
             : 1.0;
         return Transform.scale(
@@ -421,8 +471,16 @@ class _AppCheckboxState extends State<AppCheckbox>
         tier: AppTactileTier.button,
         hapticTier: AppHapticTier.selection,
         enabled: enabled,
+        focusBorderRadius: BorderRadius.circular(widget.borderRadius),
         onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-        child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 24.0, minHeight: 24.0),
+          child: Align(
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: Opacity(opacity: enabled ? 1.0 : 0.5, child: content),
+          ),
+        ),
       ),
     );
   }
@@ -461,10 +519,7 @@ class _CheckboxCheckPainter extends CustomPainter {
     }
 
     for (final metric in path.computeMetrics()) {
-      canvas.drawPath(
-        metric.extractPath(0.0, metric.length * progress),
-        paint,
-      );
+      canvas.drawPath(metric.extractPath(0.0, metric.length * progress), paint);
     }
   }
 

@@ -11303,6 +11303,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'更多'**
   String get settingsMobileDockItemMore;
+
+  /// No description provided for @sessionMoreActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多操作'**
+  String get sessionMoreActions;
+
+  /// No description provided for @resizeDecreaseTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'减小尺寸'**
+  String get resizeDecreaseTooltip;
+
+  /// No description provided for @resizeResetTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置尺寸'**
+  String get resizeResetTooltip;
+
+  /// No description provided for @resizeIncreaseTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'增大尺寸'**
+  String get resizeIncreaseTooltip;
 }
 
 class _AppLocalizationsDelegate

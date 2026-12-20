@@ -2822,5 +2822,9 @@
   "settingsMobileDockMoveUpTooltip": "Move left",
   "settingsMobileDockMoveDownTooltip": "Move right",
   "settingsMobileDockHideTooltip": "Hide icon",
-  "settingsMobileDockItemMore": "More"
+  "settingsMobileDockItemMore": "More",
+  "sessionMoreActions": "More actions",
+  "resizeDecreaseTooltip": "Decrease size",
+  "resizeResetTooltip": "Reset size",
+  "resizeIncreaseTooltip": "Increase size"
 }

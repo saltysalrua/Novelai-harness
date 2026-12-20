@@ -69,9 +69,7 @@ class _SessionFilter {
 
   @override
   bool operator ==(Object other) =>
-      other is _SessionFilter &&
-      other.kind == kind &&
-      other.modelId == modelId;
+      other is _SessionFilter && other.kind == kind && other.modelId == modelId;
 
   @override
   int get hashCode => Object.hash(kind, modelId);
@@ -725,7 +723,9 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                             radius: AppRadius.pill,
                             iconColor: _selecting ? colors.primary : null,
                             variant: AppIconButtonVariant.glass,
-                            onPressed: _showBusyVisual ? null : _toggleSelecting,
+                            onPressed: _showBusyVisual
+                                ? null
+                                : _toggleSelecting,
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -1175,7 +1175,9 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         child: AppEmptyState(
           icon: Icons.chat_bubble_outline_rounded,
           iconSize: 32,
-          title: hasFilter ? l10n.sessionNoMatchingTitle : l10n.sessionEmptyTitle,
+          title: hasFilter
+              ? l10n.sessionNoMatchingTitle
+              : l10n.sessionEmptyTitle,
           isCompact: true,
         ),
       );
@@ -1326,6 +1328,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                 Builder(
                   builder: (btnCtx) => AppIconButton(
                     icon: Icons.more_horiz_rounded,
+                    tooltip: l10n.sessionMoreActions,
                     size: widget.compact ? 30 : 24,
                     iconSize: widget.compact ? 17 : 15,
                     radius: AppRadius.pill,
@@ -1333,8 +1336,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                     onPressed: _busy
                         ? null
                         : () {
-                            final box =
-                                btnCtx.findRenderObject() as RenderBox?;
+                            final box = btnCtx.findRenderObject() as RenderBox?;
                             if (box == null) return;
                             final pos = box.localToGlobal(
                               Offset(box.size.width, box.size.height),

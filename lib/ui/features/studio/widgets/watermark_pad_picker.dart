@@ -93,7 +93,8 @@ class WatermarkPadPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final isEditingOnCanvas = viewModel?.canvas.isEditingWatermarkPosition ?? false;
+    final isEditingOnCanvas =
+        viewModel?.canvas.isEditingWatermarkPosition ?? false;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -125,7 +126,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 icon: Icons.auto_awesome,
                 tooltip: l10n.watermarkSmartPositionTooltip,
                 variant: AppIconButtonVariant.ghost,
-                size: 22,
+                size: 24,
                 iconSize: 13,
                 iconColor: colors.primary,
                 radius: 4,
@@ -138,7 +139,9 @@ class WatermarkPadPicker extends StatelessWidget {
                 isSelected: isEditingOnCanvas,
                 onTap: () {
                   if (viewModel != null) {
-                    viewModel!.canvas.setEditingWatermarkPosition(!isEditingOnCanvas);
+                    viewModel!.canvas.setEditingWatermarkPosition(
+                      !isEditingOnCanvas,
+                    );
                   }
                 },
               ),

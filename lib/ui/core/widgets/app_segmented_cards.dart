@@ -176,6 +176,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       maxTiltDeg: 5.0,
       hapticTier: AppHapticTier.light,
       enabled: interactive,
+      focusBorderRadius: BorderRadius.circular(innerRadius),
       onTap: interactive ? () => onValueChanged?.call(item.value) : null,
       child: Container(
         constraints: BoxConstraints(minHeight: minHeight),
@@ -345,6 +346,10 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
         pressScale: 0.95,
         maxTiltDeg: 8.0,
         hapticTier: AppHapticTier.light,
+        focusBorderRadius: BorderRadius.circular(widget.radius),
+        semanticContainer: true,
+        semanticButton: true,
+        semanticSelected: widget.isSelected,
         onTap: () {
           widget.onTap?.call();
           widget.onSelected?.call(widget.value);
@@ -475,10 +480,9 @@ class _DesktopHorizontalScrollerState
 
   @override
   Widget build(BuildContext context) {
-    final behavior = ScrollConfiguration.of(context).copyWith(
-      scrollbars: false,
-      dragDevices: _allDragDevices,
-    );
+    final behavior = ScrollConfiguration.of(
+      context,
+    ).copyWith(scrollbars: false, dragDevices: _allDragDevices);
     return Listener(
       onPointerSignal: _handlePointerSignal,
       child: ScrollConfiguration(
