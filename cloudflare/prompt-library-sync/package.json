@@ -8,9 +8,12 @@
     "deploy": "wrangler deploy",
     "db:init:local": "wrangler d1 execute prompt_library_sync --local --file=./schema.sql",
     "db:init:remote": "wrangler d1 execute prompt_library_sync --remote --file=./schema.sql",
+    "format": "biome format --write src/worker.js test/worker.test.mjs",
+    "format:check": "biome format src/worker.js test/worker.test.mjs",
     "test": "node --test test/worker.test.mjs"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "wrangler": "^4.0.0"
   }
 }

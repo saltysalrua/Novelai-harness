@@ -43,6 +43,9 @@ jobs:
           flutter config --no-analytics
           flutter pub get
 
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
       - name: Static analysis
         run: dart run tool/gates.dart analyze
 
@@ -59,6 +62,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: "npm"
+          cache-dependency-path: cloudflare/prompt-library-sync/package-lock.json
+
+      - name: Install dependencies
+        working-directory: cloudflare/prompt-library-sync
+        run: npm ci
+
+      - name: Format check
+        working-directory: cloudflare/prompt-library-sync
+        run: npm run format:check
 
       - name: Run Worker tests
         working-directory: cloudflare/prompt-library-sync

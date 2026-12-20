@@ -7,7 +7,8 @@
 // 即使两个 Agent 同时调用，后者也会自动排队等待，而非互相破坏。
 //
 // 用法：
-//   dart run tool/gates.dart            # 全量门禁：dart analyze + flutter test + cloudflare
+//   dart run tool/gates.dart            # 全量门禁：format + dart analyze + flutter test + cloudflare
+//   dart run tool/gates.dart format     # 仅格式检查 (dart format + cloudflare worker format:check)
 //   dart run tool/gates.dart analyze    # 仅静态检查
 //   dart run tool/gates.dart test       # 仅全量测试
 //   dart run tool/gates.dart test test/app_card_test.dart ...  # 指定测试文件
@@ -20,7 +21,9 @@ import 'dart:io';
 
 const String kLockFilePath = '.dart_tool/gates.lock';
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
+const String kCloudflarePackageJsonRelPath = 'package.json';
 const String kCloudflareTestRelPath = 'test/worker.test.mjs';
+const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 
 /// 锁持有超过该时长且无进展时视为陈旧锁 (进程崩溃残留)，自动抢占清除
 const Duration kStaleLockThreshold = Duration(minutes: 20);
@@ -74,9 +77,14 @@ Future<void> main(List<String> args) async {
         final hasCloudflare = File(
           '$kCloudflareDir/$kCloudflareTestRelPath',
         ).existsSync();
-        final totalGates = hasCloudflare ? 3 : 2;
+        final totalGates = hasCloudflare ? 4 : 3;
+        final okFormat = await _runFormatGate('门禁 1/$totalGates');
+        if (!okFormat) {
+          exitCode = 1;
+          break;
+        }
         final okAnalyze = await _runGate(
-          '门禁 1/$totalGates · dart analyze',
+          '门禁 2/$totalGates · dart analyze',
           'dart',
           ['analyze'],
         );
@@ -85,7 +93,7 @@ Future<void> main(List<String> args) async {
           break;
         }
         final okTest = await _runGate(
-          '门禁 2/$totalGates · flutter test (全量)',
+          '门禁 3/$totalGates · flutter test (全量)',
           'flutter',
           ['test'],
         );
@@ -95,12 +103,14 @@ Future<void> main(List<String> args) async {
         }
         if (hasCloudflare) {
           final okCf = await _runCloudflareGate(
-            '门禁 3/$totalGates · cloudflare worker test',
+            '门禁 4/$totalGates · cloudflare worker test',
           );
           exitCode = okCf ? 0 : 1;
         } else {
           exitCode = 0;
         }
+      case 'format':
+        exitCode = await _runFormatGate('门禁') ? 0 : 1;
       case 'analyze':
         exitCode = await _runGate('门禁 · dart analyze', 'dart', ['analyze'])
             ? 0
@@ -121,7 +131,7 @@ Future<void> main(List<String> args) async {
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
-          '用法: dart run tool/gates.dart [all|analyze|test [路径...]|cloudflare]',
+          '用法: dart run tool/gates.dart [all|format|analyze|test [路径...]|cloudflare]',
         );
         exitCode = 1;
     }
@@ -141,6 +151,24 @@ Timer _startLockHeartbeat() {
       }
     } catch (_) {}
   });
+}
+
+Future<bool> _runFormatGate(String prefix) async {
+  final okDart = await _runGate('$prefix · dart format', 'dart', [
+    'format',
+    '--output=none',
+    '--set-exit-if-changed',
+    ...kDartFormatTargets,
+  ]);
+  if (!okDart) return false;
+  final hasCloudflarePkg = File(
+    '$kCloudflareDir/$kCloudflarePackageJsonRelPath',
+  ).existsSync();
+  if (!hasCloudflarePkg) return true;
+  return _runGate('$prefix · cloudflare worker format', 'npm', const [
+    'run',
+    'format:check',
+  ], workingDirectory: kCloudflareDir);
 }
 
 Future<bool> _runCloudflareGate(String title) {
