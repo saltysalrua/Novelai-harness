@@ -1030,5 +1030,23 @@ void main() {
       expect(c1['twintail'], 'twintails');
       expect(c2['twintail'], 'twintails');
     });
+
+    test('NhvecCodec.maybeGunzip rejects oversized (>256 MiB) gzip bomb with FormatException', () {
+      // Stream-encode 260 MiB of zeros in 1 MiB chunks to avoid large test allocations
+      final chunk = Uint8List(1024 * 1024);
+      final compressedBuilder = BytesBuilder(copy: false);
+      final sink = gzip.encoder.startChunkedConversion(
+        ByteConversionSink.withCallback(compressedBuilder.add),
+      );
+      for (var i = 0; i < 260; i++) {
+        sink.add(chunk);
+      }
+      sink.close();
+      final gzVec = compressedBuilder.takeBytes();
+      expect(
+        () => NhvecCodec.maybeGunzip(gzVec),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 }

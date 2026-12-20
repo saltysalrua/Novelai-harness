@@ -78,5 +78,5 @@ jobs:
           set -euo pipefail
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | tar -xz -C /tmp gitleaks
-          /tmp/gitleaks git --config .gitleaks.toml --no-banner --redact
+          /tmp/gitleaks git --config .gitleaks.toml --no-banner --redact --log-opts="HEAD"
           /tmp/gitleaks dir --config .gitleaks.toml --no-banner --redact .

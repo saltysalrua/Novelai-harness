@@ -360,7 +360,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             final sessionId =
                 (doc.payload['sessionId'] as String?)?.trim() ??
                 doc.docKey.replaceFirst('session:', '');
-            if (sessionId.isEmpty) continue;
+            if (!SessionLogService.isValidSessionId(sessionId)) continue;
             String? fileName = doc.payload['fileName'] as String?;
             String? jsonl;
             String? ctxJson;

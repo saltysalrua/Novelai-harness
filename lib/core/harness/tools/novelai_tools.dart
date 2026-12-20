@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:intl/intl.dart';
 import '../types.dart';
 import '../../../data/models/novelai_models.dart';
@@ -6,6 +5,7 @@ import '../../../data/repositories/novelai_repository.dart';
 import '../../../data/services/anlas_calculator.dart';
 import '../../../data/services/config_service.dart';
 import 'agent_tool.dart';
+import 'local_image_path_guard.dart';
 
 /// 回调类型，用于生图成功后通知 UI 刷新画板
 typedef OnImageGeneratedCallback = void Function(NaiGeneratedImage image);
@@ -353,20 +353,31 @@ class NovelAiUpscaleTool extends AgentTool {
       final imagePath = args['image_path'] as String?;
 
       NaiGeneratedImage? targetImage;
-      if (imagePath != null && imagePath.isNotEmpty) {
-        final file = File(imagePath);
-        if (file.existsSync()) {
-          final bytes = await file.readAsBytes();
-          targetImage = NaiGeneratedImage(
-            id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-            bytes: bytes,
-            localFilePath: imagePath,
-            params: const NaiGenerationParams(prompt: 'Upscaled Image'),
-            createdAt: DateTime.now(),
-            seed: 0,
-            isOpusFree: false,
+      if (imagePath != null && imagePath.trim().isNotEmpty) {
+        final loaded = await LocalImagePathGuard.loadValidatedImage(
+          rawPath: imagePath,
+          allowedRoots: [config.saveDirectory],
+        );
+        if (!loaded.isValid) {
+          return ToolResult(
+            toolCallId: toolCallId,
+            content: loaded.errorMessage!,
+            isError: true,
           );
         }
+        targetImage = NaiGeneratedImage(
+          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: loaded.bytes!,
+          localFilePath: loaded.canonicalPath!,
+          params: NaiGenerationParams(
+            prompt: 'Upscaled Image',
+            width: loaded.width!,
+            height: loaded.height!,
+          ),
+          createdAt: DateTime.now(),
+          seed: 0,
+          isOpusFree: false,
+        );
       }
 
       if (targetImage == null && _repository.history.isNotEmpty) {
@@ -391,6 +402,13 @@ class NovelAiUpscaleTool extends AgentTool {
       final dims = await AnlasCalculator.decodeImageDimensions(
         targetImage.bytes,
       );
+      if (dims == null || dims.width <= 0 || dims.height <= 0) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '错误：无法解析待放大图像的尺寸，目标数据不是有效的图片。',
+          isError: true,
+        );
+      }
       var account = getAccountInfo?.call();
       if (account == null) {
         try {
@@ -401,17 +419,15 @@ class NovelAiUpscaleTool extends AgentTool {
           // 拉取失败时按非 Opus 保守估算
         }
       }
-      final upscaleCost = dims == null
-          ? AnlasCalculator.invalidCost
-          : AnlasCalculator.estimateUpscaleCost(
-              inputWidth: dims.width,
-              inputHeight: dims.height,
-              isOpus: account?.isOpus ?? false,
-            );
+      final upscaleCost = AnlasCalculator.estimateUpscaleCost(
+        inputWidth: dims.width,
+        inputHeight: dims.height,
+        isOpus: account?.isOpus ?? false,
+      );
       if (upscaleCost > 0 && onConfirmPaidUpscale != null) {
         final confirmed = await onConfirmPaidUpscale!(
           estimatedCost: upscaleCost,
-          inputWidth: dims!.width,
+          inputWidth: dims.width,
           inputHeight: dims.height,
         );
         if (!confirmed) {
@@ -442,9 +458,8 @@ class NovelAiUpscaleTool extends AgentTool {
 
       _onUpscaled?.call(upscaled);
 
-      final costSuffix = dims == null
-          ? ''
-          : '\n点数消耗: ${AnlasCalculator.describeCost(upscaleCost)}';
+      final costSuffix =
+          '\n点数消耗: ${AnlasCalculator.describeCost(upscaleCost)}';
       final saveSuffix = upscaled.isUnsaved
           ? '\n状态: 未保存 (已进入缓存，可在画板右下角手动保存)'
           : '\n保存路径: ${upscaled.localFilePath ?? '内存中'}';

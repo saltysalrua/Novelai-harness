@@ -878,7 +878,18 @@ function validatePushEntry(raw, fallbackIso) {
   };
 }
 
-function validatePushDocument(raw, fallbackIso) {
+const SAFE_SESSION_ID_PATTERN = /^[a-zA-Z0-9._-]+$/;
+
+function isSafeSessionId(value) {
+  if (typeof value !== 'string') return false;
+  if (!value || value === '.' || value === '..') return false;
+  if (value.includes('..') || value.includes('/') || value.includes('\\')) {
+    return false;
+  }
+  return SAFE_SESSION_ID_PATTERN.test(value);
+}
+
+function validatePushDocument(raw, fallbackIso, scope = '') {
   if (!raw || typeof raw !== 'object') {
     return { error: '文档条目必须是 JSON 对象' };
   }
@@ -895,6 +906,21 @@ function validatePushDocument(raw, fallbackIso) {
     deletedAt === null && raw.payload && typeof raw.payload === 'object' && !Array.isArray(raw.payload)
       ? raw.payload
       : {};
+  if (scope === 'sessions') {
+    const keySessionId = docKey.startsWith('session:')
+      ? docKey.slice('session:'.length)
+      : docKey;
+    if (!isSafeSessionId(keySessionId)) {
+      return { error: '会话文档 docKey 包含非法路径字符' };
+    }
+    if (
+      payloadObj.sessionId !== undefined &&
+      payloadObj.sessionId !== null &&
+      !isSafeSessionId(String(payloadObj.sessionId).trim())
+    ) {
+      return { error: '会话文档 sessionId 包含非法路径字符' };
+    }
+  }
   const payloadJson = JSON.stringify(payloadObj);
   if (payloadJson.length > MAX_DOC_PAYLOAD_BYTES) {
     return { error: `文档 ${docKey} 超过 ${MAX_DOC_PAYLOAD_BYTES / 1024} KiB 上限，请改用 Blob 存储` };

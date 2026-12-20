@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../../models/prompt_library_models.dart';
 import '../../models/prompt_library_sync_models.dart';
+import '../path_confinement.dart';
 
 /// 本地图片哈希信息
 typedef LocalPreviewHashInfo = ({String hash, String ext});
@@ -123,12 +124,31 @@ abstract final class CloudSyncTransport {
 
   static Future<Map<String, LocalPreviewHashInfo>> collectLocalPathHashes(
     Set<String> uniquePaths,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) async {
+    Map<String, PromptPreviewHashCacheEntry> hashCache, {
+    Iterable<String>? allowedRoots,
+  }) async {
+    final canonicalRoots = allowedRoots != null
+        ? PathConfinement.canonicalizeExistingDirs(allowedRoots)
+        : null;
+    if (allowedRoots != null &&
+        (canonicalRoots == null || canonicalRoots.isEmpty)) {
+      return const <String, LocalPreviewHashInfo>{};
+    }
+
     final result = <String, LocalPreviewHashInfo>{};
     for (final rawPath in uniquePaths) {
-      final file = File(rawPath);
-      if (!file.existsSync()) continue;
+      final File file;
+      if (canonicalRoots != null) {
+        final confined = PathConfinement.resolveConfinedFile(
+          rawPath,
+          canonicalRoots,
+        );
+        if (confined == null) continue;
+        file = confined;
+      } else {
+        file = File(rawPath);
+        if (!file.existsSync()) continue;
+      }
       try {
         final stat = await file.stat();
         final modMs = stat.modified.millisecondsSinceEpoch;
@@ -157,15 +177,24 @@ abstract final class CloudSyncTransport {
 
   static Map<String, String> buildHashToLocalPath(
     Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) {
+    Map<String, PromptPreviewHashCacheEntry> hashCache, {
+    Iterable<String>? allowedRoots,
+  }) {
+    final canonicalRoots = allowedRoots != null
+        ? PathConfinement.canonicalizeExistingDirs(allowedRoots)
+        : null;
     final map = <String, String>{};
     for (final e in localPathHashes.entries) {
       map.putIfAbsent(e.value.hash, () => e.key);
     }
     for (final cached in hashCache.entries) {
       if (map.containsKey(cached.value.sha256)) continue;
-      if (File(cached.key).existsSync()) {
+      if (canonicalRoots != null) {
+        if (PathConfinement.resolveConfinedFile(cached.key, canonicalRoots) !=
+            null) {
+          map[cached.value.sha256] = cached.key;
+        }
+      } else if (File(cached.key).existsSync()) {
         map[cached.value.sha256] = cached.key;
       }
     }

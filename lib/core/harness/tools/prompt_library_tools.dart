@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,6 +11,7 @@ import '../../../data/services/prompt_library_search.dart';
 import '../../../data/services/prompt_library_vector_service.dart';
 import '../types.dart';
 import 'agent_tool.dart';
+import 'local_image_path_guard.dart';
 import 'vision_image_codec.dart';
 
 
