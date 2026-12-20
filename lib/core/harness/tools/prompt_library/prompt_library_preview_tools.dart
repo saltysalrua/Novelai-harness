@@ -270,8 +270,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     PromptComboEntry current,
     String imagePath,
   ) async {
+    final saver = savePreviewBytes;
     final copier = copyPreviewFromPath;
-    if (copier == null) {
+    if (saver == null && copier == null) {
       return ToolResult(
         toolCallId: toolCallId,
         content: '当前环境未接入预览图存储服务。',
@@ -292,7 +293,13 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       );
     }
 
-    final savedPath = await copier(loaded.canonicalPath!);
+    final String? savedPath;
+    if (saver != null) {
+      final scaled = await downscalePreviewBytes(loaded.bytes!);
+      savedPath = await saver(scaled);
+    } else {
+      savedPath = await copier!(loaded.canonicalPath!);
+    }
     if (savedPath == null) {
       return ToolResult(
         toolCallId: toolCallId,

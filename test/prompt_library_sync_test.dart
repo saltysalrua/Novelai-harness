@@ -35,6 +35,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_d
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'symlink_test_helper.dart';
+
 /// 模拟 Cloudflare Worker + D1 内存服务端，用于多端同步端到端测试
 class _FakeCloudflareSyncServer {
   _FakeCloudflareSyncServer({required this.expectedToken});
@@ -2645,14 +2647,14 @@ void _registerSyncSecurityHardeningTests() {
         // Even if a persisted entry directly referenced an outside path or escaping symlink,
         // CloudSyncTransport.collectLocalPathHashes & PromptLibrarySyncService.sync must not read or upload it.
         final previewDir = await library.getPreviewDirectory();
-        final escapeLink = Link(
+        final escapeLink = await tryCreateTestSymlink(
           '${previewDir.path}${Platform.pathSeparator}escape_preview.png',
+          canaryFile.path,
         );
-        await escapeLink.create(canaryFile.path);
 
         final hashCache = <String, PromptPreviewHashCacheEntry>{};
         final hashes = await CloudSyncTransport.collectLocalPathHashes(
-          {canaryFile.path, escapeLink.path},
+          {canaryFile.path, if (escapeLink != null) escapeLink.path},
           hashCache,
           allowedRoots: [previewDir.path],
         );
@@ -2667,10 +2669,11 @@ void _registerSyncSecurityHardeningTests() {
             prompt: '1girl, solo',
             previewImagePath: canaryFile.path,
             preciseReferences: [
-              PromptLibraryPreciseRef(
-                id: 'ref_link',
-                imagePath: escapeLink.path,
-              ),
+              if (escapeLink != null)
+                PromptLibraryPreciseRef(
+                  id: 'ref_link',
+                  imagePath: escapeLink.path,
+                ),
             ],
             createdAt: DateTime.now(),
             updatedAt: DateTime.now(),

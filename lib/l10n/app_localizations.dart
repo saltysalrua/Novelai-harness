@@ -4631,7 +4631,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryExportCopied.
   ///
   /// In zh, this message translates to:
-  /// **'已复制词库 JSON 数据到剪贴板，可粘贴备份或分享'**
+  /// **'已复制词库 JSON 到剪贴板（不含本机预览图与参考图路径，完整图片备份请使用云同步）'**
   String get libraryExportCopied;
 
   /// No description provided for @libraryExportFailed.

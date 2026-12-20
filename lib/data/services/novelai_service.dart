@@ -872,8 +872,8 @@ class _ByteFrameBuffer {
 }
 
 const int _maxNovelAiZipEntries = 32;
-const int _maxNovelAiZipEntryBytes = 32 * 1024 * 1024;
-const int _maxNovelAiZipTotalBytes = 64 * 1024 * 1024;
+const int _maxNovelAiZipEntryBytes = 64 * 1024 * 1024;
+const int _maxNovelAiZipTotalBytes = 128 * 1024 * 1024;
 
 List<Uint8List> extractImagesFromNovelAiZipBytes(
   Uint8List zipBytes, {

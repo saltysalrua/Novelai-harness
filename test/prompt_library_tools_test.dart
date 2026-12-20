@@ -9,6 +9,8 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 
+import 'symlink_test_helper.dart';
+
 /// 1x1 纯净 PNG 字节 (供预览图工具解码)
 const List<int> kTestPngBytes = [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
@@ -561,6 +563,30 @@ void main() {
       });
       expect(badPath.isError, isTrue);
       expect(badPath.content, isNot(contains('not_exist.png')));
+
+      // 当 savePreviewBytes 可用时，优先直接落盘已校验字节，不触发二次读盘 copyPreviewFromPath
+      var saveBytesCount = 0;
+      var copyPathCount = 0;
+      final singleReadTool = SetPromptLibraryPreviewTool(
+        getEntries: () => entries,
+        updateEntry: updateEntry,
+        savePreviewBytes: (bytes) async {
+          saveBytesCount++;
+          return PromptLibraryService.instance.savePreviewImageBytes(bytes);
+        },
+        copyPreviewFromPath: (path) async {
+          copyPathCount++;
+          return PromptLibraryService.instance.copyPreviewImageFromPath(path);
+        },
+        getAllowedImageDirs: () => [tempDir.path],
+      );
+      final singleReadRes = await singleReadTool.execute('t3', {
+        'id': 'e3',
+        'image_path': srcFile.path,
+      });
+      expect(singleReadRes.isError, isFalse);
+      expect(saveBytesCount, 1);
+      expect(copyPathCount, 0);
     });
 
     test('路径来源: 拒绝越界路径、目录穿越、逃逸符号链接、非图片文件与未配置目录', () async {
@@ -583,10 +609,10 @@ void main() {
       );
       await insideText.writeAsString('not an image');
 
-      final escapeLink = Link(
+      final escapeLink = await tryCreateTestSymlink(
         '${tempDir.path}${Platform.pathSeparator}escape.png',
+        outsidePng.path,
       );
-      await escapeLink.create(outsidePng.path);
 
       var copiedCount = 0;
       final tool = SetPromptLibraryPreviewTool(
@@ -612,11 +638,13 @@ void main() {
       });
       expect(traversalRes.isError, isTrue);
 
-      final symlinkRes = await tool.execute('sec3', {
-        'id': 'e3',
-        'image_path': escapeLink.path,
-      });
-      expect(symlinkRes.isError, isTrue);
+      if (escapeLink != null) {
+        final symlinkRes = await tool.execute('sec3', {
+          'id': 'e3',
+          'image_path': escapeLink.path,
+        });
+        expect(symlinkRes.isError, isTrue);
+      }
 
       final nonImageRes = await tool.execute('sec4', {
         'id': 'e3',

@@ -19,6 +19,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_con
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'symlink_test_helper.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -361,10 +363,10 @@ void main() {
           0x0A,
         ]);
 
-        final escapeLink = Link(
+        final escapeLink = await tryCreateTestSymlink(
           '${previewDir.path}${Platform.pathSeparator}escape_link.png',
+          canaryFile.path,
         );
-        await escapeLink.create(canaryFile.path);
 
         final traversalPath =
             '${previewDir.path}${Platform.pathSeparator}..${Platform.pathSeparator}..${Platform.pathSeparator}${outsideDir.path.split(Platform.pathSeparator).last}${Platform.pathSeparator}canary.txt';
@@ -379,7 +381,8 @@ void main() {
             'preciseReferences': [
               {'id': 'p_outside', 'imagePath': canaryFile.path},
               {'id': 'p_traversal', 'imagePath': traversalPath},
-              {'id': 'p_symlink', 'imagePath': escapeLink.path},
+              if (escapeLink != null)
+                {'id': 'p_symlink', 'imagePath': escapeLink.path},
               {'id': 'p_valid', 'imagePath': validManaged.path},
             ],
             'vibeReferences': [
@@ -387,7 +390,7 @@ void main() {
                 'id': 'v_with_encoding',
                 'displayName': 'Encoded Vibe',
                 'rawImagePath': canaryFile.path,
-                'thumbnailPath': escapeLink.path,
+                'thumbnailPath': escapeLink?.path ?? canaryFile.path,
                 'encodingsByModel': {'nai-diffusion-4-5-full': 'ENCODED_VEC'},
               },
               {

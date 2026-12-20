@@ -278,8 +278,8 @@ class NhvecCodec {
     VectorQuantizationType.binary => (dim + 7) >> 3,
   };
 
-  /// 向量底包 GZip 解压上限 (48 MiB)
-  static const int maxUncompressedVectorPackBytes = 48 * 1024 * 1024;
+  /// 向量底包 GZip 解压上限 (256 MiB，兼容完整 182k/320k 词条 INT4 向量包并防御解压炸弹)
+  static const int maxUncompressedVectorPackBytes = 256 * 1024 * 1024;
 
   /// 若输入为 GZip 压缩流（魔数 1F 8B）自动流式有界解压，否则原样返回
   static Uint8List maybeGunzip(

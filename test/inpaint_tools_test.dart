@@ -18,6 +18,8 @@ import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'symlink_test_helper.dart';
+
 void main() {
   group('NovelAiInpaint 工具集测试', () {
     late NovelAiRepository repository;
@@ -469,8 +471,10 @@ void main() {
         final insideText = File(p.join(tempDir.path, 'not_an_image.txt'));
         await insideText.writeAsString('plain text inside saveDirectory');
 
-        final escapeLink = Link(p.join(tempDir.path, 'escape_link.png'));
-        await escapeLink.create(outsidePng.path);
+        final escapeLink = await tryCreateTestSymlink(
+          p.join(tempDir.path, 'escape_link.png'),
+          outsidePng.path,
+        );
 
         final traversalPath = p.join(
           tempDir.path,
@@ -543,7 +547,7 @@ void main() {
           canaryFile.path,
           outsidePng.path,
           traversalPath,
-          escapeLink.path,
+          if (escapeLink != null) escapeLink.path,
           insideText.path,
         ];
 

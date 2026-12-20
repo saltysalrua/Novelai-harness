@@ -242,8 +242,8 @@ void main() {
       expect(extracted, hasLength(1));
       expect(extracted.first, equals([137, 80, 78, 71, 13, 10, 26, 10]));
 
-      // High-ratio 40 MiB single-entry ZIP bomb (> 32 MiB per-entry cap)
-      const bombSize = 40 * 1024 * 1024;
+      // High-ratio 72 MiB single-entry ZIP bomb (> 64 MiB per-entry cap)
+      const bombSize = 72 * 1024 * 1024;
       final bombBytes = Uint8List(bombSize)..fillRange(0, bombSize, 0x41);
       final bombArchive = Archive()
         ..addFile(ArchiveFile('bomb.png', bombBytes.length, bombBytes));
