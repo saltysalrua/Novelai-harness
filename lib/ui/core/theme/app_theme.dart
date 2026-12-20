@@ -16,9 +16,9 @@ class AppTheme {
   // --- 基础色板 Tokens (Notion Style) ---
   static const Color paperWarmth = Color(0xFFF6F5F4); // Page canvas / 暖纸底色
   static const Color pureWhite = Color(0xFFFFFFFF); // Card surfaces / 纯白卡片
-  static const Color notionBlue = Color(0xFF0075DE); // Primary CTA fill / 核心操作蓝
+  static const Color notionBlue = Color(0xFF0066C4); // Primary CTA fill / 核心操作蓝
   static const Color skyTint = Color(0xFFE6F3FE); // Ghost CTA bg / 浅蓝底
-  static const Color signalBlue = Color(0xFF097FE8);
+  static const Color signalBlue = Color(0xFF0052A3);
   static const Color skyWash = Color(0xFF62AEF0);
   static const Color midnightInk = Color(0xFF02093A);
 
@@ -26,18 +26,18 @@ class AppTheme {
   static const Color charcoal = Color(0xFF111111);
   static const Color graphite = Color(0xFF615D59);
   static const Color slate = Color(0xFF696969);
-  static const Color stone = Color(0xFF757575);
+  static const Color stone = Color(0xFF6A6763);
 
   static const Color marigold = Color(0xFFFFB110);
-  static const Color coral = Color(0xFFF64932);
+  static const Color coral = Color(0xFFC8301B);
   static const Color saffron = Color(0xFFE89D01);
   static const Color vermillion = Color(0xFFE32D14);
   static const Color mocha = Color(0xFFB18164);
 
-  static const Color success = Color(0xFF0F9960);
-  static const Color warning = Color(0xFFD9822B);
-  static const Color error = Color(0xFFDB3737);
-  static const Color info = Color(0xFF0075DE);
+  static const Color success = Color(0xFF0A7B4C);
+  static const Color warning = Color(0xFF9A5700);
+  static const Color error = Color(0xFFC42B2B);
+  static const Color info = Color(0xFF0066C4);
 
   // --- 语义映射 ---
   static const Color background = paperWarmth;
@@ -46,10 +46,10 @@ class AppTheme {
   static const Color surfaceMuted = Color(0xFFF0EFEB);
   static const Color surfaceVariant = paperWarmth;
   static const Color border = Color(
-    0x14000000,
-  ); // 1px hairline border (rgba(0,0,0,0.08))
+    0x70000000,
+  ); // 1px interactive border (>= 3.0:1 WCAG 2.2 SC 1.4.11)
   static const Color borderSubtle = Color(0x0A000000);
-  static const Color borderHover = Color(0x26000000);
+  static const Color borderHover = Color(0x8C000000);
 
   static const Color primary = notionBlue;
   static const Color accent = notionBlue;
