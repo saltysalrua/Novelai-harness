@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'atomic_file_writer.dart';
@@ -12,6 +13,15 @@ import '../../core/harness/session_recorder.dart';
 import '../../core/harness/types.dart';
 
 part 'session_log_codec.dart';
+
+/// 外置附件在云同步导出时的元信息（免 Base64 往返与提前内存缓冲）
+typedef SessionExternalAttachmentMeta = ({
+  String hash,
+  int sizeBytes,
+  String filePath,
+  String ext,
+  String mimeType,
+});
 
 /// 会话元数据信息 (供会话管理列表展示与操作)
 class SessionInfo {
@@ -864,18 +874,45 @@ class SessionLogService implements SessionRecorder {
     return false;
   }
 
+  /// 导出测试可观测计数：仅用于单测验证未变更会话零读盘 / 零目录重扫 / 零附件读取
+  /// （仅在启用 assert 的调试/测试环境下递增，Release 构建中零开销）
+  @visibleForTesting
+  static int debugExportReadCount = 0;
+  @visibleForTesting
+  static int debugDirectoryScanCount = 0;
+  @visibleForTesting
+  static int debugAttachmentReadCount = 0;
+
   /// 导出指定会话的原始 JSONL 与可选上下文检查点（供云同步使用）
+  ///
+  /// - 传入 [filePath] 时直接打开对应文件，跳过 O(S^2) 目录重扫；
+  /// - [includeImages] 为 false 时直接以省略占位符替换外置附件，零附件读盘；
+  /// - 传入 [externalAttachmentsOut] 且 [includeImages] 为 true 时直接对原文件字节求 SHA-256，
+  ///   写入 `cloud_blob_raw://<hash>/<mime>`，彻底消除 Base64 编码再解码往返。
   Future<({String fileName, String jsonl, String? contextJson, DateTime modifiedAt})?>
-  exportSessionFiles(String sessionId) async {
+  exportSessionFiles(
+    String sessionId, {
+    String? filePath,
+    bool includeImages = true,
+    List<SessionExternalAttachmentMeta>? externalAttachmentsOut,
+  }) async {
     if (_baseDir == null) return null;
     await _flushWrites();
-    final file = _findSessionFileById(sessionId);
+    final File? file = (filePath != null && filePath.isNotEmpty)
+        ? File(filePath)
+        : _findSessionFileById(sessionId);
     if (file == null || !file.existsSync()) return null;
     final stat = await file.stat();
     final rawJsonl = await file.readAsString();
+    assert(() {
+      debugExportReadCount++;
+      return true;
+    }());
     final jsonl = _SessionLogCodec._inlineExternalAttachmentsForExport(
       rawJsonl,
       _baseDir!.path,
+      includeImages: includeImages,
+      externalAttachmentsOut: externalAttachmentsOut,
     );
     final ctxFile = File('${file.path}.context.json');
     String? ctxJson;
@@ -1100,6 +1137,10 @@ class SessionLogService implements SessionRecorder {
   static File? _findSessionInDirectory(String? path, String sessionId) {
     final dir = path == null ? null : Directory(path);
     if (dir == null || !dir.existsSync()) return null;
+    assert(() {
+      debugDirectoryScanCount++;
+      return true;
+    }());
     final files = dir.listSync().whereType<File>().where(
       (f) => f.path.endsWith('.jsonl'),
     );

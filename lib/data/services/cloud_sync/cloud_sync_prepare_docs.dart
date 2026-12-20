@@ -21,22 +21,77 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     );
     final localDocs = <String, CloudSyncDocumentRecord>{};
     final currentDigests = <String, String>{};
-    final localSessionBlobs = <String, CloudPendingBlob>{};
     final sessionTitles = <String, String>{};
+    final sessionInfoByDocKey = <String, SessionInfo>{};
+    final preparedFingerprints = <String, SessionSyncFingerprint>{};
+    final remoteMap = {for (final d in remoteDocs) d.docKey: d};
 
     for (final info in sessions) {
-      sessionTitles['session:${info.id}'] = info.title;
-      final exported = await sessionLog.exportSessionFiles(info.id);
+      final key = 'session:${info.id}';
+      sessionTitles[key] = info.title;
+      sessionInfoByDocKey[key] = info;
+
+      final jsonlFile = File(info.filePath);
+      final jsonlStat = await jsonlFile.stat();
+      if (jsonlStat.type != FileSystemEntityType.file) continue;
+      final jsonlSize = jsonlStat.size;
+      final jsonlModifiedMs = jsonlStat.modified.toUtc().millisecondsSinceEpoch;
+
+      int? ctxSize;
+      int? ctxModifiedMs;
+      final ctxFile = File('${info.filePath}.context.json');
+      final ctxStat = await ctxFile.stat();
+      if (ctxStat.type == FileSystemEntityType.file) {
+        ctxSize = ctxStat.size;
+        ctxModifiedMs = ctxStat.modified.toUtc().millisecondsSinceEpoch;
+      }
+
+      final cached = state.sessionFingerprints[key];
+      if (cached != null &&
+          cached.matches(
+            jsonlSize: jsonlSize,
+            jsonlModifiedMs: jsonlModifiedMs,
+            contextSize: ctxSize,
+            contextModifiedMs: ctxModifiedMs,
+            includeSessionImages: config.includeSessionImages,
+          ) &&
+          prevDigests[key] == cached.digest) {
+        preparedFingerprints[key] = cached;
+        localDocs[key] = CloudSyncDocumentRecord(
+          docKey: key,
+          payload: {
+            'sessionId': info.id,
+            'fileName': cached.fileName,
+            '_deferred': true,
+          },
+          updatedAt: jsonlStat.modified.toUtc(),
+        );
+        currentDigests[key] = cached.digest;
+        continue;
+      }
+
+      final extAtts = <SessionExternalAttachmentMeta>[];
+      final exported = await sessionLog.exportSessionFiles(
+        info.id,
+        filePath: info.filePath,
+        includeImages: config.includeSessionImages,
+        externalAttachmentsOut: config.includeSessionImages ? extAtts : null,
+      );
       if (exported == null) continue;
       final processed = CloudSyncCodecs.processSessionImages(
         exported.jsonl,
         includeImages: config.includeSessionImages,
+        collectBlobs: false,
       );
       final blobHashes = <String>[];
-      for (final b in processed.blobs) {
-        if (b.bytes.length <= CloudSyncService._maxBlobBytes) {
-          localSessionBlobs[b.hash] = b;
-          blobHashes.add(b.hash);
+      for (final meta in extAtts) {
+        if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
+          blobHashes.add(meta.hash);
+        }
+      }
+      for (final meta in processed.blobMetas) {
+        if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
+          blobHashes.add(meta.hash);
         }
       }
       final archiveContent = <String, dynamic>{
@@ -45,48 +100,124 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         if (exported.contextJson != null) 'contextJson': exported.contextJson,
       };
       final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
-      Map<String, dynamic> payload;
       if (rawJsonLen <= CloudSyncService._inlineSessionLimitBytes) {
-        payload = {
+        final payload = <String, dynamic>{
           'sessionId': info.id,
           'fileName': exported.fileName,
           'inline': true,
           'jsonl': processed.jsonl,
           if (exported.contextJson != null) 'contextJson': exported.contextJson,
         };
+        final digest = CloudSyncCodecs.stableJsonDigest({
+          'payload': payload,
+          'blobs': blobHashes,
+        });
+        localDocs[key] = CloudSyncDocumentRecord(
+          docKey: key,
+          payload: payload,
+          blobHashes: blobHashes.toSet().toList(growable: false),
+          updatedAt: exported.modifiedAt,
+        );
+        currentDigests[key] = digest;
+        preparedFingerprints[key] = SessionSyncFingerprint(
+          jsonlSize: jsonlSize,
+          jsonlModifiedMs: jsonlModifiedMs,
+          contextSize: ctxSize,
+          contextModifiedMs: ctxModifiedMs,
+          includeSessionImages: config.includeSessionImages,
+          digest: digest,
+          fileName: exported.fileName,
+        );
       } else {
-        final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
-        if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-          warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+        final contentDigest = CloudSyncCodecs.stableJsonDigest({
+          'archive': archiveContent,
+          'blobs': blobHashes,
+        });
+        if (cached != null &&
+            cached.includeSessionImages == config.includeSessionImages &&
+            cached.contentDigest == contentDigest &&
+            prevDigests[key] == cached.digest) {
+          preparedFingerprints[key] = SessionSyncFingerprint(
+            jsonlSize: jsonlSize,
+            jsonlModifiedMs: jsonlModifiedMs,
+            contextSize: ctxSize,
+            contextModifiedMs: ctxModifiedMs,
+            includeSessionImages: config.includeSessionImages,
+            digest: cached.digest,
+            fileName: exported.fileName,
+            contentDigest: contentDigest,
+          );
+          localDocs[key] = CloudSyncDocumentRecord(
+            docKey: key,
+            payload: {
+              'sessionId': info.id,
+              'fileName': exported.fileName,
+              'inline': false,
+              '_deferred': true,
+            },
+            updatedAt: exported.modifiedAt,
+          );
+          currentDigests[key] = cached.digest;
           continue;
         }
-        final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
-        localSessionBlobs[gzHash] = CloudPendingBlob(
-          hash: gzHash,
-          bytes: gzBytes,
-          ext: 'gz',
-          mimeType: 'application/gzip',
-        );
-        blobHashes.add(gzHash);
-        payload = {
-          'sessionId': info.id,
-          'fileName': exported.fileName,
-          'inline': false,
-          'archiveBlobHash': gzHash,
-        };
+
+        final remoteDoc = remoteMap[key];
+        if (remoteDoc != null &&
+            !remoteDoc.isDeleted &&
+            remoteDoc.payload['inline'] == false) {
+          // 远端也返回了非内联归档文档时，需计算精确 gzHash 以做等价判定（仍不滞留字节缓冲）
+          final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
+          if (gzBytes.length > CloudSyncService._maxBlobBytes) {
+            warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+            continue;
+          }
+          final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+          final allBlobHashes = [...blobHashes, gzHash];
+          final payload = <String, dynamic>{
+            'sessionId': info.id,
+            'fileName': exported.fileName,
+            'inline': false,
+            'archiveBlobHash': gzHash,
+          };
+          final digest = CloudSyncCodecs.stableJsonDigest({
+            'payload': payload,
+            'blobs': allBlobHashes,
+          });
+          localDocs[key] = CloudSyncDocumentRecord(
+            docKey: key,
+            payload: {
+              ...payload,
+              '_deferred': true,
+            },
+            blobHashes: allBlobHashes.toSet().toList(growable: false),
+            updatedAt: exported.modifiedAt,
+          );
+          currentDigests[key] = digest;
+          preparedFingerprints[key] = SessionSyncFingerprint(
+            jsonlSize: jsonlSize,
+            jsonlModifiedMs: jsonlModifiedMs,
+            contextSize: ctxSize,
+            contextModifiedMs: ctxModifiedMs,
+            includeSessionImages: config.includeSessionImages,
+            digest: digest,
+            fileName: exported.fileName,
+            contentDigest: contentDigest,
+          );
+        } else {
+          // 推迟 GZIP 压缩至阶段二 applySyncPlan，仅在确认推送时执行
+          localDocs[key] = CloudSyncDocumentRecord(
+            docKey: key,
+            payload: {
+              'sessionId': info.id,
+              'fileName': exported.fileName,
+              'inline': false,
+              '_deferred': true,
+            },
+            updatedAt: exported.modifiedAt,
+          );
+          currentDigests[key] = 'deferred:$contentDigest';
+        }
       }
-      final key = 'session:${info.id}';
-      final digest = CloudSyncCodecs.stableJsonDigest({
-        'payload': payload,
-        'blobs': blobHashes,
-      });
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        blobHashes: blobHashes.toSet().toList(growable: false),
-        updatedAt: exported.modifiedAt,
-      );
-      currentDigests[key] = digest;
     }
 
     return _buildPreparedDocScope(
@@ -102,8 +233,9 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         state.scopeTombstones[scopeId] ?? const {},
       ),
       remoteDocs: remoteDocs,
-      localBlobs: localSessionBlobs,
       localSessions: sessions,
+      sessionInfoByDocKey: sessionInfoByDocKey,
+      sessionFingerprints: preparedFingerprints,
       remoteDigestOf: (d) => CloudSyncCodecs.stableJsonDigest({
         'payload': d.payload,
         'blobs': d.blobHashes,
@@ -138,53 +270,59 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     final scopeId = CloudSyncScope.libraryVectors.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
-    final localModelVectors = await vectorSvc.exportAllModelVectors();
+    final summaries = await vectorSvc.listModelVectorSummaries();
     final prevDigests = Map<String, String>.from(
       state.pushedDocDigests[scopeId] ?? const {},
     );
     final localDocs = <String, CloudSyncDocumentRecord>{};
     final currentDigests = <String, String>{};
-    final localVecBlobs = <String, CloudPendingBlob>{};
+    final vectorSummariesByDocKey = <String, VectorModelSummary>{};
+    final preparedFingerprints = <String, VectorSyncFingerprint>{};
 
-    for (final entry in localModelVectors.entries) {
+    for (final entry in summaries.entries) {
       final modelKey = entry.key;
-      final records = entry.value;
-      if (records.isEmpty) continue;
+      final summary = entry.value;
+      if (summary.count <= 0) continue;
       final docKey = CloudSyncCodecs.modelKeyDocKey(modelKey);
-      final contentDigest = CloudSyncCodecs.stableJsonDigest(records);
-      final gzBytes = CloudSyncCodecs.gzipJson({
-        'modelKey': modelKey,
-        'records': records,
-      });
-      if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-        warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
-        continue;
+      vectorSummariesByDocKey[docKey] = summary;
+
+      final cached = state.vectorFingerprints[docKey];
+      late final String contentDigest;
+      if (cached != null &&
+          cached.matches(
+            count: summary.count,
+            latestUpdatedAtMs: summary.latestUpdatedAtMs,
+            summaryDigest: summary.summaryDigest,
+          ) &&
+          prevDigests[docKey] == cached.contentDigest) {
+        contentDigest = cached.contentDigest;
+        preparedFingerprints[docKey] = cached;
+      } else {
+        final records = await vectorSvc.exportModelVectors(modelKey);
+        if (records.isEmpty) continue;
+        contentDigest = CloudSyncCodecs.stableJsonDigest(records);
+        preparedFingerprints[docKey] = VectorSyncFingerprint(
+          modelKey: modelKey,
+          count: summary.count,
+          latestUpdatedAtMs: summary.latestUpdatedAtMs,
+          summaryDigest: summary.summaryDigest,
+          contentDigest: contentDigest,
+        );
       }
-      final blobHash = CloudSyncCodecs.sha256Bytes(gzBytes);
-      localVecBlobs[blobHash] = CloudPendingBlob(
-        hash: blobHash,
-        bytes: gzBytes,
-        ext: 'gz',
-        mimeType: 'application/gzip',
-      );
-      final latestTsMs = records.fold<int>(
-        0,
-        (maxTs, r) => ((r['updatedAt'] as num?)?.toInt() ?? 0) > maxTs
-            ? ((r['updatedAt'] as num?)?.toInt() ?? 0)
-            : maxTs,
-      );
-      final updatedAt = latestTsMs > 0
-          ? DateTime.fromMillisecondsSinceEpoch(latestTsMs, isUtc: true)
+
+      final updatedAt = summary.latestUpdatedAtMs > 0
+          ? DateTime.fromMillisecondsSinceEpoch(
+              summary.latestUpdatedAtMs,
+              isUtc: true,
+            )
           : nowUtc;
       localDocs[docKey] = CloudSyncDocumentRecord(
         docKey: docKey,
         payload: {
           'modelKey': modelKey,
-          'count': records.length,
-          'blobHash': blobHash,
+          'count': summary.count,
           'contentDigest': contentDigest,
         },
-        blobHashes: [blobHash],
         updatedAt: updatedAt,
       );
       currentDigests[docKey] = contentDigest;
@@ -203,7 +341,8 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         state.scopeTombstones[scopeId] ?? const {},
       ),
       remoteDocs: remoteDocs,
-      localBlobs: localVecBlobs,
+      vectorSummariesByDocKey: vectorSummariesByDocKey,
+      vectorFingerprints: preparedFingerprints,
       remoteDigestOf: (d) =>
           (d.payload['contentDigest'] as String?) ??
           CloudSyncCodecs.stableJsonDigest(d.payload),
@@ -241,6 +380,13 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     Map<String, String> hashToLocalPath = const {},
     List<PromptInboxItem> localInbox = const [],
     List<SessionInfo> localSessions = const [],
+    Map<String, SessionInfo> sessionInfoByDocKey = const {},
+    Map<String, SessionSyncFingerprint> sessionFingerprints = const {},
+    Map<String, VectorModelSummary> vectorSummariesByDocKey = const {},
+    Map<String, VectorSyncFingerprint> vectorFingerprints = const {},
+    Map<String, SkillResourceFingerprint> skillResourceFingerprints = const {},
+    Map<String, ({Skill skill, String relPath, String ext})>
+    skillResourceSourcesByHash = const {},
     String Function(CloudSyncDocumentRecord)? remoteDigestOf,
     required ({
       String title,
@@ -346,6 +492,12 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
       hashToLocalPath: hashToLocalPath,
       localInbox: localInbox,
       localSessions: localSessions,
+      sessionInfoByDocKey: sessionInfoByDocKey,
+      sessionFingerprints: sessionFingerprints,
+      vectorSummariesByDocKey: vectorSummariesByDocKey,
+      vectorFingerprints: vectorFingerprints,
+      skillResourceFingerprints: skillResourceFingerprints,
+      skillResourceSourcesByHash: skillResourceSourcesByHash,
     );
   }
 

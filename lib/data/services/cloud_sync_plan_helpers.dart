@@ -268,6 +268,11 @@ class _PreparedPromptLibraryScope {
 }
 
 /// 通用文档作用域的预览快照（待整理区 / Agent 预设包 / 会话 / 向量）
+///
+/// 注意：[localDocs] 仅限库内部使用，不对外暴露给 Diff 预览 UI（UI 仅消费 [CloudSyncPlan.items]）。
+/// 对于 `sessions` 和 `library_vectors`，阶段一允许存入轻量延迟占位符（如 `{'_deferred': true}`、
+/// 空 `blobHashes`，以及推迟至阶段二 `applySyncPlan` 才执行的 8 MiB GZIP 体积上限检查），
+/// 任何读取完整 JSONL/压缩包字节的逻辑必须在阶段二按需物化。
 class _PreparedDocScope {
   final CloudSyncScope scope;
   final int remoteRev;
@@ -283,6 +288,13 @@ class _PreparedDocScope {
   final Map<String, String> hashToLocalPath;
   final List<PromptInboxItem> localInbox;
   final List<SessionInfo> localSessions;
+  final Map<String, SessionInfo> sessionInfoByDocKey;
+  final Map<String, SessionSyncFingerprint> sessionFingerprints;
+  final Map<String, VectorModelSummary> vectorSummariesByDocKey;
+  final Map<String, VectorSyncFingerprint> vectorFingerprints;
+  final Map<String, SkillResourceFingerprint> skillResourceFingerprints;
+  final Map<String, ({Skill skill, String relPath, String ext})>
+  skillResourceSourcesByHash;
 
   const _PreparedDocScope({
     required this.scope,
@@ -299,6 +311,12 @@ class _PreparedDocScope {
     this.hashToLocalPath = const {},
     this.localInbox = const [],
     this.localSessions = const [],
+    this.sessionInfoByDocKey = const {},
+    this.sessionFingerprints = const {},
+    this.vectorSummariesByDocKey = const {},
+    this.vectorFingerprints = const {},
+    this.skillResourceFingerprints = const {},
+    this.skillResourceSourcesByHash = const {},
   });
 }
 

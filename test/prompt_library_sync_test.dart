@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1403,6 +1404,79 @@ void main() {
       );
     });
 
+    test(
+      'CloudSyncCrypto async isolate helpers round-trip, preserve CloudSyncCryptoException, and keep main isolate timers responsive',
+      () async {
+        final payload = {
+          'novelAiKey': 'pst-isolate-secret',
+          'nested': {'k': 42},
+        };
+        final env = await CloudSyncCrypto.encryptJsonAsync(
+          payload,
+          passphrase: 'isolate-passphrase',
+          iterations: 2000,
+        );
+        final restored = await CloudSyncCrypto.decryptJsonAsync(
+          env,
+          passphrase: 'isolate-passphrase',
+        );
+        expect(restored['novelAiKey'], 'pst-isolate-secret');
+        expect((restored['nested'] as Map)['k'], 42);
+
+        await expectLater(
+          CloudSyncCrypto.decryptJsonAsync(env, passphrase: 'wrong-pass'),
+          throwsA(isA<CloudSyncCryptoException>()),
+        );
+
+        final tampered = Map<String, dynamic>.from(env);
+        final ctBytes = Uint8List.fromList(base64Decode(env['ct'] as String));
+        ctBytes[0] ^= 0x01;
+        tampered['ct'] = base64Encode(ctBytes);
+        await expectLater(
+          CloudSyncCrypto.decryptJsonAsync(
+            tampered,
+            passphrase: 'isolate-passphrase',
+          ),
+          throwsA(isA<CloudSyncCryptoException>()),
+        );
+
+        // Regression test: defaultIterations (100,000) must not block main isolate timers
+        var timerTicks = 0;
+        var maxTickGapMs = 0;
+        var lastTickMs = DateTime.now().millisecondsSinceEpoch;
+        final timer = Timer.periodic(const Duration(milliseconds: 20), (_) {
+          timerTicks++;
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          final gap = nowMs - lastTickMs;
+          if (gap > maxTickGapMs) maxTickGapMs = gap;
+          lastTickMs = nowMs;
+        });
+        try {
+          final heavyEnv = await CloudSyncCrypto.encryptJsonAsync(
+            payload,
+            passphrase: 'heavy-passphrase',
+          );
+          final heavyRestored = await CloudSyncCrypto.decryptJsonAsync(
+            heavyEnv,
+            passphrase: 'heavy-passphrase',
+          );
+          expect(heavyRestored['novelAiKey'], 'pst-isolate-secret');
+        } finally {
+          timer.cancel();
+        }
+        expect(
+          timerTicks,
+          greaterThan(2),
+          reason: 'Main isolate timer must keep firing during 100k PBKDF2',
+        );
+        expect(
+          maxTickGapMs,
+          lessThan(800),
+          reason: 'Main isolate must not experience a 1.3s PBKDF2 stall',
+        );
+      },
+    );
+
     test('CloudSyncCodecs redacts secrets and preserves local-only keys & stdio MCP on apply', () {
       final localCfg = AppConfig(
         novelAiKey: 'local-nai-secret',
@@ -2378,6 +2452,602 @@ void main() {
             (p) => p.id == 'provider_legacy_pc',
           ),
           isTrue,
+        );
+      },
+    );
+
+    test(
+      'incremental sync skips unchanged sessions and vectors on previewSync, avoids O(S^2) scans, defers gzipJson, and prunes deleted fingerprints',
+      () async {
+        final root = await Directory.systemTemp.createTemp(
+          'cloud_sync_incremental_',
+        );
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await root.delete(recursive: true);
+        });
+        lib.setCustomStorageDirectory(root.path);
+
+        final sess = SessionLogService();
+        await sess.init(baseDir: '${root.path}/sessions');
+
+        // Create 100 sessions (first 5 > 48 KiB archive sessions, rest inline)
+        final largeBody = List.filled(2600, 'archive-session-content').join(' ');
+        final sessionIds = <String>[];
+        for (var i = 0; i < 100; i++) {
+          final sid = 'sess-inc-${i.toString().padLeft(3, '0')}';
+          sessionIds.add(sid);
+          final text = i < 5 ? 'large-$i $largeBody' : 'hello session $i';
+          final jsonl = [
+            jsonEncode({
+              'type': 'session',
+              'version': 3,
+              'id': sid,
+              'timestamp': '2026-01-01T00:00:00Z',
+              'title': 'Session $i',
+            }),
+            jsonEncode({
+              'type': 'message',
+              'id': 'm1',
+              'timestamp': '2026-01-01T00:01:00Z',
+              'message': {
+                'role': 'user',
+                'content': [
+                  {'type': 'text', 'text': text},
+                ],
+              },
+            }),
+          ].join('\n');
+          await sess.importSessionFiles(
+            sessionId: sid,
+            fileName: '20260101_$sid.jsonl',
+            jsonlContent: '$jsonl\n',
+          );
+        }
+
+        // Create 3 embedding models
+        final vec = PromptLibraryVectorService.forTesting(
+          embeddingService: EmbeddingService.instance,
+          rerankService: RerankService.instance,
+          dbPath: '${root.path}/vec.sqlite',
+          inMemory: false,
+        );
+        addTearDown(vec.dispose);
+        for (var m = 0; m < 3; m++) {
+          await vec.importModelVectors('provider:embed-model-$m', [
+            for (var j = 0; j < 5; j++)
+              {
+                'entryId': 'entry_${m}_$j',
+                'contentHash': 'hash_${m}_$j',
+                'dim': 4,
+                'scale': 0.01,
+                'vecB64': base64Encode(Uint8List.fromList([m + 1, j + 1, 3, 4])),
+                'updatedAt': 1796550000000 + j,
+              },
+          ]);
+        }
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'inc-token');
+        final adapter = _TestCloudSyncAdapter(
+          config: const AppConfig(),
+          sessionLog: sess,
+          vectorService: vec,
+        );
+        final service = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        final cfg = const CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'inc-token',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.sessions,
+            CloudSyncScope.libraryVectors,
+          },
+          includeSessionImages: false,
+        );
+
+        // 1. Initial sync populates remote and local fingerprints
+        final initRes = await service.sync(cfg, adapter: adapter);
+        expect(initRes.scopes[CloudSyncScope.sessions]?.pushed, 100);
+        expect(initRes.scopes[CloudSyncScope.libraryVectors]?.pushed, 3);
+
+        // 2. No-op previewSync: 0 session reads, 0 directory scans, 0 attachment reads,
+        //    0 vector model exports, 0 gzipJson calls, 0 buffered blobs
+        SessionLogService.debugExportReadCount = 0;
+        SessionLogService.debugDirectoryScanCount = 0;
+        SessionLogService.debugAttachmentReadCount = 0;
+        PromptLibraryVectorService.debugExportModelVectorsCallCount = 0;
+        CloudSyncCodecs.debugGzipJsonCallCount = 0;
+
+        final noopPlan = await service.previewSync(cfg, adapter: adapter);
+        expect(noopPlan.hasChanges, isFalse);
+        expect(SessionLogService.debugExportReadCount, 0);
+        expect(SessionLogService.debugDirectoryScanCount, 0);
+        expect(SessionLogService.debugAttachmentReadCount, 0);
+        expect(PromptLibraryVectorService.debugExportModelVectorsCallCount, 0);
+        expect(CloudSyncCodecs.debugGzipJsonCallCount, 0);
+        expect(CloudSyncService.debugPreparedBlobCount(noopPlan), 0);
+
+        // 3. Edit 1 large (>48 KiB) session and 1 vector row in 1 of the 3 models
+        final editedSid = sessionIds[0];
+        final editedJsonl = [
+          jsonEncode({
+            'type': 'session',
+            'version': 3,
+            'id': editedSid,
+            'timestamp': '2026-01-01T00:00:00Z',
+            'title': 'Session 0 Edited',
+          }),
+          jsonEncode({
+            'type': 'message',
+            'id': 'm1',
+            'timestamp': '2026-01-02T00:01:00Z',
+            'message': {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': 'edited-large-0 $largeBody'},
+              ],
+            },
+          }),
+        ].join('\n');
+        await sess.importSessionFiles(
+          sessionId: editedSid,
+          fileName: '20260101_$editedSid.jsonl',
+          jsonlContent: '$editedJsonl\n',
+        );
+        await vec.importModelVectors('provider:embed-model-1', [
+          {
+            'entryId': 'entry_1_0',
+            'contentHash': 'hash_1_0_updated',
+            'dim': 4,
+            'scale': 0.02,
+            'vecB64': base64Encode(Uint8List.fromList([9, 8, 7, 6])),
+            'updatedAt': 1796560000000,
+          },
+        ]);
+
+        // Phase 1 (previewSync): reads only 1 session and exports only 1 model, 0 gzipJson!
+        SessionLogService.debugExportReadCount = 0;
+        SessionLogService.debugDirectoryScanCount = 0;
+        PromptLibraryVectorService.debugExportModelVectorsCallCount = 0;
+        CloudSyncCodecs.debugGzipJsonCallCount = 0;
+
+        final editPlan = await service.previewSync(cfg, adapter: adapter);
+        expect(editPlan.items.length, 2);
+        expect(SessionLogService.debugExportReadCount, 1);
+        expect(SessionLogService.debugDirectoryScanCount, 0);
+        expect(PromptLibraryVectorService.debugExportModelVectorsCallCount, 1);
+        expect(CloudSyncCodecs.debugGzipJsonCallCount, 0);
+        expect(CloudSyncService.debugPreparedBlobCount(editPlan), 0);
+
+        // Phase 2 (applySyncPlan): compresses only the 1 edited session + 1 edited vector model
+        SessionLogService.debugExportReadCount = 0;
+        PromptLibraryVectorService.debugExportModelVectorsCallCount = 0;
+        CloudSyncCodecs.debugGzipJsonCallCount = 0;
+
+        final editRes = await service.applySyncPlan(editPlan, adapter: adapter);
+        expect(editRes.scopes[CloudSyncScope.sessions]?.pushed, 1);
+        expect(editRes.scopes[CloudSyncScope.libraryVectors]?.pushed, 1);
+        expect(SessionLogService.debugExportReadCount, 1);
+        expect(PromptLibraryVectorService.debugExportModelVectorsCallCount, 1);
+        expect(CloudSyncCodecs.debugGzipJsonCallCount, 2);
+
+        // 4. Deleting a local session prunes its stale fingerprint from CloudSyncState
+        await sess.deleteSessions([sessionIds[99]]);
+        await service.sync(cfg, adapter: adapter);
+        final stateAfterDelete = await lib.loadCloudSyncState();
+        expect(
+          stateAfterDelete.sessionFingerprints.containsKey(
+            'session:${sessionIds[99]}',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'includeSessionImages false performs zero attachment file reads and toggling invalidates cached fingerprints',
+      () async {
+        final root = await Directory.systemTemp.createTemp(
+          'cloud_sync_att_skip_',
+        );
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await root.delete(recursive: true);
+        });
+        lib.setCustomStorageDirectory(root.path);
+
+        final sessDir = '${root.path}/sessions';
+        final sess = SessionLogService();
+        await sess.init(baseDir: sessDir);
+
+        // Write an external attachment file and a session referencing it
+        final attDir = Directory('$sessDir/${SessionLogService.kAttachmentsDirName}');
+        await attDir.create(recursive: true);
+        final imgBytes = Uint8List.fromList([
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+          ...List<int>.generate(12000, (i) => i % 251),
+        ]);
+        final attHash = sha256.convert(imgBytes).toString();
+        final attName = '$attHash.png';
+        await File('${attDir.path}/$attName').writeAsBytes(imgBytes);
+
+        const sid = 'sess-with-ext-att';
+        final jsonl = [
+          jsonEncode({
+            'type': 'session',
+            'version': 3,
+            'id': sid,
+            'timestamp': '2026-01-01T00:00:00Z',
+            'title': 'Image Session',
+          }),
+          jsonEncode({
+            'type': 'message',
+            'id': 'm1',
+            'timestamp': '2026-01-01T00:01:00Z',
+            'message': {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': 'look at this'},
+                {
+                  'type': 'image',
+                  'mimeType': 'image/png',
+                  'attachment': attName,
+                },
+              ],
+            },
+          }),
+        ].join('\n');
+        await sess.importSessionFiles(
+          sessionId: sid,
+          fileName: '20260101_$sid.jsonl',
+          jsonlContent: '$jsonl\n',
+        );
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'att-token');
+        final adapter = _TestCloudSyncAdapter(
+          config: const AppConfig(),
+          sessionLog: sess,
+        );
+        final service = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+
+        // 1. Sync with includeSessionImages: false -> zero attachment file reads
+        SessionLogService.debugAttachmentReadCount = 0;
+        final cfgNoImg = const CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'att-token',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.sessions},
+          includeSessionImages: false,
+        );
+        final resNoImg = await service.sync(cfgNoImg, adapter: adapter);
+        expect(resNoImg.scopes[CloudSyncScope.sessions]?.pushed, 1);
+        expect(SessionLogService.debugAttachmentReadCount, 0);
+        expect(server.blobs.containsKey(attHash), isFalse);
+
+        // 2. Toggle includeSessionImages: true -> fingerprint invalidates and attachment uploads
+        final cfgWithImg = cfgNoImg.copyWith(includeSessionImages: true);
+        final resWithImg = await service.sync(cfgWithImg, adapter: adapter);
+        expect(resWithImg.scopes[CloudSyncScope.sessions]?.pushed, 1);
+        expect(resWithImg.uploadedBlobs, 1);
+        expect(server.blobs[attHash], equals(imgBytes));
+      },
+    );
+
+    test(
+      'CloudSyncTransport.runBounded caps concurrency, preserves order, and stops scheduling new tasks after first error',
+      () async {
+        var active = 0;
+        var peak = 0;
+        final results = await CloudSyncTransport.runBounded<int, int>(
+          List<int>.generate(12, (i) => i),
+          (item, index) async {
+            active++;
+            if (active > peak) peak = active;
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            active--;
+            return item * 10;
+          },
+          concurrency: 4,
+        );
+        expect(peak, greaterThan(1));
+        expect(peak, lessThanOrEqualTo(4));
+        expect(results, List<int>.generate(12, (i) => i * 10));
+
+        // Fail-fast: stop starting new work after first error
+        final started = <int>[];
+        await expectLater(
+          CloudSyncTransport.runBounded<int, void>(
+            List<int>.generate(10, (i) => i),
+            (item, _) async {
+              started.add(item);
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+              if (item == 1) {
+                throw const PromptLibrarySyncException('boom-on-1');
+              }
+            },
+            concurrency: 2,
+          ),
+          throwsA(
+            isA<PromptLibrarySyncException>().having(
+              (e) => e.message,
+              'message',
+              'boom-on-1',
+            ),
+          ),
+        );
+        expect(
+          started.length,
+          lessThan(10),
+          reason: 'Worker pool must not schedule remaining tasks after error',
+        );
+      },
+    );
+
+    test(
+      'v2 cloud sync executes blob uploads, blob downloads, and multi-batch merge pushes with bounded concurrency',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('v2_conc_a_');
+        final rootB = await Directory.systemTemp.createTemp('v2_conc_b_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await rootA.delete(recursive: true);
+          await rootB.delete(recursive: true);
+        });
+        lib.setCustomStorageDirectory(rootA.path);
+
+        final innerServer = _FakeV2CloudSyncServer(expectedToken: 'conc-tok');
+        var uploadActive = 0;
+        var uploadPeak = 0;
+        var downloadActive = 0;
+        var downloadPeak = 0;
+        var pushActive = 0;
+        var pushPeak = 0;
+        var docPushRequestCount = 0;
+
+        final delayedClient = MockClient((req) async {
+          final path = req.url.path;
+          final isUpload = req.method == 'PUT' && path.startsWith('/api/blobs/');
+          final isDownload =
+              req.method == 'GET' && path.startsWith('/api/blobs/');
+          final isPush = req.method == 'POST' && path == '/api/v2/sync/push';
+          if (isPush) {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            if (body['documents'] is Map &&
+                (body['documents'] as Map).isNotEmpty) {
+              docPushRequestCount++;
+            }
+            pushActive++;
+            if (pushActive > pushPeak) pushPeak = pushActive;
+          }
+          if (isUpload) {
+            uploadActive++;
+            if (uploadActive > uploadPeak) uploadPeak = uploadActive;
+          }
+          if (isDownload) {
+            downloadActive++;
+            if (downloadActive > downloadPeak) downloadPeak = downloadActive;
+          }
+          try {
+            if (isUpload || isDownload || isPush) {
+              await Future<void>.delayed(const Duration(milliseconds: 35));
+            }
+            return await innerServer._handle(req);
+          } finally {
+            if (isUpload) uploadActive--;
+            if (isDownload) downloadActive--;
+            if (isPush) pushActive--;
+          }
+        });
+
+        // Create 220 prompt entries (3 merge batches: 100, 100, 20) with 10 distinct preview images
+        final entries = <PromptComboEntry>[];
+        for (var i = 0; i < 220; i++) {
+          String? imgPath;
+          if (i < 10) {
+            final imgBytes = Uint8List.fromList([
+              0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+              i, i + 1, i + 2, i + 3,
+            ]);
+            imgPath = await lib.savePreviewImageBytes(imgBytes, extension: 'png');
+          }
+          entries.add(
+            PromptComboEntry(
+              id: 'conc_entry_$i',
+              title: 'Entry $i',
+              prompt: 'masterpiece, item_$i',
+              previewImagePath: imgPath,
+              createdAt: DateTime.utc(2026, 5, 1, 0, 0, i % 60),
+              updatedAt: DateTime.utc(2026, 5, 1, 0, 0, i % 60),
+            ),
+          );
+        }
+        await lib.applySyncOutcome(
+          entries: entries,
+          syncState: const PromptLibrarySyncState(),
+        );
+
+        final cfg = const CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'conc-tok',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.preferences,
+          },
+        );
+        final serviceA = CloudSyncService(
+          libraryService: lib,
+          httpClient: delayedClient,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+        final resA = await serviceA.sync(
+          cfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig(defaultSteps: 36)),
+        );
+        expect(resA.uploadedBlobs, 10);
+        expect(resA.scopes[CloudSyncScope.promptLibrary]?.pushed, 220);
+        expect(uploadPeak, greaterThan(1));
+        expect(
+          uploadPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultBlobConcurrency),
+        );
+        expect(pushPeak, greaterThan(1));
+        expect(
+          pushPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultPushBatchConcurrency),
+        );
+        expect(
+          docPushRequestCount,
+          1,
+          reason: 'pendingPushDocs must be sent only once across merge batches',
+        );
+
+        // Device B downloads all 10 blobs concurrently
+        lib.setCustomStorageDirectory(rootB.path);
+        final serviceB = CloudSyncService(
+          libraryService: lib,
+          httpClient: delayedClient,
+          blobCacheRootProvider: () async => '${rootB.path}/cache',
+        );
+        final resB = await serviceB.sync(
+          cfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(resB.downloadedBlobs, 10);
+        expect(resB.scopes[CloudSyncScope.promptLibrary]?.pulled, 220);
+        expect(downloadPeak, greaterThan(1));
+        expect(
+          downloadPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultBlobConcurrency),
+        );
+      },
+    );
+
+    test(
+      'legacy v1 PromptLibrarySyncService executes image uploads, downloads, and multi-batch merge pushes with bounded concurrency',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('v1_conc_a_');
+        final rootB = await Directory.systemTemp.createTemp('v1_conc_b_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await rootA.delete(recursive: true);
+          await rootB.delete(recursive: true);
+        });
+        lib.setCustomStorageDirectory(rootA.path);
+
+        final innerServer = _FakeCloudflareSyncServer(expectedToken: 'v1-tok');
+        var uploadActive = 0;
+        var uploadPeak = 0;
+        var downloadActive = 0;
+        var downloadPeak = 0;
+        var pushActive = 0;
+        var pushPeak = 0;
+
+        final delayedClient = MockClient((req) async {
+          final path = req.url.path;
+          final isUpload =
+              req.method == 'PUT' && path.startsWith('/api/images/');
+          final isDownload =
+              req.method == 'GET' && path.startsWith('/api/images/');
+          final isPush = req.method == 'POST' && path == '/api/sync/push';
+          if (isUpload) {
+            uploadActive++;
+            if (uploadActive > uploadPeak) uploadPeak = uploadActive;
+          }
+          if (isDownload) {
+            downloadActive++;
+            if (downloadActive > downloadPeak) downloadPeak = downloadActive;
+          }
+          if (isPush) {
+            pushActive++;
+            if (pushActive > pushPeak) pushPeak = pushActive;
+          }
+          try {
+            if (isUpload || isDownload || isPush) {
+              await Future<void>.delayed(const Duration(milliseconds: 35));
+            }
+            return await innerServer._handle(req);
+          } finally {
+            if (isUpload) uploadActive--;
+            if (isDownload) downloadActive--;
+            if (isPush) pushActive--;
+          }
+        });
+
+        final entries = <PromptComboEntry>[];
+        for (var i = 0; i < 220; i++) {
+          String? imgPath;
+          if (i < 8) {
+            final imgBytes = Uint8List.fromList([
+              0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+              100 + i, i, 7, 9,
+            ]);
+            imgPath = await lib.savePreviewImageBytes(imgBytes, extension: 'png');
+          }
+          entries.add(
+            PromptComboEntry(
+              id: 'v1_conc_$i',
+              title: 'V1 Entry $i',
+              prompt: 'best quality, tag_$i',
+              previewImagePath: imgPath,
+              createdAt: DateTime.utc(2026, 5, 1, 0, 0, i % 60),
+              updatedAt: DateTime.utc(2026, 5, 1, 0, 0, i % 60),
+            ),
+          );
+        }
+        await lib.applySyncOutcome(
+          entries: entries,
+          syncState: const PromptLibrarySyncState(),
+        );
+
+        const cfg = PromptLibrarySyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'v1-tok',
+          namespace: 'default',
+        );
+        final svcA = PromptLibrarySyncService(
+          libraryService: lib,
+          httpClient: delayedClient,
+        );
+        final resA = await svcA.sync(cfg, mode: PromptLibrarySyncMode.merge);
+        expect(resA.uploadedImages, 8);
+        expect(resA.pushedEntries, 220);
+        expect(resA.revision, innerServer.revision);
+        expect(uploadPeak, greaterThan(1));
+        expect(
+          uploadPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultBlobConcurrency),
+        );
+        expect(pushPeak, greaterThan(1));
+        expect(
+          pushPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultPushBatchConcurrency),
+        );
+
+        lib.setCustomStorageDirectory(rootB.path);
+        final svcB = PromptLibrarySyncService(
+          libraryService: lib,
+          httpClient: delayedClient,
+        );
+        final resB = await svcB.sync(cfg, mode: PromptLibrarySyncMode.merge);
+        expect(resB.downloadedImages, 8);
+        expect(resB.pulledEntries, 220);
+        expect(downloadPeak, greaterThan(1));
+        expect(
+          downloadPeak,
+          lessThanOrEqualTo(CloudSyncTransport.defaultBlobConcurrency),
         );
       },
     );

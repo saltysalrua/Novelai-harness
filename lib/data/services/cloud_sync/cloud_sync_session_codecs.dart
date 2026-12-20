@@ -57,8 +57,10 @@ abstract final class _CloudSyncSessionCodecs {
     required String mime,
     required String b64,
     required bool includeImages,
+    required bool collectBlobs,
     required String blobPrefix,
     required Map<String, CloudPendingBlob> blobsByHash,
+    required Map<String, SessionBlobMeta> metasByHash,
   }) {
     if (!includeImages || b64.isEmpty) {
       return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
@@ -67,21 +69,27 @@ abstract final class _CloudSyncSessionCodecs {
       final bytes = Uint8List.fromList(base64Decode(b64));
       if (bytes.isEmpty) return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
       final hash = CloudSyncCodecs.sha256Bytes(bytes);
-      final ext = switch (mime.toLowerCase()) {
-        'image/jpeg' => 'jpg',
-        'image/webp' => 'webp',
-        'image/gif' => 'gif',
-        _ => 'png',
-      };
-      blobsByHash.putIfAbsent(
+      metasByHash.putIfAbsent(
         hash,
-        () => CloudPendingBlob(
-          hash: hash,
-          bytes: bytes,
-          ext: ext,
-          mimeType: mime,
-        ),
+        () => (hash: hash, sizeBytes: bytes.length),
       );
+      if (collectBlobs) {
+        final ext = switch (mime.toLowerCase()) {
+          'image/jpeg' => 'jpg',
+          'image/webp' => 'webp',
+          'image/gif' => 'gif',
+          _ => 'png',
+        };
+        blobsByHash.putIfAbsent(
+          hash,
+          () => CloudPendingBlob(
+            hash: hash,
+            bytes: bytes,
+            ext: ext,
+            mimeType: mime,
+          ),
+        );
+      }
       return '$blobPrefix$hash/$mime';
     } catch (_) {
       return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
@@ -92,8 +100,10 @@ abstract final class _CloudSyncSessionCodecs {
   static SessionImageExtractResult processSessionImages(
     String jsonl, {
     required bool includeImages,
+    bool collectBlobs = true,
   }) {
     final blobsByHash = <String, CloudPendingBlob>{};
+    final metasByHash = <String, SessionBlobMeta>{};
     String stage1 = jsonl;
 
     // 1) 处理 Pi JSONL 中的结构化裸 Base64 图片块: {"type":"image","mimeType":"image/png","data":"<raw b64>"}
@@ -132,8 +142,10 @@ abstract final class _CloudSyncSessionCodecs {
               mime: effectiveMime,
               b64: data,
               includeImages: includeImages,
+              collectBlobs: collectBlobs,
               blobPrefix: CloudSyncCodecs.sessionRawBlobPrefix,
               blobsByHash: blobsByHash,
+              metasByHash: metasByHash,
             );
             lineModified = true;
           }
@@ -158,13 +170,16 @@ abstract final class _CloudSyncSessionCodecs {
         mime: mime,
         b64: b64,
         includeImages: includeImages,
+        collectBlobs: collectBlobs,
         blobPrefix: CloudSyncCodecs.sessionBlobPrefix,
         blobsByHash: blobsByHash,
+        metasByHash: metasByHash,
       );
     });
     return SessionImageExtractResult(
       jsonl: processed,
       blobs: blobsByHash.values.toList(growable: false),
+      blobMetas: metasByHash.values.toList(growable: false),
     );
   }
 
@@ -197,6 +212,10 @@ abstract final class _CloudSyncSessionCodecs {
   }
 
   static Uint8List gzipJson(Map<String, dynamic> json) {
+    assert(() {
+      CloudSyncCodecs.debugGzipJsonCallCount++;
+      return true;
+    }());
     final raw = utf8.encode(jsonEncode(json));
     return Uint8List.fromList(gzip.encode(raw));
   }

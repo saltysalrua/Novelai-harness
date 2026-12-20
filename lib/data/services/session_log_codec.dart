@@ -360,12 +360,19 @@ abstract final class _SessionLogCodec {
     return File(fullPath).existsSync() ? fullPath : null;
   }
 
-  /// 云同步导出时将外置 attachment 引用透明展开为标准 data Base64，
-  /// 使 CloudSyncCodecs.processSessionImages 无缝按用户开关剥离或去重上传。
+  /// 云同步导出时处理外置 attachment 引用：
+  /// - [includeImages] 为 false 时直接替换为 `cloud_omitted_image://<mime>`，不读附件磁盘字节；
+  /// - [externalAttachmentsOut] 非空时直接对原始文件字节求 SHA-256 并替换为
+  ///   `cloud_blob_raw://<hash>/<mime>`，消除 Base64 编解码往返；
+  /// - 其余情况保持兼容展开为标准 data Base64。
   static String _inlineExternalAttachmentsForExport(
     String jsonl,
-    String baseDirPath,
-  ) {
+    String baseDirPath, {
+    bool includeImages = true,
+    List<SessionExternalAttachmentMeta>? externalAttachmentsOut,
+    String omittedImagePrefix = 'cloud_omitted_image://',
+    String rawBlobPrefix = 'cloud_blob_raw://',
+  }) {
     if (!jsonl.contains('"attachment"')) return jsonl;
     final lines = jsonl.split('\n');
     var changed = false;
@@ -388,10 +395,42 @@ abstract final class _SessionLogCodec {
           final att = part['attachment'] as String?;
           final path = _resolveAttachmentPath(att, baseDirPath);
           if (path == null) continue;
+          final mime = (part['mimeType'] as String?)?.trim();
+          final effectiveMime = (mime != null && mime.isNotEmpty)
+              ? mime
+              : 'image/png';
+          if (!includeImages) {
+            part.remove('attachment');
+            part['data'] = '$omittedImagePrefix$effectiveMime';
+            lineChanged = true;
+            continue;
+          }
           final bytes = File(path).readAsBytesSync();
+          assert(() {
+            SessionLogService.debugAttachmentReadCount++;
+            return true;
+          }());
           if (bytes.isEmpty) continue;
           part.remove('attachment');
-          part['data'] = base64Encode(bytes);
+          if (externalAttachmentsOut != null) {
+            final hash = sha256.convert(bytes).toString();
+            final ext = switch (effectiveMime.toLowerCase()) {
+              'image/jpeg' => 'jpg',
+              'image/webp' => 'webp',
+              'image/gif' => 'gif',
+              _ => 'png',
+            };
+            externalAttachmentsOut.add((
+              hash: hash,
+              sizeBytes: bytes.length,
+              filePath: path,
+              ext: ext,
+              mimeType: effectiveMime,
+            ));
+            part['data'] = '$rawBlobPrefix$hash/$effectiveMime';
+          } else {
+            part['data'] = base64Encode(bytes);
+          }
           lineChanged = true;
         }
         if (lineChanged) {

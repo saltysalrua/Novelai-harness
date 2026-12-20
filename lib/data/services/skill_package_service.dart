@@ -539,9 +539,8 @@ class SkillPackageService {
     return directory;
   }
 
-  Future<Uint8List> readResource(Skill skill, String path) async {
+  Future<File> _resolveResourceFile(Skill skill, String path) async {
     validatePath(path);
-    if (path == 'SKILL.md') return utf8.encode(skill.toSkillMd());
     if (skill.packageId == null || !skill.resourcePaths.contains(path)) {
       throw const SkillFormatException(
         SkillFormatError.missingResource,
@@ -570,6 +569,24 @@ class SkillPackageService {
         '技能资源路径越界。',
       );
     }
+    return file;
+  }
+
+  /// 获取技能包内指定资源文件的文件元信息（不读取正文，供云同步指纹缓存使用）
+  Future<FileStat?> statResource(Skill skill, String path) async {
+    try {
+      final file = await _resolveResourceFile(skill, path);
+      final stat = await file.stat();
+      return stat.type == FileSystemEntityType.file ? stat : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List> readResource(Skill skill, String path) async {
+    validatePath(path);
+    if (path == 'SKILL.md') return utf8.encode(skill.toSkillMd());
+    final file = await _resolveResourceFile(skill, path);
     return _readBounded(file, maxFileBytes);
   }
 
