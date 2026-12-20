@@ -55,11 +55,8 @@ class ParameterCard extends StatelessWidget {
 
     return ExcludeSemantics(
       // The root is not the only exclusion: expose the active workstation
-      // page to macOS and Windows assistive technologies as well.
-      excluding:
-          kIsWeb ||
-          (defaultTargetPlatform != TargetPlatform.macOS &&
-              defaultTargetPlatform != TargetPlatform.windows),
+      // page to macOS assistive technology as well.
+      excluding: kIsWeb || defaultTargetPlatform != TargetPlatform.macOS,
       child: Container(
         clipBehavior: compact ? Clip.none : Clip.antiAlias,
         decoration: compact

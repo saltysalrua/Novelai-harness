@@ -345,9 +345,9 @@ class NovelAiHarnessApp extends StatelessWidget {
                   ],
                   supportedLocales: AppLocalizations.supportedLocales,
                   debugShowCheckedModeBanner: false,
-                  // Expose the application semantics tree on desktop platforms
-                  // (Windows and macOS). Native bridge limitations and
-                  // validation notes for macOS are documented in MACOS.md.
+                  // Keep the existing Windows accessibility workaround
+                  // (#175041, #182444). macOS exposes the application tree;
+                  // native bridge limitations and validation are in MACOS.md.
                   // UI 缩放：浏览器式整体缩放 (Ctrl+=/-/0)，布局坐标系缩小后 Transform 放大，
                   // 只重建包裹层，不触发业务树重建。
                   builder: (context, child) {
@@ -376,6 +376,10 @@ class NovelAiHarnessApp extends StatelessWidget {
                           Expanded(child: content),
                         ],
                       );
+                    }
+                    if (!kIsWeb &&
+                        defaultTargetPlatform == TargetPlatform.windows) {
+                      return ExcludeSemantics(child: content);
                     }
                     return content;
                   },
