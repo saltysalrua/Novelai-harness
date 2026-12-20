@@ -610,12 +610,17 @@ async function ensureSchema(db) {
 }
 
 async function executeBatches(db, statements) {
+  const allResults = [];
   for (let i = 0; i < statements.length; i += D1_BATCH_STATEMENTS) {
     const slice = statements.slice(i, i + D1_BATCH_STATEMENTS);
     if (slice.length > 0) {
-      await db.batch(slice);
+      const batchResults = await db.batch(slice);
+      if (Array.isArray(batchResults)) {
+        allResults.push(...batchResults);
+      }
     }
   }
+  return allResults;
 }
 
 async function allocateNamespaceRevision(db, namespace, serverNow) {
@@ -1002,8 +1007,8 @@ async function fetchExistingTimestamps(db, namespace, ids) {
         .bind(namespace, ...chunk),
     );
   }
-  const batchResults = await db.batch(statements);
-  for (const res of batchResults || []) {
+  const batchResults = await executeBatches(db, statements);
+  for (const res of batchResults) {
     for (const row of res?.results || []) {
       const effectiveIso = row.deleted_at || row.updated_at;
       const ms = parseTimestampMs(effectiveIso) ?? 0;
@@ -1029,8 +1034,8 @@ async function fetchExistingDocumentTimestamps(db, namespace, scope, docKeys) {
         .bind(namespace, scope, ...chunk),
     );
   }
-  const batchResults = await db.batch(statements);
-  for (const res of batchResults || []) {
+  const batchResults = await executeBatches(db, statements);
+  for (const res of batchResults) {
     for (const row of res?.results || []) {
       const effectiveIso = row.deleted_at || row.updated_at;
       const ms = parseTimestampMs(effectiveIso) ?? 0;
@@ -1052,10 +1057,10 @@ function validateAndNormalizePromptEntries(rawEntries, serverNow) {
   return { entries: Array.from(dedupById.values()) };
 }
 
-function validateAndNormalizeDocuments(rawDocs, serverNow) {
+function validateAndNormalizeDocuments(rawDocs, serverNow, scope = '') {
   const dedupByKey = new Map();
   for (const item of rawDocs) {
-    const checked = validatePushDocument(item, serverNow);
+    const checked = validatePushDocument(item, serverNow, scope);
     if (checked.error) {
       return { error: checked.error };
     }
@@ -1189,7 +1194,7 @@ async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normaliz
 }
 
 async function applyDocumentsPush(db, namespace, scope, mode, rawDocs, serverNow) {
-  const checked = validateAndNormalizeDocuments(rawDocs, serverNow);
+  const checked = validateAndNormalizeDocuments(rawDocs, serverNow, scope);
   if (checked.error) {
     return { error: checked.error };
   }
@@ -1406,7 +1411,7 @@ async function handleV2Push(request, env) {
     if (mode !== 'replace' && rawDocs.length === 0) {
       continue;
     }
-    const checked = validateAndNormalizeDocuments(rawDocs, serverNow);
+    const checked = validateAndNormalizeDocuments(rawDocs, serverNow, scope);
     if (checked.error) {
       return errorResponse(checked.error, 400, 'INVALID_DOCUMENT');
     }
@@ -1492,8 +1497,8 @@ async function handleBlobCheck(request, env) {
         env.DB.prepare(`SELECT hash FROM sync_images WHERE hash IN (${placeholders})`).bind(...chunk),
       );
     }
-    const batchResults = await env.DB.batch(statements);
-    for (const res of batchResults || []) {
+    const batchResults = await executeBatches(env.DB, statements);
+    for (const res of batchResults) {
       for (const row of res?.results || []) {
         existingSet.add(row.hash);
       }

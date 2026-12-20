@@ -850,12 +850,14 @@ function createInstrumentedD1(baseDb) {
   const stats = {
     totalRoundTrips: 0,
     batchCalls: 0,
+    batchSizes: [],
     singleCalls: 0,
     inFlight: 0,
     maxConcurrent: 0,
     reset() {
       this.totalRoundTrips = 0;
       this.batchCalls = 0;
+      this.batchSizes = [];
       this.singleCalls = 0;
       this.inFlight = 0;
       this.maxConcurrent = 0;
@@ -901,6 +903,7 @@ function createInstrumentedD1(baseDb) {
       };
     },
     batch(statements) {
+      stats.batchSizes.push(statements.length);
       const rawStatements = statements.map((s) => (s && s._raw ? s._raw : s));
       return track('batch', () => baseDb.batch(rawStatements));
     },
@@ -1097,4 +1100,130 @@ test('batches D1 lookups, allocates revisions atomically, parallelizes v2 push s
   assert.equal((await corruptBlobRes.json()).code, 'CORRUPT_BLOB');
   assert.equal(stats.totalRoundTrips, 1);
   assert.equal(stats.batchCalls, 1);
+});
+
+test('chunks read-side db.batch calls against D1_BATCH_STATEMENTS (50) for >2,500 IDs/hashes', async () => {
+  const baseDb = createD1Mock();
+  const { db, stats } = createInstrumentedD1(baseDb);
+  const env = makeEnv(db);
+
+  // Warm up schema migration once
+  assert.equal((await handleRequest(authedRequest('/api/health?namespace=large'), env)).status, 200);
+
+  // 1. POST /api/blobs/check with 2,550 hashes -> 51 SELECT ... IN (...) statements chunked into [50, 1]
+  const blobA = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 11, 22, 33]);
+  const blobB = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 44, 55, 66]);
+  const hashA = await sha256Hex(blobA);
+  const hashB = await sha256Hex(blobB);
+  for (const [h, b] of [
+    [hashA, blobA],
+    [hashB, blobB],
+  ]) {
+    const put = await handleRequest(
+      authedRequest(`/api/blobs/${h}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/png' },
+        body: b,
+      }),
+      env,
+    );
+    assert.equal(put.status, 200);
+  }
+
+  const hashes2550 = [
+    hashA,
+    ...Array.from({ length: 2548 }, (_, i) => (i + 1).toString(16).padStart(64, '0')),
+    hashB,
+  ];
+  stats.reset();
+  const checkRes = await handleRequest(
+    authedRequest('/api/blobs/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hashes: hashes2550 }),
+    }),
+    env,
+  );
+  assert.equal(checkRes.status, 200);
+  const checkJson = await checkRes.json();
+  assert.deepEqual(checkJson.existing, [hashA, hashB]);
+  assert.equal(checkJson.missing.length, 2548);
+  assert.equal(stats.batchCalls, 2);
+  assert.deepEqual(stats.batchSizes, [50, 1]);
+
+  // 2. fetchExistingTimestamps & fetchExistingDocumentTimestamps with 2,550 items each
+  // Seed item #2549 (which falls in the 51st SQL_IN_BATCH_SIZE chunk) with a newer timestamp
+  const seedPush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'large',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'entry_2549',
+              title: 'Newer Entry',
+              category: '角色',
+              prompt: 'newer_prompt',
+              createdAt: '2026-12-10T10:00:00.000Z',
+              updatedAt: '2026-12-10T10:00:00.000Z',
+            },
+          ],
+        },
+        documents: {
+          prompt_inbox: [
+            {
+              docKey: 'doc_2549',
+              payload: { v: 'newer' },
+              blobHashes: [],
+              updatedAt: '2026-12-10T10:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(seedPush.status, 200);
+
+  // Push 2,550 items with an older timestamp: item #2549 in the 51st read chunk must be skipped as stale
+  const staleEntries = Array.from({ length: 2550 }, (_, i) => ({
+    id: `entry_${i}`,
+    title: `Entry ${i}`,
+    category: '角色',
+    prompt: `prompt_${i}`,
+    createdAt: '2026-12-10T01:00:00.000Z',
+    updatedAt: '2026-12-10T01:00:00.000Z',
+  }));
+  const staleDocs = Array.from({ length: 2550 }, (_, i) => ({
+    docKey: `doc_${i}`,
+    payload: { idx: i },
+    blobHashes: [],
+    updatedAt: '2026-12-10T01:00:00.000Z',
+  }));
+
+  stats.reset();
+  const largePushRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'large',
+        mode: 'merge',
+        prompt_library: { entries: staleEntries },
+        documents: { prompt_inbox: staleDocs },
+      }),
+    }),
+    env,
+  );
+  assert.equal(largePushRes.status, 200);
+  const largePushJson = await largePushRes.json();
+  assert.equal(largePushJson.scopes.prompt_library.appliedCount, 2549);
+  assert.equal(largePushJson.scopes.prompt_inbox.appliedCount, 2549);
+  assert.ok(
+    stats.batchSizes.every((size) => size > 0 && size <= 50),
+    `expected all db.batch calls to be <= 50 statements, got max ${Math.max(...stats.batchSizes)}`,
+  );
 });
