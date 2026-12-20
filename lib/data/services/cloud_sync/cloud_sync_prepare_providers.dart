@@ -2,7 +2,7 @@ part of '../cloud_sync_service.dart';
 
 /// 阶段一预览作用域准备：供应商档案与 E2EE 逐槽位密钥
 extension _CloudSyncPrepareProvidersExt on CloudSyncService {
-  _PreparedProviderProfilesScope _prepareProviderProfilesScope({
+  Future<_PreparedProviderProfilesScope> _prepareProviderProfilesScope({
     required CloudSyncConfig config,
     required PromptLibrarySyncMode mode,
     required bool usedCursor,
@@ -12,7 +12,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     required CloudSyncState state,
     required DateTime nowUtc,
     required List<String> warnings,
-  }) {
+  }) async {
     final scopeId = CloudSyncScope.providerProfiles.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
@@ -346,7 +346,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       var decryptFailed = false;
       if (remoteSecretsDoc != null && !remoteSecretsDoc.isDeleted) {
         try {
-          final decrypted = CloudSyncCrypto.decryptJson(
+          final decrypted = await CloudSyncCrypto.decryptJsonAsync(
             remoteSecretsDoc.payload,
             passphrase: config.e2eePassphrase,
           );

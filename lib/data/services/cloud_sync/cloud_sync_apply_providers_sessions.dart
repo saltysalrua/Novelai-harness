@@ -211,7 +211,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 ? finalLocalSlots
                 : mergedRemoteSlots,
           );
-          final encrypted = CloudSyncCrypto.encryptJson(
+          final encrypted = await CloudSyncCrypto.encryptJsonAsync(
             bundleToPush,
             passphrase: config.e2eePassphrase,
           );
@@ -310,34 +310,183 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         onSkippedConflict: () => skippedConflicts++,
       );
 
+      final finalNextDigests = Map<String, String>.from(resolved.nextDigests);
+      nextSessionFingerprints = mode == PromptLibrarySyncMode.forcePull
+          ? <String, SessionSyncFingerprint>{}
+          : Map<String, SessionSyncFingerprint>.from(ss.sessionFingerprints);
+
+      final finalToPush = <CloudSyncDocumentRecord>[];
       if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
-        pendingPushDocs[scopeId] = resolved.toPush;
-        for (final d in resolved.toPush) {
-          for (final h in d.blobHashes) {
-            final blob = ss.localBlobs[h];
-            if (blob != null) pendingUploadBlobs[h] = blob;
+        for (final doc in resolved.toPush) {
+          if (doc.isDeleted) {
+            finalToPush.add(doc);
+            nextSessionFingerprints.remove(doc.docKey);
+            continue;
           }
+          final info = ss.sessionInfoByDocKey[doc.docKey];
+          if (info == null) continue;
+
+          final jsonlFile = File(info.filePath);
+          final jsonlStat = await jsonlFile.stat();
+          if (jsonlStat.type != FileSystemEntityType.file) continue;
+          final jsonlSize = jsonlStat.size;
+          final jsonlModifiedMs =
+              jsonlStat.modified.toUtc().millisecondsSinceEpoch;
+          int? ctxSize;
+          int? ctxModifiedMs;
+          final ctxFile = File('${info.filePath}.context.json');
+          final ctxStat = await ctxFile.stat();
+          if (ctxStat.type == FileSystemEntityType.file) {
+            ctxSize = ctxStat.size;
+            ctxModifiedMs = ctxStat.modified.toUtc().millisecondsSinceEpoch;
+          }
+
+          final extAtts = <SessionExternalAttachmentMeta>[];
+          final exported = await sessionLog.exportSessionFiles(
+            info.id,
+            filePath: info.filePath,
+            includeImages: config.includeSessionImages,
+            externalAttachmentsOut: config.includeSessionImages
+                ? extAtts
+                : null,
+          );
+          if (exported == null) continue;
+          final processed = CloudSyncCodecs.processSessionImages(
+            exported.jsonl,
+            includeImages: config.includeSessionImages,
+            collectBlobs: true,
+          );
+
+          final docBlobs = <String, CloudPendingBlob>{};
+          final blobHashes = <String>[];
+          for (final meta in extAtts) {
+            if (meta.sizeBytes > CloudSyncService._maxBlobBytes) continue;
+            try {
+              final bytes = await File(meta.filePath).readAsBytes();
+              if (bytes.isNotEmpty &&
+                  bytes.length <= CloudSyncService._maxBlobBytes) {
+                docBlobs[meta.hash] = CloudPendingBlob(
+                  hash: meta.hash,
+                  bytes: bytes,
+                  ext: meta.ext,
+                  mimeType: meta.mimeType,
+                );
+                blobHashes.add(meta.hash);
+              }
+            } catch (_) {}
+          }
+          for (final b in processed.blobs) {
+            if (b.bytes.length <= CloudSyncService._maxBlobBytes) {
+              docBlobs[b.hash] = b;
+              blobHashes.add(b.hash);
+            }
+          }
+
+          final archiveContent = <String, dynamic>{
+            'fileName': exported.fileName,
+            'jsonl': processed.jsonl,
+            if (exported.contextJson != null)
+              'contextJson': exported.contextJson,
+          };
+          final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
+          Map<String, dynamic> payload;
+          String? contentDigest;
+          if (rawJsonLen <= CloudSyncService._inlineSessionLimitBytes) {
+            payload = {
+              'sessionId': info.id,
+              'fileName': exported.fileName,
+              'inline': true,
+              'jsonl': processed.jsonl,
+              if (exported.contextJson != null)
+                'contextJson': exported.contextJson,
+            };
+          } else {
+            contentDigest = CloudSyncCodecs.stableJsonDigest({
+              'archive': archiveContent,
+              'blobs': blobHashes,
+            });
+            final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
+            if (gzBytes.length > CloudSyncService._maxBlobBytes) {
+              warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+              final prev = ss.prevDigests[doc.docKey];
+              if (prev != null) {
+                finalNextDigests[doc.docKey] = prev;
+              } else {
+                finalNextDigests.remove(doc.docKey);
+              }
+              nextSessionFingerprints.remove(doc.docKey);
+              continue;
+            }
+            final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+            docBlobs[gzHash] = CloudPendingBlob(
+              hash: gzHash,
+              bytes: gzBytes,
+              ext: 'gz',
+              mimeType: 'application/gzip',
+            );
+            blobHashes.add(gzHash);
+            payload = {
+              'sessionId': info.id,
+              'fileName': exported.fileName,
+              'inline': false,
+              'archiveBlobHash': gzHash,
+            };
+          }
+
+          final digest = CloudSyncCodecs.stableJsonDigest({
+            'payload': payload,
+            'blobs': blobHashes,
+          });
+          finalToPush.add(
+            CloudSyncDocumentRecord(
+              docKey: doc.docKey,
+              payload: payload,
+              blobHashes: blobHashes.toSet().toList(growable: false),
+              updatedAt: doc.updatedAt,
+            ),
+          );
+          pendingUploadBlobs.addAll(docBlobs);
+          finalNextDigests[doc.docKey] = digest;
+          nextSessionFingerprints[doc.docKey] = SessionSyncFingerprint(
+            jsonlSize: jsonlSize,
+            jsonlModifiedMs: jsonlModifiedMs,
+            contextSize: ctxSize,
+            contextModifiedMs: ctxModifiedMs,
+            includeSessionImages: config.includeSessionImages,
+            digest: digest,
+            fileName: exported.fileName,
+            contentDigest: contentDigest,
+          );
+        }
+        if (finalToPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = finalToPush;
         }
       }
       for (final doc in resolved.pulledActive) {
         for (final h in doc.blobHashes) {
-          if (!ss.localBlobs.containsKey(h)) {
+          if (!ss.localBlobs.containsKey(h) &&
+              !pendingUploadBlobs.containsKey(h)) {
             neededDownloadBlobs.putIfAbsent(h, () => 'bin');
           }
         }
       }
 
+      final pushedActiveCount = finalToPush.where((d) => !d.isDeleted).length;
       if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ss.remoteRev;
       nextTombstones[scopeId] = resolved.nextTombstones;
       scopeSummaries[CloudSyncScope.sessions] = CloudSyncScopeSummary(
         scope: CloudSyncScope.sessions,
-        pushed: resolved.pushedActiveCount,
+        pushed: pushedActiveCount,
         pulled: resolved.pulledActive.length,
         deletedLocal: resolved.deletedLocalKeys.length,
         deletedRemote: resolved.deletedRemoteCount,
         revision: resolved.hadSkippedRemote ? (ss.prevCursor ?? 0) : ss.remoteRev,
-        unchanged: resolved.isNoop,
+        unchanged:
+            pushedActiveCount == 0 &&
+            resolved.pulledActive.isEmpty &&
+            resolved.deletedLocalKeys.isEmpty &&
+            resolved.deletedRemoteCount == 0,
       );
 
       if (resolved.pulledActive.isNotEmpty ||
@@ -351,9 +500,13 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 (delKey) => delKey.replaceFirst('session:', ''),
               ),
             );
+            for (final delKey in resolved.deletedLocalKeys) {
+              nextSessionFingerprints.remove(delKey);
+            }
           }
           final allBlobs = <String, Uint8List>{
             for (final e in ss.localBlobs.entries) e.key: e.value.bytes,
+            for (final e in pendingUploadBlobs.entries) e.key: e.value.bytes,
             ...downloadedMap,
           };
           for (final doc in resolved.pulledActive) {
@@ -390,16 +543,15 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               jsonlContent: restored,
               contextJsonContent: ctxJson,
             );
+            nextSessionFingerprints.remove(doc.docKey);
           }
-          nextDigests[scopeId] = resolved.nextDigests;
+          nextDigests[scopeId] = finalNextDigests;
         });
-      } else if (resolved.toPush.isNotEmpty ||
+      } else if (finalToPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
-        nextDigests[scopeId] = resolved.nextDigests;
+        nextDigests[scopeId] = finalNextDigests;
       }
     }
-
-
   }
 
   Future<void> _applyVectorsScope() async {
@@ -417,31 +569,100 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         onSkippedConflict: () => skippedConflicts++,
       );
 
+      final finalNextDigests = Map<String, String>.from(resolved.nextDigests);
+      nextVectorFingerprints = mode == PromptLibrarySyncMode.forcePull
+          ? <String, VectorSyncFingerprint>{}
+          : Map<String, VectorSyncFingerprint>.from(lv.vectorFingerprints);
+
+      final finalToPush = <CloudSyncDocumentRecord>[];
       if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
-        pendingPushDocs[scopeId] = resolved.toPush;
-        for (final d in resolved.toPush) {
-          for (final h in d.blobHashes) {
-            final blob = lv.localBlobs[h];
-            if (blob != null) pendingUploadBlobs[h] = blob;
+        for (final doc in resolved.toPush) {
+          if (doc.isDeleted) {
+            finalToPush.add(doc);
+            nextVectorFingerprints.remove(doc.docKey);
+            continue;
           }
+          final modelKey = (doc.payload['modelKey'] as String?) ?? '';
+          if (modelKey.isEmpty) continue;
+          final records = await vectorSvc.exportModelVectors(modelKey);
+          if (records.isEmpty) continue;
+
+          final gzBytes = CloudSyncCodecs.gzipJson({
+            'modelKey': modelKey,
+            'records': records,
+          });
+          if (gzBytes.length > CloudSyncService._maxBlobBytes) {
+            warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
+            final prev = lv.prevDigests[doc.docKey];
+            if (prev != null) {
+              finalNextDigests[doc.docKey] = prev;
+            } else {
+              finalNextDigests.remove(doc.docKey);
+            }
+            nextVectorFingerprints.remove(doc.docKey);
+            continue;
+          }
+          final blobHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+          final contentDigest = CloudSyncCodecs.stableJsonDigest(records);
+          pendingUploadBlobs[blobHash] = CloudPendingBlob(
+            hash: blobHash,
+            bytes: gzBytes,
+            ext: 'gz',
+            mimeType: 'application/gzip',
+          );
+          finalToPush.add(
+            CloudSyncDocumentRecord(
+              docKey: doc.docKey,
+              payload: {
+                'modelKey': modelKey,
+                'count': records.length,
+                'blobHash': blobHash,
+                'contentDigest': contentDigest,
+              },
+              blobHashes: [blobHash],
+              updatedAt: doc.updatedAt,
+            ),
+          );
+          finalNextDigests[doc.docKey] = contentDigest;
+          final summary = lv.vectorSummariesByDocKey[doc.docKey];
+          if (summary != null) {
+            nextVectorFingerprints[doc.docKey] = VectorSyncFingerprint(
+              modelKey: modelKey,
+              count: summary.count,
+              latestUpdatedAtMs: summary.latestUpdatedAtMs,
+              summaryDigest: summary.summaryDigest,
+              contentDigest: contentDigest,
+            );
+          }
+        }
+        if (finalToPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
+          pendingPushDocs[scopeId] = finalToPush;
         }
       }
       for (final doc in resolved.pulledActive) {
         final h = doc.payload['blobHash'] as String?;
-        if (h != null && h.length == 64 && !lv.localBlobs.containsKey(h)) {
+        if (h != null &&
+            h.length == 64 &&
+            !lv.localBlobs.containsKey(h) &&
+            !pendingUploadBlobs.containsKey(h)) {
           neededDownloadBlobs.putIfAbsent(h, () => 'gz');
         }
       }
 
+      final pushedActiveCount = finalToPush.where((d) => !d.isDeleted).length;
       if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = lv.remoteRev;
       nextTombstones[scopeId] = resolved.nextTombstones;
       scopeSummaries[CloudSyncScope.libraryVectors] = CloudSyncScopeSummary(
         scope: CloudSyncScope.libraryVectors,
-        pushed: resolved.pushedActiveCount,
+        pushed: pushedActiveCount,
         pulled: resolved.pulledActive.length,
         revision: resolved.hadSkippedRemote ? (lv.prevCursor ?? 0) : lv.remoteRev,
-        unchanged: resolved.isNoop,
+        unchanged:
+            pushedActiveCount == 0 &&
+            resolved.pulledActive.isEmpty &&
+            resolved.deletedLocalKeys.isEmpty &&
+            resolved.deletedRemoteCount == 0,
       );
 
       if (resolved.pulledActive.isNotEmpty) {
@@ -451,7 +672,10 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             final modelKey = doc.payload['modelKey'] as String? ?? '';
             final h = doc.payload['blobHash'] as String?;
             if (modelKey.isEmpty || h == null) continue;
-            final gzBytes = downloadedMap[h] ?? lv.localBlobs[h]?.bytes;
+            final gzBytes =
+                downloadedMap[h] ??
+                lv.localBlobs[h]?.bytes ??
+                pendingUploadBlobs[h]?.bytes;
             if (gzBytes == null) continue;
             final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
             final rawRecs = unpacked?['records'];
@@ -465,15 +689,14 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               recs,
               replaceModel: mode == PromptLibrarySyncMode.forcePull,
             );
+            nextVectorFingerprints.remove(doc.docKey);
           }
-          nextDigests[scopeId] = resolved.nextDigests;
+          nextDigests[scopeId] = finalNextDigests;
         });
-      } else if (resolved.toPush.isNotEmpty ||
+      } else if (finalToPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
-        nextDigests[scopeId] = resolved.nextDigests;
+        nextDigests[scopeId] = finalNextDigests;
       }
     }
-
-
   }
 }

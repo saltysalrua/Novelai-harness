@@ -354,23 +354,31 @@ class PromptLibrarySyncService {
         .toSet()
         .toList();
 
-    for (var i = 0; i < neededHashes.length; i++) {
-      final hash = neededHashes[i];
-      status('正在下载图片 (${i + 1}/${neededHashes.length})...');
-      final savedPath = await _downloadAndSaveImage(
-        client,
-        config,
-        hash: hash,
-        extHint: entriesNeedingImage
-            .map((r) => r.extHintForHash(hash))
-            .whereType<String>()
-            .firstOrNull,
-        hashCache: hashCache,
+    if (neededHashes.isNotEmpty) {
+      var completed = 0;
+      status('正在下载图片 (0/${neededHashes.length})...');
+      await CloudSyncTransport.runBounded<String, void>(
+        neededHashes,
+        (hash, _) async {
+          final savedPath = await _downloadAndSaveImage(
+            client,
+            config,
+            hash: hash,
+            extHint: entriesNeedingImage
+                .map((r) => r.extHintForHash(hash))
+                .whereType<String>()
+                .firstOrNull,
+            hashCache: hashCache,
+          );
+          if (savedPath != null) {
+            hashToLocalPath[hash] = savedPath;
+            downloadedImages++;
+          }
+          completed++;
+          status('正在下载图片 ($completed/${neededHashes.length})...');
+        },
+        concurrency: CloudSyncTransport.defaultBlobConcurrency,
       );
-      if (savedPath != null) {
-        hashToLocalPath[hash] = savedPath;
-        downloadedImages++;
-      }
     }
 
     // 3. 组装最终本地列表 (保留现有顺序 + 头部插入远端新增)
@@ -594,23 +602,31 @@ class PromptLibrarySyncService {
         .toList();
 
     var downloadedImages = 0;
-    for (var i = 0; i < neededHashes.length; i++) {
-      final hash = neededHashes[i];
-      status('正在下载图片 (${i + 1}/${neededHashes.length})...');
-      final savedPath = await _downloadAndSaveImage(
-        client,
-        config,
-        hash: hash,
-        extHint: activeRemote
-            .map((r) => r.extHintForHash(hash))
-            .whereType<String>()
-            .firstOrNull,
-        hashCache: hashCache,
+    if (neededHashes.isNotEmpty) {
+      var completed = 0;
+      status('正在下载图片 (0/${neededHashes.length})...');
+      await CloudSyncTransport.runBounded<String, void>(
+        neededHashes,
+        (hash, _) async {
+          final savedPath = await _downloadAndSaveImage(
+            client,
+            config,
+            hash: hash,
+            extHint: activeRemote
+                .map((r) => r.extHintForHash(hash))
+                .whereType<String>()
+                .firstOrNull,
+            hashCache: hashCache,
+          );
+          if (savedPath != null) {
+            hashToLocalPath[hash] = savedPath;
+            downloadedImages++;
+          }
+          completed++;
+          status('正在下载图片 ($completed/${neededHashes.length})...');
+        },
+        concurrency: CloudSyncTransport.defaultBlobConcurrency,
       );
-      if (savedPath != null) {
-        hashToLocalPath[hash] = savedPath;
-        downloadedImages++;
-      }
     }
 
     final finalEntries = activeRemote
@@ -785,41 +801,58 @@ class PromptLibrarySyncService {
     }
 
     var uploaded = 0;
-    for (var i = 0; i < missing.length; i++) {
-      final hash = missing[i];
-      final source = hashToSource[hash];
-      if (source == null) continue;
-      final file = File(source.path);
-      if (!file.existsSync()) continue;
+    if (missing.isNotEmpty) {
+      var completed = 0;
+      status('正在上传图片 (0/${missing.length})...');
+      await CloudSyncTransport.runBounded<String, void>(
+        missing,
+        (hash, _) async {
+          final source = hashToSource[hash];
+          if (source == null) {
+            completed++;
+            return;
+          }
+          final file = File(source.path);
+          if (!file.existsSync()) {
+            completed++;
+            return;
+          }
 
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) continue;
-      if (bytes.length > _maxImageBytes) {
-        throw PromptLibrarySyncException(
-          '图片超过 8 MiB 上传限制 (${p.basename(source.path)})',
-        );
-      }
+          final bytes = await file.readAsBytes();
+          if (bytes.isEmpty) {
+            completed++;
+            return;
+          }
+          if (bytes.length > _maxImageBytes) {
+            throw PromptLibrarySyncException(
+              '图片超过 8 MiB 上传限制 (${p.basename(source.path)})',
+            );
+          }
 
-      status('正在上传图片 (${i + 1}/${missing.length})...');
-      final uri = config.resolveApiUri('/api/images/$hash')!;
-      final mime = switch (source.ext) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'webp' => 'image/webp',
-        'gif' => 'image/gif',
-        _ => 'image/png',
-      };
-      final resp = await client
-          .put(
-            uri,
-            headers: _authHeaders(
-              config,
-              extra: {'Content-Type': mime, 'X-Image-Ext': source.ext},
-            ),
-            body: bytes,
-          )
-          .timeout(const Duration(seconds: 60));
-      _decodeJsonResponse(resp);
-      uploaded++;
+          final uri = config.resolveApiUri('/api/images/$hash')!;
+          final mime = switch (source.ext) {
+            'jpg' || 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            _ => 'image/png',
+          };
+          final resp = await client
+              .put(
+                uri,
+                headers: _authHeaders(
+                  config,
+                  extra: {'Content-Type': mime, 'X-Image-Ext': source.ext},
+                ),
+                body: bytes,
+              )
+              .timeout(const Duration(seconds: 60));
+          _decodeJsonResponse(resp);
+          uploaded++;
+          completed++;
+          status('正在上传图片 ($completed/${missing.length})...');
+        },
+        concurrency: CloudSyncTransport.defaultBlobConcurrency,
+      );
     }
     return uploaded;
   }
@@ -932,33 +965,43 @@ class PromptLibrarySyncService {
       }
     }
 
+    final slices = <List<RemotePromptEntryRecord>>[
+      for (var i = 0; i < records.length; i += _pushBatchSize)
+        records.sublist(
+          i,
+          (i + _pushBatchSize < records.length)
+              ? i + _pushBatchSize
+              : records.length,
+        ),
+    ];
     var latestRevision = 0;
-    for (var i = 0; i < records.length; i += _pushBatchSize) {
-      final end = (i + _pushBatchSize < records.length)
-          ? i + _pushBatchSize
-          : records.length;
-      final slice = records.sublist(i, end);
-      final resp = await client
-          .post(
-            uri,
-            headers: _authHeaders(
-              config,
-              extra: const {'Content-Type': 'application/json'},
-            ),
-            body: jsonEncode({
-              'namespace': config.normalizedNamespace,
-              'mode': mode,
-              'entries': slice.map((e) => e.toJson()).toList(),
-            }),
-          )
-          .timeout(const Duration(seconds: 60));
-      try {
-        final data = _decodeJsonResponse(resp);
-        latestRevision = (data['revision'] as num?)?.toInt() ?? latestRevision;
-      } on PromptLibrarySyncException catch (e) {
-        _rethrowPushError(e, slice);
-      }
-    }
+    await CloudSyncTransport.runBounded<List<RemotePromptEntryRecord>, void>(
+      slices,
+      (slice, _) async {
+        final resp = await client
+            .post(
+              uri,
+              headers: _authHeaders(
+                config,
+                extra: const {'Content-Type': 'application/json'},
+              ),
+              body: jsonEncode({
+                'namespace': config.normalizedNamespace,
+                'mode': mode,
+                'entries': slice.map((e) => e.toJson()).toList(),
+              }),
+            )
+            .timeout(const Duration(seconds: 60));
+        try {
+          final data = _decodeJsonResponse(resp);
+          final rev = (data['revision'] as num?)?.toInt() ?? 0;
+          if (rev > latestRevision) latestRevision = rev;
+        } on PromptLibrarySyncException catch (e) {
+          _rethrowPushError(e, slice);
+        }
+      },
+      concurrency: CloudSyncTransport.defaultPushBatchConcurrency,
+    );
     return latestRevision;
   }
 }

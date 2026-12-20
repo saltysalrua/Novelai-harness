@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
@@ -153,6 +154,35 @@ class CloudSyncCrypto {
       }
     } catch (_) {}
     throw const CloudSyncCryptoException('解密后的明文 JSON 格式无效');
+  }
+
+  /// 在后台 Isolate 中执行端到端加密，避免 100,000 轮 PBKDF2 阻塞主线程 UI
+  static Future<Map<String, dynamic>> encryptJsonAsync(
+    Map<String, dynamic> payload, {
+    required String passphrase,
+    int iterations = defaultIterations,
+    Uint8List? saltOverride,
+    Uint8List? nonceOverride,
+  }) {
+    return Isolate.run(
+      () => encryptJson(
+        payload,
+        passphrase: passphrase,
+        iterations: iterations,
+        saltOverride: saltOverride,
+        nonceOverride: nonceOverride,
+      ),
+    );
+  }
+
+  /// 在后台 Isolate 中校验认证标签并解密云端密文信封，避免 PBKDF2 阻塞主线程 UI
+  static Future<Map<String, dynamic>> decryptJsonAsync(
+    Map<String, dynamic> envelope, {
+    required String passphrase,
+  }) {
+    return Isolate.run(
+      () => decryptJson(envelope, passphrase: passphrase),
+    );
   }
 
   /// PBKDF2-HMAC-SHA256 (RFC 2898)

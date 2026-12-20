@@ -32,14 +32,19 @@ class CloudPendingBlob {
   });
 }
 
+/// 会话图片轻量化元信息（阶段一免持有 Uint8List 字节缓冲）
+typedef SessionBlobMeta = ({String hash, int sizeBytes});
+
 /// 剥离会话内嵌图片后的结果
 class SessionImageExtractResult {
   final String jsonl;
   final List<CloudPendingBlob> blobs;
+  final List<SessionBlobMeta> blobMetas;
 
   const SessionImageExtractResult({
     required this.jsonl,
     required this.blobs,
+    this.blobMetas = const [],
   });
 }
 
@@ -503,12 +508,17 @@ class CloudSyncCodecs {
   static CustomAgentTool decodeCustomToolDoc(Map<String, dynamic> payload) =>
       _CloudSyncSessionCodecs.decodeCustomToolDoc(payload);
 
+  /// 单测可观测计数：记录 gzipJson 调用次数
+  static int debugGzipJsonCallCount = 0;
+
   static SessionImageExtractResult processSessionImages(
     String jsonl, {
     required bool includeImages,
+    bool collectBlobs = true,
   }) => _CloudSyncSessionCodecs.processSessionImages(
     jsonl,
     includeImages: includeImages,
+    collectBlobs: collectBlobs,
   );
 
   static List<String> extractSessionBlobHashes(String jsonl) =>

@@ -116,6 +116,15 @@ class CloudSyncService {
   static const int _inlineLedgerLimitBytes = 128 * 1024;
   static const int _pushPromptBatchSize = 100;
 
+  /// 单测辅助：统计预览计划上下文中暂存的本地二进制 Blob 数量（用于验证零提前缓冲）
+  static int debugPreparedBlobCount(CloudSyncPlan plan) {
+    final ctx = plan.executionContext;
+    if (ctx is! _PreparedSyncContext) return 0;
+    return (ctx.sessions?.localBlobs.length ?? 0) +
+        (ctx.libraryVectors?.localBlobs.length ?? 0) +
+        (ctx.agentBundle?.localBlobs.length ?? 0);
+  }
+
   final PromptLibraryService _library;
   final PromptLibrarySyncService _legacyPromptSync;
   final http.Client? _injectedClient;
@@ -398,7 +407,7 @@ class CloudSyncService {
       // F. 供应商/MCP/语义搜索档案 + 可选 E2EE 逐槽位密钥 (provider_profiles)
       _PreparedProviderProfilesScope? preparedProviders;
       if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
-        preparedProviders = _prepareProviderProfilesScope(
+        preparedProviders = await _prepareProviderProfilesScope(
           config: config,
           mode: mode,
           usedCursor: cursors.containsKey(CloudSyncScope.providerProfiles.id),

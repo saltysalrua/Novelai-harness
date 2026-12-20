@@ -283,6 +283,13 @@ class _PreparedDocScope {
   final Map<String, String> hashToLocalPath;
   final List<PromptInboxItem> localInbox;
   final List<SessionInfo> localSessions;
+  final Map<String, SessionInfo> sessionInfoByDocKey;
+  final Map<String, SessionSyncFingerprint> sessionFingerprints;
+  final Map<String, VectorModelSummary> vectorSummariesByDocKey;
+  final Map<String, VectorSyncFingerprint> vectorFingerprints;
+  final Map<String, SkillResourceFingerprint> skillResourceFingerprints;
+  final Map<String, ({Skill skill, String relPath, String ext})>
+  skillResourceSourcesByHash;
 
   const _PreparedDocScope({
     required this.scope,
@@ -299,6 +306,12 @@ class _PreparedDocScope {
     this.hashToLocalPath = const {},
     this.localInbox = const [],
     this.localSessions = const [],
+    this.sessionInfoByDocKey = const {},
+    this.sessionFingerprints = const {},
+    this.vectorSummariesByDocKey = const {},
+    this.vectorFingerprints = const {},
+    this.skillResourceFingerprints = const {},
+    this.skillResourceSourcesByHash = const {},
   });
 }
 

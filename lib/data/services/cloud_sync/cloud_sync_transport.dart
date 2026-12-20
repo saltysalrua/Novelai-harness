@@ -16,6 +16,59 @@ typedef LocalPreviewHashInfo = ({String hash, String ext});
 abstract final class CloudSyncTransport {
   static final RegExp _namespacePattern = RegExp(r'^[a-zA-Z0-9._-]+$');
 
+  /// Blob 上传/下载默认并发上限（避免内存峰值与 Cloudflare Worker 限流）
+  static const int defaultBlobConcurrency = 4;
+
+  /// 分批 Push 默认并发上限（降低 D1 写入竞争）
+  static const int defaultPushBatchConcurrency = 2;
+
+  /// 以有界并发度 [concurrency] 执行异步任务列表，保持结果与输入同序。
+  /// 首个任务抛出异常后立即停止领取新任务，等待已在途任务结束后抛出首个异常。
+  static Future<List<R>> runBounded<T, R>(
+    List<T> items,
+    Future<R> Function(T item, int index) task, {
+    int concurrency = defaultBlobConcurrency,
+  }) async {
+    if (items.isEmpty) return const [];
+    final effectiveConcurrency = concurrency < 1
+        ? 1
+        : (concurrency > items.length ? items.length : concurrency);
+    final results = List<R?>.filled(items.length, null);
+    var nextIndex = 0;
+    Object? firstError;
+    StackTrace? firstStackTrace;
+
+    Future<void> worker() async {
+      while (firstError == null) {
+        final current = nextIndex;
+        if (current >= items.length) break;
+        nextIndex = current + 1;
+        try {
+          results[current] = await task(items[current], current);
+        } catch (e, st) {
+          if (firstError == null) {
+            firstError = e;
+            firstStackTrace = st;
+          }
+          break;
+        }
+      }
+    }
+
+    await Future.wait(
+      List<Future<void>>.generate(effectiveConcurrency, (_) => worker()),
+    );
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStackTrace!);
+    }
+    return List<R>.generate(
+      items.length,
+      (i) => results[i] as R,
+      growable: false,
+    );
+  }
+
   static void validateConfig({
     required String endpoint,
     required Uri? healthUri,
