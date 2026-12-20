@@ -213,8 +213,9 @@ class OpenAiCompatibleProvider
   Map<String, dynamic> _serializeMessage(
     AgentMessage message, {
     required bool replayDeepSeekReasoning,
+    Map<Object, String>? preloadedBase64,
   }) {
-    final json = message.toOpenAiJson();
+    final json = message.toOpenAiJson(preloadedBase64: preloadedBase64);
     if (replayDeepSeekReasoning &&
         message.role == AgentRole.assistant &&
         message.thoughts.isNotEmpty) {
@@ -259,6 +260,7 @@ class OpenAiCompatibleProvider
   List<Map<String, dynamic>> _serializeMessages(
     List<AgentMessage> messages, {
     required bool replayDeepSeekReasoning,
+    Map<Object, String>? preloadedBase64,
   }) {
     final result = <Map<String, dynamic>>[];
     final imageBlocks = <Map<String, dynamic>>[];
@@ -282,27 +284,30 @@ class OpenAiCompatibleProvider
       final json = _serializeMessage(
         message,
         replayDeepSeekReasoning: replayDeepSeekReasoning,
+        preloadedBase64: preloadedBase64,
       );
       if (message.role == AgentRole.tool && message.hasVisionImages) {
+        final toolImgB64 = preloadedBase64?[message] ?? message.imageBase64;
         json['content'] = message.content.isEmpty
             ? '图片见随后的附件。'
             : message.content;
-        imageBlocks.addAll([
-          {
-            'type': 'text',
-            'text': jsonEncode({
-              'tool_name': message.toolName,
-              'tool_call_id': message.toolCallId,
-            }),
-          },
-          {
-            'type': 'image_url',
-            'image_url': {
-              'url':
-                  'data:${message.imageMimeType};base64,${message.imageBase64}',
+        if (toolImgB64 != null && toolImgB64.isNotEmpty) {
+          imageBlocks.addAll([
+            {
+              'type': 'text',
+              'text': jsonEncode({
+                'tool_name': message.toolName,
+                'tool_call_id': message.toolCallId,
+              }),
             },
-          },
-        ]);
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:${message.imageMimeType};base64,$toolImgB64',
+              },
+            },
+          ]);
+        }
       }
       result.add(json);
     }
@@ -533,6 +538,9 @@ class OpenAiCompatibleProvider
       supportsVision: supportsVision,
       allowImagesInErrorToolResult: true,
     );
+    final preloadedBase64 = await preloadMessageImagesBase64(
+      transformedMessages,
+    );
     final replayDeepSeekReasoning =
         effectiveTools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
     final requestBody = <String, dynamic>{
@@ -540,10 +548,15 @@ class OpenAiCompatibleProvider
           ? GoogleInteractionsProvider.normalizeModelId(model)
           : model.trim(),
       'messages': promptToolUse
-          ? PromptToolCodec.serialize(transformedMessages, effectiveTools)
+          ? PromptToolCodec.serialize(
+              transformedMessages,
+              effectiveTools,
+              preloadedBase64: preloadedBase64,
+            )
           : _serializeMessages(
               transformedMessages,
               replayDeepSeekReasoning: replayDeepSeekReasoning,
+              preloadedBase64: preloadedBase64,
             ),
       'stream': streaming,
       'temperature': temperature,

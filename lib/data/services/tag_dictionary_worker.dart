@@ -238,6 +238,134 @@ List<TagSuggestion> _searchDiskDbTask(
   }
 }
 
+/// 计算 UTF-16/Unicode 前缀范围扫描的开区间上界 (`col >= prefix AND col < upperBound`)。
+/// 若所有码元均 >= 0xFFFF 则返回 null，调用方省略上界条件。
+@visibleForTesting
+String? computePrefixUpperBound(String prefix) {
+  if (prefix.isEmpty) return null;
+  final units = prefix.codeUnits;
+  for (var i = units.length - 1; i >= 0; i--) {
+    var nextUnit = units[i] + 1;
+    // 跳过 UTF-16 代理区，保证 UTF-8 合法
+    if (nextUnit >= 0xD800 && nextUnit <= 0xDFFF) {
+      nextUnit = 0xE000;
+    }
+    if (nextUnit <= 0xFFFF) {
+      final next = List<int>.of(units.sublist(0, i + 1));
+      next[i] = nextUnit;
+      return String.fromCharCodes(next);
+    }
+  }
+  return null;
+}
+
+String _quoteFtsTerm(String term) => '"${term.replaceAll('"', '""')}"';
+
+/// 构造 Query 1 (前缀 B-tree 范围扫描) 的 SQL 与参数，供查询和单测 EXPLAIN QUERY PLAN 共用
+@visibleForTesting
+({String sql, List<Object?> args}) buildTagPrefixQuery(
+  String qSpace, {
+  DanbooruTagCategory? category,
+  required int candidateLimit,
+}) {
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+  final upperBound = computePrefixUpperBound(qSpace);
+  if (upperBound != null) {
+    return (
+      sql:
+          'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+          'FROM tags t WHERE t.tag_spaced >= ? AND t.tag_spaced < ?$catFilter '
+          'ORDER BY +t.count DESC LIMIT ?',
+      args: [qSpace, upperBound, candidateLimit],
+    );
+  }
+  return (
+    sql:
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tags t WHERE t.tag_spaced >= ?$catFilter '
+        'ORDER BY +t.count DESC LIMIT ?',
+    args: [qSpace, candidateLimit],
+  );
+}
+
+/// 构造 Query 2 (FTS5 trigram 全文召回) 的 SQL 与参数
+@visibleForTesting
+({String sql, List<Object?> args}) buildTagFtsQuery(
+  String normalizedQ,
+  String qSpace,
+  String qUnder, {
+  DanbooruTagCategory? category,
+  required int candidateLimit,
+}) {
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+  final ftsTerms = <String>{
+    _quoteFtsTerm(qSpace),
+    _quoteFtsTerm(qUnder),
+    _quoteFtsTerm(normalizedQ),
+  };
+  return (
+    sql:
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tags_fts f JOIN tags t ON t.id = f.rowid '
+        'WHERE tags_fts MATCH ?$catFilter '
+        'ORDER BY t.count DESC LIMIT ?',
+    args: [ftsTerms.join(' OR '), candidateLimit],
+  );
+}
+
+/// 构造 Query 3 (多词 FTS5 预过滤) 的 SQL 与参数，仅在存在长度 >= 3 的 token 时返回非空
+@visibleForTesting
+({String sql, List<Object?> args})? buildTagMultiTokenFtsQuery(
+  List<String> queryTokens, {
+  DanbooruTagCategory? category,
+  required int candidateLimit,
+}) {
+  final longTokens = <String>[];
+  final shortTokens = <String>[];
+  for (final token in queryTokens) {
+    if (token.length >= 3) {
+      longTokens.add(token);
+    } else {
+      shortTokens.add(token);
+    }
+  }
+  if (longTokens.isEmpty) return null;
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+  final ftsQuery = longTokens.map(_quoteFtsTerm).join(' AND ');
+  final whereParts = <String>['tags_fts MATCH ?'];
+  final args = <Object?>[ftsQuery];
+  for (final token in shortTokens) {
+    final esc = _escapeLike(token);
+    whereParts.add(
+      "(t.tag_spaced LIKE ? ESCAPE '\\' OR t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\')",
+    );
+    args.addAll(['%$esc%', '%$esc%', '%$esc%']);
+  }
+  args.add(candidateLimit);
+  return (
+    sql:
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tags_fts f JOIN tags t ON t.id = f.rowid '
+        'WHERE ${whereParts.join(' AND ')}$catFilter '
+        'ORDER BY t.count DESC LIMIT ?',
+    args: args,
+  );
+}
+
+/// 从 SQLite 召回候选词条后走统一精确打分
+@visibleForTesting
+List<TagSuggestion> queryTagDatabaseForTest(
+  Database db,
+  String rawQ, {
+  DanbooruTagCategory? category,
+  int limit = 10,
+}) => _queryDatabase(db, rawQ, category: category, limit: limit);
+
+/// 供测试从 TSV 构建内存/临时 SQLite 词库
+@visibleForTesting
+int buildTagDatabaseFromTsvForTest(Database db, String raw) =>
+    _buildSqliteDatabaseFromTsv(db, raw, fromInstalled: false);
+
 /// 从 SQLite 召回候选词条后走统一精确打分
 List<TagSuggestion> _queryDatabase(
   Database db,
@@ -246,8 +374,10 @@ List<TagSuggestion> _queryDatabase(
   int limit = 10,
 }) {
   if (limit <= 0) return const [];
-  final qSpace = rawQ.replaceAll('_', ' ');
-  final qUnder = rawQ.replaceAll(' ', '_');
+  final normalizedQ = rawQ.trim().toLowerCase();
+  if (normalizedQ.isEmpty) return const [];
+  final qSpace = normalizedQ.replaceAll('_', ' ');
+  final qUnder = normalizedQ.replaceAll(' ', '_');
   final candidateLimit = math.max(limit * 6, 60);
   final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
 
@@ -288,65 +418,76 @@ List<TagSuggestion> _queryDatabase(
     }
   }
 
-  final escapedSpace = _escapeLike(qSpace);
-  final escapedUnder = _escapeLike(qUnder);
-
-  // 1. 高优先级前缀召回 (B-tree 范围扫描，毫秒级)
-  collectRows(
-    db.select(
-      "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
-      "FROM tags t WHERE (t.tag_spaced LIKE ? ESCAPE '\\' OR t.tag LIKE ? ESCAPE '\\')$catFilter "
-      "ORDER BY t.count DESC LIMIT ?",
-      ['$escapedSpace%', '$escapedUnder%', candidateLimit],
-    ),
+  // 1. 高优先级前缀召回 (使用 idx_tags_spaced 的 B-tree 范围扫描，亚毫秒级)
+  final prefixQuery = buildTagPrefixQuery(
+    qSpace,
+    category: category,
+    candidateLimit: candidateLimit,
   );
+  collectRows(db.select(prefixQuery.sql, prefixQuery.args));
 
-  // 2. FTS5 trigram 全文召回 (3+ 字符支持英文子串、中文多字与别名)
-  if (rawQ.length >= 3) {
-    final ftsQuery = '"${qSpace.replaceAll('"', '""')}"';
+  // 2. FTS5 trigram 全文召回 (3+ 字符支持英文子串、中文多字与下划线/空格别名)
+  var ftsSucceeded = false;
+  if (normalizedQ.length >= 3) {
+    final ftsQuery = buildTagFtsQuery(
+      normalizedQ,
+      qSpace,
+      qUnder,
+      category: category,
+      candidateLimit: candidateLimit,
+    );
     try {
-      collectRows(
-        db.select(
-          'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
-          'FROM tags_fts f JOIN tags t ON t.id = f.rowid '
-          'WHERE tags_fts MATCH ?$catFilter '
-          'ORDER BY t.count DESC LIMIT ?',
-          [ftsQuery, candidateLimit],
-        ),
-      );
+      collectRows(db.select(ftsQuery.sql, ftsQuery.args));
+      ftsSucceeded = true;
     } catch (_) {}
   }
 
-  // 3. 多词乱序 / 中英混合召回：每个 token 在 tag_spaced / zh_full / aliases 中至少命中一处
+  // 3. 多词乱序 / 中英混合召回：优先用 >=3 字符 token 走 tags_fts 预过滤，仅对短 token 追加 LIKE
   final queryTokens = qSpace
       .split(RegExp(r'\s+'))
       .where((t) => t.isNotEmpty)
       .toList(growable: false);
   if (queryTokens.length >= 2 && candidates.length < limit) {
-    final whereParts = <String>[];
-    final args = <Object?>[];
-    for (final token in queryTokens) {
-      final esc = _escapeLike(token);
-      final escUnder = _escapeLike(token.replaceAll(' ', '_'));
-      whereParts.add(
-        "(t.tag_spaced LIKE ? ESCAPE '\\' OR t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\')",
-      );
-      args.addAll(['%$esc%', '%$esc%', '%$esc%', '%$escUnder%']);
-    }
-    args.add(candidateLimit);
-    collectRows(
-      db.select(
-        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
-        'FROM tags t WHERE ${whereParts.join(' AND ')}$catFilter '
-        'ORDER BY t.count DESC LIMIT ?',
-        args,
-      ),
+    var multiTokenHandled = false;
+    final multiTokenFts = buildTagMultiTokenFtsQuery(
+      queryTokens,
+      category: category,
+      candidateLimit: candidateLimit,
     );
+    if (multiTokenFts != null) {
+      try {
+        collectRows(db.select(multiTokenFts.sql, multiTokenFts.args));
+        multiTokenHandled = true;
+      } catch (_) {}
+    }
+    if (!multiTokenHandled) {
+      final whereParts = <String>[];
+      final args = <Object?>[];
+      for (final token in queryTokens) {
+        final esc = _escapeLike(token);
+        final escUnder = _escapeLike(token.replaceAll(' ', '_'));
+        whereParts.add(
+          "(t.tag_spaced LIKE ? ESCAPE '\\' OR t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\')",
+        );
+        args.addAll(['%$esc%', '%$esc%', '%$esc%', '%$escUnder%']);
+      }
+      args.add(candidateLimit);
+      collectRows(
+        db.select(
+          'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+          'FROM tags t WHERE ${whereParts.join(' AND ')}$catFilter '
+          'ORDER BY t.count DESC LIMIT ?',
+          args,
+        ),
+      );
+    }
   }
 
-  // 4. 1~2 字超短中文/别名或候选不足时，走受限扫描补齐
-  if (candidates.length < limit) {
-    final escapedRaw = _escapeLike(rawQ);
+  // 4. 1~2 字超短中文/别名或 FTS5 失败时，走受限扫描补齐
+  if (candidates.length < limit && (normalizedQ.length < 3 || !ftsSucceeded)) {
+    final escapedRaw = _escapeLike(normalizedQ);
+    final escapedSpace = _escapeLike(qSpace);
+    final escapedUnder = _escapeLike(qUnder);
     collectRows(
       db.select(
         "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
@@ -363,7 +504,7 @@ List<TagSuggestion> _queryDatabase(
     );
   }
 
-  return _scanEntries(candidates, rawQ, category: category, limit: limit);
+  return _scanEntries(candidates, normalizedQ, category: category, limit: limit);
 }
 
 String _escapeLike(String input) {

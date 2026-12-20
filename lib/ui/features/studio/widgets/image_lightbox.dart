@@ -42,6 +42,20 @@ void showImageLightboxBytes(BuildContext context, Uint8List bytes) {
   );
 }
 
+/// 异步加载版全屏大图查看器 (外置对话图片/工具结果图，避免在 UI 线程同步读盘)
+void showImageLightboxLoader(
+  BuildContext context, {
+  Uint8List? bytes,
+  Future<Uint8List?> Function()? loader,
+}) {
+  showAppModalDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.9),
+    barrierDismissible: true,
+    builder: (ctx) => ImageLightboxDialog(bytes: bytes, loader: loader),
+  );
+}
+
 class ImageLightboxDialog extends StatefulWidget {
   final Uint8List? bytes;
   final Uint8List? placeholderBytes;

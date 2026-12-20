@@ -59,6 +59,9 @@ class AnthropicMessagesExecutor {
       supportsVision: supportsVision,
       allowImagesInErrorToolResult: false,
     );
+    final preloadedBase64 = await preloadMessageImagesBase64(
+      transformedMessages,
+    );
     final requestBody = AnthropicMessages.buildRequestBody(
       model: model.trim(),
       messages: transformedMessages,
@@ -68,6 +71,7 @@ class AnthropicMessagesExecutor {
       thinkingEffort: thinkingEffort,
       promptToolUse: promptToolUse,
       stream: streaming,
+      preloadedBase64: preloadedBase64,
     );
     final cachePolicy = PromptCachePolicy(
       config: cacheConfig,
@@ -242,12 +246,16 @@ class OpenAiResponsesExecutor {
       supportsVision: supportsVision,
       allowImagesInErrorToolResult: true,
     );
+    final preloadedBase64 = await preloadMessageImagesBase64(
+      transformedMessages,
+    );
     final requestBody = OpenAiResponses.buildRequestBody(
       model: isGoogleHost
           ? GoogleInteractionsProvider.normalizeModelId(model)
           : model.trim(),
       messages: transformedMessages,
       tools: tools,
+      preloadedBase64: preloadedBase64,
       temperature: temperature,
       stream: streaming,
       reasoningEffort: effort,

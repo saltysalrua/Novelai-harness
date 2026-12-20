@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
+import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
+import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 void main() {
@@ -114,6 +118,108 @@ void main() {
       final copied = message.copyWith(content: 'updated text');
 
       expect(identical(copied.imageBytes, originalBytes), isTrue);
+    });
+  });
+
+  group('Async memoized image loaders & single-encode provider serialization', () {
+    test('loadBytes 与 loadImageBytes 异步加载外置文件并合并并发请求', () async {
+      final dir = await Directory.systemTemp.createTemp('nai_img_loader_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final rawBytes = Uint8List.fromList(
+        List<int>.generate(16 * 1024, (i) => (i * 17) & 0xFF),
+      );
+      final file = File('${dir.path}/ext.png')..writeAsBytesSync(rawBytes);
+
+      final img = AgentMessageImage(base64: '', filePath: file.path);
+      expect(img.cachedBytes, isNull);
+
+      final f1 = img.loadBytes();
+      final f2 = img.loadBytes();
+      // 并发调用共享同一 in-flight Future
+      expect(identical(f1, f2), isTrue);
+      final results = await Future.wait([f1, f2]);
+      expect(identical(results[0], results[1]), isTrue);
+      expect(results[0], equals(rawBytes));
+      expect(identical(img.cachedBytes, results[0]), isTrue);
+
+      final toolMsg = AgentMessage(
+        id: 't_ext_1',
+        role: AgentRole.tool,
+        toolCallId: 'c1',
+        imageFilePath: file.path,
+      );
+      expect(toolMsg.cachedImageBytes, isNull);
+      final tf1 = toolMsg.loadImageBytes();
+      final tf2 = toolMsg.loadImageBytes();
+      expect(identical(tf1, tf2), isTrue);
+      final tRes = await Future.wait([tf1, tf2]);
+      expect(identical(tRes[0], tRes[1]), isTrue);
+      expect(tRes[0], equals(rawBytes));
+    });
+
+    test('preloadMessageImagesBase64 后台编码外置附件且不将字节常驻 RAM', () async {
+      final dir = await Directory.systemTemp.createTemp('nai_img_preload_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final rawBytes = Uint8List.fromList(
+        List<int>.generate(12 * 1024, (i) => (i * 13) & 0xFF),
+      );
+      final expectedB64 = base64Encode(rawBytes);
+      final file = File('${dir.path}/ext2.png')..writeAsBytesSync(rawBytes);
+
+      final userImg = AgentMessageImage(base64: '', filePath: file.path);
+      final userMsg = AgentMessage(
+        id: 'u_ext',
+        role: AgentRole.user,
+        content: 'look',
+        images: [userImg],
+      );
+      final toolMsg = AgentMessage(
+        id: 't_ext',
+        role: AgentRole.tool,
+        toolCallId: 'call_ext',
+        toolName: 'view_canvas_image',
+        content: 'done',
+        imageFilePath: file.path,
+      );
+
+      final preloaded = await preloadMessageImagesBase64([userMsg, toolMsg]);
+      expect(preloaded[userImg], equals(expectedB64));
+      expect(preloaded[toolMsg], equals(expectedB64));
+      // 预加载不应把外置图片永久钉在内存缓存中
+      expect(userImg.cachedBytes, isNull);
+      expect(toolMsg.cachedImageBytes, isNull);
+
+      // 传给各 Provider 构建请求体时直接使用预加载结果，无需重复读盘或二次编码
+      final googleBody = GoogleInteractionsProvider.buildRequestBody(
+        messages: [userMsg, toolMsg],
+        tools: const [],
+        modelId: 'gemini-3-flash-preview',
+        reasoning: false,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        preloadedBase64: preloaded,
+      );
+      expect(jsonEncode(googleBody), contains(expectedB64));
+
+      final anthropicBody = AnthropicMessages.buildRequestBody(
+        model: 'claude-sonnet-4-5',
+        messages: [userMsg, toolMsg],
+        tools: const [],
+        preloadedBase64: preloaded,
+      );
+      expect(jsonEncode(anthropicBody), contains(expectedB64));
+
+      final responsesBody = OpenAiResponses.buildRequestBody(
+        model: 'gpt-5',
+        messages: [userMsg, toolMsg],
+        tools: const [],
+        preloadedBase64: preloaded,
+      );
+      expect(jsonEncode(responsesBody), contains(expectedB64));
+      expect(userImg.cachedBytes, isNull);
+      expect(toolMsg.cachedImageBytes, isNull);
     });
   });
 }

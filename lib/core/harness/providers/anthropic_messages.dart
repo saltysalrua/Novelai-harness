@@ -27,13 +27,20 @@ class AnthropicMessages {
     bool reasoning = false,
     String? thinkingEffort,
     bool promptToolUse = false,
+    Map<Object, String>? preloadedBase64,
   }) {
     final budget = thinkingBudget(thinkingEffort);
     // budget_tokens 必须小于 max_tokens。
     final maxTokens = reasoning ? budget + 4096 : 8192;
     final encoded = promptToolUse
-        ? encodeChatMessages(PromptToolCodec.serialize(messages, tools))
-        : encodeMessages(messages);
+        ? encodeChatMessages(
+            PromptToolCodec.serialize(
+              messages,
+              tools,
+              preloadedBase64: preloadedBase64,
+            ),
+          )
+        : encodeMessages(messages, preloadedBase64: preloadedBase64);
     final sendTools = tools.isNotEmpty && !promptToolUse;
     return {
       'model': model.trim(),
@@ -58,8 +65,9 @@ class AnthropicMessages {
   }
 
   static ({String system, List<Map<String, dynamic>> messages}) encodeMessages(
-    List<AgentMessage> messages,
-  ) {
+    List<AgentMessage> messages, {
+    Map<Object, String>? preloadedBase64,
+  }) {
     final systemParts = <String>[];
     final encoded = <Map<String, dynamic>>[];
     final pendingResults = <Map<String, dynamic>>[];
@@ -88,7 +96,10 @@ class AnthropicMessages {
           }
         case AgentRole.user:
           flushResults();
-          final content = _userContent(message);
+          final content = _userContent(
+            message,
+            preloadedBase64: preloadedBase64,
+          );
           appendUserBlocks(content);
         case AgentRole.assistant:
           flushResults();
@@ -97,7 +108,9 @@ class AnthropicMessages {
             encoded.add({'role': 'assistant', 'content': blocks});
           }
         case AgentRole.tool:
-          pendingResults.add(_toolResult(message));
+          pendingResults.add(
+            _toolResult(message, preloadedBase64: preloadedBase64),
+          );
       }
     }
     flushResults();
@@ -258,25 +271,36 @@ class AnthropicMessages {
     }
   }
 
-  static List<Map<String, dynamic>> _userContent(AgentMessage message) {
-    return [
+  static List<Map<String, dynamic>> _userContent(
+    AgentMessage message, {
+    Map<Object, String>? preloadedBase64,
+  }) {
+    final blocks = <Map<String, dynamic>>[
       if (message.content.isNotEmpty) {'type': 'text', 'text': message.content},
-      for (final image in message.images)
-        if (image.base64.isNotEmpty)
-          {
-            'type': 'image',
-            'source': {
-              'type': 'base64',
-              'media_type': image.mimeType,
-              'data': image.base64,
-            },
-          },
     ];
+    for (final image in message.images) {
+      final b64 = preloadedBase64?[image] ?? image.base64;
+      if (b64.isEmpty) continue;
+      blocks.add({
+        'type': 'image',
+        'source': {
+          'type': 'base64',
+          'media_type': image.mimeType,
+          'data': b64,
+        },
+      });
+    }
+    return blocks;
   }
 
-  static Map<String, dynamic> _toolResult(AgentMessage message) {
-    final hasImage =
-        message.imageBase64 != null && message.imageBase64!.isNotEmpty;
+  static Map<String, dynamic> _toolResult(
+    AgentMessage message, {
+    Map<Object, String>? preloadedBase64,
+  }) {
+    final imgB64 = message.hasToolImage
+        ? (preloadedBase64?[message] ?? message.imageBase64)
+        : null;
+    final hasImage = imgB64 != null && imgB64.isNotEmpty;
     final output = hasImage
         ? [
             {
@@ -288,7 +312,7 @@ class AnthropicMessages {
               'source': {
                 'type': 'base64',
                 'media_type': message.imageMimeType,
-                'data': message.imageBase64,
+                'data': imgB64,
               },
             },
           ]

@@ -21,15 +21,16 @@ class PromptToolCodec {
 
   static List<Map<String, dynamic>> serialize(
     List<AgentMessage> messages,
-    List<AgentTool> tools,
-  ) {
+    List<AgentTool> tools, {
+    Map<Object, String>? preloadedBase64,
+  }) {
     final protocol = tools.isEmpty
         ? '本轮没有可用工具。请直接回答，不要输出工具调用。'
         : '$instructions\n可用工具：\n${jsonEncode(tools.map((t) => t.toOpenAiFunction()).toList())}';
     final result = <Map<String, dynamic>>[];
     var injected = false;
     for (final message in messages) {
-      final json = message.toOpenAiJson();
+      final json = message.toOpenAiJson(preloadedBase64: preloadedBase64);
       json.remove('tool_calls');
       json.remove('tool_call_id');
       if (!injected && message.role == AgentRole.system) {
@@ -53,14 +54,16 @@ class PromptToolCodec {
           'content': message.content,
         }).replaceAll('<', r'\u003c').replaceAll('>', r'\u003e');
         final text = '<tool_response>$payload</tool_response>';
-        json['content'] = message.hasVisionImages
+        final toolImgB64 = message.hasVisionImages
+            ? (preloadedBase64?[message] ?? message.imageBase64)
+            : null;
+        json['content'] = (toolImgB64 != null && toolImgB64.isNotEmpty)
             ? [
                 {'type': 'text', 'text': text},
                 {
                   'type': 'image_url',
                   'image_url': {
-                    'url':
-                        'data:${message.imageMimeType};base64,${message.imageBase64}',
+                    'url': 'data:${message.imageMimeType};base64,$toolImgB64',
                   },
                 },
               ]

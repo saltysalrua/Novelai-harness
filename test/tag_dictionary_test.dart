@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -309,6 +310,161 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
         try {
           await dir.delete(recursive: true);
         } catch (_) {}
+      }
+    });
+  });
+
+  group('SQLite B-tree 范围扫描与 FTS5 预过滤验证', () {
+    test('computePrefixUpperBound 处理常规前缀、空串与 0xFFFF 进位', () {
+      expect(computePrefixUpperBound(''), isNull);
+      expect(computePrefixUpperBound('lo'), 'lp');
+      expect(computePrefixUpperBound('long hair'), 'long hais');
+      expect(computePrefixUpperBound('a\uFFFF'), 'b');
+      expect(computePrefixUpperBound('\uFFFF'), isNull);
+      expect(computePrefixUpperBound('\uFFFF\uFFFF'), isNull);
+      expect(computePrefixUpperBound('a\uD7FF'), 'a\uE000');
+    });
+
+    test('EXPLAIN QUERY PLAN 使用 idx_tags_spaced 与 tags_fts，不回退全表扫描', () {
+      const sampleTsv = '''
+1girl\t6008644\t1个女孩\t1girls,sole_female\t0
+long_hair\t4350743\t长发\t/lh,longhair\t0
+blue_eyes\t1762765\t蓝瞳\tlight_blue_eyes\t0
+hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
+fox_girl\t146313\t狐狸女孩,狐娘\tkitsune_girl\t0
+''';
+      final db = sqlite3.openInMemory();
+      try {
+        buildTagDatabaseFromTsvForTest(db, sampleTsv);
+
+        String explainPlan(String sql, List<Object?> args) {
+          final rows = db.select('EXPLAIN QUERY PLAN $sql', args);
+          return rows.map((r) => r['detail'] as String).join(' | ');
+        }
+
+        final q1 = buildTagPrefixQuery('long', candidateLimit: 60);
+        final plan1 = explainPlan(q1.sql, q1.args);
+        expect(plan1, contains('SEARCH t USING INDEX idx_tags_spaced'));
+        expect(plan1, isNot(contains('SCAN t')));
+
+        final q2 = buildTagFtsQuery(
+          'miku_hatsune',
+          'miku hatsune',
+          'miku_hatsune',
+          candidateLimit: 60,
+        );
+        final plan2 = explainPlan(q2.sql, q2.args);
+        expect(plan2, contains('VIRTUAL TABLE INDEX'));
+        expect(plan2, isNot(contains('SCAN t')));
+
+        final q3 = buildTagMultiTokenFtsQuery(
+          const ['初音', 'miku'],
+          candidateLimit: 60,
+        );
+        expect(q3, isNotNull);
+        final plan3 = explainPlan(q3!.sql, q3.args);
+        expect(plan3, contains('VIRTUAL TABLE INDEX'));
+        expect(plan3, isNot(contains('SCAN t')));
+      } finally {
+        db.dispose();
+      }
+    });
+
+    test('覆盖英文前缀、下划线别名、多词乱序、中英混合、生僻词、拼写错误与特殊字符', () {
+      const sampleTsv = '''
+1girl\t6008644\t1个女孩\t1girls,sole_female\t0
+long_hair\t4350743\t长发\t/lh,longhair\t0
+blue_eyes\t1762765\t蓝瞳\tlight_blue_eyes\t0
+hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
+rare_tag_xyz\t15\t罕见词条\trare_alias_xyz\t0
+quote_test\t100\t引号测试\t"quoted"\t0
+''';
+      final db = sqlite3.openInMemory();
+      try {
+        buildTagDatabaseFromTsvForTest(db, sampleTsv);
+
+        // 空查询与纯空白直接返回空
+        expect(queryTagDatabaseForTest(db, ''), isEmpty);
+        expect(queryTagDatabaseForTest(db, '   '), isEmpty);
+
+        // 大写英文前缀直接调用 _queryDatabase 也能命中 lowercased idx_tags_spaced
+        final upperPrefix = queryTagDatabaseForTest(db, 'LONG_HA', limit: 5);
+        expect(upperPrefix, isNotEmpty);
+        expect(upperPrefix.first.tag, 'long hair');
+
+        // 下划线别名双向命中
+        final aliasHit = queryTagDatabaseForTest(db, 'miku_hatsune', limit: 5);
+        expect(aliasHit, isNotEmpty);
+        expect(aliasHit.first.tag, 'hatsune miku');
+
+        final aliasSpacedHit = queryTagDatabaseForTest(
+          db,
+          'miku hatsune',
+          limit: 5,
+        );
+        expect(aliasSpacedHit, isNotEmpty);
+        expect(aliasSpacedHit.first.tag, 'hatsune miku');
+
+        // 多词乱序 & 中英混合
+        final reordered = queryTagDatabaseForTest(db, 'eyes blue', limit: 5);
+        expect(reordered.any((r) => r.tag == 'blue eyes'), isTrue);
+
+        final mixed = queryTagDatabaseForTest(db, '初音 miku', limit: 5);
+        expect(mixed.any((r) => r.tag == 'hatsune miku'), isTrue);
+
+        // 生僻词与拼写错误 (不崩溃且无多余全表扫描)
+        final rare = queryTagDatabaseForTest(db, 'rare_alias_xyz', limit: 5);
+        expect(rare, isNotEmpty);
+        expect(rare.first.tag, 'rare tag xyz');
+
+        final typo = queryTagDatabaseForTest(db, 'zzzzzz_typo_none', limit: 5);
+        expect(typo, isEmpty);
+
+        // 双引号转义不触发 FTS5 语法异常
+        final quoted = queryTagDatabaseForTest(db, '"quoted"', limit: 5);
+        expect(quoted.any((r) => r.tag == 'quote test'), isTrue);
+      } finally {
+        db.dispose();
+      }
+    });
+
+    test('Danbooru 全量词库前缀查询使用索引且延迟处于毫秒级', () {
+      final gzFile = File('assets/danbooru.tsv.gz');
+      if (!gzFile.existsSync()) return;
+
+      final raw = utf8.decode(gzip.decode(gzFile.readAsBytesSync()));
+      final db = sqlite3.openInMemory();
+      try {
+        final inserted = buildTagDatabaseFromTsvForTest(db, raw);
+        expect(inserted, greaterThan(100000));
+
+        // 验证全量 32 万行上 Query 1 走 idx_tags_spaced，无 SCAN 回归
+        final q1 = buildTagPrefixQuery('long hair', candidateLimit: 60);
+        final planRows = db.select('EXPLAIN QUERY PLAN ${q1.sql}', q1.args);
+        final plan = planRows.map((r) => r['detail'] as String).join(' | ');
+        expect(plan, contains('SEARCH t USING INDEX idx_tags_spaced'));
+        expect(plan, isNot(contains('SCAN t')));
+
+        // 基准测量：常见前缀、生僻词与拼写错误的中位延迟
+        final queries = ['long', 'blue eyes', 'hatsune', 'zzzz_nonexistent'];
+        final timingsUs = <int>[];
+        for (var round = 0; round < 3; round++) {
+          for (final q in queries) {
+            final sw = Stopwatch()..start();
+            final res = queryTagDatabaseForTest(db, q, limit: 8);
+            sw.stop();
+            timingsUs.add(sw.elapsedMicroseconds);
+            if (q == 'long') {
+              expect(res.any((r) => r.tag == 'long hair'), isTrue);
+            }
+          }
+        }
+        timingsUs.sort();
+        final medianMs = timingsUs[timingsUs.length ~/ 2] / 1000.0;
+        // 索引化查询应远快于 86ms+ 的全表扫描基线
+        expect(medianMs, lessThan(25.0));
+      } finally {
+        db.dispose();
       }
     });
   });

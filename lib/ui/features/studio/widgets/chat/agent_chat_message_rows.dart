@@ -324,8 +324,18 @@ class UserMessageRow extends StatelessWidget {
                             filePath: img.filePath,
                             bytes: img.filePath == null ? img.bytes : null,
                             size: 72,
-                            onTap: () =>
-                                showImageLightboxBytes(context, img.bytes),
+                            onTap: () {
+                              if (img.filePath != null &&
+                                  img.filePath!.isNotEmpty) {
+                                showImageLightboxLoader(
+                                  context,
+                                  bytes: img.cachedBytes,
+                                  loader: img.loadBytes,
+                                );
+                              } else {
+                                showImageLightboxBytes(context, img.bytes);
+                              }
+                            },
                           ),
                       ],
                     ),
@@ -525,7 +535,7 @@ class AssistantMessageItem extends StatelessWidget {
                         bytes: imgMsg.imageFilePath == null
                             ? imgMsg.imageBytes
                             : null,
-                        loadBytes: () => imgMsg.imageBytes,
+                        loadBytes: imgMsg.loadImageBytes,
                       ),
                   ],
                 ),
@@ -1317,7 +1327,7 @@ class ToolCallBlock extends StatelessWidget {
             bytes: pairedResult.imageFilePath == null
                 ? pairedResult.imageBytes
                 : null,
-            loadBytes: () => pairedResult.imageBytes,
+            loadBytes: pairedResult.loadImageBytes,
           ),
       ],
     );
@@ -1437,7 +1447,7 @@ class ToolResultBlock extends StatelessWidget {
             _ToolOutputImagePreview(
               filePath: message.imageFilePath,
               bytes: message.imageFilePath == null ? message.imageBytes : null,
-              loadBytes: () => message.imageBytes,
+              loadBytes: message.loadImageBytes,
             ),
         ],
       ),
@@ -1449,7 +1459,7 @@ class ToolResultBlock extends StatelessWidget {
 class _ToolOutputImagePreview extends StatelessWidget {
   final Uint8List? bytes;
   final String? filePath;
-  final Uint8List? Function()? loadBytes;
+  final Future<Uint8List?> Function()? loadBytes;
 
   const _ToolOutputImagePreview({
     this.bytes,
@@ -1497,9 +1507,10 @@ class _ToolOutputImagePreview extends StatelessWidget {
                 );
           final image = GestureDetector(
             onTap: () {
-              final raw = memBytes ?? loadBytes?.call();
-              if (raw != null && raw.isNotEmpty) {
-                showImageLightboxBytes(context, raw);
+              if (memBytes != null && memBytes.isNotEmpty) {
+                showImageLightboxBytes(context, memBytes);
+              } else if (loadBytes != null) {
+                showImageLightboxLoader(context, loader: loadBytes);
               }
             },
             child: MouseRegion(

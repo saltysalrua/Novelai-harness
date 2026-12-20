@@ -1,7 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import '../../data/services/isolated_compute.dart';
 import 'providers/cache_stats.dart';
+
+Uint8List _decodeBase64Isolate(String b64) =>
+    Uint8List.fromList(base64Decode(b64));
+
+String _encodeBase64Isolate(IsolateBytes payload) =>
+    base64Encode(payload.materialize());
 
 /// Pi 用量口径：input 仅含未缓存输入，缓存读写独立计数。
 class TokenUsage {
@@ -235,12 +242,91 @@ class AgentMessageImage {
   static final Expando<Uint8List> _bytesCache = Expando<Uint8List>(
     'agent_message_image_bytes',
   );
+  static final Expando<Future<Uint8List>> _inflightBytes =
+      Expando<Future<Uint8List>>('agent_message_image_inflight_bytes');
+  static final Expando<Future<String>> _inflightBase64 =
+      Expando<Future<String>>('agent_message_image_inflight_base64');
 
   const AgentMessageImage({
     required this._base64,
     this.mimeType = 'image/png',
     this.filePath,
   });
+
+  /// 是否已在内存持有内联 base64
+  bool get hasInlineBase64 => _base64.isNotEmpty;
+
+  /// 已缓存的解码字节（不触发磁盘读或解码）
+  Uint8List? get cachedBytes => _bytesCache[this];
+
+  /// 异步读取并缓存二进制字节，合并并发调用，避免在 UI 线程同步读盘或解码
+  Future<Uint8List> loadBytes() {
+    final cached = _bytesCache[this];
+    if (cached != null) return Future<Uint8List>.value(cached);
+    final inflight = _inflightBytes[this];
+    if (inflight != null) return inflight;
+
+    final future = _loadBytesInternal().whenComplete(() {
+      _inflightBytes[this] = null;
+    });
+    _inflightBytes[this] = future;
+    return future;
+  }
+
+  Future<Uint8List> _loadBytesInternal() async {
+    if (_base64.isNotEmpty) {
+      final decoded = await runIsolated(_decodeBase64Isolate, _base64);
+      _bytesCache[this] = decoded;
+      return decoded;
+    }
+    final path = filePath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          final raw = await file.readAsBytes();
+          _bytesCache[this] = raw;
+          return raw;
+        }
+      } catch (_) {}
+    }
+    final empty = Uint8List(0);
+    _bytesCache[this] = empty;
+    return empty;
+  }
+
+  /// 异步获取 Base64（外置附件异步读盘并在后台 isolate 编码，不常驻 RAM，且合并并发请求）
+  Future<String> loadBase64() {
+    if (_base64.isNotEmpty) return Future<String>.value(_base64);
+    final inflight = _inflightBase64[this];
+    if (inflight != null) return inflight;
+
+    final future = _loadBase64Internal().whenComplete(() {
+      _inflightBase64[this] = null;
+    });
+    _inflightBase64[this] = future;
+    return future;
+  }
+
+  Future<String> _loadBase64Internal() async {
+    final cached = _bytesCache[this];
+    if (cached != null) {
+      return cached.isEmpty
+          ? ''
+          : runIsolated(_encodeBase64Isolate, IsolateBytes(cached));
+    }
+    final path = filePath;
+    if (path == null || path.isEmpty) return '';
+    try {
+      final file = File(path);
+      if (await file.exists()) {
+        final raw = await file.readAsBytes();
+        if (raw.isEmpty) return '';
+        return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
+      }
+    } catch (_) {}
+    return '';
+  }
 
   /// 图片字节 base64 (不含 data: 前缀)；若为外置文件则按需临时编码，平时不驻留内存
   String get base64 {
@@ -586,6 +672,84 @@ class AgentMessage {
 
   /// 工具结果附带图片的解码二进制字节缓存
   Uint8List? _imageBytes;
+  Future<Uint8List?>? _inflightImageBytes;
+  Future<String?>? _inflightImageBase64;
+
+  /// 是否已在内存持有内联工具图片 base64
+  bool get hasInlineImageBase64 =>
+      _imageBase64 != null && _imageBase64.isNotEmpty;
+
+  /// 已缓存的工具图片字节（不触发磁盘读）
+  Uint8List? get cachedImageBytes => _imageBytes;
+
+  /// 异步加载并缓存工具结果附带图片字节，合并并发请求
+  Future<Uint8List?> loadImageBytes() {
+    if (_imageBytes != null) return Future<Uint8List?>.value(_imageBytes);
+    final inflight = _inflightImageBytes;
+    if (inflight != null) return inflight;
+
+    final future = _loadImageBytesInternal().whenComplete(() {
+      _inflightImageBytes = null;
+    });
+    _inflightImageBytes = future;
+    return future;
+  }
+
+  Future<Uint8List?> _loadImageBytesInternal() async {
+    if (_imageBase64 != null && _imageBase64.isNotEmpty) {
+      return _imageBytes = await runIsolated(
+        _decodeBase64Isolate,
+        _imageBase64,
+      );
+    }
+    final path = imageFilePath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          final raw = await file.readAsBytes();
+          if (raw.isNotEmpty) return _imageBytes = raw;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// 异步加载工具结果附带图片 Base64（外置附件后台编码且不常驻内存，合并并发请求）
+  Future<String?> loadImageBase64() {
+    if (_imageBase64 != null && _imageBase64.isNotEmpty) {
+      return Future<String?>.value(_imageBase64);
+    }
+    final inflight = _inflightImageBase64;
+    if (inflight != null) return inflight;
+
+    final future = _loadImageBase64Internal().whenComplete(() {
+      _inflightImageBase64 = null;
+    });
+    _inflightImageBase64 = future;
+    return future;
+  }
+
+  Future<String?> _loadImageBase64Internal() async {
+    final cached = _imageBytes;
+    if (cached != null) {
+      return cached.isEmpty
+          ? null
+          : runIsolated(_encodeBase64Isolate, IsolateBytes(cached));
+    }
+    final path = imageFilePath;
+    if (path == null || path.isEmpty) return _imageBase64;
+    try {
+      final file = File(path);
+      if (await file.exists()) {
+        final raw = await file.readAsBytes();
+        if (raw.isNotEmpty) {
+          return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
   /// 工具结果附带的图片 base64（外置附件按需临时编码，平时零 RAM 驻留）
   String? get imageBase64 {
@@ -798,7 +962,7 @@ class AgentMessage {
     return copy;
   }
 
-  Map<String, dynamic> toOpenAiJson() {
+  Map<String, dynamic> toOpenAiJson({Map<Object, String>? preloadedBase64}) {
     final map = <String, dynamic>{'role': role.value, 'content': content};
     if (toolCalls != null && toolCalls!.isNotEmpty) {
       map['tool_calls'] = toolCalls!.map((t) => t.toOpenAiJson()).toList();
@@ -808,16 +972,17 @@ class AgentMessage {
     }
     // 工具结果携带图片时，content 升级为 OpenAI 多模态内容块数组
     // (text + image_url data URL)，供视觉模型直接查看。
-    if (role == AgentRole.tool &&
-        imageBase64 != null &&
-        imageBase64!.isNotEmpty) {
-      map['content'] = [
-        {'type': 'text', 'text': content},
-        {
-          'type': 'image_url',
-          'image_url': {'url': 'data:$imageMimeType;base64,$imageBase64'},
-        },
-      ];
+    if (role == AgentRole.tool && hasToolImage) {
+      final imgB64 = preloadedBase64?[this] ?? imageBase64;
+      if (imgB64 != null && imgB64.isNotEmpty) {
+        map['content'] = [
+          {'type': 'text', 'text': content},
+          {
+            'type': 'image_url',
+            'image_url': {'url': 'data:$imageMimeType;base64,$imgB64'},
+          },
+        ];
+      }
     }
     // 用户消息携带图片时，content 同样升级为多模态内容块数组
     if (role == AgentRole.user && images.isNotEmpty) {
@@ -826,12 +991,47 @@ class AgentMessage {
         for (final img in images)
           {
             'type': 'image_url',
-            'image_url': {'url': img.dataUrl},
+            'image_url': {
+              'url':
+                  'data:${img.mimeType};base64,${preloadedBase64?[img] ?? img.base64}',
+            },
           },
       ];
     }
     return map;
   }
+}
+
+/// 异步预加载消息列表中所有外置图片的 Base64 编码，返回的 Map 仅在当次请求序列化期间存活，不常驻 RAM。
+Future<Map<Object, String>> preloadMessageImagesBase64(
+  List<AgentMessage> messages,
+) async {
+  final result = <Object, String>{};
+  final tasks = <Future<void>>[];
+  for (final msg in messages) {
+    if (msg.role == AgentRole.user && msg.images.isNotEmpty) {
+      for (final img in msg.images) {
+        if (img.hasInlineBase64 || !img.hasImage) continue;
+        tasks.add(
+          img.loadBase64().then((b64) {
+            if (b64.isNotEmpty) result[img] = b64;
+          }),
+        );
+      }
+    } else if (msg.role == AgentRole.tool &&
+        msg.hasToolImage &&
+        !msg.hasInlineImageBase64) {
+      tasks.add(
+        msg.loadImageBase64().then((b64) {
+          if (b64 != null && b64.isNotEmpty) result[msg] = b64;
+        }),
+      );
+    }
+  }
+  if (tasks.isNotEmpty) {
+    await Future.wait(tasks);
+  }
+  return result;
 }
 
 /// Harness 事件抽象

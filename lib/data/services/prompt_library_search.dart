@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../models/prompt_library_models.dart';
 import 'tag_dictionary_service.dart';
 
@@ -39,6 +41,32 @@ class PromptLibraryDuplicateCandidate {
 /// 词库多维检索与查重引擎 (纯 Dart、无状态、支持词元拆分 + 同义/跨语言词族 + 离线词典桥接)
 class PromptLibrarySearchService {
   PromptLibrarySearchService._();
+
+  static final Map<String, _CachedEntryIndex> _entryIndexCache =
+      <String, _CachedEntryIndex>{};
+  static List<PromptComboEntry>? _lastPrunedEntriesRef;
+  static int _lastPrunedEntriesLength = -1;
+  static int _debugBaseIndexBuildCount = 0;
+  static int _debugTranslationBuildCount = 0;
+
+  /// 清空条目索引缓存 (供测试隔离使用)
+  @visibleForTesting
+  static void clearIndexCache() {
+    _entryIndexCache.clear();
+    _lastPrunedEntriesRef = null;
+    _lastPrunedEntriesLength = -1;
+    _debugBaseIndexBuildCount = 0;
+    _debugTranslationBuildCount = 0;
+  }
+
+  @visibleForTesting
+  static int get debugBaseIndexBuildCount => _debugBaseIndexBuildCount;
+
+  @visibleForTesting
+  static int get debugTranslationBuildCount => _debugTranslationBuildCount;
+
+  @visibleForTesting
+  static int get debugCachedEntryCount => _entryIndexCache.length;
 
   /// 查询分词中的泛化词：当查询包含更具辨识度的核心词 (如 "fox girl" 中的 "fox") 时，
   /// 仅命中泛化词 ("girl") 的条目不会被召回，避免全库 `1girl` 条目淹没结果。
@@ -314,13 +342,22 @@ class PromptLibrarySearchService {
       ];
     }
 
+    final useDefaultTranslator = translateTag == null;
     final translator = translateTag ?? TagDictionaryService.instance.translationOf;
     final parsed = _parseQuery(normalizedQuery, translator);
+    _pruneIndexCacheIfNeeded(entries);
     final hits = <(PromptLibrarySearchHit hit, int order)>[];
 
     for (var i = 0; i < pool.length; i++) {
       final entry = pool[i];
-      final scored = _scoreEntry(entry, parsed, translator);
+      final cached = _getOrBuildCachedIndex(entry);
+      final scored = _scoreEntry(
+        entry,
+        cached,
+        parsed,
+        translator,
+        useDefaultTranslator: useDefaultTranslator,
+      );
       if (scored != null) {
         hits.add((scored, i));
       }
@@ -618,12 +655,164 @@ class PromptLibrarySearchService {
       coreGroups.add(_QueryTermGroup(primary: token, synonyms: synonyms));
     }
 
+    final phraseSynonyms = phraseExpansions..remove(normalizedQuery);
+    final genericList = specificTokens.isNotEmpty ? genericTokens : const <String>[];
+    final needsTranslatedZh = _queryNeedsTranslatedZh(
+      fullPhrase: normalizedQuery,
+      phraseSynonyms: phraseSynonyms,
+      coreGroups: coreGroups,
+      genericTokens: genericList,
+    );
+
     return _ParsedQuery(
       fullPhrase: normalizedQuery,
-      phraseSynonyms: phraseExpansions..remove(normalizedQuery),
+      phraseSynonyms: phraseSynonyms,
       coreGroups: coreGroups,
-      genericTokens: specificTokens.isNotEmpty ? genericTokens : const [],
+      genericTokens: genericList,
+      needsTranslatedZh: needsTranslatedZh,
     );
+  }
+
+  static bool _queryNeedsTranslatedZh({
+    required String fullPhrase,
+    required Set<String> phraseSynonyms,
+    required List<_QueryTermGroup> coreGroups,
+    required List<String> genericTokens,
+  }) {
+    if (!_isAsciiOnly(fullPhrase)) return true;
+    for (final syn in phraseSynonyms) {
+      if (!_isAsciiOnly(syn)) return true;
+    }
+    for (final group in coreGroups) {
+      if (!_isAsciiOnly(group.primary)) return true;
+      for (final syn in group.synonyms) {
+        if (!_isAsciiOnly(syn)) return true;
+      }
+    }
+    for (final generic in genericTokens) {
+      if (!_isAsciiOnly(generic)) return true;
+    }
+    return false;
+  }
+
+  static void _pruneIndexCacheIfNeeded(List<PromptComboEntry> entries) {
+    if (_entryIndexCache.isEmpty) return;
+    if (identical(entries, _lastPrunedEntriesRef) &&
+        entries.length == _lastPrunedEntriesLength) {
+      return;
+    }
+    final activeIds = <String>{for (final e in entries) e.id};
+    _entryIndexCache.removeWhere((id, _) => !activeIds.contains(id));
+    _lastPrunedEntriesRef = entries;
+    _lastPrunedEntriesLength = entries.length;
+  }
+
+  static bool _stringListsEqual(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _charactersEqual(
+    List<PromptInboxCharacter> a,
+    List<PromptInboxCharacter> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].name != b[i].name ||
+          a[i].prompt != b[i].prompt ||
+          a[i].negativePrompt != b[i].negativePrompt) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _matchesCachedVersion(
+    _CachedEntryIndex cached,
+    PromptComboEntry entry,
+  ) {
+    final prev = cached.sourceEntry;
+    if (identical(prev, entry)) return true;
+    if (prev.updatedAt != entry.updatedAt ||
+        prev.title != entry.title ||
+        prev.series != entry.series ||
+        prev.category != entry.category ||
+        prev.prompt != entry.prompt ||
+        prev.prefixPrompt != entry.prefixPrompt ||
+        prev.suffixPrompt != entry.suffixPrompt ||
+        prev.negativePrompt != entry.negativePrompt ||
+        !_stringListsEqual(prev.tags, entry.tags) ||
+        !_charactersEqual(prev.characterPrompts, entry.characterPrompts)) {
+      return false;
+    }
+    cached.sourceEntry = entry;
+    return true;
+  }
+
+  static _CachedEntryIndex _getOrBuildCachedIndex(PromptComboEntry entry) {
+    final existing = _entryIndexCache[entry.id];
+    if (existing != null && _matchesCachedVersion(existing, entry)) {
+      return existing;
+    }
+
+    _debugBaseIndexBuildCount++;
+    final baseIndex = _EntrySearchIndex(
+      title: normalizeText(entry.title),
+      series: normalizeText(entry.series),
+      category: normalizeText(entry.category),
+      tags: entry.tags
+          .map(normalizeText)
+          .where((t) => t.isNotEmpty)
+          .toList(growable: false),
+      prompt: normalizeText(entry.prompt),
+      prefix: normalizeText(entry.prefixPrompt),
+      suffix: normalizeText(entry.suffixPrompt),
+      negative: normalizeText(entry.negativePrompt),
+      charNames: entry.characterPrompts
+          .map((c) => normalizeText(c.name))
+          .where((s) => s.isNotEmpty)
+          .toList(growable: false),
+      charPrompts: entry.characterPrompts
+          .map((c) => normalizeText('${c.prompt} ${c.negativePrompt}'))
+          .where((s) => s.isNotEmpty)
+          .toList(growable: false),
+    );
+    final cached = _CachedEntryIndex(
+      sourceEntry: entry,
+      baseIndex: baseIndex,
+    );
+    _entryIndexCache[entry.id] = cached;
+    return cached;
+  }
+
+  static String _buildTranslatedZh(
+    PromptComboEntry entry,
+    List<String> tagsNorm,
+    PromptTagTranslator translator,
+  ) {
+    _debugTranslationBuildCount++;
+    final translatedTagsBuffer = StringBuffer();
+    final rawTags = <String>{
+      ...extractPromptTags(entry.prompt),
+      ...extractPromptTags(entry.prefixPrompt),
+      ...extractPromptTags(entry.suffixPrompt),
+      for (final c in entry.characterPrompts) ...extractPromptTags(c.prompt),
+      for (final t in tagsNorm) t,
+    };
+    for (final tag in rawTags) {
+      if (!_isAsciiOnly(tag)) continue;
+      final zh = translator(tag);
+      if (zh != null && zh.isNotEmpty) {
+        if (translatedTagsBuffer.isNotEmpty) translatedTagsBuffer.write(' ');
+        translatedTagsBuffer.write(normalizeText(zh));
+      }
+    }
+    return translatedTagsBuffer.toString();
   }
 
   static bool _hasKnownConcept(String phrase, PromptTagTranslator translator) {
@@ -677,58 +866,28 @@ class PromptLibrarySearchService {
 
   static PromptLibrarySearchHit? _scoreEntry(
     PromptComboEntry entry,
+    _CachedEntryIndex cached,
     _ParsedQuery query,
-    PromptTagTranslator translator,
-  ) {
-    final titleNorm = normalizeText(entry.title);
-    final seriesNorm = normalizeText(entry.series);
-    final categoryNorm = normalizeText(entry.category);
-    final tagsNorm = entry.tags.map(normalizeText).where((t) => t.isNotEmpty).toList(growable: false);
-    final promptNorm = normalizeText(entry.prompt);
-    final prefixNorm = normalizeText(entry.prefixPrompt);
-    final suffixNorm = normalizeText(entry.suffixPrompt);
-    final negativeNorm = normalizeText(entry.negativePrompt);
-    final charNamesNorm = entry.characterPrompts
-        .map((c) => normalizeText(c.name))
-        .where((s) => s.isNotEmpty)
-        .toList(growable: false);
-    final charPromptsNorm = entry.characterPrompts
-        .map((c) => normalizeText('${c.prompt} ${c.negativePrompt}'))
-        .where((s) => s.isNotEmpty)
-        .toList(growable: false);
-
-    // 为条目中的英文 Danbooru 标签实时拼接词典中文释义索引 (O(1) 哈希表查找)
-    final translatedTagsBuffer = StringBuffer();
-    final rawTags = <String>{
-      ...extractPromptTags(entry.prompt),
-      ...extractPromptTags(entry.prefixPrompt),
-      ...extractPromptTags(entry.suffixPrompt),
-      for (final c in entry.characterPrompts) ...extractPromptTags(c.prompt),
-      for (final t in tagsNorm) t,
-    };
-    for (final tag in rawTags) {
-      if (!_isAsciiOnly(tag)) continue;
-      final zh = translator(tag);
-      if (zh != null && zh.isNotEmpty) {
-        if (translatedTagsBuffer.isNotEmpty) translatedTagsBuffer.write(' ');
-        translatedTagsBuffer.write(normalizeText(zh));
+    PromptTagTranslator translator, {
+    required bool useDefaultTranslator,
+  }) {
+    final index = cached.baseIndex;
+    var translatedZh = '';
+    if (query.needsTranslatedZh) {
+      if (useDefaultTranslator) {
+        final dictRevision = TagDictionaryService.instance.revision;
+        if (cached.translatedZh != null &&
+            cached.translationRevision == dictRevision) {
+          translatedZh = cached.translatedZh!;
+        } else {
+          translatedZh = _buildTranslatedZh(entry, index.tags, translator);
+          cached.translatedZh = translatedZh;
+          cached.translationRevision = dictRevision;
+        }
+      } else {
+        translatedZh = _buildTranslatedZh(entry, index.tags, translator);
       }
     }
-    final translatedZhIndex = translatedTagsBuffer.toString();
-
-    final index = _EntrySearchIndex(
-      title: titleNorm,
-      series: seriesNorm,
-      category: categoryNorm,
-      tags: tagsNorm,
-      prompt: promptNorm,
-      prefix: prefixNorm,
-      suffix: suffixNorm,
-      negative: negativeNorm,
-      charNames: charNamesNorm,
-      charPrompts: charPromptsNorm,
-      translatedZh: translatedZhIndex,
-    );
 
     double totalScore = 0.0;
     final matchedTerms = <String>[];
@@ -740,7 +899,12 @@ class PromptLibrarySearchService {
     }
 
     // 1. 完整短语直接匹配
-    final fullHit = _matchTermInIndex(index, query.fullPhrase, isPrimary: true);
+    final fullHit = _matchTermInIndex(
+      index,
+      translatedZh,
+      query.fullPhrase,
+      isPrimary: true,
+    );
     if (fullHit.score > 0) {
       totalScore += fullHit.score * 1.45;
       recordMatch(fullHit.evidence ?? query.fullPhrase);
@@ -749,7 +913,12 @@ class PromptLibrarySearchService {
       var bestPhraseSyn = 0.0;
       String? bestEvidence;
       for (final syn in query.phraseSynonyms) {
-        final hit = _matchTermInIndex(index, syn, isPrimary: false);
+        final hit = _matchTermInIndex(
+          index,
+          translatedZh,
+          syn,
+          isPrimary: false,
+        );
         if (hit.score > bestPhraseSyn) {
           bestPhraseSyn = hit.score;
           bestEvidence = hit.evidence ?? syn;
@@ -764,7 +933,12 @@ class PromptLibrarySearchService {
     // 2. 核心词组匹配 (多词查询按覆盖率计分)
     var matchedCoreGroups = 0;
     for (final group in query.coreGroups) {
-      final primaryHit = _matchTermInIndex(index, group.primary, isPrimary: true);
+      final primaryHit = _matchTermInIndex(
+        index,
+        translatedZh,
+        group.primary,
+        isPrimary: true,
+      );
       if (primaryHit.score > 0) {
         matchedCoreGroups++;
         totalScore += primaryHit.score;
@@ -775,7 +949,12 @@ class PromptLibrarySearchService {
       var bestSynScore = 0.0;
       String? bestSynEvidence;
       for (final syn in group.synonyms) {
-        final synHit = _matchTermInIndex(index, syn, isPrimary: false);
+        final synHit = _matchTermInIndex(
+          index,
+          translatedZh,
+          syn,
+          isPrimary: false,
+        );
         if (synHit.score > bestSynScore) {
           bestSynScore = synHit.score;
           bestSynEvidence = synHit.evidence ?? syn;
@@ -801,7 +980,12 @@ class PromptLibrarySearchService {
 
     // 3. 泛化词仅作锦上添花加分 (例如 "fox girl" 中，同时有 "1girl" 的狐娘略高于纯 "fox" 场景)
     for (final generic in query.genericTokens) {
-      final gHit = _matchTermInIndex(index, generic, isPrimary: false);
+      final gHit = _matchTermInIndex(
+        index,
+        translatedZh,
+        generic,
+        isPrimary: false,
+      );
       if (gHit.score > 0) {
         totalScore += math.min(gHit.score * 0.15, 60.0);
       }
@@ -816,6 +1000,7 @@ class PromptLibrarySearchService {
 
   static ({double score, String? evidence}) _matchTermInIndex(
     _EntrySearchIndex index,
+    String translatedZh,
     String term, {
     required bool isPrimary,
   }) {
@@ -871,9 +1056,9 @@ class PromptLibrarySearchService {
     }
 
     // 词典自动映射的中文释义匹配 (例如条目写 serafuku，搜索 "水手服")
-    if (index.translatedZh.isNotEmpty &&
+    if (translatedZh.isNotEmpty &&
         !_isAsciiOnly(term) &&
-        index.translatedZh.contains(term)) {
+        translatedZh.contains(term)) {
       return (score: 480.0, evidence: '词典:$term');
     }
 
@@ -949,12 +1134,14 @@ class _ParsedQuery {
   final Set<String> phraseSynonyms;
   final List<_QueryTermGroup> coreGroups;
   final List<String> genericTokens;
+  final bool needsTranslatedZh;
 
   const _ParsedQuery({
     required this.fullPhrase,
     required this.phraseSynonyms,
     required this.coreGroups,
     required this.genericTokens,
+    required this.needsTranslatedZh,
   });
 }
 
@@ -969,7 +1156,6 @@ class _EntrySearchIndex {
   final String negative;
   final List<String> charNames;
   final List<String> charPrompts;
-  final String translatedZh;
 
   const _EntrySearchIndex({
     required this.title,
@@ -982,6 +1168,17 @@ class _EntrySearchIndex {
     required this.negative,
     required this.charNames,
     required this.charPrompts,
-    required this.translatedZh,
+  });
+}
+
+class _CachedEntryIndex {
+  PromptComboEntry sourceEntry;
+  final _EntrySearchIndex baseIndex;
+  String? translatedZh;
+  int translationRevision = -1;
+
+  _CachedEntryIndex({
+    required this.sourceEntry,
+    required this.baseIndex,
   });
 }

@@ -308,6 +308,15 @@ class SessionLogService implements SessionRecorder {
     if (_baseDir == null) return;
     _ensureSession();
 
+    final pendingAttachments =
+        <
+          ({
+            Map<String, dynamic> part,
+            String? base64,
+            String? filePath,
+            String mimeType,
+          })
+        >[];
     final msg = <String, dynamic>{
       'harnessMessageId': message.id,
       if (message.replyNumber != null) 'replyNumber': message.replyNumber,
@@ -315,12 +324,19 @@ class SessionLogService implements SessionRecorder {
     switch (message.role) {
       case AgentRole.user:
         msg['role'] = 'user';
-        // 用户消息内容块: text + 可选 image (按 SHA-256 外置至 attachments/ 避免 JSONL 膨胀)
+        // 用户消息内容块: text + 可选 image (按 SHA-256 异步外置至 attachments/ 避免阻塞 UI 与 JSONL 膨胀)
         final userParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
         ];
         for (final img in message.images) {
-          userParts.add(_encodeImagePart(img.base64, img.mimeType));
+          userParts.add(
+            _prepareImagePart(
+              img.hasInlineBase64 ? img.base64 : null,
+              img.filePath,
+              img.mimeType,
+              pendingAttachments,
+            ),
+          );
         }
         msg['content'] = userParts;
         if (message.llmContext != null && message.llmContext!.isNotEmpty) {
@@ -376,13 +392,15 @@ class SessionLogService implements SessionRecorder {
         msg['role'] = 'toolResult';
         msg['toolCallId'] = message.toolCallId ?? '';
         msg['toolName'] = message.toolName ?? '';
-        // 工具结果附带的图片 (如查看画板图片工具) 外置到 attachments/，恢复时按路径懒加载零常驻内存
+        // 工具结果附带的图片 (如查看画板图片工具) 异步外置到 attachments/，恢复时按路径懒加载零常驻内存
         final toolParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
           if (message.hasToolImage)
-            _encodeImagePart(
-              message.imageBase64 ?? '',
+            _prepareImagePart(
+              message.hasInlineImageBase64 ? message.imageBase64 : null,
+              message.imageFilePath,
               message.imageMimeType,
+              pendingAttachments,
             ),
         ];
         msg['content'] = toolParts;
@@ -399,7 +417,10 @@ class SessionLogService implements SessionRecorder {
         msg['timestamp'] = message.createdAt.millisecondsSinceEpoch;
     }
 
-    _appendEntry({'type': 'message', 'message': msg});
+    _appendEntry(
+      {'type': 'message', 'message': msg},
+      pendingAttachments: pendingAttachments,
+    );
   }
 
   @override
@@ -1006,7 +1027,19 @@ class SessionLogService implements SessionRecorder {
     );
   }
 
-  void _appendEntry(Map<String, dynamic> entry) {
+  void _appendEntry(
+    Map<String, dynamic> entry, {
+    List<
+          ({
+            Map<String, dynamic> part,
+            String? base64,
+            String? filePath,
+            String mimeType,
+          })
+        >
+        pendingAttachments =
+        const [],
+  }) {
     final file = _currentFile;
     if (file == null) return;
     final id = _hexId(8);
@@ -1014,9 +1047,50 @@ class SessionLogService implements SessionRecorder {
     entry['parentId'] = _lastEntryId;
     entry['timestamp'] = DateTime.now().toUtc().toIso8601String();
     _lastEntryId = id;
-    final line = jsonEncode(entry);
+
+    if (pendingAttachments.isEmpty) {
+      final line = jsonEncode(entry);
+      unawaited(
+        _enqueue(() async {
+          final sink = file.openWrite(mode: FileMode.append);
+          try {
+            sink.writeln(line);
+            await sink.flush();
+          } finally {
+            await sink.close();
+          }
+        }).catchError((Object _) {}),
+      );
+      return;
+    }
+
+    final baseDirPath = _baseDir?.path;
+    final items = [
+      for (final p in pendingAttachments)
+        (base64: p.base64, filePath: p.filePath, mimeType: p.mimeType),
+    ];
     unawaited(
       _enqueue(() async {
+        if (baseDirPath != null) {
+          final saved = await runIsolated(_SessionLogCodec._saveAttachmentsBatch, (
+            baseDirPath: baseDirPath,
+            items: items,
+          ));
+          for (var i = 0; i < pendingAttachments.length; i++) {
+            final res = saved[i];
+            final part = pendingAttachments[i].part;
+            if (res.attachment != null) {
+              part['attachment'] = res.attachment;
+            } else {
+              part['data'] = res.fallbackData ?? pendingAttachments[i].base64 ?? '';
+            }
+          }
+        } else {
+          for (final p in pendingAttachments) {
+            p.part['data'] = p.base64 ?? '';
+          }
+        }
+        final line = jsonEncode(entry);
         final sink = file.openWrite(mode: FileMode.append);
         try {
           sink.writeln(line);
@@ -1069,24 +1143,61 @@ class SessionLogService implements SessionRecorder {
   /// 避免真实大图把 `.jsonl` 撑到数十 MB 并常驻内存；极小图片保持内联兼容。
   static const int kExternalAttachmentThresholdBytes = 8 * 1024;
 
-  Map<String, dynamic> _encodeImagePart(String b64, String mimeType) {
+  /// 准备图片内容块：小图 (<8 KiB) 直接内联；大图或外置文件推迟到串行写队列后台 isolate 落盘。
+  Map<String, dynamic> _prepareImagePart(
+    String? inlineBase64,
+    String? filePath,
+    String mimeType,
+    List<
+      ({
+        Map<String, dynamic> part,
+        String? base64,
+        String? filePath,
+        String mimeType,
+      })
+    >
+    pendingAttachments,
+  ) {
     final baseDir = _baseDir;
-    // Base64 长度约 4/3 倍原始字节，仅当超过阈值时外置落盘
-    if (baseDir != null &&
-        b64.length >= (kExternalAttachmentThresholdBytes * 4) ~/ 3) {
-      final refName = _SessionLogCodec._saveAttachmentSync(baseDir.path, b64, mimeType);
-      if (refName != null) {
-        return {
+    if (inlineBase64 != null && inlineBase64.isNotEmpty) {
+      // Base64 长度约 4/3 倍原始字节，仅当超过阈值时异步外置落盘
+      if (baseDir != null &&
+          inlineBase64.length >= (kExternalAttachmentThresholdBytes * 4) ~/ 3) {
+        final part = <String, dynamic>{
           'type': 'image',
           'mimeType': mimeType,
-          'attachment': refName,
         };
+        pendingAttachments.add((
+          part: part,
+          base64: inlineBase64,
+          filePath: null,
+          mimeType: mimeType,
+        ));
+        return part;
       }
+      return {
+        'type': 'image',
+        'mimeType': mimeType,
+        'data': inlineBase64,
+      };
+    }
+    if (filePath != null && filePath.isNotEmpty && baseDir != null) {
+      final part = <String, dynamic>{
+        'type': 'image',
+        'mimeType': mimeType,
+      };
+      pendingAttachments.add((
+        part: part,
+        base64: null,
+        filePath: filePath,
+        mimeType: mimeType,
+      ));
+      return part;
     }
     return {
       'type': 'image',
       'mimeType': mimeType,
-      'data': b64,
+      'data': '',
     };
   }
 

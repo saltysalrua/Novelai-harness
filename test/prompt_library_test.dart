@@ -10,10 +10,12 @@ import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
+import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
@@ -1298,6 +1300,204 @@ void main() {
       );
       expect(removedWhenCorrupt, 0);
       expect(File(keepPreview).existsSync(), isTrue);
+    });
+  });
+
+  group('PromptLibrarySearchService 缓存索引与惰性中文翻译', () {
+    setUp(() {
+      PromptLibrarySearchService.clearIndexCache();
+    });
+
+    test('ASCII 重复查询复用基础索引且不对条目触发翻译查找', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = [
+        PromptComboEntry(
+          id: 'c1',
+          title: 'Starlight Mage',
+          category: '角色',
+          prompt: '1girl, starry sky, wand, ornate robe, glowing staff',
+          tags: const ['mage', 'fantasy'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'c2',
+          title: 'Cyber Runner',
+          category: '角色',
+          prompt: '1girl, neon visor, futuristic jacket, rain street',
+          tags: const ['runner', 'scifi'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final translatedCalls = <String>[];
+      String? trackingTranslator(String tag) {
+        translatedCalls.add(tag);
+        return null;
+      }
+
+      final hits1 = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: 'starry',
+        translateTag: trackingTranslator,
+      );
+      expect(hits1.map((h) => h.entry.id), ['c1']);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 0);
+      // 仅对查询词本身做展开检查，不触发任何条目内标签翻译
+      expect(translatedCalls.every((t) => t == 'starry'), isTrue);
+
+      translatedCalls.clear();
+      final hits2 = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: 'visor',
+        translateTag: trackingTranslator,
+      );
+      expect(hits2.map((h) => h.entry.id), ['c2']);
+      // 复用已缓存的基础索引，无新增构建
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 0);
+      expect(translatedCalls.every((t) => t == 'visor'), isTrue);
+    });
+
+    test('中文查询惰性构建并缓存 translatedZh，且在词典 revision 变更后失效', () async {
+      await TagDictionaryService.instance.replaceWithContent(
+        'serafuku\t500000\t水手服\t\t0\n'
+        'katana\t300000\t武士刀\t\t0\n',
+      );
+      PromptLibrarySearchService.clearIndexCache();
+
+      final now = DateTime(2026, 1, 1);
+      final entries = [
+        PromptComboEntry(
+          id: 'z1',
+          title: 'Entry One',
+          category: '服装',
+          prompt: '1girl, serafuku, pleated skirt',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'z2',
+          title: 'Entry Two',
+          category: '场景',
+          prompt: '1girl, katana, bamboo forest',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      // 首次中文查询触发惰性翻译构建
+      final hits1 = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: '水手服',
+      );
+      expect(hits1.map((h) => h.entry.id), ['z1']);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 2);
+
+      // 第二次中文查询完全复用缓存的 translatedZh
+      final hits2 = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: '武士刀',
+      );
+      expect(hits2.map((h) => h.entry.id), ['z2']);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 2);
+
+      // 词典热更新导致 revision 递增后，translatedZh 自动失效重建
+      await TagDictionaryService.instance.replaceWithContent(
+        'serafuku\t500000\t海军制服\t\t0\n'
+        'katana\t300000\t武士刀\t\t0\n',
+      );
+      final hits3 = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: '海军制服',
+      );
+      expect(hits3.map((h) => h.entry.id), ['z1']);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 4);
+    });
+
+    test('条目字段变更仅重建单条索引，删除条目后自动修剪缓存', () {
+      final t1 = DateTime(2026, 1, 1);
+      final t2 = DateTime(2026, 1, 2);
+      final e1 = PromptComboEntry(
+        id: 'm1',
+        title: 'Alpha',
+        prompt: 'alpha_tag',
+        createdAt: t1,
+        updatedAt: t1,
+      );
+      final e2 = PromptComboEntry(
+        id: 'm2',
+        title: 'Beta',
+        prompt: 'beta_tag',
+        createdAt: t1,
+        updatedAt: t1,
+      );
+
+      PromptLibrarySearchService.searchEntries([e1, e2], query: 'alpha');
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 2);
+      expect(PromptLibrarySearchService.debugCachedEntryCount, 2);
+
+      // 修改 m1 的 prompt 和 updatedAt，仅重建 m1，复用 m2
+      final e1Edited = e1.copyWith(prompt: 'gamma_tag', updatedAt: t2);
+      final editedHits = PromptLibrarySearchService.searchEntries(
+        [e1Edited, e2],
+        query: 'gamma',
+      );
+      expect(editedHits.map((h) => h.entry.id), ['m1']);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 3);
+
+      // 删除 m2 后缓存自动裁剪
+      PromptLibrarySearchService.searchEntries([e1Edited], query: 'gamma');
+      expect(PromptLibrarySearchService.debugCachedEntryCount, 1);
+    });
+
+    test('500 条词库重复查询基准：命中缓存后延迟显著低于冷启动全量构建', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = List<PromptComboEntry>.generate(
+        500,
+        (i) => PromptComboEntry(
+          id: 'bench_$i',
+          title: 'Preset Item $i',
+          category: i.isEven ? '角色' : '风格',
+          prompt:
+              '1girl, solo, 1.2::ornate_dress_$i::, {detailed_eyes}, '
+              'tag_alpha_$i, tag_beta_${i % 25}, soft_lighting',
+          tags: ['custom_tag_$i', 'group_${i % 10}'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        growable: false,
+      );
+
+      final coldSw = Stopwatch()..start();
+      final coldHits = PromptLibrarySearchService.searchEntries(
+        entries,
+        query: 'ornate dress 42',
+        translateTag: (_) => null,
+      );
+      coldSw.stop();
+      expect(coldHits, isNotEmpty);
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 500);
+
+      final warmSw = Stopwatch()..start();
+      for (var r = 0; r < 5; r++) {
+        final warmHits = PromptLibrarySearchService.searchEntries(
+          entries,
+          query: 'ornate dress ${40 + r}',
+          translateTag: (_) => null,
+        );
+        expect(warmHits, isNotEmpty);
+      }
+      warmSw.stop();
+      expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 500);
+      expect(PromptLibrarySearchService.debugTranslationBuildCount, 0);
+      final avgWarmUs = warmSw.elapsedMicroseconds / 5.0;
+      expect(avgWarmUs, lessThan(coldSw.elapsedMicroseconds.toDouble()));
     });
   });
 }

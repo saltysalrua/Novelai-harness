@@ -112,10 +112,22 @@ class StreamingMessageBubble extends StatelessWidget {
 }
 
 typedef _ReasoningTail = ({
-  int lineCount,
+  bool hasTwoLines,
+  int currentLineStart,
   String previousLine,
   String currentLine,
 });
+
+/// 供单测直接验证推理尾段逆向扫描结果
+@visibleForTesting
+({
+  bool hasTwoLines,
+  int currentLineStart,
+  String previousLine,
+  String currentLine,
+})
+extractReasoningTailForTest(String raw) =>
+    _ReasoningStreamPreviewState._extractTail(raw);
 
 /// 折叠流式推理的 2 行实时尾段预览：
 /// - 同行逐字/逐 token 追加时原地平滑更新，不重播切换动画；
@@ -141,7 +153,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
   void initState() {
     super.initState();
     _tail = _extractTail(widget.thoughts);
-    if (_tail.lineCount > 1) {
+    if (_tail.hasTwoLines) {
       _lastSwapAt = DateTime.now();
     }
   }
@@ -151,29 +163,29 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.thoughts == widget.thoughts) return;
 
-    final prevLineCount = _tail.lineCount;
+    final prevTail = _tail;
     final nextTail = _extractTail(widget.thoughts);
     _tail = nextTail;
 
-    if (nextTail.lineCount <= 1) {
+    if (!nextTail.hasTwoLines) {
       _switchEpoch = 0;
       _lastSwapAt = null;
       return;
     }
 
     final now = DateTime.now();
-    if (prevLineCount <= 1) {
+    if (!prevTail.hasTwoLines) {
       _lastSwapAt = now;
       return;
     }
 
-    if (nextTail.lineCount < prevLineCount) {
+    if (nextTail.currentLineStart < prevTail.currentLineStart) {
       _switchEpoch++;
       _lastSwapAt = now;
       return;
     }
 
-    if (nextTail.lineCount > prevLineCount) {
+    if (nextTail.currentLineStart > prevTail.currentLineStart) {
       final elapsed = _lastSwapAt == null
           ? _swapCooldown
           : now.difference(_lastSwapAt!);
@@ -187,21 +199,29 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
   static bool _isLineWhitespace(int codeUnit) =>
       codeUnit <= 0x20 || codeUnit == 0x00A0 || codeUnit == 0x3000;
 
+  /// 从末尾反向扫描，找到最后 2 条非空行立即停止，避免每 40ms 从头扫描整段思考缓冲。
   static _ReasoningTail _extractTail(String raw) {
-    var lineCount = 0;
-    var prevStart = 0;
-    var prevEnd = 0;
-    var currStart = 0;
-    var currEnd = 0;
+    if (raw.isEmpty) {
+      return const (
+        hasTwoLines: false,
+        currentLineStart: -1,
+        previousLine: '',
+        currentLine: '',
+      );
+    }
 
-    var lineStart = 0;
-    final len = raw.length;
-    while (lineStart <= len) {
-      final nl = raw.indexOf('\n', lineStart);
-      final lineEnd = nl < 0 ? len : nl;
+    var currStart = -1;
+    var currEnd = -1;
+    var prevStart = -1;
+    var prevEnd = -1;
+
+    var segmentEnd = raw.length;
+    while (segmentEnd >= 0) {
+      final nl = segmentEnd > 0 ? raw.lastIndexOf('\n', segmentEnd - 1) : -1;
+      final lineStart = nl + 1;
 
       var s = lineStart;
-      var e = lineEnd;
+      var e = segmentEnd;
       while (s < e && _isLineWhitespace(raw.codeUnitAt(s))) {
         s++;
       }
@@ -210,22 +230,31 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
       }
 
       if (s < e) {
-        lineCount++;
-        prevStart = currStart;
-        prevEnd = currEnd;
-        currStart = s;
-        currEnd = e;
+        if (currStart < 0) {
+          currStart = s;
+          currEnd = e;
+        } else {
+          prevStart = s;
+          prevEnd = e;
+          break;
+        }
       }
 
       if (nl < 0) break;
-      lineStart = nl + 1;
+      segmentEnd = nl;
     }
 
-    if (lineCount <= 1) {
-      return (lineCount: lineCount, previousLine: '', currentLine: '');
+    if (prevStart < 0) {
+      return const (
+        hasTwoLines: false,
+        currentLineStart: -1,
+        previousLine: '',
+        currentLine: '',
+      );
     }
     return (
-      lineCount: lineCount,
+      hasTwoLines: true,
+      currentLineStart: currStart,
       previousLine: raw.substring(prevStart, prevEnd),
       currentLine: raw.substring(currStart, currEnd),
     );
@@ -233,7 +262,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
 
   @override
   Widget build(BuildContext context) {
-    if (_tail.lineCount <= 1) return const SizedBox.shrink();
+    if (!_tail.hasTwoLines) return const SizedBox.shrink();
     final colors = context.colors;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final duration = AppMotion.resolveDuration(
@@ -504,6 +533,14 @@ class AgentMarkdownBody extends StatefulWidget {
   final String data;
   final bool isStreaming;
 
+  /// 供单测统计 MarkdownBody 构建次数，验证流式长文解析为线性 O(P)
+  @visibleForTesting
+  static int debugMarkdownBuildCount = 0;
+
+  /// 供单测统计流式已完成块的总数
+  @visibleForTesting
+  static int debugCommittedBlockBuildCount = 0;
+
   const AgentMarkdownBody({
     super.key,
     required this.data,
@@ -516,17 +553,33 @@ class AgentMarkdownBody extends StatefulWidget {
 
 class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   Widget? _rendered;
-  String _stablePrefix = '';
-  Widget? _stableRendered;
+  final List<String> _committedBlocks = <String>[];
+  final List<Widget> _committedWidgets = <Widget>[];
+  String _committedPrefix = '';
+  int _scanOffset = 0;
+  int _currentBlockStart = 0;
+  String? _openFenceMarker;
+  String _lastScannedSource = '';
   int _tailBlockIndex = 0;
 
   MarkdownStyleSheet? _cachedStyleSheet;
+
+  void _resetStreamingCache() {
+    _committedBlocks.clear();
+    _committedWidgets.clear();
+    _committedPrefix = '';
+    _scanOffset = 0;
+    _currentBlockStart = 0;
+    _openFenceMarker = null;
+    _lastScannedSource = '';
+    _tailBlockIndex = 0;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rendered = null;
-    _stableRendered = null;
+    _committedWidgets.clear();
     _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
   }
 
@@ -534,7 +587,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   void reassemble() {
     super.reassemble();
     _rendered = null;
-    _stableRendered = null;
+    _committedWidgets.clear();
     _cachedStyleSheet = null;
   }
 
@@ -544,104 +597,182 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     if (oldWidget.data != widget.data ||
         oldWidget.isStreaming != widget.isStreaming) {
       _rendered = null;
-      if (!widget.isStreaming && oldWidget.data != widget.data) {
-        _stablePrefix = '';
-        _stableRendered = null;
-        _tailBlockIndex = 0;
+      if (!widget.isStreaming &&
+          oldWidget.data != widget.data &&
+          (_committedPrefix.isEmpty ||
+              !widget.data.startsWith(_committedPrefix))) {
+        _resetStreamingCache();
       }
     }
   }
 
-  /// 在闭合围栏代码块之外切分最后一个空行分隔点，保证已稳定段落不重复解析，
-  /// 仅对新开启的尾部段落执行轻量淡入（禁止逐词 blur/saveLayer）。
-  static (String stable, String tail) _splitStreamingBlocks(String source) {
-    final lines = source.split('\n');
-    String? fenceMarker;
-    var lastSplitLine = -1;
-    for (var i = 0; i < lines.length; i++) {
-      final trimmed = lines[i].trimLeft();
-      if (fenceMarker == null) {
-        if (trimmed.startsWith('```')) {
-          fenceMarker = '```';
-        } else if (trimmed.startsWith('~~~')) {
-          fenceMarker = '~~~';
-        } else if (trimmed.isEmpty && i > 0 && i < lines.length - 1) {
-          lastSplitLine = i;
-        }
-      } else if (trimmed.startsWith(fenceMarker)) {
-        fenceMarker = null;
-      }
+  static int _trimLeftRange(String source, int start, int end) {
+    var i = start;
+    while (i < end) {
+      final cu = source.codeUnitAt(i);
+      if (cu != 0x20 && cu != 0x09 && cu != 0x0D) break;
+      i++;
     }
-    if (lastSplitLine <= 0) return ('', source);
-    final stable = lines.sublist(0, lastSplitLine).join('\n');
-    final tail = lines.sublist(lastSplitLine + 1).join('\n');
-    return (stable, tail);
+    return i;
   }
 
-  MarkdownBody _buildMarkdown(BuildContext context, String text) =>
-      MarkdownBody(
-        data: text,
-        selectable: false,
-        softLineBreak: true,
-        builders: {'pre': _AgentCodeBlockBuilder()},
-        styleSheet: _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(context),
+  static bool _startsWithAt(
+    String source,
+    int start,
+    int end,
+    String pattern,
+  ) {
+    final patLen = pattern.length;
+    if (end - start < patLen) return false;
+    for (var i = 0; i < patLen; i++) {
+      if (source.codeUnitAt(start + i) != pattern.codeUnitAt(i)) return false;
+    }
+    return true;
+  }
+
+  void _hydrateCommittedWidgets(BuildContext context) {
+    if (_committedWidgets.length == _committedBlocks.length) return;
+    _committedWidgets.clear();
+    for (var i = 0; i < _committedBlocks.length; i++) {
+      AgentMarkdownBody.debugCommittedBlockBuildCount++;
+      _committedWidgets.add(
+        RepaintBoundary(
+          key: ValueKey<int>(i),
+          child: _buildMarkdown(context, _committedBlocks[i]),
+        ),
       );
+    }
+  }
+
+  /// 增量扫描新增行：仅扫描 `_scanOffset` 之后到达的完整行，
+  /// 在闭合围栏代码块之外遇到空行且后继有内容时，把已完成段落一次性构建并追加到缓存列表。
+  void _advanceStreamingScan(BuildContext context, String data) {
+    if (_committedPrefix.isNotEmpty && !data.startsWith(_committedPrefix)) {
+      _resetStreamingCache();
+    } else if (_lastScannedSource.isNotEmpty &&
+        !data.startsWith(_lastScannedSource)) {
+      // 已提交前缀未变，仅未提交尾段发生改写（如 ReplyMarker.strip 去除尾部残渣）：保留已缓存块
+      _scanOffset = _committedPrefix.length;
+      _currentBlockStart = _committedPrefix.length;
+      _openFenceMarker = null;
+    }
+
+    _hydrateCommittedWidgets(context);
+
+    final len = data.length;
+    while (_scanOffset < len) {
+      final nl = data.indexOf('\n', _scanOffset);
+      if (nl < 0) {
+        // 尾行尚未换行结束，留待下一帧字符补齐后再判断（避免不完整围栏被误判）
+        break;
+      }
+      final lineStart = _scanOffset;
+      final nextLineStart = nl + 1;
+      final trimmedStart = _trimLeftRange(data, lineStart, nl);
+
+      if (_openFenceMarker == null) {
+        if (_startsWithAt(data, trimmedStart, nl, '```')) {
+          _openFenceMarker = '```';
+        } else if (_startsWithAt(data, trimmedStart, nl, '~~~')) {
+          _openFenceMarker = '~~~';
+        } else if (trimmedStart >= nl) {
+          if (lineStart > _currentBlockStart && nextLineStart < len) {
+            final blockText = data.substring(_currentBlockStart, lineStart);
+            if (blockText.trim().isNotEmpty) {
+              final blockIdx = _committedBlocks.length;
+              _committedBlocks.add(blockText);
+              AgentMarkdownBody.debugCommittedBlockBuildCount++;
+              _committedWidgets.add(
+                RepaintBoundary(
+                  key: ValueKey<int>(blockIdx),
+                  child: _buildMarkdown(context, blockText),
+                ),
+              );
+              _tailBlockIndex++;
+            }
+            _currentBlockStart = nextLineStart;
+            _committedPrefix = data.substring(0, nextLineStart);
+          } else if (lineStart == _currentBlockStart && nextLineStart < len) {
+            _currentBlockStart = nextLineStart;
+            _committedPrefix = data.substring(0, nextLineStart);
+          } else {
+            // 空行位于当前文本末尾且尚无后继文本，停在空行起点等待后继增量到达
+            break;
+          }
+        }
+      } else if (_startsWithAt(data, trimmedStart, nl, _openFenceMarker!)) {
+        _openFenceMarker = null;
+      }
+
+      _scanOffset = nextLineStart;
+    }
+    _lastScannedSource = data;
+  }
+
+  List<Widget> _buildBlockColumnChildren({
+    required Widget? tailWidget,
+  }) {
+    final children = <Widget>[];
+    for (var i = 0; i < _committedWidgets.length; i++) {
+      if (i > 0) children.add(const SizedBox(height: 8));
+      children.add(_committedWidgets[i]);
+    }
+    if (tailWidget != null) {
+      if (children.isNotEmpty) children.add(const SizedBox(height: 8));
+      children.add(tailWidget);
+    }
+    return children;
+  }
+
+  MarkdownBody _buildMarkdown(BuildContext context, String text) {
+    AgentMarkdownBody.debugMarkdownBuildCount++;
+    return MarkdownBody(
+      data: text,
+      selectable: false,
+      softLineBreak: true,
+      builders: {'pre': _AgentCodeBlockBuilder()},
+      styleSheet: _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(context),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!widget.isStreaming) {
-      // 流式收尾时若稳定前缀缓存仍命中当前全文前缀，直接复用稳定块 + 终态尾块，避免收尾帧重解析整篇长文
-      if (_stableRendered != null &&
-          _stablePrefix.isNotEmpty &&
-          widget.data.startsWith(_stablePrefix)) {
-        final tail = widget.data.substring(_stablePrefix.length).trimLeft();
+      // 流式收尾时若已提交块缓存仍命中当前全文前缀，直接复用已缓存块 + 终态尾块，避免收尾帧重解析整篇长文
+      if (_committedBlocks.isNotEmpty &&
+          _committedPrefix.isNotEmpty &&
+          widget.data.startsWith(_committedPrefix)) {
+        _hydrateCommittedWidgets(context);
+        final tail = widget.data.substring(_committedPrefix.length).trimLeft();
         return _rendered ??= Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            RepaintBoundary(child: _stableRendered!),
-            if (tail.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _buildMarkdown(context, tail),
-            ],
-          ],
+          children: _buildBlockColumnChildren(
+            tailWidget: tail.isNotEmpty ? _buildMarkdown(context, tail) : null,
+          ),
         );
       }
       return _rendered ??= _buildMarkdown(context, widget.data);
     }
 
-    final (stable, tail) = _splitStreamingBlocks(widget.data);
-    if (stable != _stablePrefix) {
-      if (stable.length > _stablePrefix.length) {
-        _tailBlockIndex++;
-      } else if (stable.isEmpty) {
-        _tailBlockIndex = 0;
-      }
-      _stablePrefix = stable;
-      _stableRendered = stable.isEmpty ? null : _buildMarkdown(context, stable);
-    }
-    final stableWidget =
-        _stableRendered ??= (stable.isEmpty
-            ? null
-            : _buildMarkdown(context, stable));
+    _advanceStreamingScan(context, widget.data);
+    final tail = widget.data.substring(_currentBlockStart);
 
-    if (stableWidget == null) {
+    if (_committedWidgets.isEmpty) {
       return _buildMarkdown(context, tail);
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: [
-        RepaintBoundary(child: stableWidget),
-        if (tail.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _StreamingBlockFade(
-            key: ValueKey(_tailBlockIndex),
-            child: _buildMarkdown(context, tail),
-          ),
-        ],
-      ],
+      children: _buildBlockColumnChildren(
+        tailWidget: tail.isNotEmpty
+            ? _StreamingBlockFade(
+                key: ValueKey(_tailBlockIndex),
+                child: _buildMarkdown(context, tail),
+              )
+            : null,
+      ),
     );
   }
 }

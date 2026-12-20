@@ -271,6 +271,19 @@ abstract final class _SessionLogCodec {
     try {
       final bytes = base64Decode(b64);
       if (bytes.isEmpty) return null;
+      return _saveAttachmentBytesSync(baseDirPath, bytes, mimeType);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _saveAttachmentBytesSync(
+    String baseDirPath,
+    List<int> bytes,
+    String mimeType,
+  ) {
+    try {
+      if (bytes.isEmpty) return null;
       final hash = sha256.convert(bytes).toString();
       final ext = switch (mimeType.toLowerCase()) {
         'image/jpeg' => 'jpg',
@@ -279,7 +292,9 @@ abstract final class _SessionLogCodec {
         _ => 'png',
       };
       final fileName = '$hash.$ext';
-      final file = File(p.join(baseDirPath, SessionLogService.kAttachmentsDirName, fileName));
+      final file = File(
+        p.join(baseDirPath, SessionLogService.kAttachmentsDirName, fileName),
+      );
       if (!file.existsSync()) {
         AtomicFileWriter.writeBytesSync(file, bytes);
       }
@@ -287,6 +302,68 @@ abstract final class _SessionLogCodec {
     } catch (_) {
       return null;
     }
+  }
+
+  /// 后台 isolate 批量落盘外置图片附件（base64Decode + sha256 + 原子写盘均在后台线程执行）
+  static List<({String? attachment, String? fallbackData})>
+  _saveAttachmentsBatch(
+    ({
+      String baseDirPath,
+      List<({String? base64, String? filePath, String mimeType})> items,
+    })
+    task,
+  ) {
+    final results = <({String? attachment, String? fallbackData})>[];
+    final attDirPath = p.join(
+      task.baseDirPath,
+      SessionLogService.kAttachmentsDirName,
+    );
+    for (final item in task.items) {
+      final b64 = item.base64;
+      if (b64 != null && b64.isNotEmpty) {
+        final refName = _saveAttachmentSync(
+          task.baseDirPath,
+          b64,
+          item.mimeType,
+        );
+        results.add((attachment: refName, fallbackData: refName == null ? b64 : null));
+        continue;
+      }
+      final filePath = item.filePath;
+      if (filePath != null && filePath.isNotEmpty) {
+        try {
+          final file = File(filePath);
+          // 若文件本身就在当前会话的 attachments/ 目录下且存在，直接复用文件名
+          if (p.equals(p.dirname(filePath), attDirPath) && file.existsSync()) {
+            results.add((attachment: p.basename(filePath), fallbackData: null));
+            continue;
+          }
+          if (file.existsSync()) {
+            final bytes = file.readAsBytesSync();
+            if (bytes.length >=
+                SessionLogService.kExternalAttachmentThresholdBytes) {
+              final refName = _saveAttachmentBytesSync(
+                task.baseDirPath,
+                bytes,
+                item.mimeType,
+              );
+              results.add((
+                attachment: refName,
+                fallbackData: refName == null ? base64Encode(bytes) : null,
+              ));
+            } else {
+              results.add((
+                attachment: null,
+                fallbackData: bytes.isEmpty ? '' : base64Encode(bytes),
+              ));
+            }
+            continue;
+          }
+        } catch (_) {}
+      }
+      results.add(const (attachment: null, fallbackData: ''));
+    }
+    return results;
   }
 
   static final RegExp _attachmentRefPattern = RegExp(
