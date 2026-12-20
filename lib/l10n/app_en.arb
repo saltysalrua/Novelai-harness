@@ -1390,6 +1390,12 @@
   "askCardCancel": "Cancel",
   "askCardSubmit": "Submit Answer",
   "askCardCustomInputHint": "Enter custom answer...",
+  "askCardNextQuestion": "Next",
+  "askCardPrevQuestionTooltip": "Previous question",
+  "askCardNextQuestionTooltip": "Next question",
+  "askCardNoticeAction": "View",
+  "askCardNoticeQuestionTitle": "AI Waiting for Reply",
+  "askCardNoticePaymentTitle": "Anlas Approval Needed",
   "chatThinkingProcess": "Thinking Process",
 
   "canvasBadgeUnsaved": "Unsaved",

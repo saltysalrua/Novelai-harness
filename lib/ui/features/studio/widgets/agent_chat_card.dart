@@ -619,6 +619,14 @@ class AgentChatCardState extends State<AgentChatCard> {
     return true;
   }
 
+  /// 退出会话/回溯覆盖层并滚动到底部，展示当前挂起的提问或点数确认卡片
+  void revealActiveQuestion() {
+    if (hasOverlayView) {
+      _switchView(_AgentCardView.chat);
+    }
+    _scrollToBottom(animate: true);
+  }
+
   /// 三视图切换单一入口：底图对话列表常驻保活，退出覆盖层时保留原阅读位置并恢复焦点
   void _switchView(_AgentCardView view) {
     if (_currentView == view) return;

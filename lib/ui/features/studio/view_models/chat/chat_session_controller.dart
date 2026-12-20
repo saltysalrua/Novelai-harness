@@ -673,12 +673,14 @@ class ChatSessionController extends ChangeNotifier {
 
   /// 呈现 AI 提问卡片 (内嵌于 AgentCard 对话流中)
   Future<List<String>?> presentQuestionsToUser(
-    List<AgentQuestion> questions,
-  ) async {
+    List<AgentQuestion> questions, {
+    bool isPayment = false,
+  }) async {
     final completer = Completer<List<String>?>();
     _activeQuestionPrompt = AgentQuestionPrompt(
       questions: questions,
       completer: completer,
+      isPayment: isPayment,
     );
     _broadcastLocal();
 
@@ -719,7 +721,7 @@ class ChatSessionController extends ChangeNotifier {
           ),
         ],
       ),
-    ]);
+    ], isPayment: true);
 
     if (answer == null || answer.isEmpty) return false;
     return answer.first.contains(_host.l10n.vmCostGenConfirm);
@@ -751,7 +753,7 @@ class ChatSessionController extends ChangeNotifier {
           ),
         ],
       ),
-    ]);
+    ], isPayment: true);
 
     if (answer == null || answer.isEmpty) return false;
     return answer.first.contains(_host.l10n.vmCostUpscaleConfirm);

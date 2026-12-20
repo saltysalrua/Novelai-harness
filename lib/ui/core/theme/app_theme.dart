@@ -194,6 +194,7 @@ class AppTheme {
               onSurfaceVariant: colors.textSecondary,
             ),
       hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,

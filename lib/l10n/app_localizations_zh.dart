@@ -2967,6 +2967,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get askCardCustomInputHint => '输入自定义回答...';
 
   @override
+  String get askCardNextQuestion => '下一题';
+
+  @override
+  String get askCardPrevQuestionTooltip => '上一题';
+
+  @override
+  String get askCardNextQuestionTooltip => '下一题';
+
+  @override
+  String get askCardNoticeAction => '前往处理';
+
+  @override
+  String get askCardNoticeQuestionTitle => 'AI 正在等待回答';
+
+  @override
+  String get askCardNoticePaymentTitle => 'AI 请求点数确认';
+
+  @override
   String get chatThinkingProcess => '思考过程';
 
   @override

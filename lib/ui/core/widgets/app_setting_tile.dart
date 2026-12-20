@@ -113,7 +113,10 @@ class _AppSettingTileState extends State<AppSettingTile> {
           ),
       decoration: BoxDecoration(
         color: (interactive && _hovered)
-            ? colors.mutedBackground.withValues(alpha: 0.72)
+            ? Color.alphaBlend(
+                colors.mutedBackground.withValues(alpha: 0.72),
+                colors.elevatedBackground,
+              )
             : colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(

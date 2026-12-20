@@ -690,7 +690,10 @@ extension _AgentChatCardViews on AgentChatCardState {
           );
         }
         if (activePrompt != null && index == messages.length + streamingSlot) {
-          return InlineAgentQuestionCard(prompt: activePrompt);
+          return InlineAgentQuestionCard(
+            key: ObjectKey(activePrompt),
+            prompt: activePrompt,
+          );
         }
         if (modelError != null &&
             index == messages.length + streamingSlot + promptSlot) {

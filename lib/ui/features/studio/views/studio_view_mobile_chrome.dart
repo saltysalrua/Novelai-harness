@@ -437,6 +437,7 @@ class _MobileStageIndicator extends StatefulWidget {
   final ValueListenable<int> pageIndexListenable;
   final bool isGenerating;
   final bool isChatStreaming;
+  final bool hasPendingAgentPrompt;
   final ValueChanged<int> onSelectStage;
 
   const _MobileStageIndicator({
@@ -444,6 +445,7 @@ class _MobileStageIndicator extends StatefulWidget {
     required this.pageIndexListenable,
     required this.isGenerating,
     required this.isChatStreaming,
+    this.hasPendingAgentPrompt = false,
     required this.onSelectStage,
   });
 
@@ -520,9 +522,11 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
                     leftDotColor: widget.isGenerating
                         ? activityColor
                         : inactiveColor,
-                    rightDotColor: widget.isChatStreaming
-                        ? activityColor
-                        : inactiveColor,
+                    rightDotColor: widget.hasPendingAgentPrompt
+                        ? colors.warning
+                        : (widget.isChatStreaming
+                              ? activityColor
+                              : inactiveColor),
                   ),
                 );
               },

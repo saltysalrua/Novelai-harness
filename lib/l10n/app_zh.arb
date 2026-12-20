@@ -1390,6 +1390,12 @@
   "askCardCancel": "取消",
   "askCardSubmit": "提交回答",
   "askCardCustomInputHint": "输入自定义回答...",
+  "askCardNextQuestion": "下一题",
+  "askCardPrevQuestionTooltip": "上一题",
+  "askCardNextQuestionTooltip": "下一题",
+  "askCardNoticeAction": "前往处理",
+  "askCardNoticeQuestionTitle": "AI 正在等待回答",
+  "askCardNoticePaymentTitle": "AI 请求点数确认",
   "chatThinkingProcess": "思考过程",
 
   "canvasBadgeUnsaved": "未保存",

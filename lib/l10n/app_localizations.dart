@@ -5558,6 +5558,42 @@ abstract class AppLocalizations {
   /// **'输入自定义回答...'**
   String get askCardCustomInputHint;
 
+  /// No description provided for @askCardNextQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一题'**
+  String get askCardNextQuestion;
+
+  /// No description provided for @askCardPrevQuestionTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一题'**
+  String get askCardPrevQuestionTooltip;
+
+  /// No description provided for @askCardNextQuestionTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一题'**
+  String get askCardNextQuestionTooltip;
+
+  /// No description provided for @askCardNoticeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往处理'**
+  String get askCardNoticeAction;
+
+  /// No description provided for @askCardNoticeQuestionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 正在等待回答'**
+  String get askCardNoticeQuestionTitle;
+
+  /// No description provided for @askCardNoticePaymentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 请求点数确认'**
+  String get askCardNoticePaymentTitle;
+
   /// No description provided for @chatThinkingProcess.
   ///
   /// In zh, this message translates to:

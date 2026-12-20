@@ -3198,6 +3198,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get askCardCustomInputHint => 'Enter custom answer...';
 
   @override
+  String get askCardNextQuestion => 'Next';
+
+  @override
+  String get askCardPrevQuestionTooltip => 'Previous question';
+
+  @override
+  String get askCardNextQuestionTooltip => 'Next question';
+
+  @override
+  String get askCardNoticeAction => 'View';
+
+  @override
+  String get askCardNoticeQuestionTitle => 'AI Waiting for Reply';
+
+  @override
+  String get askCardNoticePaymentTitle => 'Anlas Approval Needed';
+
+  @override
   String get chatThinkingProcess => 'Thinking Process';
 
   @override

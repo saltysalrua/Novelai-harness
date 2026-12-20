@@ -32,7 +32,14 @@ class AgentQuestionPrompt {
   final List<AgentQuestion> questions;
   final Completer<List<String>?> completer;
 
-  AgentQuestionPrompt({required this.questions, required this.completer});
+  /// 是否为点数消耗/付费确认类问询（独立于多语言文案）
+  final bool isPayment;
+
+  AgentQuestionPrompt({
+    required this.questions,
+    required this.completer,
+    this.isPayment = false,
+  });
 
   bool get isCompleted => completer.isCompleted;
 

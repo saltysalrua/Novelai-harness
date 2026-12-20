@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
+import '../../../../core/harness/tools/ask_user_tool.dart';
 import '../../../../data/models/comfyui_models.dart';
 import '../../../../data/services/config_service.dart';
 import '../../../../data/services/image_metadata_service.dart';
@@ -107,6 +108,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   bool _composerWasOpenBeforePositionEdit = false;
   int? _pageBeforeInpaint;
   bool _composerWasOpenBeforeInpaint = false;
+  static const String _agentPendingPromptBannerId = 'agent_pending_prompt';
+  AgentQuestionPrompt? _lastNotifiedPrompt;
+  VoidCallback? _dismissPendingPromptOverlayToast;
   late Object _lastShellSig;
   int _outerBuildSeq = 0;
   int _cachedOuterBuildSeq = -1;
@@ -123,6 +127,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       _viewModel.canvas.isEditingWatermarkPosition,
       _viewModel.isGenerating,
       _viewModel.chat.isChatStreaming,
+      _viewModel.chat.activeQuestionPrompt != null,
       _viewModel.inpaint.isExecutingInpaint || _viewModel.inpaint.isExecutingAiEdit,
       !_viewModel.isComfyUiMode &&
           _viewModel.workbench.hasActiveReferenceGuide,
@@ -195,6 +200,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _dismissPendingPromptOverlayToast?.call();
+    _dismissPendingPromptOverlayToast = null;
     _viewModel.removeListener(_onViewModelChanged);
     _viewModel.layout.removeListener(_onViewModelChanged);
     _viewModel.canvasMode.removeListener(_onViewModelChanged);
@@ -602,6 +609,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                               pageIndexListenable: _mobilePageIndexNotifier,
                               isGenerating: _viewModel.isGenerating,
                               isChatStreaming: _viewModel.chat.isChatStreaming,
+                              hasPendingAgentPrompt:
+                                  _viewModel.chat.activeQuestionPrompt != null,
                               onSelectStage: _setMobilePage,
                             ),
                           ),
@@ -891,6 +900,142 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     _wasEditingPositions = isEditingPositions;
     _wasAnnotating = isAnnotating;
     _lastObservedSidebarTab = currentTab;
+    _syncPendingPromptNotice();
+  }
+
+  /// 当前用户是否正停留在可见的 Agent 对话视图（用于决定暂停问询是否需要发通知）
+  bool get _isViewingAgentPage {
+    if (!mounted) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    final currentTab = _viewModel.layout.activeSidebarTab;
+    if (currentTab == StudioSidebarTab.library) return false;
+    if (_viewModel.board.isAnnotatingImage) return false;
+    if (_chatCardKey.currentState?.hasOverlayView ?? false) return false;
+    if (_isNarrowViewport) {
+      if (currentTab == StudioSidebarTab.inpaint) return false;
+      if (_isMobileComposerOpen) return false;
+      if (_mobilePageIndex != 1) return false;
+    }
+    return true;
+  }
+
+  void _dismissPendingPromptNotice() {
+    _viewModel.bannerController.dismiss(_agentPendingPromptBannerId);
+    _dismissPendingPromptOverlayToast?.call();
+    _dismissPendingPromptOverlayToast = null;
+  }
+
+  /// Agent 触发暂停交互（ask_user / 点数消耗确认）时：
+  /// 若用户不在 Agent 页，推送带一键直达操作的通知横幅；回到 Agent 页或完成交互后自动收起。
+  void _syncPendingPromptNotice() {
+    final activePrompt = _viewModel.chat.activeQuestionPrompt;
+    if (activePrompt == null) {
+      _lastNotifiedPrompt = null;
+      _dismissPendingPromptNotice();
+      return;
+    }
+
+    if (_isViewingAgentPage) {
+      _dismissPendingPromptNotice();
+      return;
+    }
+
+    if (identical(activePrompt, _lastNotifiedPrompt)) return;
+    _lastNotifiedPrompt = activePrompt;
+    if (!mounted) return;
+
+    final l10n = context.l10n;
+    final firstQuestion = activePrompt.questions.isNotEmpty
+        ? activePrompt.questions.first
+        : null;
+    final headerText = firstQuestion?.header ?? '';
+    final isPayment =
+        activePrompt.isPayment ||
+        headerText.contains('点数') ||
+        headerText.contains('付费') ||
+        headerText.toLowerCase().contains('anlas');
+    final title = isPayment
+        ? l10n.askCardNoticePaymentTitle
+        : l10n.askCardNoticeQuestionTitle;
+    final message = firstQuestion?.question.trim().isNotEmpty == true
+        ? firstQuestion!.question.trim()
+        : (headerText.isNotEmpty ? headerText : l10n.askCardDefaultHeader);
+    final tone = isPayment ? AppToastTone.warning : AppToastTone.info;
+    final icon = isPayment
+        ? Icons.monetization_on_outlined
+        : Icons.help_outline_rounded;
+
+    if (isPayment) {
+      AppHaptics.medium();
+    } else {
+      AppHaptics.light();
+    }
+
+    // 若当前顶部覆盖着设置弹窗等模态路由，直接在根 Overlay 弹出顶层提示，
+    // 避免用户关闭弹窗回到宽屏三栏时底层残留多余横幅；否则推送工作台右上角常驻横幅。
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      _dismissPendingPromptOverlayToast?.call();
+      _dismissPendingPromptOverlayToast = showAppToast(
+        context,
+        title: title,
+        message: message,
+        tone: tone,
+        icon: icon,
+        duration: const Duration(seconds: 8),
+        actionLabel: l10n.askCardNoticeAction,
+        onAction: _navigateToAgentQuestion,
+        alignment: Alignment.topCenter,
+        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      );
+      return;
+    }
+
+    _viewModel.bannerController.push(
+      id: _agentPendingPromptBannerId,
+      title: title,
+      message: message,
+      tone: tone,
+      icon: icon,
+      actionLabel: l10n.askCardNoticeAction,
+      onAction: _navigateToAgentQuestion,
+      autoDismiss: null,
+    );
+  }
+
+  /// 一键返回 Agent 对话页并定位到当前挂起的提问/点数确认卡片
+  void _navigateToAgentQuestion() {
+    _dismissPendingPromptNotice();
+    if (!mounted) return;
+
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      Navigator.of(context).popUntil((r) => identical(r, route) || r.isFirst);
+    }
+
+    if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+      _closeMobileLibrary();
+    }
+    if (_viewModel.board.isAnnotatingImage) {
+      _viewModel.board.setAnnotatingImage(false);
+    }
+    if (_isNarrowViewport) {
+      if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint) {
+        _viewModel.layout.exitInpaintMode(expandSidebar: false);
+      }
+      if (_isMobileComposerOpen) {
+        setState(() => _isMobileComposerOpen = false);
+      }
+      if (_mobilePageIndex != 1) {
+        _setMobilePage(1);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _chatCardKey.currentState?.revealActiveQuestion();
+    });
   }
 
   /// 窄屏双舞台切换单一入口：先落状态再动画，保证指示点与当前页永不脱节。
@@ -901,6 +1046,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       _mobilePageIndexNotifier.value = index;
       if (index != 1 && _isChatTextSelected) {
         setState(() => _isChatTextSelected = false);
+      }
+      if (index == 1 && _isViewingAgentPage) {
+        _dismissPendingPromptNotice();
       }
     }
     if (!animate) return;
@@ -934,6 +1082,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       if (index != 1 && _isChatTextSelected) {
         setState(() => _isChatTextSelected = false);
       }
+      if (index == 1 && _isViewingAgentPage) {
+        _dismissPendingPromptNotice();
+      }
     }
   }
 
@@ -962,6 +1113,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   /// 缓存会滞留 true 导致系统返回键被死锁拦截。
   void _onChatOverlayViewChanged() {
     setState(() {});
+    if (_isViewingAgentPage) {
+      _dismissPendingPromptNotice();
+    }
   }
 
   /// 系统返回键是否存在可消费的层内动作 (与 [_handleSystemBack] 分支顺序严格一致)

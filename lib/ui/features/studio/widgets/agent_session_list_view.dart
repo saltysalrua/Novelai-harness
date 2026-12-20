@@ -122,6 +122,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   _SessionFilter _activeFilter = const _SessionFilter.all();
   bool _selecting = false;
   bool _busy = false;
+  bool _showBusyVisual = false;
+  Timer? _busyVisualTimer;
   final Set<String> _selectedIds = {};
 
   @override
@@ -133,6 +135,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   @override
   void dispose() {
+    _busyVisualTimer?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _scrollController.dispose();
     _searchController.dispose();
@@ -185,7 +188,14 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   Future<void> _runAction(Future<void> Function() action) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    _busy = true;
+    _busyVisualTimer?.cancel();
+    // 延迟展示加载条与禁用灰态：本地快速切换会话 (<160ms) 零灰闪、零布局跳动
+    _busyVisualTimer = Timer(const Duration(milliseconds: 160), () {
+      if (mounted && _busy && !_showBusyVisual) {
+        setState(() => _showBusyVisual = true);
+      }
+    });
     try {
       await action();
     } catch (error) {
@@ -198,7 +208,12 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _busyVisualTimer?.cancel();
+      _busyVisualTimer = null;
+      _busy = false;
+      if (mounted && _showBusyVisual) {
+        setState(() => _showBusyVisual = false);
+      }
     }
   }
 
@@ -596,7 +611,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         106.0 +
         (hasFilters ? 38.0 : 0.0) +
         (_selecting ? 48.0 : 0.0) +
-        (_busy ? 6.0 : 0.0);
+        (_showBusyVisual ? 6.0 : 0.0);
     final bottomReserve = mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
 
     return ColoredBox(
@@ -667,7 +682,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                           iconSize: 18,
                           radius: AppRadius.pill,
                           variant: AppIconButtonVariant.glass,
-                          onPressed: _busy ? null : widget.onBack,
+                          onPressed: _showBusyVisual ? null : widget.onBack,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -710,7 +725,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                             radius: AppRadius.pill,
                             iconColor: _selecting ? colors.primary : null,
                             variant: AppIconButtonVariant.glass,
-                            onPressed: _busy ? null : _toggleSelecting,
+                            onPressed: _showBusyVisual ? null : _toggleSelecting,
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -722,7 +737,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                           height: 36,
                           radius: AppRadius.pill,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
-                          onPressed: _busy ? null : _createNewSession,
+                          onPressed: _showBusyVisual ? null : _createNewSession,
                         ),
                       ],
                     ),
@@ -778,7 +793,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                     ),
                   ),
 
-                  if (_busy)
+                  if (_showBusyVisual)
                     const Padding(
                       padding: EdgeInsets.only(top: 6),
                       child: LinearProgressIndicator(minHeight: 2),
@@ -830,7 +845,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                   iconSize: 16,
                   radius: AppRadius.pill,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: _busy ? null : widget.onBack,
+                  onPressed: _showBusyVisual ? null : widget.onBack,
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -872,7 +887,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                   height: 28,
                   radius: AppRadius.pill,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  onPressed: _busy ? null : _createNewSession,
+                  onPressed: _showBusyVisual ? null : _createNewSession,
                 ),
               ],
             ),
@@ -899,7 +914,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                   _ManageTogglePill(
                     selecting: _selecting,
                     label: _selecting ? l10n.sessionCancel : l10n.sessionManage,
-                    onTap: _busy ? null : _toggleSelecting,
+                    onTap: _showBusyVisual ? null : _toggleSelecting,
                   ),
                 ],
               ],
@@ -958,7 +973,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
             ),
           ),
 
-          if (_busy) const LinearProgressIndicator(minHeight: 2),
+          if (_showBusyVisual) const LinearProgressIndicator(minHeight: 2),
 
           Expanded(
             child: _buildSessionBody(
@@ -1451,7 +1466,7 @@ class _ManageTogglePillState extends State<_ManageTogglePill> {
         ? colors.primaryTint.withValues(alpha: 0.55)
         : (_hovered
               ? colors.mutedBackground.withValues(alpha: 0.75)
-              : Colors.transparent);
+              : colors.mutedBackground.withValues(alpha: 0.0));
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -1535,9 +1550,15 @@ class _SessionTileSurfaceState extends State<_SessionTileSurface> {
     );
     final highlighted = widget.isCurrent || widget.isBatchSelected;
     final bgColor = highlighted
-        ? colors.primaryTint.withValues(alpha: 0.42)
+        ? Color.alphaBlend(
+            colors.primaryTint.withValues(alpha: 0.42),
+            colors.elevatedBackground,
+          )
         : (_hovered
-              ? colors.mutedBackground.withValues(alpha: 0.72)
+              ? Color.alphaBlend(
+                  colors.mutedBackground.withValues(alpha: 0.72),
+                  colors.elevatedBackground,
+                )
               : colors.elevatedBackground);
     final borderColor = highlighted
         ? colors.primary.withValues(alpha: _hovered ? 0.75 : 0.48)
