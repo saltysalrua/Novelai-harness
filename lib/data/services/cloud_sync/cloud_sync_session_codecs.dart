@@ -212,7 +212,10 @@ abstract final class _CloudSyncSessionCodecs {
   }
 
   static Uint8List gzipJson(Map<String, dynamic> json) {
-    CloudSyncCodecs.debugGzipJsonCallCount++;
+    assert(() {
+      CloudSyncCodecs.debugGzipJsonCallCount++;
+      return true;
+    }());
     final raw = utf8.encode(jsonEncode(json));
     return Uint8List.fromList(gzip.encode(raw));
   }

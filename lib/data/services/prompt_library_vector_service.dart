@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -649,7 +650,8 @@ class PromptLibraryVectorService {
     return out;
   }
 
-  /// 单测可观测计数：记录单模型/全量向量导出次数
+  /// 单测可观测计数：记录单模型/全量向量导出次数（仅在启用 assert 的调试/测试环境下递增）
+  @visibleForTesting
   static int debugExportModelVectorsCallCount = 0;
 
   /// 轻量查询各模型的向量条数、最新更新时间与有序摘要指纹（不读取 vec_int8 BLOB）
@@ -702,7 +704,10 @@ class PromptLibraryVectorService {
 
   /// 按单个 model_key 导出本地 Int8 向量记录（仅导出发生变更或待推送的模型）
   Future<List<Map<String, dynamic>>> exportModelVectors(String modelKey) async {
-    debugExportModelVectorsCallCount++;
+    assert(() {
+      debugExportModelVectorsCallCount++;
+      return true;
+    }());
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, content_hash, dim, scale, vec_int8, updated_at '
@@ -738,7 +743,10 @@ class PromptLibraryVectorService {
 
   /// 导出本地全部模型下的 Int8 向量缓存（供云同步按 model_key 打包传输）
   Future<Map<String, List<Map<String, dynamic>>>> exportAllModelVectors() async {
-    debugExportModelVectorsCallCount++;
+    assert(() {
+      debugExportModelVectorsCallCount++;
+      return true;
+    }());
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '

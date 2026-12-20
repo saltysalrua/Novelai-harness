@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'atomic_file_writer.dart';
@@ -874,8 +875,12 @@ class SessionLogService implements SessionRecorder {
   }
 
   /// 导出测试可观测计数：仅用于单测验证未变更会话零读盘 / 零目录重扫 / 零附件读取
+  /// （仅在启用 assert 的调试/测试环境下递增，Release 构建中零开销）
+  @visibleForTesting
   static int debugExportReadCount = 0;
+  @visibleForTesting
   static int debugDirectoryScanCount = 0;
+  @visibleForTesting
   static int debugAttachmentReadCount = 0;
 
   /// 导出指定会话的原始 JSONL 与可选上下文检查点（供云同步使用）
@@ -899,7 +904,10 @@ class SessionLogService implements SessionRecorder {
     if (file == null || !file.existsSync()) return null;
     final stat = await file.stat();
     final rawJsonl = await file.readAsString();
-    debugExportReadCount++;
+    assert(() {
+      debugExportReadCount++;
+      return true;
+    }());
     final jsonl = _SessionLogCodec._inlineExternalAttachmentsForExport(
       rawJsonl,
       _baseDir!.path,
@@ -1082,7 +1090,10 @@ class SessionLogService implements SessionRecorder {
   static File? _findSessionInDirectory(String? path, String sessionId) {
     final dir = path == null ? null : Directory(path);
     if (dir == null || !dir.existsSync()) return null;
-    debugDirectoryScanCount++;
+    assert(() {
+      debugDirectoryScanCount++;
+      return true;
+    }());
     final files = dir.listSync().whereType<File>().where(
       (f) => f.path.endsWith('.jsonl'),
     );

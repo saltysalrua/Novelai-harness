@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../../core/harness/mcp/mcp_models.dart';
 import '../../core/harness/presets/agent_preset.dart';
 import '../../core/harness/skills/skills.dart';
@@ -508,7 +509,8 @@ class CloudSyncCodecs {
   static CustomAgentTool decodeCustomToolDoc(Map<String, dynamic> payload) =>
       _CloudSyncSessionCodecs.decodeCustomToolDoc(payload);
 
-  /// 单测可观测计数：记录 gzipJson 调用次数
+  /// 单测可观测计数：记录 gzipJson 调用次数（仅在启用 assert 的调试/测试环境下递增）
+  @visibleForTesting
   static int debugGzipJsonCallCount = 0;
 
   static SessionImageExtractResult processSessionImages(

@@ -409,6 +409,11 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
             if (gzBytes.length > CloudSyncService._maxBlobBytes) {
               warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+              recordedItems.removeWhere(
+                (r) =>
+                    r.scope == CloudSyncScope.sessions &&
+                    r.itemKey == doc.docKey,
+              );
               final prev = ss.prevDigests[doc.docKey];
               if (prev != null) {
                 finalNextDigests[doc.docKey] = prev;
@@ -594,6 +599,11 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           });
           if (gzBytes.length > CloudSyncService._maxBlobBytes) {
             warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
+            recordedItems.removeWhere(
+              (r) =>
+                  r.scope == CloudSyncScope.libraryVectors &&
+                  r.itemKey == doc.docKey,
+            );
             final prev = lv.prevDigests[doc.docKey];
             if (prev != null) {
               finalNextDigests[doc.docKey] = prev;

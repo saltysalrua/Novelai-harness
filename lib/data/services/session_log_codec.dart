@@ -406,7 +406,10 @@ abstract final class _SessionLogCodec {
             continue;
           }
           final bytes = File(path).readAsBytesSync();
-          SessionLogService.debugAttachmentReadCount++;
+          assert(() {
+            SessionLogService.debugAttachmentReadCount++;
+            return true;
+          }());
           if (bytes.isEmpty) continue;
           part.remove('attachment');
           if (externalAttachmentsOut != null) {
