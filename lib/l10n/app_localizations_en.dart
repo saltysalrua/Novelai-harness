@@ -2603,7 +2603,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryExportCopied =>
-      'Copied prompt library JSON to clipboard for backup or sharing';
+      'Copied prompt library JSON to clipboard (local preview/reference image paths are omitted; use Cloud Sync for full image backup)';
 
   @override
   String libraryExportFailed(String error) {

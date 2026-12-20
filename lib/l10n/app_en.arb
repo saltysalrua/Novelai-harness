@@ -1073,7 +1073,7 @@
     }
   },
   "libraryCategoryAll": "All",
-  "libraryExportCopied": "Copied prompt library JSON to clipboard for backup or sharing",
+  "libraryExportCopied": "Copied prompt library JSON to clipboard (local preview/reference image paths are omitted; use Cloud Sync for full image backup)",
   "libraryExportFailed": "Export failed: {error}",
   "@libraryExportFailed": {
     "placeholders": {

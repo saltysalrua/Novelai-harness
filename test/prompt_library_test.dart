@@ -19,6 +19,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_con
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'symlink_test_helper.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -328,6 +330,105 @@ void main() {
       final count = await service.importFromJson(jsonString, replaceAll: true);
       expect(count, 1);
     });
+
+    test(
+      'importFromJson strips out-of-bounds, traversal, and escaping symlink paths while preserving Vibe encodings',
+      () async {
+        final outsideDir = await Directory.systemTemp.createTemp(
+          'prompt_lib_outside_',
+        );
+        addTearDown(() async {
+          if (outsideDir.existsSync()) {
+            outsideDir.deleteSync(recursive: true);
+          }
+        });
+
+        final canaryFile = File(
+          '${outsideDir.path}${Platform.pathSeparator}canary.txt',
+        );
+        await canaryFile.writeAsString('SECRET_CANARY_OUTSIDE_PREVIEW_DIR');
+
+        final previewDir = await service.getPreviewDirectory();
+        final validManaged = File(
+          '${previewDir.path}${Platform.pathSeparator}valid_managed.png',
+        );
+        await validManaged.writeAsBytes(const [
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+        ]);
+
+        final escapeLink = await tryCreateTestSymlink(
+          '${previewDir.path}${Platform.pathSeparator}escape_link.png',
+          canaryFile.path,
+        );
+
+        final traversalPath =
+            '${previewDir.path}${Platform.pathSeparator}..${Platform.pathSeparator}..${Platform.pathSeparator}${outsideDir.path.split(Platform.pathSeparator).last}${Platform.pathSeparator}canary.txt';
+
+        final craftedJson = jsonEncode([
+          {
+            'id': 'crafted_1',
+            'title': 'Crafted Import',
+            'prompt': '1girl, solo',
+            'category': '角色',
+            'previewImagePath': canaryFile.path,
+            'preciseReferences': [
+              {'id': 'p_outside', 'imagePath': canaryFile.path},
+              {'id': 'p_traversal', 'imagePath': traversalPath},
+              if (escapeLink != null)
+                {'id': 'p_symlink', 'imagePath': escapeLink.path},
+              {'id': 'p_valid', 'imagePath': validManaged.path},
+            ],
+            'vibeReferences': [
+              {
+                'id': 'v_with_encoding',
+                'displayName': 'Encoded Vibe',
+                'rawImagePath': canaryFile.path,
+                'thumbnailPath': escapeLink?.path ?? canaryFile.path,
+                'encodingsByModel': {'nai-diffusion-4-5-full': 'ENCODED_VEC'},
+              },
+              {
+                'id': 'v_no_encoding',
+                'displayName': 'Raw Only Outside',
+                'rawImagePath': canaryFile.path,
+              },
+            ],
+          },
+        ]);
+
+        final importedCount = await service.importFromJson(
+          craftedJson,
+          replaceAll: true,
+        );
+        expect(importedCount, 1);
+
+        final entries = await service.loadEntries();
+        final entry = entries.singleWhere((e) => e.id == 'crafted_1');
+        expect(entry.previewImagePath, isNull);
+        expect(entry.preciseReferences.map((r) => r.id).toList(), ['p_valid']);
+        expect(entry.vibeReferences.map((v) => v.id).toList(), [
+          'v_with_encoding',
+        ]);
+        expect(entry.vibeReferences.single.rawImagePath, isNull);
+        expect(entry.vibeReferences.single.thumbnailPath, isNull);
+        expect(
+          entry.vibeReferences.single.encodingsByModel['nai-diffusion-4-5-full'],
+          'ENCODED_VEC',
+        );
+
+        // exportToJson must omit machine-specific local filesystem paths
+        final exportedJson = await service.exportToJson();
+        expect(exportedJson, isNot(contains(previewDir.path)));
+        expect(exportedJson, isNot(contains('valid_managed.png')));
+        expect(exportedJson, contains('ENCODED_VEC'));
+      },
+    );
   });
 
   group('StudioViewModel Library Mixin Tests', () {

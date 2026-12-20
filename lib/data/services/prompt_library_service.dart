@@ -11,6 +11,7 @@ import '../models/prompt_library_sync_models.dart';
 import '../models/tag_models.dart';
 import 'atomic_file_writer.dart';
 import 'novelai_service.dart' show AsyncLock;
+import 'path_confinement.dart';
 import 'prompt_image_probe.dart';
 
 /// 词组合预设库持久化与管理服务
@@ -568,18 +569,34 @@ class PromptLibraryService {
     return entry;
   }
 
-  /// 仅当预览图位于本地托管预览目录内才删除 (导入的外部 JSON 可能携带任意路径，
+  /// 校验 [rawPath] 是否为位于托管 `prompt_previews` 目录内的规范常规文件（展开符号链接后判定）。
+  Future<bool> isManagedPreviewPath(String? rawPath) async {
+    if (rawPath == null || rawPath.trim().isEmpty) return false;
+    final previewDir = await _getPreviewDir();
+    return PathConfinement.isFileConfinedToDir(rawPath, previewDir.path);
+  }
+
+  /// 仅当预览图位于本地托管预览目录内才删除 (导入的外部 JSON 可能携带任意路径或越界符号链接，
   /// 不能信任其中的 previewImagePath 指向的文件)
   Future<void> _deleteManagedPreviewFile(String? path) async {
     if (path == null || path.isEmpty) return;
     try {
       final previewDir = await _getPreviewDir();
-      if (!p.isWithin(previewDir.path, path)) return;
-      final imgFile = File(path);
-      if (imgFile.existsSync()) {
-        imgFile.deleteSync();
+      final canonicalDir = PathConfinement.canonicalizeExistingDir(
+        previewDir.path,
+      );
+      if (canonicalDir == null) return;
+      final confined = PathConfinement.resolveConfinedFile(path, [
+        canonicalDir,
+      ]);
+      if (confined == null) return;
+      if (confined.existsSync()) {
+        confined.deleteSync();
       }
       PromptImageProbe.invalidate(path);
+      if (confined.path != path) {
+        PromptImageProbe.invalidate(confined.path);
+      }
     } catch (_) {}
   }
 
@@ -847,10 +864,59 @@ class PromptLibraryService {
     }
   }
 
-  /// 导出为 JSON 字符串
+  /// 清除或约束词库条目中的本地文件路径，仅保留规范位于 [canonicalPreviewDir] 内的文件。
+  /// 当 [canonicalPreviewDir] 为 null 时清除所有本地路径（用于可移植 JSON 导出）。
+  static PromptComboEntry _sanitizeEntryLocalPaths(
+    PromptComboEntry entry, {
+    String? canonicalPreviewDir,
+  }) {
+    String? keepIfConfined(String? rawPath) {
+      if (canonicalPreviewDir == null) return null;
+      final resolved = PathConfinement.resolveConfinedFile(rawPath, [
+        canonicalPreviewDir,
+      ]);
+      return resolved?.path;
+    }
+
+    final safePreview = keepIfConfined(entry.previewImagePath);
+
+    final safePrecise = <PromptLibraryPreciseRef>[];
+    for (final ref in entry.preciseReferences) {
+      final resolved = keepIfConfined(ref.imagePath);
+      if (resolved != null) {
+        safePrecise.add(ref.copyWith(imagePath: resolved));
+      }
+    }
+
+    final safeVibes = <PromptLibraryVibeRef>[];
+    for (final vibe in entry.vibeReferences) {
+      final safeRaw = keepIfConfined(vibe.rawImagePath);
+      final safeThumb = keepIfConfined(vibe.thumbnailPath);
+      final sanitized = vibe.copyWith(
+        rawImagePath: safeRaw,
+        clearRawImagePath: safeRaw == null,
+        thumbnailPath: safeThumb,
+        clearThumbnailPath: safeThumb == null,
+      );
+      if (sanitized.hasImageOrEncoding) {
+        safeVibes.add(sanitized);
+      }
+    }
+
+    return entry.copyWith(
+      previewImagePath: safePreview,
+      clearPreviewImage: safePreview == null,
+      preciseReferences: safePrecise,
+      vibeReferences: safeVibes,
+    );
+  }
+
+  /// 导出为 JSON 字符串（剥离本机绝对路径以保证跨设备可移植且不泄露目录结构）
   Future<String> exportToJson() async {
     final list = await loadEntries();
-    return jsonEncode(list.map((e) => e.toJson()).toList());
+    return jsonEncode(
+      list.map((e) => _sanitizeEntryLocalPaths(e).toJson()).toList(),
+    );
   }
 
   /// 从 JSON 字符串导入词组合条目
@@ -858,11 +924,22 @@ class PromptLibraryService {
     final decoded = jsonDecode(jsonStr);
     if (decoded is! List) return 0;
 
+    final previewDir = await _getPreviewDir();
+    final canonicalPreviewDir = PathConfinement.canonicalizeExistingDir(
+      previewDir.path,
+    );
+
     final imported = <PromptComboEntry>[];
     for (final item in decoded) {
       if (item is Map<String, dynamic>) {
         try {
-          imported.add(PromptComboEntry.fromJson(item));
+          final parsed = PromptComboEntry.fromJson(item);
+          imported.add(
+            _sanitizeEntryLocalPaths(
+              parsed,
+              canonicalPreviewDir: canonicalPreviewDir,
+            ),
+          );
         } catch (_) {}
       }
     }

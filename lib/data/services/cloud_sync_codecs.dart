@@ -13,6 +13,7 @@ import '../models/novelai_models.dart';
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import '../models/semantic_search_models.dart';
+import 'bounded_decompression.dart';
 
 part 'cloud_sync/cloud_sync_provider_codecs.dart';
 part 'cloud_sync/cloud_sync_session_codecs.dart';

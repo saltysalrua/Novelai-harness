@@ -18,6 +18,7 @@ import '../models/skill_package.dart';
 import 'atomic_file_writer.dart';
 import 'cloud_sync_codecs.dart';
 import 'cloud_sync_crypto.dart';
+import 'path_confinement.dart';
 import 'prompt_library_service.dart';
 import 'prompt_library_sync_service.dart';
 import 'prompt_library_vector_service.dart';
@@ -849,13 +850,24 @@ class CloudSyncService {
   Future<Map<String, LocalPreviewHashInfo>> _collectLocalPathHashes(
     Set<String> uniquePaths,
     Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) => CloudSyncTransport.collectLocalPathHashes(uniquePaths, hashCache);
+  ) async {
+    final previewDir = await _library.getPreviewDirectory();
+    return CloudSyncTransport.collectLocalPathHashes(
+      uniquePaths,
+      hashCache,
+      allowedRoots: [previewDir.path],
+    );
+  }
 
   Future<void> _collectFileBlobsForHashes(
     Iterable<String> hashes,
     Map<String, LocalPreviewHashInfo> localPathHashes,
     Map<String, CloudPendingBlob> pendingMap,
   ) async {
+    final previewDir = await _library.getPreviewDirectory();
+    final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
+      previewDir.path,
+    ]);
     final hashToSource = <String, ({String path, String ext})>{};
     for (final e in localPathHashes.entries) {
       hashToSource.putIfAbsent(
@@ -867,8 +879,8 @@ class CloudSyncService {
       if (pendingMap.containsKey(h)) continue;
       final src = hashToSource[h];
       if (src == null) continue;
-      final f = File(src.path);
-      if (!f.existsSync()) continue;
+      final f = PathConfinement.resolveConfinedFile(src.path, canonicalRoots);
+      if (f == null) continue;
       try {
         final bytes = await f.readAsBytes();
         if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {

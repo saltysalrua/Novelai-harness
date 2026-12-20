@@ -322,6 +322,7 @@ class StudioToolAssembler {
         loadImageBytes: host.ensureImageLoaded,
         savePreviewBytes: host.library.savePreviewFromBytes,
         copyPreviewFromPath: host.library.savePreviewFromPath,
+        getAllowedImageDirs: () => [host.config.saveDirectory],
         snapshotWorkspacePrecise: host.library.snapshotWorkspacePreciseReferences,
         snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
         applyEntry: host.library.applyComboSelective,

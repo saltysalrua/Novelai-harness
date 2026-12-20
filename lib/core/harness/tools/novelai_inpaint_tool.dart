@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show Rect;
 import '../types.dart';
@@ -9,6 +8,7 @@ import '../../../data/services/anlas_calculator.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/inpaint_service.dart';
 import 'agent_tool.dart';
+import 'local_image_path_guard.dart';
 import 'novelai_tools.dart';
 
 /// 归一化两点矩形：钳制 0~1 并自动纠正坐标乱序 (模型给出的
@@ -377,25 +377,31 @@ class NovelAiInpaintTool extends AgentTool {
       // 1. 解析目标底图
       NaiGeneratedImage? targetImage;
       final imagePath = args['image_path'] as String?;
-      if (imagePath != null && imagePath.isNotEmpty) {
-        final file = File(imagePath);
-        if (file.existsSync()) {
-          final bytes = await file.readAsBytes();
-          final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-          targetImage = NaiGeneratedImage(
-            id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-            bytes: bytes,
-            localFilePath: imagePath,
-            params: NaiGenerationParams(
-              prompt: '',
-              width: dims?.width ?? 1024,
-              height: dims?.height ?? 1024,
-            ),
-            createdAt: DateTime.now(),
-            seed: 0,
-            isOpusFree: false,
+      if (imagePath != null && imagePath.trim().isNotEmpty) {
+        final loaded = await LocalImagePathGuard.loadValidatedImage(
+          rawPath: imagePath,
+          allowedRoots: [config.saveDirectory],
+        );
+        if (!loaded.isValid) {
+          return ToolResult(
+            toolCallId: toolCallId,
+            content: loaded.errorMessage!,
+            isError: true,
           );
         }
+        targetImage = NaiGeneratedImage(
+          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: loaded.bytes!,
+          localFilePath: loaded.canonicalPath!,
+          params: NaiGenerationParams(
+            prompt: '',
+            width: loaded.width!,
+            height: loaded.height!,
+          ),
+          createdAt: DateTime.now(),
+          seed: 0,
+          isOpusFree: false,
+        );
       }
 
       if (targetImage == null) {

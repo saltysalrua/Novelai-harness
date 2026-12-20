@@ -929,30 +929,77 @@ class SessionLogService implements SessionRecorder {
     );
   }
 
-  /// 写入从云端同步下来的会话 JSONL 与上下文检查点（安全净化文件名）
+  /// 合法会话 ID 仅允许单个安全文件名段（拒绝路径分隔符、`.`、`..` 及空串）。
+  static final RegExp validSessionIdPattern = RegExp(r'^[a-zA-Z0-9._-]+$');
+
+  static bool isValidSessionId(String sessionId) {
+    final trimmed = sessionId.trim();
+    if (trimmed.isEmpty ||
+        trimmed != sessionId ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('..') ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\')) {
+      return false;
+    }
+    return validSessionIdPattern.hasMatch(trimmed);
+  }
+
+  /// 写入从云端同步下来的会话 JSONL 与上下文检查点（安全净化文件名并严格约束目录边界）
   Future<void> importSessionFiles({
     required String sessionId,
     required String fileName,
     required String jsonlContent,
     String? contextJsonContent,
   }) async {
+    if (!isValidSessionId(sessionId)) {
+      throw ArgumentError.value(
+        sessionId,
+        'sessionId',
+        'Invalid session ID: must be a single safe filename segment.',
+      );
+    }
     final dir = _baseDir;
     if (dir == null) return;
     await _flushWrites();
     await _enqueue(() async {
+      final canonicalBase = p.canonicalize(dir.path);
       final existing = _findSessionFileById(sessionId);
+      final normalizedFileName = fileName.replaceAll('\\', '/');
       final safeBase = p
-          .basename(fileName)
+          .basename(normalizedFileName)
           .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final resolvedName =
-          safeBase.endsWith('.jsonl') && safeBase.contains(sessionId)
+      final candidateName =
+          safeBase.endsWith('.jsonl') &&
+              safeBase.contains(sessionId) &&
+              !safeBase.contains('..')
           ? safeBase
           : '${_formatFileTimestamp(DateTime.now().toUtc())}_$sessionId.jsonl';
-      final target = existing ?? File(p.join(dir.path, resolvedName));
+      final resolvedName = p.basename(candidateName);
+      final target = existing ?? File(p.join(canonicalBase, resolvedName));
+      final canonicalTarget = p.canonicalize(target.path);
+      if (!p.isWithin(canonicalBase, canonicalTarget)) {
+        throw ArgumentError.value(
+          fileName,
+          'fileName',
+          'Resolved session path escapes base directory.',
+        );
+      }
+
+      final ctxFile = File('${target.path}.context.json');
+      final canonicalCtx = p.canonicalize(ctxFile.path);
+      if (!p.isWithin(canonicalBase, canonicalCtx)) {
+        throw ArgumentError.value(
+          fileName,
+          'fileName',
+          'Resolved session context path escapes base directory.',
+        );
+      }
+
       await AtomicFileWriter.writeString(target, jsonlContent);
       _sessionInfoCache.remove(target.path);
 
-      final ctxFile = File('${target.path}.context.json');
       if (contextJsonContent != null && contextJsonContent.trim().isNotEmpty) {
         await AtomicFileWriter.writeString(ctxFile, contextJsonContent);
       } else if (ctxFile.existsSync()) {

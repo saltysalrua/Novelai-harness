@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import 'cloud_sync/cloud_sync_transport.dart';
+import 'path_confinement.dart';
 import 'prompt_library_service.dart';
 
 export 'cloud_sync/cloud_sync_transport.dart' show LocalPreviewHashInfo;
@@ -672,10 +673,14 @@ class PromptLibrarySyncService {
   Future<Map<String, LocalPreviewHashInfo>> _collectLocalPathHashes(
     List<PromptComboEntry> entries,
     Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) => CloudSyncTransport.collectLocalPathHashes(
-    entries.expand((e) => e.managedImagePaths).toSet(),
-    hashCache,
-  );
+  ) async {
+    final previewDir = await _library.getPreviewDirectory();
+    return CloudSyncTransport.collectLocalPathHashes(
+      entries.expand((e) => e.managedImagePaths).toSet(),
+      hashCache,
+      allowedRoots: [previewDir.path],
+    );
+  }
 
   Map<String, LocalPreviewHashInfo> _extractPreviewHashesById(
     List<PromptComboEntry> entries,
@@ -800,6 +805,11 @@ class PromptLibrarySyncService {
       );
     }
 
+    final previewDir = await _library.getPreviewDirectory();
+    final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
+      previewDir.path,
+    ]);
+
     var uploaded = 0;
     if (missing.isNotEmpty) {
       var completed = 0;
@@ -812,8 +822,11 @@ class PromptLibrarySyncService {
             completed++;
             return;
           }
-          final file = File(source.path);
-          if (!file.existsSync()) {
+          final file = PathConfinement.resolveConfinedFile(
+            source.path,
+            canonicalRoots,
+          );
+          if (file == null) {
             completed++;
             return;
           }

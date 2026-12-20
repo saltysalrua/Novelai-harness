@@ -1,4 +1,4 @@
-﻿part of '../prompt_library_tools.dart';
+part of '../prompt_library_tools.dart';
 
 /// 词库条目预览图设置工具
 ///
@@ -20,6 +20,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   /// 外部图片路径复制器
   final PromptLibraryPreviewPathCopier? copyPreviewFromPath;
 
+  /// 允许通过 image_path 读取图片的根目录列表（未配置时默认拒绝 image_path）
+  final FutureOr<List<String>> Function()? getAllowedImageDirs;
+
   SetPromptLibraryPreviewTool({
     required this.getEntries,
     required this.updateEntry,
@@ -28,6 +31,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     this.loadImageBytes,
     this.savePreviewBytes,
     this.copyPreviewFromPath,
+    this.getAllowedImageDirs,
   }) : super(
          name: 'set_prompt_library_preview',
          label: '设置词库预览图',
@@ -266,8 +270,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     PromptComboEntry current,
     String imagePath,
   ) async {
+    final saver = savePreviewBytes;
     final copier = copyPreviewFromPath;
-    if (copier == null) {
+    if (saver == null && copier == null) {
       return ToolResult(
         toolCallId: toolCallId,
         content: '当前环境未接入预览图存储服务。',
@@ -275,11 +280,30 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       );
     }
 
-    final savedPath = await copier(imagePath);
+    final allowedDirs = await getAllowedImageDirs?.call() ?? const <String>[];
+    final loaded = await LocalImagePathGuard.loadValidatedImage(
+      rawPath: imagePath,
+      allowedRoots: allowedDirs,
+    );
+    if (!loaded.isValid) {
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: loaded.errorMessage!,
+        isError: true,
+      );
+    }
+
+    final String? savedPath;
+    if (saver != null) {
+      final scaled = await downscalePreviewBytes(loaded.bytes!);
+      savedPath = await saver(scaled);
+    } else {
+      savedPath = await copier!(loaded.canonicalPath!);
+    }
     if (savedPath == null) {
       return ToolResult(
         toolCallId: toolCallId,
-        content: '未能从路径读取图片: "$imagePath" (文件不存在或读取失败)。',
+        content: '未能从路径读取图片（保存托管预览图失败）。',
         isError: true,
       );
     }
@@ -293,7 +317,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     return ToolResult(
       toolCallId: toolCallId,
       content:
-          '已为条目「${current.title}」(${current.id}) 设置预览图 (来源: $imagePath)。\n'
+          '已为条目「${current.title}」(${current.id}) 设置预览图。\n'
           '${formatPromptComboEntry(updated)}',
     );
   }
