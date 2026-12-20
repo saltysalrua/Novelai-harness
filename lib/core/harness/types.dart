@@ -285,10 +285,14 @@ class AgentMessageImage {
         final file = File(path);
         if (await file.exists()) {
           final raw = await file.readAsBytes();
-          _bytesCache[this] = raw;
-          return raw;
+          if (raw.isNotEmpty) {
+            _bytesCache[this] = raw;
+            return raw;
+          }
         }
       } catch (_) {}
+      // 外置文件缺失或读盘失败时不写入缓存，保持与 AgentMessage.loadImageBytes 一致且可恢复
+      return Uint8List(0);
     }
     final empty = Uint8List(0);
     _bytesCache[this] = empty;
@@ -356,10 +360,13 @@ class AgentMessageImage {
         final file = File(path);
         if (file.existsSync()) {
           final raw = file.readAsBytesSync();
-          _bytesCache[this] = raw;
-          return raw;
+          if (raw.isNotEmpty) {
+            _bytesCache[this] = raw;
+            return raw;
+          }
         }
       } catch (_) {}
+      return Uint8List(0);
     }
     final empty = Uint8List(0);
     _bytesCache[this] = empty;

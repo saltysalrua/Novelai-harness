@@ -158,6 +158,26 @@ void main() {
       expect(tRes[0], equals(rawBytes));
     });
 
+    test('loadBytes 外置文件缺失时不缓存空字节，文件补齐后可恢复读取', () async {
+      final dir = await Directory.systemTemp.createTemp('nai_img_missing_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final missingFile = File('${dir.path}/delayed.png');
+      final img = AgentMessageImage(base64: '', filePath: missingFile.path);
+
+      final first = await img.loadBytes();
+      expect(first.isEmpty, isTrue);
+      // 读盘失败不应将空字节永久写入缓存
+      expect(img.cachedBytes, isNull);
+
+      final rawBytes = Uint8List.fromList([1, 2, 3, 4, 5, 6]);
+      missingFile.writeAsBytesSync(rawBytes);
+
+      final recovered = await img.loadBytes();
+      expect(recovered, equals(rawBytes));
+      expect(identical(img.cachedBytes, recovered), isTrue);
+    });
+
     test('preloadMessageImagesBase64 后台编码外置附件且不将字节常驻 RAM', () async {
       final dir = await Directory.systemTemp.createTemp('nai_img_preload_');
       addTearDown(() => dir.deleteSync(recursive: true));

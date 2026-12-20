@@ -525,85 +525,44 @@ class _AgentCodeBlockState extends State<_AgentCodeBlock> {
   }
 }
 
-/// 正文与思考增量分开缓存；仅正文或主题变化时重新创建 Markdown 子树。
-///
-/// 段落用普通文本，交给消息列表外层的 [SelectionArea] 一次划选。
-/// 思考块和工具输出仍用 [SelectableText]，避免展开时把尚未布局的段落塞进选区容器。
-class AgentMarkdownBody extends StatefulWidget {
-  final String data;
-  final bool isStreaming;
+/// 纯 Dart 流式 Markdown 增量分块扫描器：
+/// - 仅扫描 `_scanOffset` 之后到达的完整行，在闭合围栏代码块之外遇到空行且后继有内容时切分已完成块；
+/// - 流式收尾时通过 [needsFullDocumentRender] 检测跨段落引用链接定义与宽松有序列表，
+///   命中时回退整篇单次渲染以保证 CommonMark 语义完整，其余场景直接复用已缓存块。
+class StreamingMarkdownBlockScanner {
+  static final RegExp _referenceLinkDefRe = RegExp(
+    r'^\s{0,3}\[[^\]\n]+\]:\s*\S',
+  );
+  static final RegExp _orderedListItemRe = RegExp(
+    r'^\s{0,3}\d+[.)](?:\s|$)',
+  );
 
-  /// 供单测统计 MarkdownBody 构建次数，验证流式长文解析为线性 O(P)
-  @visibleForTesting
-  static int debugMarkdownBuildCount = 0;
-
-  /// 供单测统计流式已完成块的总数
-  @visibleForTesting
-  static int debugCommittedBlockBuildCount = 0;
-
-  const AgentMarkdownBody({
-    super.key,
-    required this.data,
-    this.isStreaming = false,
-  });
-
-  @override
-  State<AgentMarkdownBody> createState() => _AgentMarkdownBodyState();
-}
-
-class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
-  Widget? _rendered;
   final List<String> _committedBlocks = <String>[];
-  final List<Widget> _committedWidgets = <Widget>[];
   String _committedPrefix = '';
   int _scanOffset = 0;
   int _currentBlockStart = 0;
   String? _openFenceMarker;
   String _lastScannedSource = '';
   int _tailBlockIndex = 0;
+  int _totalScannedChars = 0;
 
-  MarkdownStyleSheet? _cachedStyleSheet;
+  List<String> get committedBlocks => _committedBlocks;
+  String get committedPrefix => _committedPrefix;
+  int get currentBlockStart => _currentBlockStart;
+  int get tailBlockIndex => _tailBlockIndex;
 
-  void _resetStreamingCache() {
+  /// 累计扫描字符数（供单测验证增量扫描严格线性 O(N)）
+  @visibleForTesting
+  int get totalScannedChars => _totalScannedChars;
+
+  void reset() {
     _committedBlocks.clear();
-    _committedWidgets.clear();
     _committedPrefix = '';
     _scanOffset = 0;
     _currentBlockStart = 0;
     _openFenceMarker = null;
     _lastScannedSource = '';
     _tailBlockIndex = 0;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _rendered = null;
-    _committedWidgets.clear();
-    _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
-  }
-
-  @override
-  void reassemble() {
-    super.reassemble();
-    _rendered = null;
-    _committedWidgets.clear();
-    _cachedStyleSheet = null;
-  }
-
-  @override
-  void didUpdateWidget(AgentMarkdownBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.data != widget.data ||
-        oldWidget.isStreaming != widget.isStreaming) {
-      _rendered = null;
-      if (!widget.isStreaming &&
-          oldWidget.data != widget.data &&
-          (_committedPrefix.isEmpty ||
-              !widget.data.startsWith(_committedPrefix))) {
-        _resetStreamingCache();
-      }
-    }
   }
 
   static int _trimLeftRange(String source, int start, int end) {
@@ -630,25 +589,12 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     return true;
   }
 
-  void _hydrateCommittedWidgets(BuildContext context) {
-    if (_committedWidgets.length == _committedBlocks.length) return;
-    _committedWidgets.clear();
-    for (var i = 0; i < _committedBlocks.length; i++) {
-      AgentMarkdownBody.debugCommittedBlockBuildCount++;
-      _committedWidgets.add(
-        RepaintBoundary(
-          key: ValueKey<int>(i),
-          child: _buildMarkdown(context, _committedBlocks[i]),
-        ),
-      );
-    }
-  }
-
-  /// 增量扫描新增行：仅扫描 `_scanOffset` 之后到达的完整行，
-  /// 在闭合围栏代码块之外遇到空行且后继有内容时，把已完成段落一次性构建并追加到缓存列表。
-  void _advanceStreamingScan(BuildContext context, String data) {
+  /// 增量扫描新增行；若因非追加改写触发了已提交块清空则返回 true。
+  bool advance(String data) {
+    var didReset = false;
     if (_committedPrefix.isNotEmpty && !data.startsWith(_committedPrefix)) {
-      _resetStreamingCache();
+      reset();
+      didReset = true;
     } else if (_lastScannedSource.isNotEmpty &&
         !data.startsWith(_lastScannedSource)) {
       // 已提交前缀未变，仅未提交尾段发生改写（如 ReplyMarker.strip 去除尾部残渣）：保留已缓存块
@@ -656,8 +602,6 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
       _currentBlockStart = _committedPrefix.length;
       _openFenceMarker = null;
     }
-
-    _hydrateCommittedWidgets(context);
 
     final len = data.length;
     while (_scanOffset < len) {
@@ -679,15 +623,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
           if (lineStart > _currentBlockStart && nextLineStart < len) {
             final blockText = data.substring(_currentBlockStart, lineStart);
             if (blockText.trim().isNotEmpty) {
-              final blockIdx = _committedBlocks.length;
               _committedBlocks.add(blockText);
-              AgentMarkdownBody.debugCommittedBlockBuildCount++;
-              _committedWidgets.add(
-                RepaintBoundary(
-                  key: ValueKey<int>(blockIdx),
-                  child: _buildMarkdown(context, blockText),
-                ),
-              );
               _tailBlockIndex++;
             }
             _currentBlockStart = nextLineStart;
@@ -704,9 +640,141 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
         _openFenceMarker = null;
       }
 
+      _totalScannedChars += nextLineStart - lineStart;
       _scanOffset = nextLineStart;
     }
     _lastScannedSource = data;
+    return didReset;
+  }
+
+  /// 当前未提交的尾段文本
+  String tailOf(String data) =>
+      _currentBlockStart <= data.length ? data.substring(_currentBlockStart) : '';
+
+  /// 流式结束时是否可安全复用已缓存的提交块
+  bool canReuseOnFinish(String data) {
+    if (_committedBlocks.isEmpty || _committedPrefix.isEmpty) return false;
+    if (!data.startsWith(_committedPrefix)) return false;
+    return !needsFullDocumentRender(data);
+  }
+
+  /// 检测全文是否包含跨段落语义，需在非流式终态下合并为单个 MarkdownBody 渲染：
+  /// 1. 围栏代码块之外的引用式链接定义（如 `[1]: https://...`）；
+  /// 2. 跨空行延续的宽松有序列表（如 `1. a\n\n2. b`）。
+  static bool needsFullDocumentRender(String data) {
+    String? openFence;
+    var sawBlankLine = false;
+    var hasPreviousOrderedList = false;
+    var offset = 0;
+    final len = data.length;
+
+    while (offset < len) {
+      final nl = data.indexOf('\n', offset);
+      final lineEnd = nl < 0 ? len : nl;
+      final trimmedStart = _trimLeftRange(data, offset, lineEnd);
+
+      if (openFence == null) {
+        if (_startsWithAt(data, trimmedStart, lineEnd, '```')) {
+          openFence = '```';
+        } else if (_startsWithAt(data, trimmedStart, lineEnd, '~~~')) {
+          openFence = '~~~';
+        } else if (trimmedStart >= lineEnd) {
+          sawBlankLine = true;
+        } else {
+          final line = data.substring(offset, lineEnd);
+          if (_referenceLinkDefRe.hasMatch(line)) {
+            return true;
+          }
+          if (_orderedListItemRe.hasMatch(line)) {
+            if (sawBlankLine && hasPreviousOrderedList) {
+              return true;
+            }
+            hasPreviousOrderedList = true;
+          }
+          sawBlankLine = false;
+        }
+      } else if (_startsWithAt(data, trimmedStart, lineEnd, openFence)) {
+        openFence = null;
+      }
+
+      if (nl < 0) break;
+      offset = nl + 1;
+    }
+    return false;
+  }
+}
+
+/// 正文与思考增量分开缓存；仅正文或主题变化时重新创建 Markdown 子树。
+///
+/// 段落用普通文本，交给消息列表外层的 [SelectionArea] 一次划选。
+/// 思考块和工具输出仍用 [SelectableText]，避免展开时把尚未布局的段落塞进选区容器。
+class AgentMarkdownBody extends StatefulWidget {
+  final String data;
+  final bool isStreaming;
+
+  const AgentMarkdownBody({
+    super.key,
+    required this.data,
+    this.isStreaming = false,
+  });
+
+  @override
+  State<AgentMarkdownBody> createState() => _AgentMarkdownBodyState();
+}
+
+class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
+  Widget? _rendered;
+  final StreamingMarkdownBlockScanner _scanner =
+      StreamingMarkdownBlockScanner();
+  final List<Widget> _committedWidgets = <Widget>[];
+
+  MarkdownStyleSheet? _cachedStyleSheet;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rendered = null;
+    _committedWidgets.clear();
+    _cachedStyleSheet = buildAgentMarkdownStyleSheet(context);
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _rendered = null;
+    _committedWidgets.clear();
+    _cachedStyleSheet = null;
+  }
+
+  @override
+  void didUpdateWidget(AgentMarkdownBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data ||
+        oldWidget.isStreaming != widget.isStreaming) {
+      _rendered = null;
+      if (!widget.isStreaming &&
+          oldWidget.data != widget.data &&
+          (_scanner.committedPrefix.isEmpty ||
+              !widget.data.startsWith(_scanner.committedPrefix))) {
+        _scanner.reset();
+        _committedWidgets.clear();
+      }
+    }
+  }
+
+  void _syncCommittedWidgets(BuildContext context) {
+    final blocks = _scanner.committedBlocks;
+    if (_committedWidgets.length > blocks.length) {
+      _committedWidgets.clear();
+    }
+    for (var i = _committedWidgets.length; i < blocks.length; i++) {
+      _committedWidgets.add(
+        RepaintBoundary(
+          key: ValueKey<int>(i),
+          child: _buildMarkdown(context, blocks[i]),
+        ),
+      );
+    }
   }
 
   List<Widget> _buildBlockColumnChildren({
@@ -725,7 +793,6 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   }
 
   MarkdownBody _buildMarkdown(BuildContext context, String text) {
-    AgentMarkdownBody.debugMarkdownBuildCount++;
     return MarkdownBody(
       data: text,
       selectable: false,
@@ -738,12 +805,13 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isStreaming) {
-      // 流式收尾时若已提交块缓存仍命中当前全文前缀，直接复用已缓存块 + 终态尾块，避免收尾帧重解析整篇长文
-      if (_committedBlocks.isNotEmpty &&
-          _committedPrefix.isNotEmpty &&
-          widget.data.startsWith(_committedPrefix)) {
-        _hydrateCommittedWidgets(context);
-        final tail = widget.data.substring(_committedPrefix.length).trimLeft();
+      // 流式收尾时若已提交块缓存命中当前全文前缀且无跨段落语义，直接复用已缓存块 + 终态尾块；
+      // 若包含引用式链接定义或宽松有序列表，则回退整篇单次渲染以保证语义完整。
+      if (_scanner.canReuseOnFinish(widget.data)) {
+        _syncCommittedWidgets(context);
+        final tail = widget.data
+            .substring(_scanner.committedPrefix.length)
+            .trimLeft();
         return _rendered ??= Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -755,8 +823,11 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
       return _rendered ??= _buildMarkdown(context, widget.data);
     }
 
-    _advanceStreamingScan(context, widget.data);
-    final tail = widget.data.substring(_currentBlockStart);
+    if (_scanner.advance(widget.data)) {
+      _committedWidgets.clear();
+    }
+    _syncCommittedWidgets(context);
+    final tail = _scanner.tailOf(widget.data);
 
     if (_committedWidgets.isEmpty) {
       return _buildMarkdown(context, tail);
@@ -768,7 +839,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
       children: _buildBlockColumnChildren(
         tailWidget: tail.isNotEmpty
             ? _StreamingBlockFade(
-                key: ValueKey(_tailBlockIndex),
+                key: ValueKey(_scanner.tailBlockIndex),
                 child: _buildMarkdown(context, tail),
               )
             : null,

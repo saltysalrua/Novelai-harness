@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 
 /// 等待一个真实 40ms 批量窗口过期 (真实计时器，普通 test() 环境可用)
 Future<void> _flushWindow() =>
@@ -212,152 +210,111 @@ void main() {
     });
   });
 
-  group('AgentMarkdownBody 流式增量块缓存', () {
-    Widget buildHarness(String data, {required bool isStreaming}) {
-      return MaterialApp(
-        theme: AppTheme.darkTheme,
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: AgentMarkdownBody(data: data, isStreaming: isStreaming),
-          ),
-        ),
-      );
-    }
+  group('StreamingMarkdownBlockScanner', () {
+    test('增量段落仅在空行且后继到达时提交，同一尾段追加不重复切块', () {
+      final scanner = StreamingMarkdownBlockScanner();
 
-    testWidgets('增量段落只构建一次并缓存为 RepaintBoundary，不重复解析旧段落', (
-      tester,
-    ) async {
-      AgentMarkdownBody.debugMarkdownBuildCount = 0;
-      AgentMarkdownBody.debugCommittedBlockBuildCount = 0;
+      expect(scanner.advance('Paragraph one'), isFalse);
+      expect(scanner.committedBlocks, isEmpty);
+      expect(scanner.tailOf('Paragraph one'), 'Paragraph one');
 
-      await tester.pumpWidget(buildHarness('Paragraph one', isStreaming: true));
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 0);
-      expect(find.text('Paragraph one'), findsOneWidget);
+      const twoParas = 'Paragraph one\n\nParagraph two';
+      expect(scanner.advance(twoParas), isFalse);
+      expect(scanner.committedBlocks, ['Paragraph one\n']);
+      expect(scanner.tailOf(twoParas), 'Paragraph two');
 
-      await tester.pumpWidget(
-        buildHarness('Paragraph one\n\nParagraph two', isStreaming: true),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 1);
-      expect(find.text('Paragraph one'), findsOneWidget);
-      expect(find.text('Paragraph two'), findsOneWidget);
-
-      // 同一尾段继续逐 token 追加，已提交块计数不应增加
-      await tester.pumpWidget(
-        buildHarness(
-          'Paragraph one\n\nParagraph two with more tokens',
-          isStreaming: true,
-        ),
-      );
-      await tester.pumpWidget(
-        buildHarness(
-          'Paragraph one\n\nParagraph two with more tokens!',
-          isStreaming: true,
-        ),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 1);
+      // 同一尾段继续逐 token 追加，已提交块不变
+      const twoParasMore = 'Paragraph one\n\nParagraph two with more tokens!';
+      expect(scanner.advance(twoParasMore), isFalse);
+      expect(scanner.committedBlocks.length, 1);
+      expect(scanner.tailOf(twoParasMore), 'Paragraph two with more tokens!');
 
       // 第三段到达，仅新增提交第二段
-      await tester.pumpWidget(
-        buildHarness(
-          'Paragraph one\n\nParagraph two with more tokens!\n\nParagraph three',
-          isStreaming: true,
-        ),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 2);
-      expect(find.byType(RepaintBoundary), findsAtLeastNWidgets(2));
-      expect(find.text('Paragraph three'), findsOneWidget);
+      const threeParas = '$twoParasMore\n\nParagraph three';
+      expect(scanner.advance(threeParas), isFalse);
+      expect(scanner.committedBlocks, [
+        'Paragraph one\n',
+        'Paragraph two with more tokens!\n',
+      ]);
+      expect(scanner.tailOf(threeParas), 'Paragraph three');
     });
 
-    testWidgets('围栏代码块 (``` 与 ~~~) 内部空行不会被误拆块，闭合后整块提交', (
-      tester,
-    ) async {
-      AgentMarkdownBody.debugMarkdownBuildCount = 0;
-      AgentMarkdownBody.debugCommittedBlockBuildCount = 0;
+    test('围栏代码块 (``` 与 ~~~) 内部空行不会被误拆块，闭合后整块提交', () {
+      final scanner = StreamingMarkdownBlockScanner();
 
-      // 打开 ``` 围栏且内部包含空行
-      await tester.pumpWidget(
-        buildHarness(
-          'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;',
-          isStreaming: true,
-        ),
-      );
-      // 只有 Intro paragraph 已提交，未闭合代码块仍在尾段
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 1);
+      const step1 = 'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;';
+      scanner.advance(step1);
+      expect(scanner.committedBlocks, ['Intro paragraph\n']);
 
-      // 闭合 ``` 围栏并出现后继段落 -> 代码块整块提交
-      await tester.pumpWidget(
-        buildHarness(
-          'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;\n```\n\nMiddle',
-          isStreaming: true,
-        ),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 2);
+      const step2 = '$step1\n```\n\nMiddle';
+      scanner.advance(step2);
+      expect(scanner.committedBlocks.length, 2);
+      expect(scanner.committedBlocks[1], contains('final a = 1;\n\nfinal b = 2;'));
+      expect(scanner.tailOf(step2), 'Middle');
 
-      // 再测试 ~~~ 围栏内部空行
-      await tester.pumpWidget(
-        buildHarness(
-          'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;\n```\n\nMiddle\n\n~~~\nline A\n\nline B',
-          isStreaming: true,
-        ),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 3);
+      const step3 = '$step2\n\n~~~\nline A\n\nline B';
+      scanner.advance(step3);
+      expect(scanner.committedBlocks.length, 3);
 
-      await tester.pumpWidget(
-        buildHarness(
-          'Intro paragraph\n\n```dart\nfinal a = 1;\n\nfinal b = 2;\n```\n\nMiddle\n\n~~~\nline A\n\nline B\n~~~\n\nEnding',
-          isStreaming: true,
-        ),
-      );
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 4);
-      expect(find.text('Ending'), findsOneWidget);
+      const step4 = '$step3\n~~~\n\nEnding';
+      scanner.advance(step4);
+      expect(scanner.committedBlocks.length, 4);
+      expect(scanner.committedBlocks[3], contains('line A\n\nline B'));
+      expect(scanner.tailOf(step4), 'Ending');
     });
 
-    testWidgets('流式结束 (isStreaming: true -> false) 复用已缓存块，不重建前缀', (
-      tester,
-    ) async {
-      AgentMarkdownBody.debugMarkdownBuildCount = 0;
-      AgentMarkdownBody.debugCommittedBlockBuildCount = 0;
+    test('流式收尾复用普通文档缓存，但对引用式链接与宽松有序列表回退整篇渲染', () {
+      final normalScanner = StreamingMarkdownBlockScanner();
+      const normalText = 'Block A\n\nBlock B\n\nBlock C';
+      normalScanner.advance(normalText);
+      expect(normalScanner.committedBlocks.length, 2);
+      expect(normalScanner.canReuseOnFinish('$normalText.'), isTrue);
 
-      const text = 'Block A\n\nBlock B\n\nBlock C';
-      await tester.pumpWidget(buildHarness(text, isStreaming: true));
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 2);
-      final markdownBuildsBeforeFinish =
-          AgentMarkdownBody.debugMarkdownBuildCount;
+      // 跨段落引用式链接定义
+      final refScanner = StreamingMarkdownBlockScanner();
+      const refText = 'See [docs][1] for details.\n\n[1]: https://example.com';
+      refScanner.advance(refText);
+      expect(refScanner.committedBlocks.length, 1);
+      expect(StreamingMarkdownBlockScanner.needsFullDocumentRender(refText), isTrue);
+      expect(refScanner.canReuseOnFinish(refText), isFalse);
 
-      // 结束流式，内容保持不变（或仅尾部微调）
-      await tester.pumpWidget(buildHarness('$text.', isStreaming: false));
-      expect(AgentMarkdownBody.debugCommittedBlockBuildCount, 2);
-      // 只需构建终态尾块 1 次，不会重解析 Block A / Block B
+      // 代码围栏内的 [1]: 不应误判为引用式链接定义
+      const fencedRefText = 'Intro\n\n```\n[1]: https://example.com\n```\n\nOutro';
       expect(
-        AgentMarkdownBody.debugMarkdownBuildCount - markdownBuildsBeforeFinish,
-        1,
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(fencedRefText),
+        isFalse,
       );
-      expect(find.text('Block A'), findsOneWidget);
-      expect(find.text('Block B'), findsOneWidget);
-      expect(find.text('Block C.'), findsOneWidget);
+
+      // 宽松有序列表（项之间带空行）
+      final listScanner = StreamingMarkdownBlockScanner();
+      const looseListText = '1. First item\n\n2. Second item\n\n3. Third item';
+      listScanner.advance(looseListText);
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(looseListText),
+        isTrue,
+      );
+      expect(listScanner.canReuseOnFinish(looseListText), isFalse);
+
+      // 紧凑有序列表（无空行分隔）可继续复用分块缓存
+      const tightListText = 'Summary\n\n1. First\n2. Second\n3. Third';
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(tightListText),
+        isFalse,
+      );
     });
 
-    testWidgets('前缀发生非追加变化时安全重置缓存', (tester) async {
-      AgentMarkdownBody.debugMarkdownBuildCount = 0;
-      AgentMarkdownBody.debugCommittedBlockBuildCount = 0;
+    test('前缀发生非追加变化时安全重置缓存并返回 didReset = true', () {
+      final scanner = StreamingMarkdownBlockScanner();
+      expect(scanner.advance('Old Para 1\n\nOld Para 2'), isFalse);
+      expect(scanner.committedBlocks, ['Old Para 1\n']);
 
-      await tester.pumpWidget(
-        buildHarness('Old Para 1\n\nOld Para 2', isStreaming: true),
-      );
-      expect(find.text('Old Para 1'), findsOneWidget);
-
-      await tester.pumpWidget(
-        buildHarness('Fresh Para X\n\nFresh Para Y', isStreaming: true),
-      );
-      expect(find.text('Old Para 1'), findsNothing);
-      expect(find.text('Fresh Para X'), findsOneWidget);
-      expect(find.text('Fresh Para Y'), findsOneWidget);
+      expect(scanner.advance('Fresh Para X\n\nFresh Para Y'), isTrue);
+      expect(scanner.committedBlocks, ['Fresh Para X\n']);
+      expect(scanner.tailOf('Fresh Para X\n\nFresh Para Y'), 'Fresh Para Y');
     });
 
-    testWidgets('200 段落流式长文基准：已提交块构建次数严格线性 O(P)', (tester) async {
-      AgentMarkdownBody.debugMarkdownBuildCount = 0;
-      AgentMarkdownBody.debugCommittedBlockBuildCount = 0;
-
+    test('200 段落流式长文基准：累计扫描字符数与提交块数严格线性 O(N)', () {
+      final scanner = StreamingMarkdownBlockScanner();
       final buf = StringBuffer();
       final sw = Stopwatch()..start();
       const totalParagraphs = 200;
@@ -365,24 +322,15 @@ void main() {
       for (var i = 0; i < totalParagraphs; i++) {
         if (i > 0) buf.write('\n\n');
         buf.write('Paragraph #$i with **bold** and `inline_code_$i` content.');
-        await tester.pumpWidget(
-          buildHarness(buf.toString(), isStreaming: true),
-        );
+        scanner.advance(buf.toString());
       }
       sw.stop();
 
-      // 200 个段落恰好提交 199 个前置块，每个块仅构建 1 次
-      expect(
-        AgentMarkdownBody.debugCommittedBlockBuildCount,
-        totalParagraphs - 1,
-      );
-      // ignore: avoid_print
-      print(
-        '[Benchmark] AgentMarkdownBody 200-paragraph streaming: '
-        '${sw.elapsedMilliseconds}ms, '
-        'committedBlocks=${AgentMarkdownBody.debugCommittedBlockBuildCount}, '
-        'totalMarkdownBuilds=${AgentMarkdownBody.debugMarkdownBuildCount}',
-      );
+      final fullText = buf.toString();
+      expect(scanner.committedBlocks.length, totalParagraphs - 1);
+      // 每行最多被扫描一次，累计扫描字符数 <= 全文长度
+      expect(scanner.totalScannedChars, lessThanOrEqualTo(fullText.length));
+      expect(sw.elapsedMilliseconds, lessThan(200));
     });
   });
 }
