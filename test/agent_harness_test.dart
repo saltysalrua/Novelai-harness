@@ -1665,6 +1665,76 @@ void main() {
       expect(harness.steeringQueueLength, 0);
       expect(harness.followUpQueueLength, 0);
     });
+
+    test('promoteFollowUpToSteering 将顺延消息提前至下轮工具结束后发送，removeQueuedInput 可取消排队', () async {
+      final toolStarted = Completer<void>();
+      final allowToolFinish = Completer<void>();
+      final registry = ToolRegistry()
+        ..register(
+          _DelayedTestTool(
+            name: 'step_tool',
+            mode: ToolExecutionMode.parallel,
+            onExecute: () async {
+              toolStarted.complete();
+              await allowToolFinish.future;
+              return 'tool-done';
+            },
+          ),
+        );
+
+      var turn = 0;
+      final seenUserMessages = <List<String>>[];
+      final provider = MockLlmProvider((messages, _) {
+        turn++;
+        seenUserMessages.add([
+          for (final m in messages)
+            if (m.role == AgentRole.user) m.content,
+        ]);
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'step_tool', arguments: {}),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('完成回复 $turn')];
+      });
+
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'queue_promote',
+          name: 'QueuePromote',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['step_tool'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final eventsFuture = harness.send('初始任务').toList();
+      await toolStarted.future;
+
+      harness.enqueueFollowUp('提升插队消息');
+      harness.enqueueFollowUp('取消掉的消息');
+      harness.enqueueFollowUp('保留顺延消息');
+      expect(harness.queuedFollowUpInputs.length, 3);
+
+      final promoteId = harness.queuedFollowUpInputs[0].id;
+      final removeId = harness.queuedFollowUpInputs[1].id;
+      expect(harness.promoteFollowUpToSteering(promoteId), isTrue);
+      expect(harness.removeQueuedInput(removeId), isTrue);
+      expect(harness.queuedSteeringInputs.map((e) => e.text), ['提升插队消息']);
+      expect(harness.queuedFollowUpInputs.map((e) => e.text), ['保留顺延消息']);
+
+      allowToolFinish.complete();
+      await eventsFuture;
+
+      expect(turn, 3);
+      expect(seenUserMessages[1], ['初始任务', '提升插队消息']);
+      expect(seenUserMessages[2], ['初始任务', '提升插队消息', '保留顺延消息']);
+    });
   });
 }
 

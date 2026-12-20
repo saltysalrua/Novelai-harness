@@ -214,6 +214,11 @@ void main() {
     expect(sends, 0);
     expect(viewModel.chat.isChatStreaming, isTrue);
     expect(viewModel.chat.chatDraft, '还没发出的草稿');
+    // 生成中输入框有文字时，停止键原位切换为发送键；清空后恢复为停止键
+    expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat_stop_button')), findsNothing);
+    await tester.enterText(field, '');
+    await tester.pump();
     expect(find.byKey(const ValueKey('chat_stop_button')), findsOneWidget);
     // 草稿防抖落盘计时器必须走完，否则用例结束时仍有未触发的 Timer。
     await tester.pump(const Duration(milliseconds: 400));

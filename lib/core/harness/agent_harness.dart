@@ -111,12 +111,17 @@ class AgentHarness {
   void abort() => _activeRun?.cancel();
 
   /// 运行中的中途纠偏队列（下轮工具执行后立刻插队注入）与顺延追问队列（本轮结束后自动续接）
-  final Queue<_QueuedInput> _steeringQueue = Queue();
-  final Queue<_QueuedInput> _followUpQueue = Queue();
+  final Queue<QueuedAgentInput> _steeringQueue = Queue();
+  final Queue<QueuedAgentInput> _followUpQueue = Queue();
+  int _queuedInputSeq = 0;
 
   bool get isRunning => _activeRun != null;
   int get steeringQueueLength => _steeringQueue.length;
   int get followUpQueueLength => _followUpQueue.length;
+  List<QueuedAgentInput> get queuedSteeringInputs =>
+      List.unmodifiable(_steeringQueue);
+  List<QueuedAgentInput> get queuedFollowUpInputs =>
+      List.unmodifiable(_followUpQueue);
 
   /// 在 Agent 运行中排入一条中途纠偏消息（下一轮工具执行完立即注入）。
   void enqueueSteering(
@@ -127,7 +132,12 @@ class AgentHarness {
     final hasImages = images != null && images.isNotEmpty;
     if (text.trim().isEmpty && !hasImages) return;
     _steeringQueue.add(
-      _QueuedInput(text: text, images: images, llmContext: llmContext),
+      QueuedAgentInput(
+        id: 'q_${++_queuedInputSeq}',
+        text: text,
+        images: images,
+        llmContext: llmContext,
+      ),
     );
     onContextChanged?.call();
   }
@@ -141,9 +151,55 @@ class AgentHarness {
     final hasImages = images != null && images.isNotEmpty;
     if (text.trim().isEmpty && !hasImages) return;
     _followUpQueue.add(
-      _QueuedInput(text: text, images: images, llmContext: llmContext),
+      QueuedAgentInput(
+        id: 'q_${++_queuedInputSeq}',
+        text: text,
+        images: images,
+        llmContext: llmContext,
+      ),
     );
     onContextChanged?.call();
+  }
+
+  /// 将顺延队列中的指定消息提升至中途纠偏队列（在下一次工具执行结束后立即注入）。
+  bool promoteFollowUpToSteering(String id) {
+    QueuedAgentInput? matched;
+    for (final item in _followUpQueue) {
+      if (item.id == id) {
+        matched = item;
+        break;
+      }
+    }
+    if (matched == null) return false;
+    _followUpQueue.remove(matched);
+    _steeringQueue.add(matched);
+    onContextChanged?.call();
+    return true;
+  }
+
+  /// 从运行中队列移除指定消息（支持顺延队列与中途纠偏队列）。
+  bool removeQueuedInput(String id) {
+    var removed = false;
+    _followUpQueue.removeWhere((item) {
+      if (item.id == id) {
+        removed = true;
+        return true;
+      }
+      return false;
+    });
+    if (!removed) {
+      _steeringQueue.removeWhere((item) {
+        if (item.id == id) {
+          removed = true;
+          return true;
+        }
+        return false;
+      });
+    }
+    if (removed) {
+      onContextChanged?.call();
+    }
+    return removed;
   }
 
   /// 清空尚未消费的运行中队列。
@@ -584,7 +640,7 @@ class AgentHarness {
       int completedToolTurns = 0;
       bool wrapUpMode = false;
 
-      void appendQueuedInput(_QueuedInput input) {
+      void appendQueuedInput(QueuedAgentInput input) {
         _sendEpoch++;
         final msgId =
             'user_${DateTime.now().microsecondsSinceEpoch}_$_sendEpoch';
@@ -1283,12 +1339,15 @@ class AgentHarness {
   }
 }
 
-class _QueuedInput {
+/// 运行中排队等待发送的用户消息条目（供 UI 展示、提前插队或移除）
+class QueuedAgentInput {
+  final String id;
   final String text;
   final List<AgentMessageImage>? images;
   final String? llmContext;
 
-  const _QueuedInput({
+  const QueuedAgentInput({
+    required this.id,
     required this.text,
     this.images,
     this.llmContext,

@@ -3785,6 +3785,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatQueueSendTooltip => '加入队列发送';
 
   @override
+  String get chatQueuePromoteTooltip => '在下一次工具调用结束后立即发送';
+
+  @override
+  String get chatQueueSteerPendingBadge => '下轮工具后';
+
+  @override
+  String get chatQueueRemoveTooltip => '取消排队';
+
+  @override
+  String chatQueueImageSummary(int count) {
+    return '图片 ×$count';
+  }
+
+  @override
   String get cacheUsageUnreported => '未报告';
 
   @override

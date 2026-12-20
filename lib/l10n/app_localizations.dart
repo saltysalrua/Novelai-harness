@@ -6986,6 +6986,30 @@ abstract class AppLocalizations {
   /// **'加入队列发送'**
   String get chatQueueSendTooltip;
 
+  /// No description provided for @chatQueuePromoteTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'在下一次工具调用结束后立即发送'**
+  String get chatQueuePromoteTooltip;
+
+  /// No description provided for @chatQueueSteerPendingBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'下轮工具后'**
+  String get chatQueueSteerPendingBadge;
+
+  /// No description provided for @chatQueueRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消排队'**
+  String get chatQueueRemoveTooltip;
+
+  /// No description provided for @chatQueueImageSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片 ×{count}'**
+  String chatQueueImageSummary(int count);
+
   /// No description provided for @cacheUsageUnreported.
   ///
   /// In zh, this message translates to:

@@ -4071,6 +4071,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatQueueSendTooltip => 'Queue message';
 
   @override
+  String get chatQueuePromoteTooltip => 'Send right after next tool call';
+
+  @override
+  String get chatQueueSteerPendingBadge => 'Next tool';
+
+  @override
+  String get chatQueueRemoveTooltip => 'Remove from queue';
+
+  @override
+  String chatQueueImageSummary(int count) {
+    return '$count image(s)';
+  }
+
+  @override
   String get cacheUsageUnreported => 'Not reported';
 
   @override

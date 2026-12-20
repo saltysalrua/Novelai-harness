@@ -167,6 +167,10 @@ class ChatSessionController extends ChangeNotifier {
 
   int get queuedSteeringCount => _harness.steeringQueueLength;
   int get queuedFollowUpCount => _harness.followUpQueueLength;
+  List<QueuedAgentInput> get queuedSteeringInputs =>
+      _harness.queuedSteeringInputs;
+  List<QueuedAgentInput> get queuedFollowUpInputs =>
+      _harness.queuedFollowUpInputs;
 
   /// 流式对话瞬态文本控制器 (视图局部监听用)
   StreamingTextController get streamingText => _streamingText;
@@ -451,6 +455,20 @@ class ChatSessionController extends ChangeNotifier {
     }
     _broadcastLocal();
     return true;
+  }
+
+  /// 将等待回复结束后发送的队列消息提前至「下一次工具调用结束后立即发送」
+  bool promoteQueuedMessageToSteering(String id) {
+    final ok = _harness.promoteFollowUpToSteering(id);
+    if (ok) _broadcastLocal();
+    return ok;
+  }
+
+  /// 取消并移除指定排队消息
+  bool removeQueuedMessage(String id) {
+    final ok = _harness.removeQueuedInput(id);
+    if (ok) _broadcastLocal();
+    return ok;
   }
 
   /// 发送对话消息 (支持 Slash 命令行；[images] 为用户粘贴/上传的图片附件，
