@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
 
@@ -271,6 +273,155 @@ void main() {
       expect(res.isError, isFalse);
       expect(captured['target_categories'], ['Artist']);
       expect(res.content, contains('wlop'));
+    });
+
+    test('JSON Schema 规范完整（tags 含明确数组类型，含 min_cooc / queries）', () {
+      final tool = DanbooruTagsTool(service: _svc());
+      final props = tool.parameters['properties'] as Map<String, dynamic>;
+      final tagsSpec = props['tags'] as Map<String, dynamic>;
+      expect(tagsSpec['type'], 'array');
+      expect((tagsSpec['items'] as Map<String, dynamic>)['type'], 'string');
+      expect(props.containsKey('min_cooc'), isTrue);
+      expect(props.containsKey('queries'), isTrue);
+    });
+
+    test('弱类型参数、漏传 action、action 别名与数组内逗号串均正常容错', () async {
+      var capturedRelated = <String, dynamic>{};
+      final tool = DanbooruTagsTool(
+        service: DanbooruSearchService.forTesting(
+          baseUrl: 'http://test/api',
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/related')) {
+              capturedRelated =
+                  jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response.bytes(
+                utf8.encode(
+                  jsonEncode({
+                    'results': [
+                      {
+                        'tag': 'maid_headdress',
+                        'cn_name': '女仆发带',
+                        'category': 'General',
+                        'sources': ['maid'],
+                      },
+                    ],
+                  }),
+                ),
+                200,
+              );
+            }
+            return http.Response('{}', 500);
+          }),
+        ),
+        localTagSearcher: (query, {limit = 15, category}) async {
+          if (query == '白丝') {
+            return const [
+              TagSuggestion(
+                tag: 'white thighhighs',
+                category: DanbooruTagCategory.general,
+                postCount: 150000,
+                translation: '白丝',
+              ),
+            ];
+          }
+          if (query == '水手服') {
+            return const [
+              TagSuggestion(
+                tag: 'serafuku',
+                category: DanbooruTagCategory.general,
+                postCount: 200000,
+                translation: '水手服',
+              ),
+            ];
+          }
+          return const [];
+        },
+      );
+
+      // 1. 漏传 action + 逗号多词 query + 字符串 limit -> 自动推断 local 并批量查词
+      final batchLocal = await tool.execute('b1', {
+        'query': '白丝, 水手服',
+        'limit': '5',
+      });
+      expect(batchLocal.isError, isFalse);
+      expect(batchLocal.content, contains('white thighhighs'));
+      expect(batchLocal.content, contains('serafuku'));
+
+      // 2. 漏传 action 但传了 tags（含权重/中文/数组内逗号）+ 字符串布尔 -> 自动推断 related 并预解析中文种子
+      final autoRelated = await tool.execute('b2', {
+        'tags': ['1.2::maid::, 白丝'],
+        'include_wiki': 'false',
+        'limit': '4',
+        'category': ['General'],
+      });
+      expect(autoRelated.isError, isFalse);
+      expect(capturedRelated['tags'], ['maid', 'white_thighhighs']);
+      expect(autoRelated.content, contains('白丝 -> white_thighhighs'));
+    });
+
+    test('在线 search 失败时自动降级本地离线词典返回可用结果', () async {
+      final tool = DanbooruTagsTool(
+        service: _svc(routes: {'POST /api/search': '{}'}, status: 503),
+        localTagSearcher: (query, {limit = 15, category}) async {
+          if (query.contains('白丝')) {
+            return const [
+              TagSuggestion(
+                tag: 'white thighhighs',
+                category: DanbooruTagCategory.general,
+                postCount: 150000,
+                translation: '白丝',
+              ),
+            ];
+          }
+          return const [];
+        },
+      );
+
+      final res = await tool.execute('fb1', {
+        'action': 'semantic_search',
+        'query': '白丝 少女',
+      });
+      expect(res.isError, isFalse);
+      expect(res.content, contains('已自动降级为本地离线词典结果'));
+      expect(res.content, contains('white thighhighs'));
+    });
+
+    test('RunPipelineTool 调用旧拆分工具名自动路由到 danbooru_tags', () async {
+      final danbooruTool = DanbooruTagsTool(
+        service: _svc(
+          routes: {
+            'POST /api/search': jsonEncode({
+              'results': [
+                {
+                  'tag': 'silver_hair',
+                  'cn_name': '银发',
+                  'category': 'General',
+                  'count': 100000,
+                  'final_score': 0.9,
+                },
+              ],
+            }),
+          },
+        ),
+      );
+      final registry = ToolRegistry()..register(danbooruTool);
+      final pipeline = RunPipelineTool(
+        registry: registry,
+        isToolAllowed: (name) => name == 'danbooru_tags',
+      );
+      registry.register(pipeline);
+
+      final res = await pipeline.execute('p_legacy', {
+        'steps': [
+          {
+            'id': 's1',
+            'tool': 'danbooru_search_tags',
+            'args': {'query': '银发'},
+          },
+        ],
+      });
+      expect(res.isError, isFalse);
+      expect(res.content, contains('silver_hair'));
     });
   });
 }

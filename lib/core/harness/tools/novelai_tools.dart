@@ -497,14 +497,34 @@ class NovelAiSuggestTagsTool extends AgentTool {
   ) async {
     try {
       final config = await _configService.loadConfig();
-      final query = args['query'] as String? ?? '';
-      if (query.trim().isEmpty) {
+      final rawQuery = args['query'] ?? args['keyword'] ?? args['q'];
+      final query = switch (rawQuery) {
+        String s => s.trim(),
+        List l => l.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(', '),
+        null => '',
+        _ => rawQuery.toString().trim(),
+      };
+      if (query.isEmpty) {
         return ToolResult(
           toolCallId: toolCallId,
           content: '错误：查询词不能为空。',
           isError: true,
         );
       }
+      if (config.novelAiKey.trim().isEmpty) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '错误：未配置 NovelAI API Key，无法调用官方标签联想。',
+          isError: true,
+        );
+      }
+
+      final rawLimit = args['limit'];
+      final limit = (switch (rawLimit) {
+        num n => n.toInt(),
+        String s => int.tryParse(s.trim()) ?? 10,
+        _ => 10,
+      }).clamp(1, 30);
 
       final tags = await _repository.suggestTags(
         apiKey: config.novelAiKey,
@@ -520,7 +540,7 @@ class NovelAiSuggestTagsTool extends AgentTool {
 
       final buffer = StringBuffer();
       buffer.writeln('找到以下标签建议：');
-      for (final t in tags.take(10)) {
+      for (final t in tags.take(limit)) {
         buffer.writeln(
           '- ${t.tag} (用量: ${t.count}, 匹配度: ${(t.confidence * 100).toStringAsFixed(1)}%)',
         );

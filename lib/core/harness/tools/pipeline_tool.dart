@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../types.dart';
 import 'agent_tool.dart';
+import 'danbooru_search_tools.dart';
 
 /// 轻量纯 Dart CodeMode 编排工具：单轮内串联多步工具调用、变量拼装与中间结果过滤。
 ///
@@ -170,7 +171,19 @@ class RunPipelineTool extends AgentTool {
         continue;
       }
 
-      final targetTool = registry.get(toolName);
+      var resolvedToolName = toolName;
+      String? legacyDanbooruAction;
+      var targetTool = registry.get(resolvedToolName);
+      if (targetTool == null) {
+        final mappedAction = DanbooruTagsTool.legacyActionForToolName(
+          resolvedToolName,
+        );
+        if (mappedAction != null && registry.get('danbooru_tags') != null) {
+          resolvedToolName = 'danbooru_tags';
+          legacyDanbooruAction = mappedAction;
+          targetTool = registry.get(resolvedToolName);
+        }
+      }
       if (targetTool == null) {
         return ToolResult(
           toolCallId: toolCallId,
@@ -178,7 +191,7 @@ class RunPipelineTool extends AgentTool {
           isError: true,
         );
       }
-      if (isToolAllowed != null && !isToolAllowed!(toolName)) {
+      if (isToolAllowed != null && !isToolAllowed!(resolvedToolName)) {
         return ToolResult(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 的工具 "$toolName" 未在当前预设中启用。',
@@ -197,6 +210,9 @@ class RunPipelineTool extends AgentTool {
       final resolvedArgs = rawArgs is Map
           ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
           : <String, dynamic>{};
+      if (legacyDanbooruAction != null && !resolvedArgs.containsKey('action')) {
+        resolvedArgs['action'] = legacyDanbooruAction;
+      }
 
       final ToolResult stepResult;
       try {

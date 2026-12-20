@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../types.dart';
 import 'agent_tool.dart';
+import 'danbooru_search_tools.dart';
 
 /// 按需懒加载工具参数 Schema，减少首轮及每轮请求的工具定义 Token 占用。
 ///
@@ -59,10 +60,17 @@ class DescribeToolsTool extends AgentTool {
 
     if (requestedNames.isNotEmpty) {
       final byName = {for (final t in allowed) t.name: t};
+      final addedNames = <String>{};
       for (final req in requestedNames) {
-        final tool = byName[req];
-        if (tool != null) {
-          matched.add(tool);
+        final direct = byName[req];
+        if (direct != null) {
+          if (addedNames.add(direct.name)) matched.add(direct);
+          continue;
+        }
+        final legacyAction = DanbooruTagsTool.legacyActionForToolName(req);
+        final unified = legacyAction != null ? byName['danbooru_tags'] : null;
+        if (unified != null) {
+          if (addedNames.add(unified.name)) matched.add(unified);
         } else {
           missing.add(req);
         }

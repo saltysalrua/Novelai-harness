@@ -943,4 +943,92 @@ void main() {
       expect(otherFile.existsSync(), isTrue);
     });
   });
+
+  group('DanbooruSearchService 清洗与瞬态重试', () {
+    test('normalizeSeedTag 剥离权重、强调括号、反转义与分类前缀', () {
+      expect(
+        DanbooruSearchService.normalizeSeedTag('1.2::white thighhighs::'),
+        'white_thighhighs',
+      );
+      expect(DanbooruSearchService.normalizeSeedTag('{{maid}}'), 'maid');
+      expect(
+        DanbooruSearchService.normalizeSeedTag('(twintails:1.15)'),
+        'twintails',
+      );
+      expect(
+        DanbooruSearchService.normalizeSeedTag(r'hatsune_miku_\(vocaloid\)'),
+        'hatsune_miku_(vocaloid)',
+      );
+      expect(
+        DanbooruSearchService.normalizeSeedTag('artist: WLOP'),
+        'wlop',
+      );
+    });
+
+    test('503 休眠 HTML 页按 retryDelays 重试后成功，422 立即报错并提取 detail', () async {
+      var attempts = 0;
+      final svc = DanbooruSearchService.forTesting(
+        baseUrl: 'http://test/api',
+        retryDelays: const [Duration.zero, Duration.zero],
+        client: MockClient((req) async {
+          attempts++;
+          if (req.url.path.endsWith('/search')) {
+            if (attempts == 1) {
+              return http.Response('<html>Space sleeping</html>', 503);
+            }
+            return http.Response.bytes(
+              utf8.encode(jsonEncode(searchResponse)),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({'detail': 'invalid payload'}),
+            422,
+          );
+        }),
+      );
+
+      final res = await svc.searchTags('白色水手服');
+      expect(attempts, 2);
+      expect(res.first.tag, 'white_serafuku');
+
+      attempts = 0;
+      await expectLater(
+        svc.relatedTags(['maid']),
+        throwsA(
+          isA<DanbooruSearchException>()
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having((e) => e.message, 'message', contains('invalid payload')),
+        ),
+      );
+      expect(attempts, 1);
+    });
+
+    test('relatedTags 命中缓存时仍完整回填 corrections', () async {
+      var calls = 0;
+      final svc = DanbooruSearchService.forTesting(
+        baseUrl: 'http://test/api',
+        client: MockClient((req) async {
+          calls++;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                ...relatedResponse,
+                'corrections': {'twintail': 'twintails'},
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final c1 = <String, String>{};
+      final c2 = <String, String>{};
+      await svc.relatedTags(['twintail'], corrections: c1);
+      await svc.relatedTags(['twintail'], corrections: c2);
+      expect(calls, 1);
+      expect(c1['twintail'], 'twintails');
+      expect(c2['twintail'], 'twintails');
+    });
+  });
 }

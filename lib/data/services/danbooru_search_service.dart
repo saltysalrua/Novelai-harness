@@ -22,19 +22,23 @@ class DanbooruSearchService {
 
   DanbooruSearchService._()
     : _client = http.Client(),
-      _vectorIndex = DanbooruVectorIndexService.instance;
+      _vectorIndex = DanbooruVectorIndexService.instance,
+      _retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
 
   /// 测试或自定义部署用构造
   DanbooruSearchService.forTesting({
     http.Client? client,
     String? baseUrl,
     this._vectorIndex,
-  }) : _client = client ?? http.Client() {
+    List<Duration>? retryDelays,
+  }) : _client = client ?? http.Client(),
+       _retryDelays = retryDelays ?? const [] {
     if (baseUrl != null) _baseUrl = baseUrl;
   }
 
   final http.Client _client;
   final DanbooruVectorIndexService? _vectorIndex;
+  final List<Duration> _retryDelays;
   SemanticSearchConfig _semanticConfig = const SemanticSearchConfig();
 
   /// 服务基址 (DanbooruSearch HF Space 的 FastAPI 层，挂载在 /api 路径)
@@ -83,6 +87,65 @@ class DanbooruSearchService {
 
   /// 查询是否包含汉字 (供补全层分流在线增强路径)
   bool isCjkQuery(String s) => _isCjk(s);
+
+  /// 清洗并规范化单个种子标签（剥离权重/强调语法、转义反斜杠、常见前缀，空格转下划线）
+  static String normalizeSeedTag(String raw) {
+    var s = raw.trim();
+    if (s.isEmpty) return '';
+
+    // 剥离 NovelAI 数值权重语法: 1.2::tag:: / -1::tag::
+    final naiWeight = RegExp(r'^[+-]?\d+(?:\.\d+)?::(.*?)(?:::)?$');
+    final naiMatch = naiWeight.firstMatch(s);
+    if (naiMatch != null) {
+      s = (naiMatch.group(1) ?? '').trim();
+    }
+
+    // 剥离外层成对强调括号 {...} / [...] / (...) 及 SD 权重 (tag:1.2)
+    while (s.length >= 2) {
+      if ((s.startsWith('{') && s.endsWith('}')) ||
+          (s.startsWith('[') && s.endsWith(']'))) {
+        s = s.substring(1, s.length - 1).trim();
+        continue;
+      }
+      final sdWeight = RegExp(r'^\((.+):\s*[+-]?\d+(?:\.\d+)?\)$');
+      final sdMatch = sdWeight.firstMatch(s);
+      if (sdMatch != null) {
+        s = (sdMatch.group(1) ?? '').trim();
+        continue;
+      }
+      break;
+    }
+
+    // 反转义括号 \( -> ( , \) -> )
+    s = s.replaceAll(r'\(', '(').replaceAll(r'\)', ')');
+
+    // 剥离常见分类前缀 (artist: / character: / copyright: / tag:)
+    final prefixMatch = RegExp(
+      r'^(?:artist|character|copyright|general|meta|tag)\s*:\s*',
+      caseSensitive: false,
+    ).firstMatch(s);
+    if (prefixMatch != null) {
+      s = s.substring(prefixMatch.end).trim();
+    }
+
+    s = s.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
+    // 折叠连续下划线并去除首尾下划线
+    s = s.replaceAll(RegExp(r'_+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+    return s;
+  }
+
+  /// 清洗并去重种子标签列表
+  static List<String> normalizeSeedTags(Iterable<String> tags) {
+    final seen = <String>{};
+    final seeds = <String>[];
+    for (final raw in tags) {
+      final norm = normalizeSeedTag(raw);
+      if (norm.isNotEmpty && seen.add(norm)) {
+        seeds.add(norm);
+      }
+    }
+    return seeds;
+  }
 
   // ── 语义搜词 ──────────────────────────────────────────────
 
@@ -184,16 +247,16 @@ class DanbooruSearchService {
     List<DanbooruTagCategory>? categories,
     Map<String, String>? corrections,
   }) async {
-    final seeds = tags
-        .map((t) => t.trim().toLowerCase().replaceAll(' ', '_'))
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final seeds = normalizeSeedTags(tags);
     if (seeds.isEmpty) return const [];
 
     final cacheKey =
         'related|${seeds.join(',')}|$limit|$showNsfw|${categories?.map((c) => c.code).join(',')}';
     final hit = _cache[cacheKey];
-    if (hit is List<DanbooruRelatedTag>) return hit;
+    if (hit is _CachedTagResult<DanbooruRelatedTag>) {
+      if (corrections != null) corrections.addAll(hit.corrections);
+      return hit.results;
+    }
 
     final body = <String, dynamic>{
       'tags': seeds,
@@ -213,13 +276,15 @@ class DanbooruSearchService {
     };
 
     final data = await _postJson('/related', body, _relatedTimeout);
-    _collectCorrections(data, corrections);
+    final collected = <String, String>{};
+    _collectCorrections(data, collected);
+    if (corrections != null) corrections.addAll(collected);
     final results = (data['results'] as List<dynamic>? ?? [])
         .map((e) => DanbooruRelatedTag.fromJson(e as Map<String, dynamic>))
         .where((r) => r.tag.isNotEmpty)
         .toList();
 
-    _cachePut(cacheKey, results);
+    _cachePut(cacheKey, _CachedTagResult(results, collected));
     return results;
   }
 
@@ -233,15 +298,15 @@ class DanbooruSearchService {
     int minCooc = 3,
     Map<String, String>? corrections,
   }) async {
-    final seeds = tags
-        .map((t) => t.trim().toLowerCase().replaceAll(' ', '_'))
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final seeds = normalizeSeedTags(tags);
     if (seeds.isEmpty) return const [];
 
     final cacheKey = 'artists|${seeds.join(',')}|$limit|$minCooc';
     final hit = _cache[cacheKey];
-    if (hit is List<DanbooruArtistRecommendation>) return hit;
+    if (hit is _CachedTagResult<DanbooruArtistRecommendation>) {
+      if (corrections != null) corrections.addAll(hit.corrections);
+      return hit.results;
+    }
 
     final body = <String, dynamic>{
       'tags': seeds,
@@ -251,7 +316,9 @@ class DanbooruSearchService {
     };
 
     final data = await _postJson('/artists', body, _artistsTimeout);
-    _collectCorrections(data, corrections);
+    final collected = <String, String>{};
+    _collectCorrections(data, collected);
+    if (corrections != null) corrections.addAll(collected);
     final results = (data['results'] as List<dynamic>? ?? [])
         .map(
           (e) =>
@@ -260,7 +327,7 @@ class DanbooruSearchService {
         .where((r) => r.artist.isNotEmpty)
         .toList();
 
-    _cachePut(cacheKey, results);
+    _cachePut(cacheKey, _CachedTagResult(results, collected));
     return results;
   }
 
@@ -280,42 +347,119 @@ class DanbooruSearchService {
     }
   }
 
+  static bool _isTransientHttpStatus(int code) =>
+      code == 429 ||
+      code == 500 ||
+      code == 502 ||
+      code == 503 ||
+      code == 504 ||
+      (code >= 520 && code <= 524);
+
+  static String? _extractErrorDetail(String rawBody) {
+    final trimmed = rawBody.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('<!') || trimmed.toLowerCase().startsWith('<html')) {
+      return '在线服务暂时不可用或正在休眠唤醒';
+    }
+    try {
+      final parsed = jsonDecode(trimmed);
+      if (parsed is Map) {
+        final detail =
+            parsed['error'] ?? parsed['detail'] ?? parsed['message'];
+        if (detail != null) {
+          final text = detail.toString().trim();
+          if (text.isNotEmpty) return text;
+        }
+      }
+    } catch (_) {}
+    return trimmed.length > 160 ? '${trimmed.substring(0, 160)}…' : trimmed;
+  }
+
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> body,
     Duration timeout,
   ) async {
-    try {
-      final resp = await _client
-          .post(
-            Uri.parse('$_baseUrl$path'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(body),
-          )
-          .timeout(timeout);
+    final maxAttempts = _retryDelays.length + 1;
+    final encodedBody = jsonEncode(body);
+    final uri = Uri.parse('$_baseUrl$path');
 
-      if (resp.statusCode != 200) {
-        throw DanbooruSearchException(
-          '服务返回 HTTP ${resp.statusCode}',
-          statusCode: resp.statusCode,
-        );
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      final hasRetryLeft = attempt < _retryDelays.length;
+      try {
+        final resp = await _client
+            .post(
+              uri,
+              headers: const {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: encodedBody,
+            )
+            .timeout(timeout);
+
+        final rawText = utf8.decode(resp.bodyBytes, allowMalformed: true);
+        if (resp.statusCode != 200) {
+          if (hasRetryLeft && _isTransientHttpStatus(resp.statusCode)) {
+            await Future<void>.delayed(_retryDelays[attempt]);
+            continue;
+          }
+          final detail = _extractErrorDetail(rawText);
+          throw DanbooruSearchException(
+            detail != null
+                ? '服务返回 HTTP ${resp.statusCode} ($detail)'
+                : '服务返回 HTTP ${resp.statusCode}',
+            statusCode: resp.statusCode,
+          );
+        }
+
+        final trimmed = rawText.trim();
+        if (trimmed.startsWith('<!') ||
+            trimmed.toLowerCase().startsWith('<html')) {
+          if (hasRetryLeft) {
+            await Future<void>.delayed(_retryDelays[attempt]);
+            continue;
+          }
+          throw const DanbooruSearchException('在线服务返回非 JSON 页面，可能正在休眠或维护');
+        }
+
+        final dynamic decoded;
+        try {
+          decoded = jsonDecode(trimmed);
+        } on FormatException {
+          if (hasRetryLeft) {
+            await Future<void>.delayed(_retryDelays[attempt]);
+            continue;
+          }
+          throw const DanbooruSearchException('服务返回 JSON 格式异常');
+        }
+
+        if (decoded is! Map<String, dynamic>) {
+          throw const DanbooruSearchException('服务返回格式异常');
+        }
+        // 纠错后仍无有效标签时服务端返回 {"error": ...}
+        if (decoded.containsKey('error')) {
+          final invalid = decoded['invalid_tags'];
+          final invalidHint = invalid is List && invalid.isNotEmpty
+              ? '（无效标签: ${invalid.join(', ')}）'
+              : '';
+          throw DanbooruSearchException('${decoded['error']}$invalidHint');
+        }
+        return decoded;
+      } on DanbooruSearchException {
+        rethrow;
+      } on TimeoutException {
+        throw const DanbooruSearchException('请求超时，服务可能正在唤醒或繁忙');
+      } catch (e) {
+        if (hasRetryLeft) {
+          await Future<void>.delayed(_retryDelays[attempt]);
+          continue;
+        }
+        throw DanbooruSearchException('网络请求失败: $e');
       }
-      final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
-      if (decoded is! Map<String, dynamic>) {
-        throw const DanbooruSearchException('服务返回格式异常');
-      }
-      // 纠错后仍无有效标签时服务端返回 {"error": ...}
-      if (decoded.containsKey('error')) {
-        throw DanbooruSearchException(decoded['error'].toString());
-      }
-      return decoded;
-    } on DanbooruSearchException {
-      rethrow;
-    } on TimeoutException {
-      throw const DanbooruSearchException('请求超时，服务可能正在唤醒或繁忙');
-    } catch (e) {
-      throw DanbooruSearchException('网络请求失败: $e');
     }
+
+    throw const DanbooruSearchException('请求失败');
   }
 
   /// 收集服务端的标签拼写纠错映射 (原词 -> 规范标签)
@@ -333,6 +477,13 @@ class DanbooruSearchService {
   }
 
   void dispose() => _client.close();
+}
+
+class _CachedTagResult<T> {
+  final List<T> results;
+  final Map<String, String> corrections;
+
+  const _CachedTagResult(this.results, this.corrections);
 }
 
 /// DanbooruSearch 服务异常

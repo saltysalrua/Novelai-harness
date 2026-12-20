@@ -9,6 +9,7 @@ import 'reply_marker.dart';
 import 'session_recorder.dart';
 import 'skills/skills.dart';
 import 'tools/agent_tool.dart';
+import 'tools/danbooru_search_tools.dart';
 import 'types.dart';
 import 'context_memory.dart';
 
@@ -332,7 +333,18 @@ class AgentHarness {
     final args = props.keys
         .map((k) {
           final name = k.toString();
-          return requiredSet.contains(name) ? name : '$name?';
+          final suffix = requiredSet.contains(name) ? '' : '?';
+          final spec = props[k];
+          if (name == 'action' && spec is Map) {
+            final rawEnum = spec['enum'];
+            if (rawEnum is List &&
+                rawEnum.isNotEmpty &&
+                rawEnum.length <= 12) {
+              final values = rawEnum.map((e) => e.toString()).join('|');
+              return '$name$suffix=$values';
+            }
+          }
+          return '$name$suffix';
         })
         .join(', ');
     return '${tool.name}($args): ${tool.label}';
@@ -421,8 +433,8 @@ class AgentHarness {
     }
     if (enabledTools.any((t) => t.name == 'danbooru_tags')) {
       buffer.writeln(
-        '需要查询常规 Danbooru / NovelAI 标签时，优先调用 danbooru_tags(action: "local") 离线秒查；'
-        '复杂自然语言语义搜词、共现关联或画师推荐再调用 search / related / artists。',
+        '查询常规 Danbooru / NovelAI 标签时，优先使用 danbooru_tags(action: "local", query: "...") 离线秒查（支持逗号分隔多词或 queries 数组）；'
+        '复杂自然语言描述用 action: "search"，共现关联/画师推荐用 action: "related" / "artists" 并传 tags（未展开顶层 Schema 时经由 run_pipeline 调用）。',
       );
     }
     return buffer.toString();
@@ -1051,7 +1063,20 @@ class AgentHarness {
     required Set<String> allowedToolNames,
     required _HarnessRun run,
   }) async {
-    final tool = tools.get(call.name);
+    var targetName = call.name;
+    var effectiveArgs = call.arguments;
+    var tool = tools.get(targetName);
+    if (tool == null) {
+      final legacyAction = DanbooruTagsTool.legacyActionForToolName(targetName);
+      if (legacyAction != null && tools.get('danbooru_tags') != null) {
+        targetName = 'danbooru_tags';
+        tool = tools.get(targetName);
+        effectiveArgs = {
+          ...call.arguments,
+          'action': legacyAction,
+        };
+      }
+    }
     if (run.isCancelled) {
       return ToolResult(
         toolCallId: call.id,
@@ -1068,8 +1093,8 @@ class AgentHarness {
         isError: true,
       );
     }
-    if (!allowedToolNames.contains(call.name) ||
-        !currentPreset.isToolEnabled(call.name)) {
+    if (!allowedToolNames.contains(targetName) ||
+        !currentPreset.isToolEnabled(targetName)) {
       return ToolResult(
         toolCallId: call.id,
         toolName: call.name,
@@ -1079,7 +1104,7 @@ class AgentHarness {
     }
     Future<ToolResult> executeSafely() async {
       try {
-        return await tool.execute(call.id, call.arguments);
+        return await tool!.execute(call.id, effectiveArgs);
       } catch (e) {
         return ToolResult(
           toolCallId: call.id,
