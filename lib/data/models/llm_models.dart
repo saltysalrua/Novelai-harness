@@ -353,12 +353,12 @@ class LlmProviderConfig {
     );
   }
 
+  /// 仅序列化非敏感元数据；`apiKey` 由 `ConfigService` 独立写入 `SecretStore`。
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'baseUrl': baseUrl,
     'protocol': protocol.id,
-    'apiKey': apiKey,
     'models': models.map((m) => m.toJson()).toList(),
     'activeModelId': activeModelId.isNotEmpty
         ? activeModelId

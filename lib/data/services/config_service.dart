@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
@@ -35,10 +35,17 @@ abstract class _ConfigServiceCore {
     SecretStore? secretStore,
   }) : _imageStorageDirectories =
            imageStorageDirectoryService ?? ImageStorageDirectoryService(),
-       _secretStore = secretStore ?? const SharedPreferencesSecretStore();
+       _secretStore = secretStore ?? FlutterSecureStorageSecretStore();
 
   final ImageStorageDirectoryService _imageStorageDirectories;
   final SecretStore _secretStore;
+  SecretStoreException? _secretStoreWarning;
+
+  /// 最近一次加载或保存配置时遇到的系统安全存储告警（若为 null 则表示正常）。
+  SecretStoreException? get secretStoreWarning => _secretStoreWarning;
+
+  // ignore: deprecated_member_use_from_same_package
+  bool get _usesSeparateSecretStore => _secretStore is! SharedPreferencesSecretStore;
 
   /// 启动与设置变更共用：安卓需真实读写探测，失败回退应用文档目录。
   Future<String> resolveImageSaveDirectory(String configuredDirectory) =>
@@ -229,6 +236,21 @@ abstract class _ConfigServiceCore {
   static const String _keyCustomTools = 'agent_custom_tools_json';
   static const String _keyMcpServers = 'agent_mcp_servers_json';
 
+  static const String _keyLlmProviderApiKeyPrefix =
+      'novelai_llm_provider_api_key_';
+  static const String _keyMcpServerHeadersPrefix =
+      'novelai_mcp_server_headers_';
+  static const String _keyMcpServerEnvPrefix = 'novelai_mcp_server_env_';
+
+  static String llmProviderApiKeySecretKey(String providerId) =>
+      '$_keyLlmProviderApiKeyPrefix$providerId';
+
+  static String mcpServerHeadersSecretKey(String serverId) =>
+      '$_keyMcpServerHeadersPrefix$serverId';
+
+  static String mcpServerEnvSecretKey(String serverId) =>
+      '$_keyMcpServerEnvPrefix$serverId';
+
   String _canonicalizeSelectedModelId(
     List<LlmProviderConfig> providers,
     String providerId,
@@ -254,11 +276,14 @@ abstract class _ConfigServiceCore {
   Future<AppConfig> _loadConfig({
     required bool tolerateStorageDirectoryFailure,
   }) async {
+    _secretStoreWarning = null;
     final prefs = await SharedPreferences.getInstance();
 
-    String naiKey = await _secretStore.read(_keyNovelAiKey) ?? '';
-    final String anySearchKey =
-        await _secretStore.read(_keyAnySearchApiKey) ?? '';
+    String naiKey = await _readOrMigrateSecret(prefs, _keyNovelAiKey);
+    final String anySearchKey = await _readOrMigrateSecret(
+      prefs,
+      _keyAnySearchApiKey,
+    );
     String prefix = prefs.getString(_keyPrefix) ?? '';
     String suffix = prefs.getString(_keySuffix) ?? '';
     String negative = prefs.getString(_keyNegative) ?? '';
@@ -380,15 +405,58 @@ abstract class _ConfigServiceCore {
       saveDir = '';
     }
 
-    // LLM 多供应商配置加载与平滑迁移
+    // LLM 多供应商配置加载与平滑迁移（API Key 独立走 SecretStore）
     List<LlmProviderConfig> providers = [];
     final providersJson = prefs.getString(_keyLlmProviders);
     if (providersJson != null && providersJson.isNotEmpty) {
       try {
         final decoded = jsonDecode(providersJson) as List<dynamic>;
-        providers = decoded
-            .map((e) => LlmProviderConfig.fromJson(e as Map<String, dynamic>))
-            .toList();
+        var needsProvidersJsonRewrite = false;
+        for (final item in decoded) {
+          if (item is! Map) continue;
+          final rawMap = Map<String, dynamic>.from(item);
+          if (rawMap.containsKey('apiKey')) {
+            needsProvidersJsonRewrite = true;
+          }
+          final parsed = LlmProviderConfig.fromJson(rawMap);
+          final secretKey = llmProviderApiKeySecretKey(parsed.id);
+          String? storedKey;
+          try {
+            storedKey = await _secretStore.read(secretKey);
+          } on SecretStoreException catch (error) {
+            _secretStoreWarning ??= error;
+          }
+          final String resolvedKey;
+          if (storedKey != null && storedKey.isNotEmpty) {
+            resolvedKey = storedKey;
+          } else if (parsed.apiKey.isNotEmpty) {
+            try {
+              await _secretStore.write(secretKey, parsed.apiKey);
+            } on SecretStoreException catch (error) {
+              _secretStoreWarning ??= error;
+              needsProvidersJsonRewrite = false;
+            }
+            resolvedKey = parsed.apiKey;
+          } else {
+            resolvedKey = '';
+          }
+          providers.add(parsed.copyWith(apiKey: resolvedKey));
+        }
+        if (needsProvidersJsonRewrite &&
+            _usesSeparateSecretStore &&
+            _secretStoreWarning == null) {
+          await _enqueueWrite(
+            () => prefs.setString(
+              _keyLlmProviders,
+              jsonEncode(providers.map((p) => p.toJson()).toList()),
+            ),
+          );
+        }
+        if (_usesSeparateSecretStore &&
+            _secretStoreWarning == null &&
+            prefs.containsKey(_keyLlmApiKey)) {
+          await _enqueueWrite(() => prefs.remove(_keyLlmApiKey));
+        }
       } catch (_) {}
     }
 
@@ -397,13 +465,45 @@ abstract class _ConfigServiceCore {
       final legacyBase =
           prefs.getString(_keyLlmBaseUrl) ??
           LlmProviderConfig.defaultDeepSeekProvider.baseUrl;
-      final legacyKey =
-          prefs.getString(_keyLlmApiKey) ??
-          (_autoImportCredentials
-              ? Platform.environment['DEEPSEEK_API_KEY'] ??
-                    Platform.environment['OPENAI_API_KEY']
-              : null) ??
-          '';
+      final deepSeekSecretKey = llmProviderApiKeySecretKey('deepseek');
+      String? storedDeepSeekKey;
+      try {
+        storedDeepSeekKey = await _secretStore.read(deepSeekSecretKey);
+      } on SecretStoreException catch (error) {
+        _secretStoreWarning ??= error;
+      }
+      final legacyPrefsKey = prefs.getString(_keyLlmApiKey);
+      final String legacyKey;
+      if (storedDeepSeekKey != null && storedDeepSeekKey.isNotEmpty) {
+        legacyKey = storedDeepSeekKey;
+        if (_usesSeparateSecretStore && legacyPrefsKey != null) {
+          await _enqueueWrite(() => prefs.remove(_keyLlmApiKey));
+        }
+      } else if (legacyPrefsKey != null && legacyPrefsKey.isNotEmpty) {
+        var migrated = false;
+        try {
+          await _secretStore.write(deepSeekSecretKey, legacyPrefsKey);
+          migrated = true;
+        } on SecretStoreException catch (error) {
+          _secretStoreWarning ??= error;
+        }
+        if (migrated && _usesSeparateSecretStore) {
+          await _enqueueWrite(() => prefs.remove(_keyLlmApiKey));
+        }
+        legacyKey = legacyPrefsKey;
+      } else {
+        if (_usesSeparateSecretStore &&
+            _secretStoreWarning == null &&
+            legacyPrefsKey != null) {
+          await _enqueueWrite(() => prefs.remove(_keyLlmApiKey));
+        }
+        legacyKey =
+            (_autoImportCredentials
+                ? Platform.environment['DEEPSEEK_API_KEY'] ??
+                      Platform.environment['OPENAI_API_KEY']
+                : null) ??
+            '';
+      }
       final legacyModel = prefs.getString(_keyLlmModel);
       final legacyTemp = prefs.getDouble(_keyLlmTemperature) ?? 1.0;
       final legacyProviderJson = <String, dynamic>{
@@ -494,16 +594,42 @@ abstract class _ConfigServiceCore {
       } catch (_) {}
     }
 
-    // MCP 服务列表加载
+    // MCP 服务列表加载（headers 与 env 独立走 SecretStore，旧明文项懒迁移并清洗）
     List<McpServerConfig> mcpServers = [];
     final mcpServersJson = prefs.getString(_keyMcpServers);
     if (mcpServersJson != null && mcpServersJson.isNotEmpty) {
       try {
         final decoded = jsonDecode(mcpServersJson) as List<dynamic>;
-        mcpServers = decoded
-            .whereType<Map<String, dynamic>>()
-            .map(McpServerConfig.fromJson)
-            .toList();
+        var needsMcpJsonRewrite = false;
+        for (final item in decoded) {
+          if (item is! Map) continue;
+          final rawMap = Map<String, dynamic>.from(item);
+          if (rawMap.containsKey('headers') || rawMap.containsKey('env')) {
+            needsMcpJsonRewrite = true;
+          }
+          final parsed = McpServerConfig.fromJson(rawMap);
+          final resolvedHeaders = await _readOrMigrateSecretMap(
+            mcpServerHeadersSecretKey(parsed.id),
+            parsed.headers,
+          );
+          final resolvedEnv = await _readOrMigrateSecretMap(
+            mcpServerEnvSecretKey(parsed.id),
+            parsed.env,
+          );
+          mcpServers.add(
+            parsed.copyWith(headers: resolvedHeaders, env: resolvedEnv),
+          );
+        }
+        if (needsMcpJsonRewrite &&
+            _usesSeparateSecretStore &&
+            _secretStoreWarning == null) {
+          await _enqueueWrite(
+            () => prefs.setString(
+              _keyMcpServers,
+              jsonEncode(mcpServers.map((s) => s.toJson()).toList()),
+            ),
+          );
+        }
       } catch (_) {}
     }
 
@@ -521,8 +647,10 @@ abstract class _ConfigServiceCore {
     final String comfyScheduler = prefs.getString(_keyComfyUiScheduler) ?? '';
     final String promptSyncEndpoint =
         prefs.getString(_keyPromptSyncEndpoint) ?? '';
-    final String promptSyncToken =
-        await _secretStore.read(_keyPromptSyncToken) ?? '';
+    final String promptSyncToken = await _readOrMigrateSecret(
+      prefs,
+      _keyPromptSyncToken,
+    );
     final String promptSyncNamespace =
         prefs.getString(_keyPromptSyncNamespace) ?? 'default';
     final bool promptSyncAutoEnabled =
@@ -540,8 +668,10 @@ abstract class _ConfigServiceCore {
         : CloudSyncScope.toIdList(CloudSyncScope.defaultEnabled);
     final bool cloudSyncSecretsE2ee =
         prefs.getBool(_keyCloudSyncSecretsE2ee) ?? false;
-    final String cloudSyncE2eePassphrase =
-        await _secretStore.read(_keyCloudSyncE2eePassphrase) ?? '';
+    final String cloudSyncE2eePassphrase = await _readOrMigrateSecret(
+      prefs,
+      _keyCloudSyncE2eePassphrase,
+    );
     final bool cloudSyncIncludeSessionImages =
         prefs.getBool(_keyCloudSyncIncludeSessionImages) ?? false;
     final int cloudSyncDailyRequestBudget =
@@ -551,10 +681,14 @@ abstract class _ConfigServiceCore {
               CloudSyncConfig.minDailyRequestBudget,
               CloudSyncConfig.maxDailyRequestBudget,
             );
-    final String semanticEmbeddingKey =
-        await _secretStore.read(_keySemanticEmbeddingApiKey) ?? '';
-    final String semanticRerankKey =
-        await _secretStore.read(_keySemanticRerankApiKey) ?? '';
+    final String semanticEmbeddingKey = await _readOrMigrateSecret(
+      prefs,
+      _keySemanticEmbeddingApiKey,
+    );
+    final String semanticRerankKey = await _readOrMigrateSecret(
+      prefs,
+      _keySemanticRerankApiKey,
+    );
     Map<String, dynamic>? mobileDockJson;
     final rawMobileDockJson = prefs.getString(_keyMobileDockConfig);
     if (rawMobileDockJson != null && rawMobileDockJson.trim().isNotEmpty) {
@@ -749,7 +883,16 @@ abstract class _ConfigServiceCore {
     final mcpServersJson = jsonEncode(
       config.mcpServers.map((s) => s.toJson()).toList(),
     );
-    final secrets = <String, String>{
+    final previousProviderIds = _extractIdsFromJsonList(
+      prefs.getString(_keyLlmProviders),
+    );
+    final previousMcpServerIds = _extractIdsFromJsonList(
+      prefs.getString(_keyMcpServers),
+    );
+    final currentProviderIds = {for (final p in config.llmProviders) p.id};
+    final currentMcpServerIds = {for (final s in config.mcpServers) s.id};
+
+    final topLevelSecrets = <String, String>{
       _keyNovelAiKey: config.novelAiKey,
       _keyAnySearchApiKey: config.anySearchApiKey,
       _keyPromptSyncToken: config.promptSyncToken,
@@ -757,8 +900,49 @@ abstract class _ConfigServiceCore {
       _keySemanticEmbeddingApiKey: config.semanticSearch.embeddingApiKey,
       _keySemanticRerankApiKey: config.semanticSearch.rerankApiKey,
     };
-    for (final entry in secrets.entries) {
-      await _saveChangedSecret(entry.key, entry.value);
+    final secrets = <String, String>{
+      ...topLevelSecrets,
+      for (final provider in config.llmProviders)
+        llmProviderApiKeySecretKey(provider.id): provider.apiKey,
+      for (final removedId in previousProviderIds.difference(
+        currentProviderIds,
+      ))
+        llmProviderApiKeySecretKey(removedId): '',
+      for (final server in config.mcpServers) ...{
+        mcpServerHeadersSecretKey(server.id): server.headers.isEmpty
+            ? ''
+            : jsonEncode(server.headers),
+        mcpServerEnvSecretKey(server.id): server.env.isEmpty
+            ? ''
+            : jsonEncode(server.env),
+      },
+      for (final removedId in previousMcpServerIds.difference(
+        currentMcpServerIds,
+      )) ...{
+        mcpServerHeadersSecretKey(removedId): '',
+        mcpServerEnvSecretKey(removedId): '',
+      },
+    };
+    SecretStoreException? secretSaveError;
+    final hasAnyNonEmptySecret = secrets.values.any((v) => v.isNotEmpty);
+    try {
+      for (final entry in secrets.entries) {
+        await _saveChangedSecret(entry.key, entry.value);
+      }
+      _secretStoreWarning = null;
+      if (_usesSeparateSecretStore) {
+        for (final legacyKey in topLevelSecrets.keys) {
+          if (prefs.containsKey(legacyKey)) {
+            await prefs.remove(legacyKey);
+          }
+        }
+        if (prefs.containsKey(_keyLlmApiKey)) {
+          await prefs.remove(_keyLlmApiKey);
+        }
+      }
+    } on SecretStoreException catch (error) {
+      _secretStoreWarning = error;
+      secretSaveError = error;
     }
     final values = <String, Object?>{
       _keyModel: config.defaultModel.id,
@@ -853,22 +1037,122 @@ abstract class _ConfigServiceCore {
       _keyCustomTools: customToolsJson,
       _keyMcpServers: mcpServersJson,
       _keyLlmBaseUrl: active.baseUrl,
-      _keyLlmApiKey: active.apiKey,
       _keyLlmModel: active.activeModel.id,
       _keyLlmTemperature: active.activeModel.temperature,
     };
     for (final entry in values.entries) {
       await _saveChangedPreference(prefs, entry.key, entry.value);
     }
+    if (secretSaveError != null && hasAnyNonEmptySecret) {
+      throw secretSaveError;
+    }
+  }
+
+  static Set<String> _extractIdsFromJsonList(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return {
+          for (final item in decoded)
+            if (item is Map && item['id'] is String)
+              (item['id'] as String).trim(),
+        }..removeWhere((id) => id.isEmpty);
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  static Map<String, String> _parseSecretStringMap(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return {
+          for (final entry in decoded.entries)
+            if (entry.key.toString().trim().isNotEmpty)
+              entry.key.toString().trim(): entry.value?.toString() ?? '',
+        };
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  Future<String> _readOrMigrateSecret(
+    SharedPreferences prefs,
+    String key,
+  ) async {
+    final legacy = prefs.getString(key);
+    String? stored;
+    try {
+      stored = await _secretStore.read(key);
+    } on SecretStoreException catch (error) {
+      _secretStoreWarning ??= error;
+      return legacy ?? '';
+    }
+    if (!_usesSeparateSecretStore) {
+      return stored ?? '';
+    }
+    if (stored != null && stored.isNotEmpty) {
+      if (legacy != null) {
+        await _enqueueWrite(() => prefs.remove(key));
+      }
+      return stored;
+    }
+    if (legacy != null && legacy.isNotEmpty) {
+      try {
+        await _secretStore.write(key, legacy);
+        await _enqueueWrite(() => prefs.remove(key));
+      } on SecretStoreException catch (error) {
+        _secretStoreWarning ??= error;
+      }
+      return legacy;
+    }
+    if (legacy != null) {
+      await _enqueueWrite(() => prefs.remove(key));
+    }
+    return stored ?? '';
+  }
+
+  Future<Map<String, String>> _readOrMigrateSecretMap(
+    String key,
+    Map<String, String> legacyMap,
+  ) async {
+    String? storedRaw;
+    try {
+      storedRaw = await _secretStore.read(key);
+    } on SecretStoreException catch (error) {
+      _secretStoreWarning ??= error;
+      return legacyMap.isEmpty
+          ? const {}
+          : Map<String, String>.from(legacyMap);
+    }
+    final storedMap = _parseSecretStringMap(storedRaw);
+    if (storedMap.isNotEmpty) {
+      return storedMap;
+    }
+    if (legacyMap.isNotEmpty) {
+      try {
+        await _secretStore.write(key, jsonEncode(legacyMap));
+      } on SecretStoreException catch (error) {
+        _secretStoreWarning ??= error;
+      }
+      return Map<String, String>.from(legacyMap);
+    }
+    return const {};
   }
 
   Future<void> _saveChangedSecret(String key, String value) async {
-    final current = await _secretStore.read(key);
+    final current = await _secretStore.read(key) ?? '';
     if (current == value && !_unconfirmedPreferenceKeys.contains(key)) {
       return;
     }
     _unconfirmedPreferenceKeys.add(key);
-    await _secretStore.write(key, value);
+    if (value.isEmpty) {
+      await _secretStore.delete(key);
+    } else {
+      await _secretStore.write(key, value);
+    }
     _unconfirmedPreferenceKeys.remove(key);
   }
 

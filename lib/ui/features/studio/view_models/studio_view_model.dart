@@ -34,6 +34,7 @@ import '../../../../data/services/rtx_upscale_service.dart';
 import '../../../../data/services/prompt_library_service.dart';
 import '../../../../data/services/prompt_library_sync_service.dart';
 import '../../../../data/services/prompt_library_vector_service.dart';
+import '../../../../data/services/secret_store.dart';
 import '../../../../data/services/session_log_service.dart';
 import '../../../../data/services/skill_package_service.dart';
 import '../../../../data/services/tag_dictionary_update_service.dart';
@@ -289,6 +290,15 @@ class StudioViewModel extends ChangeNotifier
         notify: false,
       );
     }
+    final secretStoreWarning = _configService.secretStoreWarning;
+    if (secretStoreWarning != null) {
+      reportError(
+        secretStoreWarning.message,
+        source: AppNoticeSource.storage,
+        level: AppNoticeLevel.warning,
+        notify: false,
+      );
+    }
     _syncGalleryExportHook();
 
     // 阶段 1：单次读取全部布局、草稿与工作台参数，尽快呈现正确工作台骨架。
@@ -500,6 +510,12 @@ class StudioViewModel extends ChangeNotifier
     super.notifyListeners();
   }
 
+  static Map<String, String> _sortedStringMap(Map<String, String> input) {
+    if (input.length <= 1) return input;
+    final keys = input.keys.toList(growable: false)..sort();
+    return {for (final k in keys) k: input[k]!};
+  }
+
   static bool _jsonListChanged<T>(
     List<T> a,
     List<T> b,
@@ -510,6 +526,10 @@ class StudioViewModel extends ChangeNotifier
     return jsonEncode(a.map(toJson).toList(growable: false)) !=
         jsonEncode(b.map(toJson).toList(growable: false));
   }
+
+  @visibleForTesting
+  static bool harnessConfigChanged(AppConfig old, AppConfig next) =>
+      _harnessConfigChanged(old, next);
 
   static bool _harnessConfigChanged(AppConfig old, AppConfig next) {
     if (old.activeLlmProviderId != next.activeLlmProviderId ||
@@ -526,7 +546,7 @@ class StudioViewModel extends ChangeNotifier
     return _jsonListChanged(
           old.llmProviders,
           next.llmProviders,
-          (e) => e.toJson(),
+          (e) => {...e.toJson(), 'apiKey': e.apiKey},
         ) ||
         _jsonListChanged(old.presets, next.presets, (e) => e.toJson()) ||
         _jsonListChanged(
@@ -537,8 +557,20 @@ class StudioViewModel extends ChangeNotifier
         _jsonListChanged(old.customTools, next.customTools, (e) => e.toJson());
   }
 
+  @visibleForTesting
+  static bool mcpServersChanged(AppConfig old, AppConfig next) =>
+      _mcpServersChanged(old, next);
+
   static bool _mcpServersChanged(AppConfig old, AppConfig next) =>
-      _jsonListChanged(old.mcpServers, next.mcpServers, (e) => e.toJson());
+      _jsonListChanged(
+        old.mcpServers,
+        next.mcpServers,
+        (e) => {
+          ...e.toJson(),
+          'headers': _sortedStringMap(e.headers),
+          'env': _sortedStringMap(e.env),
+        },
+      );
 
   /// 保存全局配置
   @override
@@ -585,7 +617,16 @@ class StudioViewModel extends ChangeNotifier
     _configSaveDebounceTimer = null;
     _configDirty = false;
     _lastConfigSave = _configService.saveConfig(newConfig);
-    await _lastConfigSave;
+    try {
+      await _lastConfigSave;
+    } on SecretStoreException catch (error) {
+      if (_disposed) return;
+      reportError(
+        error.message,
+        source: AppNoticeSource.storage,
+        level: AppNoticeLevel.warning,
+      );
+    }
     if (_disposed) return;
 
     var needsPostSaveNotify = false;
