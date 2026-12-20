@@ -722,3 +722,78 @@ test('v2 batch pull/push supports multi-scope merge, cursor short-circuit, repla
   assert.equal((await handleRequest(authedRequest(`/api/blobs/${blobHash}`), env)).status, 200);
   assert.equal((await handleRequest(authedRequest(`/api/blobs/${orphanHash}`), env)).status, 404);
 });
+
+test('sessions scope rejects path traversal in docKey and payload.sessionId', async () => {
+  const db = createD1Mock(schemaSql);
+  const env = makeEnv(db);
+
+  const badDocKeyRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        documents: {
+          sessions: [
+            {
+              docKey: 'session:a/../../canary_session',
+              payload: { sessionId: 'safe-id', inline: true, jsonl: '{}' },
+              updatedAt: '2026-12-20T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(badDocKeyRes.status, 400);
+
+  const badPayloadRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        documents: {
+          sessions: [
+            {
+              docKey: 'session:550e8400-e29b-41d4-a716-446655440000',
+              payload: { sessionId: '../escape', inline: true, jsonl: '{}' },
+              updatedAt: '2026-12-20T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(badPayloadRes.status, 400);
+
+  const validRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        documents: {
+          sessions: [
+            {
+              docKey: 'session:550e8400-e29b-41d4-a716-446655440000',
+              payload: {
+                sessionId: '550e8400-e29b-41d4-a716-446655440000',
+                inline: true,
+                jsonl: '{}',
+              },
+              updatedAt: '2026-12-20T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(validRes.status, 200);
+});

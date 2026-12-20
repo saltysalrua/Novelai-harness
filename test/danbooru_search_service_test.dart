@@ -1030,5 +1030,14 @@ void main() {
       expect(c1['twintail'], 'twintails');
       expect(c2['twintail'], 'twintails');
     });
+
+    test('NhvecCodec.maybeGunzip rejects 64 MiB gzip bomb with FormatException', () {
+      const targetBytes = 64 * 1024 * 1024;
+      final gzVec = Uint8List.fromList(gzip.encode(Uint8List(targetBytes)));
+      expect(
+        () => NhvecCodec.maybeGunzip(gzVec),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 }

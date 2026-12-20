@@ -471,6 +471,7 @@ void main() {
 
     SetPromptLibraryPreviewTool makeTool({
       List<NaiGeneratedImage> history = const [],
+      List<String> Function()? getAllowedImageDirs,
     }) {
       return SetPromptLibraryPreviewTool(
         getEntries: () => entries,
@@ -481,6 +482,7 @@ void main() {
             PromptLibraryService.instance.savePreviewImageBytes(bytes),
         copyPreviewFromPath: (path) =>
             PromptLibraryService.instance.copyPreviewImageFromPath(path),
+        getAllowedImageDirs: getAllowedImageDirs ?? () => [tempDir.path],
       );
     }
 
@@ -552,13 +554,95 @@ void main() {
       expect(updated.previewImagePath!, contains('prompt_previews'));
       expect(File(updated.previewImagePath!).existsSync(), isTrue);
 
-      // 不存在的路径报错
+      // 不存在的路径报错（返回通用错误，不暴露外部路径）
       final badPath = await tool.execute('t2', {
         'id': 'e3',
         'image_path': '${tempDir.path}/not_exist.png',
       });
       expect(badPath.isError, isTrue);
-      expect(badPath.content, contains('未能从路径读取图片'));
+      expect(badPath.content, isNot(contains('not_exist.png')));
+    });
+
+    test('路径来源: 拒绝越界路径、目录穿越、逃逸符号链接、非图片文件与未配置目录', () async {
+      final outsideDir = await Directory.systemTemp.createTemp(
+        'preview_outside_',
+      );
+      addTearDown(() async {
+        if (outsideDir.existsSync()) {
+          outsideDir.deleteSync(recursive: true);
+        }
+      });
+
+      final outsidePng = File(
+        '${outsideDir.path}${Platform.pathSeparator}secret.png',
+      );
+      await outsidePng.writeAsBytes(kTestPngBytes);
+
+      final insideText = File(
+        '${tempDir.path}${Platform.pathSeparator}note.txt',
+      );
+      await insideText.writeAsString('not an image');
+
+      final escapeLink = Link(
+        '${tempDir.path}${Platform.pathSeparator}escape.png',
+      );
+      await escapeLink.create(outsidePng.path);
+
+      var copiedCount = 0;
+      final tool = SetPromptLibraryPreviewTool(
+        getEntries: () => entries,
+        updateEntry: updateEntry,
+        copyPreviewFromPath: (path) async {
+          copiedCount++;
+          return PromptLibraryService.instance.copyPreviewImageFromPath(path);
+        },
+        getAllowedImageDirs: () => [tempDir.path],
+      );
+
+      final outsideRes = await tool.execute('sec1', {
+        'id': 'e3',
+        'image_path': outsidePng.path,
+      });
+      expect(outsideRes.isError, isTrue);
+
+      final traversalRes = await tool.execute('sec2', {
+        'id': 'e3',
+        'image_path':
+            '${tempDir.path}${Platform.pathSeparator}..${Platform.pathSeparator}${outsideDir.path.split(Platform.pathSeparator).last}${Platform.pathSeparator}secret.png',
+      });
+      expect(traversalRes.isError, isTrue);
+
+      final symlinkRes = await tool.execute('sec3', {
+        'id': 'e3',
+        'image_path': escapeLink.path,
+      });
+      expect(symlinkRes.isError, isTrue);
+
+      final nonImageRes = await tool.execute('sec4', {
+        'id': 'e3',
+        'image_path': insideText.path,
+      });
+      expect(nonImageRes.isError, isTrue);
+
+      final unconfiguredTool = SetPromptLibraryPreviewTool(
+        getEntries: () => entries,
+        updateEntry: updateEntry,
+        copyPreviewFromPath: (path) async {
+          copiedCount++;
+          return null;
+        },
+      );
+      final validInside = File(
+        '${tempDir.path}${Platform.pathSeparator}valid.png',
+      );
+      await validInside.writeAsBytes(kTestPngBytes);
+      final unconfiguredRes = await unconfiguredTool.execute('sec5', {
+        'id': 'e3',
+        'image_path': validInside.path,
+      });
+      expect(unconfiguredRes.isError, isTrue);
+
+      expect(copiedCount, 0);
     });
 
     test('清除预览图: 正常清除并删除托管文件；无预览图时提示无需清除', () async {

@@ -201,9 +201,15 @@ abstract final class _CloudSyncSessionCodecs {
     return Uint8List.fromList(gzip.encode(raw));
   }
 
-  static Map<String, dynamic>? gunzipJson(Uint8List bytes) {
+  /// 云同步压缩 JSON 解压上限 (32 MiB)
+  static const int maxGunzipJsonBytes = 32 * 1024 * 1024;
+
+  static Map<String, dynamic>? gunzipJson(
+    Uint8List bytes, {
+    int maxBytes = maxGunzipJsonBytes,
+  }) {
     try {
-      final raw = gzip.decode(bytes);
+      final raw = BoundedDecompression.gunzip(bytes, maxBytes: maxBytes);
       final decoded = jsonDecode(utf8.decode(raw));
       if (decoded is Map<String, dynamic>) return decoded;
       if (decoded is Map) return Map<String, dynamic>.from(decoded);

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory tempDir;
@@ -770,6 +771,84 @@ void main() {
         '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
       );
       expect(attDir.listSync().whereType<File>().length, equals(1));
+    },
+  );
+
+  test(
+    'importSessionFiles rejects path traversal sessionIds and writes nothing outside baseDir',
+    () async {
+      final sandboxDir = await Directory.systemTemp.createTemp(
+        'nai_session_traversal_',
+      );
+      final sessionsDir = Directory(p.join(sandboxDir.path, 'sessions'))
+        ..createSync(recursive: true);
+      final isolatedService = SessionLogService();
+      await isolatedService.init(baseDir: sessionsDir.path);
+      addTearDown(() async {
+        await isolatedService.flush();
+        if (sandboxDir.existsSync()) {
+          sandboxDir.deleteSync(recursive: true);
+        }
+      });
+
+      final maliciousIds = [
+        'a/../../canary_session',
+        '../escape',
+        r'..\win_escape',
+        '..',
+        '.',
+        'nested/sub_id',
+      ];
+      for (final badId in maliciousIds) {
+        await expectLater(
+          isolatedService.importSessionFiles(
+            sessionId: badId,
+            fileName: '$badId.jsonl',
+            jsonlContent: '{"type":"session","id":"canary"}\n',
+            contextJsonContent: '{"canary":true}',
+          ),
+          throwsArgumentError,
+        );
+      }
+      await isolatedService.flush();
+
+      expect(
+        File(p.join(sandboxDir.path, 'canary_session.jsonl')).existsSync(),
+        isFalse,
+      );
+      expect(
+        File(
+          p.join(sandboxDir.path, 'canary_session.jsonl.context.json'),
+        ).existsSync(),
+        isFalse,
+      );
+      expect(
+        File(p.join(sandboxDir.path, 'escape.jsonl')).existsSync(),
+        isFalse,
+      );
+      expect(sessionsDir.listSync(), isEmpty);
+
+      // Valid UUID session ID still imports normally inside sessionsDir.
+      const validId = '550e8400-e29b-41d4-a716-446655440000';
+      await isolatedService.importSessionFiles(
+        sessionId: validId,
+        fileName: '2026-12-20_$validId.jsonl',
+        jsonlContent:
+            '{"type":"session","id":"$validId","timestamp":"2026-12-20T00:00:00Z"}\n',
+        contextJsonContent: '{"ok":true}',
+      );
+      await isolatedService.flush();
+
+      expect(
+        File(p.join(sessionsDir.path, '2026-12-20_$validId.jsonl')).existsSync(),
+        isTrue,
+      );
+      expect(
+        File(
+          p.join(sessionsDir.path, '2026-12-20_$validId.jsonl.context.json'),
+        ).existsSync(),
+        isTrue,
+      );
     },
   );
 }

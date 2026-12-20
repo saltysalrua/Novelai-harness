@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
+import 'bounded_decompression.dart';
 import 'isolated_compute.dart';
 import 'skia_image_codec.dart';
 import 'package:pasteboard/pasteboard.dart';
@@ -13,6 +14,7 @@ part 'image_metadata_png_codec.dart';
 class ImageMetadataService {
   static const String _magicStealth = 'stealth_pngcomp';
   static const int _maxStealthDecodePixels = 0x1000000;
+  static const int _maxStealthMetadataBytes = 4 * 1024 * 1024;
   static const List<int> _pngSignature = [
     0x89,
     0x50,
@@ -166,7 +168,10 @@ class ImageMetadataService {
       );
       if (payload == null) return null;
 
-      final decoded = GZipCodec().decode(payload);
+      final decoded = BoundedDecompression.gunzip(
+        payload,
+        maxBytes: _maxStealthMetadataBytes,
+      );
       return utf8.decode(decoded);
     } catch (_) {
       return null;

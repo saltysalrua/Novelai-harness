@@ -1,12 +1,21 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/harness/tools/ai_edit_image_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_inpaint_tool.dart';
+import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/image_edit_service.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -434,5 +443,176 @@ void main() {
       expect(px.content, contains('像素'));
       expect(px.content, contains('目标选区: (512, 256) 256x256 px'));
     });
+
+    test(
+      'LLM 图片工具 (ai_edit_image / novelai_upscale / novelai_inpaint) 拒绝越界路径、逃逸符号链接与非图片文件且零外发请求',
+      () async {
+        final outsideDir = await Directory.systemTemp.createTemp(
+          'llm_tool_outside_',
+        );
+        addTearDown(() async {
+          if (outsideDir.existsSync()) {
+            outsideDir.deleteSync(recursive: true);
+          }
+        });
+
+        final canaryFile = File(p.join(outsideDir.path, 'secret.txt'));
+        await canaryFile.writeAsString('TOP_SECRET_CANARY_PAYLOAD');
+
+        final pngImg = img.Image(width: 64, height: 64);
+        img.fill(pngImg, color: img.ColorRgba8(0, 128, 255, 255));
+        final validPngBytes = Uint8List.fromList(img.encodePng(pngImg));
+
+        final outsidePng = File(p.join(outsideDir.path, 'outside.png'));
+        await outsidePng.writeAsBytes(validPngBytes);
+
+        final insideText = File(p.join(tempDir.path, 'not_an_image.txt'));
+        await insideText.writeAsString('plain text inside saveDirectory');
+
+        final escapeLink = Link(p.join(tempDir.path, 'escape_link.png'));
+        await escapeLink.create(outsidePng.path);
+
+        final traversalPath = p.join(
+          tempDir.path,
+          '..',
+          p.basename(outsideDir.path),
+          'outside.png',
+        );
+
+        String? aiEditCapturedBody;
+        final capturedNaiRequests = <http.Request>[];
+
+        final mockEditClient = MockClient((req) async {
+          aiEditCapturedBody = req.body;
+          return http.Response('{}', 200);
+        });
+        final mockNaiClient = MockClient((req) async {
+          capturedNaiRequests.add(req);
+          return http.Response.bytes(Uint8List(0), 200);
+        });
+
+        final provider = LlmProviderConfig(
+          id: 'test-edit-provider',
+          name: 'Test Edit Provider',
+          protocol: LlmProtocol.openAiChat,
+          baseUrl: 'https://api.example.invalid/v1',
+          apiKey: 'sk-test-edit-key',
+          models: const [
+            LlmModelConfig(id: 'gpt-image-1', name: 'gpt-image-1'),
+          ],
+          activeModelId: 'gpt-image-1',
+        );
+        SharedPreferences.setMockInitialValues({
+          'novelai_key': 'test-token',
+          'save_directory': tempDir.path,
+          'enable_stream_preview': false,
+          'llm_providers': jsonEncode([provider.toJson()]),
+          'active_llm_provider_id': provider.id,
+          'image_edit_provider_id': provider.id,
+          'image_edit_model_id': 'gpt-image-1',
+        });
+
+        final isolatedRepo = NovelAiRepository(
+          service: NovelAiService(httpClient: mockNaiClient),
+          imageEditService: ImageEditService(client: mockEditClient),
+        );
+        final aiEditTool = AiEditImageTool(
+          repository: isolatedRepo,
+          configService: configService,
+        );
+        var upscaleConfirmCalled = false;
+        final upscaleTool = NovelAiUpscaleTool(
+          repository: isolatedRepo,
+          configService: configService,
+          onConfirmPaidUpscale: ({
+            required int estimatedCost,
+            required int inputWidth,
+            required int inputHeight,
+          }) async {
+            upscaleConfirmCalled = true;
+            return false;
+          },
+        );
+        final inpaintTool = NovelAiInpaintTool(
+          repository: isolatedRepo,
+          configService: configService,
+          getCurrentParams: () => const NaiGenerationParams(prompt: 'test'),
+        );
+
+        final attackPaths = [
+          canaryFile.path,
+          outsidePng.path,
+          traversalPath,
+          escapeLink.path,
+          insideText.path,
+        ];
+
+        for (final path in attackPaths) {
+          final rEdit = await aiEditTool.execute('call_ai_edit', {
+            'image_path': path,
+            'prompt': 'describe this image',
+          });
+          expect(rEdit.isError, isTrue, reason: 'ai_edit should reject $path');
+          expect(rEdit.content, isNot(contains(outsideDir.path)));
+
+          final rUpscale = await upscaleTool.execute('call_upscale', {
+            'image_path': path,
+          });
+          expect(
+            rUpscale.isError,
+            isTrue,
+            reason: 'novelai_upscale should reject $path',
+          );
+          expect(rUpscale.content, isNot(contains(outsideDir.path)));
+
+          final rInpaint = await inpaintTool.execute('call_inpaint', {
+            'image_path': path,
+            'mode': 'standard',
+            'rect': [0.0, 0.0, 1.0, 1.0],
+            'prompt': 'test',
+          });
+          expect(
+            rInpaint.isError,
+            isTrue,
+            reason: 'novelai_inpaint should reject $path',
+          );
+          expect(rInpaint.content, isNot(contains(outsideDir.path)));
+        }
+
+        // 未配置 saveDirectory 时必须 fail-closed 拒绝 image_path
+        SharedPreferences.setMockInitialValues({
+          'novelai_key': 'test-token',
+          'save_directory': '',
+          'llm_providers': jsonEncode([provider.toJson()]),
+          'active_llm_provider_id': provider.id,
+          'image_edit_provider_id': provider.id,
+          'image_edit_model_id': 'gpt-image-1',
+        });
+        final validInside = File(p.join(tempDir.path, 'inside.png'));
+        await validInside.writeAsBytes(validPngBytes);
+        final emptyDirRes = await upscaleTool.execute('call_empty_dir', {
+          'image_path': validInside.path,
+        });
+        expect(emptyDirRes.isError, isTrue);
+
+        // 历史中的非法非图片字节也必须在估计超分费用与确认闸门前被拦截
+        isolatedRepo.addImageForTesting(
+          NaiGeneratedImage(
+            id: 'corrupt_hist',
+            bytes: Uint8List.fromList(utf8.encode('corrupt non-image bytes')),
+            params: const NaiGenerationParams(prompt: 'test'),
+            createdAt: DateTime.now(),
+            seed: 1,
+            isOpusFree: false,
+          ),
+        );
+        final corruptHistRes = await upscaleTool.execute('call_corrupt_hist', {});
+        expect(corruptHistRes.isError, isTrue);
+
+        expect(upscaleConfirmCalled, isFalse);
+        expect(aiEditCapturedBody, isNull);
+        expect(capturedNaiRequests, isEmpty);
+      },
+    );
   });
 }

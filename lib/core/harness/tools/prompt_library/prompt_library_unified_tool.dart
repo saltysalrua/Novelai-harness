@@ -1,4 +1,4 @@
-﻿part of '../prompt_library_tools.dart';
+part of '../prompt_library_tools.dart';
 
 /// 统一本地词组合预设库管理工具（合并 search / add / update / delete / set_preview / apply / 待整理区管理 为单工具）
 class PromptLibraryTool extends AgentTool {
@@ -26,6 +26,7 @@ class PromptLibraryTool extends AgentTool {
     required PromptLibraryImageBytesLoader loadImageBytes,
     PromptLibraryPreviewBytesSaver? savePreviewBytes,
     PromptLibraryPreviewPathCopier? copyPreviewFromPath,
+    FutureOr<List<String>> Function()? getAllowedImageDirs,
     PromptLibraryWorkspacePreciseSnapshot? snapshotWorkspacePrecise,
     PromptLibraryWorkspaceVibeSnapshot? snapshotWorkspaceVibe,
     this.applyEntry,
@@ -62,6 +63,7 @@ class PromptLibraryTool extends AgentTool {
          loadImageBytes: loadImageBytes,
          savePreviewBytes: savePreviewBytes,
          copyPreviewFromPath: copyPreviewFromPath,
+         getAllowedImageDirs: getAllowedImageDirs,
        ),
        super(
          name: 'prompt_library',
