@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { handleRequest } from '../src/worker.js';
+import worker, { handleRequest } from '../src/worker.js';
 
 const schemaSql = fs.readFileSync(
   path.resolve(import.meta.dirname, '../schema.sql'),
@@ -13,6 +13,20 @@ const schemaSql = fs.readFileSync(
 function createD1Mock(sql = schemaSql) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(sql);
+
+  function returnsRows(querySql) {
+    return /^\s*(SELECT|PRAGMA|WITH)\b/i.test(querySql) || /\bRETURNING\b/i.test(querySql);
+  }
+
+  function execStatementSync(querySql, params) {
+    const stmt = sqlite.prepare(querySql);
+    if (returnsRows(querySql)) {
+      const results = stmt.all(...params);
+      return { success: true, results };
+    }
+    const info = stmt.run(...params);
+    return { success: true, results: [], meta: info };
+  }
 
   class BoundStmt {
     constructor(sql, params) {
@@ -40,6 +54,7 @@ function createD1Mock(sql = schemaSql) {
   }
 
   return {
+    _sqlite: sqlite,
     prepare(sql) {
       return {
         bind(...params) {
@@ -57,11 +72,12 @@ function createD1Mock(sql = schemaSql) {
       };
     },
     async batch(statements) {
+      if (!statements || statements.length === 0) return [];
       const results = [];
       sqlite.exec('BEGIN');
       try {
         for (const s of statements) {
-          results.push(await s.run());
+          results.push(execStatementSync(s.sql, s.params));
         }
         sqlite.exec('COMMIT');
       } catch (err) {
@@ -721,4 +737,364 @@ test('v2 batch pull/push supports multi-scope merge, cursor short-circuit, repla
   assert.equal(gcJson.deletedBlobs, 1);
   assert.equal((await handleRequest(authedRequest(`/api/blobs/${blobHash}`), env)).status, 200);
   assert.equal((await handleRequest(authedRequest(`/api/blobs/${orphanHash}`), env)).status, 404);
+});
+
+test('enforces blob MIME allowlist and hardened download headers on write, read, and legacy D1 rows', async () => {
+  const db = createD1Mock();
+  const env = makeEnv(db);
+
+  // 1. Inert HTML blob uploaded with Content-Type: text/html must be stored & served safely
+  const htmlBody = new TextEncoder().encode(
+    '<!doctype html><html><body><div data-canary="blob-mime-check">inert</div></body></html>',
+  );
+  const htmlHash = await sha256Hex(htmlBody);
+  const htmlPutRes = await worker.fetch(
+    authedRequest(`/api/blobs/${htmlHash}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'text/html', 'X-Blob-Ext': 'html' },
+      body: htmlBody,
+    }),
+    env,
+  );
+  assert.equal(htmlPutRes.status, 200);
+  const htmlPutJson = await htmlPutRes.json();
+  assert.equal(htmlPutJson.mimeType, 'application/octet-stream');
+
+  const htmlGetRes = await worker.fetch(authedRequest(`/api/blobs/${htmlHash}`), env);
+  assert.equal(htmlGetRes.status, 200);
+  assert.equal(htmlGetRes.headers.get('Content-Type'), 'application/octet-stream');
+  assert.equal(htmlGetRes.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.ok((htmlGetRes.headers.get('Content-Disposition') || '').includes('attachment'));
+  assert.equal(htmlGetRes.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
+  assert.ok(!(htmlGetRes.headers.get('Cache-Control') || '').includes('public'));
+
+  // 2. Inert SVG blob uploaded with Content-Type: image/svg+xml must also fall back to octet-stream
+  const svgBody = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  const svgHash = await sha256Hex(svgBody);
+  const svgPutRes = await worker.fetch(
+    authedRequest(`/api/blobs/${svgHash}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/svg+xml', 'X-Blob-Ext': 'svg' },
+      body: svgBody,
+    }),
+    env,
+  );
+  assert.equal(svgPutRes.status, 200);
+  assert.equal((await svgPutRes.json()).mimeType, 'application/octet-stream');
+
+  const svgGetRes = await worker.fetch(authedRequest(`/api/blobs/${svgHash}`), env);
+  assert.equal(svgGetRes.status, 200);
+  assert.equal(svgGetRes.headers.get('Content-Type'), 'application/octet-stream');
+  assert.equal(svgGetRes.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.ok((svgGetRes.headers.get('Content-Disposition') || '').includes('attachment'));
+  assert.equal(svgGetRes.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
+
+  // 3. Legacy D1 row with unvalidated mime_type stored directly must still be sanitized on read
+  const legacyBody = new TextEncoder().encode('<html>legacy</html>');
+  const legacyHash = await sha256Hex(legacyBody);
+  const legacyB64 = Buffer.from(legacyBody).toString('base64');
+  db._sqlite
+    .prepare(
+      'INSERT INTO sync_images (hash, mime_type, ext, size_bytes, chunk_count, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(legacyHash, 'text/html', 'html', legacyBody.length, 1, '2026-12-01T00:00:00.000Z');
+  db._sqlite
+    .prepare('INSERT INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)')
+    .run(legacyHash, 0, legacyB64);
+
+  const legacyGetRes = await worker.fetch(authedRequest(`/api/blobs/${legacyHash}`), env);
+  assert.equal(legacyGetRes.status, 200);
+  assert.equal(legacyGetRes.headers.get('Content-Type'), 'application/octet-stream');
+  assert.equal(legacyGetRes.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.ok((legacyGetRes.headers.get('Content-Disposition') || '').includes('attachment'));
+  assert.equal(legacyGetRes.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
+
+  // 4. Safe inline image keeps inline display with nosniff and private caching
+  const pngBody = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const pngHash = await sha256Hex(pngBody);
+  await worker.fetch(
+    authedRequest(`/api/blobs/${pngHash}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/png', 'X-Blob-Ext': 'png' },
+      body: pngBody,
+    }),
+    env,
+  );
+  const pngGetRes = await worker.fetch(authedRequest(`/api/blobs/${pngHash}`), env);
+  assert.equal(pngGetRes.status, 200);
+  assert.equal(pngGetRes.headers.get('Content-Type'), 'image/png');
+  assert.equal(pngGetRes.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(pngGetRes.headers.get('Content-Disposition'), null);
+  assert.equal(pngGetRes.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
+
+  // 5. Allowed non-image types preserve MIME type while enforcing nosniff, attachment, and private caching
+  const jsonBody = new TextEncoder().encode('{"ok":true}');
+  const jsonHash = await sha256Hex(jsonBody);
+  await worker.fetch(
+    authedRequest(`/api/blobs/${jsonHash}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Blob-Ext': 'json' },
+      body: jsonBody,
+    }),
+    env,
+  );
+  const jsonGetRes = await worker.fetch(authedRequest(`/api/blobs/${jsonHash}`), env);
+  assert.equal(jsonGetRes.status, 200);
+  assert.equal(jsonGetRes.headers.get('Content-Type'), 'application/json');
+  assert.equal(jsonGetRes.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.ok((jsonGetRes.headers.get('Content-Disposition') || '').includes('attachment'));
+  assert.equal(jsonGetRes.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
+});
+
+function createInstrumentedD1(baseDb) {
+  const stats = {
+    totalRoundTrips: 0,
+    batchCalls: 0,
+    singleCalls: 0,
+    inFlight: 0,
+    maxConcurrent: 0,
+    reset() {
+      this.totalRoundTrips = 0;
+      this.batchCalls = 0;
+      this.singleCalls = 0;
+      this.inFlight = 0;
+      this.maxConcurrent = 0;
+    },
+  };
+
+  async function track(kind, fn) {
+    stats.totalRoundTrips++;
+    if (kind === 'batch') stats.batchCalls++;
+    else stats.singleCalls++;
+    stats.inFlight++;
+    if (stats.inFlight > stats.maxConcurrent) {
+      stats.maxConcurrent = stats.inFlight;
+    }
+    try {
+      await new Promise((resolve) => setImmediate(resolve));
+      return await fn();
+    } finally {
+      stats.inFlight--;
+    }
+  }
+
+  function wrapBoundStmt(rawStmt) {
+    return {
+      _raw: rawStmt,
+      first: () => track('single', () => rawStmt.first()),
+      all: () => track('single', () => rawStmt.all()),
+      run: () => track('single', () => rawStmt.run()),
+    };
+  }
+
+  const db = {
+    _sqlite: baseDb._sqlite,
+    prepare(sql) {
+      const prepared = baseDb.prepare(sql);
+      return {
+        bind(...params) {
+          return wrapBoundStmt(prepared.bind(...params));
+        },
+        first: () => track('single', () => prepared.first()),
+        all: () => track('single', () => prepared.all()),
+        run: () => track('single', () => prepared.run()),
+      };
+    },
+    batch(statements) {
+      const rawStatements = statements.map((s) => (s && s._raw ? s._raw : s));
+      return track('batch', () => baseDb.batch(rawStatements));
+    },
+  };
+
+  return { db, stats };
+}
+
+test('batches D1 lookups, allocates revisions atomically, parallelizes v2 push scopes, and validates upfront', async () => {
+  const baseDb = createD1Mock();
+  const { db, stats } = createInstrumentedD1(baseDb);
+  const env = makeEnv(db);
+
+  // Warm up schema migration once so steady-state round-trips are measured cleanly
+  const healthRes = await handleRequest(authedRequest('/api/health?namespace=perf'), env);
+  assert.equal(healthRes.status, 200);
+
+  // 1. Upfront validation in /api/v2/sync/push must reject invalid scope/doc before mutating any scope
+  const invalidPushRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'perf',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'should_not_be_written',
+              title: 'Valid Entry',
+              category: '角色',
+              prompt: '1girl',
+              createdAt: '2026-12-10T00:00:00.000Z',
+              updatedAt: '2026-12-10T00:00:00.000Z',
+            },
+          ],
+        },
+        documents: {
+          preferences: [{ docKey: '', payload: { theme: 'dark' } }],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(invalidPushRes.status, 400);
+  const afterInvalidHealth = await (
+    await handleRequest(authedRequest('/api/health?namespace=perf'), env)
+  ).json();
+  assert.equal(afterInvalidHealth.revision, 0);
+  assert.equal(afterInvalidHealth.activeEntries, 0);
+
+  // 2. 4-scope push with 150 items per scope -> 5 critical-path round-trips (20 total / 4 parallel scopes)
+  const makeEntries = (count, ts) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `entry_${i}`,
+      title: `Entry ${i}`,
+      category: '角色',
+      prompt: `prompt_${i}`,
+      createdAt: ts,
+      updatedAt: ts,
+    }));
+  const makeDocs = (prefix, count, ts) =>
+    Array.from({ length: count }, (_, i) => ({
+      docKey: `${prefix}_${i}`,
+      payload: { idx: i },
+      blobHashes: [],
+      updatedAt: ts,
+    }));
+
+  stats.reset();
+  const push4Res = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'perf',
+        mode: 'merge',
+        prompt_library: { entries: makeEntries(150, '2026-12-10T01:00:00.000Z') },
+        documents: {
+          prompt_inbox: makeDocs('inbox', 150, '2026-12-10T01:00:00.000Z'),
+          sessions: makeDocs('sess', 150, '2026-12-10T01:00:00.000Z'),
+          usage_ledger: makeDocs('usage', 150, '2026-12-10T01:00:00.000Z'),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(push4Res.status, 200);
+  const push4Json = await push4Res.json();
+  assert.equal(push4Json.scopes.prompt_library.revision, 1);
+  assert.equal(push4Json.scopes.prompt_library.appliedCount, 150);
+  assert.equal(push4Json.scopes.prompt_inbox.revision, 1);
+  assert.equal(push4Json.scopes.prompt_inbox.appliedCount, 150);
+  assert.equal(push4Json.scopes.sessions.revision, 1);
+  assert.equal(push4Json.scopes.sessions.appliedCount, 150);
+  assert.equal(push4Json.scopes.usage_ledger.revision, 1);
+  assert.equal(push4Json.scopes.usage_ledger.appliedCount, 150);
+
+  // Per scope: 1 atomic revision + 1 batched timestamp lookup + 3 write batches = 5 round-trips
+  // Across 4 parallel scopes: 20 total D1 calls, maxConcurrent === 4 -> critical path = 5
+  assert.equal(stats.maxConcurrent, 4);
+  assert.equal(stats.totalRoundTrips, 20);
+  assert.equal(stats.singleCalls, 4);
+  assert.equal(stats.batchCalls, 16);
+
+  // Second push verifies atomic revision increment (1 -> 2) on existing namespace & scopes
+  const pushIncRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'perf',
+        mode: 'merge',
+        prompt_library: { entries: makeEntries(1, '2026-12-10T02:00:00.000Z') },
+        documents: {
+          prompt_inbox: makeDocs('inbox', 1, '2026-12-10T02:00:00.000Z'),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(pushIncRes.status, 200);
+  const pushIncJson = await pushIncRes.json();
+  assert.equal(pushIncJson.scopes.prompt_library.revision, 2);
+  assert.equal(pushIncJson.scopes.prompt_inbox.revision, 2);
+
+  // 3. 200-hash POST /api/blobs/check -> 1 db.batch() round-trip (and 0 for empty list)
+  const blobPayload = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 8, 9]);
+  const existingBlobHash = await sha256Hex(blobPayload);
+  await handleRequest(
+    authedRequest(`/api/blobs/${existingBlobHash}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/png' },
+      body: blobPayload,
+    }),
+    env,
+  );
+
+  const hashes200 = [
+    existingBlobHash,
+    ...Array.from({ length: 199 }, (_, i) => i.toString(16).padStart(64, '0')),
+  ];
+  stats.reset();
+  const check200Res = await handleRequest(
+    authedRequest('/api/blobs/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hashes: hashes200 }),
+    }),
+    env,
+  );
+  assert.equal(check200Res.status, 200);
+  const check200Json = await check200Res.json();
+  assert.deepEqual(check200Json.existing, [existingBlobHash]);
+  assert.equal(check200Json.missing.length, 199);
+  assert.equal(stats.totalRoundTrips, 1);
+  assert.equal(stats.batchCalls, 1);
+
+  stats.reset();
+  const checkEmptyRes = await handleRequest(
+    authedRequest('/api/blobs/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hashes: [] }),
+    }),
+    env,
+  );
+  assert.equal(checkEmptyRes.status, 200);
+  assert.equal(stats.totalRoundTrips, 0);
+
+  // 4. GET /api/blobs/:hash -> 1 db.batch() round-trip, preserving 404 NOT_FOUND and 500 CORRUPT_BLOB
+  stats.reset();
+  const getBlobRes = await handleRequest(authedRequest(`/api/blobs/${existingBlobHash}`), env);
+  assert.equal(getBlobRes.status, 200);
+  assert.equal(stats.totalRoundTrips, 1);
+  assert.equal(stats.batchCalls, 1);
+
+  stats.reset();
+  const missingBlobRes = await handleRequest(authedRequest(`/api/blobs/${'b'.repeat(64)}`), env);
+  assert.equal(missingBlobRes.status, 404);
+  assert.equal((await missingBlobRes.json()).code, 'NOT_FOUND');
+  assert.equal(stats.totalRoundTrips, 1);
+  assert.equal(stats.batchCalls, 1);
+
+  const corruptHash = 'c'.repeat(64);
+  db._sqlite
+    .prepare(
+      'INSERT INTO sync_images (hash, mime_type, ext, size_bytes, chunk_count, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(corruptHash, 'application/octet-stream', 'bin', 16, 2, '2026-12-10T00:00:00.000Z');
+  stats.reset();
+  const corruptBlobRes = await handleRequest(authedRequest(`/api/blobs/${corruptHash}`), env);
+  assert.equal(corruptBlobRes.status, 500);
+  assert.equal((await corruptBlobRes.json()).code, 'CORRUPT_BLOB');
+  assert.equal(stats.totalRoundTrips, 1);
+  assert.equal(stats.batchCalls, 1);
 });

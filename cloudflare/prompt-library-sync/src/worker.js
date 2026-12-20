@@ -19,6 +19,21 @@ const BLOB_CHUNK_BYTES = 256 * 1024; // 256 KiB -> Base64 ~342 KiB (< 1 MB D1 �
 const SQL_IN_BATCH_SIZE = 50; // D1 单条 SQL 绑定参数上限 100，保守按 50 分片
 const D1_BATCH_STATEMENTS = 50;
 
+const SAFE_INLINE_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+const SAFE_BLOB_MIME_TYPES = new Set([
+  ...SAFE_INLINE_IMAGE_MIME_TYPES,
+  'application/gzip',
+  'application/json',
+  'text/plain; charset=utf-8',
+  'application/octet-stream',
+]);
+
 const DOCUMENT_SCOPES = new Set([
   'prompt_inbox',
   'agent_bundle',
@@ -157,6 +172,22 @@ function base64ToBytes(b64) {
   return bytes;
 }
 
+function sanitizeBlobMimeType(rawMimeType) {
+  if (typeof rawMimeType !== 'string') return 'application/octet-stream';
+  const trimmed = rawMimeType.trim().toLowerCase();
+  if (SAFE_BLOB_MIME_TYPES.has(trimmed)) {
+    return trimmed;
+  }
+  const base = trimmed.split(';')[0].trim();
+  if (base === 'text/plain') {
+    return 'text/plain; charset=utf-8';
+  }
+  if (SAFE_BLOB_MIME_TYPES.has(base)) {
+    return base;
+  }
+  return 'application/octet-stream';
+}
+
 function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = false } = {}) {
   if (
     bytes.length >= 8 &&
@@ -218,15 +249,17 @@ function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = f
     return { mimeType: 'image/png', ext: 'png' };
   }
 
-  if (cleanExt === 'json') return { mimeType: 'application/json', ext: 'json' };
-  if (cleanExt === 'md' || cleanExt === 'txt' || cleanExt === 'yaml' || cleanExt === 'yml') {
-    return { mimeType: 'text/plain; charset=utf-8', ext: cleanExt };
+  if (cleanExt === 'json' || ct === 'application/json') {
+    return { mimeType: 'application/json', ext: cleanExt || 'json' };
+  }
+  if (cleanExt === 'md' || cleanExt === 'txt' || cleanExt === 'yaml' || cleanExt === 'yml' || ct === 'text/plain') {
+    return { mimeType: 'text/plain; charset=utf-8', ext: cleanExt || 'txt' };
   }
   if (cleanExt === 'gz' || ct === 'application/gzip') {
     return { mimeType: 'application/gzip', ext: 'gz' };
   }
   return {
-    mimeType: ct && ct.includes('/') ? ct : 'application/octet-stream',
+    mimeType: 'application/octet-stream',
     ext: cleanExt || 'bin',
   };
 }
@@ -586,36 +619,32 @@ async function executeBatches(db, statements) {
 }
 
 async function allocateNamespaceRevision(db, namespace, serverNow) {
-  await db
-    .prepare(
-      'INSERT INTO sync_meta (namespace, revision, updated_at) VALUES (?, 0, ?) ON CONFLICT(namespace) DO NOTHING',
-    )
-    .bind(namespace, serverNow)
-    .run();
-
   const updated = await db
     .prepare(
-      'UPDATE sync_meta SET revision = revision + 1, updated_at = ? WHERE namespace = ? RETURNING revision',
+      `INSERT INTO sync_meta (namespace, revision, updated_at)
+       VALUES (?, 1, ?)
+       ON CONFLICT(namespace) DO UPDATE SET
+         revision = revision + 1,
+         updated_at = excluded.updated_at
+       RETURNING revision`,
     )
-    .bind(serverNow, namespace)
+    .bind(namespace, serverNow)
     .first();
 
   return Number(updated?.revision ?? 1);
 }
 
 async function allocateScopeRevision(db, namespace, scope, serverNow) {
-  await db
-    .prepare(
-      'INSERT INTO sync_scope_meta (namespace, scope, revision, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT(namespace, scope) DO NOTHING',
-    )
-    .bind(namespace, scope, serverNow)
-    .run();
-
   const updated = await db
     .prepare(
-      'UPDATE sync_scope_meta SET revision = revision + 1, updated_at = ? WHERE namespace = ? AND scope = ? RETURNING revision',
+      `INSERT INTO sync_scope_meta (namespace, scope, revision, updated_at)
+       VALUES (?, ?, 1, ?)
+       ON CONFLICT(namespace, scope) DO UPDATE SET
+         revision = revision + 1,
+         updated_at = excluded.updated_at
+       RETURNING revision`,
     )
-    .bind(serverNow, namespace, scope)
+    .bind(namespace, scope, serverNow)
     .first();
 
   return Number(updated?.revision ?? 1);
@@ -960,16 +989,22 @@ function prepareUpsertDocument(db, namespace, scope, doc, nextRevision) {
 
 async function fetchExistingTimestamps(db, namespace, ids) {
   const map = new Map();
+  if (!ids || ids.length === 0) return map;
+  const statements = [];
   for (let i = 0; i < ids.length; i += SQL_IN_BATCH_SIZE) {
     const chunk = ids.slice(i, i + SQL_IN_BATCH_SIZE);
     const placeholders = chunk.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT id, updated_at, deleted_at FROM sync_entries WHERE namespace = ? AND id IN (${placeholders})`,
-      )
-      .bind(namespace, ...chunk)
-      .all();
-    for (const row of results || []) {
+    statements.push(
+      db
+        .prepare(
+          `SELECT id, updated_at, deleted_at FROM sync_entries WHERE namespace = ? AND id IN (${placeholders})`,
+        )
+        .bind(namespace, ...chunk),
+    );
+  }
+  const batchResults = await db.batch(statements);
+  for (const res of batchResults || []) {
+    for (const row of res?.results || []) {
       const effectiveIso = row.deleted_at || row.updated_at;
       const ms = parseTimestampMs(effectiveIso) ?? 0;
       map.set(row.id, ms);
@@ -980,17 +1015,23 @@ async function fetchExistingTimestamps(db, namespace, ids) {
 
 async function fetchExistingDocumentTimestamps(db, namespace, scope, docKeys) {
   const map = new Map();
+  if (!docKeys || docKeys.length === 0) return map;
+  const statements = [];
   for (let i = 0; i < docKeys.length; i += SQL_IN_BATCH_SIZE) {
     const chunk = docKeys.slice(i, i + SQL_IN_BATCH_SIZE);
     const placeholders = chunk.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT doc_key, updated_at, deleted_at FROM sync_documents
-         WHERE namespace = ? AND scope = ? AND doc_key IN (${placeholders})`,
-      )
-      .bind(namespace, scope, ...chunk)
-      .all();
-    for (const row of results || []) {
+    statements.push(
+      db
+        .prepare(
+          `SELECT doc_key, updated_at, deleted_at FROM sync_documents
+           WHERE namespace = ? AND scope = ? AND doc_key IN (${placeholders})`,
+        )
+        .bind(namespace, scope, ...chunk),
+    );
+  }
+  const batchResults = await db.batch(statements);
+  for (const res of batchResults || []) {
+    for (const row of res?.results || []) {
       const effectiveIso = row.deleted_at || row.updated_at;
       const ms = parseTimestampMs(effectiveIso) ?? 0;
       map.set(row.doc_key, ms);
@@ -999,8 +1040,7 @@ async function fetchExistingDocumentTimestamps(db, namespace, scope, docKeys) {
   return map;
 }
 
-async function applyPromptEntriesPush(db, namespace, mode, rawEntries, serverNow) {
-  const normalized = [];
+function validateAndNormalizePromptEntries(rawEntries, serverNow) {
   const dedupById = new Map();
   for (const item of rawEntries) {
     const checked = validatePushEntry(item, serverNow);
@@ -1009,10 +1049,22 @@ async function applyPromptEntriesPush(db, namespace, mode, rawEntries, serverNow
     }
     dedupById.set(checked.entry.id, checked.entry);
   }
-  for (const entry of dedupById.values()) {
-    normalized.push(entry);
-  }
+  return { entries: Array.from(dedupById.values()) };
+}
 
+function validateAndNormalizeDocuments(rawDocs, serverNow) {
+  const dedupByKey = new Map();
+  for (const item of rawDocs) {
+    const checked = validatePushDocument(item, serverNow);
+    if (checked.error) {
+      return { error: checked.error };
+    }
+    dedupByKey.set(checked.doc.docKey, checked.doc);
+  }
+  return { docs: Array.from(dedupByKey.values()) };
+}
+
+async function applyNormalizedPromptEntriesPush(db, namespace, mode, normalized, serverNow) {
   const nextRevision = await allocateNamespaceRevision(db, namespace, serverNow);
   const statements = [];
   let appliedCount = 0;
@@ -1069,20 +1121,15 @@ async function applyPromptEntriesPush(db, namespace, mode, rawEntries, serverNow
   return { revision: nextRevision, appliedCount };
 }
 
-async function applyDocumentsPush(db, namespace, scope, mode, rawDocs, serverNow) {
-  const normalized = [];
-  const dedupByKey = new Map();
-  for (const item of rawDocs) {
-    const checked = validatePushDocument(item, serverNow);
-    if (checked.error) {
-      return { error: checked.error };
-    }
-    dedupByKey.set(checked.doc.docKey, checked.doc);
+async function applyPromptEntriesPush(db, namespace, mode, rawEntries, serverNow) {
+  const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
+  if (checked.error) {
+    return { error: checked.error };
   }
-  for (const doc of dedupByKey.values()) {
-    normalized.push(doc);
-  }
+  return applyNormalizedPromptEntriesPush(db, namespace, mode, checked.entries, serverNow);
+}
 
+async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normalized, serverNow) {
   const nextRevision = await allocateScopeRevision(db, namespace, scope, serverNow);
   const statements = [];
   let appliedCount = 0;
@@ -1139,6 +1186,14 @@ async function applyDocumentsPush(db, namespace, scope, mode, rawDocs, serverNow
 
   await executeBatches(db, statements);
   return { revision: nextRevision, appliedCount };
+}
+
+async function applyDocumentsPush(db, namespace, scope, mode, rawDocs, serverNow) {
+  const checked = validateAndNormalizeDocuments(rawDocs, serverNow);
+  if (checked.error) {
+    return { error: checked.error };
+  }
+  return applyNormalizedDocumentsPush(db, namespace, scope, mode, checked.docs, serverNow);
 }
 
 async function handlePushSync(request, env) {
@@ -1316,23 +1371,22 @@ async function handleV2Push(request, env) {
     return errorResponse('namespace 格式无效', 400, 'INVALID_NAMESPACE');
   }
 
-  await ensureSchema(env.DB);
-
   const mode = body?.mode === 'replace' ? 'replace' : 'merge';
   const serverNow = new Date().toISOString();
   const scopeResults = {};
 
+  let validatedPromptEntries = null;
   if (body?.prompt_library !== undefined && body?.prompt_library !== null) {
     const rawEntries = Array.isArray(body.prompt_library?.entries) ? body.prompt_library.entries : null;
     if (!rawEntries) {
       return errorResponse('prompt_library.entries 必须是数组', 400, 'INVALID_ENTRIES');
     }
     if (mode === 'replace' || rawEntries.length > 0) {
-      const res = await applyPromptEntriesPush(env.DB, namespace, mode, rawEntries, serverNow);
-      if (res.error) {
-        return errorResponse(res.error, 400, 'INVALID_ENTRY');
+      const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
+      if (checked.error) {
+        return errorResponse(checked.error, 400, 'INVALID_ENTRY');
       }
-      scopeResults.prompt_library = res;
+      validatedPromptEntries = checked.entries;
     }
   }
 
@@ -1341,6 +1395,7 @@ async function handleV2Push(request, env) {
       ? body.documents
       : {};
 
+  const validatedDocScopes = [];
   for (const [scope, rawDocs] of Object.entries(rawDocumentsMap)) {
     if (!DOCUMENT_SCOPES.has(scope)) {
       return errorResponse(`不支持的文档作用域: ${scope}`, 400, 'INVALID_SCOPE');
@@ -1351,12 +1406,45 @@ async function handleV2Push(request, env) {
     if (mode !== 'replace' && rawDocs.length === 0) {
       continue;
     }
-    const res = await applyDocumentsPush(env.DB, namespace, scope, mode, rawDocs, serverNow);
-    if (res.error) {
-      return errorResponse(res.error, 400, 'INVALID_DOCUMENT');
+    const checked = validateAndNormalizeDocuments(rawDocs, serverNow);
+    if (checked.error) {
+      return errorResponse(checked.error, 400, 'INVALID_DOCUMENT');
     }
-    scopeResults[scope] = res;
+    validatedDocScopes.push({ scope, docs: checked.docs });
   }
+
+  await ensureSchema(env.DB);
+
+  const pushTasks = [];
+  if (validatedPromptEntries !== null) {
+    pushTasks.push(
+      (async () => {
+        scopeResults.prompt_library = await applyNormalizedPromptEntriesPush(
+          env.DB,
+          namespace,
+          mode,
+          validatedPromptEntries,
+          serverNow,
+        );
+      })(),
+    );
+  }
+  for (const { scope, docs } of validatedDocScopes) {
+    pushTasks.push(
+      (async () => {
+        scopeResults[scope] = await applyNormalizedDocumentsPush(
+          env.DB,
+          namespace,
+          scope,
+          mode,
+          docs,
+          serverNow,
+        );
+      })(),
+    );
+  }
+
+  await Promise.all(pushTasks);
 
   return jsonResponse({
     ok: true,
@@ -1395,16 +1483,20 @@ async function handleBlobCheck(request, env) {
   }
 
   const existingSet = new Set();
-  for (let i = 0; i < uniqueHashes.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = uniqueHashes.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
-    const { results } = await env.DB.prepare(
-      `SELECT hash FROM sync_images WHERE hash IN (${placeholders})`,
-    )
-      .bind(...chunk)
-      .all();
-    for (const row of results || []) {
-      existingSet.add(row.hash);
+  if (uniqueHashes.length > 0) {
+    const statements = [];
+    for (let i = 0; i < uniqueHashes.length; i += SQL_IN_BATCH_SIZE) {
+      const chunk = uniqueHashes.slice(i, i + SQL_IN_BATCH_SIZE);
+      const placeholders = chunk.map(() => '?').join(', ');
+      statements.push(
+        env.DB.prepare(`SELECT hash FROM sync_images WHERE hash IN (${placeholders})`).bind(...chunk),
+      );
+    }
+    const batchResults = await env.DB.batch(statements);
+    for (const res of batchResults || []) {
+      for (const row of res?.results || []) {
+        existingSet.add(row.hash);
+      }
     }
   }
 
@@ -1498,22 +1590,21 @@ async function handleBlobGet(hashParam, env) {
     return errorResponse('无效的 SHA-256 哈希', 400, 'INVALID_HASH');
   }
 
-  const meta = await env.DB.prepare(
-    'SELECT mime_type, size_bytes, chunk_count FROM sync_images WHERE hash = ?',
-  )
-    .bind(hash)
-    .first();
+  const [metaRes, chunksRes] = await env.DB.batch([
+    env.DB.prepare(
+      'SELECT mime_type, size_bytes, chunk_count FROM sync_images WHERE hash = ?',
+    ).bind(hash),
+    env.DB.prepare(
+      'SELECT data_b64 FROM sync_image_chunks WHERE hash = ? ORDER BY chunk_index ASC',
+    ).bind(hash),
+  ]);
+
+  const meta = metaRes?.results?.[0] ?? null;
   if (!meta) {
     return errorResponse('文件不存在', 404, 'NOT_FOUND');
   }
 
-  const { results } = await env.DB.prepare(
-    'SELECT data_b64 FROM sync_image_chunks WHERE hash = ? ORDER BY chunk_index ASC',
-  )
-    .bind(hash)
-    .all();
-
-  const chunks = results || [];
+  const chunks = chunksRes?.results || [];
   if (chunks.length !== Number(meta.chunk_count)) {
     return errorResponse('文件分块数据不完整', 500, 'CORRUPT_BLOB');
   }
@@ -1527,15 +1618,22 @@ async function handleBlobGet(hashParam, env) {
     offset += part.length;
   }
 
+  const contentType = sanitizeBlobMimeType(meta.mime_type);
+  const headers = {
+    'Content-Type': contentType,
+    'Content-Length': String(combined.length),
+    'Cache-Control': 'private, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+    ETag: `"${hash}"`,
+    ...CORS_HEADERS,
+  };
+  if (!SAFE_INLINE_IMAGE_MIME_TYPES.has(contentType)) {
+    headers['Content-Disposition'] = 'attachment';
+  }
+
   return new Response(combined, {
     status: 200,
-    headers: {
-      'Content-Type': meta.mime_type || 'application/octet-stream',
-      'Content-Length': String(combined.length),
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      ETag: `"${hash}"`,
-      ...CORS_HEADERS,
-    },
+    headers,
   });
 }
 
