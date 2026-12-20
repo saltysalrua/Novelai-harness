@@ -108,7 +108,8 @@ List<McpToolDescriptor> parseMcpToolList(
     var exposed = McpToolDescriptor.buildExposedName(slug, originalName);
     var suffix = 2;
     while (!seen.add(exposed)) {
-      exposed = '${McpToolDescriptor.buildExposedName(slug, originalName)}_$suffix';
+      exposed =
+          '${McpToolDescriptor.buildExposedName(slug, originalName)}_$suffix';
       suffix++;
     }
     tools.add(
@@ -163,10 +164,7 @@ class HttpMcpClient implements McpClient {
     await _sendRpc('initialize', {
       'protocolVersion': _protocolVersion,
       'capabilities': const <String, Object?>{},
-      'clientInfo': const {
-        'name': 'novelai-harness',
-        'version': '1.0.0',
-      },
+      'clientInfo': const {'name': 'novelai-harness', 'version': '1.0.0'},
     });
     _initialized = true;
     // 发送标准 initialized 通知（忽略 202/204 无响应体）
@@ -326,7 +324,9 @@ class StdioMcpClient implements McpClient {
   @override
   Future<void> connect() async {
     if (!isSupportedPlatform) {
-      throw UnsupportedError('Stdio MCP 仅支持桌面端（Windows / macOS / Linux），移动端请使用 HTTP MCP。');
+      throw UnsupportedError(
+        'Stdio MCP 仅支持桌面端（Windows / macOS / Linux），移动端请使用 HTTP MCP。',
+      );
     }
     final command = config.command.trim();
     if (command.isEmpty) {
@@ -375,10 +375,7 @@ class StdioMcpClient implements McpClient {
     await _sendRpc('initialize', {
       'protocolVersion': _protocolVersion,
       'capabilities': const <String, Object?>{},
-      'clientInfo': const {
-        'name': 'novelai-harness',
-        'version': '1.0.0',
-      },
+      'clientInfo': const {'name': 'novelai-harness', 'version': '1.0.0'},
     });
     _initialized = true;
     _writeJsonLine({
@@ -428,16 +425,16 @@ class StdioMcpClient implements McpClient {
         Duration(seconds: config.timeoutSeconds),
         onTimeout: () {
           _pending.remove(id);
-          final tail = _stderrTail.isEmpty
-              ? ''
-              : ' (${_stderrTail.last})';
+          final tail = _stderrTail.isEmpty ? '' : ' (${_stderrTail.last})';
           throw TimeoutException(
             'MCP 请求 "$method" 超时 (${config.timeoutSeconds}s)$tail',
           );
         },
       );
       if (response['error'] case final Map err) {
-        throw StateError('MCP 错误 (${err['code']}): ${err['message'] ?? '未知错误'}');
+        throw StateError(
+          'MCP 错误 (${err['code']}): ${err['message'] ?? '未知错误'}',
+        );
       }
       return response['result'];
     } catch (_) {

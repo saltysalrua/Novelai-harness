@@ -207,7 +207,10 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
             .clamp(120.0, double.infinity)
             .toDouble();
         final double popoverWidth = minWidth > 0
-            ? math.max(minWidth, maxWidth).clamp(120.0, availableWidth).toDouble()
+            ? math
+                  .max(minWidth, maxWidth)
+                  .clamp(120.0, availableWidth)
+                  .toDouble()
             : math.min(maxWidth, availableWidth);
 
         final minTop = padding.top + viewportMargin;
@@ -233,7 +236,8 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
             // 输入框聚焦时首次 ESC 只退焦，再按 ESC 关闭浮层，与弹窗行为一致
             final primary = FocusManager.instance.primaryFocus;
             final editingText =
-                primary?.context?.findAncestorStateOfType<EditableTextState>() !=
+                primary?.context
+                    ?.findAncestorStateOfType<EditableTextState>() !=
                 null;
             if (editingText) {
               node.requestFocus();

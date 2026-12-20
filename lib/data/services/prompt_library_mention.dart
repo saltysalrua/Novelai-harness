@@ -21,10 +21,7 @@ class PromptLibrarySeriesGroup {
   final String name;
   final List<PromptComboEntry> entries;
 
-  const PromptLibrarySeriesGroup({
-    required this.name,
-    required this.entries,
-  });
+  const PromptLibrarySeriesGroup({required this.name, required this.entries});
 
   int get count => entries.length;
 
@@ -201,9 +198,7 @@ List<PromptComboEntry> resolveSeriesSiblings(
   if (raw.isEmpty || allEntries.isEmpty) return const [];
   final key = raw.toLowerCase();
   return allEntries
-      .where(
-        (e) => e.id != target.id && e.series.trim().toLowerCase() == key,
-      )
+      .where((e) => e.id != target.id && e.series.trim().toLowerCase() == key)
       .toList(growable: false);
 }
 
@@ -232,10 +227,7 @@ String _normalizedMentionKey(String title) =>
     title.trim().replaceAll('[', '(').replaceAll(']', ')').toLowerCase();
 
 /// 从光标位置提取正在输入中的 `@查询`（无命中或光标前在邮箱/空格后则返回 null）
-ActiveCharacterMention? extractActiveCharacterMention(
-  String text,
-  int cursor,
-) {
+ActiveCharacterMention? extractActiveCharacterMention(String text, int cursor) {
   if (cursor < 1 || cursor > text.length) return null;
 
   var atIndex = -1;
@@ -473,7 +465,9 @@ List<MentionSuggestionItem> matchMentionSuggestions(
         score = 760;
       } else if (e.tags.any((t) => t.toLowerCase() == effectiveQuery)) {
         score = 720;
-      } else if (e.tags.any((t) => t.toLowerCase().startsWith(effectiveQuery))) {
+      } else if (e.tags.any(
+        (t) => t.toLowerCase().startsWith(effectiveQuery),
+      )) {
         score = 620;
       } else if (titleLower.contains(effectiveQuery)) {
         score = 540;
@@ -536,7 +530,9 @@ PromptComboEntry? findCharacterByMentionToken(
   List<PromptComboEntry> entries,
 ) {
   if (entries.isEmpty) return null;
-  final characters = entries.where((e) => e.isCharacter).toList(growable: false);
+  final characters = entries
+      .where((e) => e.isCharacter)
+      .toList(growable: false);
   return _findEntryByMentionToken(token, characters) ??
       _findEntryByMentionToken(token, entries);
 }
@@ -669,10 +665,9 @@ List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
   final coveredSeriesKeys = Set<String>.from(explicitSeriesKeys);
 
   // 1. 优先匹配含多条形态的系列名（如正文提到“小祈”且词库存在“小祈”系列）
-  final multiEntrySeries = groupEntriesBySeries(
-    entries,
-  ).where((g) => g.count >= 2).toList()
-    ..sort((a, b) => b.name.length.compareTo(a.name.length));
+  final multiEntrySeries =
+      groupEntriesBySeries(entries).where((g) => g.count >= 2).toList()
+        ..sort((a, b) => b.name.length.compareTo(a.name.length));
 
   for (final group in multiEntrySeries) {
     if (results.length >= 5) break;
@@ -696,7 +691,9 @@ List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
   }
 
   // 2. 匹配未覆盖的单条角色名称及括号别名
-  final characters = entries.where((e) => e.isCharacter).toList(growable: false);
+  final characters = entries
+      .where((e) => e.isCharacter)
+      .toList(growable: false);
   final aliasPairs = <({String alias, PromptComboEntry entry})>[];
   for (final c in characters) {
     if (coveredIds.contains(c.id)) continue;
@@ -833,9 +830,10 @@ String? resolveLibraryCharactersForMessage(
       buffer.writeln('  标签: ${e.tags.join(', ')}');
     }
     if (e.hasSeries) {
-      final siblings = resolveSeriesSiblings(e, entries)
-          .where((s) => !seenIds.contains(s.id))
-          .toList(growable: false);
+      final siblings = resolveSeriesSiblings(
+        e,
+        entries,
+      ).where((s) => !seenIds.contains(s.id)).toList(growable: false);
       if (siblings.isNotEmpty) {
         final sibSummary = siblings
             .map((s) => '${s.title} (${s.category}, id: ${s.id})')

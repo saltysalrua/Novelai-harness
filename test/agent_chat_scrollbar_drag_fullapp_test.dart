@@ -130,7 +130,8 @@ void main() {
         expect(
           thumbDelta * direction,
           greaterThanOrEqualTo(-0.5),
-          reason: '渲染握把滑块不可上下乱跳 step=$step dir=$direction thumbDelta=$thumbDelta',
+          reason:
+              '渲染握把滑块不可上下乱跳 step=$step dir=$direction thumbDelta=$thumbDelta',
         );
       }
     }
@@ -205,7 +206,8 @@ void main() {
       scrollbarState.hitTestThumb(scrollbarState.thumbRect!.center),
       isTrue,
     );
-    final thumbCenter = scrollbarRect.topLeft + scrollbarState.thumbRect!.center;
+    final thumbCenter =
+        scrollbarRect.topLeft + scrollbarState.thumbRect!.center;
 
     final gesture = await tester.startGesture(
       thumbCenter,

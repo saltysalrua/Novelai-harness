@@ -175,7 +175,9 @@ class AnthropicMessages {
     return blocks;
   }
 
-  static Map<String, dynamic>? _anthropicImageBlock(Map<dynamic, dynamic> part) {
+  static Map<String, dynamic>? _anthropicImageBlock(
+    Map<dynamic, dynamic> part,
+  ) {
     if (part['source'] is Map) {
       return {
         'type': 'image',
@@ -283,11 +285,7 @@ class AnthropicMessages {
       if (b64.isEmpty) continue;
       blocks.add({
         'type': 'image',
-        'source': {
-          'type': 'base64',
-          'media_type': image.mimeType,
-          'data': b64,
-        },
+        'source': {'type': 'base64', 'media_type': image.mimeType, 'data': b64},
       });
     }
     return blocks;

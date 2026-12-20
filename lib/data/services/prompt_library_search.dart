@@ -173,14 +173,44 @@ class PromptLibrarySearchService {
   /// 常见二次元概念同义与中英跨语言词族 (用于解决如 "fox girl" vs "fox ears, fox tail" / "kitsune" / "狐娘" 检索错配)
   static const List<List<String>> _synonymGroups = [
     // 物种与兽耳
-    ['fox', 'kitsune', 'fox girl', 'fox ears', 'fox tail', '狐', '狐娘', '狐狸', '妖狐', '九尾'],
+    [
+      'fox',
+      'kitsune',
+      'fox girl',
+      'fox ears',
+      'fox tail',
+      '狐',
+      '狐娘',
+      '狐狸',
+      '妖狐',
+      '九尾',
+    ],
     ['cat', 'neko', 'cat girl', 'cat ears', 'cat tail', '猫', '猫娘', '猫咪'],
     ['wolf', 'wolf girl', 'wolf ears', 'wolf tail', '狼', '狼娘', '狼耳'],
     ['dog', 'inu', 'dog girl', 'dog ears', 'dog tail', '犬', '狗', '犬娘', '狗娘'],
-    ['rabbit', 'bunny', 'usagi', 'bunny girl', 'rabbit ears', '兔', '兔娘', '兔女郎', '兔子'],
+    [
+      'rabbit',
+      'bunny',
+      'usagi',
+      'bunny girl',
+      'rabbit ears',
+      '兔',
+      '兔娘',
+      '兔女郎',
+      '兔子',
+    ],
     ['dragon', 'dragon girl', 'dragon horns', 'dragon tail', '龙', '龙娘'],
     ['elf', 'pointy ears', '精灵', '尖耳'],
-    ['demon', 'devil', 'succubus', 'demon girl', 'demon horns', 'demon tail', '恶魔', '魅魔'],
+    [
+      'demon',
+      'devil',
+      'succubus',
+      'demon girl',
+      'demon horns',
+      'demon tail',
+      '恶魔',
+      '魅魔',
+    ],
     ['angel', 'angel wings', 'halo', '天使'],
     ['vampire', '吸血鬼'],
     ['kemonomimi', 'animal ears', '兽耳', '兽娘'],
@@ -343,7 +373,8 @@ class PromptLibrarySearchService {
     }
 
     final useDefaultTranslator = translateTag == null;
-    final translator = translateTag ?? TagDictionaryService.instance.translationOf;
+    final translator =
+        translateTag ?? TagDictionaryService.instance.translationOf;
     final parsed = _parseQuery(normalizedQuery, translator);
     _pruneIndexCacheIfNeeded(entries);
     final hits = <(PromptLibrarySearchHit hit, int order)>[];
@@ -521,7 +552,8 @@ class PromptLibrarySearchService {
         ...extractPromptTags(existing.prompt),
         ...extractPromptTags(existing.prefixPrompt),
         ...extractPromptTags(existing.suffixPrompt),
-        for (final c in existing.characterPrompts) ...extractPromptTags(c.prompt),
+        for (final c in existing.characterPrompts)
+          ...extractPromptTags(c.prompt),
       };
       final existingDistinctive = existingAllTags
           .where((t) => !_duplicateNoiseTags.contains(t) && t.length >= 2)
@@ -531,7 +563,9 @@ class PromptLibrarySearchService {
           .toList(growable: false);
 
       final unionSize =
-          incomingDistinctive.length + existingDistinctive.length - shared.length;
+          incomingDistinctive.length +
+          existingDistinctive.length -
+          shared.length;
       final minSize = math.min(
         incomingDistinctive.length,
         existingDistinctive.length,
@@ -656,7 +690,9 @@ class PromptLibrarySearchService {
     }
 
     final phraseSynonyms = phraseExpansions..remove(normalizedQuery);
-    final genericList = specificTokens.isNotEmpty ? genericTokens : const <String>[];
+    final genericList = specificTokens.isNotEmpty
+        ? genericTokens
+        : const <String>[];
     final needsTranslatedZh = _queryNeedsTranslatedZh(
       fullPhrase: normalizedQuery,
       phraseSynonyms: phraseSynonyms,
@@ -782,10 +818,7 @@ class PromptLibrarySearchService {
           .where((s) => s.isNotEmpty)
           .toList(growable: false),
     );
-    final cached = _CachedEntryIndex(
-      sourceEntry: entry,
-      baseIndex: baseIndex,
-    );
+    final cached = _CachedEntryIndex(sourceEntry: entry, baseIndex: baseIndex);
     _entryIndexCache[entry.id] = cached;
     return cached;
   }
@@ -854,7 +887,11 @@ class PromptLibrarySearchService {
         out.add(normZh);
         // 若译文命中词族，进一步带出同概念英文/中文变体
         for (final group in _synonymGroups) {
-          if (group.any((m) => m == normZh || (!_isAsciiOnly(m) && m.length >= 2 && normZh.contains(m)))) {
+          if (group.any(
+            (m) =>
+                m == normZh ||
+                (!_isAsciiOnly(m) && m.length >= 2 && normZh.contains(m)),
+          )) {
             out.addAll(group);
           }
         }
@@ -893,7 +930,9 @@ class PromptLibrarySearchService {
     final matchedTerms = <String>[];
     final seenMatched = <String>{};
     void recordMatch(String label) {
-      if (label.isNotEmpty && seenMatched.add(label) && matchedTerms.length < 5) {
+      if (label.isNotEmpty &&
+          seenMatched.add(label) &&
+          matchedTerms.length < 5) {
         matchedTerms.add(label);
       }
     }
@@ -968,7 +1007,10 @@ class PromptLibrarySearchService {
     }
 
     // 核心守门：若既无完整短语命中，也无任何核心词组命中，直接过滤 (绝不让纯泛化词 "girl" 误召回)
-    if (totalScore <= 0 || (query.coreGroups.isNotEmpty && matchedCoreGroups == 0 && fullHit.score <= 0)) {
+    if (totalScore <= 0 ||
+        (query.coreGroups.isNotEmpty &&
+            matchedCoreGroups == 0 &&
+            fullHit.score <= 0)) {
       return null;
     }
 
@@ -1036,7 +1078,8 @@ class PromptLibrarySearchService {
 
     // 多角色名称匹配
     for (final name in index.charNames) {
-      if (name == term || _containsTerm(name, term, strictShortAscii: !isPrimary)) {
+      if (name == term ||
+          _containsTerm(name, term, strictShortAscii: !isPrimary)) {
         return (score: 760.0, evidence: name);
       }
     }
@@ -1063,7 +1106,8 @@ class PromptLibrarySearchService {
     }
 
     // 分类与负面词匹配
-    if (index.category == term || _containsTerm(index.category, term, strictShortAscii: true)) {
+    if (index.category == term ||
+        _containsTerm(index.category, term, strictShortAscii: true)) {
       return (score: 360.0, evidence: index.category);
     }
     if (_containsTerm(index.negative, term, strictShortAscii: true)) {
@@ -1123,10 +1167,7 @@ class _QueryTermGroup {
   final String primary;
   final Set<String> synonyms;
 
-  const _QueryTermGroup({
-    required this.primary,
-    required this.synonyms,
-  });
+  const _QueryTermGroup({required this.primary, required this.synonyms});
 }
 
 class _ParsedQuery {
@@ -1177,8 +1218,5 @@ class _CachedEntryIndex {
   String? translatedZh;
   int translationRevision = -1;
 
-  _CachedEntryIndex({
-    required this.sourceEntry,
-    required this.baseIndex,
-  });
+  _CachedEntryIndex({required this.sourceEntry, required this.baseIndex});
 }

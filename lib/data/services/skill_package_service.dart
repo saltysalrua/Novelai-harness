@@ -33,8 +33,7 @@ class SkillPackageService {
 
   Future<SkillPackage> readImportFile(String path, {String? filename}) async {
     final bytes = await _readBounded(File(path), maxPackageBytes);
-    final resolvedName =
-        (filename != null && filename.trim().isNotEmpty)
+    final resolvedName = (filename != null && filename.trim().isNotEmpty)
         ? filename.trim()
         : p.basename(path);
     return Isolate.run(() => decodeImport(bytes, resolvedName));
@@ -46,8 +45,7 @@ class SkillPackageService {
     String? filename,
   }) async {
     final bytes = await _readBounded(File(path), maxPackageBytes);
-    final resolvedName =
-        (filename != null && filename.trim().isNotEmpty)
+    final resolvedName = (filename != null && filename.trim().isNotEmpty)
         ? filename.trim()
         : p.basename(path);
     return Isolate.run(() => decodeImportAll(bytes, resolvedName));
@@ -109,7 +107,9 @@ class SkillPackageService {
             ? 'imported-skill'
             : p.basenameWithoutExtension(filename),
       );
-      return [SkillPackage(skill: skill, files: {'SKILL.md': bytes})];
+      return [
+        SkillPackage(skill: skill, files: {'SKILL.md': bytes}),
+      ];
     }
     if (!['.zip', '.skill'].contains(p.extension(filename).toLowerCase())) {
       throw const SkillFormatException(
@@ -316,10 +316,11 @@ class SkillPackageService {
     Map<String, Uint8List> files, {
     required bool allowMultiple,
   }) {
-    final entries = files.keys
-        .where((key) => p.posix.basename(key).toLowerCase() == 'skill.md')
-        .toList()
-      ..sort();
+    final entries =
+        files.keys
+            .where((key) => p.posix.basename(key).toLowerCase() == 'skill.md')
+            .toList()
+          ..sort();
     if (entries.isEmpty || (!allowMultiple && entries.length != 1)) {
       throw const SkillFormatException(
         SkillFormatError.oneEntry,
@@ -371,7 +372,9 @@ class SkillPackageService {
           continue;
         }
         final rel = item.key.substring(prefix.length);
-        final normalizedRel = rel.toLowerCase() == 'skill.md' ? 'SKILL.md' : rel;
+        final normalizedRel = rel.toLowerCase() == 'skill.md'
+            ? 'SKILL.md'
+            : rel;
         selected[normalizedRel] = item.value;
       }
       _validateFileTree(selected);

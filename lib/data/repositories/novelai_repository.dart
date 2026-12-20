@@ -1,4 +1,4 @@
-﻿import 'dart:collection';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Rect;
@@ -60,8 +60,7 @@ abstract class _NovelAiRepositoryCore {
   }
 
   final List<NaiGeneratedImage> _history = [];
-  
-  
+
   final ValueNotifier<Map<String, Uint8List>> imageBytesNotifier =
       ValueNotifier(const {});
   final Map<String, Future<Uint8List?>> _imageLoads = {};
@@ -113,7 +112,6 @@ abstract class _NovelAiRepositoryCore {
   /// 参数为 (处理后的成品字节, 命名模板相对路径)；由 ViewModel 在配置变化时
   /// 注入或置空。自动保存的成品会在本地落盘后调用一次，失败不阻塞主流程。
   MediaGalleryExportFn? galleryExportFn;
-
 
   List<NaiGeneratedImage> get history => List.unmodifiable(_history);
 
@@ -195,7 +193,8 @@ abstract class _NovelAiRepositoryCore {
   NaiGeneratedImage _historySnapshot(NaiGeneratedImage image) {
     final path = image.displayFilePath;
     final lightParams = _stripHeavyReferences(image.params);
-    final clearBytes = path != null && path.isNotEmpty && image.bytes.isNotEmpty;
+    final clearBytes =
+        path != null && path.isNotEmpty && image.bytes.isNotEmpty;
     if (!clearBytes && identical(lightParams, image.params)) {
       return image;
     }
@@ -206,7 +205,6 @@ abstract class _NovelAiRepositoryCore {
   }
 
   /// 大画布布局持久化文件名 (与图片历史同目录)
-  
 
   /// 从本地存储目录加载持久化的图像历史记录 (后台 Isolate 读 JSON 元信息并校验文件存在性，大图按需懒加载)
   Future<List<NaiGeneratedImage>> loadPersistedHistory({
@@ -390,7 +388,10 @@ abstract class _NovelAiRepositoryCore {
     final paths = {image.originalFilePath, image.localFilePath};
     for (final path in paths) {
       if (path != null) {
-        await ImageThumbnailService.remove(path, NovelAiRepository.thumbnailDirOf(saveDir));
+        await ImageThumbnailService.remove(
+          path,
+          NovelAiRepository.thumbnailDirOf(saveDir),
+        );
       }
       if (path != null && NovelAiRepository.isCacheFilePath(saveDir, path)) {
         await BoardLayoutStore.deleteIfExists(File(path));
@@ -416,9 +417,16 @@ abstract class _NovelAiRepositoryCore {
   }) async {
     final originalPath =
         existingOriginalPath ??
-        await _writeImageFile(NovelAiRepository.cacheDirOf(saveDir), '$baseName.png', rawBytes);
+        await _writeImageFile(
+          NovelAiRepository.cacheDirOf(saveDir),
+          '$baseName.png',
+          rawBytes,
+        );
     if (saveDir.isNotEmpty && originalPath == null) {
-      throw FileSystemException('无法保存工作台原图缓存', NovelAiRepository.cacheDirOf(saveDir));
+      throw FileSystemException(
+        '无法保存工作台原图缓存',
+        NovelAiRepository.cacheDirOf(saveDir),
+      );
     }
     if (!autoSave) {
       return (
@@ -766,14 +774,14 @@ abstract class _NovelAiRepositoryCore {
 
     return results;
   }
-
 }
 
 class NovelAiRepository extends _NovelAiRepositoryCore
     with _NovelAiRepositoryInpaintMixin, _NovelAiRepositoryUpscaleMixin {
   static const int maxLruCacheSize = 5;
   static const int maxLruCacheBytes = 64 * 1024 * 1024;
-  static const String kBoardLayoutFileName = BoardLayoutStore.kBoardLayoutFileName;
+  static const String kBoardLayoutFileName =
+      BoardLayoutStore.kBoardLayoutFileName;
   static const String kBoardRefsDirName = BoardLayoutStore.kBoardRefsDirName;
   static const String kCacheDirName = 'cache';
 
@@ -799,7 +807,11 @@ class NovelAiRepository extends _NovelAiRepositoryCore
     CanvasBoardData data, {
     required String saveDir,
     bool enabled = true,
-  }) => BoardLayoutStore.saveBoardLayout(data, saveDir: saveDir, enabled: enabled);
+  }) => BoardLayoutStore.saveBoardLayout(
+    data,
+    saveDir: saveDir,
+    enabled: enabled,
+  );
 
   Future<CanvasBoardData?> loadBoardLayout({required String saveDir}) =>
       BoardLayoutStore.loadBoardLayout(saveDir: saveDir, history: _history);

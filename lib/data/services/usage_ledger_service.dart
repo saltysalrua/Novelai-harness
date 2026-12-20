@@ -418,7 +418,13 @@ class UsageLedgerService {
     final bySource = <String, int>{};
     final rowMap = <String, BillImageUsageRow>{};
 
-    void accumulate(String source, String model, int count, int free, int paid) {
+    void accumulate(
+      String source,
+      String model,
+      int count,
+      int free,
+      int paid,
+    ) {
       if (count <= 0) return;
       totalCount += count;
       opusFreeCount += free;
@@ -644,9 +650,7 @@ class UsageLedgerService {
         for (final srcEntry in rSources.entries) {
           final src = srcEntry.key;
           final rModels = _mapOf(srcEntry.value);
-          final lSrc = _mapOf(
-            lDay.putIfAbsent(src, () => <String, dynamic>{}),
-          );
+          final lSrc = _mapOf(lDay.putIfAbsent(src, () => <String, dynamic>{}));
           for (final modEntry in rModels.entries) {
             final mod = modEntry.key;
             final rLeaf = _mapOf(modEntry.value);

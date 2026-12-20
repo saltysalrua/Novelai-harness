@@ -249,10 +249,7 @@ void main() {
       expect(result.content, contains('不强制额外生图探测'));
       expect(result.content, contains('严禁擅自添加衣服/发型等 tag'));
       expect(result.content, contains('xxx(角色名) (xxx/皮肤名) (xxx/作品名)'));
-      expect(
-        result.content,
-        contains('非用户明确要求，绝对不应该添加任何衣服、发型等 tag 来干扰模型'),
-      );
+      expect(result.content, contains('非用户明确要求，绝对不应该添加任何衣服、发型等 tag 来干扰模型'));
       expect(result.content, contains('画面不够精细与构图透视修正'));
       expect(result.content, contains('严禁乱加新东西凑细节'));
       expect(result.content, contains('就用画面里已有的东西，说清楚它们的位置和相互关系'));
@@ -669,7 +666,10 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
         await vm.updateConfig(newConfig);
 
         // 无需在 Agent 卡片上重新切换预设，工具权限即时生效
-        expect(vm.chat.currentPreset.isToolEnabled('novelai_generate'), isFalse);
+        expect(
+          vm.chat.currentPreset.isToolEnabled('novelai_generate'),
+          isFalse,
+        );
       },
     );
   });

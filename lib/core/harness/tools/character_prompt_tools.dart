@@ -322,13 +322,11 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
              },
              'position_x': {
                'type': 'number',
-               'description':
-                   '可选：手动定位坐标 X (0.0~1.0)。非必要勿传，传入将切为手动定位',
+               'description': '可选：手动定位坐标 X (0.0~1.0)。非必要勿传，传入将切为手动定位',
              },
              'position_y': {
                'type': 'number',
-               'description':
-                   '可选：手动定位坐标 Y (0.0~1.0)。非必要勿传，传入将切为手动定位',
+               'description': '可选：手动定位坐标 Y (0.0~1.0)。非必要勿传，传入将切为手动定位',
              },
              'use_auto_position': {
                'type': 'boolean',
@@ -573,7 +571,8 @@ class CharacterPromptsTool extends AgentTool {
 
   CharacterPromptsTool({
     required List<NaiCharacterPrompt> Function() getCharacterPrompts,
-    required void Function(List<NaiCharacterPrompt> next) updateCharacterPrompts,
+    required void Function(List<NaiCharacterPrompt> next)
+    updateCharacterPrompts,
     required bool Function() getAiPosition,
     required int Function() getCharacterLimit,
     void Function()? onCustomPositionUsed,
@@ -618,14 +617,23 @@ class CharacterPromptsTool extends AgentTool {
                'enum': ['list', 'add', 'update', 'remove'],
                'description': '操作类型：list / add / update / remove',
              },
-             'id': {'type': 'string', 'description': '目标角色 ID (update / remove)'},
+             'id': {
+               'type': 'string',
+               'description': '目标角色 ID (update / remove)',
+             },
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
                'description': '批量删除的角色 ID 列表 (remove)',
              },
-             'name': {'type': 'string', 'description': '角色名称/类型 (add / update)'},
-             'prompt': {'type': 'string', 'description': '角色正向提示词 (add / update)'},
+             'name': {
+               'type': 'string',
+               'description': '角色名称/类型 (add / update)',
+             },
+             'prompt': {
+               'type': 'string',
+               'description': '角色正向提示词 (add / update)',
+             },
              'negative_prompt': {
                'type': 'string',
                'description': '角色负向提示词 (add / update)',
@@ -644,8 +652,7 @@ class CharacterPromptsTool extends AgentTool {
              'characters': {
                'type': 'array',
                'items': {'type': 'object'},
-               'description':
-                   '批量新增的角色数组 (add；每项含 prompt，position_x/y 默认留空不传)',
+               'description': '批量新增的角色数组 (add；每项含 prompt，position_x/y 默认留空不传)',
              },
              'updates': {
                'type': 'array',
@@ -664,13 +671,17 @@ class CharacterPromptsTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
-      'list' || 'get' || 'view' || 'read' => _listTool.execute(toolCallId, args),
+      'list' ||
+      'get' ||
+      'view' ||
+      'read' => _listTool.execute(toolCallId, args),
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
       'remove' || 'delete' => _removeTool.execute(toolCallId, args),
       _ => ToolResult(
         toolCallId: toolCallId,
-        content: '错误：character_prompts 的 action 必须是 list / add / update / remove。',
+        content:
+            '错误：character_prompts 的 action 必须是 list / add / update / remove。',
         isError: true,
       ),
     };

@@ -258,7 +258,10 @@ void main() {
             home: Scaffold(
               body: SingleChildScrollView(
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([viewModel, viewModel.workbench]),
+                  listenable: Listenable.merge([
+                    viewModel,
+                    viewModel.workbench,
+                  ]),
                   builder: (context, _) => PromptExtensionDeck(
                     viewModel: viewModel,
                     prefixController: prefixController,
@@ -351,7 +354,10 @@ void main() {
             home: Scaffold(
               body: SingleChildScrollView(
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([viewModel, viewModel.workbench]),
+                  listenable: Listenable.merge([
+                    viewModel,
+                    viewModel.workbench,
+                  ]),
                   builder: (context, _) => PromptExtensionDeck(
                     viewModel: viewModel,
                     prefixController: prefixController,

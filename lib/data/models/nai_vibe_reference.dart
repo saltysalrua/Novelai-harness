@@ -174,7 +174,8 @@ class NaiVibeReference {
     List<double> strengths, {
     required bool normalize,
   }) {
-    if (!normalize || strengths.length <= 1) return List<double>.from(strengths);
+    if (!normalize || strengths.length <= 1)
+      return List<double>.from(strengths);
     final total = strengths.fold<double>(0.0, (sum, v) => sum + v.abs());
     if (total == 0.0 || total <= 1.0) return List<double>.from(strengths);
     return strengths.map((v) => v / total).toList();

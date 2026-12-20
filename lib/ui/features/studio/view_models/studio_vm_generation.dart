@@ -239,18 +239,12 @@ mixin _StudioGenerationMixin on _StudioCore {
   Future<void> upscaleSelected() async {
     final currentSelected = canvas.selectedImage;
     if (currentSelected == null) {
-      reportError(
-        vmL10n.vmUpscaleNoImage,
-        source: AppNoticeSource.generation,
-      );
+      reportError(vmL10n.vmUpscaleNoImage, source: AppNoticeSource.generation);
       return;
     }
 
     if (_config.novelAiKey.trim().isEmpty) {
-      reportError(
-        vmL10n.vmUpscaleNoApiKey,
-        source: AppNoticeSource.generation,
-      );
+      reportError(vmL10n.vmUpscaleNoApiKey, source: AppNoticeSource.generation);
       return;
     }
 
@@ -332,7 +326,11 @@ mixin _StudioGenerationMixin on _StudioCore {
       );
       if (_rtxDisposed) return;
       // 本地 RTX VSR 放大属于本地后处理，不计入 AI 生图统计
-      canvas.applyGeneratedImage(result, wasViewingLatest: true, recordStat: false);
+      canvas.applyGeneratedImage(
+        result,
+        wasViewingLatest: true,
+        recordStat: false,
+      );
       _statusMessage = result.isUnsaved
           ? vmL10n.vmUpscaleDoneUnsaved(
               result.params.width,

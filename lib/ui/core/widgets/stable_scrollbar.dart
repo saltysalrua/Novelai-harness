@@ -104,7 +104,8 @@ class StableScrollbarState extends State<StableScrollbar>
     return hitRect.contains(localPosition);
   }
 
-  double _hitStripWidthFor(double thickness) => math.max(16.0, thickness + 10.0);
+  double _hitStripWidthFor(double thickness) =>
+      math.max(16.0, thickness + 10.0);
 
   @override
   void initState() {
@@ -373,7 +374,8 @@ class StableScrollbarState extends State<StableScrollbar>
       } else if (delta < -0.05) {
         final upDelta = -delta;
         final elapsedPixels = math.max(upDelta, _lastPixels - minExtent);
-        final next = _visualProgress - _visualProgress * (upDelta / elapsedPixels);
+        final next =
+            _visualProgress - _visualProgress * (upDelta / elapsedPixels);
         _visualProgress = math.min(_visualProgress, next).clamp(0.0, 1.0);
       }
     }
@@ -400,8 +402,11 @@ class StableScrollbarState extends State<StableScrollbar>
       1.0,
       _trackLength - _trackPaddingTop - _trackPaddingBottom,
     );
-    final thumbExtent = (_isDraggingThumb ? _dragThumbExtent : _visualThumbExtent)
-        .clamp(1.0, trackExtent);
+    final thumbExtent =
+        (_isDraggingThumb ? _dragThumbExtent : _visualThumbExtent).clamp(
+          1.0,
+          trackExtent,
+        );
     final maxThumbOffset = math.max(0.0, trackExtent - thumbExtent);
     final thumbOffset = _isDraggingThumb
         ? _dragThumbOffset.clamp(0.0, maxThumbOffset)
@@ -478,7 +483,10 @@ class StableScrollbarState extends State<StableScrollbar>
     _dragThumbOffset = _dragStartThumbOffset;
     _dragStartPointerY = y;
 
-    final scrollRange = math.max(0.0, pos.maxScrollExtent - pos.minScrollExtent);
+    final scrollRange = math.max(
+      0.0,
+      pos.maxScrollExtent - pos.minScrollExtent,
+    );
     _scrollPerTrackPixel = scrollRange > 0 ? scrollRange / maxThumbOffset : 1.0;
 
     _incrementalDrag?.cancel();
@@ -564,7 +572,10 @@ class StableScrollbarState extends State<StableScrollbar>
         } else if (pos.pixels <= pos.minScrollExtent + 0.5) {
           _visualProgress = 0.0;
         }
-        _lastPixels = pos.pixels.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+        _lastPixels = pos.pixels.clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        );
       }
     }
 

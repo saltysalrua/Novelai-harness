@@ -50,8 +50,8 @@ String? cloudSyncDisplayHost(CloudSyncConfig config) {
 /// 格式化自动同步定时间隔文案
 String cloudSyncIntervalLabel(AppLocalizations l10n, int minutes) =>
     minutes <= 0
-        ? l10n.librarySyncIntervalChangeOnly
-        : l10n.librarySyncIntervalMinutes(minutes);
+    ? l10n.librarySyncIntervalChangeOnly
+    : l10n.librarySyncIntervalMinutes(minutes);
 
 /// 统一语义计数胶囊（用于 Diff 底栏、历史记录卡片与状态概览）
 class CloudSyncDeltaMetric extends StatelessWidget {
@@ -538,10 +538,7 @@ class _SemanticAlertBox extends StatelessWidget {
               ),
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     );

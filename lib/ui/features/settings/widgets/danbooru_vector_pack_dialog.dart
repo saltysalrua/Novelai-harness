@@ -47,7 +47,8 @@ class DanbooruVectorPackDialog extends StatefulWidget {
 class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
   late final TextEditingController _customUrlController;
 
-  List<DanbooruVectorPackOption> _packs = DanbooruVectorPackCatalog.builtinPacks;
+  List<DanbooruVectorPackOption> _packs =
+      DanbooruVectorPackCatalog.builtinPacks;
   String? _downloadingKey;
   double? _progressRatio;
   String _progressText = '';

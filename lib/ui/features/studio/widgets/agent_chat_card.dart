@@ -775,5 +775,4 @@ class AgentChatCardState extends State<AgentChatCard> {
   void _handleRewindMessage(String messageId) {
     widget.viewModel.chat.rewindToMessage(messageId);
   }
-
 }

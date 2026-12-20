@@ -12,17 +12,20 @@ final List<RegExp> kOverflowPatterns = [
   RegExp(r'too many tokens', caseSensitive: false),
   // Google Gemini
   RegExp(r'input token count.*exceeds', caseSensitive: false),
-  RegExp(
-    r'exceeds the maximum number of tokens allowed',
-    caseSensitive: false,
-  ),
+  RegExp(r'exceeds the maximum number of tokens allowed', caseSensitive: false),
   // DashScope / Qwen
   RegExp(r'range of input length', caseSensitive: false),
   // HTTP 413 Payload Too Large
-  RegExp(r'\b413\b|payload too large|request entity too large', caseSensitive: false),
+  RegExp(
+    r'\b413\b|payload too large|request entity too large',
+    caseSensitive: false,
+  ),
   // LiteLLM / OpenRouter / DeepSeek / z.ai / Ollama / vLLM / Bedrock
   RegExp(r'prompt too long', caseSensitive: false),
-  RegExp(r'max_tokens.*exceeded|context window.*exceeded', caseSensitive: false),
+  RegExp(
+    r'max_tokens.*exceeded|context window.*exceeded',
+    caseSensitive: false,
+  ),
   RegExp(r'input is too long', caseSensitive: false),
   RegExp(r'token limit exceeded', caseSensitive: false),
   RegExp(r'num_ctx.*exceed', caseSensitive: false),

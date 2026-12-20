@@ -474,7 +474,10 @@ class _MessageActionBar extends StatelessWidget {
         final colors = context.colors;
         return TweenAnimationBuilder<double>(
           tween: Tween<double>(end: hovered ? 1.0 : restAlpha),
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.micro),
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.micro,
+          ),
           curve: AppMotionCurves.smoothOut,
           builder: (context, alpha, _) {
             // 整行悬停时交回 AppIconButton 原生 ghost 色阶，单键 hover 自动提亮到 textPrimary

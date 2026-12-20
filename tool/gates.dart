@@ -115,8 +115,9 @@ Future<void> main(List<String> args) async {
             ? 0
             : 1;
       case 'cloudflare':
-        exitCode =
-            await _runCloudflareGate('门禁 · cloudflare worker test') ? 0 : 1;
+        exitCode = await _runCloudflareGate('门禁 · cloudflare worker test')
+            ? 0
+            : 1;
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
@@ -143,12 +144,10 @@ Timer _startLockHeartbeat() {
 }
 
 Future<bool> _runCloudflareGate(String title) {
-  return _runGate(
-    title,
-    'node',
-    const ['--test', kCloudflareTestRelPath],
-    workingDirectory: kCloudflareDir,
-  );
+  return _runGate(title, 'node', const [
+    '--test',
+    kCloudflareTestRelPath,
+  ], workingDirectory: kCloudflareDir);
 }
 
 /// 原子获取跨进程互斥锁

@@ -217,7 +217,10 @@ void main() {
         if (!autoSave) {
           expect(await vm.canvas.saveCurrentImageToDisk(), isTrue);
           expect(vm.canvas.selectedImage!.isUnsaved, isFalse);
-          expect(File(vm.canvas.selectedImage!.localFilePath!).existsSync(), isTrue);
+          expect(
+            File(vm.canvas.selectedImage!.localFilePath!).existsSync(),
+            isTrue,
+          );
         }
         await vm.flushPendingSaves();
       } finally {

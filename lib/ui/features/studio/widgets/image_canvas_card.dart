@@ -195,7 +195,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         !widget.compact &&
         viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
         !isEditingPositions;
-    final hasCompactHistory = !widget.compact || viewModel.canvas.gallery.length > 1;
+    final hasCompactHistory =
+        !widget.compact || viewModel.canvas.gallery.length > 1;
     // 移动端传入顶栏悬浮胶囊 (topOverlay) 时，历史入口已合并进右上胶囊，不再单独渲染第二行圆钮
     final usesInlineTopHistory = widget.compact && widget.topOverlay != null;
     return (
@@ -783,35 +784,35 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         );
 
         return DropTarget(
-      enable: canAcceptDrop,
-      onDragEntered: (_) {
-        if (!canAcceptDrop) return;
-        setState(() => _isDraggingOver = true);
-      },
-      onDragExited: (_) => setState(() => _isDraggingOver = false),
-      onDragDone: (details) async {
-        setState(() => _isDraggingOver = false);
-        if (!canAcceptDrop) return;
-        for (final file in details.files) {
-          final bytes = await file.readAsBytes();
-          if (bytes.isNotEmpty) {
-            if (context.mounted) {
-              await _inspectOrImportImage(bytes, file.name);
+          enable: canAcceptDrop,
+          onDragEntered: (_) {
+            if (!canAcceptDrop) return;
+            setState(() => _isDraggingOver = true);
+          },
+          onDragExited: (_) => setState(() => _isDraggingOver = false),
+          onDragDone: (details) async {
+            setState(() => _isDraggingOver = false);
+            if (!canAcceptDrop) return;
+            for (final file in details.files) {
+              final bytes = await file.readAsBytes();
+              if (bytes.isNotEmpty) {
+                if (context.mounted) {
+                  await _inspectOrImportImage(bytes, file.name);
+                }
+                break;
+              }
             }
-            break;
-          }
-        }
-      },
-      // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
-      // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
-      child: widget.compact
-          ? canvasBody
-          : Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              clipBehavior: Clip.antiAlias,
-              child: canvasBody,
-            ),
+          },
+          // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
+          // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
+          child: widget.compact
+              ? canvasBody
+              : Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  clipBehavior: Clip.antiAlias,
+                  child: canvasBody,
+                ),
         );
       },
     );

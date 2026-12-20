@@ -7,11 +7,7 @@ void main() {
   group('transformMessagesForTarget', () {
     test('跨模型/跨供应商切换时剥离异源思维链与加密签名，同源保留', () {
       final msgs = [
-        AgentMessage(
-          id: 'u1',
-          role: AgentRole.user,
-          content: 'hi',
-        ),
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'hi'),
         AgentMessage(
           id: 'a1',
           role: AgentRole.assistant,
@@ -21,9 +17,12 @@ void main() {
           thoughts: 'deep thought',
           thoughtSignature: 'sig_claude',
           reasoningRecords: const [
-            ReasoningRecord(signature: 'sig_claude', content: [
-              {'type': 'reasoning_text', 'text': 'deep thought'},
-            ]),
+            ReasoningRecord(
+              signature: 'sig_claude',
+              content: [
+                {'type': 'reasoning_text', 'text': 'deep thought'},
+              ],
+            ),
           ],
           toolCalls: const [
             ToolCall(
@@ -133,11 +132,7 @@ void main() {
           isError: false,
           content: '附加信息',
         ),
-        AgentMessage(
-          id: 'u2',
-          role: AgentRole.user,
-          content: '请重试',
-        ),
+        AgentMessage(id: 'u2', role: AgentRole.user, content: '请重试'),
       ];
 
       final out = transformMessagesForTarget(
@@ -171,11 +166,7 @@ void main() {
             ToolCall(id: 'c2', name: 'view', arguments: {}),
           ],
         ),
-        AgentMessage(
-          id: 'sys_mid',
-          role: AgentRole.system,
-          content: '中段系统提示',
-        ),
+        AgentMessage(id: 'sys_mid', role: AgentRole.system, content: '中段系统提示'),
         AgentMessage(
           id: 't1',
           role: AgentRole.tool,
@@ -183,11 +174,7 @@ void main() {
           content: 'c1 result',
         ),
         // 故意缺少 c2 的结果，直接到了下一条 user 消息
-        AgentMessage(
-          id: 'u2',
-          role: AgentRole.user,
-          content: '继续',
-        ),
+        AgentMessage(id: 'u2', role: AgentRole.user, content: '继续'),
       ];
 
       final out = transformMessagesForTarget(
@@ -209,30 +196,32 @@ void main() {
   });
 
   group('ProviderHttpTransport retry signals', () {
-    test('409 被视为瞬态错误，parseRetryHeaders 优先解析 retry-after-ms 与 x-should-retry', () {
-      expect(ProviderHttpTransport.isTransientStatus(409), isTrue);
+    test(
+      '409 被视为瞬态错误，parseRetryHeaders 优先解析 retry-after-ms 与 x-should-retry',
+      () {
+        expect(ProviderHttpTransport.isTransientStatus(409), isTrue);
 
-      final msParsed = ProviderHttpTransport.parseRetryHeaders({
-        'X-Should-Retry': 'true',
-        'Retry-After-Ms': '1500',
-        'Retry-After': '10',
-      });
-      expect(msParsed.serverShouldRetry, isTrue);
-      expect(msParsed.retryAfter, const Duration(milliseconds: 1500));
+        final msParsed = ProviderHttpTransport.parseRetryHeaders({
+          'X-Should-Retry': 'true',
+          'Retry-After-Ms': '1500',
+          'Retry-After': '10',
+        });
+        expect(msParsed.serverShouldRetry, isTrue);
+        expect(msParsed.retryAfter, const Duration(milliseconds: 1500));
 
-      final secParsed = ProviderHttpTransport.parseRetryHeaders({
-        'x-should-retry': 'false',
-        'retry-after': '12',
-      });
-      expect(secParsed.serverShouldRetry, isFalse);
-      expect(secParsed.retryAfter, const Duration(seconds: 12));
+        final secParsed = ProviderHttpTransport.parseRetryHeaders({
+          'x-should-retry': 'false',
+          'retry-after': '12',
+        });
+        expect(secParsed.serverShouldRetry, isFalse);
+        expect(secParsed.retryAfter, const Duration(seconds: 12));
 
-      final now = DateTime.utc(2026, 12, 14, 12, 0, 0);
-      final dateParsed = ProviderHttpTransport.parseRetryHeaders(
-        {'retry-after': 'Mon, 14 Dec 2026 12:00:08 GMT'},
-        now: now,
-      );
-      expect(dateParsed.retryAfter, const Duration(seconds: 8));
-    });
+        final now = DateTime.utc(2026, 12, 14, 12, 0, 0);
+        final dateParsed = ProviderHttpTransport.parseRetryHeaders({
+          'retry-after': 'Mon, 14 Dec 2026 12:00:08 GMT',
+        }, now: now);
+        expect(dateParsed.retryAfter, const Duration(seconds: 8));
+      },
+    );
   });
 }

@@ -245,68 +245,69 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
       child: Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final viewportSize = Size(
-            constraints.maxWidth,
-            constraints.maxHeight,
-          );
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final viewportSize = Size(
+              constraints.maxWidth,
+              constraints.maxHeight,
+            );
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 1. 全屏自由平移与滚轮纯缩放画板
-              Positioned.fill(
-                child: Listener(
-                  onPointerDown: (_) => _stopZoom(),
-                  onPointerPanZoomStart: (_) => _stopZoom(),
-                  onPointerSignal: (event) =>
-                      _handlePointerSignal(event, viewportSize),
-                  child: AppScaleGestureRegion(
-                    onDoubleTap: () => _handleDoubleTap(viewportSize),
-                    onScaleStart: _handleScaleStart,
-                    onScaleUpdate: _handleScaleUpdate,
-                    // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
-                    // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
-                    child: ClipRect(
-                      child: ValueListenableBuilder<Matrix4>(
-                        valueListenable: _transformationController,
-                        builder: (context, matrix, child) =>
-                            Transform(transform: matrix, child: child),
-                        child: RepaintBoundary(
-                          child: Center(
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                if (_activeBytes != null &&
-                                    _activeBytes!.isNotEmpty)
-                                  Image.memory(
-                                    _activeBytes!,
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true,
-                                  )
-                                else if (widget.placeholderBytes != null &&
-                                    widget.placeholderBytes!.isNotEmpty)
-                                  Image.memory(
-                                    widget.placeholderBytes!,
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true,
-                                  )
-                                else
-                                  const SizedBox(width: 100, height: 100),
-                                if (_isLoading)
-                                  Center(
-                                    child: AppMatrixDotLoader(
-                                      dotSize: 4.5,
-                                      gap: 3.5,
-                                      variant: AppMatrixDotVariant.orbit,
-                                      baseColor: Colors.white.withValues(
-                                        alpha: 0.25,
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // 1. 全屏自由平移与滚轮纯缩放画板
+                Positioned.fill(
+                  child: Listener(
+                    onPointerDown: (_) => _stopZoom(),
+                    onPointerPanZoomStart: (_) => _stopZoom(),
+                    onPointerSignal: (event) =>
+                        _handlePointerSignal(event, viewportSize),
+                    child: AppScaleGestureRegion(
+                      onDoubleTap: () => _handleDoubleTap(viewportSize),
+                      onScaleStart: _handleScaleStart,
+                      onScaleUpdate: _handleScaleUpdate,
+                      // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
+                      // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
+                      child: ClipRect(
+                        child: ValueListenableBuilder<Matrix4>(
+                          valueListenable: _transformationController,
+                          builder: (context, matrix, child) =>
+                              Transform(transform: matrix, child: child),
+                          child: RepaintBoundary(
+                            child: Center(
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  if (_activeBytes != null &&
+                                      _activeBytes!.isNotEmpty)
+                                    Image.memory(
+                                      _activeBytes!,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                    )
+                                  else if (widget.placeholderBytes != null &&
+                                      widget.placeholderBytes!.isNotEmpty)
+                                    Image.memory(
+                                      widget.placeholderBytes!,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                    )
+                                  else
+                                    const SizedBox(width: 100, height: 100),
+                                  if (_isLoading)
+                                    Center(
+                                      child: AppMatrixDotLoader(
+                                        dotSize: 4.5,
+                                        gap: 3.5,
+                                        variant: AppMatrixDotVariant.orbit,
+                                        baseColor: Colors.white.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                        activeColor: Colors.white70,
                                       ),
-                                      activeColor: Colors.white70,
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -314,28 +315,28 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     ),
                   ),
                 ),
-              ),
 
-              // 2. 右上角关闭按钮 (无多余信息提示条，纯净直接)
-              Positioned(
-                top: 16,
-                right: 16,
-                child: AppIconButton(
-                  icon: Icons.close_rounded,
-                  tooltip: context.maybeL10n?.lightboxCloseTooltip ?? '关闭大图展示',
-                  size: 42,
-                  iconSize: 26,
-                  variant: AppIconButtonVariant.elevated,
-                  backgroundColor: Colors.black.withValues(alpha: 0.5),
-                  borderColor: Colors.white.withValues(alpha: 0.12),
-                  iconColor: Colors.white,
-                  onPressed: () => Navigator.of(context).pop(),
+                // 2. 右上角关闭按钮 (无多余信息提示条，纯净直接)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: AppIconButton(
+                    icon: Icons.close_rounded,
+                    tooltip:
+                        context.maybeL10n?.lightboxCloseTooltip ?? '关闭大图展示',
+                    size: 42,
+                    iconSize: 26,
+                    variant: AppIconButtonVariant.elevated,
+                    backgroundColor: Colors.black.withValues(alpha: 0.5),
+                    borderColor: Colors.white.withValues(alpha: 0.12),
+                    iconColor: Colors.white,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
-      ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

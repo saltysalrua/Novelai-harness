@@ -86,81 +86,87 @@ class _DummyCaptureTool extends AgentTool {
 
 void main() {
   group('RunPipelineTool & DescribeToolsTool', () {
-    test('pipeline chains vars.join, @step.tags, filters, and enforces whitelist', () async {
-      final searchTool = _DummyTagSearchTool();
-      final updateTool = _DummyCaptureTool(
-        name: 'update_studio_parameters',
-        label: '修改参数',
-      );
-      final blockedTool = _DummyCaptureTool(
-        name: 'novelai_upscale',
-        label: '图像放大',
-      );
-      final registry = ToolRegistry()
-        ..registerAll([searchTool, updateTool, blockedTool]);
-      final pipeline = RunPipelineTool(
-        registry: registry,
-        isToolAllowed: (name) => name != 'novelai_upscale',
-      );
-      registry.register(pipeline);
+    test(
+      'pipeline chains vars.join, @step.tags, filters, and enforces whitelist',
+      () async {
+        final searchTool = _DummyTagSearchTool();
+        final updateTool = _DummyCaptureTool(
+          name: 'update_studio_parameters',
+          label: '修改参数',
+        );
+        final blockedTool = _DummyCaptureTool(
+          name: 'novelai_upscale',
+          label: '图像放大',
+        );
+        final registry = ToolRegistry()
+          ..registerAll([searchTool, updateTool, blockedTool]);
+        final pipeline = RunPipelineTool(
+          registry: registry,
+          isToolAllowed: (name) => name != 'novelai_upscale',
+        );
+        registry.register(pipeline);
 
-      // 1. 合法编排：搜词 -> silent 过滤 -> vars.join 拼装 -> 写入工作台
-      final result = await pipeline.execute('call_1', {
-        'vars': {
-          'subject': ['1girl', 'solo'],
-        },
-        'steps': [
-          {
-            'id': 'search',
-            'tool': 'danbooru_search_tags',
-            'args': {'query': 'silver hair'},
-            'filter': {'max_lines': 3, 'silent': true},
+        // 1. 合法编排：搜词 -> silent 过滤 -> vars.join 拼装 -> 写入工作台
+        final result = await pipeline.execute('call_1', {
+          'vars': {
+            'subject': ['1girl', 'solo'],
           },
-          {
-            'id': 'skipped',
-            'tool': 'update_studio_parameters',
-            'when': false,
-            'args': {'prompt': 'should_not_run'},
-          },
-          {
-            'id': 'apply',
-            'tool': 'update_studio_parameters',
-            'args': {
-              'prompt': {
-                'join': [', ', '@vars.subject', '@search.tags'],
+          'steps': [
+            {
+              'id': 'search',
+              'tool': 'danbooru_search_tags',
+              'args': {'query': 'silver hair'},
+              'filter': {'max_lines': 3, 'silent': true},
+            },
+            {
+              'id': 'skipped',
+              'tool': 'update_studio_parameters',
+              'when': false,
+              'args': {'prompt': 'should_not_run'},
+            },
+            {
+              'id': 'apply',
+              'tool': 'update_studio_parameters',
+              'args': {
+                'prompt': {
+                  'join': [', ', '@vars.subject', '@search.tags'],
+                },
               },
             },
-          },
-        ],
-        'return_steps': ['last'],
-      });
+          ],
+          'return_steps': ['last'],
+        });
 
-      expect(result.isError, isFalse);
-      expect(
-        updateTool.lastArgs?['prompt'],
-        '1girl, solo, silver_hair, moonlit_night',
-      );
-      expect(result.content, contains('[apply] update_studio_parameters:'));
-      expect(result.content, isNot(contains('extra_noise')));
+        expect(result.isError, isFalse);
+        expect(
+          updateTool.lastArgs?['prompt'],
+          '1girl, solo, silver_hair, moonlit_night',
+        );
+        expect(result.content, contains('[apply] update_studio_parameters:'));
+        expect(result.content, isNot(contains('extra_noise')));
 
-      // 2. 越权拒绝
-      final denied = await pipeline.execute('call_2', {
-        'steps': [
-          {'tool': 'novelai_upscale', 'args': {}},
-        ],
-      });
-      expect(denied.isError, isTrue);
-      expect(denied.content, contains('未在当前预设中启用'));
+        // 2. 越权拒绝
+        final denied = await pipeline.execute('call_2', {
+          'steps': [
+            {'tool': 'novelai_upscale', 'args': {}},
+          ],
+        });
+        expect(denied.isError, isTrue);
+        expect(denied.content, contains('未在当前预设中启用'));
 
-      // 3. 禁止递归调用 run_pipeline
-      final recursive = await pipeline.execute('call_3', {
-        'steps': [
-          {'tool': 'run_pipeline', 'args': {'steps': []}},
-        ],
-      });
-      expect(recursive.isError, isTrue);
-      expect(recursive.content, contains('不允许递归'));
-    });
+        // 3. 禁止递归调用 run_pipeline
+        final recursive = await pipeline.execute('call_3', {
+          'steps': [
+            {
+              'tool': 'run_pipeline',
+              'args': {'steps': []},
+            },
+          ],
+        });
+        expect(recursive.isError, isTrue);
+        expect(recursive.content, contains('不允许递归'));
+      },
+    );
 
     test('pipeline preserves returned image from inner step', () async {
       final imgTool = _DummyCaptureTool(
@@ -382,14 +388,17 @@ void main() {
   });
 
   group('Provider Cache & Safety Filter Improvements', () {
-    test('PromptCachePolicy auto enables anthropic mode for api.anthropic.com', () {
-      final policy = PromptCachePolicy(
-        config: const LlmCacheConfig(),
-        endpoint: Uri.parse('https://api.anthropic.com/v1/messages'),
-        model: 'claude-sonnet-4',
-      );
-      expect(policy.mode, LlmCacheMode.anthropic);
-    });
+    test(
+      'PromptCachePolicy auto enables anthropic mode for api.anthropic.com',
+      () {
+        final policy = PromptCachePolicy(
+          config: const LlmCacheConfig(),
+          endpoint: Uri.parse('https://api.anthropic.com/v1/messages'),
+          model: 'claude-sonnet-4',
+        );
+        expect(policy.mode, LlmCacheMode.anthropic);
+      },
+    );
 
     test(
       'OpenAiCompatibleProvider applies cache hints when streaming is false and detects content_filter without 3x retry',
@@ -524,32 +533,32 @@ void main() {
         expect(capturedBody['generation_config']['temperature'], 0.9);
         expect(capturedHeaders.containsKey('session_id'), isFalse);
         expect(calls, 1);
-        expect(
-          events.whereType<ErrorEvent>().single.error,
-          contains('SAFETY'),
-        );
+        expect(events.whereType<ErrorEvent>().single.error, contains('SAFETY'));
         expect(events.whereType<UsageEvent>().single.usage.input, 80);
         h.dispose();
       },
     );
 
-    test('character prompt tools notify onCustomPositionUsed when coordinates are passed', () async {
-      var characters = <NaiCharacterPrompt>[];
-      var customCoordsTriggered = 0;
-      final add = NovelAiAddCharacterPromptTool(
-        getCharacterPrompts: () => characters,
-        updateCharacterPrompts: (value) => characters = value,
-        onCustomPositionUsed: () => customCoordsTriggered++,
-      );
-      final res = await add.execute('c1', {
-        'prompt': 'girl, blue hair',
-        'position_x': 0.3,
-        'position_y': 0.5,
-      });
-      expect(res.isError, isFalse);
-      expect(customCoordsTriggered, 1);
-      expect(res.content, contains('自定义定位'));
-    });
+    test(
+      'character prompt tools notify onCustomPositionUsed when coordinates are passed',
+      () async {
+        var characters = <NaiCharacterPrompt>[];
+        var customCoordsTriggered = 0;
+        final add = NovelAiAddCharacterPromptTool(
+          getCharacterPrompts: () => characters,
+          updateCharacterPrompts: (value) => characters = value,
+          onCustomPositionUsed: () => customCoordsTriggered++,
+        );
+        final res = await add.execute('c1', {
+          'prompt': 'girl, blue hair',
+          'position_x': 0.3,
+          'position_y': 0.5,
+        });
+        expect(res.isError, isFalse);
+        expect(customCoordsTriggered, 1);
+        expect(res.content, contains('自定义定位'));
+      },
+    );
 
     test(
       'proxied Gemini model IDs attach thought_signature, clamp effort, and detect SAFETY/refusal across protocols',
@@ -683,8 +692,10 @@ void main() {
   });
 
   group('MCP protocol and CodeMode integration', () {
-    test('parseMcpServersJson parses standard mcpServers format and round-trips', () {
-      const raw = '''
+    test(
+      'parseMcpServersJson parses standard mcpServers format and round-trips',
+      () {
+        const raw = '''
       {
         "mcpServers": {
           "context7": {
@@ -699,203 +710,210 @@ void main() {
         }
       }
       ''';
-      final servers = McpServerConfig.parseMcpServersJson(raw);
-      expect(servers, hasLength(2));
-      expect(servers[0].id, 'context7');
-      expect(servers[0].transport, McpTransportType.http);
-      expect(servers[0].headers['Authorization'], 'Bearer secret');
-      expect(servers[1].id, 'local-fs');
-      expect(servers[1].transport, McpTransportType.stdio);
-      expect(servers[1].args, hasLength(3));
+        final servers = McpServerConfig.parseMcpServersJson(raw);
+        expect(servers, hasLength(2));
+        expect(servers[0].id, 'context7');
+        expect(servers[0].transport, McpTransportType.http);
+        expect(servers[0].headers['Authorization'], 'Bearer secret');
+        expect(servers[1].id, 'local-fs');
+        expect(servers[1].transport, McpTransportType.stdio);
+        expect(servers[1].args, hasLength(3));
 
-      final encoded = McpServerConfig.encodeMcpServersJson(servers);
-      final reparsed = McpServerConfig.parseMcpServersJson(encoded);
-      expect(reparsed.map((s) => s.id), ['context7', 'local-fs']);
-    });
+        final encoded = McpServerConfig.encodeMcpServersJson(servers);
+        final reparsed = McpServerConfig.parseMcpServersJson(encoded);
+        expect(reparsed.map((s) => s.id), ['context7', 'local-fs']);
+      },
+    );
 
-    test('HttpMcpClient handles Streamable HTTP JSON, SSE and Mcp-Session-Id', () async {
-      String? capturedSessionHeader;
-      final mockClient = MockClient((req) async {
-        final body = jsonDecode(req.body) as Map<String, dynamic>;
-        final method = body['method'] as String;
-        final id = body['id'];
-        if (method == 'initialize') {
-          return http.Response(
-            jsonEncode({
-              'jsonrpc': '2.0',
-              'id': id,
-              'result': {'protocolVersion': '2025-03-26'},
-            }),
-            200,
-            headers: {
-              'content-type': 'application/json',
-              'mcp-session-id': 'sess_123',
-            },
-          );
-        }
-        if (method == 'notifications/initialized') {
-          return http.Response('', 202);
-        }
-        capturedSessionHeader = req.headers['Mcp-Session-Id'];
-        if (method == 'tools/list') {
-          // 模拟 text/event-stream SSE 响应
-          final sse =
-              'event: message\n'
-              'data: ${jsonEncode({
+    test(
+      'HttpMcpClient handles Streamable HTTP JSON, SSE and Mcp-Session-Id',
+      () async {
+        String? capturedSessionHeader;
+        final mockClient = MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final method = body['method'] as String;
+          final id = body['id'];
+          if (method == 'initialize') {
+            return http.Response(
+              jsonEncode({
+                'jsonrpc': '2.0',
+                'id': id,
+                'result': {'protocolVersion': '2025-03-26'},
+              }),
+              200,
+              headers: {
+                'content-type': 'application/json',
+                'mcp-session-id': 'sess_123',
+              },
+            );
+          }
+          if (method == 'notifications/initialized') {
+            return http.Response('', 202);
+          }
+          capturedSessionHeader = req.headers['Mcp-Session-Id'];
+          if (method == 'tools/list') {
+            // 模拟 text/event-stream SSE 响应
+            final sse =
+                'event: message\n'
+                'data: ${jsonEncode({
+                  'jsonrpc': '2.0',
+                  'id': id,
+                  'result': {
+                    'tools': [
+                      {
+                        'name': 'search_docs',
+                        'description': 'Search documentation',
+                        'inputSchema': {
+                          'type': 'object',
+                          'properties': {
+                            'q': {'type': 'string'},
+                          },
+                          'required': ['q'],
+                        },
+                      },
+                    ],
+                  },
+                })}\n\n';
+            return http.Response(
+              sse,
+              200,
+              headers: {'content-type': 'text/event-stream'},
+            );
+          }
+          if (method == 'tools/call') {
+            return http.Response(
+              jsonEncode({
                 'jsonrpc': '2.0',
                 'id': id,
                 'result': {
-                  'tools': [
-                    {
-                      'name': 'search_docs',
-                      'description': 'Search documentation',
-                      'inputSchema': {
-                        'type': 'object',
-                        'properties': {
-                          'q': {'type': 'string'},
-                        },
-                        'required': ['q'],
-                      },
-                    },
+                  'content': [
+                    {'type': 'text', 'text': 'doc result: flutter'},
                   ],
                 },
-              })}\n\n';
-          return http.Response(
-            sse,
-            200,
-            headers: {'content-type': 'text/event-stream'},
-          );
-        }
-        if (method == 'tools/call') {
-          return http.Response(
-            jsonEncode({
-              'jsonrpc': '2.0',
-              'id': id,
-              'result': {
-                'content': [
-                  {'type': 'text', 'text': 'doc result: flutter'},
-                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('not found', 404);
+        });
+
+        final client = HttpMcpClient(
+          config: const McpServerConfig(
+            id: 'docs',
+            name: 'Docs MCP',
+            transport: McpTransportType.http,
+            url: 'https://example.com/mcp',
+          ),
+          client: mockClient,
+        );
+
+        final tools = await client.listTools();
+        expect(capturedSessionHeader, 'sess_123');
+        expect(tools, hasLength(1));
+        expect(tools.single.exposedName, 'mcp_docs_search_docs');
+
+        final callResult = await client.callTool('search_docs', {
+          'q': 'flutter',
+        });
+        expect(callResult.isError, isFalse);
+        expect(callResult.text, 'doc result: flutter');
+        await client.close();
+      },
+    );
+
+    test(
+      'MCP tools stay in CodeMode secondary surface and execute via run_pipeline',
+      () async {
+        final registry = ToolRegistry();
+        final mcpTool = McpAgentTool(
+          descriptor: const McpToolDescriptor(
+            serverId: 'docs',
+            serverName: 'Docs',
+            originalName: 'lookup',
+            exposedName: 'mcp_docs_lookup',
+            description: 'Lookup reference docs',
+            inputSchema: {
+              'type': 'object',
+              'properties': {
+                'topic': {'type': 'string'},
               },
-            }),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response('not found', 404);
-      });
-
-      final client = HttpMcpClient(
-        config: const McpServerConfig(
-          id: 'docs',
-          name: 'Docs MCP',
-          transport: McpTransportType.http,
-          url: 'https://example.com/mcp',
-        ),
-        client: mockClient,
-      );
-
-      final tools = await client.listTools();
-      expect(capturedSessionHeader, 'sess_123');
-      expect(tools, hasLength(1));
-      expect(tools.single.exposedName, 'mcp_docs_search_docs');
-
-      final callResult = await client.callTool('search_docs', {'q': 'flutter'});
-      expect(callResult.isError, isFalse);
-      expect(callResult.text, 'doc result: flutter');
-      await client.close();
-    });
-
-    test('MCP tools stay in CodeMode secondary surface and execute via run_pipeline', () async {
-      final registry = ToolRegistry();
-      final mcpTool = McpAgentTool(
-        descriptor: const McpToolDescriptor(
-          serverId: 'docs',
-          serverName: 'Docs',
-          originalName: 'lookup',
-          exposedName: 'mcp_docs_lookup',
-          description: 'Lookup reference docs',
-          inputSchema: {
-            'type': 'object',
-            'properties': {
-              'topic': {'type': 'string'},
+              'required': ['topic'],
             },
-            'required': ['topic'],
-          },
-        ),
-        invoke: (args) async =>
-            McpCallResult(text: 'found: ${args['topic']}'),
-      );
-      registry.register(mcpTool);
+          ),
+          invoke: (args) async =>
+              McpCallResult(text: 'found: ${args['topic']}'),
+        );
+        registry.register(mcpTool);
 
-      final sentTopLevelTools = <List<String>>[];
-      String? capturedSystem;
-      var turn = 0;
-      final provider = MockLlmProvider((messages, tools) {
-        turn++;
-        capturedSystem = messages.first.content;
-        sentTopLevelTools.add(tools.map((t) => t.name).toList());
-        if (turn == 1) {
-          return [
-            ToolCallEvent(
-              const ToolCall(
-                id: 'mcp_pipe',
-                name: 'run_pipeline',
-                arguments: {
-                  'steps': [
-                    {
-                      'id': 'doc',
-                      'tool': 'mcp_docs_lookup',
-                      'args': {'topic': 'lighting'},
-                    },
-                  ],
-                },
+        final sentTopLevelTools = <List<String>>[];
+        String? capturedSystem;
+        var turn = 0;
+        final provider = MockLlmProvider((messages, tools) {
+          turn++;
+          capturedSystem = messages.first.content;
+          sentTopLevelTools.add(tools.map((t) => t.name).toList());
+          if (turn == 1) {
+            return [
+              ToolCallEvent(
+                const ToolCall(
+                  id: 'mcp_pipe',
+                  name: 'run_pipeline',
+                  arguments: {
+                    'steps': [
+                      {
+                        'id': 'doc',
+                        'tool': 'mcp_docs_lookup',
+                        'args': {'topic': 'lighting'},
+                      },
+                    ],
+                  },
+                ),
               ),
-            ),
-          ];
-        }
-        return [ContentDeltaEvent('done')];
-      });
+            ];
+          }
+          return [ContentDeltaEvent('done')];
+        });
 
-      final harness = AgentHarness(
-        tools: registry,
-        provider: provider,
-        initialPreset: const AgentPreset(
-          id: 'mcp-preset',
-          name: 'MCP Test',
-          description: '',
-          systemPrompt: 'sys',
-          enabledToolNames: ['run_pipeline', 'describe_tools'],
-          allowMcpTools: true,
-        ),
-      )..compactToolSurface = true;
+        final harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: const AgentPreset(
+            id: 'mcp-preset',
+            name: 'MCP Test',
+            description: '',
+            systemPrompt: 'sys',
+            enabledToolNames: ['run_pipeline', 'describe_tools'],
+            allowMcpTools: true,
+          ),
+        )..compactToolSurface = true;
 
-      registry.register(
-        RunPipelineTool(
-          registry: registry,
-          isToolAllowed: harness.isToolExecutionAllowed,
-        ),
-      );
-      registry.register(
-        DescribeToolsTool(
-          registry: registry,
-          isToolAllowed: harness.isToolExecutionAllowed,
-        ),
-      );
+        registry.register(
+          RunPipelineTool(
+            registry: registry,
+            isToolAllowed: harness.isToolExecutionAllowed,
+          ),
+        );
+        registry.register(
+          DescribeToolsTool(
+            registry: registry,
+            isToolAllowed: harness.isToolExecutionAllowed,
+          ),
+        );
 
-      final events = await harness.send('查光照文档').toList();
-      expect(sentTopLevelTools.first, isNot(contains('mcp_docs_lookup')));
-      expect(capturedSystem, contains('<secondary_tools>'));
-      expect(capturedSystem, contains('mcp_docs_lookup(topic)'));
-      final toolResult = events.whereType<ToolResultEvent>().single;
-      expect(toolResult.result.isError, isFalse);
-      expect(toolResult.result.content, contains('found: lighting'));
+        final events = await harness.send('查光照文档').toList();
+        expect(sentTopLevelTools.first, isNot(contains('mcp_docs_lookup')));
+        expect(capturedSystem, contains('<secondary_tools>'));
+        expect(capturedSystem, contains('mcp_docs_lookup(topic)'));
+        final toolResult = events.whereType<ToolResultEvent>().single;
+        expect(toolResult.result.isError, isFalse);
+        expect(toolResult.result.content, contains('found: lighting'));
 
-      // 关闭 allowMcpTools 时拒绝调用
-      harness.setPreset(
-        harness.currentPreset.copyWith(allowMcpTools: false),
-      );
-      expect(harness.isToolExecutionAllowed('mcp_docs_lookup'), isFalse);
-      harness.dispose();
-    });
+        // 关闭 allowMcpTools 时拒绝调用
+        harness.setPreset(harness.currentPreset.copyWith(allowMcpTools: false));
+        expect(harness.isToolExecutionAllowed('mcp_docs_lookup'), isFalse);
+        harness.dispose();
+      },
+    );
   });
 }

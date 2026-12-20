@@ -215,7 +215,10 @@ class VectorQuantizer {
     if (dimensions <= 0) return 0.0;
     final bAvail = b.length - bOffset;
     if (bAvail <= 0) return 0.0;
-    final byteCount = math.min(math.min(a.length, bAvail), (dimensions + 7) >> 3);
+    final byteCount = math.min(
+      math.min(a.length, bAvail),
+      (dimensions + 7) >> 3,
+    );
     var diffBits = 0;
     final table = _popcountTable;
     for (var i = 0; i < byteCount; i++) {

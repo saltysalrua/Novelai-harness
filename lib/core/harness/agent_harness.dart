@@ -300,10 +300,8 @@ class AgentHarness {
     memoryChanged();
   }
 
-  List<AgentTool> _enabledToolsForPreset(AgentPreset preset) => tools
-      .getAll()
-      .where((tool) => preset.isToolEnabled(tool.name))
-      .toList();
+  List<AgentTool> _enabledToolsForPreset(AgentPreset preset) =>
+      tools.getAll().where((tool) => preset.isToolEnabled(tool.name)).toList();
 
   bool _shouldUseCompactToolSurface(List<AgentTool> enabledTools) {
     if (!compactToolSurface) return false;
@@ -393,9 +391,7 @@ class AgentHarness {
           final spec = props[k];
           if (name == 'action' && spec is Map) {
             final rawEnum = spec['enum'];
-            if (rawEnum is List &&
-                rawEnum.isNotEmpty &&
-                rawEnum.length <= 12) {
+            if (rawEnum is List && rawEnum.isNotEmpty && rawEnum.length <= 12) {
               final values = rawEnum.map((e) => e.toString()).join('|');
               return '$name$suffix=$values';
             }
@@ -1127,10 +1123,7 @@ class AgentHarness {
       if (legacyAction != null && tools.get('danbooru_tags') != null) {
         targetName = 'danbooru_tags';
         tool = tools.get(targetName);
-        effectiveArgs = {
-          ...call.arguments,
-          'action': legacyAction,
-        };
+        effectiveArgs = {...call.arguments, 'action': legacyAction};
       }
     }
     if (run.isCancelled) {

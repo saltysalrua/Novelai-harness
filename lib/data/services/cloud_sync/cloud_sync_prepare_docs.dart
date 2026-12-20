@@ -185,10 +185,7 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
           });
           localDocs[key] = CloudSyncDocumentRecord(
             docKey: key,
-            payload: {
-              ...payload,
-              '_deferred': true,
-            },
+            payload: {...payload, '_deferred': true},
             blobHashes: allBlobHashes.toSet().toList(growable: false),
             updatedAt: exported.modifiedAt,
           );
@@ -354,7 +351,9 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         return (
           title: mk,
           subtitle: '语义向量索引',
-          localSummary: local != null ? '${local.payload['count'] ?? 0} 条向量' : null,
+          localSummary: local != null
+              ? '${local.payload['count'] ?? 0} 条向量'
+              : null,
           remoteSummary: remote != null && !remote.isDeleted
               ? '${remote.payload['count'] ?? 0} 条向量'
               : null,
@@ -386,7 +385,8 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     Map<String, VectorSyncFingerprint> vectorFingerprints = const {},
     Map<String, SkillResourceFingerprint> skillResourceFingerprints = const {},
     Map<String, ({Skill skill, String relPath, String ext})>
-    skillResourceSourcesByHash = const {},
+        skillResourceSourcesByHash =
+        const {},
     String Function(CloudSyncDocumentRecord)? remoteDigestOf,
     required ({
       String title,
@@ -394,7 +394,8 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
       String? localSummary,
       String? remoteSummary,
       List<CloudSyncFieldDiff> fieldDiffs,
-    }) Function(
+    })
+    Function(
       String key,
       CloudSyncDocumentRecord? local,
       CloudSyncDocumentRecord? remote,
@@ -465,9 +466,11 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
             title: desc.title,
             subtitle: desc.subtitle,
             action: action,
-            localSummary: desc.localSummary ?? (localTomb != null ? '本地已删除' : null),
+            localSummary:
+                desc.localSummary ?? (localTomb != null ? '本地已删除' : null),
             remoteSummary:
-                desc.remoteSummary ?? (remote?.isDeleted == true ? '云端已删除' : null),
+                desc.remoteSummary ??
+                (remote?.isDeleted == true ? '云端已删除' : null),
             fieldDiffs: desc.fieldDiffs,
             localUpdatedAt: local?.updatedAt ?? localTomb,
             remoteUpdatedAt: remote?.effectiveTimestamp,
@@ -578,7 +581,8 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         if (remote != null && !remote.isDeleted) {
           pulledActive.add(remote);
           nextTombs.remove(item.docKey);
-          nextDigests[item.docKey] = scope.scope == CloudSyncScope.libraryVectors
+          nextDigests[item.docKey] =
+              scope.scope == CloudSyncScope.libraryVectors
               ? ((remote.payload['contentDigest'] as String?) ??
                     CloudSyncCodecs.stableJsonDigest(remote.payload))
               : scope.scope == CloudSyncScope.sessions

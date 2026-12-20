@@ -932,11 +932,7 @@ class AgentMessage {
   AgentMessage withoutReasoningMetadata() {
     final cleanedCalls = toolCalls
         ?.map(
-          (tc) => ToolCall(
-            id: tc.id,
-            name: tc.name,
-            arguments: tc.arguments,
-          ),
+          (tc) => ToolCall(id: tc.id, name: tc.name, arguments: tc.arguments),
         )
         .toList();
     final copy = AgentMessage(

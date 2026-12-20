@@ -78,11 +78,8 @@ class McpManager {
   final Map<String, McpServerRuntimeState> _states = {};
   bool _disposed = false;
 
-  McpManager({
-    http.Client? httpClient,
-    this.clientFactory,
-    this.onStateChanged,
-  }) : _sharedHttpClient = httpClient;
+  McpManager({http.Client? httpClient, this.clientFactory, this.onStateChanged})
+    : _sharedHttpClient = httpClient;
 
   Map<String, McpServerRuntimeState> get states => Map.unmodifiable(_states);
 

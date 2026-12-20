@@ -82,12 +82,13 @@ class ParameterCard extends StatelessWidget {
                   0 => ParametersPage(viewModel: viewModel),
                   1 => PromptsPage(viewModel: viewModel),
                   2 => PreciseReferencePage(viewModel: viewModel),
-                  _ => compact
-                      ? MobileUnifiedInpaintWorkspace(
-                          viewModel: viewModel,
-                          onExitInpaint: onExitInpaint,
-                        )
-                      : InpaintPage(viewModel: viewModel),
+                  _ =>
+                    compact
+                        ? MobileUnifiedInpaintWorkspace(
+                            viewModel: viewModel,
+                            onExitInpaint: onExitInpaint,
+                          )
+                        : InpaintPage(viewModel: viewModel),
                 },
               ),
             ),
@@ -153,7 +154,8 @@ class MobileUnifiedInpaintWorkspaceState
     final isExecuting =
         widget.viewModel.inpaint.isExecutingInpaint ||
         widget.viewModel.inpaint.isExecutingAiEdit;
-    final shouldCollapseParams = !_wasExecuting && isExecuting && _paramsExpanded;
+    final shouldCollapseParams =
+        !_wasExecuting && isExecuting && _paramsExpanded;
     _wasExecuting = isExecuting;
     if (shouldCollapseParams && mounted) {
       setState(() => _paramsExpanded = false);

@@ -27,7 +27,8 @@ Future<T?> showAppBottomSheet<T>({
     ),
     builder: (sheetContext) {
       final sheetColors = sheetContext.colors;
-      final maxHeight = MediaQuery.sizeOf(sheetContext).height * maxHeightFactor;
+      final maxHeight =
+          MediaQuery.sizeOf(sheetContext).height * maxHeightFactor;
       return SafeArea(
         top: false,
         child: ConstrainedBox(

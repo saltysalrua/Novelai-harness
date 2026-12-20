@@ -243,7 +243,11 @@ class PromptLibraryVectorService {
 
   Future<String> _defaultDbPath() async {
     final supportDir = await getApplicationSupportDirectory();
-    return p.join(supportDir.path, 'semantic_index', 'prompt_library_vectors.sqlite');
+    return p.join(
+      supportDir.path,
+      'semantic_index',
+      'prompt_library_vectors.sqlite',
+    );
   }
 
   void _touchIdleTimer() {
@@ -501,8 +505,7 @@ class PromptLibraryVectorService {
     final filteredPool = <PromptComboEntry>[
       for (final e in entries)
         if ((catNorm.isEmpty || e.category.trim() == catNorm) &&
-            (seriesNorm.isEmpty ||
-                e.series.trim().toLowerCase() == seriesNorm))
+            (seriesNorm.isEmpty || e.series.trim().toLowerCase() == seriesNorm))
           e,
     ];
     if (filteredPool.isEmpty) {
@@ -613,10 +616,9 @@ class PromptLibraryVectorService {
               PromptLibrarySearchHit(
                 entry: orig.entry,
                 score: item.relevanceScore * 1000.0,
-                matchedTerms: _mergeMatchedTerms(
-                  orig.matchedTerms,
-                  ['重排 $pct%'],
-                ),
+                matchedTerms: _mergeMatchedTerms(orig.matchedTerms, [
+                  '重排 $pct%',
+                ]),
               ),
             );
           }
@@ -691,7 +693,9 @@ class PromptLibraryVectorService {
     final result = <String, VectorModelSummary>{};
     for (final entry in partsByModel.entries) {
       final mk = entry.key;
-      final digest = sha256.convert(utf8.encode(entry.value.join('\n'))).toString();
+      final digest = sha256
+          .convert(utf8.encode(entry.value.join('\n')))
+          .toString();
       result[mk] = (
         modelKey: mk,
         count: countByModel[mk] ?? 0,
@@ -742,7 +746,8 @@ class PromptLibraryVectorService {
   }
 
   /// 导出本地全部模型下的 Int8 向量缓存（供云同步按 model_key 打包传输）
-  Future<Map<String, List<Map<String, dynamic>>>> exportAllModelVectors() async {
+  Future<Map<String, List<Map<String, dynamic>>>>
+  exportAllModelVectors() async {
     assert(() {
       debugExportModelVectorsCallCount++;
       return true;

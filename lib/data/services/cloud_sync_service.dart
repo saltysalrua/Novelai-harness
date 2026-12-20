@@ -107,7 +107,8 @@ class CloudSyncService {
     http.Client? httpClient,
     this.blobCacheRootProvider,
   }) : _library = libraryService ?? PromptLibraryService.instance,
-       _legacyPromptSync = legacyPromptSync ?? PromptLibrarySyncService.instance,
+       _legacyPromptSync =
+           legacyPromptSync ?? PromptLibrarySyncService.instance,
        _injectedClient = httpClient;
 
   static final CloudSyncService instance = CloudSyncService();
@@ -269,8 +270,13 @@ class CloudSyncService {
       );
 
       if (pullResp.statusCode == 404) {
-        await _recordDailyRequests(state, client.requestCount, protocolVersion: 1);
-        final usedAfter = (await _library.loadCloudSyncState()).requestsUsedToday();
+        await _recordDailyRequests(
+          state,
+          client.requestCount,
+          protocolVersion: 1,
+        );
+        final usedAfter = (await _library.loadCloudSyncState())
+            .requestsUsedToday();
         return CloudSyncPlan(
           mode: mode,
           items: [
@@ -560,7 +566,9 @@ class CloudSyncService {
     final allKeys = {...currentSlots.keys, ...prevSlotKeys};
     for (final slot in allKeys) {
       final val = currentSlots[slot];
-      final curDigest = val != null ? CloudSyncCodecs.stableJsonDigest(val) : null;
+      final curDigest = val != null
+          ? CloudSyncCodecs.stableJsonDigest(val)
+          : null;
       if (prevDigests['secret_slot:$slot'] != curDigest) {
         return true;
       }
@@ -942,8 +950,7 @@ class CloudSyncService {
   static String _detectExt(Uint8List bytes, String? hint) =>
       CloudSyncTransport.detectExt(bytes, hint);
 
-  static String _mimeFromExt(String ext) =>
-      CloudSyncTransport.mimeFromExt(ext);
+  static String _mimeFromExt(String ext) => CloudSyncTransport.mimeFromExt(ext);
 }
 
 class _ResolvedDocScope {

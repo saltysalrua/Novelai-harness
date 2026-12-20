@@ -90,7 +90,8 @@ class _InpaintPageState extends State<InpaintPage> {
     if (oldWidget.viewModel != widget.viewModel) {
       _pageListenable = _buildPageListenable();
     }
-    if (widget.viewModel.inpaint.params.customPrompt != _promptController.text) {
+    if (widget.viewModel.inpaint.params.customPrompt !=
+        _promptController.text) {
       _promptController.text = widget.viewModel.inpaint.params.customPrompt;
     }
     if (widget.viewModel.inpaint.params.customNegativePrompt !=
@@ -177,7 +178,8 @@ class _InpaintPageState extends State<InpaintPage> {
                       label: l10n.inpaintImportImage,
                       icon: Icons.add_photo_alternate_outlined,
                       variant: AppActionButtonVariant.outlined,
-                      onPressed: () => pickAndImportImageForInpaint(context, vm),
+                      onPressed: () =>
+                          pickAndImportImageForInpaint(context, vm),
                     ),
                   ],
                 ),
@@ -240,7 +242,8 @@ class _InpaintPageState extends State<InpaintPage> {
                             value: inpaint.aiEditTask,
                             items: AiImageEditTask.values,
                             labelOf: (t) => switch (t) {
-                              AiImageEditTask.edit => l10n.inpaintAiEditTaskEdit,
+                              AiImageEditTask.edit =>
+                                l10n.inpaintAiEditTaskEdit,
                               AiImageEditTask.upscale =>
                                 l10n.inpaintAiEditTaskUpscale,
                               AiImageEditTask.decompose =>
@@ -249,10 +252,11 @@ class _InpaintPageState extends State<InpaintPage> {
                                 l10n.inpaintAiEditTaskSvgLayering,
                             },
                             iconOf: (t) => switch (t) {
-                              AiImageEditTask.edit => Icons.auto_fix_high_rounded,
-                              AiImageEditTask.upscale =>
-                                Icons.hd_outlined,
-                              AiImageEditTask.decompose => Icons.layers_outlined,
+                              AiImageEditTask.edit =>
+                                Icons.auto_fix_high_rounded,
+                              AiImageEditTask.upscale => Icons.hd_outlined,
+                              AiImageEditTask.decompose =>
+                                Icons.layers_outlined,
                               AiImageEditTask.svgLayering =>
                                 Icons.polyline_outlined,
                             },
@@ -274,7 +278,8 @@ class _InpaintPageState extends State<InpaintPage> {
                           const SizedBox(height: AppSpacing.sm),
                           if (isAiUpscale)
                             AppDropdown<String>.simple(
-                              value: _aiEditUpscaleResolutions.contains(
+                              value:
+                                  _aiEditUpscaleResolutions.contains(
                                     inpaint.aiEditResolution,
                                   )
                                   ? inpaint.aiEditResolution
@@ -287,7 +292,8 @@ class _InpaintPageState extends State<InpaintPage> {
                             )
                           else
                             AppDropdown<String>.simple(
-                              value: _aiEditThinkingLevels.contains(
+                              value:
+                                  _aiEditThinkingLevels.contains(
                                     inpaint.aiEditThinkingLevel,
                                   )
                                   ? inpaint.aiEditThinkingLevel
@@ -321,7 +327,8 @@ class _InpaintPageState extends State<InpaintPage> {
                               key: const ValueKey(
                                 'inpaint_ai_edit_aspect_ratio_dropdown',
                               ),
-                              value: _aiEditAspectRatios.contains(
+                              value:
+                                  _aiEditAspectRatios.contains(
                                     inpaint.aiEditAspectRatio,
                                   )
                                   ? inpaint.aiEditAspectRatio
@@ -347,7 +354,8 @@ class _InpaintPageState extends State<InpaintPage> {
                               key: const ValueKey(
                                 'inpaint_ai_edit_resolution_dropdown',
                               ),
-                              value: _aiEditResolutions.contains(
+                              value:
+                                  _aiEditResolutions.contains(
                                     inpaint.aiEditResolution,
                                   )
                                   ? inpaint.aiEditResolution
@@ -818,10 +826,7 @@ class _InpaintPageState extends State<InpaintPage> {
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            AppSwitch(
-              value: value,
-              onChanged: onChanged,
-            ),
+            AppSwitch(value: value, onChanged: onChanged),
           ],
         ),
       ),

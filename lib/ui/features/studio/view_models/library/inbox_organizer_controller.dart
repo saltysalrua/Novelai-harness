@@ -87,7 +87,8 @@ class InboxOrganizerController extends ChangeNotifier {
   List<String> get excludedCategories =>
       _host.config.inboxOrganizerExcludedCategories;
   String get presetId => _host.config.inboxOrganizerPresetId;
-  String get customInstructions => _host.config.inboxOrganizerCustomInstructions;
+  String get customInstructions =>
+      _host.config.inboxOrganizerCustomInstructions;
 
   /// 解析当前后台整理模型的实际生效思考强度
   ThinkingEffort? resolveThinkingEffort(LlmModelConfig modelCfg) {
@@ -640,9 +641,7 @@ class InboxOrganizerController extends ChangeNotifier {
         _harness = null;
       }
       _isOrganizing = false;
-      _status = _aborted
-          ? '已停止整理'
-          : (hadError ? '整理异常结束' : '后台整理已完成');
+      _status = _aborted ? '已停止整理' : (hadError ? '整理异常结束' : '后台整理已完成');
       _appendLog(
         InboxOrganizerLogEntry(
           timestamp: DateTime.now(),
@@ -694,9 +693,7 @@ class InboxOrganizerController extends ChangeNotifier {
             ? '你当前正在执行 NovelAI Harness 的独立后台词库整理任务。上方前置系统预设仅用于设定基础身份、内容处理立场与标签风格；请自动忽略其中与画板生图、主对话回复或未开放工具相关的通用流程，并始终严格执行以下内置整理规则（当前仅开放词库整理工具）。'
             : '你是 NovelAI Harness 的后台词库整理助手，运行在独立后台任务中。',
       )
-      ..writeln(
-        '你的职责是将「词库待整理区」中用户收集的图片和提示词（含主提示词与多角色提示词）拆解、提炼、去重后归档到正式词库。',
-      )
+      ..writeln('你的职责是将「词库待整理区」中用户收集的图片和提示词（含主提示词与多角色提示词）拆解、提炼、去重后归档到正式词库。')
       ..writeln('工作流程与核心规范（始终严格遵守，除非下方「用户自定义整理指令」对某项拆解偏好作了明确微调）：')
       ..writeln(
         '1. 调用 prompt_library(action: "list_inbox") 查看待整理清单，再用 read_inbox 逐条读取完整主提示词、角色提示词和图片（若某条目无需看图即可依据提示词准确拆解，也可传 include_image: false 仅读取文本）。',

@@ -1,4 +1,4 @@
-﻿part of 'studio_view.dart';
+part of 'studio_view.dart';
 
 /// 工作台全局快捷键分发、双击 ESC 回溯与全局 Ctrl+V 剪贴板粘贴路由
 extension _StudioViewShortcuts on _StudioViewState {
@@ -156,11 +156,12 @@ extension _StudioViewShortcuts on _StudioViewState {
               final bytes = await file.readAsBytes();
               if (bytes.isNotEmpty && mounted) {
                 final fileName = firstPath.split(Platform.pathSeparator).last;
-                final added = await _viewModel.workbench.importVibeReferencesFromFile(
-                  fileName: fileName,
-                  bytes: bytes,
-                  switchToTab: true,
-                );
+                final added = await _viewModel.workbench
+                    .importVibeReferencesFromFile(
+                      fileName: fileName,
+                      bytes: bytes,
+                      switchToTab: true,
+                    );
                 if (added > 0 && mounted) {
                   if (_isNarrowViewport) {
                     _openMobileComposer(tab: StudioSidebarTab.reference);
@@ -229,7 +230,10 @@ extension _StudioViewShortcuts on _StudioViewState {
     }
 
     if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
-      _viewModel.layout.setActiveSidebarTab(_previousSidebarTab, expandSidebar: false);
+      _viewModel.layout.setActiveSidebarTab(
+        _previousSidebarTab,
+        expandSidebar: false,
+      );
       return;
     }
 
@@ -254,5 +258,4 @@ extension _StudioViewShortcuts on _StudioViewState {
       _viewModel.chat.abortChat();
     }
   }
-
 }

@@ -235,10 +235,7 @@ class _AgentRuntimeSection extends StatefulWidget {
   final DefaultsSettingsDraft draft;
   final List<LlmProviderConfig> providers;
 
-  const _AgentRuntimeSection({
-    required this.draft,
-    required this.providers,
-  });
+  const _AgentRuntimeSection({required this.draft, required this.providers});
 
   @override
   State<_AgentRuntimeSection> createState() => _AgentRuntimeSectionState();

@@ -514,9 +514,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             height: SettingsMetrics.controlHeight,
             onPressed: () => _copySkillMd(l10n),
           ),
-          if (isBuiltin &&
-              widget.isOverridden &&
-              widget.onResetDefault != null)
+          if (isBuiltin && widget.isOverridden && widget.onResetDefault != null)
             AppActionButton(
               label: l10n.skillResetDefault,
               icon: Icons.restart_alt_rounded,

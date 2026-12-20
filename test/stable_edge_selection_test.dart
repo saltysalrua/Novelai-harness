@@ -395,9 +395,7 @@ void main() {
     },
   );
 
-  testWidgets('UI 缩放下列表滚动后拖动多选命中光标所在行，不向下偏移且不误触发自动滚动', (
-    tester,
-  ) async {
+  testWidgets('UI 缩放下列表滚动后拖动多选命中光标所在行，不向下偏移且不误触发自动滚动', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final scroll = ScrollController();
     addTearDown(scroll.dispose);

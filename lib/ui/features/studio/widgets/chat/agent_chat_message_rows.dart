@@ -3,7 +3,8 @@ part of '../agent_chat_messages.dart';
 /// Gemini 风格时间线左侧轨道几何常量：图标中心与思考竖线精确共轴 (x = 9.0)，文字统一左起 x = 28.0
 const double _kTimelineTrackWidth = 18.0;
 const double _kTimelineTrackGap = 10.0;
-const double _kTimelineContentIndent = _kTimelineTrackWidth + _kTimelineTrackGap;
+const double _kTimelineContentIndent =
+    _kTimelineTrackWidth + _kTimelineTrackGap;
 
 /// Agent 卡片内嵌的模型调用错误卡片（纯参数驱动，不写入 LLM 协议历史）
 class ChatModelErrorCard extends StatelessWidget {
@@ -470,10 +471,7 @@ class AssistantMessageItem extends StatelessWidget {
     final steps = <AgentProcessStep>[];
     if (ReplyMarker.strip(message.thoughts).trim().isNotEmpty) {
       steps.add(
-        AgentThoughtStep(
-          sourceMessageId: message.id,
-          text: message.thoughts,
-        ),
+        AgentThoughtStep(sourceMessageId: message.id, text: message.thoughts),
       );
     }
     final calls = message.toolCalls;
@@ -663,7 +661,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       }
     }
 
-    return context.maybeL10n?.chatThinkingProcess ?? (isZh ? '思考过程' : 'Thinking');
+    return context.maybeL10n?.chatThinkingProcess ??
+        (isZh ? '思考过程' : 'Thinking');
   }
 
   @override
@@ -771,11 +770,15 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
 
   Key _stepKey(AgentProcessStep step, int stepIndex) {
     return switch (step) {
-      AgentThoughtStep() => ValueKey('thought_${step.sourceMessageId}_$stepIndex'),
-      // 协议 ID 在旧历史中可能重复或为空，消息 + 原始 ID + 调用下标保证唯一且保活折叠态
-      AgentToolStep() => ValueKey(
-        (step.sourceMessageId, step.call.id, step.callIndex),
+      AgentThoughtStep() => ValueKey(
+        'thought_${step.sourceMessageId}_$stepIndex',
       ),
+      // 协议 ID 在旧历史中可能重复或为空，消息 + 原始 ID + 调用下标保证唯一且保活折叠态
+      AgentToolStep() => ValueKey((
+        step.sourceMessageId,
+        step.call.id,
+        step.callIndex,
+      )),
     };
   }
 
@@ -800,10 +803,7 @@ class _TimelineThoughtNode extends StatefulWidget {
   final String text;
   final bool forceFullText;
 
-  const _TimelineThoughtNode({
-    required this.text,
-    this.forceFullText = false,
-  });
+  const _TimelineThoughtNode({required this.text, this.forceFullText = false});
 
   @override
   State<_TimelineThoughtNode> createState() => _TimelineThoughtNodeState();
@@ -1205,7 +1205,9 @@ class ToolCallBlock extends StatelessWidget {
     final titleStyle = TextStyle(
       fontSize: 13.5,
       fontWeight: FontWeight.w400,
-      color: isError ? colors.error : colors.textPrimary.withValues(alpha: 0.85),
+      color: isError
+          ? colors.error
+          : colors.textPrimary.withValues(alpha: 0.85),
       height: 1.4,
     );
 
@@ -1461,11 +1463,7 @@ class _ToolOutputImagePreview extends StatelessWidget {
   final String? filePath;
   final Future<Uint8List?> Function()? loadBytes;
 
-  const _ToolOutputImagePreview({
-    this.bytes,
-    this.filePath,
-    this.loadBytes,
-  });
+  const _ToolOutputImagePreview({this.bytes, this.filePath, this.loadBytes});
 
   @override
   Widget build(BuildContext context) {

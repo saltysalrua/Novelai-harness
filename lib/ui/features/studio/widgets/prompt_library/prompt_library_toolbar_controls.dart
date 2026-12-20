@@ -302,8 +302,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     void openCreateDialog() => PromptComboEditDialog.show(
       context,
       viewModel: widget.viewModel,
-      initialCategory:
-          _selectedCategory != '全部' && !_isInboxSelected
+      initialCategory: _selectedCategory != '全部' && !_isInboxSelected
           ? _selectedCategory
           : null,
       initialSeries: _activeSeriesFilter,
@@ -450,16 +449,24 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
               .toLowerCase();
       int catRank(_GalleryCardItem item) => item.isSeries
           ? item.series!.entries
-                .map((e) => PromptLibrarySearchService.categorySortRank(e.category))
+                .map(
+                  (e) =>
+                      PromptLibrarySearchService.categorySortRank(e.category),
+                )
                 .reduce((a, b) => a < b ? a : b)
           : PromptLibrarySearchService.categorySortRank(item.entry!.category);
 
       items.sort((a, b) {
         return switch (sortMode) {
-          PromptLibrarySortMode.newest => maxCreated(b).compareTo(maxCreated(a)),
-          PromptLibrarySortMode.oldest => minCreated(a).compareTo(minCreated(b)),
-          PromptLibrarySortMode.recentlyUpdated =>
-            maxUpdated(b).compareTo(maxUpdated(a)),
+          PromptLibrarySortMode.newest => maxCreated(
+            b,
+          ).compareTo(maxCreated(a)),
+          PromptLibrarySortMode.oldest => minCreated(
+            a,
+          ).compareTo(minCreated(b)),
+          PromptLibrarySortMode.recentlyUpdated => maxUpdated(
+            b,
+          ).compareTo(maxUpdated(a)),
           PromptLibrarySortMode.favoriteFirst => () {
             final fa = hasFav(a);
             final fb = hasFav(b);

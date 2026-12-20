@@ -190,9 +190,9 @@ class NovelAiGenerateTool extends AgentTool {
       // V4/V4.5 含待编码 Vibe 时先完成预编码并写回缓存，再带入编码结果生图
       if (ensureVibesEncoded != null &&
           params.model.usesEncodedVibeTransfer &&
-          params
-              .effectiveVibeReferences()
-              .any((v) => v.needsServerEncodingFor(params.model))) {
+          params.effectiveVibeReferences().any(
+            (v) => v.needsServerEncodingFor(params.model),
+          )) {
         final encodedOk = await ensureVibesEncoded!();
         if (!encodedOk) {
           return ToolResult(
@@ -458,8 +458,7 @@ class NovelAiUpscaleTool extends AgentTool {
 
       _onUpscaled?.call(upscaled);
 
-      final costSuffix =
-          '\n点数消耗: ${AnlasCalculator.describeCost(upscaleCost)}';
+      final costSuffix = '\n点数消耗: ${AnlasCalculator.describeCost(upscaleCost)}';
       final saveSuffix = upscaled.isUnsaved
           ? '\n状态: 未保存 (已进入缓存，可在画板右下角手动保存)'
           : '\n保存路径: ${upscaled.localFilePath ?? '内存中'}';
@@ -515,7 +514,11 @@ class NovelAiSuggestTagsTool extends AgentTool {
       final rawQuery = args['query'] ?? args['keyword'] ?? args['q'];
       final query = switch (rawQuery) {
         String s => s.trim(),
-        List l => l.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(', '),
+        List l =>
+          l
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .join(', '),
         null => '',
         _ => rawQuery.toString().trim(),
       };

@@ -101,7 +101,8 @@ class _AppToolChipState extends State<AppToolChip> {
   void _handleTap() {
     if (widget.onTap == null) return;
     if (widget.icon != null &&
-        resolveTactileIconSemantic(widget.icon) != AppTactileIconSemantic.none) {
+        resolveTactileIconSemantic(widget.icon) !=
+            AppTactileIconSemantic.none) {
       setState(() => _iconTriggerCount++);
     }
     widget.onTap!();
@@ -131,11 +132,15 @@ class _AppToolChipState extends State<AppToolChip> {
       AppToolChipVariant.filled =>
         isSelected
             ? colors.primary
-            : (_isHovered && isEnabled ? hoveredUnselectedBg : baseUnselectedBg),
+            : (_isHovered && isEnabled
+                  ? hoveredUnselectedBg
+                  : baseUnselectedBg),
       AppToolChipVariant.tinted =>
         isSelected
             ? colors.primaryTint
-            : (_isHovered && isEnabled ? hoveredUnselectedBg : baseUnselectedBg),
+            : (_isHovered && isEnabled
+                  ? hoveredUnselectedBg
+                  : baseUnselectedBg),
     };
 
     final Color? effectiveBorderColor = widget.borderColor == null

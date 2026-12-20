@@ -1,4 +1,4 @@
-﻿part of 'novelai_repository.dart';
+part of 'novelai_repository.dart';
 
 /// 超分放大 (官方/RTX)、手动保存、外部导入与历史清理管线分部
 mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
@@ -239,7 +239,11 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     final cacheFileName =
         'nai_import_${timeStr}_${now.millisecondsSinceEpoch % 10000}$ext';
     final cachePath = saveDir.isNotEmpty
-        ? await _writeImageFile(NovelAiRepository.cacheDirOf(saveDir), cacheFileName, bytes)
+        ? await _writeImageFile(
+            NovelAiRepository.cacheDirOf(saveDir),
+            cacheFileName,
+            bytes,
+          )
         : null;
 
     final image = await _recordGenerated(

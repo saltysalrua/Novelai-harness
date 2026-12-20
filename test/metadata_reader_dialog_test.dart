@@ -424,10 +424,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('plain_android.png'), findsOneWidget);
-        expect(
-          find.text('未检测到生成参数，可尝试提取盲水印或作为参考图导入'),
-          findsOneWidget,
-        );
+        expect(find.text('未检测到生成参数，可尝试提取盲水印或作为参考图导入'), findsOneWidget);
         final apply = find.widgetWithText(AppActionButton, '填入选中参数');
         expect(tester.widget<AppActionButton>(apply).onPressed, isNull);
         expect(find.text('提取盲水印'), findsOneWidget);

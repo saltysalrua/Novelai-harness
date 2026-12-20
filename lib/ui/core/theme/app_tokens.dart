@@ -45,10 +45,9 @@ abstract final class AppRadius {
 
 /// 同心圆角计算辅助：innerRadius = (outerRadius - padding).clamp(sm, outer)
 /// 当外层为药丸圆角时，内层保持药丸/正圆弧度。
-double concentricRadius(double outer, double padding) =>
-    outer >= AppRadius.pill
-        ? AppRadius.pill
-        : (outer - padding).clamp(AppRadius.sm, outer).toDouble();
+double concentricRadius(double outer, double padding) => outer >= AppRadius.pill
+    ? AppRadius.pill
+    : (outer - padding).clamp(AppRadius.sm, outer).toDouble();
 
 /// 悬浮毛玻璃胶囊规范 (桌面画布悬浮控制条 + 移动端顶/底悬浮栏共用)
 ///
@@ -75,86 +74,52 @@ abstract final class AppGlass {
     Brightness.dark => const Color(0x1CFFFFFF), // 11% white
   };
 
-  static List<BoxShadow> pillShadows(Brightness brightness) => switch (brightness) {
+  static List<BoxShadow> pillShadows(
+    Brightness brightness,
+  ) => switch (brightness) {
     Brightness.light => const [
-      BoxShadow(
-        color: Color(0x14000000),
-        blurRadius: 16,
-        offset: Offset(0, 4),
-      ),
-      BoxShadow(
-        color: Color(0x0A000000),
-        blurRadius: 2,
-        offset: Offset(0, 1),
-      ),
+      BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4)),
+      BoxShadow(color: Color(0x0A000000), blurRadius: 2, offset: Offset(0, 1)),
     ],
     Brightness.dark => const [
-      BoxShadow(
-        color: Color(0x5C000000),
-        blurRadius: 16,
-        offset: Offset(0, 4),
-      ),
+      BoxShadow(color: Color(0x5C000000), blurRadius: 16, offset: Offset(0, 4)),
     ],
   };
 
-  static List<BoxShadow> dockShadows(Brightness brightness) => switch (brightness) {
+  static List<BoxShadow> dockShadows(
+    Brightness brightness,
+  ) => switch (brightness) {
     Brightness.light => const [
-      BoxShadow(
-        color: Color(0x1C000000),
-        blurRadius: 26,
-        offset: Offset(0, 8),
-      ),
-      BoxShadow(
-        color: Color(0x0D000000),
-        blurRadius: 3,
-        offset: Offset(0, 1),
-      ),
+      BoxShadow(color: Color(0x1C000000), blurRadius: 26, offset: Offset(0, 8)),
+      BoxShadow(color: Color(0x0D000000), blurRadius: 3, offset: Offset(0, 1)),
     ],
     Brightness.dark => const [
-      BoxShadow(
-        color: Color(0x7A000000),
-        blurRadius: 28,
-        offset: Offset(0, 8),
-      ),
+      BoxShadow(color: Color(0x7A000000), blurRadius: 28, offset: Offset(0, 8)),
     ],
   };
 
   /// 移动端零实时模糊材质使用的轻量单层阴影 (blurRadius <= 10)
-  static List<BoxShadow> mobilePillShadows(Brightness brightness) =>
-      switch (brightness) {
-        Brightness.light => const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-        Brightness.dark => const [
-          BoxShadow(
-            color: Color(0x4D000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      };
+  static List<BoxShadow> mobilePillShadows(
+    Brightness brightness,
+  ) => switch (brightness) {
+    Brightness.light => const [
+      BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2)),
+    ],
+    Brightness.dark => const [
+      BoxShadow(color: Color(0x4D000000), blurRadius: 8, offset: Offset(0, 2)),
+    ],
+  };
 
-  static List<BoxShadow> mobileDockShadows(Brightness brightness) =>
-      switch (brightness) {
-        Brightness.light => const [
-          BoxShadow(
-            color: Color(0x18000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-        Brightness.dark => const [
-          BoxShadow(
-            color: Color(0x59000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      };
+  static List<BoxShadow> mobileDockShadows(
+    Brightness brightness,
+  ) => switch (brightness) {
+    Brightness.light => const [
+      BoxShadow(color: Color(0x18000000), blurRadius: 10, offset: Offset(0, 3)),
+    ],
+    Brightness.dark => const [
+      BoxShadow(color: Color(0x59000000), blurRadius: 10, offset: Offset(0, 3)),
+    ],
+  };
 }
 
 /// 统一阴影层级 (亮暗自适应)

@@ -101,9 +101,13 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         if (eventType == 'error' ||
             eventType == 'interaction.failed' ||
             json['error'] is Map) {
-          final interactionMap = GoogleInteractionsProvider._asMap(json['interaction']);
+          final interactionMap = GoogleInteractionsProvider._asMap(
+            json['interaction'],
+          );
           final errObj = json['error'] ?? interactionMap?['error'];
-          final msg = GoogleInteractionsProvider._formatErrorObject(errObj) ?? 'Interactions API 流式请求失败';
+          final msg =
+              GoogleInteractionsProvider._formatErrorObject(errObj) ??
+              'Interactions API 流式请求失败';
           final codeStr = errObj is Map ? '${errObj['code'] ?? ''}' : '';
           final transient =
               codeStr == '429' ||
@@ -118,8 +122,14 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         // 2. 用量统计提取
         final usageMap =
             GoogleInteractionsProvider._asMap(json['usage']) ??
-            GoogleInteractionsProvider._asMap(GoogleInteractionsProvider._asMap(json['interaction'])?['usage']) ??
-            GoogleInteractionsProvider._asMap(GoogleInteractionsProvider._asMap(json['metadata'])?['total_usage']);
+            GoogleInteractionsProvider._asMap(
+              GoogleInteractionsProvider._asMap(json['interaction'])?['usage'],
+            ) ??
+            GoogleInteractionsProvider._asMap(
+              GoogleInteractionsProvider._asMap(
+                json['metadata'],
+              )?['total_usage'],
+            );
         if (usageMap != null) {
           latestUsage = parseInteractionsUsage(usageMap);
         }
@@ -127,7 +137,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         // 3. step.start (Google 会在 step.start 的 step 中直接携带首段 summary / content / function_call)
         if (eventType == 'step.start' || eventType == 'content.start') {
           final index = resolveStepIndex(json, allocate: true);
-          final stepMap = GoogleInteractionsProvider._asMap(json['step']) ?? GoogleInteractionsProvider._asMap(json['content']);
+          final stepMap =
+              GoogleInteractionsProvider._asMap(json['step']) ??
+              GoogleInteractionsProvider._asMap(json['content']);
           final stepType = stepMap?['type'] as String? ?? '';
           final state = stepStates.putIfAbsent(
             index,
@@ -145,8 +157,12 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
 
             if (state.type == 'thought') {
               final summaryText =
-                  GoogleInteractionsProvider._extractBlocksText(stepMap['summary']) ??
-                  GoogleInteractionsProvider._extractBlocksText(stepMap['content']) ??
+                  GoogleInteractionsProvider._extractBlocksText(
+                    stepMap['summary'],
+                  ) ??
+                  GoogleInteractionsProvider._extractBlocksText(
+                    stepMap['content'],
+                  ) ??
                   (stepMap['text'] as String? ?? '');
               if (summaryText.isNotEmpty) {
                 emittedThoughts = true;
@@ -154,7 +170,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
               }
             } else if (state.type == 'model_output' || state.type == 'text') {
               final text =
-                  GoogleInteractionsProvider._extractBlocksText(stepMap['content']) ??
+                  GoogleInteractionsProvider._extractBlocksText(
+                    stepMap['content'],
+                  ) ??
                   (stepMap['text'] as String? ?? '');
               for (final evt in emitContentText(text)) {
                 yield evt;
@@ -204,7 +222,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             case 'text':
               final text =
                   (delta['text'] as String?) ??
-                  GoogleInteractionsProvider._extractBlocksText(delta['content']) ??
+                  GoogleInteractionsProvider._extractBlocksText(
+                    delta['content'],
+                  ) ??
                   '';
               if (state.type == 'thought') {
                 if (text.isNotEmpty) {
@@ -236,7 +256,8 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
                 state.type = 'function_call';
                 state.absorbFunctionCallDelta(delta);
               } else if (state.type == 'thought') {
-                final thoughtText = GoogleInteractionsProvider._extractThoughtDeltaText(delta);
+                final thoughtText =
+                    GoogleInteractionsProvider._extractThoughtDeltaText(delta);
                 if (thoughtText != null && thoughtText.isNotEmpty) {
                   emittedThoughts = true;
                   yield ThoughtDeltaEvent(thoughtText);
@@ -244,7 +265,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
               } else {
                 final text =
                     (delta['text'] as String?) ??
-                    GoogleInteractionsProvider._extractBlocksText(delta['content']);
+                    GoogleInteractionsProvider._extractBlocksText(
+                      delta['content'],
+                    );
                 if (text != null && text.isNotEmpty) {
                   for (final evt in emitContentText(text)) {
                     yield evt;
@@ -277,8 +300,11 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         if (eventType == 'interaction.completed' ||
             eventType == 'interaction.complete' ||
             json['interaction'] is Map) {
-          final interactionMap = GoogleInteractionsProvider._asMap(json['interaction']) ?? json;
-          final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+          final interactionMap =
+              GoogleInteractionsProvider._asMap(json['interaction']) ?? json;
+          final uMap = GoogleInteractionsProvider._asMap(
+            interactionMap['usage'],
+          );
           if (uMap != null) {
             latestUsage = parseInteractionsUsage(uMap);
           }
@@ -292,7 +318,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             final reason =
                 interactionMap['incomplete_reason'] ??
                 interactionMap['status_reason'] ??
-                GoogleInteractionsProvider._formatErrorObject(interactionMap['error']);
+                GoogleInteractionsProvider._formatErrorObject(
+                  interactionMap['error'],
+                );
             final reasonText = '${reason ?? status}';
             final lowerReason = reasonText.toLowerCase();
             final transient =
@@ -304,7 +332,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             yield ErrorEvent(
               incomplete
                   ? 'Interactions API 响应被截断或未完成: $reasonText'
-                  : (GoogleInteractionsProvider._formatErrorObject(interactionMap['error']) ??
+                  : (GoogleInteractionsProvider._formatErrorObject(
+                          interactionMap['error'],
+                        ) ??
                         'Interactions API 请求失败: $reasonText'),
               transient: transient,
             );
@@ -335,13 +365,18 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             if (decoded is Map<String, dynamic>) {
               if (decoded['error'] is Map) {
                 yield ErrorEvent(
-                  GoogleInteractionsProvider._formatErrorObject(decoded['error']) ??
+                  GoogleInteractionsProvider._formatErrorObject(
+                        decoded['error'],
+                      ) ??
                       'Interactions API 请求失败',
                 );
               } else {
                 final interactionMap =
-                    GoogleInteractionsProvider._asMap(decoded['interaction']) ?? decoded;
-                final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+                    GoogleInteractionsProvider._asMap(decoded['interaction']) ??
+                    decoded;
+                final uMap = GoogleInteractionsProvider._asMap(
+                  interactionMap['usage'],
+                );
                 if (uMap != null) {
                   latestUsage = parseInteractionsUsage(uMap);
                 }
@@ -355,11 +390,15 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
                   final reason =
                       interactionMap['incomplete_reason'] ??
                       interactionMap['status_reason'] ??
-                      GoogleInteractionsProvider._formatErrorObject(interactionMap['error']);
+                      GoogleInteractionsProvider._formatErrorObject(
+                        interactionMap['error'],
+                      );
                   yield ErrorEvent(
                     incomplete
                         ? 'Interactions API 响应不完整: ${reason ?? status}'
-                        : (GoogleInteractionsProvider._formatErrorObject(interactionMap['error']) ??
+                        : (GoogleInteractionsProvider._formatErrorObject(
+                                interactionMap['error'],
+                              ) ??
                               'Interactions API 请求失败: ${reason ?? status}'),
                   );
                 } else {
@@ -469,8 +508,12 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
           }
           if (allowThoughtEmit) {
             final text =
-                GoogleInteractionsProvider._extractBlocksText(item['summary']) ??
-                GoogleInteractionsProvider._extractBlocksText(item['content']) ??
+                GoogleInteractionsProvider._extractBlocksText(
+                  item['summary'],
+                ) ??
+                GoogleInteractionsProvider._extractBlocksText(
+                  item['content'],
+                ) ??
                 (item['text'] as String? ?? '');
             if (text.isNotEmpty) {
               yield ThoughtDeltaEvent(text);
@@ -480,7 +523,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         case 'model_output' || 'text':
           if (allowContentEmit) {
             final text =
-                GoogleInteractionsProvider._extractBlocksText(item['content']) ??
+                GoogleInteractionsProvider._extractBlocksText(
+                  item['content'],
+                ) ??
                 (item['text'] as String? ?? '');
             if (text.isNotEmpty) {
               for (final evt in emitContentText(text)) {
@@ -538,7 +583,6 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
           rawCached is num && rawCached.isFinite && rawCached >= 0,
     );
   }
-
 }
 
 class _InteractionStepState {

@@ -42,7 +42,9 @@ abstract final class _CloudSyncDiffCodecs {
     void cmp(String label, String key, [String Function(Object?)? fmt]) {
       final lv = local?[key];
       final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) return;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        return;
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -76,7 +78,9 @@ abstract final class _CloudSyncDiffCodecs {
     void cmp(String label, String key, [String Function(Object?)? fmt]) {
       final lv = local?[key];
       final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) return;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        return;
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -105,7 +109,9 @@ abstract final class _CloudSyncDiffCodecs {
     void cmp(String label, String key, [String Function(Object?)? fmt]) {
       final lv = local?[key];
       final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) return;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        return;
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -121,7 +127,11 @@ abstract final class _CloudSyncDiffCodecs {
 
     cmp('预设名称', 'name');
     cmp('简介', 'description');
-    cmp('系统提示词', 'systemPrompt', (v) => _clipText(v?.toString(), maxChars: 180));
+    cmp(
+      '系统提示词',
+      'systemPrompt',
+      (v) => _clipText(v?.toString(), maxChars: 180),
+    );
     cmp('可用技能', 'enabledSkillIds', _formatListSummary);
     cmp('常驻技能', 'pinnedSkillIds', _formatListSummary);
     cmp('开放工具', 'enabledToolNames', _formatListSummary);
@@ -143,12 +153,18 @@ abstract final class _CloudSyncDiffCodecs {
     ]) {
       final lv = local?[pair.$2];
       final rv = remote?[pair.$2];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) continue;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        continue;
       diffs.add(
         CloudSyncFieldDiff(
           field: pair.$1,
-          localValue: local == null ? null : _clipText(lv is String ? lv : jsonEncode(lv)),
-          remoteValue: remote == null ? null : _clipText(rv is String ? rv : jsonEncode(rv)),
+          localValue: local == null
+              ? null
+              : _clipText(lv is String ? lv : jsonEncode(lv)),
+          remoteValue: remote == null
+              ? null
+              : _clipText(rv is String ? rv : jsonEncode(rv)),
         ),
       );
     }
@@ -168,7 +184,9 @@ abstract final class _CloudSyncDiffCodecs {
     ]) {
       final lv = local?[pair.$2];
       final rv = remote?[pair.$2];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) continue;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        continue;
       diffs.add(
         CloudSyncFieldDiff(
           field: pair.$1,
@@ -233,7 +251,9 @@ abstract final class _CloudSyncDiffCodecs {
     for (final k in keys) {
       final lv = local?[k];
       final rv = remote?[k];
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) continue;
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        continue;
       String fmt(Object? v) {
         if (v == null) return '(空)';
         if (v is String) return _clipText(v);
@@ -276,8 +296,15 @@ abstract final class _CloudSyncDiffCodecs {
     RemotePromptEntryRecord? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
-    void cmp(String label, Object? lv, Object? rv, [String Function(Object?)? fmt]) {
-      if (CloudSyncCodecs.stableJsonDigest(lv) == CloudSyncCodecs.stableJsonDigest(rv)) return;
+    void cmp(
+      String label,
+      Object? lv,
+      Object? rv, [
+      String Function(Object?)? fmt,
+    ]) {
+      if (CloudSyncCodecs.stableJsonDigest(lv) ==
+          CloudSyncCodecs.stableJsonDigest(rv))
+        return;
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -294,7 +321,12 @@ abstract final class _CloudSyncDiffCodecs {
     cmp('标题', local?.title, remote?.title);
     cmp('分类', local?.category, remote?.category);
     cmp('系列', local?.series, remote?.series);
-    cmp('正向词', local?.prompt, remote?.prompt, (v) => _clipText(v?.toString(), maxChars: 160));
+    cmp(
+      '正向词',
+      local?.prompt,
+      remote?.prompt,
+      (v) => _clipText(v?.toString(), maxChars: 160),
+    );
     cmp('负向词', local?.negativePrompt, remote?.negativePrompt);
     cmp('前缀词', local?.prefixPrompt, remote?.prefixPrompt);
     cmp('后缀词', local?.suffixPrompt, remote?.suffixPrompt);
@@ -306,11 +338,7 @@ abstract final class _CloudSyncDiffCodecs {
       remote?.previewHash,
       (v) => v == null ? '(无)' : '已设置 (${v.toString().substring(0, 8)})',
     );
-    cmp(
-      '角色数',
-      local?.characterPrompts.length,
-      remote?.characterPrompts.length,
-    );
+    cmp('角色数', local?.characterPrompts.length, remote?.characterPrompts.length);
     cmp(
       '精准参考数',
       local?.preciseReferences.length,

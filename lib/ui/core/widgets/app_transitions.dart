@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -6,7 +6,6 @@ import 'package:flutter/scheduler.dart';
 
 import '../theme/app_motion.dart';
 import '../theme/theme_context_extensions.dart';
-
 
 part 'transitions/app_content_transitions.dart';
 part 'transitions/app_feedback_transitions.dart';
@@ -55,4 +54,3 @@ Widget _maybeBlur({
     child: child,
   );
 }
-

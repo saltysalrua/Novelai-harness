@@ -15,10 +15,7 @@ class BillCacheHitInfo {
   final String displayValue;
   final BillCacheReportStatus status;
 
-  const BillCacheHitInfo({
-    required this.displayValue,
-    required this.status,
-  });
+  const BillCacheHitInfo({required this.displayValue, required this.status});
 
   bool get needsNotice => status != BillCacheReportStatus.complete;
 
@@ -146,11 +143,7 @@ class BillKpiGrid extends StatelessWidget {
   final List<BillKpiItem> items;
   final bool isCompact;
 
-  const BillKpiGrid({
-    super.key,
-    required this.items,
-    required this.isCompact,
-  });
+  const BillKpiGrid({super.key, required this.items, required this.isCompact});
 
   @override
   Widget build(BuildContext context) {
@@ -371,7 +364,10 @@ class BillModelTable extends StatelessWidget {
               ),
             ),
           ),
-          textCell(fmt(model.usage.total), style: cellStyle(weight: FontWeight.w600)),
+          textCell(
+            fmt(model.usage.total),
+            style: cellStyle(weight: FontWeight.w600),
+          ),
           textCell(
             hasCost
                 ? UsageLedgerService.formatUsd(model.costUsd!)
@@ -453,7 +449,10 @@ class BillModelTable extends StatelessWidget {
                 style: cellStyle(weight: FontWeight.w700),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 child: Align(
                   alignment: Alignment.center,
                   child: BillCacheHitValue(

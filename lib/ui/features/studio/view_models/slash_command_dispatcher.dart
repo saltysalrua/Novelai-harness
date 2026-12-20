@@ -179,7 +179,11 @@ final class SlashCommandDispatcher {
     final skill = host.findSkill(args);
     if (skill != null) {
       host.addInfoMessage(
-        l10n.slashSkillLoaded(skill.name, skill.description, skill.systemPrompt),
+        l10n.slashSkillLoaded(
+          skill.name,
+          skill.description,
+          skill.systemPrompt,
+        ),
       );
     } else {
       host.addInfoMessage(l10n.slashSkillNotFound(args));
@@ -304,7 +308,9 @@ final class SlashCommandDispatcher {
         );
       }
       if (list.length > shown.length) {
-        buffer.writeln('\n${l10n.slashSessionsMore(list.length - shown.length)}');
+        buffer.writeln(
+          '\n${l10n.slashSessionsMore(list.length - shown.length)}',
+        );
       }
       host.addInfoMessage(buffer.toString().trim());
     }
@@ -344,10 +350,7 @@ final class SlashCommandDispatcher {
       host.notifyView();
       return;
     }
-    final tags = await host.suggestTags(
-      apiKey: host.novelAiKey,
-      query: args,
-    );
+    final tags = await host.suggestTags(apiKey: host.novelAiKey, query: args);
     if (tags.isEmpty) {
       host.addInfoMessage(l10n.slashTagNotFound(args));
     } else {

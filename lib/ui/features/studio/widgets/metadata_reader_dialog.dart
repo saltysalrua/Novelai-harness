@@ -114,8 +114,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final meta = widget.metadata;
-    final hasImage =
-        widget.imageBytes != null && widget.imageBytes!.isNotEmpty;
+    final hasImage = widget.imageBytes != null && widget.imageBytes!.isNotEmpty;
     final screenSize = MediaQuery.sizeOf(context);
     final mediaPadding = MediaQuery.paddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
@@ -166,112 +165,117 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                 boxShadow: context.shadowDialog,
               ),
               clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 720;
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 720;
 
-                if (!hasImage) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTopHeader(context),
-                        Expanded(child: _buildDetailsScroll(context, meta)),
-                        const SizedBox(height: 12),
-                        _buildBottomActionButtons(context, meta),
-                      ],
-                    ),
-                  );
-                }
+                  if (!hasImage) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildTopHeader(context),
+                          Expanded(child: _buildDetailsScroll(context, meta)),
+                          const SizedBox(height: 12),
+                          _buildBottomActionButtons(context, meta),
+                        ],
+                      ),
+                    );
+                  }
 
-                if (isNarrow) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTopHeader(context),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            controller: _detailsScrollController,
-                            padding: const EdgeInsets.only(top: 6, bottom: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxHeight: (constraints.maxHeight * 0.34)
-                                        .clamp(150.0, 240.0),
+                  if (isNarrow) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildTopHeader(context),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              controller: _detailsScrollController,
+                              padding: const EdgeInsets.only(
+                                top: 6,
+                                bottom: 12,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: (constraints.maxHeight * 0.34)
+                                          .clamp(150.0, 240.0),
+                                    ),
+                                    child: _buildPreviewImage(context),
                                   ),
-                                  child: _buildPreviewImage(context),
-                                ),
-                                const SizedBox(height: 10),
-                                _buildImageActions(context),
-                                AppPanelReveal(
-                                  visible: _blindResult != null,
-                                  enableBlur: false,
-                                  child: _buildBlindWatermarkSection(context),
-                                ),
-                                const SizedBox(height: 14),
-                                ..._buildDetailSections(context, meta),
-                              ],
+                                  const SizedBox(height: 10),
+                                  _buildImageActions(context),
+                                  AppPanelReveal(
+                                    visible: _blindResult != null,
+                                    enableBlur: false,
+                                    child: _buildBlindWatermarkSection(context),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  ..._buildDetailSections(context, meta),
+                                ],
+                              ),
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          _buildBottomActionButtons(context, meta),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
+                      Expanded(
+                        flex: 9,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _buildPreviewImage(context)),
+                              const SizedBox(height: 10),
+                              _buildImageActions(context),
+                              AppPanelReveal(
+                                visible: _blindResult != null,
+                                enableBlur: false,
+                                child: _buildBlindWatermarkSection(context),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        _buildBottomActionButtons(context, meta),
-                      ],
-                    ),
+                      ),
+
+                      // 右侧一体式参数详情与选择回填
+                      Expanded(
+                        flex: 11,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildTopHeader(context),
+                              Expanded(
+                                child: _buildDetailsScroll(context, meta),
+                              ),
+                              const SizedBox(height: 10),
+                              _buildBottomActionButtons(context, meta),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
-                    Expanded(
-                      flex: 9,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: _buildPreviewImage(context)),
-                            const SizedBox(height: 10),
-                            _buildImageActions(context),
-                            AppPanelReveal(
-                              visible: _blindResult != null,
-                              enableBlur: false,
-                              child: _buildBlindWatermarkSection(context),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // 右侧一体式参数详情与选择回填
-                    Expanded(
-                      flex: 11,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildTopHeader(context),
-                            Expanded(child: _buildDetailsScroll(context, meta)),
-                            const SizedBox(height: 10),
-                            _buildBottomActionButtons(context, meta),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -386,7 +390,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline_rounded, size: 16, color: colors.textMuted),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: colors.textMuted,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -429,10 +437,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           content: meta.negativePrompt,
           backgroundColor: colors.elevatedBackground,
           borderColor: Colors.transparent,
-          onCopy: () => _copyText(
-            meta.negativePrompt,
-            l10n.metadataCopiedNegativePrompt,
-          ),
+          onCopy: () =>
+              _copyText(meta.negativePrompt, l10n.metadataCopiedNegativePrompt),
         ),
         const SizedBox(height: 12),
       ],
@@ -849,11 +855,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
             final nav = Navigator.of(context);
-            final ok = await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
-              widget.imageBytes!,
-              fileName: widget.fileName,
-              switchToTab: true,
-            );
+            final ok = await widget.viewModel.workbench
+                .setImg2ImgReferenceFromBytes(
+                  widget.imageBytes!,
+                  fileName: widget.fileName,
+                  switchToTab: true,
+                );
             if (!context.mounted) return;
             if (ok) {
               showAppToast(

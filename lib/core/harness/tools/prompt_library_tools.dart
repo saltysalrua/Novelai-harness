@@ -14,7 +14,6 @@ import 'agent_tool.dart';
 import 'local_image_path_guard.dart';
 import 'vision_image_codec.dart';
 
-
 part 'prompt_library/prompt_library_crud_tools.dart';
 part 'prompt_library/prompt_library_preview_tools.dart';
 part 'prompt_library/prompt_library_unified_tool.dart';
@@ -75,7 +74,9 @@ typedef PromptLibraryWorkspaceVibeSnapshot =
 
 /// 选择性应用词库条目回调（提示词 + 精准参考 + Vibe）
 typedef PromptLibraryApplyEntryCallback =
-    Future<({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})>
+    Future<
+      ({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})
+    >
     Function(
       PromptComboEntry entry, {
       bool applyPrompt,
@@ -160,7 +161,6 @@ String formatPromptComboEntry(
   return lines.join('\n');
 }
 
-
 /// 格式化单条待整理区条目为可读文本
 String formatPromptInboxItem(PromptInboxItem item) {
   final ts = item.createdAt
@@ -189,7 +189,6 @@ String formatPromptInboxItem(PromptInboxItem item) {
   ];
   return lines.join('\n');
 }
-
 
 /// 预览图最大长边 (超过则等比压缩，控制词库画廊的磁盘与内存占用)
 const int kPromptPreviewMaxDimension = 1024;
@@ -245,7 +244,6 @@ Future<Uint8List> downscalePreviewBytes(
   }
 }
 
-
 /// 解析 tags 参数 (字符串数组或逗号分隔字符串)
 List<String> _parseTags(dynamic raw) {
   if (raw is List) {
@@ -295,7 +293,9 @@ List<String> _resolveLinkedIds({
   String? excludeId,
 }) {
   final result = <String>[];
-  final seen = <String>{if (excludeId != null && excludeId.isNotEmpty) excludeId};
+  final seen = <String>{
+    if (excludeId != null && excludeId.isNotEmpty) excludeId,
+  };
 
   if (rawIds is List) {
     for (final item in rawIds) {
@@ -320,4 +320,3 @@ List<String> _resolveLinkedIds({
   }
   return result;
 }
-

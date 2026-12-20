@@ -19,10 +19,7 @@ final class AgentThoughtStep extends AgentProcessStep {
   final String sourceMessageId;
   final String text;
 
-  const AgentThoughtStep({
-    required this.sourceMessageId,
-    required this.text,
-  });
+  const AgentThoughtStep({required this.sourceMessageId, required this.text});
 }
 
 /// 工具调用与配对结果步骤
@@ -85,7 +82,10 @@ class CollapsibleTile extends StatefulWidget {
     this.backgroundColor,
     this.borderColor,
     this.borderRadius = AppRadius.md,
-    this.headerPadding = const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    this.headerPadding = const EdgeInsets.symmetric(
+      horizontal: 10,
+      vertical: 7,
+    ),
     this.bodyPadding = const EdgeInsets.fromLTRB(10, 0, 10, 10),
     this.inlineChevron = false,
     this.showChevron = true,
@@ -172,11 +172,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
           angle: _curved.value * (math.pi / 2),
           child: child,
         ),
-        child: Icon(
-          Icons.chevron_right_rounded,
-          size: 17,
-          color: color,
-        ),
+        child: Icon(Icons.chevron_right_rounded, size: 17, color: color),
       );
     }
     return AnimatedBuilder(
@@ -189,11 +185,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
           child: child,
         );
       },
-      child: Icon(
-        Icons.keyboard_arrow_down_rounded,
-        size: 16,
-        color: color,
-      ),
+      child: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
     );
   }
 
@@ -405,7 +397,9 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
   }
 }
 
-final RegExp _leadingMarkdownNoise = RegExp(r'^(?:#{1,6}\s+|[-*•]\s+|\d+\.\s+)');
+final RegExp _leadingMarkdownNoise = RegExp(
+  r'^(?:#{1,6}\s+|[-*•]\s+|\d+\.\s+)',
+);
 final RegExp _boldDoubleAsterisk = RegExp(r'\*\*([^*]+)\*\*');
 final RegExp _boldDoubleUnderscore = RegExp(r'__([^_]+)__');
 final RegExp _inlineCodeTick = RegExp(r'`([^`]+)`');
@@ -491,9 +485,6 @@ class AgentTimelineStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: child,
-    );
+    return Padding(padding: const EdgeInsets.only(bottom: 6), child: child);
   }
 }

@@ -630,14 +630,14 @@ void main() {
           id: 'u2',
           role: AgentRole.user,
           content: 'shares img B',
-          images: [
-            AgentMessageImage(base64: largeImgB, mimeType: 'image/png'),
-          ],
+          images: [AgentMessageImage(base64: largeImgB, mimeType: 'image/png')],
         ),
       );
       await service.flush();
 
-      final attDir = Directory('${tempDir.path}/${SessionLogService.kAttachmentsDirName}');
+      final attDir = Directory(
+        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+      );
       expect(attDir.existsSync(), isTrue);
       expect(attDir.listSync().whereType<File>().length, equals(2));
 
@@ -777,10 +777,7 @@ void main() {
   test(
     'recordMessage defers attachment disk writes to async queue, preserves FIFO order, and completes on flushWrites',
     () async {
-      final largeBytes = List<int>.generate(
-        256 * 1024,
-        (i) => (i * 31) & 0xFF,
-      );
+      final largeBytes = List<int>.generate(256 * 1024, (i) => (i * 31) & 0xFF);
       final largeB64 = base64Encode(largeBytes);
       final attDir = Directory(
         '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
@@ -895,7 +892,9 @@ void main() {
       await isolatedService.flush();
 
       expect(
-        File(p.join(sessionsDir.path, '2026-12-20_$validId.jsonl')).existsSync(),
+        File(
+          p.join(sessionsDir.path, '2026-12-20_$validId.jsonl'),
+        ).existsSync(),
         isTrue,
       );
       expect(

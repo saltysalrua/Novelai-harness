@@ -523,61 +523,69 @@ void main() {
     expect(decoded.height, 768);
   });
 
-  test('单次 send 内工具图超过 maxActiveToolImagesPerSend 时仅保留最近 N 张并保留用户附件图', () async {
-    final tools = ToolRegistry()..register(_VisionImageTool());
-    final snapshots = <List<AgentMessage>>[];
-    var turn = 0;
-    final provider = MockLlmProvider((messages, _) {
-      snapshots.add(List.of(messages));
-      turn++;
-      if (turn <= 4) {
-        return [
-          ToolCallEvent(
-            ToolCall(
-              id: 'img_call_$turn',
-              name: 'vision_tool',
-              arguments: {'index': turn},
+  test(
+    '单次 send 内工具图超过 maxActiveToolImagesPerSend 时仅保留最近 N 张并保留用户附件图',
+    () async {
+      final tools = ToolRegistry()..register(_VisionImageTool());
+      final snapshots = <List<AgentMessage>>[];
+      var turn = 0;
+      final provider = MockLlmProvider((messages, _) {
+        snapshots.add(List.of(messages));
+        turn++;
+        if (turn <= 4) {
+          return [
+            ToolCallEvent(
+              ToolCall(
+                id: 'img_call_$turn',
+                name: 'vision_tool',
+                arguments: {'index': turn},
+              ),
             ),
-          ),
-        ];
-      }
-      return [ContentDeltaEvent('全部处理完成')];
-    });
+          ];
+        }
+        return [ContentDeltaEvent('全部处理完成')];
+      });
 
-    final h = AgentHarness(
-      tools: tools,
-      provider: provider,
-      initialPreset: const AgentPreset(
-        id: 'test',
-        name: 'test',
-        description: '',
-        systemPrompt: 'system',
-        enabledSkillIds: [],
-        enabledToolNames: ['vision_tool'],
-      ),
-    )..maxActiveToolImagesPerSend = 2;
-    addTearDown(h.dispose);
+      final h = AgentHarness(
+        tools: tools,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'test',
+          name: 'test',
+          description: '',
+          systemPrompt: 'system',
+          enabledSkillIds: [],
+          enabledToolNames: ['vision_tool'],
+        ),
+      )..maxActiveToolImagesPerSend = 2;
+      addTearDown(h.dispose);
 
-    await h.send(
-      '看这些图',
-      images: const [
-        AgentMessageImage(base64: 'VVNFUl9JTUdfMQ==', mimeType: 'image/jpeg'),
-      ],
-    ).toList();
+      await h
+          .send(
+            '看这些图',
+            images: const [
+              AgentMessageImage(
+                base64: 'VVNFUl9JTUdfMQ==',
+                mimeType: 'image/jpeg',
+              ),
+            ],
+          )
+          .toList();
 
-    final finalRequest = snapshots.last;
-    final userMsg = finalRequest.firstWhere((m) => m.role == AgentRole.user);
-    expect(userMsg.images.single.base64, 'VVNFUl9JTUdfMQ==');
+      final finalRequest = snapshots.last;
+      final userMsg = finalRequest.firstWhere((m) => m.role == AgentRole.user);
+      expect(userMsg.images.single.base64, 'VVNFUl9JTUdfMQ==');
 
-    final toolMsgs = finalRequest
-        .where((m) => m.role == AgentRole.tool)
-        .toList();
-    expect(toolMsgs, hasLength(4));
-    expect(toolMsgs[0].hasVisionImages, isFalse);
-    expect(toolMsgs[1].hasVisionImages, isFalse);
-    expect(toolMsgs[2].hasVisionImages, isTrue);
-    expect(toolMsgs[3].hasVisionImages, isTrue);
-  });
+      final toolMsgs = finalRequest
+          .where((m) => m.role == AgentRole.tool)
+          .toList();
+      expect(toolMsgs, hasLength(4));
+      expect(toolMsgs[0].hasVisionImages, isFalse);
+      expect(toolMsgs[1].hasVisionImages, isFalse);
+      expect(toolMsgs[2].hasVisionImages, isTrue);
+      expect(toolMsgs[3].hasVisionImages, isTrue);
+    },
+  );
 }
 
 class _VisionImageTool extends AgentTool {

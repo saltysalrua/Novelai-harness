@@ -477,7 +477,9 @@ class WorkbenchController extends ChangeNotifier {
     final character = NaiCharacterPrompt.create(
       name:
           name ??
-          _host.l10n.vmCharacterDefaultName(_params.characterPrompts.length + 1),
+          _host.l10n.vmCharacterDefaultName(
+            _params.characterPrompts.length + 1,
+          ),
       prompt: initialPrompt,
       negativePrompt: initialNegative,
     );
@@ -694,7 +696,9 @@ class WorkbenchController extends ChangeNotifier {
       _encodingVibeIds.clear();
     }
     _params = _params.copyWith(
-      vibeReferences: replace ? created : [..._params.vibeReferences, ...created],
+      vibeReferences: replace
+          ? created
+          : [..._params.vibeReferences, ...created],
     );
     if (switchToTab) {
       _referenceSubTab = 1;
@@ -722,7 +726,9 @@ class WorkbenchController extends ChangeNotifier {
         )
         .toList();
     _params = _params.copyWith(
-      vibeReferences: replace ? stamped : [..._params.vibeReferences, ...stamped],
+      vibeReferences: replace
+          ? stamped
+          : [..._params.vibeReferences, ...stamped],
     );
     if (switchToTab && stamped.isNotEmpty) {
       _referenceSubTab = 1;

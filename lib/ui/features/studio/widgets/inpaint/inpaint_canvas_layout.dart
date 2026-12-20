@@ -198,8 +198,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                 ? activeResult.params.height
                                                 : srcH;
                                             final aspectDiff =
-                                                ((resW / resH) -
-                                                        (srcW / srcH))
+                                                ((resW / resH) - (srcW / srcH))
                                                     .abs();
                                             final resultWidget =
                                                 RepaintBoundary(
@@ -225,14 +224,17 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                     _compareSplitNotifier,
                                                 child: resultWidget,
                                                 builder:
-                                                    (context, split, child) =>
-                                                        ClipRect(
-                                                          clipper:
-                                                              _RightSplitClipper(
-                                                                split,
-                                                              ),
-                                                          child: child,
-                                                        ),
+                                                    (
+                                                      context,
+                                                      split,
+                                                      child,
+                                                    ) => ClipRect(
+                                                      clipper:
+                                                          _RightSplitClipper(
+                                                            split,
+                                                          ),
+                                                      child: child,
+                                                    ),
                                               );
                                             }
                                             return resultWidget;
@@ -659,7 +661,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                       top: 14,
                       right: edge,
                       height: dockHeight,
-                      child: Center(child: _buildCostBadge(context, vm, inpaint)),
+                      child: Center(
+                        child: _buildCostBadge(context, vm, inpaint),
+                      ),
                     ),
 
                   // 8. 桌面端底部响应式控制区 (含结果对比应用浮条)
@@ -699,11 +703,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     Widget buildPlaceholder() {
       final thumb = image.thumbnailBytes;
       if (thumb != null && thumb.isNotEmpty) {
-        return Image.memory(
-          thumb,
-          fit: fit,
-          gaplessPlayback: true,
-        );
+        return Image.memory(thumb, fit: fit, gaplessPlayback: true);
       }
       return Container(
         color: context.colors.mutedBackground,
@@ -713,9 +713,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                context.colors.primary,
-              ),
+              valueColor: AlwaysStoppedAnimation<Color>(context.colors.primary),
             ),
           ),
         ),
@@ -887,5 +885,4 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
       handle(3, selViewport.bottomLeft),
     ];
   }
-
 }

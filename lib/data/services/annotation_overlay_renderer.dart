@@ -140,8 +140,9 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
 
         case AnnotationType.global:
           // 整图全局批注在右上角绘制醒目标签
-          final noteText =
-              ann.note.trim().isNotEmpty ? ann.note.trim() : '整图批注';
+          final noteText = ann.note.trim().isNotEmpty
+              ? ann.note.trim()
+              : '整图批注';
           _drawGlobalBanner(canvas, canvasSize, indexNum, noteText, color, i);
           break;
       }
@@ -299,7 +300,10 @@ void _drawGlobalBanner(
     final badgeW = painter.width + padH * 2;
     final badgeH = painter.height + padV * 2;
     final top = 12.0 + index * (badgeH + 6.0);
-    final left = (canvasSize.width - badgeW - 12.0).clamp(0.0, canvasSize.width);
+    final left = (canvasSize.width - badgeW - 12.0).clamp(
+      0.0,
+      canvasSize.width,
+    );
 
     final rrect = ui.RRect.fromRectAndRadius(
       ui.Rect.fromLTWH(left, top, badgeW, badgeH),

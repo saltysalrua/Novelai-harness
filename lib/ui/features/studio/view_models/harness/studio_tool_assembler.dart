@@ -264,15 +264,18 @@ class StudioToolAssembler {
     registry.register(
       NovelAiGetStudioParamsTool(
         getCurrentParams: () => host.params,
-        resolveEffectivePrompts: (params) =>
-            resolveStudioEffectivePrompts(params, isComfyUi: host.isComfyUiMode),
+        resolveEffectivePrompts: (params) => resolveStudioEffectivePrompts(
+          params,
+          isComfyUi: host.isComfyUiMode,
+        ),
       ),
     );
     registry.register(
       NovelAiUpdateParamsTool(
         getCurrentParams: () => host.params,
         onUpdateParams: host.updateParams,
-        permissionChecker: (key) => harness.currentPreset.isParamModifiable(key),
+        permissionChecker: (key) =>
+            harness.currentPreset.isParamModifiable(key),
       ),
     );
     registry.register(
@@ -323,7 +326,8 @@ class StudioToolAssembler {
         savePreviewBytes: host.library.savePreviewFromBytes,
         copyPreviewFromPath: host.library.savePreviewFromPath,
         getAllowedImageDirs: () => [host.config.saveDirectory],
-        snapshotWorkspacePrecise: host.library.snapshotWorkspacePreciseReferences,
+        snapshotWorkspacePrecise:
+            host.library.snapshotWorkspacePreciseReferences,
         snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
         applyEntry: host.library.applyComboSelective,
         hybridSearch: host.library.searchEntriesHybrid,
@@ -344,28 +348,29 @@ class StudioToolAssembler {
         getHistory: () => host.repository.history,
         loadImageBytes: host.ensureImageLoaded,
         getLibraryEntries: () => host.library.entries,
-        applyLibraryReferences: (
-          entry, {
-          bool includePrecise = true,
-          bool includeVibe = true,
-          bool replace = false,
-          Set<String>? preciseRefIds,
-          Set<String>? vibeRefIds,
-        }) async {
-          final outcome = await host.library.applyComboSelective(
-            entry,
-            applyPrompt: false,
-            applyPreciseReferences: includePrecise,
-            applyVibeReferences: includeVibe,
-            replaceReferences: replace,
-            selectedPreciseRefIds: preciseRefIds,
-            selectedVibeRefIds: vibeRefIds,
-          );
-          return (
-            appliedPreciseCount: outcome.appliedPreciseCount,
-            appliedVibeCount: outcome.appliedVibeCount,
-          );
-        },
+        applyLibraryReferences:
+            (
+              entry, {
+              bool includePrecise = true,
+              bool includeVibe = true,
+              bool replace = false,
+              Set<String>? preciseRefIds,
+              Set<String>? vibeRefIds,
+            }) async {
+              final outcome = await host.library.applyComboSelective(
+                entry,
+                applyPrompt: false,
+                applyPreciseReferences: includePrecise,
+                applyVibeReferences: includeVibe,
+                replaceReferences: replace,
+                selectedPreciseRefIds: preciseRefIds,
+                selectedVibeRefIds: vibeRefIds,
+              );
+              return (
+                appliedPreciseCount: outcome.appliedPreciseCount,
+                appliedVibeCount: outcome.appliedVibeCount,
+              );
+            },
       ),
     );
     registry.register(
@@ -430,9 +435,7 @@ class StudioToolAssembler {
         apiKey: activeLlm.apiKey,
         model: activeModel.id,
         reasoning: isReasoningActive,
-        thinkingEffort: supportsThinking
-            ? host.currentThinkingEffort.id
-            : null,
+        thinkingEffort: supportsThinking ? host.currentThinkingEffort.id : null,
         thinkingParamFormat: activeLlm.thinkingParamFormat.id,
         cacheConfig: activeModel.cacheConfig,
         providerLabel: harness.providerLabel,

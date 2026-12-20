@@ -14,10 +14,7 @@ String _parseTextArg(Object? raw) {
   return switch (raw) {
     null => '',
     String s => s.trim(),
-    List l => l
-        .map(_parseTextArg)
-        .where((s) => s.isNotEmpty)
-        .join(', '),
+    List l => l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString().trim(),
   };
 }
@@ -183,7 +180,9 @@ Future<T> _withToolTimeout<T>(Future<T> future, Duration timeout) async {
 }
 
 /// 将含中文的非标准种子词通过本地离线词典预解析为标准英文 Danbooru 标签
-Future<({List<String> seeds, Map<String, String> resolved, List<String> unresolved})>
+Future<
+  ({List<String> seeds, Map<String, String> resolved, List<String> unresolved})
+>
 _resolveSeedsWithLocalDict(
   List<String> rawSeeds,
   LocalTagSearcher localSearcher,
@@ -692,7 +691,8 @@ class DanbooruTagsTool extends AgentTool {
              'tags': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '参考种子标签列表，如 ["maid", "twintails"] (related / artists)',
+               'description':
+                   '参考种子标签列表，如 ["maid", "twintails"] (related / artists)',
              },
              'category': {
                'type': 'string',
@@ -705,7 +705,8 @@ class DanbooruTagsTool extends AgentTool {
              },
              'use_segmentation': {
                'type': 'boolean',
-               'description': '语义搜词是否自动拆分长句（查询单一概念时设为 false 更精准），默认 true (search)',
+               'description':
+                   '语义搜词是否自动拆分长句（查询单一概念时设为 false 更精准），默认 true (search)',
              },
              'limit': {'type': 'integer', 'description': '返回数量上限'},
              'min_cooc': {
@@ -879,8 +880,7 @@ class DanbooruTagsTool extends AgentTool {
 
     String? fallbackReason;
     if (suggestTool != null) {
-      final normalizedArgs = Map<String, dynamic>.from(args)
-        ..['query'] = query;
+      final normalizedArgs = Map<String, dynamic>.from(args)..['query'] = query;
       final res = await suggestTool!.execute(toolCallId, normalizedArgs);
       if (!res.isError) return res;
       fallbackReason = res.content;

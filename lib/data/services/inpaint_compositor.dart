@@ -124,7 +124,10 @@ abstract final class _InpaintCompositor {
         RawRgbaImage(rgba: requestMaskRgba, width: reqW, height: reqH),
         InpaintService.latentGridSize,
       );
-      final dilated = InpaintService._dilateLatentGrid(grid, InpaintService.latentDilationIterations);
+      final dilated = InpaintService._dilateLatentGrid(
+        grid,
+        InpaintService.latentDilationIterations,
+      );
       final compositeMask = InpaintService._compositeMaskFromGrid(
         dilated,
         InpaintService.latentGridSize,
@@ -270,7 +273,6 @@ abstract final class _InpaintCompositor {
   // ---------------------------------------------------------------------------
   // Flat RGBA 像素运算
   // ---------------------------------------------------------------------------
-
 }
 
 /// 焦点回贴合成任务 (纯数据，大字节块经 IsolateBytes 零拷贝跨 isolate)

@@ -57,9 +57,7 @@ abstract final class _SessionLogCodec {
           final entry = jsonDecode(trimmed) as Map<String, dynamic>;
           lastEntryId ??= entry['id'] as String?;
           final type = entry['type'] as String?;
-          if (type == 'model_change' &&
-              provider == null &&
-              modelId == null) {
+          if (type == 'model_change' && provider == null && modelId == null) {
             provider = entry['provider'] as String?;
             modelId = entry['modelId'] as String?;
           } else if (type == 'thinking_level_change' && thinkingLevel == null) {
@@ -326,7 +324,10 @@ abstract final class _SessionLogCodec {
           b64,
           item.mimeType,
         );
-        results.add((attachment: refName, fallbackData: refName == null ? b64 : null));
+        results.add((
+          attachment: refName,
+          fallbackData: refName == null ? b64 : null,
+        ));
         continue;
       }
       final filePath = item.filePath;
@@ -433,7 +434,11 @@ abstract final class _SessionLogCodec {
     }
     // 严格防止路径穿越，只允许单段文件名
     if (p.basename(attachmentName) != attachmentName) return null;
-    final fullPath = p.join(baseDirPath, SessionLogService.kAttachmentsDirName, attachmentName);
+    final fullPath = p.join(
+      baseDirPath,
+      SessionLogService.kAttachmentsDirName,
+      attachmentName,
+    );
     return File(fullPath).existsSync() ? fullPath : null;
   }
 
@@ -669,7 +674,8 @@ abstract final class _SessionLogCodec {
                     !rawData.startsWith('cloud_blob://') &&
                     !rawData.startsWith('cloud_blob_raw://')) {
                   toolImageBase64 = rawData;
-                  toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
+                  toolImageMimeType =
+                      part['mimeType'] as String? ?? 'image/png';
                 }
               }
             }
@@ -714,5 +720,4 @@ abstract final class _SessionLogCodec {
     }
     return '';
   }
-
 }

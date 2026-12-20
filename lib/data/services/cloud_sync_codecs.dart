@@ -94,7 +94,8 @@ class CloudSyncCodecs {
     return value;
   }
 
-  static String sha256Bytes(Uint8List bytes) => sha256.convert(bytes).toString();
+  static String sha256Bytes(Uint8List bytes) =>
+      sha256.convert(bytes).toString();
 
   static String modelKeyDocKey(String modelKey) {
     final digest = sha256.convert(utf8.encode(modelKey)).toString();
@@ -278,7 +279,8 @@ class CloudSyncCodecs {
       defaultResolution: payload['defaultResolution'] is String
           ? ResolutionPreset.fromKey(payload['defaultResolution'] as String)
           : base.defaultResolution,
-      customWidth: (payload['customWidth'] as num?)?.toInt() ?? base.customWidth,
+      customWidth:
+          (payload['customWidth'] as num?)?.toInt() ?? base.customWidth,
       customHeight:
           (payload['customHeight'] as num?)?.toInt() ?? base.customHeight,
       defaultSteps:
@@ -398,7 +400,6 @@ class CloudSyncCodecs {
           payload['activePresetId'] as String? ?? base.activePresetId,
     );
   }
-
 
   // ------------------------- 3. 供应商档案与 E2EE 密钥 (委托分部) -------------------------
 

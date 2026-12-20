@@ -122,7 +122,8 @@ class CanvasStreamController {
     final selectedImage =
         vm.canvas.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
     final isEditingPositions =
-        vm.workbench.isEditingCharacterPositions || vm.canvas.isEditingWatermarkPosition;
+        vm.workbench.isEditingCharacterPositions ||
+        vm.canvas.isEditingWatermarkPosition;
     final targetAspect = imageAspectRatioOf(vm.params);
     final selectedAspect = selectedImage != null
         ? imageAspectRatioOf(selectedImage.params)
@@ -384,7 +385,8 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     final gallery = viewModel.canvas.gallery;
     final isGenerating = viewModel.isGenerating;
     final selectedImage =
-        viewModel.canvas.selectedImage ?? (gallery.isNotEmpty ? gallery.first : null);
+        viewModel.canvas.selectedImage ??
+        (gallery.isNotEmpty ? gallery.first : null);
 
     _handleAutoScrollAnchoring(viewModel, gallery, selectedImage);
 
@@ -408,7 +410,10 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxCardHeight = (constraints.maxHeight - 64).clamp(240.0, 1600.0);
-        final rawMaxCardWidth = (constraints.maxWidth - 48).clamp(240.0, 1200.0);
+        final rawMaxCardWidth = (constraints.maxWidth - 48).clamp(
+          240.0,
+          1200.0,
+        );
         final listInnerWidth = math.max(0.0, constraints.maxWidth - 40);
         final maxCardWidth = math.min(rawMaxCardWidth, listInnerWidth);
 
@@ -486,12 +491,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           final singleBottom = widget.compact ? compactBottomReserve : 24.0;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              singleTop,
-              20,
-              singleBottom,
-            ),
+            padding: EdgeInsets.fromLTRB(20, singleTop, 20, singleBottom),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minHeight: (constraints.maxHeight - singleTop - singleBottom)
@@ -623,7 +623,10 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           controller.isAdjustingAnchor) {
         return;
       }
-      _updateActiveVisibleImage(widget.viewModel, widget.viewModel.canvas.gallery);
+      _updateActiveVisibleImage(
+        widget.viewModel,
+        widget.viewModel.canvas.gallery,
+      );
     });
   }
 

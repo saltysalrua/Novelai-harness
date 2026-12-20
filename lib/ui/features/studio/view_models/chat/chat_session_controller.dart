@@ -375,8 +375,7 @@ class ChatSessionController extends ChangeNotifier {
   void insertComboToChatInput(PromptComboEntry combo) {
     final mention = '${formatCharacterMention(combo.title)} ';
     final current = _chatDraft;
-    final needsSpace =
-        current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
+    final needsSpace = current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
     final inserted = needsSpace ? ' $mention' : mention;
     updateChatDraft('$current$inserted');
     _composerInsertionEpoch++;
@@ -394,8 +393,7 @@ class ChatSessionController extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     final mention = '${formatSeriesMention(trimmed)} ';
     final current = _chatDraft;
-    final needsSpace =
-        current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
+    final needsSpace = current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
     final inserted = needsSpace ? ' $mention' : mention;
     updateChatDraft('$current$inserted');
     _composerInsertionEpoch++;
@@ -593,10 +591,7 @@ class ChatSessionController extends ChangeNotifier {
           } else if (event is CompactionEvent) {
             // 上下文自动压缩完成：状态栏提示 (原始消息仍完整保留在对话流中)
             _host.setStatusMessage(
-              _host.l10n.vmChatCompacted(
-                event.tokensBefore,
-                event.tokensAfter,
-              ),
+              _host.l10n.vmChatCompacted(event.tokensBefore, event.tokensAfter),
             );
             _broadcastLocal();
           } else if (event is ToolResultEvent) {
@@ -630,11 +625,7 @@ class ChatSessionController extends ChangeNotifier {
         onError: (e) {
           final msg = _host.l10n.vmChatError('$e');
           _recordModelError(msg, attemptReasons: attemptReasons);
-          _host.reportError(
-            msg,
-            source: AppNoticeSource.agent,
-            notify: false,
-          );
+          _host.reportError(msg, source: AppNoticeSource.agent, notify: false);
           if (!completer.isCompleted) completer.complete();
         },
         onDone: () {
@@ -647,11 +638,7 @@ class ChatSessionController extends ChangeNotifier {
     } catch (e) {
       final msg = _host.l10n.vmChatError('$e');
       _recordModelError(msg, attemptReasons: attemptReasons);
-      _host.reportError(
-        msg,
-        source: AppNoticeSource.agent,
-        notify: false,
-      );
+      _host.reportError(msg, source: AppNoticeSource.agent, notify: false);
     } finally {
       _chatSubscription = null;
       _chatCompletion = null;

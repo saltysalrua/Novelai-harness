@@ -53,7 +53,9 @@ class RerankService {
     }
 
     final effectiveTopN = (topN ?? documents.length).clamp(1, documents.length);
-    final docsDigest = sha1.convert(utf8.encode(documents.join('\u0000'))).toString();
+    final docsDigest = sha1
+        .convert(utf8.encode(documents.join('\u0000')))
+        .toString();
     final cacheKey =
         '${config.rerankBaseUrl.trim()}|${config.rerankModel.trim()}|$effectiveTopN|$q|$docsDigest';
     final cached = _cache.remove(cacheKey);

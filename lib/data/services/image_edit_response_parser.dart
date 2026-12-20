@@ -10,7 +10,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
   }) async {
     if (candidate.isInlineSvgText) {
       final bytes = Uint8List.fromList(utf8.encode(candidate.source.trim()));
-      return ImageEditService.looksLikeSvg(bytes) ? (bytes: bytes, isSvg: true) : null;
+      return ImageEditService.looksLikeSvg(bytes)
+          ? (bytes: bytes, isSvg: true)
+          : null;
     }
 
     final src = candidate.source;
@@ -27,7 +29,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
       }
       if (bytes == null) return null;
       if (candidate.isSvg || ImageEditService.looksLikeSvg(bytes)) {
-        return ImageEditService.looksLikeSvg(bytes) ? (bytes: bytes, isSvg: true) : null;
+        return ImageEditService.looksLikeSvg(bytes)
+            ? (bytes: bytes, isSvg: true)
+            : null;
       }
       if (!ImageEditService.looksLikeImage(bytes)) return null;
       return (bytes: bytes, isSvg: false);
@@ -53,7 +57,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
         if (candidate.isSvg ||
             respContentType.contains('svg') ||
             ImageEditService.looksLikeSvg(bytes)) {
-          return ImageEditService.looksLikeSvg(bytes) ? (bytes: bytes, isSvg: true) : null;
+          return ImageEditService.looksLikeSvg(bytes)
+              ? (bytes: bytes, isSvg: true)
+              : null;
         }
         if (!ImageEditService.looksLikeImage(bytes)) return null;
         return (bytes: bytes, isSvg: false);
@@ -95,13 +101,17 @@ extension _ImageEditMediaResolverExt on ImageEditService {
 
     void collectText(String rawText) {
       for (final svg in _ImageEditResponseParser._extractInlineSvgs(rawText)) {
-        addCandidate(_MediaCandidate(
-          source: svg,
-          mimeType: 'image/svg+xml',
-          isInlineSvgText: true,
-        ));
+        addCandidate(
+          _MediaCandidate(
+            source: svg,
+            mimeType: 'image/svg+xml',
+            isInlineSvgText: true,
+          ),
+        );
       }
-      final cleaned = _ImageEditResponseParser._stripInlineMediaFromText(rawText);
+      final cleaned = _ImageEditResponseParser._stripInlineMediaFromText(
+        rawText,
+      );
       if (cleaned.isNotEmpty) texts.add(cleaned);
     }
 
@@ -185,7 +195,8 @@ extension _ImageEditMediaResolverExt on ImageEditService {
 
       // uri / url / image_url / b64_json
       final directUrl =
-          (block['uri'] as String?) ?? _ImageEditResponseParser._urlOfImageEntry(block);
+          (block['uri'] as String?) ??
+          _ImageEditResponseParser._urlOfImageEntry(block);
       if (directUrl != null && directUrl.isNotEmpty) {
         addCandidate(_MediaCandidate(source: directUrl, mimeType: mimeType));
         return;
@@ -250,7 +261,8 @@ extension _ImageEditMediaResolverExt on ImageEditService {
       final fallback = _extractChatAssets(decoded);
       return (
         candidates: fallback.candidates,
-        textReply: fallback.textReply ?? (texts.isEmpty ? null : texts.join('\n')),
+        textReply:
+            fallback.textReply ?? (texts.isEmpty ? null : texts.join('\n')),
         interactionId: interactionId,
       );
     }
@@ -290,7 +302,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
         if (message is Map) {
           final content = message['content'];
           if (content is String && content.isNotEmpty) {
-            for (final svg in _ImageEditResponseParser._extractInlineSvgs(content)) {
+            for (final svg in _ImageEditResponseParser._extractInlineSvgs(
+              content,
+            )) {
               addCandidate(
                 _MediaCandidate(
                   source: svg,
@@ -302,8 +316,7 @@ extension _ImageEditMediaResolverExt on ImageEditService {
           } else if (content is List) {
             for (final part in content) {
               if (part is! Map) continue;
-              final mime =
-                  (part['mime_type'] ?? part['mimeType']) as String?;
+              final mime = (part['mime_type'] ?? part['mimeType']) as String?;
               if (mime != null &&
                   mime.toLowerCase().contains('svg') &&
                   part['data'] is String &&
@@ -315,7 +328,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
                   ),
                 );
               } else if (part['type'] == 'text' && part['text'] is String) {
-                for (final svg in _ImageEditResponseParser._extractInlineSvgs(part['text'] as String)) {
+                for (final svg in _ImageEditResponseParser._extractInlineSvgs(
+                  part['text'] as String,
+                )) {
                   addCandidate(
                     _MediaCandidate(
                       source: svg,
@@ -414,7 +429,9 @@ extension _ImageEditMediaResolverExt on ImageEditService {
       final desc = (item['description'] as String?)?.trim() ?? '';
       final revised = (item['revised_prompt'] as String?)?.trim() ?? '';
       if (name.isNotEmpty || desc.isNotEmpty) {
-        final layerTag = entry.zIndex != null ? 'Layer ${entry.zIndex}' : 'Layer ${entry.index}';
+        final layerTag = entry.zIndex != null
+            ? 'Layer ${entry.zIndex}'
+            : 'Layer ${entry.index}';
         final detail = [name, desc].where((s) => s.isNotEmpty).join(' - ');
         notes.add('$layerTag: $detail');
       } else if (revised.isNotEmpty) {
@@ -495,7 +512,13 @@ abstract final class _ImageEditResponseParser {
 
   static String _stripInlineMediaFromText(String text) {
     return text
-        .replaceAll(RegExp(r'```(?:svg|xml)?\s*<svg\b[\s\S]*?</svg>\s*```', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(
+            r'```(?:svg|xml)?\s*<svg\b[\s\S]*?</svg>\s*```',
+            caseSensitive: false,
+          ),
+          '',
+        )
         .replaceAll(RegExp(r'<svg\b[\s\S]*?</svg>', caseSensitive: false), '')
         .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
         .replaceAll(RegExp(r'data:image/[^;\s]+;base64,[A-Za-z0-9+/=]+'), '')

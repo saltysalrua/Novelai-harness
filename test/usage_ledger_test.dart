@@ -237,161 +237,173 @@ void main() {
     expect(idle.aggregate(BillPeriod.all).requests, equals(0));
   });
 
-  test('caps retained keys and preserves evicted usage totals across reload', () async {
-    final capped = UsageLedgerService(maxRetainedKeys: 3);
-    await capped.init(baseDir: tempDir.path);
+  test(
+    'caps retained keys and preserves evicted usage totals across reload',
+    () async {
+      final capped = UsageLedgerService(maxRetainedKeys: 3);
+      await capped.init(baseDir: tempDir.path);
 
-    for (var i = 1; i <= 5; i++) {
-      final ok = capped.record(
-        key: 'k_$i',
-        provider: i.isOdd ? 'deepseek' : 'openai',
-        model: i.isOdd ? 'chat' : 'gpt',
-        usage: TokenUsage(input: i * 10, output: i * 5),
+      for (var i = 1; i <= 5; i++) {
+        final ok = capped.record(
+          key: 'k_$i',
+          provider: i.isOdd ? 'deepseek' : 'openai',
+          model: i.isOdd ? 'chat' : 'gpt',
+          usage: TokenUsage(input: i * 10, output: i * 5),
+        );
+        expect(ok, isTrue);
+      }
+      await capped.flush();
+
+      final file = File('${tempDir.path}/usage-ledger.json');
+      final raw = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final keysMap = raw['keys'] as Map<String, dynamic>;
+      expect(keysMap.keys.toList(), equals(['k_3', 'k_4', 'k_5']));
+
+      // 总量 = (1+2+3+4+5) * 15 = 15 * 15 = 225, requests = 5
+      final memSummary = capped.aggregate(BillPeriod.all);
+      expect(memSummary.requests, equals(5));
+      expect(memSummary.usage.input, equals(150));
+      expect(memSummary.usage.output, equals(75));
+      expect(memSummary.usage.total, equals(225));
+
+      final reloaded = UsageLedgerService(maxRetainedKeys: 3);
+      await reloaded.init(baseDir: tempDir.path);
+      final diskSummary = reloaded.aggregate(BillPeriod.all);
+      expect(diskSummary.requests, equals(5));
+      expect(diskSummary.usage.total, equals(225));
+      expect(diskSummary.models.length, equals(2));
+    },
+  );
+
+  test(
+    'LlmModelPricing calculates USD cost with cache rates and fallbacks',
+    () {
+      const pricing = LlmModelPricing(
+        inputPerMillion: 2.0,
+        outputPerMillion: 10.0,
+        cacheReadPerMillion: 0.5,
+        cacheWritePerMillion: 2.5,
       );
-      expect(ok, isTrue);
-    }
-    await capped.flush();
+      final cost = pricing.estimateCostUsd(
+        const TokenUsage(
+          input: 500000,
+          output: 100000,
+          cacheRead: 200000,
+          cacheWrite: 100000,
+        ),
+      );
+      // 0.5*2 + 0.1*10 + 0.2*0.5 + 0.1*2.5 = 1.0 + 1.0 + 0.1 + 0.25 = 2.35
+      expect(cost, closeTo(2.35, 1e-9));
 
-    final file = File('${tempDir.path}/usage-ledger.json');
-    final raw = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-    final keysMap = raw['keys'] as Map<String, dynamic>;
-    expect(keysMap.keys.toList(), equals(['k_3', 'k_4', 'k_5']));
+      const fallbackPricing = LlmModelPricing(
+        inputPerMillion: 4.0,
+        outputPerMillion: 8.0,
+      );
+      final fallbackCost = fallbackPricing.estimateCostUsd(
+        const TokenUsage(input: 250000, cacheRead: 250000, output: 125000),
+      );
+      // cacheRead 回退 inputPerMillion: (0.25 + 0.25)*4 + 0.125*8 = 3.0
+      expect(fallbackCost, closeTo(3.0, 1e-9));
 
-    // 总量 = (1+2+3+4+5) * 15 = 15 * 15 = 225, requests = 5
-    final memSummary = capped.aggregate(BillPeriod.all);
-    expect(memSummary.requests, equals(5));
-    expect(memSummary.usage.input, equals(150));
-    expect(memSummary.usage.output, equals(75));
-    expect(memSummary.usage.total, equals(225));
+      const freeModel = LlmModelPricing(
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+      );
+      expect(freeModel.estimateCostUsd(const TokenUsage(input: 1000)), 0.0);
 
-    final reloaded = UsageLedgerService(maxRetainedKeys: 3);
-    await reloaded.init(baseDir: tempDir.path);
-    final diskSummary = reloaded.aggregate(BillPeriod.all);
-    expect(diskSummary.requests, equals(5));
-    expect(diskSummary.usage.total, equals(225));
-    expect(diskSummary.models.length, equals(2));
-  });
+      const empty = LlmModelPricing();
+      expect(empty.estimateCostUsd(const TokenUsage(input: 1000)), isNull);
 
-  test('LlmModelPricing calculates USD cost with cache rates and fallbacks', () {
-    const pricing = LlmModelPricing(
-      inputPerMillion: 2.0,
-      outputPerMillion: 10.0,
-      cacheReadPerMillion: 0.5,
-      cacheWritePerMillion: 2.5,
-    );
-    final cost = pricing.estimateCostUsd(
-      const TokenUsage(
-        input: 500000,
-        output: 100000,
-        cacheRead: 200000,
-        cacheWrite: 100000,
-      ),
-    );
-    // 0.5*2 + 0.1*10 + 0.2*0.5 + 0.1*2.5 = 1.0 + 1.0 + 0.1 + 0.25 = 2.35
-    expect(cost, closeTo(2.35, 1e-9));
+      expect(UsageLedgerService.formatUsd(0), '\$0.00');
+      expect(UsageLedgerService.formatUsd(0.00005), '<\$0.0001');
+      expect(UsageLedgerService.formatUsd(0.0045), '\$0.0045');
+      expect(UsageLedgerService.formatUsd(0.256), '\$0.256');
+      expect(UsageLedgerService.formatUsd(12.345), '\$12.35');
+    },
+  );
 
-    const fallbackPricing = LlmModelPricing(
-      inputPerMillion: 4.0,
-      outputPerMillion: 8.0,
-    );
-    final fallbackCost = fallbackPricing.estimateCostUsd(
-      const TokenUsage(input: 250000, cacheRead: 250000, output: 125000),
-    );
-    // cacheRead 回退 inputPerMillion: (0.25 + 0.25)*4 + 0.125*8 = 3.0
-    expect(fallbackCost, closeTo(3.0, 1e-9));
+  test(
+    'image generation stats deduplicate, archive, and sync via monthly buckets',
+    () async {
+      final capped = UsageLedgerService(maxRetainedKeys: 2);
+      await capped.init(baseDir: tempDir.path);
+      final now = DateTime(2026, 12, 18, 12);
+      final yesterday = DateTime(2026, 12, 17, 12);
 
-    const freeModel = LlmModelPricing(inputPerMillion: 0, outputPerMillion: 0);
-    expect(freeModel.estimateCostUsd(const TokenUsage(input: 1000)), 0.0);
+      expect(
+        capped.recordImageGeneration(
+          key: 'img_1',
+          source: ImageGenSource.novelai,
+          model: 'NAI-Diffusion-v5-Full',
+          opusFree: true,
+          timestamp: yesterday,
+        ),
+        isTrue,
+      );
+      // 同 key 去重
+      expect(
+        capped.recordImageGeneration(
+          key: 'img_1',
+          source: ImageGenSource.novelai,
+          model: 'NAI-Diffusion-v5-Full',
+          opusFree: true,
+          timestamp: yesterday,
+        ),
+        isFalse,
+      );
+      expect(
+        capped.recordImageGeneration(
+          key: 'img_2',
+          source: ImageGenSource.inpaint,
+          model: 'NAI-Diffusion-v5-Full',
+          opusFree: false,
+          timestamp: now,
+        ),
+        isTrue,
+      );
+      expect(
+        capped.recordImageGeneration(
+          key: 'img_3',
+          source: ImageGenSource.comfyui,
+          model: 'comfyui',
+          opusFree: false,
+          timestamp: now,
+        ),
+        isTrue,
+      );
+      await capped.flush();
 
-    const empty = LlmModelPricing();
-    expect(empty.estimateCostUsd(const TokenUsage(input: 1000)), isNull);
+      final todayImg = capped.aggregateImages(BillPeriod.today, now: now);
+      expect(todayImg.totalCount, 2);
+      expect(todayImg.opusFreeCount, 0);
+      expect(todayImg.paidCount, 2);
 
-    expect(UsageLedgerService.formatUsd(0), '\$0.00');
-    expect(UsageLedgerService.formatUsd(0.00005), '<\$0.0001');
-    expect(UsageLedgerService.formatUsd(0.0045), '\$0.0045');
-    expect(UsageLedgerService.formatUsd(0.256), '\$0.256');
-    expect(UsageLedgerService.formatUsd(12.345), '\$12.35');
-  });
+      final allImg = capped.aggregateImages(BillPeriod.all, now: now);
+      expect(allImg.totalCount, 3);
+      expect(allImg.opusFreeCount, 1);
+      expect(allImg.paidCount, 2);
+      expect(allImg.bySource[ImageGenSource.novelai], 1);
+      expect(allImg.bySource[ImageGenSource.inpaint], 1);
+      expect(allImg.bySource[ImageGenSource.comfyui], 1);
 
-  test('image generation stats deduplicate, archive, and sync via monthly buckets', () async {
-    final capped = UsageLedgerService(maxRetainedKeys: 2);
-    await capped.init(baseDir: tempDir.path);
-    final now = DateTime(2026, 12, 18, 12);
-    final yesterday = DateTime(2026, 12, 17, 12);
-
-    expect(
-      capped.recordImageGeneration(
-        key: 'img_1',
-        source: ImageGenSource.novelai,
-        model: 'NAI-Diffusion-v5-Full',
-        opusFree: true,
-        timestamp: yesterday,
-      ),
-      isTrue,
-    );
-    // 同 key 去重
-    expect(
-      capped.recordImageGeneration(
-        key: 'img_1',
-        source: ImageGenSource.novelai,
-        model: 'NAI-Diffusion-v5-Full',
-        opusFree: true,
-        timestamp: yesterday,
-      ),
-      isFalse,
-    );
-    expect(
-      capped.recordImageGeneration(
-        key: 'img_2',
-        source: ImageGenSource.inpaint,
-        model: 'NAI-Diffusion-v5-Full',
-        opusFree: false,
-        timestamp: now,
-      ),
-      isTrue,
-    );
-    expect(
-      capped.recordImageGeneration(
-        key: 'img_3',
-        source: ImageGenSource.comfyui,
-        model: 'comfyui',
-        opusFree: false,
-        timestamp: now,
-      ),
-      isTrue,
-    );
-    await capped.flush();
-
-    final todayImg = capped.aggregateImages(BillPeriod.today, now: now);
-    expect(todayImg.totalCount, 2);
-    expect(todayImg.opusFreeCount, 0);
-    expect(todayImg.paidCount, 2);
-
-    final allImg = capped.aggregateImages(BillPeriod.all, now: now);
-    expect(allImg.totalCount, 3);
-    expect(allImg.opusFreeCount, 1);
-    expect(allImg.paidCount, 2);
-    expect(allImg.bySource[ImageGenSource.novelai], 1);
-    expect(allImg.bySource[ImageGenSource.inpaint], 1);
-    expect(allImg.bySource[ImageGenSource.comfyui], 1);
-
-    // 月桶导出 + 合并到全新账本应完整还原 (包含已归档的 img_1 与活跃的 img_2/img_3)
-    final buckets = capped.exportMonthlyBuckets();
-    final peerDir = await Directory.systemTemp.createTemp('nai_ledger_peer_');
-    try {
-      final peer = UsageLedgerService();
-      await peer.init(baseDir: peerDir.path);
-      final changes = await peer.mergeMonthlyBuckets(buckets);
-      expect(changes, greaterThan(0));
-      final merged = peer.aggregateImages(BillPeriod.all, now: now);
-      expect(merged.totalCount, 3);
-      expect(merged.opusFreeCount, 1);
-      expect(merged.paidCount, 2);
-      await peer.flush();
-    } finally {
+      // 月桶导出 + 合并到全新账本应完整还原 (包含已归档的 img_1 与活跃的 img_2/img_3)
+      final buckets = capped.exportMonthlyBuckets();
+      final peerDir = await Directory.systemTemp.createTemp('nai_ledger_peer_');
       try {
-        await peerDir.delete(recursive: true);
-      } catch (_) {}
-    }
-  });
+        final peer = UsageLedgerService();
+        await peer.init(baseDir: peerDir.path);
+        final changes = await peer.mergeMonthlyBuckets(buckets);
+        expect(changes, greaterThan(0));
+        final merged = peer.aggregateImages(BillPeriod.all, now: now);
+        expect(merged.totalCount, 3);
+        expect(merged.opusFreeCount, 1);
+        expect(merged.paidCount, 2);
+        await peer.flush();
+      } finally {
+        try {
+          await peerDir.delete(recursive: true);
+        } catch (_) {}
+      }
+    },
+  );
 }

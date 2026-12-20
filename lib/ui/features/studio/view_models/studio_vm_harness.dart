@@ -3,7 +3,9 @@ part of 'studio_view_model.dart';
 /// Agent Harness 装配 / LLM 与思考强度切换 / 预设技能工具 CRUD
 mixin _StudioHarnessMixin on _StudioCore {
   void _setupHarnessAndTools() {
-    StudioToolAssembler.assemble(_StudioToolAssemblerHost(this as StudioViewModel));
+    StudioToolAssembler.assemble(
+      _StudioToolAssemblerHost(this as StudioViewModel),
+    );
   }
 
   void _syncMcpToolsToRegistry() {
@@ -16,7 +18,8 @@ mixin _StudioHarnessMixin on _StudioCore {
       _toolRegistry.unregister(name);
     }
     for (final mcpTool in _mcpManager.buildAgentTools(
-      isModelMultimodal: () => _config.activeLlmProvider.activeModel.isMultimodal,
+      isModelMultimodal: () =>
+          _config.activeLlmProvider.activeModel.isMultimodal,
     )) {
       _toolRegistry.register(mcpTool);
     }
@@ -149,10 +152,8 @@ mixin _StudioHarnessMixin on _StudioCore {
     String path, {
     String? filename,
   }) => _skillPackageService.readImportFileAll(path, filename: filename);
-  Future<SkillPackage> readSkillImportBytes(
-    Uint8List bytes,
-    String filename,
-  ) => _skillPackageService.readImportBytes(bytes, filename);
+  Future<SkillPackage> readSkillImportBytes(Uint8List bytes, String filename) =>
+      _skillPackageService.readImportBytes(bytes, filename);
   Future<List<SkillPackage>> readSkillImportBytesAll(
     Uint8List bytes,
     String filename,
@@ -344,8 +345,7 @@ mixin _StudioHarnessMixin on _StudioCore {
   McpServerRuntimeState mcpServerState(String serverId) =>
       _mcpManager.stateOf(serverId);
 
-  List<McpToolDescriptor> get discoveredMcpTools =>
-      _mcpManager.discoveredTools;
+  List<McpToolDescriptor> get discoveredMcpTools => _mcpManager.discoveredTools;
 
   /// 新增或更新单个 MCP 服务配置并同步连接
   Future<void> saveMcpServer(

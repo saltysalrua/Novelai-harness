@@ -147,35 +147,34 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
         minimalChrome: true,
         title: l10n.skillDialogImportTitle,
         width: 460,
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ImportOptionCard(
-                  icon: Icons.file_open_outlined,
-                  title: l10n.skillImportFile,
-                  onTap: () => Navigator.of(ctx).pop(_SkillImportSource.file),
-                ),
-                if (_isDesktop) ...[
-                  const SizedBox(height: 8),
-                  _ImportOptionCard(
-                    icon: Icons.folder_open_outlined,
-                    title: l10n.skillImportFolder,
-                    onTap: () =>
-                        Navigator.of(ctx).pop(_SkillImportSource.folder),
-                  ),
-                ],
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ImportOptionCard(
+                icon: Icons.file_open_outlined,
+                title: l10n.skillImportFile,
+                onTap: () => Navigator.of(ctx).pop(_SkillImportSource.file),
+              ),
+              if (_isDesktop) ...[
                 const SizedBox(height: 8),
                 _ImportOptionCard(
-                  icon: Icons.content_paste_outlined,
-                  title: l10n.skillImportPaste,
-                  onTap: () => Navigator.of(ctx).pop(_SkillImportSource.paste),
+                  icon: Icons.folder_open_outlined,
+                  title: l10n.skillImportFolder,
+                  onTap: () => Navigator.of(ctx).pop(_SkillImportSource.folder),
                 ),
               ],
-            ),
+              const SizedBox(height: 8),
+              _ImportOptionCard(
+                icon: Icons.content_paste_outlined,
+                title: l10n.skillImportPaste,
+                onTap: () => Navigator.of(ctx).pop(_SkillImportSource.paste),
+              ),
+            ],
           ),
+        ),
       ),
     );
     if (source == null || !mounted) return;
@@ -316,7 +315,6 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
     if (mounted) _mutateState(() => _draft.toggleTool(tool.name, false));
   }
 
-
   Widget _buildFilterStrip({
     required TextEditingController controller,
     required String searchHint,
@@ -352,9 +350,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
         );
 
         if (showSearch && showBulkActions && constraints.maxWidth >= 520) {
-          return Row(
-            children: [searchField, const Spacer(), bulkActions],
-          );
+          return Row(children: [searchField, const Spacer(), bulkActions]);
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -483,11 +479,7 @@ class _ImportOptionCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: colors.textMuted,
-          ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
         ],
       ),
     );

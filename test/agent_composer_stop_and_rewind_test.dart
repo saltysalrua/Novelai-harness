@@ -74,7 +74,10 @@ void main() {
     await viewModel.chat.rewindToMessage('edit_user');
 
     expect(viewModel.chat.isChatStreaming, isFalse);
-    expect(viewModel.chat.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
+    expect(viewModel.chat.messages.map((m) => m.id), [
+      'keep_user',
+      'keep_reply',
+    ]);
     expect(viewModel.chat.chatDraft, '要编辑的问题');
     expect(viewModel.chat.composerRestore?.text, '要编辑的问题');
     expect(viewModel.chat.composerRestore?.images.single.base64, image.base64);
@@ -109,12 +112,17 @@ void main() {
     expect(viewModel.chat.chatDraft, '第二句');
     expect(viewModel.chat.composerRestore?.images, isNotEmpty);
 
-    viewModel.chat.acknowledgeComposerRestore(viewModel.chat.composerRestore!.epoch);
+    viewModel.chat.acknowledgeComposerRestore(
+      viewModel.chat.composerRestore!.epoch,
+    );
     viewModel.chat.setMessagesForTesting([
       AgentMessage(id: 'only', role: AgentRole.user, content: '只有这句'),
     ]);
     await viewModel.chat.sendChatMessage('/undo');
-    expect(viewModel.chat.messages.where((m) => m.role == AgentRole.user), isEmpty);
+    expect(
+      viewModel.chat.messages.where((m) => m.role == AgentRole.user),
+      isEmpty,
+    );
     expect(viewModel.chat.chatDraft, '只有这句');
     expect(viewModel.chat.isChatStreaming, isFalse);
   });
@@ -282,7 +290,10 @@ void main() {
 
     expect(find.text('回溯历史时刻'), findsNothing);
     expect(viewModel.chat.isChatStreaming, isFalse);
-    expect(viewModel.chat.messages.map((m) => m.id), ['keep_user', 'keep_reply']);
+    expect(viewModel.chat.messages.map((m) => m.id), [
+      'keep_user',
+      'keep_reply',
+    ]);
     expect(find.byType(ChatImageThumbnail), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, '要编辑的问题');
@@ -386,10 +397,12 @@ void main() {
     expect(find.byType(ToolCallBlock), findsNothing);
 
     await tester.tap(
-      find.descendant(
-        of: find.byType(AgentProcessTimeline),
-        matching: find.byType(InkWell),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(AgentProcessTimeline),
+            matching: find.byType(InkWell),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 
@@ -615,10 +628,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat_model_selector')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const ValueKey('chat_preset_selector')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('chat_preset_selector')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('chat_model_search_field')),
       findsOneWidget,
@@ -725,10 +735,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(AgentProcessTimeline), findsOneWidget);
     await tester.tap(
-      find.descendant(
-        of: find.byType(AgentProcessTimeline),
-        matching: find.byType(InkWell),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(AgentProcessTimeline),
+            matching: find.byType(InkWell),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 

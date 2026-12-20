@@ -62,7 +62,11 @@ extension _AgentHarnessContextHelpers on AgentHarness {
             ? m.images.where((img) => img.hasImage).length
             : 1;
         if (imgCount <= 0) continue;
-        activeImageEntries.add((id: m.id, epoch: m.imageEpoch, count: imgCount));
+        activeImageEntries.add((
+          id: m.id,
+          epoch: m.imageEpoch,
+          count: imgCount,
+        ));
         totalActiveImages += imgCount;
       }
       final keepTarget = retainedHistoryImages;
@@ -132,7 +136,8 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       if (m.replyNumber != null) {
         // 每次从原文现拼一层标记，避免历史正文里的回显叠成 [回复 #N] 链。
         m = m.copyWith(
-          content: '[回复 #${m.replyNumber}]\n${AgentHarness.stripReplyMarkers(m.content)}',
+          content:
+              '[回复 #${m.replyNumber}]\n${AgentHarness.stripReplyMarkers(m.content)}',
         );
       }
       if (m.role == AgentRole.user &&
@@ -193,7 +198,8 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       if (m.role == AgentRole.tool) tokens += _estimatedImageTokens;
     }
     for (final tc in m.toolCalls ?? const <ToolCall>[]) {
-      tokens += AgentHarness._estimateTextTokens(tc.name) +
+      tokens +=
+          AgentHarness._estimateTextTokens(tc.name) +
           AgentHarness._estimateTextTokens(jsonEncode(tc.arguments));
     }
     return tokens;
@@ -224,7 +230,9 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         supportsMidConversationSystemInput && _anchoredSystemPrompt != null;
     final prompt =
         systemPrompt ??
-        (useAnchored ? _anchoredSystemPrompt! : buildSystemPrompt(currentPreset));
+        (useAnchored
+            ? _anchoredSystemPrompt!
+            : buildSystemPrompt(currentPreset));
     final request = _buildRequestMessages(
       prompt,
       includeTurnDeltas: useAnchored,
@@ -236,12 +244,14 @@ extension _AgentHarnessContextHelpers on AgentHarness {
             .fold<int>(
               0,
               (sum, t) =>
-                  sum + AgentHarness._estimateTextTokens(jsonEncode(t.toOpenAiFunction())),
+                  sum +
+                  AgentHarness._estimateTextTokens(
+                    jsonEncode(t.toOpenAiFunction()),
+                  ),
             );
     final protocolTokens = switch (provider) {
-      LlmRequestOverhead(:final requestProtocolPrompt) => AgentHarness._estimateTextTokens(
-        requestProtocolPrompt,
-      ),
+      LlmRequestOverhead(:final requestProtocolPrompt) =>
+        AgentHarness._estimateTextTokens(requestProtocolPrompt),
       _ => 0,
     };
     return toolTokens +
@@ -408,7 +418,6 @@ extension _AgentHarnessContextHelpers on AgentHarness {
     final trimmed = summaryBuffer.toString().trim();
     return trimmed.isEmpty ? null : trimmed;
   }
-
 }
 
 class _ToolSignatureSnapshot {
@@ -435,9 +444,7 @@ class _MidConversationDelta {
   });
 
   bool get isEmpty =>
-      instructionText.isEmpty &&
-      addedTools.isEmpty &&
-      removedToolNames.isEmpty;
+      instructionText.isEmpty && addedTools.isEmpty && removedToolNames.isEmpty;
 }
 
 class _ContextUsageCache {

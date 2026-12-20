@@ -121,9 +121,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         pulled: pulledActive.length,
         deletedLocal: deletedLocalIds.length,
         deletedRemote: deletedRemoteCount,
-        revision: hadSkippedRemote
-            ? (pl.prevCursor ?? 0)
-            : pl.remoteRev,
+        revision: hadSkippedRemote ? (pl.prevCursor ?? 0) : pl.remoteRev,
         unchanged:
             pushedActive == 0 &&
             pulledActive.isEmpty &&
@@ -154,7 +152,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             if (pathMap.containsKey(h)) continue;
             final bytes = downloadedMap[h];
             if (bytes == null || bytes.isEmpty) continue;
-            final ext = CloudSyncService._detectExt(bytes, neededDownloadBlobs[h]);
+            final ext = CloudSyncService._detectExt(
+              bytes,
+              neededDownloadBlobs[h],
+            );
             final saved = await service._library.savePreviewImageBytes(
               bytes,
               extension: ext,
@@ -172,7 +173,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                 lastSyncAt: nowUtc,
                 lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
                 tombstones: const {},
-                previewHashCache: service._pruneHashCache(hashCache, pl.localEntries),
+                previewHashCache: service._pruneHashCache(
+                  hashCache,
+                  pl.localEntries,
+                ),
               ),
             );
             return;
@@ -232,10 +236,9 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             merged.add(local);
           }
 
-          final newFromRemote = pulledActive
-              .where((r) => !existingIds.contains(r.id))
-              .toList()
-            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          final newFromRemote =
+              pulledActive.where((r) => !existingIds.contains(r.id)).toList()
+                ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
           final prepended = [
             for (final r in newFromRemote)
               r.toLocalEntry(
@@ -281,7 +284,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
               lastSyncAt: nowUtc,
               lastRevision: nextRevisions[scopeId] ?? pl.remoteRev,
               tombstones: nextPromptTombs,
-              previewHashCache: service._pruneHashCache(hashCache, finalEntries),
+              previewHashCache: service._pruneHashCache(
+                hashCache,
+                finalEntries,
+              ),
             ),
           );
         });
@@ -289,8 +295,6 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         nextDigests[scopeId] = updatedDigests;
       }
     }
-
-
   }
 
   Future<void> _applyInboxScope() async {
@@ -317,9 +321,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       }
       for (final doc in resolved.pulledActive) {
         final h = doc.payload['imageHash'] as String?;
-        if (h != null &&
-            h.length == 64 &&
-            !ib.hashToLocalPath.containsKey(h)) {
+        if (h != null && h.length == 64 && !ib.hashToLocalPath.containsKey(h)) {
           neededDownloadBlobs.putIfAbsent(
             h,
             () => (doc.payload['imageExt'] as String?) ?? 'png',
@@ -334,7 +336,9 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         pulled: resolved.pulledActive.length,
         deletedLocal: resolved.deletedLocalKeys.length,
         deletedRemote: resolved.deletedRemoteCount,
-        revision: resolved.hadSkippedRemote ? (ib.prevCursor ?? 0) : ib.remoteRev,
+        revision: resolved.hadSkippedRemote
+            ? (ib.prevCursor ?? 0)
+            : ib.remoteRev,
         unchanged: resolved.isNoop,
       );
       if (resolved.pulledActive.isNotEmpty ||
@@ -350,7 +354,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             }
             final bytes = downloadedMap[h];
             if (bytes == null || bytes.isEmpty) continue;
-            final ext = CloudSyncService._detectExt(bytes, neededDownloadBlobs[h]);
+            final ext = CloudSyncService._detectExt(
+              bytes,
+              neededDownloadBlobs[h],
+            );
             final saved = await service._library.savePreviewImageBytes(
               bytes,
               extension: ext,
@@ -398,8 +405,6 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         nextDigests[scopeId] = resolved.nextDigests;
       }
     }
-
-
   }
 
   void _applyPreferencesScope() {
@@ -500,8 +505,6 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         unchanged: pushed == 0 && pulled == 0,
       );
     }
-
-
   }
 
   Future<void> _applyAgentBundleScope() async {
@@ -519,16 +522,16 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         onSkippedConflict: () => skippedConflicts++,
       );
 
-      nextSkillResourceFingerprints = Map<String, SkillResourceFingerprint>.from(
-        ab.skillResourceFingerprints,
-      );
+      nextSkillResourceFingerprints =
+          Map<String, SkillResourceFingerprint>.from(
+            ab.skillResourceFingerprints,
+          );
 
       if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         pendingPushDocs[scopeId] = resolved.toPush;
         for (final d in resolved.toPush) {
-          nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt
-              .toIso8601String();
+          nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt.toIso8601String();
           for (final h in d.blobHashes) {
             if (pendingUploadBlobs.containsKey(h)) continue;
             final blob = ab.localBlobs[h];
@@ -575,7 +578,9 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         pulled: resolved.pulledActive.length,
         deletedLocal: resolved.deletedLocalKeys.length,
         deletedRemote: resolved.deletedRemoteCount,
-        revision: resolved.hadSkippedRemote ? (ab.prevCursor ?? 0) : ab.remoteRev,
+        revision: resolved.hadSkippedRemote
+            ? (ab.prevCursor ?? 0)
+            : ab.remoteRev,
         unchanged: resolved.isNoop,
       );
 
@@ -614,9 +619,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
               } catch (_) {}
             } else if (doc.docKey.startsWith('tool:')) {
               try {
-                final parsed = CloudSyncCodecs.decodeCustomToolDoc(
-                  doc.payload,
-                );
+                final parsed = CloudSyncCodecs.decodeCustomToolDoc(doc.payload);
                 customToolsMap[parsed.name] = parsed;
               } catch (_) {}
             } else if (doc.docKey.startsWith('skill:')) {
@@ -692,8 +695,6 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         nextDigests[scopeId] = resolved.nextDigests;
       }
     }
-
-
   }
 
   Future<void> _applyUsageLedgerScope() async {
@@ -739,8 +740,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
 
       var pulledRecords = 0;
       if (inlineToMerge.isNotEmpty ||
-          (mode == PromptLibrarySyncMode.forcePull &&
-              remoteBlobDocs.isEmpty)) {
+          (mode == PromptLibrarySyncMode.forcePull && remoteBlobDocs.isEmpty)) {
         pulledRecords = await ledger.mergeMonthlyBuckets(
           inlineToMerge,
           replaceAll: mode == PromptLibrarySyncMode.forcePull,
@@ -806,8 +806,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           }
         }
       }
-      if (toPushMonths.isNotEmpty ||
-          mode == PromptLibrarySyncMode.forcePush) {
+      if (toPushMonths.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
         pendingPushDocs[scopeId] = toPushMonths;
       }
 
@@ -816,8 +815,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         postDownloadApplies.add((downloadedMap) async {
           final unpackedBuckets = <String, Map<String, dynamic>>{};
           for (final entry in remoteBlobDocs.entries) {
-            final archHash =
-                entry.value.payload['archiveBlobHash'] as String?;
+            final archHash = entry.value.payload['archiveBlobHash'] as String?;
             final gzBytes = archHash != null ? downloadedMap[archHash] : null;
             if (gzBytes == null) continue;
             final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
@@ -827,10 +825,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           }
           if (unpackedBuckets.isNotEmpty ||
               mode == PromptLibrarySyncMode.forcePull) {
-            await ledger.mergeMonthlyBuckets(
-              {...inlineToMerge, ...unpackedBuckets},
-              replaceAll: mode == PromptLibrarySyncMode.forcePull,
-            );
+            await ledger.mergeMonthlyBuckets({
+              ...inlineToMerge,
+              ...unpackedBuckets,
+            }, replaceAll: mode == PromptLibrarySyncMode.forcePull);
             final finalBuckets = ledger.exportMonthlyBuckets();
             nextDigests[scopeId] = {
               for (final e in finalBuckets.entries)
@@ -853,7 +851,5 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         unchanged: toPushMonths.isEmpty && pulledMonthsCount == 0,
       );
     }
-
-
   }
 }

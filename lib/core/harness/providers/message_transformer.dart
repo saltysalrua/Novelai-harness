@@ -1,12 +1,10 @@
 import '../types.dart';
 
 /// 纯文本模型降级图像附件时使用的固定占位符。
-const String kUnsupportedVisionImagePlaceholder =
-    '[当前模型不支持图像输入，图片内容已略]';
+const String kUnsupportedVisionImagePlaceholder = '[当前模型不支持图像输入，图片内容已略]';
 
 /// 报错工具结果图片剥离后的固定占位说明（Anthropic `/v1/messages` 兼容）。
-const String kErrorToolImageMovedPlaceholder =
-    '[出错工具结果附带的图片已移至后续用户消息查看]';
+const String kErrorToolImageMovedPlaceholder = '[出错工具结果附带的图片已移至后续用户消息查看]';
 
 /// 统一跨模型/跨协议消息净化管线（移植自 `pi` 的 `transform-messages.ts`）：
 ///

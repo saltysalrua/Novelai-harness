@@ -217,10 +217,7 @@ String buildLibraryMentionTooltip(
 }) {
   final l10n = context.maybeL10n;
   if (series != null) {
-    final names = series.entries
-        .take(6)
-        .map((e) => '• ${e.title}')
-        .join('\n');
+    final names = series.entries.take(6).map((e) => '• ${e.title}').join('\n');
     final more = series.count > 6 ? '\n… (+${series.count - 6})' : '';
     final label = l10n?.librarySeriesLabel ?? '系列';
     return '$label：${series.name} (${series.count})\n$names$more';
@@ -257,7 +254,11 @@ class ChatMentionTextController extends TextEditingController {
   final VoidCallback? onChipRemoved;
 
   /// 点击行内卡片主体时的可选回调（用于弹出同系列形态切换或详情浮层）
-  final void Function(int tokenIndex, String rawToken, BuildContext chipContext)?
+  final void Function(
+    int tokenIndex,
+    String rawToken,
+    BuildContext chipContext,
+  )?
   onChipTap;
 
   final Map<int, String> _tokenTitles = {};
@@ -497,7 +498,9 @@ class ChatMentionTextController extends TextEditingController {
     final nextText = raw.replaceRange(index, removeEnd, '');
     value = TextEditingValue(
       text: nextText,
-      selection: TextSelection.collapsed(offset: index.clamp(0, nextText.length)),
+      selection: TextSelection.collapsed(
+        offset: index.clamp(0, nextText.length),
+      ),
     );
     onChipRemoved?.call();
   }
@@ -637,10 +640,8 @@ class ChatMentionTextController extends TextEditingController {
               matched.hasSeries &&
               resolveSeriesSiblings(matched, entries).isNotEmpty);
 
-      final chipTitle = seriesGroup?.name ??
-          seriesNameFallback ??
-          matched?.title ??
-          token;
+      final chipTitle =
+          seriesGroup?.name ?? seriesNameFallback ?? matched?.title ?? token;
       final tip = buildLibraryMentionTooltip(
         context,
         entry: matched,

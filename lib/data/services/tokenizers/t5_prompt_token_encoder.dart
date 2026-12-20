@@ -58,10 +58,7 @@ class T5PromptTokenEncoder implements PromptTokenEncoder {
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    final tokenizer = await runIsolated(
-      _parseT5Tokenizer,
-      IsolateBytes(bytes),
-    );
+    final tokenizer = await runIsolated(_parseT5Tokenizer, IsolateBytes(bytes));
     return T5PromptTokenEncoder._(tokenizer);
   }
 

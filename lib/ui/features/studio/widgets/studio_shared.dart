@@ -138,9 +138,7 @@ class StudioPanelShapeBorder extends ShapeBorder {
     final inner = dimensions.resolve(textDirection).deflateRect(rect);
     final innerRadius = (radius - _w).clamp(0.0, radius);
     final leftRadius = roundLeft ? Radius.circular(innerRadius) : Radius.zero;
-    final rightRadius = roundRight
-        ? Radius.circular(innerRadius)
-        : Radius.zero;
+    final rightRadius = roundRight ? Radius.circular(innerRadius) : Radius.zero;
     return Path()..addRRect(
       RRect.fromRectAndCorners(
         inner,
@@ -162,7 +160,10 @@ class StudioPanelShapeBorder extends ShapeBorder {
 
     if (roundLeft && roundRight) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect.deflate(half), Radius.circular(strokeRadius)),
+        RRect.fromRectAndRadius(
+          rect.deflate(half),
+          Radius.circular(strokeRadius),
+        ),
         paint,
       );
       return;
@@ -213,9 +214,7 @@ class StudioPanelShapeBorder extends ShapeBorder {
     canvas.drawPath(path, paint);
 
     final divider = rightDividerSide;
-    if (!roundRight &&
-        divider != null &&
-        divider.style != BorderStyle.none) {
+    if (!roundRight && divider != null && divider.style != BorderStyle.none) {
       final dividerX = rect.right - divider.width / 2;
       canvas.drawLine(
         Offset(dividerX, rect.top + _w),
@@ -373,4 +372,3 @@ class _StudioBadgePopDotState extends State<StudioBadgePopDot>
     );
   }
 }
-

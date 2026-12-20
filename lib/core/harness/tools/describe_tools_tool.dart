@@ -77,8 +77,8 @@ class DescribeToolsTool extends AgentTool {
       }
     } else if (query.isNotEmpty) {
       for (final tool in allowed) {
-        final haystack =
-            '${tool.name} ${tool.label} ${tool.description}'.toLowerCase();
+        final haystack = '${tool.name} ${tool.label} ${tool.description}'
+            .toLowerCase();
         if (haystack.contains(query)) {
           matched.add(tool);
         }

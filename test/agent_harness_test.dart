@@ -410,7 +410,8 @@ void main() {
         await harness
             .send(
               '让 @[初音未来] 站在樱花树下',
-              llmContext: '<library_characters>\n- 标题: 初音未来\n</library_characters>',
+              llmContext:
+                  '<library_characters>\n- 标题: 初音未来\n</library_characters>',
             )
             .toList();
 
@@ -568,11 +569,7 @@ void main() {
     test('服务端 x-should-retry: false 直接放弃重试；retryAfter 超过上限直接报错', () async {
       final noRetryProvider = MockLlmProvider((messages, toolList) {
         return const [
-          ErrorEvent(
-            'HTTP 429',
-            transient: true,
-            serverShouldRetry: false,
-          ),
+          ErrorEvent('HTTP 429', transient: true, serverShouldRetry: false),
         ];
       });
       final h1 = buildHarness(noRetryProvider);
@@ -612,7 +609,10 @@ void main() {
       });
       final h3 = buildHarness(exactDelayProvider);
       final e3 = await h3.send('Hi').toList();
-      expect(e3.whereType<RetryEvent>().single.delay, const Duration(milliseconds: 5));
+      expect(
+        e3.whereType<RetryEvent>().single.delay,
+        const Duration(milliseconds: 5),
+      );
       expect(e3.whereType<TurnEndEvent>(), hasLength(1));
     });
 
@@ -1257,12 +1257,8 @@ void main() {
   group('中段 system_input、前缀锚定与动态工具挂载', () {
     test('切换预设与 /sys 保持首轮顶层系统提示与工具前缀不变并注入差量', () async {
       final registry = ToolRegistry()
-        ..register(
-          _NamedTestTool(name: 'tool_a', description: 'Tool A'),
-        )
-        ..register(
-          _NamedTestTool(name: 'tool_b', description: 'Tool B'),
-        );
+        ..register(_NamedTestTool(name: 'tool_a', description: 'Tool A'))
+        ..register(_NamedTestTool(name: 'tool_b', description: 'Tool B'));
       final provider = _MidConversationCapableMockProvider(
         modelId: 'gemini-4-hydrogen',
         onRequest: (messages, tools, disableToolCalling) => [
@@ -1328,60 +1324,62 @@ void main() {
       expect(deltaMsg.addedTools.map((t) => t.name), ['tool_b']);
     });
 
-    test('compactToolSurface 下 mountSecondaryTools 在下一轮通过 addedTools 动态挂载且保缓存', () async {
-      final registry = ToolRegistry()
-        ..register(
-          _NamedTestTool(
-            name: 'describe_tools',
-            description: 'Describe tools',
-          ),
-        )
-        ..register(
-          _NamedTestTool(
-            name: 'secondary_tool',
-            description: 'Secondary tool',
-          ),
+    test(
+      'compactToolSurface 下 mountSecondaryTools 在下一轮通过 addedTools 动态挂载且保缓存',
+      () async {
+        final registry = ToolRegistry()
+          ..register(
+            _NamedTestTool(
+              name: 'describe_tools',
+              description: 'Describe tools',
+            ),
+          )
+          ..register(
+            _NamedTestTool(
+              name: 'secondary_tool',
+              description: 'Secondary tool',
+            ),
+          );
+        final provider = _MidConversationCapableMockProvider(
+          modelId: 'gemini-4-neon',
+          onRequest: (messages, tools, disableToolCalling) => [
+            ContentDeltaEvent('done'),
+          ],
         );
-      final provider = _MidConversationCapableMockProvider(
-        modelId: 'gemini-4-neon',
-        onRequest: (messages, tools, disableToolCalling) => [
-          ContentDeltaEvent('done'),
-        ],
-      );
-      final preset = AgentPreset(
-        id: 'compact',
-        name: 'Compact',
-        description: '',
-        systemPrompt: 'Compact prompt',
-        enabledToolNames: const ['describe_tools', 'secondary_tool'],
-      );
-      final harness = AgentHarness(
-        tools: registry,
-        provider: provider,
-        initialPreset: preset,
-      )..compactToolSurface = true;
+        final preset = AgentPreset(
+          id: 'compact',
+          name: 'Compact',
+          description: '',
+          systemPrompt: 'Compact prompt',
+          enabledToolNames: const ['describe_tools', 'secondary_tool'],
+        );
+        final harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: preset,
+        )..compactToolSurface = true;
 
-      await harness.send('第一轮').toList();
-      expect(
-        provider.capturedRequests.first.tools.map((t) => t.name),
-        ['describe_tools'],
-      );
+        await harness.send('第一轮').toList();
+        expect(provider.capturedRequests.first.tools.map((t) => t.name), [
+          'describe_tools',
+        ]);
 
-      final mounted = harness.mountSecondaryTools(['secondary_tool']);
-      expect(mounted, ['secondary_tool']);
+        final mounted = harness.mountSecondaryTools(['secondary_tool']);
+        expect(mounted, ['secondary_tool']);
 
-      await harness.send('第二轮').toList();
-      final secondReq = provider.capturedRequests[1];
-      // 顶层工具前缀不变
-      expect(secondReq.tools.map((t) => t.name), ['describe_tools']);
-      // 仅发送 addedTools 差量，无需重复整段系统提示
-      final deltaMsg = secondReq.messages.firstWhere(
-        (m) => m.id.startsWith('sys_delta_'),
-      );
-      expect(deltaMsg.content, isEmpty);
-      expect(deltaMsg.removedToolNames, isEmpty);
-      expect(deltaMsg.addedTools.map((t) => t.name), ['secondary_tool']);
-    });
+        await harness.send('第二轮').toList();
+        final secondReq = provider.capturedRequests[1];
+        // 顶层工具前缀不变
+        expect(secondReq.tools.map((t) => t.name), ['describe_tools']);
+        // 仅发送 addedTools 差量，无需重复整段系统提示
+        final deltaMsg = secondReq.messages.firstWhere(
+          (m) => m.id.startsWith('sys_delta_'),
+        );
+        expect(deltaMsg.content, isEmpty);
+        expect(deltaMsg.removedToolNames, isEmpty);
+        expect(deltaMsg.addedTools.map((t) => t.name), ['secondary_tool']);
+      },
+    );
 
     test('达到 maxTurns 收尾轮通过 disableToolCalling 保留顶层 tools 前缀', () async {
       final registry = ToolRegistry()
@@ -1420,10 +1418,7 @@ void main() {
       expect(provider.capturedRequests[0].disableToolCalling, isFalse);
       expect(provider.capturedRequests[1].disableToolCalling, isTrue);
       // 顶层 tools 在收尾轮仍保持与首轮一致
-      expect(
-        provider.capturedRequests[1].tools.map((t) => t.name),
-        ['tool_a'],
-      );
+      expect(provider.capturedRequests[1].tools.map((t) => t.name), ['tool_a']);
     });
   });
 
@@ -1459,8 +1454,12 @@ void main() {
         turn++;
         if (turn == 1) {
           return [
-            ToolCallEvent(const ToolCall(id: 'c1', name: 'read_a', arguments: {})),
-            ToolCallEvent(const ToolCall(id: 'c2', name: 'read_b', arguments: {})),
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'read_a', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c2', name: 'read_b', arguments: {}),
+            ),
           ];
         }
         return [ContentDeltaEvent('done')];
@@ -1528,8 +1527,12 @@ void main() {
         turn++;
         if (turn == 1) {
           return [
-            ToolCallEvent(const ToolCall(id: 'c1', name: 'seq_a', arguments: {})),
-            ToolCallEvent(const ToolCall(id: 'c2', name: 'par_b', arguments: {})),
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'seq_a', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c2', name: 'par_b', arguments: {}),
+            ),
           ];
         }
         return [ContentDeltaEvent('done')];
@@ -1568,7 +1571,9 @@ void main() {
         turn++;
         if (turn == 1) {
           return [
-            ToolCallEvent(const ToolCall(id: 'c1', name: 'danger', arguments: {})),
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'danger', arguments: {}),
+            ),
             const ResponseTruncatedEvent('length'),
           ];
         }
@@ -1592,7 +1597,10 @@ void main() {
       final toolResult = events.whereType<ToolResultEvent>().single.result;
       expect(toolResult.isError, isTrue);
       expect(toolResult.content, contains('参数可能被截断'));
-      expect(events.whereType<TurnEndEvent>().single.finalMessage.content, '已修正重新生成');
+      expect(
+        events.whereType<TurnEndEvent>().single.finalMessage.content,
+        '已修正重新生成',
+      );
     });
 
     test('运行中双队列：steering 在工具轮后立即插话纠偏，followUp 在任务完成后顺延执行', () async {
@@ -1666,75 +1674,78 @@ void main() {
       expect(harness.followUpQueueLength, 0);
     });
 
-    test('promoteFollowUpToSteering 将顺延消息提前至下轮工具结束后发送，removeQueuedInput 可取消排队', () async {
-      final toolStarted = Completer<void>();
-      final allowToolFinish = Completer<void>();
-      final registry = ToolRegistry()
-        ..register(
-          _DelayedTestTool(
-            name: 'step_tool',
-            mode: ToolExecutionMode.parallel,
-            onExecute: () async {
-              toolStarted.complete();
-              await allowToolFinish.future;
-              return 'tool-done';
-            },
+    test(
+      'promoteFollowUpToSteering 将顺延消息提前至下轮工具结束后发送，removeQueuedInput 可取消排队',
+      () async {
+        final toolStarted = Completer<void>();
+        final allowToolFinish = Completer<void>();
+        final registry = ToolRegistry()
+          ..register(
+            _DelayedTestTool(
+              name: 'step_tool',
+              mode: ToolExecutionMode.parallel,
+              onExecute: () async {
+                toolStarted.complete();
+                await allowToolFinish.future;
+                return 'tool-done';
+              },
+            ),
+          );
+
+        var turn = 0;
+        final seenUserMessages = <List<String>>[];
+        final provider = MockLlmProvider((messages, _) {
+          turn++;
+          seenUserMessages.add([
+            for (final m in messages)
+              if (m.role == AgentRole.user) m.content,
+          ]);
+          if (turn == 1) {
+            return [
+              ToolCallEvent(
+                const ToolCall(id: 'c1', name: 'step_tool', arguments: {}),
+              ),
+            ];
+          }
+          return [ContentDeltaEvent('完成回复 $turn')];
+        });
+
+        final harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: const AgentPreset(
+            id: 'queue_promote',
+            name: 'QueuePromote',
+            description: '',
+            systemPrompt: 'S',
+            enabledToolNames: ['step_tool'],
           ),
+          retryBaseDelay: Duration.zero,
         );
 
-      var turn = 0;
-      final seenUserMessages = <List<String>>[];
-      final provider = MockLlmProvider((messages, _) {
-        turn++;
-        seenUserMessages.add([
-          for (final m in messages)
-            if (m.role == AgentRole.user) m.content,
-        ]);
-        if (turn == 1) {
-          return [
-            ToolCallEvent(
-              const ToolCall(id: 'c1', name: 'step_tool', arguments: {}),
-            ),
-          ];
-        }
-        return [ContentDeltaEvent('完成回复 $turn')];
-      });
+        final eventsFuture = harness.send('初始任务').toList();
+        await toolStarted.future;
 
-      final harness = AgentHarness(
-        tools: registry,
-        provider: provider,
-        initialPreset: const AgentPreset(
-          id: 'queue_promote',
-          name: 'QueuePromote',
-          description: '',
-          systemPrompt: 'S',
-          enabledToolNames: ['step_tool'],
-        ),
-        retryBaseDelay: Duration.zero,
-      );
+        harness.enqueueFollowUp('提升插队消息');
+        harness.enqueueFollowUp('取消掉的消息');
+        harness.enqueueFollowUp('保留顺延消息');
+        expect(harness.queuedFollowUpInputs.length, 3);
 
-      final eventsFuture = harness.send('初始任务').toList();
-      await toolStarted.future;
+        final promoteId = harness.queuedFollowUpInputs[0].id;
+        final removeId = harness.queuedFollowUpInputs[1].id;
+        expect(harness.promoteFollowUpToSteering(promoteId), isTrue);
+        expect(harness.removeQueuedInput(removeId), isTrue);
+        expect(harness.queuedSteeringInputs.map((e) => e.text), ['提升插队消息']);
+        expect(harness.queuedFollowUpInputs.map((e) => e.text), ['保留顺延消息']);
 
-      harness.enqueueFollowUp('提升插队消息');
-      harness.enqueueFollowUp('取消掉的消息');
-      harness.enqueueFollowUp('保留顺延消息');
-      expect(harness.queuedFollowUpInputs.length, 3);
+        allowToolFinish.complete();
+        await eventsFuture;
 
-      final promoteId = harness.queuedFollowUpInputs[0].id;
-      final removeId = harness.queuedFollowUpInputs[1].id;
-      expect(harness.promoteFollowUpToSteering(promoteId), isTrue);
-      expect(harness.removeQueuedInput(removeId), isTrue);
-      expect(harness.queuedSteeringInputs.map((e) => e.text), ['提升插队消息']);
-      expect(harness.queuedFollowUpInputs.map((e) => e.text), ['保留顺延消息']);
-
-      allowToolFinish.complete();
-      await eventsFuture;
-
-      expect(turn, 3);
-      expect(seenUserMessages[1], ['初始任务', '提升插队消息']);
-      expect(seenUserMessages[2], ['初始任务', '提升插队消息', '保留顺延消息']);
-    });
+        expect(turn, 3);
+        expect(seenUserMessages[1], ['初始任务', '提升插队消息']);
+        expect(seenUserMessages[2], ['初始任务', '提升插队消息', '保留顺延消息']);
+      },
+    );
   });
 }
 
@@ -1748,7 +1759,10 @@ class _DelayedTestTool extends AgentTool {
   }) : super(
          label: name,
          description: name,
-         parameters: const {'type': 'object', 'properties': <String, Object?>{}},
+         parameters: const {
+           'type': 'object',
+           'properties': <String, Object?>{},
+         },
          executionMode: mode,
        );
 
@@ -1764,13 +1778,11 @@ class _DelayedTestTool extends AgentTool {
 }
 
 class _NamedTestTool extends AgentTool {
-  const _NamedTestTool({
-    required super.name,
-    required super.description,
-  }) : super(
-         label: name,
-         parameters: const {'type': 'object', 'properties': <String, Object?>{}},
-       );
+  const _NamedTestTool({required super.name, required super.description})
+    : super(
+        label: name,
+        parameters: const {'type': 'object', 'properties': <String, Object?>{}},
+      );
 
   @override
   Future<ToolResult> execute(

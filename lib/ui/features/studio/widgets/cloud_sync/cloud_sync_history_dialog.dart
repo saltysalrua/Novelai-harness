@@ -19,10 +19,8 @@ class CloudSyncHistoryDialog extends StatefulWidget {
     return AppDialogScaffold.show<void>(
       context: context,
       barrierDismissible: true,
-      builder: (_) => CloudSyncHistoryDialog(
-        history: history,
-        initialIndex: initialIndex,
-      ),
+      builder: (_) =>
+          CloudSyncHistoryDialog(history: history, initialIndex: initialIndex),
     );
   }
 
@@ -175,7 +173,9 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
   }) {
     final l10n = context.l10n;
     final colors = context.colors;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    final textScale = MediaQuery.textScalerOf(
+      context,
+    ).scale(1.0).clamp(1.0, 1.5);
     final itemHeight = (62.0 * textScale).ceilToDouble();
     const gap = 4.0;
     final pitch = itemHeight + gap;
@@ -186,86 +186,86 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
         controller: _listScroll,
         padding: const EdgeInsets.fromLTRB(14, 2, 8, 16),
         child: Stack(
-        children: [
-          // 1. 瞬时 Hover 背景层（置于选中胶囊下方，点击滑入过程中无空白闪烁）
-          ValueListenableBuilder<int?>(
-            valueListenable: _hoveredIndex,
-            builder: (context, hoveredIdx, _) {
-              if (hoveredIdx == null ||
-                  hoveredIdx < 0 ||
-                  hoveredIdx >= history.length) {
-                return const SizedBox.shrink();
-              }
-              return Positioned(
-                top: hoveredIdx * pitch,
-                left: 0,
-                right: 0,
-                height: itemHeight,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.mutedBackground.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-
-          // 2. 平滑滑动选中胶囊（仅位移动画，不做透明度淡入淡出）
-          AnimatedPositioned(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.fast,
-            ),
-            curve: AppMotionCurves.smoothOut,
-            top: selectedIndex * pitch,
-            left: 0,
-            right: 0,
-            height: itemHeight,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.primaryTint,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-              ),
-            ),
-          ),
-
-          // 3. 记录项列表（零水波纹、瞬时交互）
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var idx = 0; idx < history.length; idx++) ...[
-                if (idx > 0) const SizedBox(height: gap),
-                SizedBox(
+          children: [
+            // 1. 瞬时 Hover 背景层（置于选中胶囊下方，点击滑入过程中无空白闪烁）
+            ValueListenableBuilder<int?>(
+              valueListenable: _hoveredIndex,
+              builder: (context, hoveredIdx, _) {
+                if (hoveredIdx == null ||
+                    hoveredIdx < 0 ||
+                    hoveredIdx >= history.length) {
+                  return const SizedBox.shrink();
+                }
+                return Positioned(
+                  top: hoveredIdx * pitch,
+                  left: 0,
+                  right: 0,
                   height: itemHeight,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    onEnter: (_) => _hoveredIndex.value = idx,
-                    onExit: (_) {
-                      if (_hoveredIndex.value == idx) {
-                        _hoveredIndex.value = null;
-                      }
-                    },
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _selectRecord(idx),
-                      child: _HistoryRecordRowContent(
-                        record: history[idx],
-                        modeLabel: _modeLabel(l10n, history[idx]),
-                        isSelected: idx == selectedIndex,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.mutedBackground.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                     ),
                   ),
+                );
+              },
+            ),
+
+            // 2. 平滑滑动选中胶囊（仅位移动画，不做透明度淡入淡出）
+            AnimatedPositioned(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.fast,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              top: selectedIndex * pitch,
+              left: 0,
+              right: 0,
+              height: itemHeight,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primaryTint,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
                 ),
+              ),
+            ),
+
+            // 3. 记录项列表（零水波纹、瞬时交互）
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var idx = 0; idx < history.length; idx++) ...[
+                  if (idx > 0) const SizedBox(height: gap),
+                  SizedBox(
+                    height: itemHeight,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      onEnter: (_) => _hoveredIndex.value = idx,
+                      onExit: (_) {
+                        if (_hoveredIndex.value == idx) {
+                          _hoveredIndex.value = null;
+                        }
+                      },
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _selectRecord(idx),
+                        child: _HistoryRecordRowContent(
+                          record: history[idx],
+                          modeLabel: _modeLabel(l10n, history[idx]),
+                          isSelected: idx == selectedIndex,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -350,25 +350,27 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
         .where((i) => i.appliedResolution == CloudSyncResolution.skip)
         .length;
 
-    final filtered = items.where((item) {
-      final res = item.appliedResolution ?? item.defaultResolution;
-      return switch (_filter) {
-        _DiffFilter.all => true,
-        _DiffFilter.conflict => item.isConflict,
-        _DiffFilter.upload =>
-          res == CloudSyncResolution.keepLocal &&
-              item.action != CloudSyncDiffAction.deleteRemote,
-        _DiffFilter.download =>
-          res == CloudSyncResolution.keepRemote &&
-              item.action != CloudSyncDiffAction.deleteLocal,
-        _DiffFilter.delete =>
-          (res == CloudSyncResolution.keepLocal &&
-                  item.action == CloudSyncDiffAction.deleteRemote) ||
-              (res == CloudSyncResolution.keepRemote &&
-                  item.action == CloudSyncDiffAction.deleteLocal),
-        _DiffFilter.skipped => res == CloudSyncResolution.skip,
-      };
-    }).toList(growable: false);
+    final filtered = items
+        .where((item) {
+          final res = item.appliedResolution ?? item.defaultResolution;
+          return switch (_filter) {
+            _DiffFilter.all => true,
+            _DiffFilter.conflict => item.isConflict,
+            _DiffFilter.upload =>
+              res == CloudSyncResolution.keepLocal &&
+                  item.action != CloudSyncDiffAction.deleteRemote,
+            _DiffFilter.download =>
+              res == CloudSyncResolution.keepRemote &&
+                  item.action != CloudSyncDiffAction.deleteLocal,
+            _DiffFilter.delete =>
+              (res == CloudSyncResolution.keepLocal &&
+                      item.action == CloudSyncDiffAction.deleteRemote) ||
+                  (res == CloudSyncResolution.keepRemote &&
+                      item.action == CloudSyncDiffAction.deleteLocal),
+            _DiffFilter.skipped => res == CloudSyncResolution.skip,
+          };
+        })
+        .toList(growable: false);
 
     final expandableFiltered = [
       for (final item in filtered)
@@ -387,8 +389,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
 
     final totalDeleted =
         selected.deletedLocalCount + selected.deletedRemoteCount;
-    final hasBlobs =
-        selected.uploadedBlobs > 0 || selected.downloadedBlobs > 0;
+    final hasBlobs = selected.uploadedBlobs > 0 || selected.downloadedBlobs > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

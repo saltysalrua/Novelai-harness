@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -86,7 +86,6 @@ class PromptComboEditDialog extends StatefulWidget {
   @override
   State<PromptComboEditDialog> createState() => _PromptComboEditDialogState();
 }
-
 
 class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   static const String _customCategorySentinel = '自定义...';
@@ -286,10 +285,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       if (bytes.isNotEmpty) {
-        _setPreviewBytes(
-          bytes,
-          path: file.path.isNotEmpty ? file.path : null,
-        );
+        _setPreviewBytes(bytes, path: file.path.isNotEmpty ? file.path : null);
         break;
       }
     }
@@ -696,113 +692,112 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
                   maxWidth: availWidth,
                   maxHeight: availHeight,
                 ),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: colors.borderDefault),
-              boxShadow: context.shadowDialog,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 720;
-                if (isNarrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 10, 0),
-                        child: _buildDialogTopRow(context),
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          controller: _formScrollController,
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: (constraints.maxHeight * 0.34)
-                                      .clamp(140.0, 240.0),
-                                ),
-                                child: _buildPreviewStage(context),
-                              ),
-                              const SizedBox(height: 8),
-                              _buildPreviewActions(context),
-                              const SizedBox(height: 14),
-                              ..._buildFormFields(context),
-                            ],
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  border: Border.all(color: colors.borderDefault),
+                  boxShadow: context.shadowDialog,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isNarrow = constraints.maxWidth < 720;
+                    if (isNarrow) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 10, 0),
+                            child: _buildDialogTopRow(context),
                           ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-                        child: _buildFooterButtons(context),
-                      ),
-                    ],
-                  );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 左侧纯净完整图片展示区 (无空底框、无垂直分隔线)
-                    Expanded(
-                      flex: 9,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: _buildPreviewStage(context)),
-                            const SizedBox(height: 10),
-                            _buildPreviewActions(context),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // 右侧一体化 Notion 表单
-                    Expanded(
-                      flex: 11,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildDialogTopRow(context),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                controller: _formScrollController,
-                                padding: const EdgeInsets.only(
-                                  top: 4,
-                                  bottom: 12,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: _buildFormFields(context),
-                                ),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              controller: _formScrollController,
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: (constraints.maxHeight * 0.34)
+                                          .clamp(140.0, 240.0),
+                                    ),
+                                    child: _buildPreviewStage(context),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _buildPreviewActions(context),
+                                  const SizedBox(height: 14),
+                                  ..._buildFormFields(context),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            _buildFooterButtons(context),
-                          ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+                            child: _buildFooterButtons(context),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 左侧纯净完整图片展示区 (无空底框、无垂直分隔线)
+                        Expanded(
+                          flex: 9,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: _buildPreviewStage(context)),
+                                const SizedBox(height: 10),
+                                _buildPreviewActions(context),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                        // 右侧一体化 Notion 表单
+                        Expanded(
+                          flex: 11,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildDialogTopRow(context),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    controller: _formScrollController,
+                                    padding: const EdgeInsets.only(
+                                      top: 4,
+                                      bottom: 12,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: _buildFormFields(context),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                _buildFooterButtons(context),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
-        ),
-      ),
       ),
     );
   }
-
 
   void _mutateState(VoidCallback fn) => setState(fn);
 }

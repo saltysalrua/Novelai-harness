@@ -95,8 +95,10 @@ class McpServerConfig {
   /// 配置摘要（用于卡片副标题展示）
   String get endpointSummary => switch (transport) {
     McpTransportType.http => url.trim(),
-    McpTransportType.stdio =>
-      [command.trim(), ...args].where((s) => s.isNotEmpty).join(' '),
+    McpTransportType.stdio => [
+      command.trim(),
+      ...args,
+    ].where((s) => s.isNotEmpty).join(' '),
   };
 
   /// 仅序列化非敏感元数据；`headers` 与 `env` 由 `ConfigService` 独立写入 `SecretStore`。
@@ -123,8 +125,8 @@ class McpServerConfig {
 
     final rawUrl = (json['url'] ?? json['serverUrl'] ?? '').toString().trim();
     final rawCommand = (json['command'] ?? '').toString().trim();
-    final explicitTransport = json['transport']?.toString() ??
-        json['type']?.toString();
+    final explicitTransport =
+        json['transport']?.toString() ?? json['type']?.toString();
     final transport = explicitTransport != null && explicitTransport.isNotEmpty
         ? parseMcpTransportType(explicitTransport)
         : (rawCommand.isNotEmpty && rawUrl.isEmpty
@@ -145,11 +147,14 @@ class McpServerConfig {
       url: rawUrl,
       headers: parseStringMap(json['headers']),
       command: rawCommand,
-      args: (json['args'] as List?)?.map((e) => e.toString()).toList() ??
+      args:
+          (json['args'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
       env: parseStringMap(json['env']),
-      timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 30)
-          .clamp(5, 300),
+      timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 30).clamp(
+        5,
+        300,
+      ),
     );
   }
 
@@ -182,9 +187,7 @@ class McpServerConfig {
         if (item is! Map) {
           throw const FormatException('mcpServers 数组中的每项必须是 JSON 对象。');
         }
-        results.add(
-          McpServerConfig.fromJson(Map<String, dynamic>.from(item)),
-        );
+        results.add(McpServerConfig.fromJson(Map<String, dynamic>.from(item)));
       }
     } else if (decoded is Map) {
       final map = Map<String, dynamic>.from(decoded);
@@ -223,9 +226,7 @@ class McpServerConfig {
     }
 
     if (results.isEmpty) {
-      throw const FormatException(
-        '未识别到有效的 MCP 服务配置（需包含 url 或 command 字段）。',
-      );
+      throw const FormatException('未识别到有效的 MCP 服务配置（需包含 url 或 command 字段）。');
     }
     return results;
   }

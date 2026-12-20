@@ -120,9 +120,7 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
   PromptLibrarySeriesGroup? _expandedSeries;
   int _hoveredIndex = -1;
 
-  List<MentionSuggestionItem> _resolveItems(
-    List<PromptComboEntry> allEntries,
-  ) {
+  List<MentionSuggestionItem> _resolveItems(List<PromptComboEntry> allEntries) {
     final expanded = _expandedSeries;
     if (expanded != null) {
       final members = resolveSeriesEntries(expanded.name, allEntries);
@@ -445,9 +443,8 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
       spacing: 4,
       itemPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       selectedValue: selected,
-      onValueChanged: (val) => widget.onFilterChanged?.call(
-        val == _kAllFilterSentinel ? null : val,
-      ),
+      onValueChanged: (val) =>
+          widget.onFilterChanged?.call(val == _kAllFilterSentinel ? null : val),
       items: [
         AppSegmentedItem<String>(
           value: _kAllFilterSentinel,
@@ -535,7 +532,10 @@ class _LibraryMentionRow extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
           curve: AppMotionCurves.smoothOut,
           height: CharacterMentionPanel.rowHeight,
           padding: const EdgeInsets.symmetric(horizontal: 10),

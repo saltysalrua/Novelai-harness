@@ -97,10 +97,7 @@ class NovelAiService {
     // 官方流式端点仅支持 V4+ 模型，旧模型静默降级为标准 ZIP 归档模式
     // (必须在拿锁前判断：generateImage 内部会自行加锁，不可重入)
     if (!params.model.isV4OrAbove) {
-      final images = await generateImage(
-        apiKey: apiKey,
-        params: params,
-      );
+      final images = await generateImage(apiKey: apiKey, params: params);
       if (images.isEmpty) {
         yield NaiStreamProgress.error('生图响应中未包含任何图片。');
       } else {

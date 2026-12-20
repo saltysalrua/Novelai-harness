@@ -247,7 +247,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     );
     _bindRouteCurve(widget.transitionAnimation);
     try {
-      _lastSyncedConfigEpoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
+      _lastSyncedConfigEpoch =
+          widget.viewModel.cloudSync.remoteConfigApplyEpoch;
       final notifier = widget.viewModel.cloudSyncNotifier;
       notifier.addListener(_onCloudSyncStateChanged);
       _attachedCloudSyncNotifier = notifier;
@@ -337,11 +338,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         draft: _generalDraft,
         loadLibraryVectorStats: (cfg) =>
             widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
-        syncLibraryVectors: (cfg, onProgress) =>
-            widget.viewModel.library.syncVectorIndexNow(
-              overrideConfig: cfg,
-              onProgress: onProgress,
-            ),
+        syncLibraryVectors: (cfg, onProgress) => widget.viewModel.library
+            .syncVectorIndexNow(overrideConfig: cfg, onProgress: onProgress),
       ),
       () => ModelsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
@@ -572,10 +570,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           ma.cacheConfig != mb.cacheConfig ||
           ma.pricing != mb.pricing ||
           !listEquals(ma.input, mb.input) ||
-          !listEquals(
-            ma.supportedThinkingLevels,
-            mb.supportedThinkingLevels,
-          )) {
+          !listEquals(ma.supportedThinkingLevels, mb.supportedThinkingLevels)) {
         return false;
       }
     }
@@ -656,11 +651,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     );
     if (templateError != null) {
       setState(() => _activeTabIndex = 0);
-      showAppToast(
-        context,
-        message: templateError,
-        tone: AppToastTone.error,
-      );
+      showAppToast(context, message: templateError, tone: AppToastTone.error);
       return;
     }
     _modelsDraft.syncFromForm();

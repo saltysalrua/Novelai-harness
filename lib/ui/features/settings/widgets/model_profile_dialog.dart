@@ -261,7 +261,9 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // 2. 模型能力 (软底分组)
-                SettingsFieldLabel(label: l10n.settingsModelSectionCapabilities),
+                SettingsFieldLabel(
+                  label: l10n.settingsModelSectionCapabilities,
+                ),
                 const SizedBox(height: 6),
                 SettingsSoftContainer(
                   padding: const EdgeInsets.symmetric(
@@ -544,7 +546,10 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       );
     }
 
-    final inputField = field(l10n.settingsModelPriceInput, _inputPriceController);
+    final inputField = field(
+      l10n.settingsModelPriceInput,
+      _inputPriceController,
+    );
     final outputField = field(
       l10n.settingsModelPriceOutput,
       _outputPriceController,

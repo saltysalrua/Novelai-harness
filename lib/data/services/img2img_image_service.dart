@@ -54,8 +54,8 @@ class Img2ImgImageService {
     final widthFromLongSide = _nearestGrid(_targetLongSide * orientedAspect);
     final heightFromShortSide = _nearestGrid(_targetShortSide / orientedAspect);
 
-    final longSideError =
-        (widthFromLongSide / _targetLongSide - orientedAspect).abs();
+    final longSideError = (widthFromLongSide / _targetLongSide - orientedAspect)
+        .abs();
     final shortSideError =
         (_targetShortSide / heightFromShortSide - orientedAspect).abs();
 

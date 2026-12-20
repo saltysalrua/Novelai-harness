@@ -113,7 +113,8 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final cancelAction = widget.onCancel ?? () => Navigator.of(context).pop(null);
+    final cancelAction =
+        widget.onCancel ?? () => Navigator.of(context).pop(null);
 
     return AppDialogScaffold(
       minimalChrome: true,

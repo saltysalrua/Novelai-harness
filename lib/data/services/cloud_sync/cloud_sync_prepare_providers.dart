@@ -38,8 +38,9 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -59,8 +60,9 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -84,8 +86,9 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -109,8 +112,9 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -218,7 +222,9 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       );
       if (outcome == _ThreeWayOutcome.noop) continue;
 
-      final activeRemote = (remote != null && !remote.isDeleted) ? remote : null;
+      final activeRemote = (remote != null && !remote.isDeleted)
+          ? remote
+          : null;
       final action = _outcomeToDiffAction(outcome);
       final defRes = _defaultResolutionForOutcome(
         outcome: outcome,
@@ -247,8 +253,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
           final models = local.payload['models'] is List
               ? (local.payload['models'] as List).length
               : 0;
-          localSummary =
-              '${local.payload['baseUrl'] ?? ''} · $models 个模型';
+          localSummary = '${local.payload['baseUrl'] ?? ''} · $models 个模型';
         } else if (localTomb != null) {
           localSummary = '本地已删除';
         }
@@ -435,15 +440,13 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
             }
           }
 
-          final maskedLocal = lv != null ? CloudSyncCodecs.maskSecret(lv) : null;
+          final maskedLocal = lv != null
+              ? CloudSyncCodecs.maskSecret(lv)
+              : null;
           final maskedRemote = rv != null
               ? CloudSyncCodecs.maskSecret(rv)
               : null;
-          final title = _secretSlotTitle(
-            slot,
-            providerNamesById,
-            mcpNamesById,
-          );
+          final title = _secretSlotTitle(slot, providerNamesById, mcpNamesById);
           secretItems.add(
             _PreparedSecretSlotItem(
               slotKey: slot,
@@ -495,5 +498,4 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       secretItems: secretItems,
     );
   }
-
 }

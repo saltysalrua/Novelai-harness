@@ -265,13 +265,15 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                 horizontal: 8,
                 vertical: 4,
               ),
-              onValueChanged: (isAi) => viewModel.workbench.setCharacterAiPosition(isAi),
+              onValueChanged: (isAi) =>
+                  viewModel.workbench.setCharacterAiPosition(isAi),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _CanvasEditDeckButton(
-                  isCanvasEditing: viewModel.workbench.isEditingCharacterPositions,
+                  isCanvasEditing:
+                      viewModel.workbench.isEditingCharacterPositions,
                   onTap: () => viewModel.workbench.setEditingCharacterPositions(
                     !viewModel.workbench.isEditingCharacterPositions,
                   ),
@@ -297,7 +299,8 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       return const _AddCharacterLimitChip();
     }
     return _AddCharacterMenuButton(
-      onSelected: (gender) => viewModel.workbench.addCharacterPrompt(gender: gender),
+      onSelected: (gender) =>
+          viewModel.workbench.addCharacterPrompt(gender: gender),
     );
   }
 
@@ -338,7 +341,9 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               ],
             ),
             AppToolChip(
-              icon: isAffixesEnabled ? Icons.check_rounded : Icons.close_rounded,
+              icon: isAffixesEnabled
+                  ? Icons.check_rounded
+                  : Icons.close_rounded,
               label:
                   '${l10n.charPromptDeckTabAffixes}: ${isAffixesEnabled ? l10n.charPromptEnabled : l10n.charPromptDisabled}',
               isSelected: isAffixesEnabled,
@@ -833,8 +838,11 @@ class _StylePresetPopoverItem extends StatelessWidget {
                         policy: ResizeImagePolicy.fit,
                       ),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          Icon(Icons.palette_outlined, size: 16, color: colors.textMuted),
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.palette_outlined,
+                        size: 16,
+                        color: colors.textMuted,
+                      ),
                     ),
                   ),
                 ),

@@ -286,8 +286,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsTagAutocompleteTitle,
           value: _draft.enableTagAutocomplete,
-          onChanged: (val) =>
-              _mutate(() => _draft.enableTagAutocomplete = val),
+          onChanged: (val) => _mutate(() => _draft.enableTagAutocomplete = val),
         ),
         AppPanelReveal(
           visible: _draft.enableTagAutocomplete,
@@ -326,8 +325,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsTagColorsTitle,
           value: _draft.showTagCategoryColors,
-          onChanged: (val) =>
-              _mutate(() => _draft.showTagCategoryColors = val),
+          onChanged: (val) => _mutate(() => _draft.showTagCategoryColors = val),
         ),
         AppSettingTile(
           title: l10n.settingsDictUpdateTitle,

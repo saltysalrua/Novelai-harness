@@ -358,28 +358,27 @@ class PromptLibrarySyncService {
     if (neededHashes.isNotEmpty) {
       var completed = 0;
       status('正在下载图片 (0/${neededHashes.length})...');
-      await CloudSyncTransport.runBounded<String, void>(
-        neededHashes,
-        (hash, _) async {
-          final savedPath = await _downloadAndSaveImage(
-            client,
-            config,
-            hash: hash,
-            extHint: entriesNeedingImage
-                .map((r) => r.extHintForHash(hash))
-                .whereType<String>()
-                .firstOrNull,
-            hashCache: hashCache,
-          );
-          if (savedPath != null) {
-            hashToLocalPath[hash] = savedPath;
-            downloadedImages++;
-          }
-          completed++;
-          status('正在下载图片 ($completed/${neededHashes.length})...');
-        },
-        concurrency: CloudSyncTransport.defaultBlobConcurrency,
-      );
+      await CloudSyncTransport.runBounded<String, void>(neededHashes, (
+        hash,
+        _,
+      ) async {
+        final savedPath = await _downloadAndSaveImage(
+          client,
+          config,
+          hash: hash,
+          extHint: entriesNeedingImage
+              .map((r) => r.extHintForHash(hash))
+              .whereType<String>()
+              .firstOrNull,
+          hashCache: hashCache,
+        );
+        if (savedPath != null) {
+          hashToLocalPath[hash] = savedPath;
+          downloadedImages++;
+        }
+        completed++;
+        status('正在下载图片 ($completed/${neededHashes.length})...');
+      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
     }
 
     // 3. 组装最终本地列表 (保留现有顺序 + 头部插入远端新增)
@@ -606,28 +605,27 @@ class PromptLibrarySyncService {
     if (neededHashes.isNotEmpty) {
       var completed = 0;
       status('正在下载图片 (0/${neededHashes.length})...');
-      await CloudSyncTransport.runBounded<String, void>(
-        neededHashes,
-        (hash, _) async {
-          final savedPath = await _downloadAndSaveImage(
-            client,
-            config,
-            hash: hash,
-            extHint: activeRemote
-                .map((r) => r.extHintForHash(hash))
-                .whereType<String>()
-                .firstOrNull,
-            hashCache: hashCache,
-          );
-          if (savedPath != null) {
-            hashToLocalPath[hash] = savedPath;
-            downloadedImages++;
-          }
-          completed++;
-          status('正在下载图片 ($completed/${neededHashes.length})...');
-        },
-        concurrency: CloudSyncTransport.defaultBlobConcurrency,
-      );
+      await CloudSyncTransport.runBounded<String, void>(neededHashes, (
+        hash,
+        _,
+      ) async {
+        final savedPath = await _downloadAndSaveImage(
+          client,
+          config,
+          hash: hash,
+          extHint: activeRemote
+              .map((r) => r.extHintForHash(hash))
+              .whereType<String>()
+              .firstOrNull,
+          hashCache: hashCache,
+        );
+        if (savedPath != null) {
+          hashToLocalPath[hash] = savedPath;
+          downloadedImages++;
+        }
+        completed++;
+        status('正在下载图片 ($completed/${neededHashes.length})...');
+      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
     }
 
     final finalEntries = activeRemote
@@ -727,7 +725,9 @@ class PromptLibrarySyncService {
     Map<String, String>? extra,
   }) => CloudSyncTransport.authHeaders(config.token, extra: extra);
 
-  Future<T> _withClient<T>(Future<T> Function(http.Client client) action) async {
+  Future<T> _withClient<T>(
+    Future<T> Function(http.Client client) action,
+  ) async {
     final injected = _injectedClient;
     if (injected != null) {
       return action(injected);
@@ -814,58 +814,57 @@ class PromptLibrarySyncService {
     if (missing.isNotEmpty) {
       var completed = 0;
       status('正在上传图片 (0/${missing.length})...');
-      await CloudSyncTransport.runBounded<String, void>(
-        missing,
-        (hash, _) async {
-          final source = hashToSource[hash];
-          if (source == null) {
-            completed++;
-            return;
-          }
-          final file = PathConfinement.resolveConfinedFile(
-            source.path,
-            canonicalRoots,
-          );
-          if (file == null) {
-            completed++;
-            return;
-          }
-
-          final bytes = await file.readAsBytes();
-          if (bytes.isEmpty) {
-            completed++;
-            return;
-          }
-          if (bytes.length > _maxImageBytes) {
-            throw PromptLibrarySyncException(
-              '图片超过 8 MiB 上传限制 (${p.basename(source.path)})',
-            );
-          }
-
-          final uri = config.resolveApiUri('/api/images/$hash')!;
-          final mime = switch (source.ext) {
-            'jpg' || 'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            'gif' => 'image/gif',
-            _ => 'image/png',
-          };
-          final resp = await client
-              .put(
-                uri,
-                headers: _authHeaders(
-                  config,
-                  extra: {'Content-Type': mime, 'X-Image-Ext': source.ext},
-                ),
-                body: bytes,
-              )
-              .timeout(const Duration(seconds: 60));
-          _decodeJsonResponse(resp);
-          uploaded++;
+      await CloudSyncTransport.runBounded<String, void>(missing, (
+        hash,
+        _,
+      ) async {
+        final source = hashToSource[hash];
+        if (source == null) {
           completed++;
-          status('正在上传图片 ($completed/${missing.length})...');
-        },
-        concurrency: CloudSyncTransport.defaultBlobConcurrency,
-      );
+          return;
+        }
+        final file = PathConfinement.resolveConfinedFile(
+          source.path,
+          canonicalRoots,
+        );
+        if (file == null) {
+          completed++;
+          return;
+        }
+
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) {
+          completed++;
+          return;
+        }
+        if (bytes.length > _maxImageBytes) {
+          throw PromptLibrarySyncException(
+            '图片超过 8 MiB 上传限制 (${p.basename(source.path)})',
+          );
+        }
+
+        final uri = config.resolveApiUri('/api/images/$hash')!;
+        final mime = switch (source.ext) {
+          'jpg' || 'jpeg' => 'image/jpeg',
+          'webp' => 'image/webp',
+          'gif' => 'image/gif',
+          _ => 'image/png',
+        };
+        final resp = await client
+            .put(
+              uri,
+              headers: _authHeaders(
+                config,
+                extra: {'Content-Type': mime, 'X-Image-Ext': source.ext},
+              ),
+              body: bytes,
+            )
+            .timeout(const Duration(seconds: 60));
+        _decodeJsonResponse(resp);
+        uploaded++;
+        completed++;
+        status('正在上传图片 ($completed/${missing.length})...');
+      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
     }
     return uploaded;
   }

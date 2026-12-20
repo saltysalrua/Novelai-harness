@@ -280,10 +280,15 @@ void main() {
     // 退出后长按三合一入口呼出子页浮层并点击切换到提示词页
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
     await tester.pumpAndSettle();
-    await tester.longPress(find.byKey(const Key('mobile_open_composer_button')));
+    await tester.longPress(
+      find.byKey(const Key('mobile_open_composer_button')),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mobile_dock_prompts_button')), findsOneWidget);
-    expect(find.byKey(const Key('mobile_dock_parameters_button')), findsOneWidget);
+    expect(
+      find.byKey(const Key('mobile_dock_parameters_button')),
+      findsOneWidget,
+    );
     final dockRect = tester.getRect(
       find.byKey(const Key('mobile_studio_floating_dock')),
     );
@@ -386,7 +391,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mobile_inpaint_overlay')),
+      findsOneWidget,
+    );
     expect(find.byType(InpaintRepairCanvas), findsOneWidget);
     expect(
       find.byKey(const Key('mobile_inpaint_floating_dock')),
@@ -442,7 +450,10 @@ void main() {
     // 结束定位后自动重新展开创作页
     await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile_composer_header')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mobile_composer_header')),
+      findsOneWidget,
+    );
 
     vm.updateParams(
       vm.params.copyWith(
@@ -454,10 +465,7 @@ void main() {
     );
     vm.workbench.setEditingCharacterPositions(true);
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('mobile_composer_header')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('mobile_composer_header')), findsNothing);
     expect(
       tester.widget<PageView>(find.byType(PageView)).physics,
       isA<NeverScrollableScrollPhysics>(),
@@ -465,7 +473,10 @@ void main() {
 
     vm.workbench.setEditingCharacterPositions(false);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile_composer_header')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mobile_composer_header')),
+      findsOneWidget,
+    );
 
     // 关闭创作页后进入批注模式：展示自由大画布与手机「历史记录」选图入口并锁定横滑
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
@@ -540,8 +551,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MobileStudioFloatingDock), findsOneWidget);
-    expect(find.byKey(const Key('mobile_studio_floating_dock')), findsOneWidget);
-    expect(find.byKey(const Key('mobile_canvas_inpaint_button')), findsOneWidget);
+    expect(
+      find.byKey(const Key('mobile_studio_floating_dock')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('mobile_canvas_inpaint_button')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('mobile_canvas_save_button')), findsNothing);
     expect(find.byType(CanvasSaveButton), findsNothing);
 
@@ -1154,7 +1171,10 @@ void main() {
     vm.inpaint.setSourceImage(testImg);
     vm.inpaint.sendImage(testImg);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile_inpaint_overlay')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mobile_inpaint_overlay')),
+      findsOneWidget,
+    );
     expect(vm.layout.activeSidebarTab, StudioSidebarTab.inpaint);
     expect(find.byKey(const Key('inpaint_exit_button')), findsOneWidget);
 

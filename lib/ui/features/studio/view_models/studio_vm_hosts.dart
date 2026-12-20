@@ -131,10 +131,8 @@ class _StudioCanvasGalleryHost implements CanvasGalleryHost {
   void pruneBoardHistoryNodes(
     Set<String> removedIds, {
     NaiGeneratedImage? mainReplacement,
-  }) => _vm.board.pruneHistoryNodes(
-    removedIds,
-    mainReplacement: mainReplacement,
-  );
+  }) =>
+      _vm.board.pruneHistoryNodes(removedIds, mainReplacement: mainReplacement);
 
   @override
   void exitInpaintModeQuietly() =>
@@ -240,7 +238,8 @@ class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
   AppConfig readConfig() => _vm._config;
 
   @override
-  Future<void> applyConfig(AppConfig nextConfig) => _vm.updateConfig(nextConfig);
+  Future<void> applyConfig(AppConfig nextConfig) =>
+      _vm.updateConfig(nextConfig);
 
   @override
   UsageLedgerService? get usageLedger => _vm._usageLedger;
@@ -354,10 +353,8 @@ class _StudioInpaintHost implements InpaintControllerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm.canvas.applyGeneratedImage(
-    image,
-    wasViewingLatest: wasViewingLatest,
-  );
+  }) =>
+      _vm.canvas.applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
 
   @override
   void switchToInpaintTab() =>
@@ -463,10 +460,8 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm.canvas.applyGeneratedImage(
-    image,
-    wasViewingLatest: wasViewingLatest,
-  );
+  }) =>
+      _vm.canvas.applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
 
   @override
   void setSelectedImage(NaiGeneratedImage image) =>
@@ -489,9 +484,8 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
       _vm.workbench.ensurePendingVibesEncoded();
 
   @override
-  Future<List<String>?> presentQuestionsToUser(
-    List<AgentQuestion> questions,
-  ) => _vm.chat.presentQuestionsToUser(questions);
+  Future<List<String>?> presentQuestionsToUser(List<AgentQuestion> questions) =>
+      _vm.chat.presentQuestionsToUser(questions);
 
   @override
   Future<bool> confirmPaidGeneration({
@@ -693,10 +687,8 @@ class _StudioComfyUiHost implements ComfyUiControllerHost {
   void applyGeneratedImage(
     NaiGeneratedImage image, {
     required bool wasViewingLatest,
-  }) => _vm.canvas.applyGeneratedImage(
-    image,
-    wasViewingLatest: wasViewingLatest,
-  );
+  }) =>
+      _vm.canvas.applyGeneratedImage(image, wasViewingLatest: wasViewingLatest);
 
   @override
   Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);

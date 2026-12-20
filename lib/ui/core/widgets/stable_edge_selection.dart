@@ -964,11 +964,7 @@ class _ZoomSafeScrollableSelectionDelegate
     return local.translate(delta.dx, delta.dy);
   }
 
-  Offset _toGlobal(
-    ScrollableState state,
-    RenderBox box,
-    Offset localToOrigin,
-  ) {
+  Offset _toGlobal(ScrollableState state, RenderBox box, Offset localToOrigin) {
     if (!localToOrigin.isFinite) return localToOrigin;
     final delta = _deltaToScrollOrigin(state);
     return box.localToGlobal(localToOrigin.translate(-delta.dx, -delta.dy));

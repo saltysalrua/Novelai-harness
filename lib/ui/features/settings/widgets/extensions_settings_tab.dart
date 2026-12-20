@@ -136,10 +136,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
           // 导入压缩包/文件时直接展示直观的结构化预览与可点击资源文件清单
           initialRawMode: false,
           previewFiles: imported.files,
-          onSave: (skill) => widget.viewModel.importSkillPackage(
-            imported,
-            skill,
-          ),
+          onSave: (skill) =>
+              widget.viewModel.importSkillPackage(imported, skill),
         ),
       );
       if (result != null && mounted) {
@@ -266,7 +264,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
             await widget.viewModel.readSkillImportDirectoryAll(path),
           );
         } else if (type == FileSystemEntityType.file) {
-          allPackages.addAll(await widget.viewModel.readSkillImportFileAll(path));
+          allPackages.addAll(
+            await widget.viewModel.readSkillImportFileAll(path),
+          );
         }
       } catch (error) {
         _showSkillError(error);
@@ -732,7 +732,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                       icon: Icons.refresh_rounded,
                       label: l10n.mcpReconnectAll,
                       height: SettingsMetrics.toolbarHeight,
-                      onPressed: () => widget.viewModel.reconnectAllMcpServers(),
+                      onPressed: () =>
+                          widget.viewModel.reconnectAllMcpServers(),
                     ),
                   ],
                 ],

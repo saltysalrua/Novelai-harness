@@ -93,8 +93,8 @@ class AppNoticeRecord {
       return null;
     }
     final tsRaw = json['timestamp'];
-    final timestamp = (tsRaw is String ? DateTime.tryParse(tsRaw) : null) ??
-        DateTime.now();
+    final timestamp =
+        (tsRaw is String ? DateTime.tryParse(tsRaw) : null) ?? DateTime.now();
     return AppNoticeRecord(
       id: id,
       level: AppNoticeLevel.fromName(json['level'] as String?),

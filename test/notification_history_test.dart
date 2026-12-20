@@ -183,9 +183,7 @@ void main() {
       );
       expect(vm.unreadNotificationCount, 0);
 
-      await tester.tap(
-        find.byKey(const Key('notification_center_clear_all')),
-      );
+      await tester.tap(find.byKey(const Key('notification_center_clear_all')));
       await tester.pumpAndSettle();
 
       expect(vm.notificationHistory, isEmpty);

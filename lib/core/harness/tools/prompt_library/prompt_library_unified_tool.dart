@@ -104,7 +104,10 @@ class PromptLibraryTool extends AgentTool {
                'type': 'string',
                'description': '搜索关键词，支持中英文、多特征词及常见同义词匹配 (search)',
              },
-             'category': {'type': 'string', 'description': '条目分类 (search / add / update)'},
+             'category': {
+               'type': 'string',
+               'description': '条目分类 (search / add / update)',
+             },
              'series': {
                'type': 'string',
                'description':
@@ -112,23 +115,37 @@ class PromptLibraryTool extends AgentTool {
              },
              'include_prompt_preview': {
                'type': 'boolean',
-               'description': 'search 列表是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false (search)',
+               'description':
+                   'search 列表是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false (search)',
              },
              'allow_duplicate': {
                'type': 'boolean',
-               'description': 'add 检测到与已有同分类条目高度相似时默认拦截；确认独立新条目时传 true 放行 (add)',
+               'description':
+                   'add 检测到与已有同分类条目高度相似时默认拦截；确认独立新条目时传 true 放行 (add)',
              },
-             'offset': {'type': 'integer', 'description': '分页偏移，默认 0 (search / list_inbox)'},
-             'limit': {'type': 'integer', 'description': '返回数量上限 (search / list_inbox)'},
-             'id': {'type': 'string', 'description': '条目 ID (search / get / update / delete / set_preview / apply)'},
+             'offset': {
+               'type': 'integer',
+               'description': '分页偏移，默认 0 (search / list_inbox)',
+             },
+             'limit': {
+               'type': 'integer',
+               'description': '返回数量上限 (search / list_inbox)',
+             },
+             'id': {
+               'type': 'string',
+               'description':
+                   '条目 ID (search / get / update / delete / set_preview / apply)',
+             },
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量读取或删除的条目 ID 列表 (get / search / delete / delete_inbox)',
+               'description':
+                   '批量读取或删除的条目 ID 列表 (get / search / delete / delete_inbox)',
              },
              'inbox_id': {
                'type': 'string',
-               'description': '待整理区条目 ID (read_inbox / delete_inbox / set_preview)',
+               'description':
+                   '待整理区条目 ID (read_inbox / delete_inbox / set_preview)',
              },
              'inbox_ids': {
                'type': 'array',
@@ -147,14 +164,27 @@ class PromptLibraryTool extends AgentTool {
                'type': 'string',
                'description': '条目标题 (get / search / add / update)',
              },
-             'prompt': {'type': 'string', 'description': '正向提示词 (add / update)'},
-             'prefix_prompt': {'type': 'string', 'description': '前置词，仅风格分类生效 (add / update)'},
-             'suffix_prompt': {'type': 'string', 'description': '后置词，仅风格分类生效 (add / update)'},
-             'negative_prompt': {'type': 'string', 'description': '负向提示词 (add / update)'},
+             'prompt': {
+               'type': 'string',
+               'description': '正向提示词 (add / update)',
+             },
+             'prefix_prompt': {
+               'type': 'string',
+               'description': '前置词，仅风格分类生效 (add / update)',
+             },
+             'suffix_prompt': {
+               'type': 'string',
+               'description': '后置词，仅风格分类生效 (add / update)',
+             },
+             'negative_prompt': {
+               'type': 'string',
+               'description': '负向提示词 (add / update)',
+             },
              'character_prompts': {
                'type': 'array',
                'items': {'type': 'object'},
-               'description': '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
+               'description':
+                   '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
              },
              'linked_entry_ids': {
                'type': 'array',
@@ -169,7 +199,10 @@ class PromptLibraryTool extends AgentTool {
                    '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
              },
              'tags': {'description': '标签数组或逗号分隔字符串 (add / update)'},
-             'favorite': {'type': 'boolean', 'description': '是否收藏 (add / update)'},
+             'favorite': {
+               'type': 'boolean',
+               'description': '是否收藏 (add / update)',
+             },
              'attach_workspace_references': {
                'type': 'boolean',
                'description': '新增条目时一并保存当前工作台精准参考图 (add)',
@@ -256,8 +289,9 @@ class PromptLibraryTool extends AgentTool {
       'set_preview' || 'preview' => _previewTool.execute(toolCallId, args),
       'apply' => _executeApply(toolCallId, args),
       'list_inbox' || 'inbox' => _executeListInbox(toolCallId, args),
-      'read_inbox' || 'inspect_inbox' || 'get_inbox' =>
-        _executeReadInbox(toolCallId, args),
+      'read_inbox' ||
+      'inspect_inbox' ||
+      'get_inbox' => _executeReadInbox(toolCallId, args),
       'delete_inbox' || 'remove_inbox' => _executeDeleteInbox(toolCallId, args),
       _ => ToolResult(
         toolCallId: toolCallId,
@@ -290,10 +324,7 @@ class PromptLibraryTool extends AgentTool {
 
     final items = getter();
     if (items.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '词库待整理区当前为空。',
-      );
+      return ToolResult(toolCallId: toolCallId, content: '词库待整理区当前为空。');
     }
 
     final offset = ((args['offset'] as num?)?.toInt() ?? 0).clamp(
@@ -381,7 +412,8 @@ class PromptLibraryTool extends AgentTool {
 
     if (item.hasImage && includeImage) {
       if (!multimodal) {
-        imageNote = '提示：当前对话模型不支持视觉输入，本次仅返回文本提示词（整理入库仍可用 preview_inbox_id 复用该图片）。';
+        imageNote =
+            '提示：当前对话模型不支持视觉输入，本次仅返回文本提示词（整理入库仍可用 preview_inbox_id 复用该图片）。';
       } else {
         final file = File(item.imagePath!.trim());
         if (file.existsSync()) {

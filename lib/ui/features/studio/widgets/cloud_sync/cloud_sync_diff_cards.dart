@@ -429,7 +429,8 @@ class _DiffItemCard extends StatelessWidget {
                     final localBox = _DiffValueBox(
                       icon: Icons.laptop_mac_rounded,
                       sideLabel: l10n.cloudSyncDiffLocalSide,
-                      value: diffs[idx].localValue ?? l10n.cloudSyncDiffEmptyValue,
+                      value:
+                          diffs[idx].localValue ?? l10n.cloudSyncDiffEmptyValue,
                       isEmpty: diffs[idx].localValue == null,
                       isSelected: isLocalWinning,
                       isDestructive: isLocalDestructive,
@@ -444,7 +445,8 @@ class _DiffItemCard extends StatelessWidget {
                       icon: Icons.cloud_outlined,
                       sideLabel: l10n.cloudSyncDiffRemoteSide,
                       value:
-                          diffs[idx].remoteValue ?? l10n.cloudSyncDiffEmptyValue,
+                          diffs[idx].remoteValue ??
+                          l10n.cloudSyncDiffEmptyValue,
                       isEmpty: diffs[idx].remoteValue == null,
                       isSelected: isRemoteWinning,
                       isDestructive: isRemoteDestructive,
@@ -583,10 +585,7 @@ class _DiffValueBox extends StatelessWidget {
               ),
             )
           else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: header,
-            ),
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: header),
           SelectableText(
             value,
             style: TextStyle(

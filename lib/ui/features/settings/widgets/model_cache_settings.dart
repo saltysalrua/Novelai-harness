@@ -132,7 +132,8 @@ class ModelCacheSettings extends StatelessWidget {
             LlmCacheAffinity.openai => 'OpenAI',
             LlmCacheAffinity.openrouter => 'OpenRouter',
           },
-          onChanged: (affinity) => onChanged(value.copyWith(affinity: affinity)),
+          onChanged: (affinity) =>
+              onChanged(value.copyWith(affinity: affinity)),
         );
 
         final advancedSection = AppPanelReveal(
@@ -173,7 +174,10 @@ class ModelCacheSettings extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppSettingTile(title: l10n.settingsCachePolicy, control: tierPicker),
+              AppSettingTile(
+                title: l10n.settingsCachePolicy,
+                control: tierPicker,
+              ),
               advancedSection,
             ],
           );
@@ -227,11 +231,7 @@ class _EmbeddedRow extends StatelessWidget {
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          labelWidget,
-          const SizedBox(height: 6),
-          control,
-        ],
+        children: [labelWidget, const SizedBox(height: 6), control],
       );
     }
     return Row(

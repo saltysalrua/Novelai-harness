@@ -156,7 +156,9 @@ class DanbooruVectorIndexService {
   }
 
   /// 从本地文件导入 `.nhvec` 或 `.nhvec.gz` 向量底包
-  Future<DanbooruVectorIndexInfo> installFromLocalFile(String sourcePath) async {
+  Future<DanbooruVectorIndexInfo> installFromLocalFile(
+    String sourcePath,
+  ) async {
     final src = File(sourcePath);
     if (!await src.exists()) {
       throw const SemanticSearchException('所选向量底包文件不存在');
@@ -233,8 +235,9 @@ class DanbooruVectorIndexService {
     final fileSink = downloadTmp.openWrite();
     var received = 0;
     try {
-      await for (final chunk
-          in resp.stream.timeout(const Duration(seconds: 45))) {
+      await for (final chunk in resp.stream.timeout(
+        const Duration(seconds: 45),
+      )) {
         fileSink.add(chunk);
         hashInput?.add(chunk);
         received += chunk.length;
@@ -272,10 +275,10 @@ class DanbooruVectorIndexService {
     _activeInstallCount++;
     try {
       final targetPath = await _resolveIndexPath();
-      final decoded = await compute(
-        _installIndexFileIsolate,
-        (sourcePath: sourcePath, targetPath: targetPath),
-      );
+      final decoded = await compute(_installIndexFileIsolate, (
+        sourcePath: sourcePath,
+        targetPath: targetPath,
+      ));
       _loaded = decoded;
       _headerCache = decoded.info;
       _touchIdleTimer();

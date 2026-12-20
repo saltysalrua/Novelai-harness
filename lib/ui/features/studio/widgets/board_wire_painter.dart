@@ -421,10 +421,7 @@ class BoardWirePainter extends CustomPainter {
       var dist = 0.0;
       while (dist < totalLength) {
         final segEnd = (dist + dashLen).clamp(0.0, totalLength);
-        dashedPath.moveTo(
-          start.dx + unit.dx * dist,
-          start.dy + unit.dy * dist,
-        );
+        dashedPath.moveTo(start.dx + unit.dx * dist, start.dy + unit.dy * dist);
         dashedPath.lineTo(
           start.dx + unit.dx * segEnd,
           start.dy + unit.dy * segEnd,

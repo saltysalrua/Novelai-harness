@@ -297,10 +297,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
             reverseDuration: duration,
             layoutBuilder: (currentChild, previousChildren) => Stack(
               alignment: Alignment.topLeft,
-              children: [
-                ...previousChildren,
-                ?currentChild,
-              ],
+              children: [...previousChildren, ?currentChild],
             ),
             transitionBuilder: (child, animation) {
               if (reduceMotion) return child;
@@ -479,10 +476,7 @@ class _AgentCodeBlockBuilder extends MarkdownElementBuilder {
               backgroundColor: Colors.transparent,
               fontFamilyFallback: const [AppTheme.fontFamily],
             );
-    return _AgentCodeBlock(
-      text: text,
-      style: codeStyle,
-    );
+    return _AgentCodeBlock(text: text, style: codeStyle);
   }
 }
 
@@ -533,9 +527,7 @@ class StreamingMarkdownBlockScanner {
   static final RegExp _referenceLinkDefRe = RegExp(
     r'^\s{0,3}\[[^\]\n]+\]:\s*\S',
   );
-  static final RegExp _orderedListItemRe = RegExp(
-    r'^\s{0,3}\d+[.)](?:\s|$)',
-  );
+  static final RegExp _orderedListItemRe = RegExp(r'^\s{0,3}\d+[.)](?:\s|$)');
 
   final List<String> _committedBlocks = <String>[];
   String _committedPrefix = '';
@@ -575,12 +567,7 @@ class StreamingMarkdownBlockScanner {
     return i;
   }
 
-  static bool _startsWithAt(
-    String source,
-    int start,
-    int end,
-    String pattern,
-  ) {
+  static bool _startsWithAt(String source, int start, int end, String pattern) {
     final patLen = pattern.length;
     if (end - start < patLen) return false;
     for (var i = 0; i < patLen; i++) {
@@ -648,8 +635,9 @@ class StreamingMarkdownBlockScanner {
   }
 
   /// 当前未提交的尾段文本
-  String tailOf(String data) =>
-      _currentBlockStart <= data.length ? data.substring(_currentBlockStart) : '';
+  String tailOf(String data) => _currentBlockStart <= data.length
+      ? data.substring(_currentBlockStart)
+      : '';
 
   /// 流式结束时是否可安全复用已缓存的提交块
   bool canReuseOnFinish(String data) {
@@ -777,9 +765,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     }
   }
 
-  List<Widget> _buildBlockColumnChildren({
-    required Widget? tailWidget,
-  }) {
+  List<Widget> _buildBlockColumnChildren({required Widget? tailWidget}) {
     final children = <Widget>[];
     for (var i = 0; i < _committedWidgets.length; i++) {
       if (i > 0) children.add(const SizedBox(height: 8));
