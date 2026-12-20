@@ -519,6 +519,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         onSkippedConflict: () => skippedConflicts++,
       );
 
+      nextSkillResourceFingerprints = Map<String, SkillResourceFingerprint>.from(
+        ab.skillResourceFingerprints,
+      );
+
       if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         pendingPushDocs[scopeId] = resolved.toPush;
@@ -526,15 +530,38 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           nextUpdatedAt['$scopeId:${d.docKey}'] = d.updatedAt
               .toIso8601String();
           for (final h in d.blobHashes) {
+            if (pendingUploadBlobs.containsKey(h)) continue;
             final blob = ab.localBlobs[h];
-            if (blob != null) pendingUploadBlobs[h] = blob;
+            if (blob != null) {
+              pendingUploadBlobs[h] = blob;
+              continue;
+            }
+            final src = ab.skillResourceSourcesByHash[h];
+            if (src != null && skillPkgSvc != null) {
+              try {
+                final bytes = await skillPkgSvc.readResource(
+                  src.skill,
+                  src.relPath,
+                );
+                if (bytes.isNotEmpty &&
+                    bytes.length <= CloudSyncService._maxBlobBytes) {
+                  pendingUploadBlobs[h] = CloudPendingBlob(
+                    hash: h,
+                    bytes: bytes,
+                    ext: src.ext,
+                    mimeType: CloudSyncService._mimeFromExt(src.ext),
+                  );
+                }
+              } catch (_) {}
+            }
           }
         }
       }
       for (final doc in resolved.pulledActive) {
         if (!doc.docKey.startsWith('skill:')) continue;
         for (final h in doc.blobHashes) {
-          if (!ab.localBlobs.containsKey(h)) {
+          if (!ab.localBlobs.containsKey(h) &&
+              !ab.skillResourceSourcesByHash.containsKey(h)) {
             neededDownloadBlobs.putIfAbsent(h, () => 'bin');
           }
         }
@@ -606,8 +633,19 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                     ),
                   };
                   for (final e in decoded.resourceBlobHashes.entries) {
-                    final bytes =
+                    var bytes =
                         downloadedMap[e.value] ?? ab.localBlobs[e.value]?.bytes;
+                    if (bytes == null) {
+                      final src = ab.skillResourceSourcesByHash[e.value];
+                      if (src != null) {
+                        try {
+                          bytes = await skillPkgSvc.readResource(
+                            src.skill,
+                            src.relPath,
+                          );
+                        } catch (_) {}
+                      }
+                    }
                     if (bytes != null) {
                       files[e.key] = bytes;
                     }

@@ -18,6 +18,7 @@ import '../models/skill_package.dart';
 import 'atomic_file_writer.dart';
 import 'cloud_sync_codecs.dart';
 import 'cloud_sync_crypto.dart';
+import 'path_confinement.dart';
 import 'prompt_library_service.dart';
 import 'prompt_library_sync_service.dart';
 import 'prompt_library_vector_service.dart';
@@ -115,6 +116,15 @@ class CloudSyncService {
   static const int _inlineSessionLimitBytes = 48 * 1024;
   static const int _inlineLedgerLimitBytes = 128 * 1024;
   static const int _pushPromptBatchSize = 100;
+
+  /// 单测辅助：统计预览计划上下文中暂存的本地二进制 Blob 数量（用于验证零提前缓冲）
+  static int debugPreparedBlobCount(CloudSyncPlan plan) {
+    final ctx = plan.executionContext;
+    if (ctx is! _PreparedSyncContext) return 0;
+    return (ctx.sessions?.localBlobs.length ?? 0) +
+        (ctx.libraryVectors?.localBlobs.length ?? 0) +
+        (ctx.agentBundle?.localBlobs.length ?? 0);
+  }
 
   final PromptLibraryService _library;
   final PromptLibrarySyncService _legacyPromptSync;
@@ -398,7 +408,7 @@ class CloudSyncService {
       // F. 供应商/MCP/语义搜索档案 + 可选 E2EE 逐槽位密钥 (provider_profiles)
       _PreparedProviderProfilesScope? preparedProviders;
       if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
-        preparedProviders = _prepareProviderProfilesScope(
+        preparedProviders = await _prepareProviderProfilesScope(
           config: config,
           mode: mode,
           usedCursor: cursors.containsKey(CloudSyncScope.providerProfiles.id),
@@ -840,13 +850,24 @@ class CloudSyncService {
   Future<Map<String, LocalPreviewHashInfo>> _collectLocalPathHashes(
     Set<String> uniquePaths,
     Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) => CloudSyncTransport.collectLocalPathHashes(uniquePaths, hashCache);
+  ) async {
+    final previewDir = await _library.getPreviewDirectory();
+    return CloudSyncTransport.collectLocalPathHashes(
+      uniquePaths,
+      hashCache,
+      allowedRoots: [previewDir.path],
+    );
+  }
 
   Future<void> _collectFileBlobsForHashes(
     Iterable<String> hashes,
     Map<String, LocalPreviewHashInfo> localPathHashes,
     Map<String, CloudPendingBlob> pendingMap,
   ) async {
+    final previewDir = await _library.getPreviewDirectory();
+    final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
+      previewDir.path,
+    ]);
     final hashToSource = <String, ({String path, String ext})>{};
     for (final e in localPathHashes.entries) {
       hashToSource.putIfAbsent(
@@ -858,8 +879,8 @@ class CloudSyncService {
       if (pendingMap.containsKey(h)) continue;
       final src = hashToSource[h];
       if (src == null) continue;
-      final f = File(src.path);
-      if (!f.existsSync()) continue;
+      final f = PathConfinement.resolveConfinedFile(src.path, canonicalRoots);
+      if (f == null) continue;
       try {
         final bytes = await f.readAsBytes();
         if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {

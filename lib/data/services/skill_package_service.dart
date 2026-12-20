@@ -1,7 +1,6 @@
 import '../../core/harness/skills/skill_format_exception.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:io' as io show ZLibDecoder;
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
@@ -9,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../../core/harness/skills/skills.dart';
 import '../models/skill_package.dart';
+import 'bounded_decompression.dart';
 
 /// 标准技能包的唯一文件边界：安全解包、托管存储、资源读取和无损导出。
 /// 从不执行脚本，也不把文档中的 allowed-tools 当作权限。
@@ -185,20 +185,18 @@ class SkillPackageService {
             content = Uint8List.fromList(compressed);
           case ZipFile.zipCompressionDeflate:
             // 按输出块限制实际大小，不信任 ZIP 声称的未压缩长度。
-            final output = _LimitedByteSink(size);
-            final sink = io.ZLibDecoder(
-              raw: true,
-            ).startChunkedConversion(output);
-            for (var start = 0; start < compressed.length; start += 4096) {
-              sink.add(
-                compressed.sublist(
-                  start,
-                  (start + 4096).clamp(0, compressed.length),
-                ),
+            try {
+              content = BoundedDecompression.zlibDecode(
+                compressed,
+                maxBytes: size,
+                raw: true,
+              );
+            } on DecompressionLimitExceededException {
+              throw const SkillFormatException(
+                SkillFormatError.unpackedSize,
+                '解压文件超过大小限制。',
               );
             }
-            sink.close();
-            content = output.bytes.takeBytes();
           default:
             throw const SkillFormatException(
               SkillFormatError.compression,
@@ -541,9 +539,8 @@ class SkillPackageService {
     return directory;
   }
 
-  Future<Uint8List> readResource(Skill skill, String path) async {
+  Future<File> _resolveResourceFile(Skill skill, String path) async {
     validatePath(path);
-    if (path == 'SKILL.md') return utf8.encode(skill.toSkillMd());
     if (skill.packageId == null || !skill.resourcePaths.contains(path)) {
       throw const SkillFormatException(
         SkillFormatError.missingResource,
@@ -572,6 +569,24 @@ class SkillPackageService {
         '技能资源路径越界。',
       );
     }
+    return file;
+  }
+
+  /// 获取技能包内指定资源文件的文件元信息（不读取正文，供云同步指纹缓存使用）
+  Future<FileStat?> statResource(Skill skill, String path) async {
+    try {
+      final file = await _resolveResourceFile(skill, path);
+      final stat = await file.stat();
+      return stat.type == FileSystemEntityType.file ? stat : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List> readResource(Skill skill, String path) async {
+    validatePath(path);
+    if (path == 'SKILL.md') return utf8.encode(skill.toSkillMd());
+    final file = await _resolveResourceFile(skill, path);
     return _readBounded(file, maxFileBytes);
   }
 
@@ -644,34 +659,19 @@ class SkillPackageService {
         '文件超过技能包大小限制。',
       );
     }
-    final sink = _LimitedByteSink(limit);
+    final sink = LimitedByteSink(limit);
     try {
       await for (final chunk in file.openRead()) {
         sink.add(chunk);
       }
       return sink.bytes.takeBytes();
-    } finally {
-      sink.close();
-    }
-  }
-}
-
-class _LimitedByteSink implements Sink<List<int>> {
-  final int limit;
-  final bytes = BytesBuilder(copy: false);
-  _LimitedByteSink(this.limit);
-
-  @override
-  void add(List<int> data) {
-    if (bytes.length + data.length > limit) {
+    } on DecompressionLimitExceededException {
       throw const SkillFormatException(
         SkillFormatError.unpackedSize,
         '解压文件超过大小限制。',
       );
+    } finally {
+      sink.close();
     }
-    bytes.add(data);
   }
-
-  @override
-  void close() {}
 }

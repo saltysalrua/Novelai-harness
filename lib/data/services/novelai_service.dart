@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
-import 'package:archive/archive.dart';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 import '../models/novelai_models.dart';
+import 'bounded_decompression.dart';
 import 'img2img_image_service.dart';
 import 'isolated_compute.dart';
 import 'precise_reference_image_service.dart';
@@ -871,26 +871,32 @@ class _ByteFrameBuffer {
   }
 }
 
-List<Uint8List> _extractImagesFromZipIsolate(IsolateBytes packed) {
-  final zipBytes = packed.materialize();
-  final archive = ZipDecoder().decodeBytes(zipBytes);
+const int _maxNovelAiZipEntries = 32;
+const int _maxNovelAiZipEntryBytes = 64 * 1024 * 1024;
+const int _maxNovelAiZipTotalBytes = 128 * 1024 * 1024;
+
+List<Uint8List> extractImagesFromNovelAiZipBytes(
+  Uint8List zipBytes, {
+  int maxEntries = _maxNovelAiZipEntries,
+  int maxEntryBytes = _maxNovelAiZipEntryBytes,
+  int maxTotalBytes = _maxNovelAiZipTotalBytes,
+}) {
+  final entries = BoundedDecompression.extractZipEntries(
+    zipBytes,
+    maxEntries: maxEntries,
+    maxEntryBytes: maxEntryBytes,
+    maxTotalBytes: maxTotalBytes,
+  );
   final images = <Uint8List>[];
 
-  for (final file in archive) {
-    if (file.isFile && file.name.toLowerCase().endsWith('.png')) {
-      final content = file.content;
-      if (content is List<int>) {
-        images.add(content is Uint8List ? content : Uint8List.fromList(content));
-      }
+  for (final entry in entries) {
+    if (entry.name.toLowerCase().endsWith('.png')) {
+      images.add(entry.bytes);
     }
   }
 
-  if (images.isEmpty && archive.isNotEmpty) {
-    final first = archive.first;
-    if (first.isFile && first.content is List<int>) {
-      final content = first.content as List<int>;
-      images.add(content is Uint8List ? content : Uint8List.fromList(content));
-    }
+  if (images.isEmpty && entries.isNotEmpty) {
+    images.add(entries.first.bytes);
   }
 
   if (images.isEmpty) {
@@ -898,4 +904,8 @@ List<Uint8List> _extractImagesFromZipIsolate(IsolateBytes packed) {
   }
 
   return images;
+}
+
+List<Uint8List> _extractImagesFromZipIsolate(IsolateBytes packed) {
+  return extractImagesFromNovelAiZipBytes(packed.materialize());
 }

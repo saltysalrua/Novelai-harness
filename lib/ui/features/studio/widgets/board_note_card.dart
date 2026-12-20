@@ -152,7 +152,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                 icon: Icons.link_off_rounded,
                                 tooltip:
                                     context.l10n.boardNoteDisconnectTooltip,
-                                size: 20,
+                                size: 24,
                                 iconSize: 14,
                                 variant: AppIconButtonVariant.ghost,
                                 iconColor: colors.textMuted,
@@ -163,7 +163,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                             AppIconButton(
                               icon: Icons.close_rounded,
                               tooltip: context.l10n.boardNoteDeleteTooltip,
-                              size: 20,
+                              size: 24,
                               iconSize: 14,
                               variant: AppIconButtonVariant.ghost,
                               iconColor: colors.textMuted,

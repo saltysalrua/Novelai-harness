@@ -257,6 +257,8 @@ abstract final class _ImageMetadataPngCodec {
     );
   }
 
+  static const int _maxTextChunkDecodedBytes = 4 * 1024 * 1024;
+
   static (String, String)? _decodeInternationalTextChunk(Uint8List data) {
     final keywordEnd = data.indexOf(0);
     if (keywordEnd <= 0 || keywordEnd + 5 > data.length) return null;
@@ -274,12 +276,23 @@ abstract final class _ImageMetadataPngCodec {
     List<int> textBytes = data.sublist(cursor);
     if (compressionFlag == 1) {
       if (compressionMethod != 0) return null;
-      textBytes = ZLibCodec().decode(textBytes);
+      try {
+        textBytes = BoundedDecompression.zlibDecode(
+          textBytes,
+          maxBytes: _maxTextChunkDecodedBytes,
+        );
+      } catch (_) {
+        return null;
+      }
     } else if (compressionFlag != 0) {
       return null;
     }
 
-    return (latin1.decode(data.sublist(0, keywordEnd)), utf8.decode(textBytes));
+    try {
+      return (latin1.decode(data.sublist(0, keywordEnd)), utf8.decode(textBytes));
+    } catch (_) {
+      return null;
+    }
   }
 
   static (String, String)? _decodeCompressedTextChunk(Uint8List data) {
@@ -287,11 +300,18 @@ abstract final class _ImageMetadataPngCodec {
     if (keywordEnd <= 0 || keywordEnd + 2 > data.length) return null;
     final compressionMethod = data[keywordEnd + 1];
     if (compressionMethod != 0) return null;
-    final decoded = ZLibCodec().decode(data.sublist(keywordEnd + 2));
-    return (
-      latin1.decode(data.sublist(0, keywordEnd)),
-      _decodeTextChunkValue(decoded),
-    );
+    try {
+      final decoded = BoundedDecompression.zlibDecode(
+        data.sublist(keywordEnd + 2),
+        maxBytes: _maxTextChunkDecodedBytes,
+      );
+      return (
+        latin1.decode(data.sublist(0, keywordEnd)),
+        _decodeTextChunkValue(decoded),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static void _writeChunk(BytesBuilder builder, String type, Uint8List data) {

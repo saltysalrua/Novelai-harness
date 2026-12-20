@@ -434,6 +434,7 @@ class InboxOrganizerController extends ChangeNotifier {
         loadImageBytes: _host.ensureImageLoaded,
         savePreviewBytes: _library.savePreviewFromBytes,
         copyPreviewFromPath: _library.savePreviewFromPath,
+        getAllowedImageDirs: () => [_host.config.saveDirectory],
         snapshotWorkspacePrecise: _library.snapshotWorkspacePreciseReferences,
         snapshotWorkspaceVibe: _library.snapshotWorkspaceVibeReferences,
         applyEntry: _library.applyComboSelective,

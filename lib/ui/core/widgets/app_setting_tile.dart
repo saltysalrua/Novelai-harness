@@ -27,6 +27,9 @@ class AppSettingTile extends StatefulWidget {
   /// 是否为开关类型项 (开关始终保持横向紧凑 Row 排版，不受窄屏断点折行影响)
   final bool isSwitch;
 
+  /// 可选开关语义状态（由 [AppSettingTile.switchTile] 透传，避免与内部控件 onTap 语义冲突）
+  final bool? semanticToggled;
+
   const AppSettingTile({
     super.key,
     required this.title,
@@ -37,6 +40,7 @@ class AppSettingTile extends StatefulWidget {
     this.margin,
     this.onTap,
     this.isSwitch = false,
+    this.semanticToggled,
   });
 
   /// Switch 开关便捷工厂 (整行可点击切换，内部使用 [AppSwitch] 弹簧开关)
@@ -56,8 +60,16 @@ class AppSettingTile extends StatefulWidget {
       bottomChild: bottomChild,
       margin: margin,
       isSwitch: true,
+      semanticToggled: value,
       onTap: onChanged == null ? null : () => onChanged(!value),
-      control: AppSwitch(value: value, onChanged: onChanged),
+      control: ExcludeSemantics(
+        child: AppSwitch(
+          value: value,
+          onChanged: onChanged,
+          semanticLabel: title,
+          canRequestFocus: false,
+        ),
+      ),
     );
   }
 
@@ -101,10 +113,16 @@ class _AppSettingTileState extends State<AppSettingTile> {
       AppMotionDurations.quick,
     );
 
+    final isSwitchRow =
+        widget.isSwitch ||
+        widget.control is Switch ||
+        widget.control is AppSwitch;
+    final resolvedMargin =
+        widget.margin ?? const EdgeInsets.only(bottom: AppSpacing.sm);
+
     final Widget card = AnimatedContainer(
       duration: hoverDuration,
       curve: AppMotionCurves.smoothOut,
-      margin: widget.margin ?? const EdgeInsets.only(bottom: AppSpacing.sm),
       padding:
           widget.padding ??
           const EdgeInsets.symmetric(
@@ -128,11 +146,6 @@ class _AppSettingTileState extends State<AppSettingTile> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 420;
-          // 开关行保持横向紧凑排版 (不折行)：显式 flag 优先，未标注时按控件类型兜底。
-          final isSwitchRow =
-              widget.isSwitch ||
-              widget.control is Switch ||
-              widget.control is AppSwitch;
 
           final titleColumn = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,18 +197,32 @@ class _AppSettingTileState extends State<AppSettingTile> {
 
     // 整行可点击 (如开关行整行切换)；控件自身命中时由内部手势与 AppTactilePressable 优先接管，
     // 不会与外层点击形成双下沉或双触发
-    if (!interactive) return card;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AppTactilePressable(
-        tier: AppTactileTier.row,
-        maxTiltDeg: 0.0,
-        hapticTier: AppHapticTier.selection,
-        onTap: widget.onTap,
-        child: card,
-      ),
-    );
+    Widget result = card;
+    if (interactive) {
+      result = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AppTactilePressable(
+          tier: AppTactileTier.row,
+          maxTiltDeg: 0.0,
+          hapticTier: AppHapticTier.selection,
+          focusBorderRadius: BorderRadius.circular(AppRadius.lg),
+          semanticToggled: widget.semanticToggled,
+          onTap: widget.onTap,
+          child: result,
+        ),
+      );
+    }
+
+    if (resolvedMargin != EdgeInsets.zero) {
+      result = Padding(padding: resolvedMargin, child: result);
+    }
+
+    if (isSwitchRow) {
+      result = MergeSemantics(child: result);
+    }
+
+    return result;
   }
 }

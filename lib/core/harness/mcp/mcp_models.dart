@@ -99,16 +99,15 @@ class McpServerConfig {
       [command.trim(), ...args].where((s) => s.isNotEmpty).join(' '),
   };
 
+  /// 仅序列化非敏感元数据；`headers` 与 `env` 由 `ConfigService` 独立写入 `SecretStore`。
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'transport': mcpTransportTypeStorage(transport),
     'enabled': enabled,
     if (url.isNotEmpty) 'url': url,
-    if (headers.isNotEmpty) 'headers': headers,
     if (command.isNotEmpty) 'command': command,
     if (args.isNotEmpty) 'args': args,
-    if (env.isNotEmpty) 'env': env,
     'timeoutSeconds': timeoutSeconds,
   };
 

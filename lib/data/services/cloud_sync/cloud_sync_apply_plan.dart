@@ -28,6 +28,16 @@ class _ApplyPlanRunner {
         nextUpdatedAt = Map<String, String>.from(
           ctx.initialState.pushedDocUpdatedAt,
         ),
+        nextSessionFingerprints = Map<String, SessionSyncFingerprint>.from(
+          ctx.initialState.sessionFingerprints,
+        ),
+        nextVectorFingerprints = Map<String, VectorSyncFingerprint>.from(
+          ctx.initialState.vectorFingerprints,
+        ),
+        nextSkillResourceFingerprints =
+            Map<String, SkillResourceFingerprint>.from(
+              ctx.initialState.skillResourceFingerprints,
+            ),
         workingConfig = adapter.readConfig();
 
   final CloudSyncService service;
@@ -52,6 +62,9 @@ class _ApplyPlanRunner {
   final Map<String, Map<String, DateTime>> nextTombstones;
   final Map<String, Map<String, String>> nextDigests;
   final Map<String, String> nextUpdatedAt;
+  Map<String, SessionSyncFingerprint> nextSessionFingerprints;
+  Map<String, VectorSyncFingerprint> nextVectorFingerprints;
+  Map<String, SkillResourceFingerprint> nextSkillResourceFingerprints;
 
   final Map<String, CloudPendingBlob> pendingUploadBlobs = {};
   final Map<String, List<CloudSyncDocumentRecord>> pendingPushDocs = {};
@@ -97,7 +110,7 @@ class _ApplyPlanRunner {
   }
 
   Future<CloudSyncResult> _commitAndFinish() async {
-    // -------------------- 2. 全模块统一 Blob 查重 & 增量上传 --------------------
+    // -------------------- 2. 全模块统一 Blob 查重 & 有界并发增量上传 --------------------
     var uploadedBlobs = 0;
     if (pendingUploadBlobs.isNotEmpty) {
       status('正在校验 ${pendingUploadBlobs.length} 个文件哈希...');
@@ -106,17 +119,27 @@ class _ApplyPlanRunner {
         config,
         pendingUploadBlobs.keys.toList(growable: false),
       );
-      for (var i = 0; i < missingHashes.length; i++) {
-        final h = missingHashes[i];
-        final blob = pendingUploadBlobs[h];
-        if (blob == null) continue;
-        status('正在上传文件 (${i + 1}/${missingHashes.length})...');
-        await service._uploadBlob(client, config, blob);
-        uploadedBlobs++;
+      final toUpload = <CloudPendingBlob>[
+        for (final h in missingHashes)
+          if (pendingUploadBlobs[h] != null) pendingUploadBlobs[h]!,
+      ];
+      if (toUpload.isNotEmpty) {
+        var completed = 0;
+        status('正在上传文件 (0/${toUpload.length})...');
+        await CloudSyncTransport.runBounded<CloudPendingBlob, void>(
+          toUpload,
+          (blob, _) async {
+            await service._uploadBlob(client, config, blob);
+            uploadedBlobs++;
+            completed++;
+            status('正在上传文件 ($completed/${toUpload.length})...');
+          },
+          concurrency: CloudSyncTransport.defaultBlobConcurrency,
+        );
       }
     }
 
-    // -------------------- 3. 全模块合并单次批量 Push --------------------
+    // -------------------- 3. 全模块合并批量 Push（多批次有界并发） --------------------
     final hasAnyPush = promptPushRequested || pendingPushDocs.isNotEmpty;
     if (hasAnyPush) {
       status('正在批量推送本地变更...');
@@ -127,25 +150,42 @@ class _ApplyPlanRunner {
       if (promptList != null &&
           modeStr != 'replace' &&
           promptList.length > CloudSyncService._pushPromptBatchSize) {
-        for (var i = 0; i < promptList.length; i += CloudSyncService._pushPromptBatchSize) {
-          final end = (i + CloudSyncService._pushPromptBatchSize < promptList.length)
-              ? i + CloudSyncService._pushPromptBatchSize
-              : promptList.length;
-          final isLast = end == promptList.length;
-          final pushedRevs = await service._pushV2Batch(
-            client,
-            config,
-            mode: modeStr,
-            promptEntries: promptList.sublist(i, end),
-            documentsByScope: isLast ? pendingPushDocs : const {},
-          );
-          // 仅对未跳过远端冲突的作用域推进游标
-          for (final e in pushedRevs.entries) {
-            if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
-              nextRevisions[e.key] = e.value;
+        final chunks = <List<RemotePromptEntryRecord>>[
+          for (
+            var i = 0;
+            i < promptList.length;
+            i += CloudSyncService._pushPromptBatchSize
+          )
+            promptList.sublist(
+              i,
+              (i + CloudSyncService._pushPromptBatchSize < promptList.length)
+                  ? i + CloudSyncService._pushPromptBatchSize
+                  : promptList.length,
+            ),
+        ];
+        await CloudSyncTransport.runBounded<List<RemotePromptEntryRecord>, void>(
+          chunks,
+          (chunk, index) async {
+            final isLast = index == chunks.length - 1;
+            final pushedRevs = await service._pushV2Batch(
+              client,
+              config,
+              mode: modeStr,
+              promptEntries: chunk,
+              documentsByScope: isLast ? pendingPushDocs : const {},
+            );
+            // 仅对未跳过远端冲突的作用域推进游标，并发乱序响应时保留最大 revision
+            for (final e in pushedRevs.entries) {
+              if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
+                final prev = nextRevisions[e.key] ?? 0;
+                if (e.value > prev) {
+                  nextRevisions[e.key] = e.value;
+                }
+              }
             }
-          }
-        }
+          },
+          concurrency: CloudSyncTransport.defaultPushBatchConcurrency,
+        );
       } else {
         final pushedRevs = await service._pushV2Batch(
           client,
@@ -162,20 +202,26 @@ class _ApplyPlanRunner {
       }
     }
 
-    // -------------------- 4. 全模块去重下载缺失远端 Blob --------------------
+    // -------------------- 4. 全模块有界并发去重下载缺失远端 Blob --------------------
     var downloadedBlobs = 0;
     final downloadedBytesMap = <String, Uint8List>{};
     if (neededDownloadBlobs.isNotEmpty) {
       final hashList = neededDownloadBlobs.keys.toList(growable: false);
-      for (var i = 0; i < hashList.length; i++) {
-        final h = hashList[i];
-        status('正在下载文件 (${i + 1}/${hashList.length})...');
-        final bytes = await service._downloadBlob(client, config, h);
-        if (bytes != null) {
-          downloadedBytesMap[h] = bytes;
-          downloadedBlobs++;
-        }
-      }
+      var completed = 0;
+      status('正在下载文件 (0/${hashList.length})...');
+      await CloudSyncTransport.runBounded<String, void>(
+        hashList,
+        (h, _) async {
+          final bytes = await service._downloadBlob(client, config, h);
+          if (bytes != null) {
+            downloadedBytesMap[h] = bytes;
+            downloadedBlobs++;
+          }
+          completed++;
+          status('正在下载文件 ($completed/${hashList.length})...');
+        },
+        concurrency: CloudSyncTransport.defaultBlobConcurrency,
+      );
     }
 
     // -------------------- 5. 统一落盘并回调刷新宿主状态 --------------------
@@ -213,6 +259,9 @@ class _ApplyPlanRunner {
       scopeTombstones: nextTombstones,
       pushedDocDigests: nextDigests,
       pushedDocUpdatedAt: nextUpdatedAt,
+      sessionFingerprints: nextSessionFingerprints,
+      vectorFingerprints: nextVectorFingerprints,
+      skillResourceFingerprints: nextSkillResourceFingerprints,
       dailyRequestDate: today,
       dailyRequestCount: nextDailyCount,
     );

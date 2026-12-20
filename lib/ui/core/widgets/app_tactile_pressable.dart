@@ -2,9 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
+import '../theme/app_tokens.dart';
+import '../theme/theme_context_extensions.dart';
 
 /// 方案 C 按压深度与 3D 方向倾斜层级预设 (L1–L4)
 enum AppTactileTier {
@@ -91,6 +94,45 @@ class AppTactilePressable extends StatefulWidget {
   /// 是否允许在按下阶段向 [GestureDetector] 之外独立触发视觉反馈（如外部自有手势处理）
   final bool visualOnly;
 
+  /// 可选外部焦点节点
+  final FocusNode? focusNode;
+
+  /// 是否自动获取焦点
+  final bool autofocus;
+
+  /// 焦点状态变化回调
+  final ValueChanged<bool>? onFocusChange;
+
+  /// 键盘焦点环圆角（缺省使用 [AppRadius.md]）
+  final BorderRadius? focusBorderRadius;
+
+  /// 无障碍语义标签
+  final String? semanticLabel;
+
+  /// 无障碍语义提示
+  final String? semanticHint;
+
+  /// 无障碍语义当前值
+  final String? semanticValue;
+
+  /// 是否声明为按钮角色
+  final bool? semanticButton;
+
+  /// 是否声明为选中状态
+  final bool? semanticSelected;
+
+  /// 是否声明为展开状态
+  final bool? semanticExpanded;
+
+  /// 是否声明为开关切换状态
+  final bool? semanticToggled;
+
+  /// 是否创建独立语义容器
+  final bool semanticContainer;
+
+  /// 是否屏蔽子树语义
+  final bool excludeSemantics;
+
   const AppTactilePressable({
     super.key,
     required this.child,
@@ -106,6 +148,19 @@ class AppTactilePressable extends StatefulWidget {
     this.hitTestBehavior = HitTestBehavior.opaque,
     this.cancelMargin = 24.0,
     this.visualOnly = false,
+    this.focusNode,
+    this.autofocus = false,
+    this.onFocusChange,
+    this.focusBorderRadius,
+    this.semanticLabel,
+    this.semanticHint,
+    this.semanticValue,
+    this.semanticButton,
+    this.semanticSelected,
+    this.semanticExpanded,
+    this.semanticToggled,
+    this.semanticContainer = false,
+    this.excludeSemantics = false,
   });
 
   @override
@@ -127,6 +182,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   Offset _downGlobalPosition = Offset.zero;
   bool _insideScrollable = false;
   bool _reduceMotion = false;
+  bool _showFocusHighlight = false;
 
   double _fromScale = 1.0;
   double _fromRotX = 0.0;
@@ -147,6 +203,17 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   bool get _isInteractive =>
       widget.enabled &&
       (widget.visualOnly || widget.onTap != null || widget.onLongPress != null);
+
+  bool get _hasExplicitSemantics =>
+      widget.semanticLabel != null ||
+      widget.semanticHint != null ||
+      widget.semanticValue != null ||
+      widget.semanticButton != null ||
+      widget.semanticSelected != null ||
+      widget.semanticExpanded != null ||
+      widget.semanticToggled != null ||
+      widget.semanticContainer ||
+      widget.excludeSemantics;
 
   @override
   void initState() {
@@ -173,6 +240,9 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     super.didUpdateWidget(oldWidget);
     if (!_isInteractive && _activePointer != null) {
       _releasePointer(animate: !_reduceMotion);
+    }
+    if ((!_isInteractive || widget.visualOnly) && _showFocusHighlight) {
+      _showFocusHighlight = false;
     }
   }
 
@@ -370,6 +440,15 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     widget.onLongPress!();
   }
 
+  void _handleFocusChange(bool hasFocus) {
+    widget.onFocusChange?.call(hasFocus);
+  }
+
+  void _handleShowFocusHighlight(bool show) {
+    if (_showFocusHighlight == show) return;
+    setState(() => _showFocusHighlight = show);
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget content = AnimatedBuilder(
@@ -428,8 +507,63 @@ class _AppTactilePressableState extends State<AppTactilePressable>
         (_isInteractive && !widget.visualOnly
             ? SystemMouseCursors.click
             : MouseCursor.defer);
-    if (effectiveCursor != MouseCursor.defer) {
+
+    if (_isInteractive && !widget.visualOnly) {
+      if (_showFocusHighlight) {
+        content = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius:
+                widget.focusBorderRadius ?? BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: context.colors.borderFocus, width: 2.0),
+          ),
+          child: content,
+        );
+      }
+
+      content = FocusableActionDetector(
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        enabled: _isInteractive,
+        mouseCursor: effectiveCursor,
+        onFocusChange: _handleFocusChange,
+        onShowFocusHighlight: _handleShowFocusHighlight,
+        actions: widget.onTap != null
+            ? <Type, Action<Intent>>{
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) {
+                    _handleTap();
+                    return null;
+                  },
+                ),
+                ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                  onInvoke: (_) {
+                    _handleTap();
+                    return null;
+                  },
+                ),
+              }
+            : null,
+        child: content,
+      );
+    } else if (effectiveCursor != MouseCursor.defer) {
       content = MouseRegion(cursor: effectiveCursor, child: content);
+    }
+
+    if (!widget.visualOnly && _hasExplicitSemantics) {
+      content = Semantics(
+        container: widget.semanticContainer,
+        excludeSemantics: widget.excludeSemantics,
+        button: widget.semanticButton,
+        enabled: _isInteractive,
+        label: widget.semanticLabel,
+        hint: widget.semanticHint,
+        value: widget.semanticValue,
+        selected: widget.semanticSelected,
+        expanded: widget.semanticExpanded,
+        toggled: widget.semanticToggled,
+        child: content,
+      );
     }
 
     return content;
@@ -618,7 +752,10 @@ class _AppTactileIconMotionState extends State<AppTactileIconMotion>
           case AppTactileIconSemantic.download:
             // 向下轻顿 3dp 后回弹
             final p = _pulse(v);
-            return Transform.translate(offset: Offset(0, 3.0 * p), child: child);
+            return Transform.translate(
+              offset: Offset(0, 3.0 * p),
+              child: child,
+            );
           case AppTactileIconSemantic.star:
             // 星标放大 1.2x + 旋转 14°
             final p = _pulse(v);
@@ -631,10 +768,82 @@ class _AppTactileIconMotionState extends State<AppTactileIconMotion>
           case AppTactileIconSemantic.chevronRight:
             // 点击瞬间右推 4dp 后回弹
             final p = _pulse(v);
-            return Transform.translate(offset: Offset(4.0 * p, 0), child: child);
+            return Transform.translate(
+              offset: Offset(4.0 * p, 0),
+              child: child,
+            );
         }
       },
       child: widget.child,
     );
+  }
+}
+
+/// 在不改变子组件布局尺寸的前提下，将指针命中测试区域对称扩展至至少 [minWidth] × [minHeight]。
+///
+/// 适用于紧凑工具栏或卡片顶栏中的小型交互控件（如 `AppIconButton`、`AppSwitch`、`AppCheckbox`），
+/// 既满足 WCAG 2.2 SC 2.5.8 的 24×24 最小可点击热区，又不会撑大布局约束导致 `RenderFlex` 溢出。
+class AppMinHitTarget extends SingleChildRenderObjectWidget {
+  final double minWidth;
+  final double minHeight;
+
+  const AppMinHitTarget({
+    super.key,
+    this.minWidth = 24.0,
+    this.minHeight = 24.0,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderAppMinHitTarget(minWidth: minWidth, minHeight: minHeight);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    if (renderObject is _RenderAppMinHitTarget) {
+      renderObject
+        ..minWidth = minWidth
+        ..minHeight = minHeight;
+    }
+  }
+}
+
+class _RenderAppMinHitTarget extends RenderProxyBox {
+  double minWidth;
+  double minHeight;
+
+  _RenderAppMinHitTarget({required this.minWidth, required this.minHeight});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (size.isEmpty) return false;
+    final double dx = math.max(0.0, (minWidth - size.width) / 2.0);
+    final double dy = math.max(0.0, (minHeight - size.height) / 2.0);
+    if (dx == 0.0 && dy == 0.0) {
+      return super.hitTest(result, position: position);
+    }
+    final Rect expandedRect = Rect.fromLTRB(
+      -dx,
+      -dy,
+      size.width + dx,
+      size.height + dy,
+    );
+    if (!expandedRect.contains(position)) {
+      return false;
+    }
+    final Offset clampedPosition = Offset(
+      position.dx.clamp(0.0, math.max(0.0, size.width - 0.001)),
+      position.dy.clamp(0.0, math.max(0.0, size.height - 0.001)),
+    );
+    if (hitTestChildren(result, position: clampedPosition) ||
+        hitTestSelf(position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
   }
 }

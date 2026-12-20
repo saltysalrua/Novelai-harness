@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -15,6 +16,14 @@ import 'prompt_library_search.dart';
 import 'rerank_service.dart';
 import 'tag_dictionary_service.dart';
 import 'vector_quantizer.dart';
+
+/// 单个模型的轻量向量摘要（不读取 vec_int8 二进制列，用于云同步增量 diff 短路）
+typedef VectorModelSummary = ({
+  String modelKey,
+  int count,
+  int latestUpdatedAtMs,
+  String summaryDigest,
+});
 
 /// 个人词库向量索引同步状态快照
 class PromptLibraryVectorStats {
@@ -641,8 +650,103 @@ class PromptLibraryVectorService {
     return out;
   }
 
+  /// 单测可观测计数：记录单模型/全量向量导出次数（仅在启用 assert 的调试/测试环境下递增）
+  @visibleForTesting
+  static int debugExportModelVectorsCallCount = 0;
+
+  /// 轻量查询各模型的向量条数、最新更新时间与有序摘要指纹（不读取 vec_int8 BLOB）
+  Future<Map<String, VectorModelSummary>> listModelVectorSummaries() async {
+    final db = await _openDb();
+    final rows = db.select(
+      'SELECT entry_id, model_key, content_hash, dim, scale, length(vec_int8) AS vec_len, updated_at '
+      'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
+    );
+    final partsByModel = <String, List<String>>{};
+    final countByModel = <String, int>{};
+    final latestByModel = <String, int>{};
+
+    for (final row in rows) {
+      final entryId = row['entry_id'] as String?;
+      final modelKey = row['model_key'] as String?;
+      final hash = row['content_hash'] as String?;
+      final dim = (row['dim'] as num?)?.toInt() ?? 0;
+      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final vecLen = (row['vec_len'] as num?)?.toInt() ?? 0;
+      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      if (entryId == null ||
+          modelKey == null ||
+          hash == null ||
+          dim <= 0 ||
+          vecLen != dim) {
+        continue;
+      }
+      countByModel[modelKey] = (countByModel[modelKey] ?? 0) + 1;
+      final prevLatest = latestByModel[modelKey] ?? 0;
+      if (updatedAt > prevLatest) latestByModel[modelKey] = updatedAt;
+      partsByModel
+          .putIfAbsent(modelKey, () => <String>[])
+          .add('$entryId|$hash|$dim|$scale|$updatedAt');
+    }
+
+    final result = <String, VectorModelSummary>{};
+    for (final entry in partsByModel.entries) {
+      final mk = entry.key;
+      final digest = sha256.convert(utf8.encode(entry.value.join('\n'))).toString();
+      result[mk] = (
+        modelKey: mk,
+        count: countByModel[mk] ?? 0,
+        latestUpdatedAtMs: latestByModel[mk] ?? 0,
+        summaryDigest: digest,
+      );
+    }
+    return result;
+  }
+
+  /// 按单个 model_key 导出本地 Int8 向量记录（仅导出发生变更或待推送的模型）
+  Future<List<Map<String, dynamic>>> exportModelVectors(String modelKey) async {
+    assert(() {
+      debugExportModelVectorsCallCount++;
+      return true;
+    }());
+    final db = await _openDb();
+    final rows = db.select(
+      'SELECT entry_id, content_hash, dim, scale, vec_int8, updated_at '
+      'FROM entry_vectors WHERE model_key = ? ORDER BY entry_id ASC',
+      [modelKey],
+    );
+    final records = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final entryId = row['entry_id'] as String?;
+      final hash = row['content_hash'] as String?;
+      final dim = (row['dim'] as num?)?.toInt() ?? 0;
+      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final blob = row['vec_int8'];
+      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      if (entryId == null ||
+          hash == null ||
+          dim <= 0 ||
+          blob is! Uint8List ||
+          blob.length != dim) {
+        continue;
+      }
+      records.add({
+        'entryId': entryId,
+        'contentHash': hash,
+        'dim': dim,
+        'scale': scale,
+        'vecB64': base64Encode(blob),
+        'updatedAt': updatedAt,
+      });
+    }
+    return records;
+  }
+
   /// 导出本地全部模型下的 Int8 向量缓存（供云同步按 model_key 打包传输）
   Future<Map<String, List<Map<String, dynamic>>>> exportAllModelVectors() async {
+    assert(() {
+      debugExportModelVectorsCallCount++;
+      return true;
+    }());
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '

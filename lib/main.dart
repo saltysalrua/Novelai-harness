@@ -10,6 +10,7 @@ import 'data/services/window_state_service.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/core/context_l10n.dart';
 import 'ui/core/locale/app_locale_controller.dart';
+import 'ui/core/locale/web_document_lang.dart';
 import 'ui/core/theme/app_accent_controller.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/core/theme/frame_rate_controller.dart';
@@ -350,6 +351,12 @@ class NovelAiHarnessApp extends StatelessWidget {
                   // UI 缩放：浏览器式整体缩放 (Ctrl+=/-/0)，布局坐标系缩小后 Transform 放大，
                   // 只重建包裹层，不触发业务树重建。
                   builder: (context, child) {
+                    syncWebDocumentLang(
+                      Localizations.maybeLocaleOf(context),
+                      fallbackLocale:
+                          locale ??
+                          WidgetsBinding.instance.platformDispatcher.locale,
+                    );
                     // 不可变局部：闭包必须捕获原始 Navigator 子树，
                     // 若捕获可变变量会在赋值后指向自身造成无限嵌套 (栈溢出)
                     final Widget navigatorChild =

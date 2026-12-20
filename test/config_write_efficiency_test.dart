@@ -1,9 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/secret_store.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -199,4 +205,503 @@ void main() {
     final reloaded = await service.loadConfig();
     expect(reloaded.mobileDockConfig, customized);
   });
+
+  group('SecretStore 安全存储与旧明文迁移', () {
+    AppConfig buildCanaryConfig() {
+      return AppConfig(
+        novelAiKey: 'CANARY_NAI_KEY',
+        anySearchApiKey: 'CANARY_ANYSEARCH_KEY_312',
+        promptSyncToken: 'CANARY_SYNC_TOKEN_312',
+        cloudSyncE2eePassphrase: 'CANARY_E2EE_PASSPHRASE_312',
+        semanticSearch: const SemanticSearchConfig(
+          embeddingApiKey: 'CANARY_EMBEDDING_KEY_312',
+          rerankApiKey: 'CANARY_RERANK_KEY_312',
+        ),
+        llmProviders: const [
+          LlmProviderConfig(
+            id: 'deepseek',
+            name: 'DeepSeek',
+            baseUrl: 'https://api.deepseek.com/v1',
+            apiKey: 'CANARY_LLM_KEY',
+            activeModelId: 'deepseek-flash',
+            models: [LlmModelConfig(id: 'deepseek-flash', name: 'DeepSeek')],
+          ),
+        ],
+        activeLlmProviderId: 'deepseek',
+        mcpServers: const [
+          McpServerConfig(
+            id: 'mcp-http',
+            name: 'Remote MCP',
+            transport: McpTransportType.http,
+            url: 'https://mcp.example.com/sse',
+            headers: {'Authorization': 'Bearer CANARY_MCP_HEADER_312'},
+          ),
+          McpServerConfig(
+            id: 'mcp-stdio',
+            name: 'Local MCP',
+            transport: McpTransportType.stdio,
+            command: 'npx',
+            args: ['-y', 'demo-mcp'],
+            env: {'API_TOKEN': 'CANARY_MCP_ENV_312'},
+          ),
+        ],
+      );
+    }
+
+    test('默认 ConfigService 保存凭证时不向 SharedPreferences 写入任何明文密钥', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final defaultService = ConfigService();
+      await defaultService.saveConfig(buildCanaryConfig());
+
+      final prefs = await SharedPreferences.getInstance();
+      final allPrefsValues = stored.values.map((v) => v.toString()).join('\n');
+      expect(
+        prefs.getString('novelai_key') ?? '',
+        isNot(contains('CANARY_NAI_KEY')),
+      );
+      expect(
+        prefs.getString('anysearch_api_key') ?? '',
+        isNot(contains('CANARY_ANYSEARCH_KEY_312')),
+      );
+      expect(
+        prefs.getString('novelai_prompt_sync_token') ?? '',
+        isNot(contains('CANARY_SYNC_TOKEN_312')),
+      );
+      expect(
+        prefs.getString('novelai_cloud_sync_e2ee_passphrase') ?? '',
+        isNot(contains('CANARY_E2EE_PASSPHRASE_312')),
+      );
+      expect(
+        prefs.getString('novelai_semantic_embedding_api_key') ?? '',
+        isNot(contains('CANARY_EMBEDDING_KEY_312')),
+      );
+      expect(
+        prefs.getString('novelai_semantic_rerank_api_key') ?? '',
+        isNot(contains('CANARY_RERANK_KEY_312')),
+      );
+      expect(
+        prefs.getString('llm_providers_json') ?? '',
+        isNot(contains('CANARY_LLM_KEY')),
+      );
+      expect(
+        prefs.getString('llm_api_key') ?? '',
+        isNot(contains('CANARY_LLM_KEY')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('CANARY_MCP_HEADER_312')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('CANARY_MCP_ENV_312')),
+      );
+      expect(allPrefsValues, isNot(contains('CANARY_')));
+
+      final reloaded = await ConfigService().loadConfigTolerant();
+      expect(reloaded.novelAiKey, 'CANARY_NAI_KEY');
+      expect(reloaded.cloudSyncE2eePassphrase, 'CANARY_E2EE_PASSPHRASE_312');
+      expect(reloaded.llmProviders.single.apiKey, 'CANARY_LLM_KEY');
+      expect(
+        reloaded.mcpServers
+            .firstWhere((s) => s.id == 'mcp-http')
+            .headers['Authorization'],
+        'Bearer CANARY_MCP_HEADER_312',
+      );
+      expect(
+        reloaded.mcpServers
+            .firstWhere((s) => s.id == 'mcp-stdio')
+            .env['API_TOKEN'],
+        'CANARY_MCP_ENV_312',
+      );
+    });
+
+    test('注入隔离 SecretStore 时所有 LLM 与 MCP 凭证仅落入 SecretStore 且可删除清理', () async {
+      final isolatedMap = <String, String>{};
+      final isolatedStore = _InMemorySecretStore(isolatedMap);
+      final isolatedService = ConfigService(secretStore: isolatedStore);
+
+      final config = buildCanaryConfig();
+      await isolatedService.saveConfig(config);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('llm_providers_json') ?? '',
+        isNot(contains('CANARY_LLM_KEY')),
+      );
+      expect(
+        prefs.getString('llm_api_key') ?? '',
+        isNot(contains('CANARY_LLM_KEY')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('CANARY_MCP_HEADER_312')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('CANARY_MCP_ENV_312')),
+      );
+
+      final secretDump = isolatedMap.values.join('\n');
+      expect(secretDump, contains('CANARY_LLM_KEY'));
+      expect(secretDump, contains('CANARY_MCP_HEADER_312'));
+      expect(secretDump, contains('CANARY_MCP_ENV_312'));
+
+      final loaded = await isolatedService.loadConfigTolerant();
+      expect(loaded.llmProviders.single.apiKey, 'CANARY_LLM_KEY');
+      expect(
+        loaded.mcpServers
+            .firstWhere((s) => s.id == 'mcp-http')
+            .headers['Authorization'],
+        'Bearer CANARY_MCP_HEADER_312',
+      );
+      expect(
+        loaded.mcpServers
+            .firstWhere((s) => s.id == 'mcp-stdio')
+            .env['API_TOKEN'],
+        'CANARY_MCP_ENV_312',
+      );
+
+      // 移除 MCP 服务后应同步清理孤立的 SecretStore 键
+      await isolatedService.saveConfig(config.copyWith(mcpServers: const []));
+      expect(
+        isolatedMap.values.join('\n'),
+        isNot(contains('CANARY_MCP_HEADER_312')),
+      );
+      expect(
+        isolatedMap.values.join('\n'),
+        isNot(contains('CANARY_MCP_ENV_312')),
+      );
+    });
+
+    test('首次加载时懒迁移旧版 SharedPreferences 明文密钥并彻底清除明文键', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('novelai_key', 'LEGACY_NAI_KEY');
+      await prefs.setString('anysearch_api_key', 'LEGACY_ANYSEARCH_KEY');
+      await prefs.setString('novelai_prompt_sync_token', 'LEGACY_SYNC_TOKEN');
+      await prefs.setString(
+        'novelai_cloud_sync_e2ee_passphrase',
+        'LEGACY_E2EE_PASSPHRASE',
+      );
+      await prefs.setString(
+        'novelai_semantic_embedding_api_key',
+        'LEGACY_EMB_KEY',
+      );
+      await prefs.setString(
+        'novelai_semantic_rerank_api_key',
+        'LEGACY_RERANK_KEY',
+      );
+      await prefs.setString('llm_api_key', 'LEGACY_LLM_SINGLE_KEY');
+      await prefs.setString(
+        'llm_providers_json',
+        jsonEncode([
+          {
+            'id': 'deepseek',
+            'name': 'DeepSeek',
+            'baseUrl': 'https://api.deepseek.com/v1',
+            'protocol': 'openai',
+            'apiKey': 'LEGACY_PROVIDER_KEY',
+            'activeModelId': 'deepseek-flash',
+            'models': [
+              {'id': 'deepseek-flash', 'name': 'DeepSeek'},
+            ],
+          },
+        ]),
+      );
+      await prefs.setString(
+        'agent_mcp_servers_json',
+        jsonEncode([
+          {
+            'id': 'legacy-mcp',
+            'name': 'Legacy MCP',
+            'transport': 'http',
+            'url': 'https://mcp.example.com',
+            'headers': {'Authorization': 'Bearer LEGACY_MCP_TOKEN'},
+            'env': {'SECRET_ENV': 'LEGACY_MCP_ENV'},
+          },
+        ]),
+      );
+
+      final isolatedMap = <String, String>{};
+      final migrationService = ConfigService(
+        secretStore: _InMemorySecretStore(isolatedMap),
+      );
+      final loaded = await migrationService.loadConfigTolerant();
+
+      expect(loaded.novelAiKey, 'LEGACY_NAI_KEY');
+      expect(loaded.anySearchApiKey, 'LEGACY_ANYSEARCH_KEY');
+      expect(loaded.promptSyncToken, 'LEGACY_SYNC_TOKEN');
+      expect(loaded.cloudSyncE2eePassphrase, 'LEGACY_E2EE_PASSPHRASE');
+      expect(loaded.semanticSearch.embeddingApiKey, 'LEGACY_EMB_KEY');
+      expect(loaded.semanticSearch.rerankApiKey, 'LEGACY_RERANK_KEY');
+      expect(loaded.llmProviders.single.apiKey, 'LEGACY_PROVIDER_KEY');
+      expect(
+        loaded.mcpServers.single.headers['Authorization'],
+        'Bearer LEGACY_MCP_TOKEN',
+      );
+      expect(loaded.mcpServers.single.env['SECRET_ENV'], 'LEGACY_MCP_ENV');
+
+      // 迁移后 SharedPreferences 中不得残留任何旧明文键或明文值
+      expect(prefs.containsKey('novelai_key'), isFalse);
+      expect(prefs.containsKey('anysearch_api_key'), isFalse);
+      expect(prefs.containsKey('novelai_prompt_sync_token'), isFalse);
+      expect(prefs.containsKey('novelai_cloud_sync_e2ee_passphrase'), isFalse);
+      expect(prefs.containsKey('novelai_semantic_embedding_api_key'), isFalse);
+      expect(prefs.containsKey('novelai_semantic_rerank_api_key'), isFalse);
+      expect(prefs.containsKey('llm_api_key'), isFalse);
+      expect(
+        prefs.getString('llm_providers_json') ?? '',
+        isNot(contains('LEGACY_PROVIDER_KEY')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('LEGACY_MCP_TOKEN')),
+      );
+      expect(
+        prefs.getString('agent_mcp_servers_json') ?? '',
+        isNot(contains('LEGACY_MCP_ENV')),
+      );
+      expect(isolatedMap['novelai_key'], 'LEGACY_NAI_KEY');
+    });
+
+    test('系统密钥库不可用时抛出 SecretStoreException 且不降级写入明文也不泄露密钥值', () async {
+      final failingStore = FlutterSecureStorageSecretStore(
+        storage: _FailingFlutterSecureStorage(),
+      );
+      const secretValue = 'TOP_SECRET_CANARY_VALUE_999';
+
+      await expectLater(
+        failingStore.write('novelai_key', secretValue),
+        throwsA(
+          isA<SecretStoreException>().having(
+            (e) => e.toString(),
+            'toString',
+            isNot(contains(secretValue)),
+          ),
+        ),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('novelai_key'), isNull);
+    });
+
+    test('AndroidManifest.xml 禁用自动备份并配置排除 sharedpref 的备份规则', () {
+      final manifest = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
+      expect(manifest, contains('android:allowBackup="false"'));
+      expect(
+        manifest,
+        contains('android:fullBackupContent="@xml/backup_rules"'),
+      );
+      expect(
+        manifest,
+        contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
+      );
+
+      final backupRules = File(
+        'android/app/src/main/res/xml/backup_rules.xml',
+      ).readAsStringSync();
+      expect(backupRules, contains('domain="sharedpref"'));
+
+      final dataExtractionRules = File(
+        'android/app/src/main/res/xml/data_extraction_rules.xml',
+      ).readAsStringSync();
+      expect(dataExtractionRules, contains('domain="sharedpref"'));
+      expect(dataExtractionRules, contains('<cloud-backup>'));
+      expect(dataExtractionRules, contains('<device-transfer>'));
+    });
+
+    test('StudioViewModel 热更新检测能感知 LLM apiKey 与 MCP headers/env 变更', () {
+      const baseProvider = LlmProviderConfig(
+        id: 'deepseek',
+        name: 'DeepSeek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: 'key_one',
+        activeModelId: 'deepseek-flash',
+        models: [LlmModelConfig(id: 'deepseek-flash', name: 'DeepSeek')],
+      );
+      const baseMcp = McpServerConfig(
+        id: 'mcp-1',
+        name: 'Demo MCP',
+        transport: McpTransportType.http,
+        url: 'https://mcp.example.com',
+        headers: {'Authorization': 'Bearer tok_one', 'X-Mode': 'fast'},
+        env: {'TOKEN': 'env_one', 'MODE': 'prod'},
+      );
+      const oldConfig = AppConfig(
+        llmProviders: [baseProvider],
+        activeLlmProviderId: 'deepseek',
+        mcpServers: [baseMcp],
+      );
+
+      // 1. 仅修改 LLM apiKey 应触发 _harnessConfigChanged
+      final updatedKeyConfig = oldConfig.copyWith(
+        llmProviders: [baseProvider.copyWith(apiKey: 'key_two')],
+      );
+      expect(
+        StudioViewModel.harnessConfigChanged(oldConfig, updatedKeyConfig),
+        isTrue,
+      );
+      expect(
+        StudioViewModel.harnessConfigChanged(
+          oldConfig,
+          oldConfig.copyWith(llmProviders: [baseProvider.copyWith()]),
+        ),
+        isFalse,
+      );
+
+      // 2. 仅修改 MCP headers 或 env 应触发 _mcpServersChanged
+      final updatedHeadersConfig = oldConfig.copyWith(
+        mcpServers: [
+          baseMcp.copyWith(
+            headers: const {'Authorization': 'Bearer tok_two', 'X-Mode': 'fast'},
+          ),
+        ],
+      );
+      final updatedEnvConfig = oldConfig.copyWith(
+        mcpServers: [
+          baseMcp.copyWith(env: const {'TOKEN': 'env_two', 'MODE': 'prod'}),
+        ],
+      );
+      final reorderedHeadersConfig = oldConfig.copyWith(
+        mcpServers: [
+          baseMcp.copyWith(
+            headers: const {'X-Mode': 'fast', 'Authorization': 'Bearer tok_one'},
+          ),
+        ],
+      );
+      expect(
+        StudioViewModel.mcpServersChanged(oldConfig, updatedHeadersConfig),
+        isTrue,
+      );
+      expect(
+        StudioViewModel.mcpServersChanged(oldConfig, updatedEnvConfig),
+        isTrue,
+      );
+      expect(
+        StudioViewModel.mcpServersChanged(oldConfig, reorderedHeadersConfig),
+        isFalse,
+      );
+    });
+
+    test('macOS 默认禁用 Data Protection Keychain 以兼容 ad-hoc 签名沙盒构建', () {
+      final store = FlutterSecureStorageSecretStore();
+      final mOptions = store.debugStorage.mOptions;
+      expect(mOptions, isA<MacOsOptions>());
+      expect((mOptions as MacOsOptions).usesDataProtectionKeychain, isFalse);
+    });
+
+    test('OS 密钥库不可用时 loadConfig 优雅降级不阻断启动，saveConfig 不写明文密钥', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('novelai_prefix', 'masterpiece');
+      await prefs.setString('novelai_key', 'legacy_key');
+
+      final unavailableService = ConfigService(
+        secretStore: FlutterSecureStorageSecretStore(
+          storage: _FailingFlutterSecureStorage(),
+        ),
+      );
+
+      // 1. loadConfig 不抛错阻断启动，保留非敏感配置并记录可恢复告警
+      final loaded = await unavailableService.loadConfigTolerant();
+      expect(loaded.prefixPrompt, 'masterpiece');
+      expect(loaded.novelAiKey, 'legacy_key');
+      expect(unavailableService.secretStoreWarning, isNotNull);
+      // 迁移失败时不得擦除旧明文键
+      expect(prefs.getString('novelai_key'), 'legacy_key');
+
+      // 2. 无密钥配置保存非敏感设置时应成功且不阻断
+      await unavailableService.saveConfig(
+        const AppConfig(prefixPrompt: 'best quality'),
+      );
+      expect(prefs.getString('novelai_prefix'), 'best quality');
+      expect(unavailableService.secretStoreWarning, isNotNull);
+
+      // 3. 保存含非空密钥的配置时：非敏感设置仍落盘，绝不向 SharedPreferences 写入新明文密钥，并抛出 SecretStoreException
+      await expectLater(
+        unavailableService.saveConfig(
+          const AppConfig(
+            prefixPrompt: 'highres',
+            novelAiKey: 'new_unsaved_key',
+          ),
+        ),
+        throwsA(
+          isA<SecretStoreException>().having(
+            (e) => e.toString(),
+            'toString',
+            isNot(contains('new_unsaved_key')),
+          ),
+        ),
+      );
+      expect(prefs.getString('novelai_prefix'), 'highres');
+      expect(
+        stored.values.map((v) => v.toString()).join('\n'),
+        isNot(contains('new_unsaved_key')),
+      );
+    });
+  });
+}
+
+class _InMemorySecretStore implements SecretStore {
+  _InMemorySecretStore(this._store);
+  final Map<String, String> _store;
+
+  @override
+  Future<String?> read(String key) async => _store[key];
+
+  @override
+  Future<void> write(String key, String value) async => _store[key] = value;
+
+  @override
+  Future<void> delete(String key) async => _store.remove(key);
+}
+
+class _FailingFlutterSecureStorage extends FlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(
+      code: 'SECRET_SERVICE_UNAVAILABLE',
+      message: 'org.freedesktop.secrets daemon is not running',
+    );
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(
+      code: 'SECRET_SERVICE_UNAVAILABLE',
+      message: 'org.freedesktop.secrets daemon is not running',
+    );
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(
+      code: 'SECRET_SERVICE_UNAVAILABLE',
+      message: 'org.freedesktop.secrets daemon is not running',
+    );
+  }
 }

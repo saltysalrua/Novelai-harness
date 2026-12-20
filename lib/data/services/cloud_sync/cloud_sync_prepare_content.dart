@@ -413,7 +413,6 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
     final localDocs = <String, CloudSyncDocumentRecord>{};
     final currentDigests = <String, String>{};
-    final localSkillBlobs = <String, CloudPendingBlob>{};
 
     for (final preset in localConfig.presets) {
       if (preset.isBuiltin) continue;
@@ -454,6 +453,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       currentDigests[key] = digest;
     }
 
+    final preparedSkillFingerprints = <String, SkillResourceFingerprint>{};
+    final skillResourceSourcesByHash =
+        <String, ({Skill skill, String relPath, String ext})>{};
+
     for (final skill in localConfig.customSkills) {
       if (skill.isBuiltin) continue;
       final key = 'skill:${skill.id}';
@@ -463,19 +466,50 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           skill.resourcePaths.isNotEmpty) {
         for (final relPath in skill.resourcePaths) {
           try {
-            final bytes = await skillPkgSvc.readResource(skill, relPath);
-            if (bytes.isNotEmpty && bytes.length <= CloudSyncService._maxBlobBytes) {
-              final h = CloudSyncCodecs.sha256Bytes(bytes);
-              resourceHashes[relPath] = h;
+            final fpKey = '${skill.packageId}::$relPath';
+            final stat = await skillPkgSvc.statResource(skill, relPath);
+            String? hash;
+            if (stat != null &&
+                stat.size > 0 &&
+                stat.size <= CloudSyncService._maxBlobBytes) {
+              final modMs = stat.modified.toUtc().millisecondsSinceEpoch;
+              final cached = state.skillResourceFingerprints[fpKey];
+              if (cached != null &&
+                  cached.matches(sizeBytes: stat.size, modifiedMs: modMs)) {
+                hash = cached.sha256;
+                preparedSkillFingerprints[fpKey] = cached;
+              } else {
+                final bytes = await skillPkgSvc.readResource(skill, relPath);
+                if (bytes.isNotEmpty &&
+                    bytes.length <= CloudSyncService._maxBlobBytes) {
+                  hash = CloudSyncCodecs.sha256Bytes(bytes);
+                  preparedSkillFingerprints[fpKey] = SkillResourceFingerprint(
+                    sizeBytes: stat.size,
+                    modifiedMs: modMs,
+                    sha256: hash,
+                  );
+                }
+              }
+            } else if (stat == null) {
+              final bytes = await skillPkgSvc.readResource(skill, relPath);
+              if (bytes.isNotEmpty &&
+                  bytes.length <= CloudSyncService._maxBlobBytes) {
+                hash = CloudSyncCodecs.sha256Bytes(bytes);
+              }
+            }
+            if (hash != null) {
+              resourceHashes[relPath] = hash;
               final ext = p
                   .extension(relPath)
                   .replaceAll('.', '')
                   .toLowerCase();
-              localSkillBlobs[h] = CloudPendingBlob(
-                hash: h,
-                bytes: bytes,
-                ext: ext.isNotEmpty ? ext : 'bin',
-                mimeType: CloudSyncService._mimeFromExt(ext),
+              skillResourceSourcesByHash.putIfAbsent(
+                hash,
+                () => (
+                  skill: skill,
+                  relPath: relPath,
+                  ext: ext.isNotEmpty ? ext : 'bin',
+                ),
               );
             }
           } catch (_) {}
@@ -526,7 +560,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       prevDigests: prevDigests,
       baseTombstones: effectiveTombs,
       remoteDocs: remoteDocs,
-      localBlobs: localSkillBlobs,
+      skillResourceFingerprints: preparedSkillFingerprints,
+      skillResourceSourcesByHash: skillResourceSourcesByHash,
       describeItem: (key, local, remote) {
         final activeRemote = (remote != null && !remote.isDeleted)
             ? remote

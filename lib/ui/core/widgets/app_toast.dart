@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
+import '../context_l10n.dart';
 import '../theme/app_haptics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_tokens.dart';
 import '../theme/theme_context_extensions.dart';
+import 'app_icon_button.dart';
 import 'app_tactile_pressable.dart';
 
 /// Toast 与堆叠横幅的语义色调
@@ -67,121 +70,127 @@ class AppToastCard extends StatelessWidget {
     final colors = context.colors;
     final (Color accentColor, IconData defaultIcon) = switch (tone) {
       AppToastTone.info => (colors.info, Icons.info_outline_rounded),
-      AppToastTone.success => (colors.success, Icons.check_circle_outline_rounded),
+      AppToastTone.success => (
+        colors.success,
+        Icons.check_circle_outline_rounded,
+      ),
       AppToastTone.warning => (colors.warning, Icons.warning_amber_rounded),
       AppToastTone.error => (colors.error, Icons.error_outline_rounded),
     };
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Material(
-        color: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: colors.borderDefault),
-            boxShadow: context.shadowElevated,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: title != null
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: EdgeInsets.only(top: title != null ? 1 : 0),
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm + 2),
-                  ),
-                  child: Icon(
-                    icon ?? defaultIcon,
-                    size: 15,
-                    color: accentColor,
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            decoration: BoxDecoration(
+              color: colors.cardBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.borderDefault),
+              boxShadow: context.shadowElevated,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: title != null
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: title != null ? 1 : 0),
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                    ),
+                    child: Icon(
+                      icon ?? defaultIcon,
+                      size: 15,
+                      color: accentColor,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null && title!.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title != null && title!.isNotEmpty) ...[
+                        Text(
+                          title!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
                       Text(
-                        title!,
-                        maxLines: 1,
+                        message,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
+                          fontSize: 12.5,
+                          height: 1.35,
+                          color: title != null
+                              ? colors.textSecondary
+                              : colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
                     ],
-                    Text(
-                      message,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.35,
-                        color: title != null
-                            ? colors.textSecondary
-                            : colors.textPrimary,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                AppTactilePressable(
-                  tier: AppTactileTier.button,
-                  hapticTier: AppHapticTier.light,
-                  onTap: onAction,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Text(
-                      actionLabel!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.primary,
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  AppTactilePressable(
+                    tier: AppTactileTier.button,
+                    hapticTier: AppHapticTier.light,
+                    semanticContainer: true,
+                    semanticButton: true,
+                    semanticLabel: actionLabel,
+                    onTap: onAction,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        actionLabel!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.primary,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-              if (onDismiss != null) ...[
-                const SizedBox(width: AppSpacing.xs),
-                AppTactilePressable(
-                  tier: AppTactileTier.micro,
-                  hapticTier: AppHapticTier.light,
-                  onTap: onDismiss,
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 15,
-                      color: colors.textMuted,
-                    ),
+                ],
+                if (onDismiss != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    variant: AppIconButtonVariant.ghost,
+                    size: 24,
+                    iconSize: 15,
+                    iconColor: colors.textMuted,
+                    semanticsLabel: context.maybeL10n?.close ?? 'Close',
+                    onPressed: onDismiss,
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -264,6 +273,22 @@ VoidCallback showAppToast(
   );
 
   overlay.insert(entry);
+  final announcementParts = <String>[
+    if (title != null && title.trim().isNotEmpty) title.trim(),
+    if (message.trim().isNotEmpty) message.trim(),
+  ];
+  if (announcementParts.isNotEmpty) {
+    final view = View.maybeOf(context);
+    if (view != null) {
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          view,
+          announcementParts.join(': '),
+          Directionality.of(context),
+        ),
+      );
+    }
+  }
   switch (tone) {
     case AppToastTone.success:
       AppHaptics.light();

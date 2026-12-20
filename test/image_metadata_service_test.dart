@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -6,6 +7,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 
 void main() {
+  _registerBoundedDecompressionTests();
   group('ImageMetadataService Tests', () {
     test('isPngHeader returns true for valid PNG and false otherwise', () {
       final validPng = Uint8List.fromList([
@@ -725,4 +727,97 @@ Map<String, List<String>> _chunkKeywordsByType(Uint8List png) {
     offset += 12 + length;
   }
   return result;
+}
+
+void _registerBoundedDecompressionTests() {
+  group('ImageMetadataService Bounded Decompression Security Tests', () {
+    Uint8List buildPngChunk(String type, Uint8List data) {
+      final out = BytesBuilder(copy: false);
+      final len = ByteData(4)..setUint32(0, data.length);
+      out.add(len.buffer.asUint8List());
+      final typeBytes = latin1.encode(type);
+      out.add(typeBytes);
+      out.add(data);
+      // CRC32 placeholder (extractPngTextData parses chunk length/type/data)
+      out.add(const [0, 0, 0, 0]);
+      return out.toBytes();
+    }
+
+    Uint8List injectChunksBeforeIend(Uint8List basePng, List<Uint8List> chunks) {
+      // Base PNG ends with 12-byte IEND chunk.
+      final splitAt = basePng.length - 12;
+      final out = BytesBuilder(copy: false);
+      out.add(basePng.sublist(0, splitAt));
+      for (final c in chunks) {
+        out.add(c);
+      }
+      out.add(basePng.sublist(splitAt));
+      return out.toBytes();
+    }
+
+    test('skips 64 MiB zTXt and iTXt zlib bombs while preserving valid tEXt chunks', () {
+      const targetBytes = 64 * 1024 * 1024;
+      final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x41);
+      final zData = ZLibCodec().encode(bombRaw);
+
+      final zTxtData = BytesBuilder(copy: false)
+        ..add(latin1.encode('Comment'))
+        ..addByte(0)
+        ..addByte(0) // zlib compression method
+        ..add(zData);
+
+      final iTxtData = BytesBuilder(copy: false)
+        ..add(latin1.encode('Description'))
+        ..addByte(0)
+        ..addByte(1) // compressed
+        ..addByte(0) // zlib compression method
+        ..addByte(0) // empty language tag
+        ..addByte(0) // empty translated keyword
+        ..add(zData);
+
+      final baseImage = img.Image(width: 16, height: 16);
+      baseImage.textData = {'Software': 'NovelAI'};
+      final basePng = Uint8List.fromList(img.encodePng(baseImage));
+
+      final craftedPng = injectChunksBeforeIend(basePng, [
+        buildPngChunk('zTXt', zTxtData.toBytes()),
+        buildPngChunk('iTXt', iTxtData.toBytes()),
+      ]);
+
+      final extracted = ImageMetadataService.extractPngTextData(craftedPng);
+      expect(extracted.containsKey('Comment'), isFalse);
+      expect(extracted.containsKey('Description'), isFalse);
+      expect(extracted['Software'], equals('NovelAI'));
+    });
+
+    test('rejects oversized gzip bomb in stealth alpha LSB metadata', () {
+      const targetBytes = 8 * 1024 * 1024; // > 4 MiB stealth cap
+      final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x42);
+      final gzBomb = Uint8List.fromList(gzip.encode(bombRaw));
+
+      final magic = utf8.encode('stealth_pngcomp');
+      final bitLenBytes = ByteData(4)..setInt32(0, gzBomb.length * 8);
+      final payload = Uint8List.fromList([
+        ...magic,
+        ...bitLenBytes.buffer.asUint8List(),
+        ...gzBomb,
+      ]);
+
+      // Need width * height >= payload.length * 8 bits
+      final totalBits = payload.length * 8;
+      const height = 256;
+      final width = (totalBits + height - 1) ~/ height;
+      final stealthImg = img.Image(width: width, height: height, numChannels: 4);
+      for (var bitIndex = 0; bitIndex < totalBits; bitIndex++) {
+        final byte = payload[bitIndex ~/ 8];
+        final bit = (byte >> (7 - (bitIndex % 8))) & 1;
+        final x = bitIndex ~/ height;
+        final y = bitIndex % height;
+        stealthImg.setPixelRgba(x, y, 0, 0, 0, 254 | bit);
+      }
+
+      final pngBytes = Uint8List.fromList(img.encodePng(stealthImg));
+      expect(ImageMetadataService.extractStealthMetadataText(pngBytes), isNull);
+    });
+  });
 }

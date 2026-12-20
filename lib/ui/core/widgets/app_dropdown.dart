@@ -298,6 +298,11 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         maxTiltDeg: 6.0,
         hapticTier: AppHapticTier.selection,
         enabled: widget.enabled,
+        focusBorderRadius: BorderRadius.circular(radius),
+        semanticContainer: true,
+        semanticButton: true,
+        semanticExpanded: _isOpen,
+        semanticValue: currentItem.label,
         onTap: widget.enabled
             ? () => _openPopover(triggerContext, effectiveItems, fontSize)
             : null,
@@ -406,7 +411,8 @@ class _AppDropdownPopoverSheetState<T>
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
               child: AppSearchField(
-                hintText: context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
+                hintText:
+                    context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
                 debounceDuration: Duration.zero,
                 onChanged: (q) =>
                     setState(() => _query = q.trim().toLowerCase()),
@@ -435,11 +441,19 @@ class _AppDropdownPopoverSheetState<T>
                       return Tooltip(
                         message: item.tooltip ?? item.label,
                         waitDuration: AppMotionDurations.verySlow,
+                        excludeFromSemantics: true,
                         child: AppTactilePressable(
                           tier: AppTactileTier.row,
                           pressScale: 0.97,
                           maxTiltDeg: 3.0,
                           hapticTier: AppHapticTier.light,
+                          focusBorderRadius: BorderRadius.circular(
+                            AppRadius.md,
+                          ),
+                          semanticContainer: true,
+                          semanticButton: true,
+                          semanticSelected: isSelected,
+                          semanticLabel: item.label,
                           onTap: () => Navigator.of(
                             context,
                           ).pop<({T value})>((value: item.value)),

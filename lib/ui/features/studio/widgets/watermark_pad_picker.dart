@@ -125,7 +125,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 icon: Icons.auto_awesome,
                 tooltip: l10n.watermarkSmartPositionTooltip,
                 variant: AppIconButtonVariant.ghost,
-                size: 22,
+                size: 24,
                 iconSize: 13,
                 iconColor: colors.primary,
                 radius: 4,

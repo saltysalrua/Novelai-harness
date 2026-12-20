@@ -2435,7 +2435,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryCategoryAll => '全部';
 
   @override
-  String get libraryExportCopied => '已复制词库 JSON 数据到剪贴板，可粘贴备份或分享';
+  String get libraryExportCopied =>
+      '已复制词库 JSON 到剪贴板（不含本机预览图与参考图路径，完整图片备份请使用云同步）';
 
   @override
   String libraryExportFailed(String error) {
@@ -6173,4 +6174,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsMobileDockItemMore => '更多';
+
+  @override
+  String get sessionMoreActions => '更多操作';
+
+  @override
+  String get resizeDecreaseTooltip => '减小尺寸';
+
+  @override
+  String get resizeResetTooltip => '重置尺寸';
+
+  @override
+  String get resizeIncreaseTooltip => '增大尺寸';
 }

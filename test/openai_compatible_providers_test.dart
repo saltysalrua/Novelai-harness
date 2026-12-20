@@ -599,7 +599,14 @@ void main() {
         'novelai_enable_image_persistence': false,
         'llm_api_key': 'synthetic-unused-key',
         'llm_providers_json': jsonEncode(
-          providers.map((provider) => provider.toJson()).toList(),
+          providers
+              .map(
+                (provider) => {
+                  ...provider.toJson(),
+                  if (provider.apiKey.isNotEmpty) 'apiKey': provider.apiKey,
+                },
+              )
+              .toList(),
         ),
         'active_llm_provider_id': active.id,
         'novelai_compaction_provider_id': summary.id,

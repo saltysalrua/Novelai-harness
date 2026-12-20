@@ -1,11 +1,9 @@
-import 'dart:io';
-
 import '../types.dart';
 import '../../../data/models/novelai_models.dart';
 import '../../../data/repositories/novelai_repository.dart';
-import '../../../data/services/anlas_calculator.dart';
 import '../../../data/services/config_service.dart';
 import 'agent_tool.dart';
+import 'local_image_path_guard.dart';
 import 'novelai_tools.dart';
 
 /// AI 整图编辑工具：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
@@ -135,25 +133,26 @@ class AiEditImageTool extends AgentTool {
       // 1. 解析目标底图
       NaiGeneratedImage? targetImage;
       final imagePath = args['image_path'] as String?;
-      if (imagePath != null && imagePath.isNotEmpty) {
-        final file = File(imagePath);
-        if (!file.existsSync()) {
+      if (imagePath != null && imagePath.trim().isNotEmpty) {
+        final loaded = await LocalImagePathGuard.loadValidatedImage(
+          rawPath: imagePath,
+          allowedRoots: [config.saveDirectory],
+        );
+        if (!loaded.isValid) {
           return ToolResult(
             toolCallId: toolCallId,
-            content: '错误：本地图片不存在: $imagePath',
+            content: loaded.errorMessage!,
             isError: true,
           );
         }
-        final bytes = await file.readAsBytes();
-        final dims = await AnlasCalculator.decodeImageDimensions(bytes);
         targetImage = NaiGeneratedImage(
           id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: bytes,
-          localFilePath: imagePath,
+          bytes: loaded.bytes!,
+          localFilePath: loaded.canonicalPath!,
           params: NaiGenerationParams(
             prompt: '',
-            width: dims?.width ?? 1024,
-            height: dims?.height ?? 1024,
+            width: loaded.width!,
+            height: loaded.height!,
           ),
           createdAt: DateTime.now(),
           seed: 0,

@@ -206,14 +206,12 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
         final item = widget.items[index];
         final isSelected = index == widget.selectedIndex;
 
-        return MouseRegion(
+        return _AutocompleteItemTile(
           key: index < _itemKeys.length ? _itemKeys[index] : null,
+          isSelected: isSelected,
           onHover: (event) => _handlePointerHover(event, index),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => widget.onSelect(item),
-            child: widget.itemBuilder(ctx, item, index, isSelected),
-          ),
+          onSelect: () => widget.onSelect(item),
+          child: widget.itemBuilder(ctx, item, index, isSelected),
         );
       },
     );
@@ -255,6 +253,79 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
         );
       },
       child: panel,
+    );
+  }
+}
+
+class _AutocompleteItemTile extends StatefulWidget {
+  final bool isSelected;
+  final ValueChanged<PointerHoverEvent> onHover;
+  final VoidCallback onSelect;
+  final Widget child;
+
+  const _AutocompleteItemTile({
+    super.key,
+    required this.isSelected,
+    required this.onHover,
+    required this.onSelect,
+    required this.child,
+  });
+
+  @override
+  State<_AutocompleteItemTile> createState() => _AutocompleteItemTileState();
+}
+
+class _AutocompleteItemTileState extends State<_AutocompleteItemTile> {
+  bool _showFocusHighlight = false;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onSelect,
+      child: widget.child,
+    );
+
+    if (_showFocusHighlight) {
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: context.colors.borderFocus, width: 2.0),
+        ),
+        child: content,
+      );
+    }
+
+    return Semantics(
+      button: true,
+      selected: widget.isSelected,
+      child: MouseRegion(
+        onHover: widget.onHover,
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowFocusHighlight: (show) {
+            if (_showFocusHighlight != show) {
+              setState(() => _showFocusHighlight = show);
+            }
+          },
+          actions: <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onSelect();
+                return null;
+              },
+            ),
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) {
+                widget.onSelect();
+                return null;
+              },
+            ),
+          },
+          child: content,
+        ),
+      ),
     );
   }
 }

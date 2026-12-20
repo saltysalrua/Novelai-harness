@@ -97,8 +97,7 @@ class AppTheme {
           ? null
           : accent?.seed,
       variant: accent?.variant ?? AppAccentVariant.tonalSpot,
-      backgroundMode:
-          accent?.backgroundMode ?? AppBackgroundMode.defaultNotion,
+      backgroundMode: accent?.backgroundMode ?? AppBackgroundMode.defaultNotion,
       customBackground: isDark
           ? accent?.customDarkBackground
           : accent?.customLightBackground,
@@ -194,7 +193,9 @@ class AppTheme {
               onSurfaceVariant: colors.textSecondary,
             ),
       hoverColor: Colors.transparent,
-      focusColor: Colors.transparent,
+      focusColor: colors.borderFocus.withValues(
+        alpha: effectiveDark ? 0.28 : 0.18,
+      ),
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,

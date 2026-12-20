@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../../models/prompt_library_models.dart';
 import '../../models/prompt_library_sync_models.dart';
+import '../path_confinement.dart';
 
 /// 本地图片哈希信息
 typedef LocalPreviewHashInfo = ({String hash, String ext});
@@ -15,6 +16,59 @@ typedef LocalPreviewHashInfo = ({String hash, String ext});
 /// 云同步 v1/v2 共用的配置校验、HTTP JSON 解码、文件哈希缓存与扩展名嗅探工具
 abstract final class CloudSyncTransport {
   static final RegExp _namespacePattern = RegExp(r'^[a-zA-Z0-9._-]+$');
+
+  /// Blob 上传/下载默认并发上限（避免内存峰值与 Cloudflare Worker 限流）
+  static const int defaultBlobConcurrency = 4;
+
+  /// 分批 Push 默认并发上限（降低 D1 写入竞争）
+  static const int defaultPushBatchConcurrency = 2;
+
+  /// 以有界并发度 [concurrency] 执行异步任务列表，保持结果与输入同序。
+  /// 首个任务抛出异常后立即停止领取新任务，等待已在途任务结束后抛出首个异常。
+  static Future<List<R>> runBounded<T, R>(
+    List<T> items,
+    Future<R> Function(T item, int index) task, {
+    int concurrency = defaultBlobConcurrency,
+  }) async {
+    if (items.isEmpty) return const [];
+    final effectiveConcurrency = concurrency < 1
+        ? 1
+        : (concurrency > items.length ? items.length : concurrency);
+    final results = List<R?>.filled(items.length, null);
+    var nextIndex = 0;
+    Object? firstError;
+    StackTrace? firstStackTrace;
+
+    Future<void> worker() async {
+      while (firstError == null) {
+        final current = nextIndex;
+        if (current >= items.length) break;
+        nextIndex = current + 1;
+        try {
+          results[current] = await task(items[current], current);
+        } catch (e, st) {
+          if (firstError == null) {
+            firstError = e;
+            firstStackTrace = st;
+          }
+          break;
+        }
+      }
+    }
+
+    await Future.wait(
+      List<Future<void>>.generate(effectiveConcurrency, (_) => worker()),
+    );
+
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStackTrace!);
+    }
+    return List<R>.generate(
+      items.length,
+      (i) => results[i] as R,
+      growable: false,
+    );
+  }
 
   static void validateConfig({
     required String endpoint,
@@ -123,12 +177,31 @@ abstract final class CloudSyncTransport {
 
   static Future<Map<String, LocalPreviewHashInfo>> collectLocalPathHashes(
     Set<String> uniquePaths,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) async {
+    Map<String, PromptPreviewHashCacheEntry> hashCache, {
+    Iterable<String>? allowedRoots,
+  }) async {
+    final canonicalRoots = allowedRoots != null
+        ? PathConfinement.canonicalizeExistingDirs(allowedRoots)
+        : null;
+    if (allowedRoots != null &&
+        (canonicalRoots == null || canonicalRoots.isEmpty)) {
+      return const <String, LocalPreviewHashInfo>{};
+    }
+
     final result = <String, LocalPreviewHashInfo>{};
     for (final rawPath in uniquePaths) {
-      final file = File(rawPath);
-      if (!file.existsSync()) continue;
+      final File file;
+      if (canonicalRoots != null) {
+        final confined = PathConfinement.resolveConfinedFile(
+          rawPath,
+          canonicalRoots,
+        );
+        if (confined == null) continue;
+        file = confined;
+      } else {
+        file = File(rawPath);
+        if (!file.existsSync()) continue;
+      }
       try {
         final stat = await file.stat();
         final modMs = stat.modified.millisecondsSinceEpoch;
@@ -157,15 +230,24 @@ abstract final class CloudSyncTransport {
 
   static Map<String, String> buildHashToLocalPath(
     Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) {
+    Map<String, PromptPreviewHashCacheEntry> hashCache, {
+    Iterable<String>? allowedRoots,
+  }) {
+    final canonicalRoots = allowedRoots != null
+        ? PathConfinement.canonicalizeExistingDirs(allowedRoots)
+        : null;
     final map = <String, String>{};
     for (final e in localPathHashes.entries) {
       map.putIfAbsent(e.value.hash, () => e.key);
     }
     for (final cached in hashCache.entries) {
       if (map.containsKey(cached.value.sha256)) continue;
-      if (File(cached.key).existsSync()) {
+      if (canonicalRoots != null) {
+        if (PathConfinement.resolveConfinedFile(cached.key, canonicalRoots) !=
+            null) {
+          map[cached.value.sha256] = cached.key;
+        }
+      } else if (File(cached.key).existsSync()) {
         map[cached.value.sha256] = cached.key;
       }
     }

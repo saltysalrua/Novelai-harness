@@ -2603,7 +2603,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryExportCopied =>
-      'Copied prompt library JSON to clipboard for backup or sharing';
+      'Copied prompt library JSON to clipboard (local preview/reference image paths are omitted; use Cloud Sync for full image backup)';
 
   @override
   String libraryExportFailed(String error) {
@@ -6568,4 +6568,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMobileDockItemMore => 'More';
+
+  @override
+  String get sessionMoreActions => 'More actions';
+
+  @override
+  String get resizeDecreaseTooltip => 'Decrease size';
+
+  @override
+  String get resizeResetTooltip => 'Reset size';
+
+  @override
+  String get resizeIncreaseTooltip => 'Increase size';
 }
