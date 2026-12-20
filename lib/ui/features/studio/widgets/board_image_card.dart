@@ -213,7 +213,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                     AppIconButton(
                       icon: Icons.close_rounded,
                       tooltip: context.l10n.boardImageCardRemoveTooltip,
-                      size: 20,
+                      size: 24,
                       iconSize: 14,
                       variant: AppIconButtonVariant.ghost,
                       iconColor: Colors.white70,

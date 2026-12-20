@@ -143,6 +143,7 @@ class AppWindowButton extends StatefulWidget {
 
 class _AppWindowButtonState extends State<AppWindowButton> {
   bool _isHovered = false;
+  bool _showFocusHighlight = false;
 
   @override
   Widget build(BuildContext context) {
@@ -160,23 +161,66 @@ class _AppWindowButtonState extends State<AppWindowButton> {
       }
     }
 
-    return Tooltip(
-      message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 600),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onPressed,
-          child: Container(
-            width: widget.width,
-            height: widget.height,
-            color: backgroundColor,
-            alignment: Alignment.center,
-            child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
-          ),
+    Widget button = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onPressed,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        color: backgroundColor,
+        alignment: Alignment.center,
+        child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
+      ),
+    );
+
+    if (_showFocusHighlight) {
+      button = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.borderFocus, width: 2.0),
         ),
+        child: button,
+      );
+    }
+
+    button = FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (hovered) {
+        if (_isHovered != hovered) {
+          setState(() => _isHovered = hovered);
+        }
+      },
+      onShowFocusHighlight: (show) {
+        if (_showFocusHighlight != show) {
+          setState(() => _showFocusHighlight = show);
+        }
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed();
+            return null;
+          },
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed();
+            return null;
+          },
+        ),
+      },
+      child: button,
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: widget.tooltip,
+      child: Tooltip(
+        message: widget.tooltip,
+        waitDuration: const Duration(milliseconds: 600),
+        excludeFromSemantics: true,
+        child: button,
       ),
     );
   }

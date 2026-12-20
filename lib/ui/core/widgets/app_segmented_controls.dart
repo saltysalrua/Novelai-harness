@@ -481,6 +481,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       maxTiltDeg: 5.0,
       hapticTier: AppHapticTier.light,
       enabled: widget.onValueChanged != null,
+      focusBorderRadius: BorderRadius.circular(widget.radius),
       onTap: widget.onValueChanged != null
           ? () => widget.onValueChanged!(item.value)
           : null,
@@ -808,7 +809,9 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
 
     if (!animate || disableAnimations || startRect == null) {
       // 布局尺寸微调（如滚动条显隐）若发生在滑动动画进行中，仅修正终点矩形而不掐断动画
-      if (!disableAnimations && _slideController.isAnimating && startRect != null) {
+      if (!disableAnimations &&
+          _slideController.isAnimating &&
+          startRect != null) {
         if (_toRect != targetRect) {
           setState(() => _toRect = targetRect);
         }
@@ -878,16 +881,10 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
         if (i > 0 && widget.spacing > 0) SizedBox(width: widget.spacing),
         if (widget.expand)
           Expanded(
-            child: KeyedSubtree(
-              key: _itemKeys[i],
-              child: widget.children[i],
-            ),
+            child: KeyedSubtree(key: _itemKeys[i], child: widget.children[i]),
           )
         else
-          KeyedSubtree(
-            key: _itemKeys[i],
-            child: widget.children[i],
-          ),
+          KeyedSubtree(key: _itemKeys[i], child: widget.children[i]),
       ],
     ];
 

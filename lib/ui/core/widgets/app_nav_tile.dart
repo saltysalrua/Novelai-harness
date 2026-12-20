@@ -163,6 +163,10 @@ class _AppNavTileState extends State<AppNavTile> {
               : AppTactileTier.row,
           hapticTier: AppHapticTier.selection,
           enabled: widget.onTap != null,
+          focusBorderRadius: BorderRadius.circular(widget.radius),
+          semanticContainer: true,
+          semanticButton: true,
+          semanticSelected: widget.isSelected,
           onTap: widget.onTap,
           child: Container(
             padding: widget.padding,
@@ -221,8 +225,7 @@ class _AppNavTileState extends State<AppNavTile> {
                   )
                 : Row(
                     children: [
-                      if (widget.subtitle == null ||
-                          widget.subtitle!.isEmpty)
+                      if (widget.subtitle == null || widget.subtitle!.isEmpty)
                         Expanded(
                           child: AppIconLabel(
                             leading: widget.icon != null
@@ -289,9 +292,7 @@ class _AppNavTileState extends State<AppNavTile> {
                                 ? (widget.badgeColor ?? resolvedActiveColor)
                                       .withValues(alpha: 0.15)
                                 : colors.mutedBackground,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.pill,
-                            ),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
                             displayBadge,

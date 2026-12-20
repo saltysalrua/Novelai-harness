@@ -87,6 +87,9 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
           maxTiltDeg: 8.0,
           hapticTier: AppHapticTier.light,
           enabled: widget.onTap != null,
+          focusBorderRadius: BorderRadius.circular(widget.radius),
+          semanticButton: widget.onTap != null ? true : null,
+          semanticSelected: widget.onTap != null ? isSelected : null,
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: hoverDuration,

@@ -122,7 +122,8 @@ class _AppActionButtonState extends State<AppActionButton> {
   void _handleTap() {
     if (widget.isLoading || widget.onPressed == null) return;
     if (widget.icon != null &&
-        resolveTactileIconSemantic(widget.icon) != AppTactileIconSemantic.none) {
+        resolveTactileIconSemantic(widget.icon) !=
+            AppTactileIconSemantic.none) {
       setState(() => _iconTriggerCount++);
     }
     widget.onPressed!();
@@ -213,10 +214,7 @@ class _AppActionButtonState extends State<AppActionButton> {
           key: const ValueKey('loading'),
           width: widget.iconSize,
           height: widget.iconSize,
-          child: CircularProgressIndicator(
-            strokeWidth: 1.8,
-            color: foreground,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground),
         );
       } else if (_isDoneIcon(widget.icon)) {
         rawIcon = AppSuccessCheck(
@@ -307,6 +305,7 @@ class _AppActionButtonState extends State<AppActionButton> {
       tier: AppTactileTier.button,
       hapticTier: _resolveHapticTier(),
       enabled: enabled,
+      focusBorderRadius: BorderRadius.circular(widget.radius),
       onTap: enabled ? _handleTap : null,
       child: surface,
     );

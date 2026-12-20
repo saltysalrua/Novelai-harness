@@ -104,7 +104,11 @@ class AppIconButton extends StatefulWidget {
     this.busy = false,
     this.contentBuilder,
     this.hapticTier,
-  });
+  }) : assert(
+         (semanticsLabel != null && semanticsLabel != '') ||
+             (tooltip != null && tooltip != ''),
+         'AppIconButton requires a non-empty semanticsLabel or tooltip for accessibility.',
+       );
 
   @override
   State<AppIconButton> createState() => _AppIconButtonState();
@@ -290,6 +294,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       tier: AppTactileTier.micro,
       hapticTier: _resolveHapticTier(),
       enabled: isInteractive,
+      focusBorderRadius: BorderRadius.circular(widget.radius),
       onTap: isInteractive ? _handleTap : null,
       child: surface,
     );
@@ -302,6 +307,8 @@ class _AppIconButtonState extends State<AppIconButton> {
         child: button,
       );
     }
+
+    button = AppMinHitTarget(minWidth: 24.0, minHeight: 24.0, child: button);
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
       button = Tooltip(

@@ -2822,5 +2822,9 @@
   "settingsMobileDockMoveUpTooltip": "前移",
   "settingsMobileDockMoveDownTooltip": "后移",
   "settingsMobileDockHideTooltip": "隐藏图标",
-  "settingsMobileDockItemMore": "更多"
+  "settingsMobileDockItemMore": "更多",
+  "sessionMoreActions": "更多操作",
+  "resizeDecreaseTooltip": "减小尺寸",
+  "resizeResetTooltip": "重置尺寸",
+  "resizeIncreaseTooltip": "增大尺寸"
 }
