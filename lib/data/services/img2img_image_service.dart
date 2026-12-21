@@ -15,9 +15,9 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
-import 'image_binary_helpers.dart';
-import 'isolated_compute.dart';
-import 'prompt_image_probe.dart';
+import 'package:novelai_harness/data/services/image_binary_helpers.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/prompt_image_probe.dart';
 
 class Img2ImgImageService {
   Img2ImgImageService._();

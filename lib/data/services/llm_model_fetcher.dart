@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../models/novelai_models.dart';
-import 'models_dev_catalog.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 
 /// 在线拉取远程供应商模型列表的原始条目 (仅服务端直接给出的字段)
 class _RawModelEntry {

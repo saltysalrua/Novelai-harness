@@ -265,7 +265,10 @@ Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
     _ => '门禁 1/2 · dart analyze',
   };
-  final okAnalyze = await _runGate(analyzeTitle, 'dart', ['analyze']);
+  final okAnalyze = await _runGate(analyzeTitle, 'dart', [
+    'analyze',
+    '--fatal-warnings',
+  ]);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {

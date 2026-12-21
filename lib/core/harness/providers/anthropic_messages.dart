@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import '../../../data/services/http_protocol_helpers.dart';
-import '../tools/agent_tool.dart';
-import '../types.dart';
-import 'prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
 
 /// Anthropic Messages API (`POST /v1/messages`) 的请求体与响应解析。
 ///
@@ -187,7 +187,7 @@ class AnthropicMessages {
     }
     final rawUrl = switch (part['image_url']) {
       final String url => url,
-      final Map m => m['url'] as String?,
+      final Map<Object?, Object?> m => m['url'] as String?,
       _ => part['url'] as String?,
     };
     if (rawUrl == null || rawUrl.isEmpty) return null;

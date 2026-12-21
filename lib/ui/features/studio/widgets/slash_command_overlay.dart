@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_autocomplete_panel.dart';
-import '../../../../core/harness/presets/agent_preset.dart';
-import '../../../../core/harness/skills/skills.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../view_models/slash_command_catalog.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_autocomplete_panel.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
 
 /// 一条斜杠指令补全建议
 class SlashSuggestion {

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/harness/context_memory.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/core/harness/context_memory.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
 /// 请求上下文用量环形胶囊；桌面悬停看摘要，桌面/手机点按均可弹出完整用量面板。
 /// 接收展示快照，不持有 ViewModel 或操作会话记忆。

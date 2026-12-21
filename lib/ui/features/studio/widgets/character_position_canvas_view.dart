@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/widgets/app_pan_gesture_region.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../view_models/studio_view_model.dart';
-import 'canvas_position_floating_controls.dart';
-import 'watermark_position_overlay.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_position_floating_controls.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/watermark_position_overlay.dart';
 
 // 角色位置交互层文件拆分导出：
 // - CanvasPositionFloatingControls / CharacterWheelCycleListener 等 -> canvas_position_floating_controls.dart

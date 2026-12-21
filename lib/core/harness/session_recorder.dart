@@ -1,4 +1,4 @@
-import 'types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 会话记录器抽象接口。
 ///

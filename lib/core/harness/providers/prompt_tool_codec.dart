@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../tools/agent_tool.dart';
-import '../types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// Qwen-Agent / Hermes 风格的纯聊天工具协议。仅转换请求，原始历史不变。
 class PromptToolCodec {

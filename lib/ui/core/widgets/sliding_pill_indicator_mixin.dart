@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 
 /// 共享滑动胶囊/卡片指示器动画状态 Mixin。
 ///

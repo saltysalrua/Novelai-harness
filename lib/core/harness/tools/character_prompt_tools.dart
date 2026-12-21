@@ -1,6 +1,6 @@
-import '../../../data/models/novelai_models.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 回调类型：获取当前角色提示词列表
 typedef CharacterPromptsGetter = List<NaiCharacterPrompt> Function();
@@ -97,7 +97,10 @@ class NovelAiListCharacterPromptsTool extends AgentTool {
          name: 'list_character_prompts',
          label: '角色列表',
          description: '查看工作台当前的全部多角色提示词 (id、名称、启停、定位与正负提示词) 与全局位置模式。',
-         parameters: const {'type': 'object', 'properties': {}},
+         parameters: const {
+           'type': 'object',
+           'properties': <String, dynamic>{},
+         },
        );
 
   @override

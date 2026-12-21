@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../view_models/studio_view_model.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 将内部质量词 / UC 预设键映射为本地化展示名称。
 String promptPresetLabel(BuildContext context, String preset) =>

@@ -117,9 +117,10 @@ void main() {
           .setMockMethodCallHandler(
             const MethodChannel(MediaStoreService.channelName),
             (call) async {
-              capturedBytes = call.arguments['bytes'];
-              capturedName = call.arguments['fileName'];
-              capturedSubDir = call.arguments['subDir'];
+              final args = call.arguments as Map<Object?, Object?>;
+              capturedBytes = args['bytes'];
+              capturedName = args['fileName'] as String?;
+              capturedSubDir = args['subDir'] as String?;
               return 'Pictures/NovelAI/demo.png';
             },
           );
@@ -238,9 +239,10 @@ void main() {
           .setMockMethodCallHandler(
             const MethodChannel(MediaStoreService.channelName),
             (call) async {
-              capturedBytes = call.arguments['bytes'];
-              capturedTree = call.arguments['treeUri'];
-              capturedRelative = call.arguments['relativePath'];
+              final args = call.arguments as Map<Object?, Object?>;
+              capturedBytes = args['bytes'];
+              capturedTree = args['treeUri'] as String?;
+              capturedRelative = args['relativePath'] as String?;
               return 'DCIM/Novel/2026-09/demo.png';
             },
           );

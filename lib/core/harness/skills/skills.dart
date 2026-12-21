@@ -1,4 +1,4 @@
-import 'skill_format_exception.dart';
+import 'package:novelai_harness/core/harness/skills/skill_format_exception.dart';
 import 'dart:convert';
 import 'package:yaml/yaml.dart';
 

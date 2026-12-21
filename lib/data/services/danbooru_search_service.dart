@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-import '../models/danbooru_search_models.dart';
-import '../models/semantic_search_models.dart';
-import '../models/tag_models.dart';
-import 'danbooru_vector_index_service.dart';
+import 'package:novelai_harness/data/models/danbooru_search_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
 
 /// DanbooruSearch 在线语义检索服务 (SAkizuki/DanbooruSearch HF Space 公开 API)
 ///

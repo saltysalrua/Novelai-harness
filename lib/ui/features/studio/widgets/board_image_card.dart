@@ -1,15 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/context_menu.dart';
-import '../view_models/studio_view_model.dart';
-import 'board_toolbar.dart';
-import 'board_wire_painter.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 自由大画布上的图片节点卡片：
 /// 顶栏拖拽移动 + 连线端口 + 图片主体圈选批注 + 选区/图钉本地拖拽

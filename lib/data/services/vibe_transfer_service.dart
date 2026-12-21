@@ -12,9 +12,9 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-import '../models/novelai_models.dart';
-import 'image_binary_helpers.dart';
-import 'isolated_compute.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/image_binary_helpers.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
 
 /// 解析结果快照 (纯数据，可跨 Isolate 传输)
 class ParsedVibeData {

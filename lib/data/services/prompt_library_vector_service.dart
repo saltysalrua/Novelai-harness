@@ -9,13 +9,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../models/prompt_library_models.dart';
-import '../models/semantic_search_models.dart';
-import 'embedding_service.dart';
-import 'prompt_library_search.dart';
-import 'rerank_service.dart';
-import 'tag_dictionary_service.dart';
-import 'vector_quantizer.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_search.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 单个模型的轻量向量摘要（不读取 vec_int8 二进制列，用于云同步增量 diff 短路）
 typedef VectorModelSummary = ({

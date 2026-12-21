@@ -186,16 +186,12 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     required String query,
     NaiModel model = NaiModel.v5Full,
   }) async {
-    return await _service.suggestTags(
-      apiKey: apiKey,
-      query: query,
-      model: model,
-    );
+    return _service.suggestTags(apiKey: apiKey, query: query, model: model);
   }
 
   /// 查询账号体力池
   Future<NaiAccountInfo> fetchAccountInfo({required String apiKey}) async {
-    return await _service.fetchAccountInfo(apiKey: apiKey);
+    return _service.fetchAccountInfo(apiKey: apiKey);
   }
 
   /// 更新指定图片的批注列表并自动落盘

@@ -1,4 +1,4 @@
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 请求侧修复空/非法/重复 ID，并同步配对结果；不改写 UI 或磁盘历史。
 /// Claude 的兼容网关要求整个请求中的 tool_use ID 唯一。

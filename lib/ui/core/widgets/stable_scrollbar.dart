@@ -9,7 +9,7 @@ import 'package:flutter/rendering.dart'
         RenderSliverMultiBoxAdaptor,
         SliverMultiBoxAdaptorParentData;
 
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 自研稳定滚动条（不依赖 Flutter 原生 RawScrollbar / ScrollbarPainter）：
 ///

@@ -2,11 +2,11 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../../../data/models/novelai_models.dart';
-import '../../../data/models/prompt_library_models.dart';
-import '../../../data/services/anlas_calculator.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 精准参考添加回调
 typedef AddPreciseReferenceCallback =

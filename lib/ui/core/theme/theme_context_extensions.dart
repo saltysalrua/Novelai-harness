@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../data/models/tag_models.dart';
-import 'app_colors_extension.dart';
-import 'app_tokens.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 
 /// BuildContext 主题与色彩扩展语法糖
 extension ThemeContextX on BuildContext {

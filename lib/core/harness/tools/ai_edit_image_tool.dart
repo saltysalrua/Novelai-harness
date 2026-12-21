@@ -1,10 +1,10 @@
-import '../types.dart';
-import '../../../data/models/novelai_models.dart';
-import '../../../data/repositories/novelai_repository.dart';
-import '../../../data/services/config_service.dart';
-import 'agent_tool.dart';
-import 'novelai_tools.dart';
-import 'tool_image_helpers.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 
 /// AI 整图编辑工具：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
 ///
@@ -85,7 +85,7 @@ class AiEditImageTool extends AgentTool {
                'description': '本地图片绝对路径 (若指定则优先使用该图片)',
              },
            },
-           'required': [],
+           'required': <String>[],
          },
        );
 

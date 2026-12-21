@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
-import '../../../../core/harness/presets/agent_preset.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/config_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_number_slider.dart';
-import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../studio/widgets/prompt_inbox_organizer_panel.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// Defaults 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
 class DefaultsSettingsDraft implements NotifiableSettingsDraft {

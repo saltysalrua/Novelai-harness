@@ -4,7 +4,7 @@ import 'package:flutter/material.dart'
     show Brightness, Color, Colors, immutable;
 import 'package:material_color_utilities/material_color_utilities.dart';
 
-import '../../../data/services/config_service.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 
 /// 亮色模式精选背景预设 (首个为默认 Notion 暖纸)
 const List<Color> kLightBackgroundPresets = [

@@ -1,7 +1,7 @@
-import 'nai_character_prompt.dart';
-import 'nai_generation_params.dart';
-import 'nai_precise_reference.dart';
-import 'nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/nai_character_prompt.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/models/nai_precise_reference.dart';
+import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 
 /// 词组合预设分类常量
 class PromptComboCategories {

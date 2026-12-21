@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import '../../../data/services/http_protocol_helpers.dart';
-import '../../diagnostics/diagnostic_logger.dart';
-import '../tools/agent_tool.dart';
-import '../types.dart';
-import 'prompt_tool_codec.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
 
 part 'openai_responses_stream_parser.dart';
 

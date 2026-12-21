@@ -8,12 +8,12 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import '../../../l10n/app_localizations.dart';
-import '../../../data/models/llm_models.dart';
-import '../../../data/models/nai_image_result.dart';
-import '../../../data/models/prompt_library_models.dart';
-import '../../../data/models/tag_models.dart';
-import '../context_l10n.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
+import 'package:novelai_harness/data/models/nai_image_result.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 
 /// 历史缩略图角标文案 (未保存/放大/修复/AI 编辑/导入)，普通生成图返回 null。
 String? historyBadgeLabelOf(

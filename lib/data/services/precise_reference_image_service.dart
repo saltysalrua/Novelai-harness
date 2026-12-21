@@ -17,9 +17,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-import '../models/novelai_models.dart';
-import 'image_binary_helpers.dart';
-import 'isolated_compute.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/image_binary_helpers.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
 
 /// V5 桶裁切几何结果
 class V5BucketCropPlan {

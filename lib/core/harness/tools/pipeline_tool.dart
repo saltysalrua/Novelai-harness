@@ -1,7 +1,7 @@
 import 'dart:convert';
-import '../types.dart';
-import 'agent_tool.dart';
-import 'danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 
 /// 轻量纯 Dart CodeMode 编排工具：单轮内串联多步工具调用、变量拼装与中间结果过滤。
 ///
@@ -386,8 +386,8 @@ class RunPipelineTool extends AgentTool {
         bool b => b,
         num n => n != 0,
         String s => s.trim().isNotEmpty && s.trim().toLowerCase() != 'false',
-        List l => l.isNotEmpty,
-        Map m => m.isNotEmpty,
+        List<Object?> l => l.isNotEmpty,
+        Map<Object?, Object?> m => m.isNotEmpty,
         null => false,
         _ => true,
       };
@@ -400,8 +400,9 @@ class RunPipelineTool extends AgentTool {
     return switch (value) {
       null => '',
       String s => s,
-      List l => l.map(_stringify).where((s) => s.isNotEmpty).join(', '),
-      Map m => jsonEncode(m),
+      List<Object?> l =>
+        l.map(_stringify).where((s) => s.isNotEmpty).join(', '),
+      Map<Object?, Object?> m => jsonEncode(m),
       _ => '$value',
     };
   }

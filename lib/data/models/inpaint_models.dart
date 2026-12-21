@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
-import 'nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// 修复画板交互工具。纯结构化枚举，UI 文案由 l10n 接管。
 enum InpaintTool {
@@ -490,7 +490,7 @@ class InpaintParams {
       selectionRect: rect,
       maskBounds: bounds,
       brushStrokes: (json['brushStrokes'] as List? ?? const [])
-          .whereType<Map>()
+          .whereType<Map<Object?, Object?>>()
           .map(
             (m) => InpaintBrushStroke.fromJson(
               m.map((k, v) => MapEntry(k.toString(), v)),

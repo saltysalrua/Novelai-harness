@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../l10n/app_localizations.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 
 /// 便捷取词扩展：`context.l10n.settingsThemeMode`
 ///

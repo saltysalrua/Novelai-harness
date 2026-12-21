@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 
 /// 固定槽位的保活页面容器：未访问页懒构建，隐藏页复用上次 Widget，
 /// 不随父级通知重复构建；再次显示时用最新参数更新，保留 State 与滚动位置。

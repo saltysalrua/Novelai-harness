@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 缓存浪费归因噪声阈值（低于该 Token 数视为正常变动，不记为击穿）。
 const int kCacheMissNoiseFloorTokens = 1024;

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../view_models/studio_view_model.dart';
-import 'board_wire_painter.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 自由大画布上的便利贴节点卡片：
 /// 顶栏拖拽移动 + 连线状态 + 删除 + 文本编辑 + 左侧连线端口

@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../../../../data/services/prompt_image_probe.dart';
-import '../../../../core/theme/app_motion.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_transitions.dart';
+import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 词库/待整理区共用的自然比例预览图：零留白、零裁切，缺失时静默收起。
 class PromptNaturalPreviewImage extends StatefulWidget {

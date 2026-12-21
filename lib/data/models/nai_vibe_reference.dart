@@ -12,7 +12,7 @@
 library;
 
 import 'dart:typed_data';
-import 'nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// Vibe 参考数据来源
 enum NaiVibeSourceType {

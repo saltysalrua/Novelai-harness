@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
-import '../../core/diagnostics/diagnostic_logger.dart';
-import 'config_service.dart';
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
 /// 桌面端窗口尺寸、坐标与最大化状态监听与防抖持久化服务
 class WindowStateService with WindowListener {

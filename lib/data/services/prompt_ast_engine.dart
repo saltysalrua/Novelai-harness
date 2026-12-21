@@ -1,4 +1,4 @@
-import '../models/tag_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
 
 /// NovelAI 提示词 AST 分词与语法变换引擎
 class PromptAstEngine {

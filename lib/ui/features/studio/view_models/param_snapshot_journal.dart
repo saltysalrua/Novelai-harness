@@ -1,4 +1,4 @@
-import '../../../../data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// 工作台参数时间点快照条目
 class ParamSnapshot {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 统一移动端底部弹层 (BottomSheet) 原子外壳：
 /// - 顶部 [AppRadius.xl] 圆角与居中拖动手柄；
