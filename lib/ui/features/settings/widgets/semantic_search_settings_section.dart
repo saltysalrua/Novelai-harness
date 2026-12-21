@@ -22,7 +22,7 @@ import 'danbooru_vector_pack_dialog.dart';
 import 'settings_shared.dart';
 
 /// 语义检索与重排草稿状态（由 GeneralSettingsDraft 持有并在保存时聚合）
-class SemanticSearchDraft {
+class SemanticSearchDraft implements NotifiableSettingsDraft {
   SemanticSearchDraft(SemanticSearchConfig config, {this.onChanged})
     : embeddingEnabled = config.embeddingEnabled,
       embeddingProvider = config.embeddingProvider,
@@ -72,6 +72,7 @@ class SemanticSearchDraft {
   bool get usesLocalDanbooruVectorRoute =>
       hasInstalledDanbooruPack && toConfig().isEmbeddingReady;
 
+  @override
   void notifyChanged() {
     routeStateVersion.value++;
     onChanged?.call();
@@ -183,7 +184,8 @@ class SemanticSearchSettingsSection extends StatefulWidget {
 }
 
 class _SemanticSearchSettingsSectionState
-    extends State<SemanticSearchSettingsSection> {
+    extends State<SemanticSearchSettingsSection>
+    with SettingsDraftMutateMixin<SemanticSearchSettingsSection> {
   bool _testingEmbed = false;
   String _embedTestMsg = '';
   bool _embedTestOk = false;
@@ -204,15 +206,13 @@ class _SemanticSearchSettingsSectionState
   SemanticSearchDraft get _draft => widget.draft;
 
   @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
   void initState() {
     super.initState();
     _refreshVectorStats();
     _refreshDanbooruIndexInfo();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   Future<void> _refreshDanbooruIndexInfo() async {
@@ -430,7 +430,7 @@ class _SemanticSearchSettingsSectionState
           title: l10n.settingsSemanticEmbeddingEnable,
           value: _draft.embeddingEnabled,
           onChanged: (val) {
-            _mutate(() => _draft.embeddingEnabled = val);
+            mutateDraft(() => _draft.embeddingEnabled = val);
             if (val) _refreshVectorStats();
           },
         ),
@@ -458,7 +458,7 @@ class _SemanticSearchSettingsSectionState
                           unselectedBackgroundColor: colors.cardBackground,
                           borderColor: colors.borderDefault,
                           onTap: () {
-                            _mutate(() => _draft.applyPreset(preset));
+                            mutateDraft(() => _draft.applyPreset(preset));
                             _refreshVectorStats();
                           },
                         ),
@@ -474,7 +474,7 @@ class _SemanticSearchSettingsSectionState
                     width: SettingsMetrics.dropdownWidth,
                     height: SettingsMetrics.controlHeight,
                     onChanged: (val) {
-                      _mutate(() => _draft.embeddingProvider = val);
+                      mutateDraft(() => _draft.embeddingProvider = val);
                       _refreshVectorStats();
                     },
                   ),
@@ -611,7 +611,7 @@ class _SemanticSearchSettingsSectionState
         AppSettingTile.switchTile(
           title: l10n.settingsSemanticRerankEnable,
           value: _draft.rerankEnabled,
-          onChanged: (val) => _mutate(() => _draft.rerankEnabled = val),
+          onChanged: (val) => mutateDraft(() => _draft.rerankEnabled = val),
         ),
         AppPanelReveal(
           visible: _draft.rerankEnabled,
