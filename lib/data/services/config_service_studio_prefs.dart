@@ -160,7 +160,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           inpaint = InpaintParams.fromJson({
             ...savedInpaint,
             'selectionRect': null,
-            'brushStrokes': const [],
+            'brushStrokes': const <Map<String, dynamic>>[],
             'maskBounds': null,
           });
         }

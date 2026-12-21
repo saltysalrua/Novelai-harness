@@ -13,7 +13,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
     final rawEntries = remoteScope['entries'] is List
         ? (remoteScope['entries'] as List)
-        : const [];
+        : const <Object?>[];
     final remoteRecords = <RemotePromptEntryRecord>[
       for (final item in rawEntries)
         if (item is Map)

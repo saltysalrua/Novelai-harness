@@ -47,7 +47,7 @@ void main() {
           'prompts': {'10': 'a', '11': 'b'},
         },
         resolutions: {
-          'resolutions': {'20': {}},
+          'resolutions': {'20': <String, dynamic>{}},
         },
         params: const {},
         baseUrl: 'http://127.0.0.1:8188',
@@ -119,7 +119,7 @@ void main() {
           return http.Response(
             jsonEncode({
               'prompts': {'1': 'hello'},
-              'resolutions': {},
+              'resolutions': <String, dynamic>{},
             }),
             200,
           );

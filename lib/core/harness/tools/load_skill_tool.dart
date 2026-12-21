@@ -197,7 +197,7 @@ class LoadSkillTool extends AgentTool {
     }
     final paths = <String>[];
     if (args['path'] case final String path) paths.add(path);
-    if (args['paths'] case final List values) {
+    if (args['paths'] case final List<Object?> values) {
       if (values.any((value) => value is! String)) {
         return ToolResult(
           toolCallId: toolCallId,

@@ -115,7 +115,10 @@ class NovelAiGenerateTool extends AgentTool {
          executionMode: ToolExecutionMode.sequential,
          description:
              '使用工作台当前参数触发 NovelAI 绘图；如需改词或调参，应先调用 update_studio_parameters（可同轮按序调用）。预计扣点时自动向用户确认。',
-         parameters: const {'type': 'object', 'properties': {}},
+         parameters: const {
+           'type': 'object',
+           'properties': <String, dynamic>{},
+         },
        );
 
   @override
@@ -514,7 +517,7 @@ class NovelAiSuggestTagsTool extends AgentTool {
       final rawQuery = args['query'] ?? args['keyword'] ?? args['q'];
       final query = switch (rawQuery) {
         String s => s.trim(),
-        List l =>
+        List<Object?> l =>
           l
               .map((e) => e.toString().trim())
               .where((e) => e.isNotEmpty)
@@ -590,7 +593,7 @@ class NovelAiAccountInfoTool extends AgentTool {
          name: 'novelai_account_info',
          label: 'NovelAI 账号与体力查询',
          description: '查询当前 NovelAI 账号的订阅等级、Anlas 点数余额以及 V5 专属体力池余量。',
-         parameters: {'type': 'object', 'properties': {}},
+         parameters: {'type': 'object', 'properties': <String, dynamic>{}},
        );
 
   @override

@@ -152,7 +152,9 @@ class AnySearchSubDomain {
     final rawParams = json['params'];
     if (rawParams is Map<String, dynamic>) {
       rawParams.forEach((name, spec) {
-        final info = spec is Map<String, dynamic> ? spec : const {};
+        final info = spec is Map<String, dynamic>
+            ? spec
+            : const <String, dynamic>{};
         params.add(
           AnySearchSubDomainParam(
             name: name,

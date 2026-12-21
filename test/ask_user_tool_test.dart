@@ -59,7 +59,10 @@ void main() {
     });
 
     test('rejects empty questions list', () {
-      expect(AskUserTool.parseQuestions({'questions': []}), isNull);
+      expect(
+        AskUserTool.parseQuestions({'questions': <Map<String, dynamic>>[]}),
+        isNull,
+      );
       expect(AskUserTool.parseQuestions({'questions': 'not a list'}), isNull);
       expect(AskUserTool.parseQuestions({}), isNull);
     });

@@ -92,7 +92,7 @@ Future<void> main(List<String> args) async {
         final okAnalyze = await _runGate(
           '门禁 2/$totalGates · dart analyze',
           'dart',
-          ['analyze'],
+          ['analyze', '--fatal-warnings'],
         );
         if (!okAnalyze) {
           exitCode = 1;
@@ -118,7 +118,11 @@ Future<void> main(List<String> args) async {
       case 'format':
         exitCode = await _runFormatGate() ? 0 : 1;
       case 'analyze':
-        exitCode = await _runGate('门禁 · dart analyze', 'dart', ['analyze'])
+        exitCode =
+            await _runGate('门禁 · dart analyze', 'dart', [
+              'analyze',
+              '--fatal-warnings',
+            ])
             ? 0
             : 1;
       case 'test':

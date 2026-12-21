@@ -90,7 +90,7 @@ class _FakeStudioViewModel implements StudioViewModel {
       name: 'tool_one',
       label: 'Tool One',
       description: 'First tool',
-      parameters: const {'type': 'object', 'properties': {}},
+      parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
     ),
   ];
 
@@ -452,7 +452,7 @@ void main() {
         name: 'my_tool',
         label: 'My Tool',
         description: 'Reads data',
-        parameters: const {'type': 'object', 'properties': {}},
+        parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
       );
 
       await tester.pumpWidget(

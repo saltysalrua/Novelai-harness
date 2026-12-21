@@ -431,7 +431,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
 
     Map<String, dynamic> parsedParams = const {
       'type': 'object',
-      'properties': {},
+      'properties': <String, dynamic>{},
     };
     try {
       final decoded = jsonDecode(_schemaController.text.trim());

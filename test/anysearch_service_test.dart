@@ -176,7 +176,7 @@ void main() {
                     },
                   ],
                 },
-                {'domain': 'academic', 'sub_domains': []},
+                {'domain': 'academic', 'sub_domains': <Map<String, dynamic>>[]},
               ],
             }),
           ),
