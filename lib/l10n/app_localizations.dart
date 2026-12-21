@@ -11327,6 +11327,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'增大尺寸'**
   String get resizeIncreaseTooltip;
+
+  /// No description provided for @settingsKeyFieldShowTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示密钥'**
+  String get settingsKeyFieldShowTooltip;
+
+  /// No description provided for @settingsKeyFieldHideTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏密钥'**
+  String get settingsKeyFieldHideTooltip;
 }
 
 class _AppLocalizationsDelegate

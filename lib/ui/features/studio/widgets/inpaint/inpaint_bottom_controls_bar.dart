@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 局部修复桌面端底部控制栏（缩放坞 + 历史/蒙版显隐坞 + 右下操作坞，纯参数驱动）
 class InpaintBottomControlsBar extends StatelessWidget {
@@ -79,10 +80,14 @@ class InpaintBottomControlsBar extends StatelessWidget {
               leading: SizedBox(
                 width: 13,
                 height: 13,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    context.colors.primary,
+                child: Center(
+                  child: AppMatrixDotLoader(
+                    variant: AppMatrixDotVariant.orbit,
+                    rounded: true,
+                    dotSize: 2.0,
+                    gap: 1.5,
+                    baseColor: context.colors.primary.withValues(alpha: 0.25),
+                    activeColor: context.colors.primary,
                   ),
                 ),
               ),

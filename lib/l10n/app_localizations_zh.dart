@@ -6186,4 +6186,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resizeIncreaseTooltip => '增大尺寸';
+
+  @override
+  String get settingsKeyFieldShowTooltip => '显示密钥';
+
+  @override
+  String get settingsKeyFieldHideTooltip => '隐藏密钥';
 }

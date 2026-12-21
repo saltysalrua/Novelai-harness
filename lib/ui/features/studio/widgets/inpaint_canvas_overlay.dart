@@ -7,10 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_bottom_controls_bar.dart';
@@ -177,6 +178,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   bool _committedHasEraser = false;
   List<InpaintBrushStroke>? _committedCacheKey;
   Size _committedCacheSize = Size.zero;
+  Color? _committedCacheColor;
 
   @override
   void initState() {
@@ -653,11 +655,12 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     );
   }
 
-  /// 把已提交描边录制为 Picture (仅在描边列表身份或基础画布尺寸变化时重录)
+  /// 把已提交描边录制为 Picture (仅在描边列表身份、画布尺寸或主题色变化时重录)
   ui.Picture? _buildCommittedPicture(
     List<InpaintBrushStroke> strokes,
-    Rect imageRect,
-  ) {
+    Rect imageRect, {
+    required Color maskColor,
+  }) {
     if (strokes.isEmpty) {
       if (_committedPicture != null) {
         _committedPicture?.dispose();
@@ -667,10 +670,12 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       _committedHasEraser = false;
       _committedCacheKey = strokes;
       _committedCacheSize = imageRect.size;
+      _committedCacheColor = maskColor;
       return null;
     }
     if (identical(strokes, _committedCacheKey) &&
         _committedCacheSize == imageRect.size &&
+        _committedCacheColor == maskColor &&
         _committedPicture != null) {
       return _committedPicture;
     }
@@ -691,6 +696,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         stroke.radius * shortSide,
         localRect,
         isEraser: stroke.isEraser,
+        maskColor: maskColor,
       );
     }
 
@@ -699,6 +705,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _committedHasEraser = hasEraser;
     _committedCacheKey = strokes;
     _committedCacheSize = imageRect.size;
+    _committedCacheColor = maskColor;
     return _committedPicture;
   }
 

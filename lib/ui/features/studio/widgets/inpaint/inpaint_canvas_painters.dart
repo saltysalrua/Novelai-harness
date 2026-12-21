@@ -15,6 +15,7 @@ class _BrushCursorPainter extends CustomPainter {
   final Rect imageRect;
   final int srcW;
   final int srcH;
+  final Color maskColor;
 
   _BrushCursorPainter({
     required Listenable repaint,
@@ -29,6 +30,7 @@ class _BrushCursorPainter extends CustomPainter {
     required this.imageRect,
     required this.srcW,
     required this.srcH,
+    required this.maskColor,
   }) : super(repaint: repaint);
 
   @override
@@ -88,14 +90,14 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
-        ..color = isEraser ? Colors.white : AppTheme.coral
+        ..color = isEraser ? Colors.white : maskColor
         ..isAntiAlias = true,
     );
     // 中心精准准星小点
     canvas.drawCircle(
       center,
       1.6,
-      Paint()..color = isEraser ? Colors.white : AppTheme.coral,
+      Paint()..color = isEraser ? Colors.white : maskColor,
     );
 
     if (pixelLabel != null) {
@@ -133,7 +135,8 @@ class _BrushCursorPainter extends CustomPainter {
       old.brushRadius != brushRadius ||
       old.imageRect != imageRect ||
       old.srcW != srcW ||
-      old.srcH != srcH;
+      old.srcH != srcH ||
+      old.maskColor != maskColor;
 }
 
 /// 蒙版可视化绘制器：外延框外压暗环带 + 已提交描边 Picture + 实时描边 + 选区框
@@ -159,6 +162,9 @@ class _InpaintMaskPainter extends CustomPainter {
   /// 选区描框主题色 (由当前主题注入)
   final Color selectionColor;
 
+  /// 蒙版笔迹主题色 (由当前主题注入)
+  final Color maskColor;
+
   _InpaintMaskPainter({
     required Listenable repaint,
     required this.committedPicture,
@@ -179,6 +185,7 @@ class _InpaintMaskPainter extends CustomPainter {
     required this.srcH,
     required this.computeCropNorm,
     required this.selectionColor,
+    required this.maskColor,
   }) : super(repaint: repaint);
 
   Rect? _resolveLiveEffectiveSelection() {
@@ -253,7 +260,7 @@ class _InpaintMaskPainter extends CustomPainter {
         final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
         final Color strokeColor = liveStrokeIsEraser
             ? const Color(0xFF000000)
-            : AppTheme.coral.withValues(alpha: 0.42);
+            : maskColor.withValues(alpha: 0.42);
         final BlendMode strokeBlend = liveStrokeIsEraser
             ? BlendMode.clear
             : BlendMode.srcOver;
@@ -312,7 +319,8 @@ class _InpaintMaskPainter extends CustomPainter {
       old.contextPadding != contextPadding ||
       old.srcW != srcW ||
       old.srcH != srcH ||
-      old.selectionColor != selectionColor;
+      old.selectionColor != selectionColor ||
+      old.maskColor != maskColor;
 }
 
 /// 独立轻量矩形选区描边层：仅在矩形模式下绘制 2 个矩形并按当前视口缩放反算 2px 线宽，

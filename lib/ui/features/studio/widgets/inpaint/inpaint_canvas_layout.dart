@@ -110,9 +110,11 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             _canvasSize = canvasSize;
             _imageRect = imageRect;
 
+            final maskColor = context.colors.coral;
             final committedPicture = _buildCommittedPicture(
               inpaint.brushStrokes,
               imageRect,
+              maskColor: maskColor,
             );
 
             return Stack(
@@ -290,6 +292,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                   ),
                                               selectionColor:
                                                   context.colors.primary,
+                                              maskColor: maskColor,
                                             ),
                                           ),
                                         ),
@@ -462,11 +465,13 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                       inpaint.contextPadding
                                                           .round(),
                                                     ),
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 9,
                                                       fontWeight:
                                                           FontWeight.w600,
-                                                      color: Colors.white,
+                                                      color: context
+                                                          .colors
+                                                          .onPrimary,
                                                     ),
                                                   ),
                                                 ),
@@ -583,6 +588,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                         imageRect: imageRect,
                                         srcW: srcW,
                                         srcH: srcH,
+                                        maskColor: maskColor,
                                       ),
                                     ),
                                   ),
@@ -705,18 +711,24 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
       if (thumb != null && thumb.isNotEmpty) {
         return Image.memory(thumb, fit: fit, gaplessPlayback: true);
       }
-      return Container(
-        color: context.colors.mutedBackground,
-        child: Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(context.colors.primary),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const AppSkeletonBox(
+            width: double.infinity,
+            height: double.infinity,
+            radius: 0,
+            animate: false,
+          ),
+          Center(
+            child: AppMatrixDotLoader(
+              dotSize: 3.5,
+              gap: 2.5,
+              variant: AppMatrixDotVariant.orbit,
+              activeColor: context.colors.primary,
             ),
           ),
-        ),
+        ],
       );
     }
 
