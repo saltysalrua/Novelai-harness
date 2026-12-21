@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -635,7 +634,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Rect? _liveContextCropNorm(Rect? selNormLive, int srcW, int srcH) {
     if (widget.viewModel.inpaint.params.mode != InpaintMode.focus) return null;
     if (selNormLive == null) return null;
-    final geometry = InpaintService.resolveGeometry(
+    final geometry = widget.viewModel.inpaint.resolveGeometry(
       sourceWidth: srcW,
       sourceHeight: srcH,
       selectionRect: Rect.fromLTWH(

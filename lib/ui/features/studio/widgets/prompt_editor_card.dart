@@ -7,7 +7,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
-import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';

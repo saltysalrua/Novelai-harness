@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';

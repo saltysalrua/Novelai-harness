@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/data/services/session_log_service.dart';
-import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -217,7 +217,7 @@ class SessionTileCard extends StatelessWidget {
                     size: 11.5,
                     color: colors.primary,
                   ),
-                  label: UsageLedgerService.formatTokens(session.totalTokens),
+                  label: formatTokenCount(session.totalTokens),
                   gap: 3,
                   style: TextStyle(
                     fontSize: 11,

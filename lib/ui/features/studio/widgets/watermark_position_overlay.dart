@@ -3,19 +3,19 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 
 // ==================== 水印 2D 位置与自由缩放画板交互层 ====================
 
 /// 水印位置与缩放画板交互层 (直接在画板图像上拖动位置、拖拽边框/角点自由缩放、滚轮微调与实时预览)
 class WatermarkPositionOverlay extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final CanvasGalleryController controller;
 
-  const WatermarkPositionOverlay({super.key, required this.viewModel});
+  const WatermarkPositionOverlay({super.key, required this.controller});
 
   @override
   State<WatermarkPositionOverlay> createState() =>
@@ -44,13 +44,13 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
   @override
   void didUpdateWidget(WatermarkPositionOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.viewModel.canvas.watermarkConfig.imageBytes != _lastImageBytes) {
+    if (widget.controller.watermarkConfig.imageBytes != _lastImageBytes) {
       _resolveImageAspect();
     }
   }
 
   void _resolveImageAspect() {
-    final bytes = widget.viewModel.canvas.watermarkConfig.imageBytes;
+    final bytes = widget.controller.watermarkConfig.imageBytes;
     _lastImageBytes = bytes;
     if (bytes == null || bytes.isEmpty) {
       _imageAspectRatio = 1.0;
@@ -80,10 +80,10 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final viewModel = widget.viewModel;
+    final controller = widget.controller;
 
     return ValueListenableBuilder<WatermarkConfig>(
-      valueListenable: viewModel.canvas.watermarkNotifier,
+      valueListenable: controller.watermarkNotifier,
       builder: (context, config, _) {
         if (config.imageBytes != _lastImageBytes) {
           _lastImageBytes = config.imageBytes;
@@ -154,7 +154,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                     final newY = availH > 0
                         ? (clickY / availH).clamp(0.0, 1.0)
                         : config.posY;
-                    viewModel.canvas.updateWatermarkConfig(
+                    controller.updateWatermarkConfig(
                       config.copyWith(posX: newX, posY: newY),
                     );
                   },
@@ -197,7 +197,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                         final newY = newAvailH > 0
                             ? ((top - marginPx) / newAvailH).clamp(0.0, 1.0)
                             : config.posY;
-                        viewModel.canvas.updateWatermarkConfig(
+                        controller.updateWatermarkConfig(
                           config.copyWith(
                             scalePercent: newScale,
                             posX: newX,
@@ -236,7 +236,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                             },
                             onPanEnd: (_) {
                               setState(() => _isDragging = false);
-                              viewModel.canvas.updateWatermarkConfig(
+                              controller.updateWatermarkConfig(
                                 config.copyWith(posX: _dragX, posY: _dragY),
                               );
                             },
@@ -357,7 +357,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                             },
                             onPanEnd: (_) {
                               setState(() => _isResizing = false);
-                              viewModel.canvas.updateWatermarkConfig(
+                              controller.updateWatermarkConfig(
                                 config.copyWith(
                                   scalePercent: _dragScale,
                                   posX: _dragX,

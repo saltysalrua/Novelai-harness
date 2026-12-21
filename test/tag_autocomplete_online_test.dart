@@ -47,7 +47,18 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
             child: TagAutocompleteAnchor(
               controller: controller,
               focusNode: focusNode,
-              searchService: service,
+              onSearchOnlineTags: (query, {int limit = 8}) async {
+                final results = await service.searchTags(
+                  query,
+                  limit: limit,
+                  useSegmentation: false,
+                  allowRerank: false,
+                );
+                return [for (final r in results) r.toTagSuggestion()];
+              },
+              isOnlineSemanticEnabled: () =>
+                  service.autocompleteOnlineSemanticEnabled,
+              isCjkQuery: service.isCjkQuery,
               child: TextField(controller: controller, focusNode: focusNode),
             ),
           ),

@@ -8,7 +8,7 @@ import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 
-export '../../../data/models/overlay_render_result.dart'
+export 'package:novelai_harness/data/models/overlay_render_result.dart'
     show OverlayRenderResult;
 
 /// 历史图片列表获取器 (从新到旧排序，索引 0 为最新生成的一张)

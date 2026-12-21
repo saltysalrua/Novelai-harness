@@ -90,11 +90,13 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
       if (source == null) {
         throw const PresetImportException(PresetImportError.invalidJson);
       }
-      final imported = PresetTransferService.decode(
+      final controller = widget.controller ?? SettingsController();
+      final imported = controller.decodePresets(
         source,
         existing: _draft.presets,
         availableToolNames: widget.viewModel.availableTools.map((t) => t.name),
       );
+      if (widget.controller == null) controller.dispose();
       _mutateState(
         () => _draft.appendImportedPresets(
           imported,
@@ -114,9 +116,10 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   Future<void> _exportPreset() async {
     try {
       _draft.syncFromForm(context.l10n.presetDefaultCustomName);
-      final bytes = Uint8List.fromList(
-        utf8.encode(PresetTransferService.encode(_draft.currentPreset)),
-      );
+      final controller = widget.controller ?? SettingsController();
+      final encoded = controller.encodePreset(_draft.currentPreset);
+      if (widget.controller == null) controller.dispose();
+      final bytes = Uint8List.fromList(utf8.encode(encoded));
       final path = await FilePicker.platform.saveFile(
         dialogTitle: context.l10n.presetExportButton,
         fileName: 'agent-preset.json',

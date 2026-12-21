@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 
-import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 
 /// 会话列表扁平化渲染条目：时间分组标题 / 会话项

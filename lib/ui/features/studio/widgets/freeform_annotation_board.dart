@@ -4,9 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -23,6 +21,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 
 /// 画布中心基准点 (6000x6000 视口高性能画板)
 const double kBoardCanvasSize = 6000.0;
@@ -331,13 +330,13 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
   Future<void> _handlePaste() async {
     try {
-      final (imageBytes, fileName) =
-          await ImageMetadataService.readClipboardImageAsync();
+      final (imageBytes, fileName) = await widget.viewModel.canvas
+          .readClipboardImage();
       if (imageBytes == null || imageBytes.isEmpty) return;
 
       // 与工作台全局 Ctrl+V 行为对齐：携带 NovelAI 元数据则优先弹窗检查，
       // 而不是直接落成画板参考图节点
-      final metadata = await ImageMetadataService.parseMetadataAsync(
+      final metadata = await widget.viewModel.canvas.parseImageMetadata(
         imageBytes,
       );
       if (metadata != null && metadata.hasData && mounted) {
@@ -584,7 +583,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                           in boardData.noteNodes)
                                         BoardNoteCard(
                                           key: ValueKey(noteNode.id),
-                                          viewModel: viewModel,
+                                          controller: viewModel.board,
                                           noteNode: noteNode,
                                           live: _liveApi,
                                           onStartWireFromNote: (anchor) =>

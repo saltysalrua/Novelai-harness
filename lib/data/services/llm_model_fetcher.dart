@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
+
+export 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 
 /// 在线拉取远程供应商模型列表的原始条目 (仅服务端直接给出的字段)
 class _RawModelEntry {
@@ -23,17 +26,6 @@ class _RawModelEntry {
     this.contextWindow,
     this.maxTokens,
     this.pricing,
-  });
-}
-
-/// 在线拉取结果：模型列表 + models.dev 元数据命中统计
-class RemoteModelFetchResult {
-  final List<LlmModelConfig> models;
-  final int enrichedCount;
-
-  const RemoteModelFetchResult({
-    required this.models,
-    required this.enrichedCount,
   });
 }
 

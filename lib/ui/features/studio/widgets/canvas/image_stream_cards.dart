@@ -292,7 +292,7 @@ class CanvasImageCard extends StatelessWidget {
                         ),
                       if (isPositionOverlayActive)
                         if (viewModel.canvas.isEditingWatermarkPosition)
-                          WatermarkPositionOverlay(viewModel: viewModel)
+                          WatermarkPositionOverlay(controller: viewModel.canvas)
                         else
                           CharacterPositionOverlay(viewModel: viewModel),
                     ],

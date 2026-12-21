@@ -4,9 +4,9 @@ import 'package:crypto/crypto.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
-import 'package:novelai_harness/data/services/session_log_models.dart';
 
 /// 会话云同步导入/导出协作者（外置附件内联/哈希替换与安全路径写入）
 abstract final class SessionTransferHelper {

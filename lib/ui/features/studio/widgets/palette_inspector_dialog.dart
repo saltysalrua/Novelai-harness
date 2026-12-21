@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:novelai_harness/data/models/app_config.dart'
+    show AppAccentVariant, seedColorText;
 import 'package:novelai_harness/data/models/image_palette.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/config_service.dart'
-    show AppAccentVariant, seedColorText;
-import 'package:novelai_harness/data/services/palette_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -18,7 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 
 /// 图片调色盘弹窗：MD3 官方算法提取主色 + 一键设为主题强调色
@@ -27,24 +26,24 @@ import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.
 ///   右键复制十六进制色值；
 /// - MD3 方案预览：种子色按当前取色方案推导的亮/暗主题令牌即时预览。
 class PaletteInspectorDialog extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final CanvasGalleryController controller;
   final NaiGeneratedImage image;
 
   const PaletteInspectorDialog({
     super.key,
-    required this.viewModel,
+    required this.controller,
     required this.image,
   });
 
   static Future<void> show(
     BuildContext context, {
-    required StudioViewModel viewModel,
+    required CanvasGalleryController controller,
     required NaiGeneratedImage image,
   }) {
     return AppDialogScaffold.show(
       context: context,
       builder: (ctx) =>
-          PaletteInspectorDialog(viewModel: viewModel, image: image),
+          PaletteInspectorDialog(controller: controller, image: image),
     );
   }
 
@@ -75,7 +74,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   Future<void> _extract() async {
     final image = widget.image;
     final bytes =
-        await widget.viewModel.canvas.ensureImageLoaded(image) ?? image.bytes;
+        await widget.controller.ensureImageLoaded(image) ?? image.bytes;
     if (!mounted) return;
     if (bytes.isEmpty) {
       setState(() {
@@ -84,7 +83,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
       });
       return;
     }
-    final palette = await PaletteService.instance.extract(
+    final palette = await widget.controller.extractPalette(
       bytes,
       cacheKey: image.id,
     );
@@ -98,7 +97,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   }
 
   void _applySeed(int argb) {
-    widget.viewModel.canvas.setManualAccentSeed(Color(argb));
+    widget.controller.setManualAccentSeed(Color(argb));
     if (mounted) {
       setState(() => _previewSeedArgb = argb);
       showCanvasSnackBar(context, context.l10n.paletteAppliedAccent);

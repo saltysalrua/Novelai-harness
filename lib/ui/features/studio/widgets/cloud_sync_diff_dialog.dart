@@ -17,7 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
 
 part 'cloud_sync/cloud_sync_diff_cards.dart';
@@ -29,18 +29,18 @@ part 'cloud_sync/cloud_sync_history_dialog.dart';
 /// 3. 用户取消返回 null；用户确认后按裁决结果提交，不重复 pull
 Future<CloudSyncResult?> runInteractiveCloudSync(
   BuildContext context, {
-  required StudioViewModel viewModel,
+  required CloudSyncController controller,
   PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
   CloudSyncConfig? overrideConfig,
 }) async {
-  final plan = await viewModel.cloudSync.previewSync(
+  final plan = await controller.previewSync(
     mode: mode,
     overrideConfig: overrideConfig,
   );
   if (!context.mounted) return null;
 
   if (plan.skippedByBudget || !plan.hasChanges) {
-    return viewModel.cloudSync.applySyncPlan(plan);
+    return controller.applySyncPlan(plan);
   }
 
   final resolutions = await CloudSyncDiffDialog.show(context, plan: plan);
@@ -48,7 +48,7 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
     return null;
   }
 
-  return viewModel.cloudSync.applySyncPlan(plan, resolutions: resolutions);
+  return controller.applySyncPlan(plan, resolutions: resolutions);
 }
 
 enum _DiffFilter { all, conflict, upload, download, delete, skipped }

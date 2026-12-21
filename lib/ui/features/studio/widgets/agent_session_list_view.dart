@@ -2,26 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_chrome.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
 /// Agent 会话管理视图 (桌面端无缝面板 + 移动端 3-Shape 毛玻璃全出血布局)
 ///
 /// 特性：
-/// - 实时订阅 `viewModel.chat`，独立挂载亦保持列表与当前会话同步
+/// - 实时订阅 `controller`，独立挂载亦保持列表与当前会话同步
 /// - 按时间自然分组 (今天 / 昨天 / 近 7 天 / 更早) 与智能摘要去重
 /// - 支持按空会话、时间范围与模型快速筛选，并与批量全选/反选联动（支持跨筛选累积选择）
 /// - 移动端全出血表面 + 顶部渐变遮罩 + 毛玻璃悬浮胶囊控件 + 底部 SafeArea 避让
 class AgentSessionListView extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final ChatSessionController controller;
   final VoidCallback onBack;
 
   /// 移动端/窄屏全出血毛玻璃形态
@@ -29,7 +29,7 @@ class AgentSessionListView extends StatefulWidget {
 
   const AgentSessionListView({
     super.key,
-    required this.viewModel,
+    required this.controller,
     required this.onBack,
     this.compact = false,
   });
@@ -54,7 +54,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
-    widget.viewModel.chat.refreshSessions();
+    widget.controller.refreshSessions();
   }
 
   @override
@@ -153,7 +153,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   }
 
   Future<void> _createNewSession() => _runAction(() async {
-    await widget.viewModel.chat.createNewSession();
+    await widget.controller.createNewSession();
     if (mounted) widget.onBack();
   });
 
@@ -165,7 +165,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     final isCurrent = session.id == currentId;
     _runAction(() async {
       if (!isCurrent) {
-        await widget.viewModel.chat.switchSession(session.id);
+        await widget.controller.switchSession(session.id);
       }
       if (mounted) widget.onBack();
     });
@@ -185,7 +185,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     );
     if (!mounted || confirmed != true) return;
     await _runAction(() async {
-      await widget.viewModel.chat.deleteSessions(ids);
+      await widget.controller.deleteSessions(ids);
       if (mounted) {
         setState(() {
           _selectedIds.removeAll(ids);
@@ -208,7 +208,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     );
     if (mounted && newName != null && newName.trim().isNotEmpty) {
       await _runAction(
-        () => widget.viewModel.chat.renameSession(session.id, newName.trim()),
+        () => widget.controller.renameSession(session.id, newName.trim()),
       );
     }
   }
@@ -224,7 +224,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       isDestructive: true,
     );
     if (mounted && confirmed == true) {
-      await _runAction(() => widget.viewModel.chat.deleteSession(session.id));
+      await _runAction(() => widget.controller.deleteSession(session.id));
     }
   }
 
@@ -279,12 +279,12 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.viewModel.chat,
+      listenable: widget.controller,
       builder: (context, _) {
         final l10n = context.l10n;
         final now = DateTime.now();
         final todayStart = DateTime(now.year, now.month, now.day);
-        final sessions = widget.viewModel.chat.sessions;
+        final sessions = widget.controller.sessions;
         final filterOptions = buildSessionFilterOptions(
           sessions,
           l10n,
@@ -297,7 +297,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
           searchQuery: _searchQuery,
           todayStart: todayStart,
         );
-        final currentId = widget.viewModel.chat.currentSessionId;
+        final currentId = widget.controller.currentSessionId;
         final hasActiveFilter =
             _searchQuery.isNotEmpty ||
             _activeFilter.kind != SessionFilterKind.all;

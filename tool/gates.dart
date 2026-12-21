@@ -263,7 +263,7 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
 Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/2 · dart analyze',
+    _ => '门禁 1/3 · dart analyze',
   };
   final okAnalyze = await _runGate(analyzeTitle, 'dart', [
     'analyze',
@@ -273,9 +273,90 @@ Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/2 · empty catch gate',
+    _ => '门禁 2/3 · empty catch gate',
   };
-  return _runEmptyCatchGate(emptyCatchTitle);
+  final okEmptyCatch = _runEmptyCatchGate(emptyCatchTitle);
+  if (!okEmptyCatch) return false;
+
+  final boundaryTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}c/$total · MVVM layer boundary',
+    _ => '门禁 3/3 · MVVM layer boundary',
+  };
+  return _runLayerBoundaryGate(boundaryTitle);
+}
+
+final RegExp _directiveImportPattern = RegExp(
+  r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+);
+
+/// 静态 MVVM 分层边界门禁：
+/// 禁止 `lib/ui/` 下的非控制器文件（路径不含 `/view_models/` 或 `/controllers/`）
+/// 直接 `import` 或 `export` `data/services/` 或 `data/repositories/`。
+bool _runLayerBoundaryGate(String title) {
+  final elapsed = Stopwatch()..start();
+  stdout.writeln('');
+  stdout.writeln('━━━ $title ━━━');
+
+  final uiDir = Directory('lib/ui');
+  if (!uiDir.existsSync()) {
+    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+    stdout.writeln(
+      '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+    );
+    return true;
+  }
+
+  final violations = <String>[];
+  final dartFiles =
+      uiDir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+  for (final file in dartFiles) {
+    final normalizedPath = file.path.replaceAll('\\', '/');
+    if (normalizedPath.contains('/view_models/') ||
+        normalizedPath.contains('/controllers/')) {
+      continue;
+    }
+
+    final lines = file.readAsLinesSync();
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final match = _directiveImportPattern.firstMatch(line);
+      if (match == null) continue;
+      final uri = match.group(1)!;
+      if (uri.contains('data/services/') ||
+          uri.contains('data/repositories/')) {
+        violations.add('$normalizedPath:${i + 1}: ${line.trim()}');
+      }
+    }
+  }
+
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+  if (violations.isNotEmpty) {
+    stderr.writeln(
+      '[gates] 检测到 ${violations.length} 处 UI 层直接依赖 data/services 或 data/repositories 违规：',
+    );
+    for (final v in violations) {
+      stderr.writeln('  - $v');
+    }
+    stderr.writeln(
+      '[gates] 请将纯模型/DTO 抽离到 lib/data/models/，并将运行时服务调用收敛到对应 view_models/ 控制器。',
+    );
+    stdout.writeln(
+      '❌ FAIL · $title · ${seconds}s · ${violations.length} 处分层违规',
+    );
+    return false;
+  }
+
+  stdout.writeln(
+    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+  );
+  return true;
 }
 
 bool _isGeneratedDartFile(String relPath) {
