@@ -12,7 +12,8 @@ import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.da
 import 'package:novelai_harness/data/services/path_confinement.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 
-export 'cloud_sync/cloud_sync_transport.dart' show LocalPreviewHashInfo;
+export 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart'
+    show LocalPreviewHashInfo;
 
 /// 双向合并计划 (纯数据结构，供单元测试直接断言)
 class PromptLibraryMergePlan {

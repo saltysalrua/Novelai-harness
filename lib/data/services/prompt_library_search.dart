@@ -3,25 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_vector_models.dart'
+    show PromptLibrarySearchHit, PromptTagTranslator;
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
-/// 词库标签释义查找器签名 (默认接入离线 Danbooru 词典内存 O(1) 反查表)
-typedef PromptTagTranslator = String? Function(String tag);
-
-/// 单条词库检索命中结果
-class PromptLibrarySearchHit {
-  final PromptComboEntry entry;
-  final double score;
-
-  /// 命中的代表性关键词/标签 (用于向 Agent 展示为何命中该条目)
-  final List<String> matchedTerms;
-
-  const PromptLibrarySearchHit({
-    required this.entry,
-    required this.score,
-    this.matchedTerms = const [],
-  });
-}
+export 'package:novelai_harness/data/models/prompt_library_vector_models.dart'
+    show PromptLibrarySearchHit, PromptTagTranslator;
 
 /// 新增词库条目时检测到的疑似重复候选
 class PromptLibraryDuplicateCandidate {

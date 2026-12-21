@@ -15,7 +15,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
-import 'package:novelai_harness/data/services/prompt_library_mention.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';

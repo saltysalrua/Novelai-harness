@@ -7,7 +7,7 @@ import 'package:novelai_harness/data/models/mobile_dock_config.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
-export 'mobile_dock_config.dart';
+export 'package:novelai_harness/data/models/mobile_dock_config.dart';
 
 /// 主题模式偏好 (跟随系统 / 亮色 / 深色)
 ///
@@ -122,6 +122,27 @@ int? parseSeedColorText(String? raw) {
 String? seedColorText(int? argb) {
   if (argb == null) return null;
   return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+}
+
+/// UI 缩放合法范围 (80% ~ 175%)，与 AppUiZoomController 共用的单一事实源
+const double kMinUiZoom = 0.8;
+const double kMaxUiZoom = 1.75;
+
+/// UI 缩放安全档位：钳到合法范围并防御 NaN/无穷 (损坏的持久化值回退 1.0)
+double clampUiZoomValue(double value) {
+  if (value.isNaN || value.isInfinite) return 1.0;
+  return value.clamp(kMinUiZoom, kMaxUiZoom).toDouble();
+}
+
+/// 帧率上限合法档位（0 = 不限制，正整数 = 目标 FPS）
+const List<int> kSupportedMaxFrameRates = [0, 30, 60, 90, 120, 144];
+const int kMinFrameRate = 24;
+const int kMaxFrameRateLimit = 240;
+
+/// 帧率上限安全档位：0 或负数归一化为 0（不限制），其余钳到 24~240 FPS
+int clampMaxFrameRateValue(int value) {
+  if (value <= 0) return 0;
+  return value.clamp(kMinFrameRate, kMaxFrameRateLimit);
 }
 
 /// 界面背景色来源 (默认 Notion 纸本/暗灰 / 跟随强调色柔和微染 / 自定义背景色)

@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -259,7 +260,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     try {
       final result = await runInteractiveCloudSync(
         context,
-        viewModel: widget.viewModel,
+        controller: widget.viewModel.cloudSync,
         mode: mode,
         overrideConfig: cfg,
       );

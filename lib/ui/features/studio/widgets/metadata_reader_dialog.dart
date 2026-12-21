@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
-import 'package:novelai_harness/data/services/watermark_service.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -83,7 +82,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     if (bytes == null) return;
     setState(() => _blindExtracting = true);
     try {
-      final text = await WatermarkService.extractBlindWatermarkAsync(bytes);
+      final text = await widget.viewModel.canvas.extractBlindWatermark(bytes);
       if (mounted) {
         setState(() {
           _blindResult = text ?? '';

@@ -2,13 +2,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
+import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
-import 'package:novelai_harness/data/services/media_store_service.dart';
-import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
-import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
-import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -24,6 +24,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/image_save_template_settings.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/semantic_search_settings_section.dart';
@@ -225,6 +226,7 @@ class GeneralSettingsDraft implements NotifiableSettingsDraft {
 /// 6. 外部服务与同步 (ComfyUI 模式 / 词库云同步 / 网络搜索)
 class GeneralSettingsTab extends StatefulWidget {
   final GeneralSettingsDraft draft;
+  final SettingsController? controller;
   final Future<PromptLibraryVectorStats> Function(SemanticSearchConfig config)?
   loadLibraryVectorStats;
   final Future<PromptLibraryVectorSyncResult> Function(
@@ -236,6 +238,7 @@ class GeneralSettingsTab extends StatefulWidget {
   const GeneralSettingsTab({
     super.key,
     required this.draft,
+    this.controller,
     this.loadLibraryVectorStats,
     this.syncLibraryVectors,
   });
@@ -245,12 +248,24 @@ class GeneralSettingsTab extends StatefulWidget {
 }
 
 class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
+  late final SettingsController _controller;
+  late final bool _ownsController;
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SettingsController();
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -280,12 +295,13 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
               const SizedBox(height: AppSpacing.lg),
               _NovelAiSection(draft: draft),
               const SizedBox(height: AppSpacing.lg),
-              _ImageStorageSection(draft: draft),
+              _ImageStorageSection(draft: draft, controller: _controller),
               const SizedBox(height: AppSpacing.lg),
-              _TagAutocompleteSection(draft: draft),
+              _TagAutocompleteSection(draft: draft, controller: _controller),
               const SizedBox(height: AppSpacing.lg),
               SemanticSearchSettingsSection(
                 draft: draft.semanticSearch,
+                controller: _controller,
                 loadVectorStats: widget.loadLibraryVectorStats,
                 syncLibraryVectors: widget.syncLibraryVectors,
               ),
@@ -577,13 +593,10 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         AppSettingTile(
           title: l10n.settingsFrameRateLimit,
           control: AppDropdown<int>.simple(
-            value:
-                ConfigService.supportedMaxFrameRates.contains(
-                  _draft.maxFrameRate,
-                )
+            value: kSupportedMaxFrameRates.contains(_draft.maxFrameRate)
                 ? _draft.maxFrameRate
                 : 0,
-            items: ConfigService.supportedMaxFrameRates,
+            items: kSupportedMaxFrameRates,
             labelOf: (fps) => fps <= 0
                 ? l10n.frameRateUnlimited
                 : l10n.frameRateFpsOption(fps),

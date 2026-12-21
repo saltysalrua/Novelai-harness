@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 
 /// 全局 UI 缩放控制器 (浏览器式整体缩放，Ctrl+= / Ctrl+- / Ctrl+0)。
 ///
@@ -26,8 +26,8 @@ class AppUiZoomController {
   /// 快捷键/滑块步进粒度 (5%)
   static const double step = 0.05;
 
-  /// 钳制到合法范围 (与 ConfigService 单一事实源对齐)
-  static double clamp(double value) => ConfigService.clampUiZoom(value);
+  /// 钳制到合法范围 (与 AppConfig 单一事实源对齐)
+  static double clamp(double value) => clampUiZoomValue(value);
 
   /// 配置保存/加载后同步；值未变化时不触发通知。
   void syncFromConfig(AppConfig config) {

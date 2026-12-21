@@ -5,9 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -23,6 +21,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///
@@ -639,7 +638,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Rect? _liveContextCropNorm(Rect? selNormLive, int srcW, int srcH) {
     if (widget.viewModel.inpaint.params.mode != InpaintMode.focus) return null;
     if (selNormLive == null) return null;
-    final geometry = InpaintService.resolveGeometry(
+    final geometry = widget.viewModel.inpaint.resolveGeometry(
       sourceWidth: srcW,
       sourceHeight: srcH,
       selectionRect: Rect.fromLTWH(

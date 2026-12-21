@@ -1,7 +1,7 @@
 import 'dart:async' show Timer, unawaited;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -56,7 +56,7 @@ class _PromptsPageState extends State<PromptsPage> {
     widget.viewModel,
     widget.viewModel.workbench,
     widget.viewModel.layout,
-    PromptTokenCounterService.instance.readyRevision,
+    widget.viewModel.workbench.promptTokenCounterReadyRevision,
   ]);
 
   @override
@@ -120,7 +120,8 @@ class _PromptsPageState extends State<PromptsPage> {
 
   PromptTokenUsage? _resolvePositiveTokenUsage(NaiGenerationParams params) {
     if (viewModelIsComfyUi) return null;
-    final readyRev = PromptTokenCounterService.instance.readyRevision.value;
+    final readyRev =
+        widget.viewModel.workbench.promptTokenCounterReadyRevision.value;
     final enabledChars = params.enabledCharacterPrompts;
     final configKey = (
       params.model,
@@ -161,7 +162,7 @@ class _PromptsPageState extends State<PromptsPage> {
     }
 
     _positiveTokenDebounceTimer?.cancel();
-    final usage = PromptTokenCounterService.instance.countPositive(params);
+    final usage = widget.viewModel.workbench.countPositivePromptTokens(params);
     _cachedPositiveUsage = usage;
     _cachedPositiveConfigKey = configKey;
     _cachedPositiveTextKey = textKey;
@@ -171,7 +172,8 @@ class _PromptsPageState extends State<PromptsPage> {
 
   PromptTokenUsage? _resolveNegativeTokenUsage(NaiGenerationParams params) {
     if (viewModelIsComfyUi) return null;
-    final readyRev = PromptTokenCounterService.instance.readyRevision.value;
+    final readyRev =
+        widget.viewModel.workbench.promptTokenCounterReadyRevision.value;
     final enabledChars = params.enabledCharacterPrompts;
     final hasNsfw = NovelAiPromptText.containsNsfwTag(params.prompt);
     final configKey = (
@@ -212,7 +214,7 @@ class _PromptsPageState extends State<PromptsPage> {
     }
 
     _negativeTokenDebounceTimer?.cancel();
-    final usage = PromptTokenCounterService.instance.countNegative(params);
+    final usage = widget.viewModel.workbench.countNegativePromptTokens(params);
     _cachedNegativeUsage = usage;
     _cachedNegativeConfigKey = configKey;
     _cachedNegativeTextKey = textKey;
@@ -308,7 +310,7 @@ class _PromptsPageState extends State<PromptsPage> {
         // 仅当提示词页实际可见且处于 NovelAI 模式时，按需懒加载当前模型分词器
         if (isVisible && !viewModelIsComfyUi) {
           final model = viewModel.params.model;
-          if (!PromptTokenCounterService.instance.isReady(model)) {
+          if (!viewModel.workbench.isPromptTokenCounterReady(model)) {
             unawaited(viewModel.workbench.precachePromptTokenizers(model));
           }
         }

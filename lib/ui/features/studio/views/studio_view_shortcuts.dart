@@ -166,8 +166,8 @@ extension _StudioViewShortcuts on _StudioViewState {
       }
 
       // 2. 读取剪贴板图片 (优先原始文件路径以保留完整 PNG 元数据)
-      final (imageBytes, fileName) =
-          await ImageMetadataService.readClipboardImageAsync();
+      final (imageBytes, fileName) = await _viewModel.canvas
+          .readClipboardImage();
       if (imageBytes == null || imageBytes.isEmpty || !mounted) return;
 
       final resolvedName =

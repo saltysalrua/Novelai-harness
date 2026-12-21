@@ -117,8 +117,9 @@ void main() {
                   },
                 ),
               ),
-              'watermark' ||
-              'watermark-resize' => WatermarkPositionOverlay(viewModel: vm),
+              'watermark' || 'watermark-resize' => WatermarkPositionOverlay(
+                controller: vm.canvas,
+              ),
               _ => CharacterPositionOverlay(viewModel: vm),
             };
             await tester.pumpWidget(

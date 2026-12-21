@@ -9,7 +9,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 
-export '../../../data/models/overlay_render_result.dart'
+export 'package:novelai_harness/data/models/overlay_render_result.dart'
     show OverlayRenderResult;
 
 /// 历史图片列表获取器 (从新到旧排序，索引 0 为最新生成的一张)

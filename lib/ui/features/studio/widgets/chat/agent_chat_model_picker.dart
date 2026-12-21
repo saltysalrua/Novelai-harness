@@ -40,9 +40,9 @@ String buildChatSessionUsageTooltip(
     final u = entry.value;
     final detail = StringBuffer(
       l10n.chatSessionUsageDetail(
-        UsageLedgerService.formatTokens(u.totalInput),
-        UsageLedgerService.formatTokens(u.output),
-        UsageLedgerService.formatTokens(u.total),
+        formatTokenCount(u.totalInput),
+        formatTokenCount(u.output),
+        formatTokenCount(u.total),
       ),
     );
     if (u.cacheRead > 0 || u.cacheReadReported) {
@@ -50,15 +50,13 @@ String buildChatSessionUsageTooltip(
       if (rate != null) {
         detail.write(
           l10n.chatSessionUsageCacheReadWithRate(
-            UsageLedgerService.formatTokens(u.cacheRead),
+            formatTokenCount(u.cacheRead),
             (rate * 100).toStringAsFixed(1),
           ),
         );
       } else {
         detail.write(
-          l10n.chatSessionUsageCacheRead(
-            UsageLedgerService.formatTokens(u.cacheRead),
-          ),
+          l10n.chatSessionUsageCacheRead(formatTokenCount(u.cacheRead)),
         );
       }
     }
@@ -85,7 +83,7 @@ String buildChatSessionUsageTooltip(
     }
     if (health.missCount > 0 && health.lastMissReason != null) {
       diag.write(
-        ' · 未命中 ${UsageLedgerService.formatTokens(health.missedTokens)}（${health.lastMissReason}）',
+        ' · 未命中 ${formatTokenCount(health.missedTokens)}（${health.lastMissReason}）',
       );
     }
     buffer.write('\n${diag.toString()}');
