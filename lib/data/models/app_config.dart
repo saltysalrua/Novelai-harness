@@ -1,13 +1,13 @@
-import '../../core/harness/mcp/mcp_models.dart';
-import '../../core/harness/presets/agent_preset.dart';
-import '../../core/harness/skills/skills.dart';
-import '../../core/harness/tools/agent_tool.dart';
-import 'cloud_sync_models.dart';
-import 'mobile_dock_config.dart';
-import 'novelai_models.dart';
-import 'semantic_search_models.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/mobile_dock_config.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
-export 'mobile_dock_config.dart';
+export 'package:novelai_harness/data/models/mobile_dock_config.dart';
 
 /// 主题模式偏好 (跟随系统 / 亮色 / 深色)
 ///

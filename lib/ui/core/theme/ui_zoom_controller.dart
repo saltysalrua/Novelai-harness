@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/models/app_config.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 
 /// 全局 UI 缩放控制器 (浏览器式整体缩放，Ctrl+= / Ctrl+- / Ctrl+0)。
 ///

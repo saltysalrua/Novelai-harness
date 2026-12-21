@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/tag_models.dart';
-import '../../../core/context_l10n.dart';
-import '../view_models/workbench/tag_search_controller.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_nav_tile.dart';
-import '../../../core/widgets/app_page_stack.dart';
-import '../../../core/widgets/app_search_field.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import 'tag_inspiration_presets.dart';
-import 'tag_suggestion_tile.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tag_inspiration_presets.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tag_suggestion_tile.dart';
 
 /// 标签灵感浏览器弹窗
 class TagBrowserDialog extends StatefulWidget {

@@ -1,6 +1,6 @@
-import '../../../../../data/models/tag_models.dart';
-import '../../../../../data/services/danbooru_search_service.dart';
-import '../../../../../data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/danbooru_search_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
 /// 标签词典查询与在线语义补全控制器：
 /// 封装 `TagDictionaryService` 与 `DanbooruSearchService`，

@@ -344,7 +344,8 @@ void main() {
 
       expect(bodies.first['include'], ['reasoning.encrypted_content']);
       expect(bodies.first['store'], isFalse);
-      final replayed = (bodies[1]['input'] as List).cast<Map>();
+      final replayed = (bodies[1]['input'] as List)
+          .cast<Map<String, dynamic>>();
       expect(replayed[1]['type'], 'reasoning');
       expect(replayed[1]['id'], 'rs_loop');
       expect(replayed[1]['encrypted_content'], 'loop_enc');
@@ -679,7 +680,9 @@ void main() {
       );
       final input = body['input'] as List;
       expect(
-        input.whereType<Map>().any((s) => s['type'] == 'thought'),
+        input.whereType<Map<Object?, Object?>>().any(
+          (s) => s['type'] == 'thought',
+        ),
         isFalse,
       );
     });
@@ -711,7 +714,10 @@ void main() {
               'thought_signature': 'fc_sig',
             },
           },
-          {'event': 'interaction.completed', 'interaction': {}},
+          {
+            'event': 'interaction.completed',
+            'interaction': <String, dynamic>{},
+          },
         ]);
       });
       final provider = OpenAiCompatibleProvider(
@@ -1072,7 +1078,7 @@ void main() {
             jsonDecode(await bodyStream.bytesToString())
                 as Map<String, dynamic>;
         return _sse([
-          {'type': 'chat', 'choices': []},
+          {'type': 'chat', 'choices': <Map<String, dynamic>>[]},
         ]);
       });
       // Chat SSE 上面的事件不会被当成 Responses。补一条空的 data 结束。

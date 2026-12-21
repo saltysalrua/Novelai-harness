@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import '../../core/harness/presets/agent_preset.dart';
-import '../models/preset_transfer_models.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 
-export '../models/preset_transfer_models.dart';
+export 'package:novelai_harness/data/models/preset_transfer_models.dart';
 
 /// Portable presets are stricter than legacy saved configuration: missing
 /// permissions must never fall back to the legacy full-access defaults.

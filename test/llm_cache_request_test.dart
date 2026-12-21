@@ -20,7 +20,7 @@ class _DummyPingTool extends AgentTool {
         name: 'ping',
         label: 'Ping',
         description: 'Ping',
-        parameters: const {'type': 'object', 'properties': {}},
+        parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
       );
 
   @override
@@ -472,7 +472,7 @@ void main() {
               {
                 'choices': [
                   {
-                    'delta': {},
+                    'delta': <String, dynamic>{},
                     'usage': {'prompt_tokens': 100, 'cached_tokens': 80},
                   },
                 ],
@@ -481,14 +481,14 @@ void main() {
                 'usage': {'prompt_tokens': 100, 'cached_tokens': 0},
                 'choices': [
                   {
-                    'delta': {},
+                    'delta': <String, dynamic>{},
                     'usage': {'prompt_tokens': 100, 'cached_tokens': 80},
                   },
                 ],
               },
               {
                 'usage': {'prompt_tokens': 200, 'cached_tokens': 100},
-                'choices': [],
+                'choices': <Map<String, dynamic>>[],
               },
             ]),
           ),

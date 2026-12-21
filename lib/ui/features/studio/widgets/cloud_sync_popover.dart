@@ -1,24 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../data/models/cloud_sync_models.dart';
-import '../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../settings/views/settings_dialog.dart';
-import '../../settings/widgets/cloud_sync_settings_tab.dart';
-import '../../settings/widgets/settings_shared.dart';
-import '../view_models/studio_view_model.dart';
-import 'cloud_sync/cloud_sync_shared.dart';
-import 'cloud_sync_diff_dialog.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/cloud_sync_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_diff_dialog.dart';
 
 /// 全局云同步快捷弹窗（从侧边栏 / 移动端顶栏打开）
 ///
@@ -118,15 +117,6 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
       widget.viewModel,
       initialTabIndex: SettingsDialog.cloudSyncTabIndex,
     );
-  }
-
-  String _modeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-    if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
-    return switch (rec.mode) {
-      PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
-      PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
-      PromptLibrarySyncMode.merge => l10n.cloudSyncHistoryModeManual,
-    };
   }
 
   @override
@@ -292,7 +282,10 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
                           if (i > 0) const SizedBox(height: 5),
                           _RecentRecordRow(
                             record: recentHistory[i],
-                            modeLabel: _modeLabel(l10n, recentHistory[i]),
+                            modeLabel: cloudSyncModeLabel(
+                              l10n,
+                              recentHistory[i],
+                            ),
                             enabled: !syncing,
                             onTap: () => _openHistory(context, initialIndex: i),
                           ),
@@ -452,30 +445,12 @@ class _RecentRecordRowState extends State<_RecentRecordRow> {
               ),
               const SizedBox(width: 8),
               if (record.hasChanges) ...[
-                if (record.pushedCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_upward_rounded,
-                    label: '${record.pushedCount}',
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (record.pulledCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_downward_rounded,
-                    label: '${record.pulledCount}',
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (deleted > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.delete_outline_rounded,
-                    label: '$deleted',
-                    color: colors.error,
-                  ),
-                  const SizedBox(width: 6),
-                ],
+                CloudSyncDeltaSummary(
+                  pushed: record.pushedCount,
+                  pulled: record.pulledCount,
+                  deleted: deleted,
+                ),
+                const SizedBox(width: 6),
               ] else ...[
                 Icon(
                   Icons.check_circle_outline_rounded,

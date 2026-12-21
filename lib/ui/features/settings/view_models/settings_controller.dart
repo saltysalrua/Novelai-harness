@@ -1,15 +1,15 @@
-import '../../../../core/harness/presets/agent_preset.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/semantic_search_models.dart';
-import '../../../../data/services/danbooru_vector_index_service.dart';
-import '../../../../data/services/embedding_service.dart';
-import '../../../../data/services/llm_model_fetcher.dart';
-import '../../../../data/services/media_store_service.dart';
-import '../../../../data/services/models_dev_catalog.dart';
-import '../../../../data/services/preset_transfer_service.dart';
-import '../../../../data/services/rerank_service.dart';
-import '../../../../data/services/tag_dictionary_service.dart';
-import '../../../../data/services/tag_dictionary_update_service.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
+import 'package:novelai_harness/data/services/media_store_service.dart';
+import 'package:novelai_harness/data/services/models_dev_catalog.dart';
+import 'package:novelai_harness/data/services/preset_transfer_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 
 /// 设置域独立领域控制器：收敛设置页及其子弹窗涉及的全部数据层服务调用，
 /// 使 `lib/ui/features/settings/` 下的视图与组件保持纯声明式与回调驱动。

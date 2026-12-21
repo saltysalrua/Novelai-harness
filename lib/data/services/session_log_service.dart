@@ -7,13 +7,14 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'atomic_file_writer.dart';
-import 'isolated_compute.dart';
-import '../../core/harness/session_recorder.dart';
-import '../../core/harness/types.dart';
-import '../models/session_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/harness/session_recorder.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 
-export '../models/session_models.dart';
+export 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 
 part 'session_log_codec.dart';
 
@@ -213,7 +214,14 @@ class SessionLogService implements SessionRecorder {
           contextState = decoded;
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'loadContextState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     return (
       path: file.path,
@@ -861,7 +869,14 @@ class SessionLogService implements SessionRecorder {
     if (ctxFile.existsSync()) {
       try {
         ctxJson = await ctxFile.readAsString();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionLogService',
+          operation: 'readContextJsonForExport',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return (
       fileName: p.basename(file.path),
@@ -990,7 +1005,14 @@ class SessionLogService implements SessionRecorder {
         mode: FileMode.append,
         flush: true,
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'renameSessionFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static void _atomicWriteStringSync(String path, String content) {

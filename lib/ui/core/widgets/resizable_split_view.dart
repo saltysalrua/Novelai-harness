@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../theme/app_motion.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_resize_divider.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_resize_divider.dart';
 
 /// 可拖拽三栏自适应分割容器 (仅负责宽屏三栏)。
 ///

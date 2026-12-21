@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/context_menu.dart';
-import 'prompt_library/prompt_card_primitives.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
 
 /// 词库待整理区瀑布流卡片：
 /// 展示暂存图片（按真实比例无裁切）、主提示词摘要、角色提示词数量与快捷整理入口。

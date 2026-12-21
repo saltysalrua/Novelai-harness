@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// 图片卡片顶栏高度 (与 BoardImageCard 顶栏保持一致)
 const double kBoardCardHeaderHeight = 28.0;

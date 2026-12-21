@@ -2,19 +2,19 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_skeleton.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../../core/widgets/context_menu.dart';
-import '../view_models/studio_view_model.dart';
-import 'character_position_canvas_view.dart';
-import 'image_canvas_actions.dart';
-import 'image_lightbox.dart';
+import 'package:flutter/rendering.dart' as rendering show ScrollCacheExtent;
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 
 part 'canvas/image_stream_cards.dart';
 
@@ -528,7 +528,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           child: ListView.builder(
             controller: controller.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            scrollCacheExtent: ScrollCacheExtent.pixels(
+            scrollCacheExtent: rendering.ScrollCacheExtent.pixels(
               widget.compact ? 360 : 1200,
             ),
             addAutomaticKeepAlives: false,

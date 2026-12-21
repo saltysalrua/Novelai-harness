@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
-import 'mcp_models.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 
 /// MCP 工具调用返回结果
 class McpCallResult {
@@ -104,7 +105,10 @@ List<McpToolDescriptor> parseMcpToolList(
     final rawSchema = map['inputSchema'];
     final schema = rawSchema is Map
         ? Map<String, dynamic>.from(rawSchema)
-        : const <String, dynamic>{'type': 'object', 'properties': {}};
+        : const <String, dynamic>{
+            'type': 'object',
+            'properties': <String, dynamic>{},
+          };
     var exposed = McpToolDescriptor.buildExposedName(slug, originalName);
     var suffix = 2;
     while (!seen.add(exposed)) {
@@ -170,7 +174,14 @@ class HttpMcpClient implements McpClient {
     // 发送标准 initialized 通知（忽略 202/204 无响应体）
     try {
       await _sendNotification('notifications/initialized', const {});
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'McpClient',
+        operation: 'sendInitializedNotification',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   @override
@@ -239,7 +250,7 @@ class HttpMcpClient implements McpClient {
     if (decoded == null) {
       throw const FormatException('MCP 服务端未返回有效的 JSON-RPC 响应。');
     }
-    if (decoded['error'] case final Map err) {
+    if (decoded['error'] case final Map<Object?, Object?> err) {
       final code = err['code'];
       final message = err['message'] ?? '未知错误';
       throw StateError('MCP 错误 ($code): $message');
@@ -431,7 +442,7 @@ class StdioMcpClient implements McpClient {
           );
         },
       );
-      if (response['error'] case final Map err) {
+      if (response['error'] case final Map<Object?, Object?> err) {
         throw StateError(
           'MCP 错误 (${err['code']}): ${err['message'] ?? '未知错误'}',
         );

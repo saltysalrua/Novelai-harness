@@ -7,11 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
-import '../models/tag_dictionary_models.dart';
-import 'atomic_file_writer.dart';
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
-export '../models/tag_dictionary_models.dart';
+export 'package:novelai_harness/data/models/tag_dictionary_models.dart';
 
 /// 词库主表数据源：ffdkj 每日构建的 Danbooru 标签中英文对照表 (post_count>=10 全收录)
 const String kTagSqliteUrl =

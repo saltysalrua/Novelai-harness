@@ -1,7 +1,7 @@
 /// NovelAI 官方质量词 / 负面排除词预设与提示词文本后处理。
 library;
 
-import 'nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// NovelAI 官方质量词预设助手 (按模型映射官方最新标准)
 class NovelAiQualityTagsHelper {

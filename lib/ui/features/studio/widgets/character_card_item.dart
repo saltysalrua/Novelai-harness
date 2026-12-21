@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../view_models/studio_view_model.dart';
-import 'character_position_canvas_view.dart';
-import 'prompt_combo_edit_dialog.dart';
-import 'prompt_resize_handle.dart';
-import 'rich_prompt_text_controller.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
 
 /// 单个角色编辑卡：一体化卡片容器 (无嵌套边框) + 名称/启停/位置 + 正负提示词独立垂直拖拽调节。
 ///

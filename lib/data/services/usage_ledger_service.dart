@@ -4,11 +4,12 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../../core/harness/types.dart';
-import '../models/usage_ledger_models.dart';
-import 'atomic_file_writer.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/usage_ledger_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 
-export '../models/usage_ledger_models.dart';
+export 'package:novelai_harness/data/models/usage_ledger_models.dart';
 
 /// Token 用量增量账本 (参考 pi-bill 的 usage-ledger.json 设计)。
 ///
@@ -639,7 +640,14 @@ class UsageLedgerService {
               decoded['archivedImageDays'] ?? <String, dynamic>{},
         };
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'UsageLedgerService',
+        operation: 'readLedgerFromDisk',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return {
       'version': _version,
       'days': <String, dynamic>{},
@@ -689,8 +697,14 @@ class UsageLedgerService {
         final data = _data;
         final encoded = await Isolate.run(() => jsonEncode(data));
         await AtomicFileWriter.writeString(file, '$encoded\n');
-      } catch (_) {
+      } catch (error, stackTrace) {
         // 落盘失败不影响主流程，内存数据仍可用于本会话统计。
+        DiagnosticLogger.logError(
+          scope: 'UsageLedgerService',
+          operation: 'persist',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
   }

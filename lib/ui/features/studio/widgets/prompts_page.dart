@@ -1,19 +1,19 @@
 import 'dart:async' show Timer, unawaited;
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_token_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/studio_view_model.dart';
-import 'fixed_affixes_panel.dart';
-import 'prompt_editor_card.dart';
-import 'prompt_extension_deck.dart';
-import 'prompt_panel_shared.dart';
-import 'rich_prompt_text_controller.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/fixed_affixes_panel.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_extension_deck.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 侧边栏页面二：提示词管理
 /// 支持官方双模式：垂直堆叠模式与标签页切换模式，共用同一套编辑卡。

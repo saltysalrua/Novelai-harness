@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/models/app_config.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 
 /// 应用主题模式全局单一事实源 (阶段 3.3 实装)。
 ///

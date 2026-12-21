@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../models/media_store_models.dart';
+import 'package:novelai_harness/data/models/media_store_models.dart';
 
-export '../models/media_store_models.dart';
+export 'package:novelai_harness/data/models/media_store_models.dart';
 
 /// 公共图库导出钩子签名：(处理后的成品字节, 命名模板相对路径)。
 ///

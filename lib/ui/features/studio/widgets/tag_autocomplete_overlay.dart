@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/models/prompt_ast_engine.dart';
-import '../../../../data/models/tag_models.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/widgets/overlay_anchor.dart';
-import '../view_models/workbench/tag_search_controller.dart';
-import 'tag_autocomplete_card.dart';
+import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tag_autocomplete_card.dart';
 
 bool _isSpaceChar(String c) =>
     c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u3000';

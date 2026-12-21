@@ -3,17 +3,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/repositories/novelai_repository.dart';
-import '../../../../../data/services/anlas_calculator.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/img2img_image_service.dart';
-import '../../../../../data/services/notification_history_service.dart';
-import '../../../../../data/services/prompt_token_counter_service.dart';
-import '../../../../../data/services/vibe_transfer_service.dart';
-import '../../../../../l10n/app_localizations.dart';
-import '../canvas/canvas_mode_controller.dart';
-import 'tag_search_controller.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/img2img_image_service.dart';
+import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
 abstract interface class WorkbenchControllerHost {
@@ -38,11 +39,11 @@ abstract interface class WorkbenchControllerHost {
 /// 独立领域控制器。
 ///
 /// 通知分级策略：
-/// - 提示词输入、滑块参数、角色文本、参考强度/保真度等高频修改仅经 [_broadcast]
+/// - 提示词输入、滑块参数、角色文本、参考强度/保真度等高频修改仅经 [notifyListeners]
 ///   通知参数/提示词/参考/生成坞面板，彻底避免把中间画布与右侧对话流全部唤醒重建；
 /// - 仅在壳层可见属性（角色定位编辑态开关、画布目标宽高比、侧栏参考激活圆点）
 ///   发生变化时，经 [_broadcastShell] 同步触发宿主外壳刷新。
-class WorkbenchController extends ChangeNotifier {
+class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   WorkbenchController({
     required this._host,
     required this._configService,
@@ -74,8 +75,6 @@ class WorkbenchController extends ChangeNotifier {
   int _vibeRefSeq = 0;
   int _referenceSubTab = 0;
   final Set<String> _encodingVibeIds = <String>{};
-
-  bool _alive = true;
 
   NaiGenerationParams get params => _params;
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
@@ -110,18 +109,13 @@ class WorkbenchController extends ChangeNotifier {
     final exitedExternally = _wasEditingCharacters && !nowEditing;
     _wasEditingCharacters = nowEditing;
     if (exitedExternally) {
-      _broadcast();
+      notifyListeners();
     }
   }
 
-  void _broadcast() {
-    if (!_alive) return;
-    super.notifyListeners();
-  }
-
   void _broadcastShell() {
-    if (!_alive) return;
-    super.notifyListeners();
+    if (!isAlive) return;
+    notifyListeners();
     _host.requestGlobalNotify();
   }
 
@@ -144,14 +138,14 @@ class WorkbenchController extends ChangeNotifier {
     if (shellImpact) {
       _broadcastShell();
     } else {
-      _broadcast();
+      notifyListeners();
     }
   }
 
   /// 启动恢复持久化工作台参数（不触发二次写盘）。
   void restoreParams(NaiGenerationParams restored) {
     _params = restored;
-    _broadcast();
+    notifyListeners();
   }
 
   /// 内部静默替换参数（如种子落地且已由调用方统一调度保存与通知）。
@@ -185,7 +179,7 @@ class WorkbenchController extends ChangeNotifier {
 
   /// UI、Agent、种子自动变更与修复偏好共用的防抖保存入口。
   void scheduleParameterSave() {
-    if (!_alive) return;
+    if (!isAlive) return;
     _paramsDirty = true;
     _paramSaveDebounceTimer?.cancel();
     _paramSaveDebounceTimer = Timer(
@@ -271,8 +265,8 @@ class WorkbenchController extends ChangeNotifier {
     } catch (_) {
       return;
     }
-    if (_alive && _params.model.tokenizerKind == target.tokenizerKind) {
-      _broadcast();
+    if (isAlive && _params.model.tokenizerKind == target.tokenizerKind) {
+      notifyListeners();
     }
   }
 
@@ -403,7 +397,7 @@ class WorkbenchController extends ChangeNotifier {
       _params.characterPrompts.length >= _params.model.maxCharacterPrompts;
 
   void setEditingCharacterPositions(bool editing) {
-    if (!_alive || isEditingCharacterPositions == editing) return;
+    if (!isAlive || isEditingCharacterPositions == editing) return;
     _wasEditingCharacters = editing;
     if (editing) {
       _canvasMode.enter(CanvasInteractionMode.characterPosition);
@@ -430,7 +424,7 @@ class WorkbenchController extends ChangeNotifier {
     if (isEditingCharacterPositions) {
       _broadcastShell();
     } else {
-      _broadcast();
+      notifyListeners();
     }
   }
 
@@ -534,7 +528,7 @@ class WorkbenchController extends ChangeNotifier {
     final normalized = index.clamp(0, 2);
     if (_referenceSubTab == normalized) return;
     _referenceSubTab = normalized;
-    _broadcast();
+    notifyListeners();
   }
 
   List<NaiPreciseReference> get preciseReferences => _params.preciseReferences;
@@ -612,7 +606,7 @@ class WorkbenchController extends ChangeNotifier {
   }) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_alive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     addPreciseReferenceFromBytes(
       bytes,
       fileName: image.localFilePath != null
@@ -683,7 +677,7 @@ class WorkbenchController extends ChangeNotifier {
   void setNormalizeVibeStrength(bool value) {
     if (_params.normalizeVibeStrength == value) return;
     _params = _params.copyWith(normalizeVibeStrength: value);
-    _broadcast();
+    notifyListeners();
     scheduleParameterSave();
   }
 
@@ -701,7 +695,7 @@ class WorkbenchController extends ChangeNotifier {
       bytes: bytes,
       activeModel: _params.model,
     );
-    if (!_alive || parsed.isEmpty) return 0;
+    if (!isAlive || parsed.isEmpty) return 0;
 
     final prev = _params;
     final created = parsed.map((item) {
@@ -764,7 +758,7 @@ class WorkbenchController extends ChangeNotifier {
   Future<bool> sendImageToVibeTransfer(NaiGeneratedImage image) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_alive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     final fileName = image.localFilePath != null
         ? p.basename(image.localFilePath!)
         : '${image.id}.png';
@@ -820,7 +814,7 @@ class WorkbenchController extends ChangeNotifier {
     }).toList();
     if (!changed) return;
     _params = _params.copyWith(vibeReferences: updated);
-    _broadcast();
+    notifyListeners();
   }
 
   Future<bool> encodeVibeReference(String id) async {
@@ -843,7 +837,7 @@ class WorkbenchController extends ChangeNotifier {
     if (target == null || !target.hasRawImage) return false;
 
     _encodingVibeIds.add(id);
-    _broadcast();
+    notifyListeners();
     try {
       final info = target.informationExtracted;
       final encoding = await _repository.encodeVibe(
@@ -852,7 +846,7 @@ class WorkbenchController extends ChangeNotifier {
         model: model,
         informationExtracted: info,
       );
-      if (!_alive) return false;
+      if (!isAlive) return false;
       cacheVibeEncoding(
         vibeId: id,
         model: model,
@@ -862,13 +856,13 @@ class WorkbenchController extends ChangeNotifier {
       unawaited(_host.refreshAccountInfo());
       return true;
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _host.reportError('$e');
       }
       return false;
     } finally {
       _encodingVibeIds.remove(id);
-      _broadcast();
+      notifyListeners();
     }
   }
 
@@ -924,7 +918,7 @@ class WorkbenchController extends ChangeNotifier {
   }) async {
     if (bytes.isEmpty) return false;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (!_alive) return false;
+    if (!isAlive) return false;
     final prev = _params;
     final prevRef = _params.img2imgReference;
     final next = NaiImg2ImgReference(
@@ -956,7 +950,7 @@ class WorkbenchController extends ChangeNotifier {
   Future<bool> sendImageToImg2Img(NaiGeneratedImage image) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_alive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     final fileName = image.localFilePath != null
         ? p.basename(image.localFilePath!)
         : '${image.id}.png';
@@ -1022,7 +1016,7 @@ class WorkbenchController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _paramSaveDebounceTimer?.cancel();
     _paramSaveDebounceTimer = null;
     _canvasMode.removeListener(_onCanvasModeChanged);

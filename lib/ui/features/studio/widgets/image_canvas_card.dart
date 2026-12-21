@@ -3,21 +3,21 @@ import 'dart:math' as math;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_drop_target_overlay.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/studio_view_model.dart';
-import 'canvas_history_sidebar.dart';
-import 'canvas_overlays.dart';
-import 'character_position_canvas_view.dart';
-import 'freeform_annotation_board.dart';
-import 'image_canvas_actions.dart';
-import 'image_stream_view.dart';
-import 'inpaint_canvas_overlay.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sidebar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 
 /// 中间画板卡片：垂直图像流 + 可收起历史侧边栏 + 浮动徽章/横幅 + 角色位置交互画板 + 外部图片拖拽与粘贴导入
 class ImageCanvasCard extends StatefulWidget {

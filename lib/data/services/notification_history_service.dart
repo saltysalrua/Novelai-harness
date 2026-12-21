@@ -5,10 +5,11 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../models/notification_models.dart';
-import 'atomic_file_writer.dart';
+import 'package:novelai_harness/data/models/notification_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 
-export '../models/notification_models.dart';
+export 'package:novelai_harness/data/models/notification_models.dart';
 
 /// 本地持久化通知历史服务：保留最近 100 条通知与报错记录，供通知中心回看、复制与清理。
 class NotificationHistoryService {
@@ -58,8 +59,14 @@ class NotificationHistoryService {
         _dirty = true;
         _schedulePersist();
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       // 无插件环境或受限沙盒下退化为内存保留，不阻塞主流程。
+      DiagnosticLogger.logError(
+        scope: 'NotificationHistoryService',
+        operation: 'init',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -183,8 +190,14 @@ class NotificationHistoryService {
         };
         final encoded = await Isolate.run(() => jsonEncode(payload));
         await AtomicFileWriter.writeString(file, '$encoded\n');
-      } catch (_) {
+      } catch (error, stackTrace) {
         // 写盘失败不影响内存中的实时通知历史展示。
+        DiagnosticLogger.logError(
+          scope: 'NotificationHistoryService',
+          operation: 'persist',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
   }

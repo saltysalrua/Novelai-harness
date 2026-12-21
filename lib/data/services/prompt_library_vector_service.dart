@@ -9,16 +9,16 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../models/prompt_library_models.dart';
-import '../models/prompt_library_vector_models.dart';
-import '../models/semantic_search_models.dart';
-import 'embedding_service.dart';
-import 'prompt_library_search.dart';
-import 'rerank_service.dart';
-import 'tag_dictionary_service.dart';
-import 'vector_quantizer.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_search.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
-export '../models/prompt_library_vector_models.dart';
+export 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 
 class _StoredInt8Vector {
   final String contentHash;

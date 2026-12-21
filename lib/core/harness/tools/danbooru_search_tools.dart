@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import '../../../data/models/tag_models.dart';
-import '../../../data/services/danbooru_search_service.dart';
-import '../../../data/services/tag_dictionary_service.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/danbooru_search_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 final RegExp _tagSplitPattern = RegExp(r'[,，、;；\n]+');
 final RegExp _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
@@ -14,7 +14,8 @@ String _parseTextArg(Object? raw) {
   return switch (raw) {
     null => '',
     String s => s.trim(),
-    List l => l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
+    List<Object?> l =>
+      l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString().trim(),
   };
 }

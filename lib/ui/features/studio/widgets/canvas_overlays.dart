@@ -1,28 +1,28 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../../data/models/mobile_dock_config.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_colors_extension.dart';
-import '../../../core/theme/app_haptics.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_morph_visibility.dart';
-import '../../../core/widgets/app_tactile_pressable.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../settings/views/settings_dialog.dart';
-import '../view_models/studio_view_model.dart';
-import 'compact_prompt_popover.dart';
-import 'image_canvas_actions.dart';
-import 'mobile_composer_dock_switcher.dart';
-import 'notification_center_popover.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/data/models/mobile_dock_config.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/compact_prompt_popover.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/mobile_composer_dock_switcher.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 紧凑短模型名 (用于移动端顶部状态胶囊与底栏摘要)
 String shortNaiModelLabel(NaiModel model) => switch (model) {

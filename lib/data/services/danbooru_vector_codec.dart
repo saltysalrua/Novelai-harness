@@ -240,7 +240,14 @@ class NhvecCodec {
         provider = (decoded['provider'] as String? ?? '').trim();
         createdAt = (decoded['createdAt'] as String? ?? '').trim();
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'DanbooruVectorCodec',
+        operation: 'decodeMetadataJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     return DanbooruVectorIndexInfo(
       count: count,

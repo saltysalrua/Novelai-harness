@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../context_l10n.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 统一全屏/全区域拖拽吸附覆层指示器 (AppDropTargetOverlay, `07-panel-reveal`)
 ///

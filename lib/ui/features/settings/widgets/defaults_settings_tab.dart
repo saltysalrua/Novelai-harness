@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
-import '../../../../core/harness/presets/agent_preset.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/models/app_config.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_number_slider.dart';
-import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../studio/widgets/prompt_inbox_organizer_panel.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// Defaults 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
-class DefaultsSettingsDraft {
+class DefaultsSettingsDraft implements NotifiableSettingsDraft {
   DefaultsSettingsDraft(AppConfig config, {this.onChanged})
     : model = config.defaultModel,
       sampler = config.defaultSampler,
@@ -46,6 +46,7 @@ class DefaultsSettingsDraft {
 
   final VoidCallback? onChanged;
 
+  @override
   void notifyChanged() => onChanged?.call();
 
   NaiModel model;
@@ -151,13 +152,12 @@ class _DefaultGenerationSection extends StatefulWidget {
       _DefaultGenerationSectionState();
 }
 
-class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
+class _DefaultGenerationSectionState extends State<_DefaultGenerationSection>
+    with SettingsDraftMutateMixin<_DefaultGenerationSection> {
   DefaultsSettingsDraft get _draft => widget.draft;
 
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +174,7 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
             labelOf: (m) => m.label,
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
-            onChanged: (m) => _mutate(() => _draft.model = m),
+            onChanged: (m) => mutateDraft(() => _draft.model = m),
           ),
         ),
         AppSettingTile(
@@ -185,7 +185,7 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
             labelOf: (s) => s.label,
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
-            onChanged: (s) => _mutate(() => _draft.sampler = s),
+            onChanged: (s) => mutateDraft(() => _draft.sampler = s),
           ),
         ),
         AppSettingTile(
@@ -196,7 +196,7 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
             labelOf: (n) => n.label,
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
-            onChanged: (n) => _mutate(() => _draft.noiseSchedule = n),
+            onChanged: (n) => mutateDraft(() => _draft.noiseSchedule = n),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -208,7 +208,7 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
             value: _draft.steps,
             min: 1,
             max: 50,
-            onChanged: (v) => _mutate(() => _draft.steps = v),
+            onChanged: (v) => mutateDraft(() => _draft.steps = v),
           ),
         ),
         AppSettingTile(
@@ -220,7 +220,7 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection> {
             max: 20.0,
             fractionDigits: 1,
             step: 0.5,
-            onChanged: (v) => _mutate(() => _draft.scale = v),
+            onChanged: (v) => mutateDraft(() => _draft.scale = v),
           ),
         ),
       ],
@@ -241,13 +241,12 @@ class _AgentRuntimeSection extends StatefulWidget {
   State<_AgentRuntimeSection> createState() => _AgentRuntimeSectionState();
 }
 
-class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
+class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
+    with SettingsDraftMutateMixin<_AgentRuntimeSection> {
   DefaultsSettingsDraft get _draft => widget.draft;
 
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   Widget build(BuildContext context) {
@@ -275,7 +274,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
             value: _draft.agentMaxTurns,
             min: 1,
             max: 100,
-            onChanged: (v) => _mutate(() => _draft.agentMaxTurns = v),
+            onChanged: (v) => mutateDraft(() => _draft.agentMaxTurns = v),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -283,7 +282,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsAutoCompaction,
           value: _draft.compactionEnabled,
-          onChanged: (v) => _mutate(() => _draft.compactionEnabled = v),
+          onChanged: (v) => mutateDraft(() => _draft.compactionEnabled = v),
         ),
         AppPanelReveal(
           visible: _draft.compactionEnabled,
@@ -295,7 +294,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
                   title: l10n.settingsBackgroundCompaction,
                   value: _draft.backgroundCompaction,
                   onChanged: (v) =>
-                      _mutate(() => _draft.backgroundCompaction = v),
+                      mutateDraft(() => _draft.backgroundCompaction = v),
                 ),
                 AppSettingTile(
                   title: l10n.settingsCompactionProvider,
@@ -307,7 +306,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
                     labelOf: (id) => id.isEmpty
                         ? l10n.settingsFollowMainModel
                         : providers.firstWhere((p) => p.id == id).name,
-                    onChanged: (id) => _mutate(() {
+                    onChanged: (id) => mutateDraft(() {
                       _draft.compactionProviderId = id;
                       _draft.compactionModelId = '';
                     }),
@@ -331,7 +330,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
                             ? l10n.settingsFollowMainModel
                             : models.firstWhere((m) => m.id == id).name,
                         onChanged: (id) =>
-                            _mutate(() => _draft.compactionModelId = id),
+                            mutateDraft(() => _draft.compactionModelId = id),
                       ),
                     ),
                   ),
@@ -358,7 +357,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
                 label: l10n.settingsAgentImageRetentionAlways,
               ),
             ],
-            onValueChanged: (mode) => _mutate(() {
+            onValueChanged: (mode) => mutateDraft(() {
               switch (mode) {
                 case _ImageRetentionMode.perTurn:
                   _draft.persistentImages = false;
@@ -386,7 +385,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection> {
                 min: 1,
                 max: 10,
                 onChanged: (v) =>
-                    _mutate(() => _draft.retainedHistoryImages = v),
+                    mutateDraft(() => _draft.retainedHistoryImages = v),
               ),
             ),
           ),
@@ -414,20 +413,19 @@ class _InboxOrganizerSection extends StatefulWidget {
   State<_InboxOrganizerSection> createState() => _InboxOrganizerSectionState();
 }
 
-class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
+class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
+    with SettingsDraftMutateMixin<_InboxOrganizerSection> {
   DefaultsSettingsDraft get _draft => widget.draft;
   late final TextEditingController _instructionsController =
       TextEditingController(text: _draft.inboxOrganizerCustomInstructions);
 
   @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
   void dispose() {
     _instructionsController.dispose();
     super.dispose();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   LlmModelConfig? _resolveEffectiveOrganizerModel(
@@ -497,7 +495,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
             labelOf: (id) => id.isEmpty
                 ? l10n.settingsFollowMainModel
                 : providers.firstWhere((p) => p.id == id).name,
-            onChanged: (id) => _mutate(() {
+            onChanged: (id) => mutateDraft(() {
               _draft.inboxOrganizerProviderId = id;
               _draft.inboxOrganizerModelId = '';
               _draft.inboxOrganizerThinkingEffort = '';
@@ -523,7 +521,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
                 labelOf: (id) => id.isEmpty
                     ? l10n.settingsFollowMainModel
                     : organizerModels.firstWhere((m) => m.id == id).name,
-                onChanged: (id) => _mutate(() {
+                onChanged: (id) => mutateDraft(() {
                   _draft.inboxOrganizerModelId = id;
                   final nextModel = _resolveEffectiveOrganizerModel(providers);
                   if (nextModel == null ||
@@ -552,7 +550,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
                     ? defaultEffortLabel
                     : thinkingEffortLabelOf(l10n, ThinkingEffort.fromId(id)),
                 onChanged: (id) =>
-                    _mutate(() => _draft.inboxOrganizerThinkingEffort = id),
+                    mutateDraft(() => _draft.inboxOrganizerThinkingEffort = id),
               ),
             ),
           ),
@@ -568,14 +566,14 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
                 ? l10n.libraryInboxOrganizerPresetDefault
                 : presets.firstWhere((p) => p.id == id).name,
             onChanged: (id) =>
-                _mutate(() => _draft.inboxOrganizerPresetId = id),
+                mutateDraft(() => _draft.inboxOrganizerPresetId = id),
           ),
         ),
         AppSettingTile.switchTile(
           title: l10n.libraryInboxOrganizerAutoRerunTitle,
           subtitle: l10n.libraryInboxOrganizerAutoRerunSubtitle,
           value: _draft.inboxAutoRerunPreview,
-          onChanged: (v) => _mutate(() => _draft.inboxAutoRerunPreview = v),
+          onChanged: (v) => mutateDraft(() => _draft.inboxAutoRerunPreview = v),
         ),
         AppSettingTile(
           title: l10n.libraryInboxOrganizerCategoriesTitle,
@@ -601,7 +599,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection> {
                 }
                 next.add(category);
               }
-              _mutate(
+              mutateDraft(
                 () => _draft.inboxOrganizerExcludedCategories = next.toList(
                   growable: false,
                 ),

@@ -1,4 +1,4 @@
-import '../../core/harness/types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 外置附件在云同步导出时的元信息（免 Base64 往返与提前内存缓冲）
 typedef SessionExternalAttachmentMeta = ({

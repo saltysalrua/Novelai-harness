@@ -10,16 +10,17 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../models/danbooru_search_models.dart';
-import '../models/danbooru_vector_models.dart';
-import '../models/semantic_search_models.dart';
-import '../models/tag_models.dart';
-import 'bounded_decompression.dart';
-import 'embedding_service.dart';
-import 'rerank_service.dart';
-import 'vector_quantizer.dart';
+import 'package:novelai_harness/data/models/danbooru_search_models.dart';
+import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 
-export '../models/danbooru_vector_models.dart';
+export 'package:novelai_harness/data/models/danbooru_vector_models.dart';
 
 part 'danbooru_vector_codec.dart';
 

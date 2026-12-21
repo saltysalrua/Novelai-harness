@@ -2,23 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/harness/reply_marker.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../../core/widgets/stable_scrollbar.dart';
-import '../view_models/chat/chat_session_controller.dart';
-import '../view_models/chat_checkpoints.dart';
+import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
 
 enum _CheckpointStage { kept, target, discarded }
 

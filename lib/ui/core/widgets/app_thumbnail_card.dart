@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import '../theme/app_haptics.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_tactile_pressable.dart';
-import 'context_menu.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 
 /// 缩略图角标方位 (默认右上，对齐 canvas_history_sidebar 既有规范)
 enum AppThumbnailBadgePosition { topLeft, topRight }

@@ -1446,7 +1446,7 @@ void main() {
                 })}\n'
                 'data: ${jsonEncode({
                   'choices': [
-                    {'delta': {}, 'finish_reason': 'length'},
+                    {'delta': <String, dynamic>{}, 'finish_reason': 'length'},
                   ],
                 })}\n'
                 'data: [DONE]\n',

@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
-import '../models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
 /// 统一重排 (Rerank) 客户端
 ///

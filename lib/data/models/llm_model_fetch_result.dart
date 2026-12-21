@@ -1,4 +1,4 @@
-import 'llm_models.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
 
 /// 在线拉取结果：模型列表 + models.dev 元数据命中统计
 class RemoteModelFetchResult {

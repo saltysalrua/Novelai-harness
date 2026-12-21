@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:intl/intl.dart';
 
-import 'nai_generation_params.dart';
-import 'nai_image_result.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/models/nai_image_result.dart';
 
 /// 命名只使用图片生成时的快照，不读取当前工作台或保存时的时钟。
 class ImageSaveContext {

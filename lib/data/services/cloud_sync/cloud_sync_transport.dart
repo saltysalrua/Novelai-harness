@@ -6,9 +6,10 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
-import '../../models/prompt_library_models.dart';
-import '../../models/prompt_library_sync_models.dart';
-import '../path_confinement.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/path_confinement.dart';
 
 /// 本地图片哈希信息
 typedef LocalPreviewHashInfo = ({String hash, String ext});
@@ -104,7 +105,14 @@ abstract final class CloudSyncTransport {
       try {
         final raw = jsonDecode(resp.body);
         if (raw is Map<String, dynamic>) decoded = raw;
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncTransport',
+          operation: 'decodeJsonResponse',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     if (resp.statusCode >= 400 || decoded?['ok'] == false) {
@@ -223,7 +231,14 @@ abstract final class CloudSyncTransport {
           modifiedMs: modMs,
         );
         result[rawPath] = (hash: digest, ext: ext);
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncTransport',
+          operation: 'collectLocalPathHash',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return result;
   }

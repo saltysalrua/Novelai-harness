@@ -48,7 +48,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
 
     // 先同步刷新 UI (避免选区/图钉松手时闪回旧位置)，再落盘
     _activeAnnotationId = annotation.id;
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
 
     // 同步到持久化仓库 (若为主图)
@@ -59,7 +59,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         saveDir: _host.boardSaveDirectory,
         enablePersistence: _host.boardImagePersistenceEnabled,
       );
-      if (!_alive) return;
+      if (!isAlive) return;
     }
   }
 
@@ -89,7 +89,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
 
     // 先同步刷新 UI (避免选区/图钉拖拽结束时闪回旧位置)，再落盘
     if (broadcast) {
-      _broadcast();
+      notifyListeners();
     }
     _scheduleBoardSave();
 
@@ -115,7 +115,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         saveDir: _host.boardSaveDirectory,
         enablePersistence: _host.boardImagePersistenceEnabled,
       );
-      if (!_alive) return;
+      if (!isAlive) return;
     }
   }
 
@@ -165,7 +165,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     }
 
     // 先同步刷新 UI，再落盘
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
 
     // 同步到持久化仓库 (若为主图)
@@ -176,7 +176,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         saveDir: _host.boardSaveDirectory,
         enablePersistence: _host.boardImagePersistenceEnabled,
       );
-      if (!_alive) return;
+      if (!isAlive) return;
     }
   }
 
@@ -206,7 +206,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     _boardData = _boardData!.copyWith(
       noteNodes: [..._boardData!.noteNodes, newNote],
     );
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -271,7 +271,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     }
 
     if (broadcast) {
-      _broadcast();
+      notifyListeners();
     }
     _scheduleBoardSave();
   }
@@ -283,7 +283,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         .where((node) => node.id != noteId)
         .toList();
     _boardData = _boardData!.copyWith(noteNodes: updated);
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -335,7 +335,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           ];
 
     _boardData = _boardData!.copyWith(imageLinks: updated);
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -367,7 +367,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       saveDir: _host.boardSaveDirectory,
       enablePersistence: _host.boardImagePersistenceEnabled,
     );
-    if (!_alive) return false;
+    if (!isAlive) return false;
 
     // 同步大画布上的对应节点 (批注模式打开时即时可见)
     final bData = _boardData;
@@ -430,7 +430,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
   }) async {
     if (bytes.isEmpty) return null;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (!_alive) return null;
+    if (!isAlive) return null;
     final refId = 'ref-${DateTime.now().millisecondsSinceEpoch}';
 
     // 参考图字节落盘 board_refs 目录 (仅画布使用，不进生图历史)
@@ -486,7 +486,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       addImageNodeToBoard(refImage, position: dropPosition);
     }
     if (wasAnnotating) {
-      _broadcast();
+      notifyListeners();
     } else {
       _broadcastShell();
     }
@@ -593,7 +593,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       final mainBytes =
           await _host.ensureBoardImageLoaded(mainNode.image) ??
           mainNode.image.uint8Bytes;
-      if (!_alive) return;
+      if (!isAlive) return;
       try {
         final renderRes = await renderImageWithAnnotationOverlay(
           mainBytes,
@@ -630,7 +630,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       final refBytes =
           await _host.ensureBoardImageLoaded(refNode.image) ??
           refNode.image.uint8Bytes;
-      if (!_alive) return;
+      if (!isAlive) return;
       final payload = await compressVisionImage(refBytes);
       messageImages.add(
         AgentMessageImage(

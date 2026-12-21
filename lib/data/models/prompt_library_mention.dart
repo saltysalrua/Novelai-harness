@@ -1,4 +1,4 @@
-import 'prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
 
 /// 系列 `@` 引用协议前缀 (`@[系列:名称]`)
 const String kSeriesMentionPrefix = '系列:';

@@ -3,21 +3,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../core/harness/mcp/mcp_models.dart';
-import '../../core/harness/presets/agent_preset.dart';
-import '../../core/harness/skills/skills.dart';
-import '../../core/harness/tools/agent_tool.dart';
-import '../models/novelai_models.dart';
-import 'image_storage_directory_service.dart';
-import 'secret_store.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
+import 'package:novelai_harness/data/services/secret_store.dart';
 
-import '../models/app_config.dart';
-import '../models/cloud_sync_models.dart';
-import '../models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
-export '../models/app_config.dart';
-export '../models/cloud_sync_models.dart';
-export '../models/semantic_search_models.dart';
+export 'package:novelai_harness/data/models/app_config.dart';
+export 'package:novelai_harness/data/models/cloud_sync_models.dart';
+export 'package:novelai_harness/data/models/semantic_search_models.dart';
 
 part 'config_service_studio_prefs.dart';
 
@@ -341,40 +342,50 @@ abstract class _ConfigServiceCore {
     final wmConfigJson = prefs.getString(_keyWatermarkConfig);
     if (wmConfigJson != null && wmConfigJson.isNotEmpty) {
       try {
-        wmConfig = WatermarkConfig.fromJson(jsonDecode(wmConfigJson));
+        final decoded = jsonDecode(wmConfigJson);
+        if (decoded is Map<String, dynamic>) {
+          wmConfig = WatermarkConfig.fromJson(decoded);
+        }
         if (wmConfig.imagePath != null && wmConfig.imagePath!.isNotEmpty) {
           final f = File(wmConfig.imagePath!);
           if (await f.exists()) {
             wmConfig = wmConfig.copyWith(imageBytes: await f.readAsBytes());
           }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadWatermarkConfig',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // 首次启动且无配置时，尝试自动读取本地 ~/.pi/agent/novelai.json
     if (naiKey.isEmpty && _autoImportCredentials) {
       final piConfig = _tryLoadLocalPiNovelAiJson();
       if (piConfig != null) {
-        if (piConfig['apiKey'] is String) {
-          naiKey = piConfig['apiKey'];
+        if (piConfig['apiKey'] case final String v) {
+          naiKey = v;
         }
-        if (piConfig['prefixPrompt'] is String) {
-          prefix = piConfig['prefixPrompt'];
+        if (piConfig['prefixPrompt'] case final String v) {
+          prefix = v;
         }
-        if (piConfig['suffixPrompt'] is String) {
-          suffix = piConfig['suffixPrompt'];
+        if (piConfig['suffixPrompt'] case final String v) {
+          suffix = v;
         }
-        if (piConfig['negativePrompt'] is String) {
-          negative = piConfig['negativePrompt'];
+        if (piConfig['negativePrompt'] case final String v) {
+          negative = v;
         }
-        if (piConfig['defaultModel'] is String) {
-          modelId = piConfig['defaultModel'];
+        if (piConfig['defaultModel'] case final String v) {
+          modelId = v;
         }
-        if (piConfig['defaultSampler'] is String) {
-          samplerId = piConfig['defaultSampler'];
+        if (piConfig['defaultSampler'] case final String v) {
+          samplerId = v;
         }
-        if (piConfig['defaultNoiseSchedule'] is String) {
-          scheduleId = piConfig['defaultNoiseSchedule'];
+        if (piConfig['defaultNoiseSchedule'] case final String v) {
+          scheduleId = v;
         }
         if (piConfig['defaultScale'] is num) {
           scale = (piConfig['defaultScale'] as num).toDouble();
@@ -382,8 +393,8 @@ abstract class _ConfigServiceCore {
         if (piConfig['defaultCfgRescale'] is num) {
           rescale = (piConfig['defaultCfgRescale'] as num).toDouble();
         }
-        if (piConfig['opusFreeMode'] is bool) {
-          opusFree = piConfig['opusFreeMode'];
+        if (piConfig['opusFreeMode'] case final bool v) {
+          opusFree = v;
         }
       }
     }
@@ -460,7 +471,14 @@ abstract class _ConfigServiceCore {
             prefs.containsKey(_keyLlmApiKey)) {
           await _enqueueWrite(() => prefs.remove(_keyLlmApiKey));
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadLlmProviders',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // 若无多供应商配置，读取旧单配置并构建初始供应商列表
@@ -556,7 +574,14 @@ abstract class _ConfigServiceCore {
         presets = decoded
             .map((e) => AgentPreset.fromJson(e as Map<String, dynamic>))
             .toList();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadAgentPresets',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     if (presets.isEmpty) {
@@ -582,7 +607,14 @@ abstract class _ConfigServiceCore {
         customSkills = decoded
             .map((e) => Skill.fromJson(e as Map<String, dynamic>))
             .toList();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadCustomSkills',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // 自定义 Tools 加载
@@ -594,7 +626,14 @@ abstract class _ConfigServiceCore {
         customTools = decoded
             .map((e) => CustomAgentTool.fromJson(e as Map<String, dynamic>))
             .toList();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadCustomTools',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // MCP 服务列表加载（headers 与 env 独立走 SecretStore，旧明文项懒迁移并清洗）
@@ -633,7 +672,14 @@ abstract class _ConfigServiceCore {
             ),
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadMcpServers',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // ComfyUI 模式配置加载
@@ -700,7 +746,14 @@ abstract class _ConfigServiceCore {
         if (decoded is Map<String, dynamic>) {
           mobileDockJson = decoded;
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadMobileDockConfig',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     final mobileDockConfig = MobileDockConfig.fromJson(mobileDockJson);
 
@@ -710,7 +763,14 @@ abstract class _ConfigServiceCore {
       try {
         final decoded = jsonDecode(rawSemanticJson);
         if (decoded is Map<String, dynamic>) semanticJson = decoded;
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadSemanticSearchConfig',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     final semanticSearch = SemanticSearchConfig.fromPublicJson(
       semanticJson,
@@ -852,7 +912,14 @@ abstract class _ConfigServiceCore {
             .toSet()
             .toList(growable: false);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'parseStringListJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return const [];
   }
 
@@ -1054,7 +1121,14 @@ abstract class _ConfigServiceCore {
               (item['id'] as String).trim(),
         }..removeWhere((id) => id.isEmpty);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'extractIdsFromJsonList',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return const {};
   }
 
@@ -1069,7 +1143,14 @@ abstract class _ConfigServiceCore {
               entry.key.toString().trim(): entry.value?.toString() ?? '',
         };
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'parseSecretStringMap',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return const {};
   }
 
@@ -1182,7 +1263,14 @@ abstract class _ConfigServiceCore {
         final content = file.readAsStringSync();
         return jsonDecode(content) as Map<String, dynamic>;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'loadLocalPiNovelAiJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 }

@@ -2,26 +2,26 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../data/models/danbooru_vector_models.dart';
-import '../../../../data/models/prompt_library_vector_models.dart';
-import '../../../../data/models/semantic_search_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/settings_controller.dart';
-import 'danbooru_vector_pack_dialog.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/danbooru_vector_pack_dialog.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 语义检索与重排草稿状态（由 GeneralSettingsDraft 持有并在保存时聚合）
-class SemanticSearchDraft {
+class SemanticSearchDraft implements NotifiableSettingsDraft {
   SemanticSearchDraft(SemanticSearchConfig config, {this.onChanged})
     : embeddingEnabled = config.embeddingEnabled,
       embeddingProvider = config.embeddingProvider,
@@ -71,6 +71,7 @@ class SemanticSearchDraft {
   bool get usesLocalDanbooruVectorRoute =>
       hasInstalledDanbooruPack && toConfig().isEmbeddingReady;
 
+  @override
   void notifyChanged() {
     routeStateVersion.value++;
     onChanged?.call();
@@ -184,10 +185,10 @@ class SemanticSearchSettingsSection extends StatefulWidget {
 }
 
 class _SemanticSearchSettingsSectionState
-    extends State<SemanticSearchSettingsSection> {
+    extends State<SemanticSearchSettingsSection>
+    with SettingsDraftMutateMixin<SemanticSearchSettingsSection> {
   late final SettingsController _controller;
   late final bool _ownsController;
-
   bool _testingEmbed = false;
   String _embedTestMsg = '';
   bool _embedTestOk = false;
@@ -208,6 +209,9 @@ class _SemanticSearchSettingsSectionState
   SemanticSearchDraft get _draft => widget.draft;
 
   @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
@@ -222,11 +226,6 @@ class _SemanticSearchSettingsSectionState
       _controller.dispose();
     }
     super.dispose();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   Future<void> _refreshDanbooruIndexInfo() async {
@@ -442,7 +441,7 @@ class _SemanticSearchSettingsSectionState
           title: l10n.settingsSemanticEmbeddingEnable,
           value: _draft.embeddingEnabled,
           onChanged: (val) {
-            _mutate(() => _draft.embeddingEnabled = val);
+            mutateDraft(() => _draft.embeddingEnabled = val);
             if (val) _refreshVectorStats();
           },
         ),
@@ -470,7 +469,7 @@ class _SemanticSearchSettingsSectionState
                           unselectedBackgroundColor: colors.cardBackground,
                           borderColor: colors.borderDefault,
                           onTap: () {
-                            _mutate(() => _draft.applyPreset(preset));
+                            mutateDraft(() => _draft.applyPreset(preset));
                             _refreshVectorStats();
                           },
                         ),
@@ -486,7 +485,7 @@ class _SemanticSearchSettingsSectionState
                     width: SettingsMetrics.dropdownWidth,
                     height: SettingsMetrics.controlHeight,
                     onChanged: (val) {
-                      _mutate(() => _draft.embeddingProvider = val);
+                      mutateDraft(() => _draft.embeddingProvider = val);
                       _refreshVectorStats();
                     },
                   ),
@@ -623,7 +622,7 @@ class _SemanticSearchSettingsSectionState
         AppSettingTile.switchTile(
           title: l10n.settingsSemanticRerankEnable,
           value: _draft.rerankEnabled,
-          onChanged: (val) => _mutate(() => _draft.rerankEnabled = val),
+          onChanged: (val) => mutateDraft(() => _draft.rerankEnabled = val),
         ),
         AppPanelReveal(
           visible: _draft.rerankEnabled,

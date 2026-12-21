@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
-import '../../../../core/harness/types.dart';
-import '../../../../data/models/usage_ledger_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_control_flow.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_page_stack.dart';
-import '../../../core/widgets/app_search_field.dart';
-import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../studio/view_models/studio_view_model.dart';
-import '../view_models/settings_controller.dart';
-import 'bill_metric_widgets.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/usage_ledger_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
 
 enum _BillSection { models, images }
 

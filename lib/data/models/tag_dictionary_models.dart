@@ -24,8 +24,14 @@ class TagDictMeta {
   static TagDictMeta? fromJson(Map<String, dynamic> json) {
     final count = json['entryCount'];
     final etag = json['etag'];
-    final installed = DateTime.tryParse(json['installedAt'] ?? '');
-    final lastCheck = DateTime.tryParse(json['lastCheckAt'] ?? '');
+    final installedRaw = json['installedAt'];
+    final lastCheckRaw = json['lastCheckAt'];
+    final installed = installedRaw is String
+        ? DateTime.tryParse(installedRaw)
+        : null;
+    final lastCheck = lastCheckRaw is String
+        ? DateTime.tryParse(lastCheckRaw)
+        : null;
     if (count is! int || etag is! String || installed == null) return null;
     // 兼容旧版本存储的弱校验前缀 (W/")，统一为规范形式
     final normalizedEtag = etag.startsWith('W/') ? etag.substring(2) : etag;

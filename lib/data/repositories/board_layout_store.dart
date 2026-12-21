@@ -5,9 +5,11 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../models/novelai_models.dart';
-import '../services/atomic_file_writer.dart';
-import '../services/novelai_service.dart' show AsyncLock;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart'
+    show AsyncLock;
 
 /// 自由大画布布局与外部参考图持久化存储服务：
 /// 负责 `canvas_board.json` 原子读写、节点图片还原、`board_refs/` 参考图落盘与孤立文件清理。
@@ -45,7 +47,14 @@ class BoardLayoutStore {
         _lastPrunedRefsSignature = sig;
         await _pruneBoardRefs(data, saveDir);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'BoardLayoutStore',
+        operation: 'saveBoardLayout',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   });
 
   static String _refsSignature(CanvasBoardData data, String saveDir) {
@@ -84,7 +93,14 @@ class BoardLayoutStore {
         if (image == null) continue;
         try {
           imageNodes.add(CanvasImageNode.fromJson(raw, image: image));
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'BoardLayoutStore',
+            operation: 'parseCanvasImageNode',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
 
       final rawNotes = decoded['noteNodes'];

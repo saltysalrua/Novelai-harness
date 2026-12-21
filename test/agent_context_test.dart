@@ -594,7 +594,7 @@ class _VisionImageTool extends AgentTool {
         name: 'vision_tool',
         label: 'vision_tool',
         description: 'Return a fake tool image',
-        parameters: const {'type': 'object', 'properties': {}},
+        parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
       );
 
   @override

@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 统一浮动操作坞与悬浮工具栏容器 (Floating Dock / Floating Toolbar)
 ///

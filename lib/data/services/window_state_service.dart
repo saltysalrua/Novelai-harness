@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
-import 'config_service.dart';
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
 /// 桌面端窗口尺寸、坐标与最大化状态监听与防抖持久化服务
 class WindowStateService with WindowListener {
@@ -131,7 +132,14 @@ class WindowStateService with WindowListener {
         isMaximized: false,
       );
       await _lastSaveFuture;
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WindowStateService',
+        operation: 'persistWindowSnapshot',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// 立即获取当前窗口状态并持久化

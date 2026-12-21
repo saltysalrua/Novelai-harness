@@ -2,19 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/models/prompt_image_probe.dart';
-import '../../../../data/models/prompt_library_mention.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_search_field.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import 'chat_mention_text_controller.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
 const String _kAllFilterSentinel = '__all__';
 

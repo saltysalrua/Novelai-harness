@@ -6,26 +6,27 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../../core/harness/mcp/mcp_models.dart';
-import '../../core/harness/presets/agent_preset.dart';
-import '../../core/harness/skills/skills.dart';
-import '../../core/harness/tools/agent_tool.dart';
-import '../models/app_config.dart';
-import '../models/cloud_sync_models.dart';
-import '../models/prompt_library_models.dart';
-import '../models/prompt_library_sync_models.dart';
-import '../models/skill_package.dart';
-import 'atomic_file_writer.dart';
-import 'cloud_sync_codecs.dart';
-import 'cloud_sync_crypto.dart';
-import 'path_confinement.dart';
-import 'prompt_library_service.dart';
-import 'prompt_library_sync_service.dart';
-import 'prompt_library_vector_service.dart';
-import 'session_log_service.dart';
-import 'skill_package_service.dart';
-import 'usage_ledger_service.dart';
-import 'cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/models/skill_package.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
+import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
+import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/services/skill_package_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 
 part 'cloud_sync_plan_helpers.dart';
 part 'cloud_sync/cloud_sync_apply_plan.dart';
@@ -899,7 +900,14 @@ class CloudSyncService {
             mimeType: _mimeFromExt(src.ext),
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncService',
+          operation: 'readPendingBlobBytes',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
@@ -927,7 +935,14 @@ class CloudSyncService {
         sizeBytes: stat.size,
         modifiedMs: stat.modified.millisecondsSinceEpoch,
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncService',
+        operation: 'recordHashCache',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static Map<String, dynamic> _mapOf(Object? raw) =>

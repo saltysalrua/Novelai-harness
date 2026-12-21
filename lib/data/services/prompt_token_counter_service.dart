@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../models/nai_catalog.dart';
-import '../models/nai_generation_params.dart';
-import '../models/nai_prompt_presets.dart';
-import '../models/prompt_token_models.dart';
-import 'tokenizers/qwen_prompt_token_encoder.dart';
-import 'tokenizers/t5_prompt_token_encoder.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/models/nai_prompt_presets.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
+import 'package:novelai_harness/data/services/tokenizers/qwen_prompt_token_encoder.dart';
+import 'package:novelai_harness/data/services/tokenizers/t5_prompt_token_encoder.dart';
 
-export '../models/prompt_token_models.dart';
-export 'tokenizers/prompt_token_encoder.dart';
+export 'package:novelai_harness/data/models/prompt_token_models.dart';
+export 'package:novelai_harness/data/services/tokenizers/prompt_token_encoder.dart';
 
 /// 提示词 token 计数服务 (移植自 Aaalice_NAI_Launcher 的
 /// PromptTokenCounterService，计数口径与 NovelAI 官网计数条一致)。

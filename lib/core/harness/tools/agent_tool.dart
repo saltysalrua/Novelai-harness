@@ -1,5 +1,5 @@
 import 'dart:async';
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 工具并发调度模式：`parallel` 允许同轮无依赖工具并发执行，`sequential` 保证串行执行。
 enum ToolExecutionMode { parallel, sequential }
@@ -92,7 +92,7 @@ class CustomAgentTool extends AgentTool {
         description: json['description'] as String? ?? '',
         parameters: json['parameters'] is Map<String, dynamic>
             ? json['parameters'] as Map<String, dynamic>
-            : const {'type': 'object', 'properties': {}},
+            : const {'type': 'object', 'properties': <String, dynamic>{}},
         outputTemplate: json['outputTemplate'] as String? ?? '',
       );
 }

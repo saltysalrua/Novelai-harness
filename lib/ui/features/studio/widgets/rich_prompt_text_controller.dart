@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/prompt_ast_engine.dart';
-import '../../../../data/models/tag_models.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../view_models/workbench/tag_search_controller.dart';
+import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 
 /// 数值权重染色区域：从 `N::` 头标记延伸到下一个 `::`
 /// (无论它是闭合尾标记还是下一个权重的头标记)，跨逗号生效；

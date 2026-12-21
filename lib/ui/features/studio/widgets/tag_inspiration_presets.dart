@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../../data/models/nai_special_tags.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/data/models/nai_special_tags.dart';
 
 /// 预设灵感分类与精选标签 (标签灵感库数据源)
 class TagInspirationGroup {

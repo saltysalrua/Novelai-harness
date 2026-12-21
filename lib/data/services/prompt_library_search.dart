@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../models/prompt_library_models.dart';
-import '../models/prompt_library_vector_models.dart'
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_vector_models.dart'
     show PromptLibrarySearchHit, PromptTagTranslator;
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
-export '../models/prompt_library_vector_models.dart'
+export 'package:novelai_harness/data/models/prompt_library_vector_models.dart'
     show PromptLibrarySearchHit, PromptTagTranslator;
 
 /// 新增词库条目时检测到的疑似重复候选

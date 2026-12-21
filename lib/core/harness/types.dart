@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import '../../data/services/isolated_compute.dart';
-import 'providers/cache_stats.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 
 Uint8List _decodeBase64Isolate(String b64) =>
     Uint8List.fromList(base64Decode(b64));

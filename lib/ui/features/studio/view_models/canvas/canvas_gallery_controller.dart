@@ -4,22 +4,23 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../../data/models/image_palette.dart';
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/repositories/novelai_repository.dart';
-import '../../../../../data/services/anlas_calculator.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/image_file_store.dart';
-import '../../../../../data/services/image_metadata_service.dart';
-import '../../../../../data/services/image_save_path_service.dart';
-import '../../../../../data/services/media_store_service.dart';
-import '../../../../../data/services/notification_history_service.dart';
-import '../../../../../data/services/palette_service.dart';
-import '../../../../../data/services/watermark_service.dart';
-import '../../../../../l10n/app_localizations.dart' show AppLocalizations;
-import '../../../../core/theme/app_accent_controller.dart';
-import '../layout/layout_controller.dart';
-import 'canvas_mode_controller.dart';
+import 'package:novelai_harness/data/models/image_palette.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/image_file_store.dart';
+import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/services/media_store_service.dart';
+import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/data/services/palette_service.dart';
+import 'package:novelai_harness/data/services/watermark_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart'
+    show AppLocalizations;
+import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/layout/layout_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
 
 /// 画板与图库领域控制器的宿主最小接口。
 abstract interface class CanvasGalleryHost {

@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-export '../models/danbooru_vector_models.dart' show VectorQuantizationType;
+export 'package:novelai_harness/data/models/danbooru_vector_models.dart'
+    show VectorQuantizationType;
 
 /// Int8 标量量化后的紧凑向量
 class Int8QuantizedVector {

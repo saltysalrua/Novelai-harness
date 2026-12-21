@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/image_save_path_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_transitions.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 纯表单视图：预览/校验由草稿提供，复用设置卡片、下拉与折叠原子组件。
 class ImageSaveTemplateSettings extends StatefulWidget {

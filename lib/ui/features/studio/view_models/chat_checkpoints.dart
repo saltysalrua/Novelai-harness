@@ -1,4 +1,4 @@
-import '../../../../core/harness/types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 对话轮次时刻 (由一次 User 提问以及随后的 Assistant/Tool 回复构成)
 class ChatCheckpoint {

@@ -4,21 +4,23 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../../core/harness/tools/prompt_library_tools.dart'
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart'
     show downscalePreviewBytes;
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/models/prompt_library_models.dart';
-import '../../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/image_metadata_service.dart';
-import '../../../../../data/services/prompt_library_search.dart';
-import '../../../../../data/services/prompt_library_service.dart';
-import '../../../../../data/services/cloud_sync/cloud_sync_transport.dart';
-import '../../../../../data/services/prompt_library_sync_service.dart';
-import '../../../../../data/services/prompt_library_vector_service.dart';
-import '../../../../../data/services/tag_dictionary_service.dart';
-import '../../../../../l10n/app_localizations.dart';
-import '../sync/sync_change_bus.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_search.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 part 'prompt_library_sync_vectors.dart';
 
@@ -51,7 +53,8 @@ abstract interface class PromptLibraryHost {
 /// 词组合预设库领域控制器 (Prompt Combo Library)：
 /// 独立持有词库条目、待整理区 Inbox、排序模式与云同步调度状态，
 /// 作为独立 [ChangeNotifier] 仅触发词库相关 UI 局部刷新，不触发全工作台重建。
-abstract class _PromptLibraryControllerBase extends ChangeNotifier {
+abstract class _PromptLibraryControllerBase extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   _PromptLibraryControllerBase({
     required this._host,
     required this._configService,
@@ -87,7 +90,6 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
   bool _pendingAutoSync = false;
   int _autoSyncSuppressionCount = 0;
   Duration _autoSyncDebounceDelay = const Duration(seconds: 5);
-  bool _alive = true;
 
   bool get isAutoSyncSuppressed => _autoSyncSuppressionCount > 0;
 
@@ -106,13 +108,8 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
     }
   }
 
-  void _broadcast() {
-    if (!_alive) return;
-    super.notifyListeners();
-  }
-
   /// 供外部子控制器（如后台整理器）通知词库视图同步刷新状态。
-  void notifyExternalChange() => _broadcast();
+  void notifyExternalChange() => notifyListeners();
 
   /// 当前词组合条目列表 (返回已冻结快照，避免每次读取分配新列表)
   List<PromptComboEntry> get entries => _entries;
@@ -172,7 +169,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
   Future<void> setSortMode(PromptLibrarySortMode mode) async {
     if (_sortMode == mode) return;
     _sortMode = mode;
-    _broadcast();
+    notifyListeners();
     await _configService.savePromptLibrarySortMode(mode.id);
   }
 
@@ -185,7 +182,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
         _libraryService.loadSyncState(),
         _configService.loadPromptLibrarySortMode(),
       ]);
-      if (!_alive) return;
+      if (!isAlive) return;
       final entries = results[0] as List<PromptComboEntry>;
       final inboxItems = results[1] as List<PromptInboxItem>;
       final syncState = results[2] as PromptLibrarySyncState;
@@ -194,27 +191,34 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
       _inboxItems = List.unmodifiable(inboxItems);
       _lastSyncAt = syncState.lastSyncAt;
       _sortMode = PromptLibrarySortMode.fromId(savedSortId);
-      _broadcast();
+      notifyListeners();
       scheduleVectorSync();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryController',
+        operation: 'init',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<List<PromptComboEntry>> _reloadEntries() async {
     final entries = await _libraryService.loadEntries();
-    if (!_alive) return _entries;
+    if (!isAlive) return _entries;
     _entries = List.unmodifiable(entries);
     // 词组合会注入标签自动补全建议，清掉查询缓存避免陈旧条目残留
     TagDictionaryService.instance.clearQueryCache();
-    _broadcast();
+    notifyListeners();
     scheduleVectorSync();
     return _entries;
   }
 
   Future<List<PromptInboxItem>> _reloadInbox() async {
     final items = await _libraryService.loadInboxItems();
-    if (!_alive) return _inboxItems;
+    if (!isAlive) return _inboxItems;
     _inboxItems = List.unmodifiable(items);
-    _broadcast();
+    notifyListeners();
     return _inboxItems;
   }
 
@@ -280,17 +284,17 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
   /// 将画板/历史图片及其提示词（含主提示词与角色提示词，不含固定词缀）保存到词库待整理区
   Future<PromptInboxItem?> saveImageToInbox(NaiGeneratedImage image) async {
     final bytes = await _host.ensureImageLoaded(image) ?? image.bytes;
-    if (!_alive) return null;
+    if (!isAlive) return null;
     String? savedImagePath;
     if (bytes.isNotEmpty) {
       final scaled = await downscalePreviewBytes(bytes);
-      if (!_alive) return null;
+      if (!isAlive) return null;
       savedImagePath = await _libraryService.savePreviewImageBytes(
         scaled,
         extension: 'png',
         prefix: 'inbox',
       );
-      if (!_alive) return null;
+      if (!isAlive) return null;
     }
 
     var baseParams = image.params;
@@ -302,7 +306,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
             baseParams.prompt.trim() == '参考图')) {
       try {
         final parsed = await ImageMetadataService.parseMetadataAsync(bytes);
-        if (!_alive) return null;
+        if (!isAlive) return null;
         if (parsed != null && parsed.hasData) {
           final parsedChars = <NaiCharacterPrompt>[];
           for (var i = 0; i < parsed.characterPrompts.length; i++) {
@@ -326,7 +330,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
             characterPrompts: parsedChars,
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryController',
+          operation: 'parseImportedReferenceMetadata',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // 显式排除固定词缀：PromptInboxItem.fromGenerationParams 只取 params.prompt / negativePrompt / enabledCharacterPrompts
@@ -551,7 +562,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
         extension: _detectRefImageExt(ref.imageBytes, ref.fileName),
         prefix: 'ref',
       );
-      if (!_alive) return result;
+      if (!isAlive) return result;
       if (savedPath == null || savedPath.isEmpty) continue;
       result.add(
         PromptLibraryPreciseRef(
@@ -582,7 +593,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
           extension: _detectRefImageExt(vibe.rawImageBytes!, vibe.displayName),
           prefix: 'vibe',
         );
-        if (!_alive) return result;
+        if (!isAlive) return result;
       }
       String? thumbPath;
       if (vibe.thumbnailBytes != null &&
@@ -593,7 +604,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
           extension: _detectRefImageExt(vibe.thumbnailBytes!, null),
           prefix: 'vthumb',
         );
-        if (!_alive) return result;
+        if (!isAlive) return result;
       }
       if ((rawPath == null || rawPath.isEmpty) &&
           vibe.encodingsByModel.isEmpty) {
@@ -662,7 +673,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
         if (!file.existsSync()) continue;
         try {
           final bytes = await file.readAsBytes();
-          if (!_alive) {
+          if (!isAlive) {
             return (
               appliedPrompt: didApplyPrompt,
               appliedPreciseCount: appliedPreciseCount,
@@ -683,7 +694,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
               enabled: ref.enabled,
             ),
           );
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryController',
+            operation: 'loadPreciseReferenceBytes',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       if (mounted.isNotEmpty) {
         _host.mountPreciseReferences(
@@ -710,7 +728,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
           if (file.existsSync()) {
             try {
               final data = await file.readAsBytes();
-              if (!_alive) {
+              if (!isAlive) {
                 return (
                   appliedPrompt: didApplyPrompt,
                   appliedPreciseCount: appliedPreciseCount,
@@ -718,7 +736,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
                 );
               }
               if (data.isNotEmpty) rawBytes = data;
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryController',
+                operation: 'loadVibeRawImageBytes',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         Uint8List? thumbBytes;
@@ -728,7 +753,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
           if (file.existsSync()) {
             try {
               final data = await file.readAsBytes();
-              if (!_alive) {
+              if (!isAlive) {
                 return (
                   appliedPrompt: didApplyPrompt,
                   appliedPreciseCount: appliedPreciseCount,
@@ -736,7 +761,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
                 );
               }
               if (data.isNotEmpty) thumbBytes = data;
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryController',
+                operation: 'loadVibeThumbnailBytes',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         if ((rawBytes == null || rawBytes.isEmpty) &&
@@ -779,7 +811,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _autoSyncDebounceTimer?.cancel();
     _autoSyncDebounceTimer = null;
     _autoSyncPeriodicTimer?.cancel();

@@ -7,20 +7,20 @@ import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../../../../data/models/media_store_models.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/models/prompt_image_probe.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_bottom_sheet.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/context_menu.dart';
-import '../view_models/studio_view_model.dart';
-import 'clipboard_image_action_dialog.dart';
-import 'image_lightbox.dart';
-import 'metadata_reader_dialog.dart';
-import 'palette_inspector_dialog.dart';
+import 'package:novelai_harness/data/models/media_store_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
+import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/clipboard_image_action_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/palette_inspector_dialog.dart';
 
 /// 画板图片的安全纵横比 (宽高非法时回退 1:1)
 double imageAspectRatioOf(NaiGenerationParams params) =>
