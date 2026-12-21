@@ -669,9 +669,10 @@ class _AppTactileIconMotionState extends State<AppTactileIconMotion>
       widget.semantic ?? resolveTactileIconSemantic(widget.icon);
 
   Duration _durationFor(AppTactileIconSemantic semantic) => switch (semantic) {
-    AppTactileIconSemantic.refresh => const Duration(milliseconds: 420),
-    AppTactileIconSemantic.download => const Duration(milliseconds: 280),
-    AppTactileIconSemantic.chevronRight => const Duration(milliseconds: 240),
+    AppTactileIconSemantic.refresh => AppMotionDurations.iconSemanticRefresh,
+    AppTactileIconSemantic.download => AppMotionDurations.iconSemanticDownload,
+    AppTactileIconSemantic.chevronRight =>
+      AppMotionDurations.iconSemanticChevron,
     _ => AppMotionDurations.iconMicro,
   };
 

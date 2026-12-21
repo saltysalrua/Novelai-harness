@@ -138,6 +138,60 @@ abstract final class AppMotionDurations {
 
   /// 350ms - 流式文字单词淡入 (`--stream-fade`)
   static const Duration streamFade = medium;
+
+  /// 90ms - 紧凑悬浮操作按钮 / 收起侧栏浮条急速淡出
+  static const Duration compactButtonHide = Duration(milliseconds: 90);
+
+  /// 110ms - 移动端底栏触发器按压缩放反馈
+  static const Duration mobileDockPressScale = Duration(milliseconds: 110);
+
+  /// 140ms - 轻量状态切换 (图钉徽章、分类筛选胶囊、底栏触发器高亮)
+  static const Duration compactState = Duration(milliseconds: 140);
+
+  /// 140ms - 移动端底栏触发器按压高亮反馈
+  static const Duration mobileDockPressHighlight = compactState;
+
+  /// 160ms - 桌面端鼠标滚轮平滑滑行单步时长
+  static const Duration scrollGlide = Duration(milliseconds: 160);
+
+  /// 160ms - 稳定滚动条显现与淡出时长
+  static const Duration scrollbarFade = scrollGlide;
+
+  /// 160ms - 开关拨片按压拉伸反馈时长
+  static const Duration switchStretch = scrollGlide;
+
+  /// 160ms - 画布悬浮操作按钮渐显时长
+  static const Duration compactButtonReveal = scrollGlide;
+
+  /// 180ms - 问答卡片选中后自动翻页过渡延迟
+  static const Duration questionAutoAdvance = Duration(milliseconds: 180);
+
+  /// 200ms - 对话消息列表自动滚动到底部时长
+  static const Duration chatAutoScroll = staggerExit;
+
+  /// 220ms - 滚动条轨道点击翻页跳转时长
+  static const Duration scrollbarTrackJump = Duration(milliseconds: 220);
+
+  /// 240ms - 复选框勾选路径绘制时长
+  static const Duration checkboxDraw = Duration(milliseconds: 240);
+
+  /// 240ms - 语义图标微动：右箭头轻推时长
+  static const Duration iconSemanticChevron = checkboxDraw;
+
+  /// 280ms - 语义图标微动：下载下落回弹时长
+  static const Duration iconSemanticDownload = morphVisibility;
+
+  /// 300ms - 设置页同构形变路由关闭时长
+  static const Duration dialogMorphClose = cardResize;
+
+  /// 320ms - 可折叠分组展开/收起时长
+  static const Duration collapsibleToggle = avatarHover;
+
+  /// 340ms - 设置页同构形变路由打开时长
+  static const Duration dialogMorphOpen = segmentGlide;
+
+  /// 420ms - 语义图标微动：刷新旋转时长
+  static const Duration iconSemanticRefresh = Duration(milliseconds: 420);
 }
 
 /// 全局动效缓动曲线令牌 (Motion Curve Tokens)
@@ -156,8 +210,21 @@ abstract final class AppMotionCurves {
 
   /// 标准缓出 (`ease-out`)
   ///
-  /// 适用于 Tooltip 出现与消失、边框颜色渐退。
+  /// 适用于 Tooltip 出现与消失、边框颜色渐退与退场分段淡出；
+  /// 无过冲，可安全用于透明度 (Opacity)、颜色插值与模糊半径。
   static const Curve out = Curves.easeOut;
+
+  /// 加速缓入 (`ease-in`)
+  ///
+  /// 适用于退场/关闭阶段的收尾加速淡出；
+  /// 无过冲，可安全用于透明度 (Opacity)、颜色插值与模糊半径。
+  static const Curve inEase = Curves.easeIn;
+
+  /// 强减速滑行 (`ease-out-cubic`)
+  ///
+  /// 适用于滚轮平滑滑行、滚动条轨道跳转、灯箱缩放与触控按压反馈；
+  /// 无过冲，可安全用于透明度 (Opacity)、颜色插值与模糊半径。
+  static const Curve decelerate = Curves.easeOutCubic;
 
   /// 线性匀速 (`linear`)
   ///
@@ -317,5 +384,34 @@ abstract final class AppMotion {
   /// 在减弱动态效果开启时退回线性曲线，否则返回原始 [curve]
   static Curve resolveCurve(BuildContext context, Curve curve) {
     return shouldReduceMotion(context) ? Curves.linear : curve;
+  }
+
+  /// 根据减弱动态效果偏好滚动到目标偏移量 [offset]。
+  ///
+  /// 开启减弱动态效果或 [duration] 为 [Duration.zero] 时，直接调用
+  /// [ScrollController.jumpTo] 并返回已完成的 [Future]；否则委托给
+  /// [ScrollController.animateTo]。
+  /// 未显式提供 [context] 且 [controller] 已挂载时，从
+  /// `controller.position.context.storageContext` 读取减弱动态效果偏好。
+  static Future<void> scrollTo(
+    ScrollController controller,
+    double offset, {
+    BuildContext? context,
+    Duration duration = AppMotionDurations.fast,
+    Curve curve = AppMotionCurves.smoothOut,
+  }) {
+    if (!controller.hasClients) {
+      return Future<void>.value();
+    }
+    final resolvedContext =
+        context ??
+        (controller.positions.length == 1
+            ? controller.position.context.storageContext
+            : controller.positions.first.context.storageContext);
+    if (shouldReduceMotion(resolvedContext) || duration == Duration.zero) {
+      controller.jumpTo(offset);
+      return Future<void>.value();
+    }
+    return controller.animateTo(offset, duration: duration, curve: curve);
   }
 }

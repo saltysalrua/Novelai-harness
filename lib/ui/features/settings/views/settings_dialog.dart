@@ -111,8 +111,8 @@ class SettingsDialog extends StatefulWidget {
 /// 设置页专属同构形变路由：不缩放或淡化顶部标题栏，把动画进度直接交给 [SettingsDialog]
 /// 驱动标题栏下方的画布底幕、左侧导航展开与右侧圆角卡片同步形变。
 class _SettingsMorphPageRoute<T> extends PageRoute<T> {
-  static const Duration _openDuration = Duration(milliseconds: 340);
-  static const Duration _closeDuration = Duration(milliseconds: 300);
+  static const Duration _openDuration = AppMotionDurations.dialogMorphOpen;
+  static const Duration _closeDuration = AppMotionDurations.dialogMorphClose;
 
   final Widget Function(BuildContext context, Animation<double> animation)
   builder;
@@ -894,18 +894,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           ? const Interval(
                               0.0,
                               0.60,
-                              curve: Curves.easeOut,
+                              curve: AppMotionCurves.out,
                             ).transform(t)
                           : (isClosing
                                 ? const Interval(
                                     0.0,
                                     0.42,
-                                    curve: Curves.easeIn,
+                                    curve: AppMotionCurves.inEase,
                                   ).transform(t)
                                 : const Interval(
                                     0.0,
                                     0.28,
-                                    curve: Curves.easeOut,
+                                    curve: AppMotionCurves.out,
                                   ).transform(t));
 
                       final Widget foreground;
@@ -929,34 +929,34 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             ? const Interval(
                                 0.28,
                                 0.85,
-                                curve: Curves.easeOut,
+                                curve: AppMotionCurves.out,
                               ).transform(t)
                             : const Interval(
                                 0.14,
                                 0.78,
-                                curve: Curves.easeOut,
+                                curve: AppMotionCurves.out,
                               ).transform(t);
                         final cardOpacity = isClosing
                             ? const Interval(
                                 0.0,
                                 0.36,
-                                curve: Curves.easeIn,
+                                curve: AppMotionCurves.inEase,
                               ).transform(t)
                             : const Interval(
                                 0.0,
                                 0.24,
-                                curve: Curves.easeOut,
+                                curve: AppMotionCurves.out,
                               ).transform(t);
                         final contentOpacity = isClosing
                             ? const Interval(
                                 0.52,
                                 0.96,
-                                curve: Curves.easeOut,
+                                curve: AppMotionCurves.out,
                               ).transform(t)
                             : const Interval(
                                 0.26,
                                 0.88,
-                                curve: Curves.easeOut,
+                                curve: AppMotionCurves.out,
                               ).transform(t);
                         final cardRadius = ui.lerpDouble(
                           AppRadius.lg,
