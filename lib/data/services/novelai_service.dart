@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
+import '../../core/diagnostics/diagnostic_logger.dart';
 import '../models/novelai_models.dart';
 import 'bounded_decompression.dart';
 import 'img2img_image_service.dart';
@@ -454,8 +455,14 @@ class NovelAiService {
               totalSteps: totalSteps,
             );
           }
-        } catch (_) {
+        } catch (error, stackTrace) {
           // 容错忽略单帧解码失败
+          DiagnosticLogger.logError(
+            scope: 'NovelAiService',
+            operation: 'decodeStreamFrame',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
     }
@@ -798,7 +805,14 @@ class NovelAiService {
           }
         }
         return Uint8List.fromList(base64Decode(str));
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'NovelAiService',
+          operation: 'decodeStreamImageBase64',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return null;
   }

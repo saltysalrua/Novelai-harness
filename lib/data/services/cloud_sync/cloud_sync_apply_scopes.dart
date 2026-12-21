@@ -555,7 +555,14 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                     mimeType: CloudSyncService._mimeFromExt(src.ext),
                   );
                 }
-              } catch (_) {}
+              } catch (error, stackTrace) {
+                DiagnosticLogger.logError(
+                  scope: 'CloudSyncApplyScopes',
+                  operation: 'readSkillResourceForUpload',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              }
             }
           }
         }
@@ -616,12 +623,26 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                   doc.payload,
                 ).copyWith(isBuiltin: false);
                 customPresetsMap[parsed.id] = parsed;
-              } catch (_) {}
+              } catch (error, stackTrace) {
+                DiagnosticLogger.logError(
+                  scope: 'CloudSyncApplyScopes',
+                  operation: 'decodePulledAgentPreset',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              }
             } else if (doc.docKey.startsWith('tool:')) {
               try {
                 final parsed = CloudSyncCodecs.decodeCustomToolDoc(doc.payload);
                 customToolsMap[parsed.name] = parsed;
-              } catch (_) {}
+              } catch (error, stackTrace) {
+                DiagnosticLogger.logError(
+                  scope: 'CloudSyncApplyScopes',
+                  operation: 'decodePulledCustomTool',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              }
             } else if (doc.docKey.startsWith('skill:')) {
               try {
                 final decoded = CloudSyncCodecs.decodeCustomSkillDoc(
@@ -646,7 +667,14 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                             src.skill,
                             src.relPath,
                           );
-                        } catch (_) {}
+                        } catch (error, stackTrace) {
+                          DiagnosticLogger.logError(
+                            scope: 'CloudSyncApplyScopes',
+                            operation: 'readLocalSkillResource',
+                            error: error,
+                            stackTrace: stackTrace,
+                          );
+                        }
                       }
                     }
                     if (bytes != null) {
@@ -667,7 +695,14 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                   skill = installed;
                 }
                 customSkillsMap[skill.id] = skill;
-              } catch (_) {}
+              } catch (error, stackTrace) {
+                DiagnosticLogger.logError(
+                  scope: 'CloudSyncApplyScopes',
+                  operation: 'applyPulledCustomSkill',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              }
             }
           }
 

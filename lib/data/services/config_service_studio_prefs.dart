@@ -51,7 +51,14 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
                 .map(NaiCharacterPrompt.fromJson)
                 .toList();
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'ConfigService',
+            operation: 'loadLegacyCharacterPrompts',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
     }
 
@@ -151,8 +158,14 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
               ...fallback.toJson(),
               ...savedGeneration,
             });
-          } catch (_) {
+          } catch (error, stackTrace) {
             // 损坏的生图快照不影响修复设置恢复。
+            DiagnosticLogger.logError(
+              scope: 'ConfigService',
+              operation: 'decodeStudioGenerationParams',
+              error: error,
+              stackTrace: stackTrace,
+            );
           }
         }
         final savedInpaint = decoded['inpaint'];
@@ -165,8 +178,14 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           });
         }
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       // 旧数据损坏或类型不匹配时回退，不阻塞工作台启动。
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'decodeStudioParameters',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
     return (generation: generation, inpaint: inpaint);
   }

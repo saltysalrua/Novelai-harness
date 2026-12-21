@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../../../core/diagnostics/diagnostic_logger.dart';
 import '../../../../../data/models/app_config.dart';
 import '../../../../../data/models/cloud_sync_models.dart';
 import '../../../../../data/models/prompt_library_sync_models.dart';
@@ -9,6 +10,7 @@ import '../../../../../data/services/prompt_library_vector_service.dart';
 import '../../../../../data/services/session_log_service.dart';
 import '../../../../../data/services/skill_package_service.dart';
 import '../../../../../data/services/usage_ledger_service.dart';
+import '../safe_change_notifier_mixin.dart';
 import 'sync_change_bus.dart';
 
 /// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
@@ -17,7 +19,7 @@ import 'sync_change_bus.dart';
 /// - 作为独立 [ChangeNotifier]，仅驱动云同步状态按钮/浮窗/设置页局部刷新，不触发全工作台重建
 /// - 内置防抖 (8s)、最小冷却间隔 (30s)、连续失败指数退避与每日请求预算软熔断，保护免费额度
 /// - 统一调度全部 8 个用户可选模块的批量同步与远端配置应用防回环保护
-class CloudSyncController extends ChangeNotifier {
+class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   CloudSyncController({
     required this._adapter,
     required this._libraryService,
@@ -60,12 +62,6 @@ class CloudSyncController extends ChangeNotifier {
   bool _pendingAutoSync = false;
   Duration _debounceDelay = const Duration(seconds: 8);
   Duration _minAutoCooldown = const Duration(seconds: 30);
-  bool _alive = true;
-
-  void _broadcast() {
-    if (!_alive) return;
-    super.notifyListeners();
-  }
 
   CloudSyncConfig get syncConfig => _adapter.readConfig().cloudSyncConfig;
   bool get isSyncing => _isSyncing;
@@ -108,21 +104,28 @@ class CloudSyncController extends ChangeNotifier {
     try {
       final state = await _libraryService.loadCloudSyncState();
       final history = await _libraryService.loadCloudSyncHistory();
-      if (!_alive) return;
+      if (!isAlive) return;
       _lastSyncAt = state.lastSyncAt;
       _dailyRequestsUsed = state.requestsUsedToday();
       _lastWorkerProtocolVersion = state.lastWorkerProtocolVersion;
       _history = history;
-      _broadcast();
-    } catch (_) {}
+      notifyListeners();
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncController',
+        operation: 'loadState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<List<CloudSyncHistoryRecord>> loadHistory() async {
     try {
       final history = await _libraryService.loadCloudSyncHistory();
-      if (_alive) {
+      if (isAlive) {
         _history = history;
-        _broadcast();
+        notifyListeners();
       }
       return history;
     } catch (_) {
@@ -146,7 +149,7 @@ class CloudSyncController extends ChangeNotifier {
         cloudSyncDailyRequestBudget: config.normalizedDailyRequestBudget,
       ),
     );
-    _broadcast();
+    notifyListeners();
   }
 
   Future<CloudSyncHealth> testConnection([
@@ -154,10 +157,10 @@ class CloudSyncController extends ChangeNotifier {
   ]) async {
     final cfg = overrideConfig ?? syncConfig;
     _isTesting = true;
-    _broadcast();
+    notifyListeners();
     try {
       final health = await _syncService.testConnection(cfg);
-      if (_alive) {
+      if (isAlive) {
         _lastHealth = health;
         _lastWorkerProtocolVersion = health.protocolVersion;
         _lastSyncError = null;
@@ -166,14 +169,14 @@ class CloudSyncController extends ChangeNotifier {
       }
       return health;
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _lastSyncError = e.toString();
       }
       rethrow;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isTesting = false;
-        _broadcast();
+        notifyListeners();
       }
     }
   }
@@ -181,18 +184,18 @@ class CloudSyncController extends ChangeNotifier {
   Future<int> runGarbageCollection([CloudSyncConfig? overrideConfig]) async {
     final cfg = overrideConfig ?? syncConfig;
     _isCleaningUp = true;
-    _broadcast();
+    notifyListeners();
     try {
       final deleted = await _syncService.runGarbageCollection(cfg);
-      if (_alive) {
+      if (isAlive) {
         final state = await _libraryService.loadCloudSyncState();
         _dailyRequestsUsed = state.requestsUsedToday();
       }
       return deleted;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isCleaningUp = false;
-        _broadcast();
+        notifyListeners();
       }
     }
   }
@@ -206,7 +209,7 @@ class CloudSyncController extends ChangeNotifier {
     _isSyncing = true;
     _syncStage = null;
     _lastSyncError = null;
-    _broadcast();
+    notifyListeners();
 
     try {
       final plan = await _syncService.previewSync(
@@ -215,12 +218,12 @@ class CloudSyncController extends ChangeNotifier {
         mode: mode,
         isAuto: false,
         onStatus: (stage) {
-          if (!_alive) return;
+          if (!isAlive) return;
           _syncStage = stage;
-          _broadcast();
+          notifyListeners();
         },
       );
-      if (_alive) {
+      if (isAlive) {
         _dailyRequestsUsed = plan.dailyRequestsUsed;
         if (plan.workerProtocolVersion > 0) {
           _lastWorkerProtocolVersion = plan.workerProtocolVersion;
@@ -232,15 +235,15 @@ class CloudSyncController extends ChangeNotifier {
       }
       return plan;
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _lastSyncError = e.toString();
       }
       rethrow;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isSyncing = false;
         _syncStage = null;
-        _broadcast();
+        notifyListeners();
       }
     }
   }
@@ -254,7 +257,7 @@ class CloudSyncController extends ChangeNotifier {
     _isSyncing = true;
     _syncStage = null;
     _lastSyncError = null;
-    _broadcast();
+    notifyListeners();
 
     final guardedAdapter = _GuardedRemoteApplyAdapter(
       _adapter,
@@ -269,25 +272,25 @@ class CloudSyncController extends ChangeNotifier {
         resolutions: resolutions,
         conflictPolicy: conflictPolicy,
         onStatus: (stage) {
-          if (!_alive) return;
+          if (!isAlive) return;
           _syncStage = stage;
-          _broadcast();
+          notifyListeners();
         },
       );
-      if (!_alive) return result;
+      if (!isAlive) return result;
       _applyResultState(result);
       _history = await _libraryService.loadCloudSyncHistory();
       return result;
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _lastSyncError = e.toString();
       }
       rethrow;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isSyncing = false;
         _syncStage = null;
-        _broadcast();
+        notifyListeners();
         if (_pendingAutoSync && canRunAutoSync && !isAutoPausedByFailures) {
           _pendingAutoSync = false;
           scheduleAutoSync();
@@ -322,7 +325,7 @@ class CloudSyncController extends ChangeNotifier {
     if (!isAuto) {
       _lastSyncError = null;
     }
-    _broadcast();
+    notifyListeners();
 
     final guardedAdapter = _GuardedRemoteApplyAdapter(
       _adapter,
@@ -337,26 +340,26 @@ class CloudSyncController extends ChangeNotifier {
         mode: mode,
         isAuto: isAuto,
         onStatus: (stage) {
-          if (!_alive) return;
+          if (!isAlive) return;
           _syncStage = stage;
-          _broadcast();
+          notifyListeners();
         },
       );
-      if (!_alive) return result;
+      if (!isAlive) return result;
 
       _applyResultState(result);
       _history = await _libraryService.loadCloudSyncHistory();
       return result;
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _lastSyncError = e.toString();
       }
       rethrow;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isSyncing = false;
         _syncStage = null;
-        _broadcast();
+        notifyListeners();
         if (_pendingAutoSync && canRunAutoSync && !isAutoPausedByFailures) {
           _pendingAutoSync = false;
           scheduleAutoSync();
@@ -392,7 +395,7 @@ class CloudSyncController extends ChangeNotifier {
 
   /// 本地数据变更时调度一次防抖自动同步（严守防抖、冷却与退避保护）
   void scheduleAutoSync() {
-    if (!_alive || _isApplyingRemote || !canRunAutoSync) return;
+    if (!isAlive || _isApplyingRemote || !canRunAutoSync) return;
     if (isBudgetExhausted || isAutoPausedByFailures) return;
     if (_isSyncing) {
       _pendingAutoSync = true;
@@ -405,7 +408,7 @@ class CloudSyncController extends ChangeNotifier {
   }
 
   Future<void> _runAutoSync({bool ignoreCooldown = false}) async {
-    if (!_alive || !canRunAutoSync) return;
+    if (!isAlive || !canRunAutoSync) return;
     if (isBudgetExhausted || isAutoPausedByFailures) return;
     final now = DateTime.now();
     if (_autoBackoffUntil != null && now.isBefore(_autoBackoffUntil!)) {
@@ -424,7 +427,7 @@ class CloudSyncController extends ChangeNotifier {
     try {
       await sync(mode: PromptLibrarySyncMode.merge, isAuto: true);
     } catch (e) {
-      if (!_alive) return;
+      if (!isAlive) return;
       _consecutiveAutoFailures++;
       final backoff = switch (_consecutiveAutoFailures) {
         1 => const Duration(seconds: 30),
@@ -440,7 +443,7 @@ class CloudSyncController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _syncChangeBus?.removeListener(_onLocalDirty);
     _autoSyncDebounceTimer?.cancel();
     _autoSyncPeriodicTimer?.cancel();

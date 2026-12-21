@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/focus_utils.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
@@ -148,21 +149,10 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     }
   }
 
-  /// 焦点落在文本输入框 (便利贴编辑等) 时不得吞键，否则空格无法上屏
-  bool _isTypingText() {
-    final currentFocus = FocusManager.instance.primaryFocus;
-    if (currentFocus == null || currentFocus.context == null) return false;
-    final focusedWidget = currentFocus.context!.widget;
-    if (focusedWidget is EditableText) return true;
-    return currentFocus.context!
-            .findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-  }
-
   bool _handleGlobalKey(KeyEvent event) {
     if (!mounted || !widget.viewModel.board.isAnnotatingImage) return false;
     // 空格漫游与 Ctrl+V 粘贴仅在非文本输入状态下接管
-    if (_isTypingText()) return false;
+    if (isEditingTextFocus()) return false;
     if (event.logicalKey == LogicalKeyboardKey.space) {
       final isDown = event is KeyDownEvent || event is KeyRepeatEvent;
       if (_isSpacePressed != isDown) {

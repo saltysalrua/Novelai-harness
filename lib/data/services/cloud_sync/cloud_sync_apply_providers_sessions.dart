@@ -371,7 +371,14 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 );
                 blobHashes.add(meta.hash);
               }
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'CloudSyncApplyProvidersSessions',
+                operation: 'readSessionAttachmentBlob',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
           for (final b in processed.blobs) {
             if (b.bytes.length <= CloudSyncService._maxBlobBytes) {
