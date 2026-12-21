@@ -23,11 +23,15 @@ class BoardNoteCard extends StatefulWidget {
   /// 松手结束连线 (由大画布统一做落点命中测试)
   final VoidCallback onEndWire;
 
+  /// 文本输入框焦点变化回调 (用于离屏裁剪时保活正在编辑的便签)
+  final ValueChanged<bool>? onFocusChanged;
+
   const BoardNoteCard({
     super.key,
     required this.controller,
     required this.noteNode,
     required this.live,
+    this.onFocusChanged,
     required this.onStartWireFromNote,
     required this.onUpdateWire,
     required this.onEndWire,
@@ -39,13 +43,14 @@ class BoardNoteCard extends StatefulWidget {
 
 class _BoardNoteCardState extends State<BoardNoteCard> {
   late final TextEditingController _textController;
+  late final FocusNode _focusNode;
 
-  // 卡片本地拖拽 (结束后才提交到 ViewModel，避免全工作台逐帧重建)
-  Offset? _noteDragStart;
-  Offset? _liveNoteOffset;
+  // 卡片本地拖拽增量 (经 Transform.translate 合批渲染，零逐帧 setState)
+  final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
+  bool _isNoteDragging = false;
 
-  // 卡片本地缩放 (结束后才提交到 ViewModel，连线层经 live 覆盖跟随)
-  Size? _liveNoteSize;
+  // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，连线层经 live 覆盖跟随)
+  final ValueNotifier<Size?> _liveNoteSize = ValueNotifier<Size?>(null);
   Size? _noteResizeStartSize;
   Offset? _noteResizeAccumDelta;
 
@@ -53,6 +58,11 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.noteNode.text);
+    _focusNode = FocusNode()..addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    widget.onFocusChanged?.call(_focusNode.hasFocus);
   }
 
   @override
@@ -66,7 +76,11 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
     _textController.dispose();
+    _dragDelta.dispose();
+    _liveNoteSize.dispose();
     super.dispose();
   }
 
@@ -75,217 +89,242 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
     final note = widget.noteNode;
     final controller = widget.controller;
     final color = note.color;
-    final notePos = _liveNoteOffset ?? note.offset;
-    final noteSize = _liveNoteSize ?? Size(note.width, note.height);
     final colors = context.colors;
 
     return Positioned(
-      left: notePos.dx,
-      top: notePos.dy,
-      width: noteSize.width,
-      height: noteSize.height,
+      left: note.offset.dx,
+      top: note.offset.dy,
       child: RepaintBoundary(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                color: colors.cardBackground,
-                shadowColor: context.isDarkMode
-                    ? Colors.black54
-                    : Colors.black26,
-                child: Container(
-                  decoration: BoxDecoration(
+        child: ValueListenableBuilder<Offset>(
+          valueListenable: _dragDelta,
+          builder: (context, delta, child) =>
+              Transform.translate(offset: delta, child: child),
+          child: ValueListenableBuilder<Size?>(
+            valueListenable: _liveNoteSize,
+            builder: (context, liveSize, child) {
+              final noteSize = liveSize ?? Size(note.width, note.height);
+              return SizedBox(
+                width: noteSize.width,
+                height: noteSize.height,
+                child: child,
+              );
+            },
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: Material(
+                    elevation: 4,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: color.withValues(alpha: 0.6),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // 1. 便利贴顶栏：拖拽移动手柄 + 连线状态 + 删除
-                      GestureDetector(
-                        onPanStart: (details) {
-                          _noteDragStart =
-                              _liveNoteOffset ?? widget.noteNode.offset;
-                        },
-                        onPanUpdate: (details) {
-                          if (_noteDragStart == null) return;
-                          final next = _noteDragStart! + details.delta;
-                          _noteDragStart = next;
-                          setState(() => _liveNoteOffset = next);
-                          widget.live.setNodeOffset(widget.noteNode.id, next);
-                        },
-                        onPanEnd: (_) => _commitNoteDrag(),
-                        onPanCancel: _commitNoteDrag,
-                        child: Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.20),
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(6),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: color,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              if (note.isConnected)
-                                Icon(
-                                  Icons.link_rounded,
-                                  size: 13,
-                                  color: colors.textSecondary,
-                                ),
-                              const Spacer(),
-                              if (note.isConnected)
-                                AppIconButton(
-                                  icon: Icons.link_off_rounded,
-                                  tooltip:
-                                      context.l10n.boardNoteDisconnectTooltip,
-                                  size: 24,
-                                  iconSize: 14,
-                                  variant: AppIconButtonVariant.ghost,
-                                  iconColor: colors.textMuted,
-                                  onPressed: () =>
-                                      controller.disconnectNote(note.id),
-                                ),
-                              const SizedBox(width: 4),
-                              AppIconButton(
-                                icon: Icons.close_rounded,
-                                tooltip: context.l10n.boardNoteDeleteTooltip,
-                                size: 24,
-                                iconSize: 14,
-                                variant: AppIconButtonVariant.ghost,
-                                iconColor: colors.textMuted,
-                                onPressed: () =>
-                                    controller.removeNoteNode(note.id),
-                              ),
-                            ],
-                          ),
+                    color: colors.cardBackground,
+                    shadowColor: context.isDarkMode
+                        ? Colors.black54
+                        : Colors.black26,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.6),
+                          width: 1.5,
                         ),
                       ),
-
-                      // 2. 便利贴文本编辑区 (填满卡片剩余高度，随缩放手柄调节)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                          child: TextField(
-                            controller: _textController,
-                            maxLines: null,
-                            minLines: null,
-                            expands: true,
-                            textAlignVertical: TextAlignVertical.top,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.textPrimary,
-                              height: 1.35,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: context.l10n.boardNoteHint,
-                              hintStyle: TextStyle(
-                                fontSize: 12,
-                                color: colors.textMuted,
-                              ),
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                              border: InputBorder.none,
-                            ),
-                            onChanged: (val) {
-                              controller.updateNoteNode(
-                                note.id,
-                                text: val,
-                                broadcast: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. 便利贴顶栏：拖拽移动手柄 + 连线状态 + 删除
+                          GestureDetector(
+                            onPanStart: (_) {
+                              _isNoteDragging = true;
+                            },
+                            onPanUpdate: (details) {
+                              if (!_isNoteDragging) return;
+                              final nextDelta =
+                                  _dragDelta.value + details.delta;
+                              _dragDelta.value = nextDelta;
+                              widget.live.setNodeOffset(
+                                widget.noteNode.id,
+                                widget.noteNode.offset + nextDelta,
                               );
                             },
+                            onPanEnd: (_) => _commitNoteDrag(),
+                            onPanCancel: _commitNoteDrag,
+                            child: Container(
+                              height: 28,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.20),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(6),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: color,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  if (note.isConnected)
+                                    Icon(
+                                      Icons.link_rounded,
+                                      size: 13,
+                                      color: colors.textSecondary,
+                                    ),
+                                  const Spacer(),
+                                  if (note.isConnected)
+                                    AppIconButton(
+                                      icon: Icons.link_off_rounded,
+                                      tooltip: context
+                                          .l10n
+                                          .boardNoteDisconnectTooltip,
+                                      size: 24,
+                                      iconSize: 14,
+                                      variant: AppIconButtonVariant.ghost,
+                                      iconColor: colors.textMuted,
+                                      onPressed: () =>
+                                          controller.disconnectNote(note.id),
+                                    ),
+                                  const SizedBox(width: 4),
+                                  AppIconButton(
+                                    icon: Icons.close_rounded,
+                                    tooltip:
+                                        context.l10n.boardNoteDeleteTooltip,
+                                    size: 24,
+                                    iconSize: 14,
+                                    variant: AppIconButtonVariant.ghost,
+                                    iconColor: colors.textMuted,
+                                    onPressed: () =>
+                                        controller.removeNoteNode(note.id),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
+
+                          // 2. 便利贴文本编辑区 (填满卡片剩余高度，随缩放手柄调节)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                              child: TextField(
+                                controller: _textController,
+                                focusNode: _focusNode,
+                                maxLines: null,
+                                minLines: null,
+                                expands: true,
+                                textAlignVertical: TextAlignVertical.top,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colors.textPrimary,
+                                  height: 1.35,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.boardNoteHint,
+                                  hintStyle: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.textMuted,
+                                  ),
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                ),
+                                onChanged: (val) {
+                                  controller.updateNoteNode(
+                                    note.id,
+                                    text: val,
+                                    broadcast: false,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 3. ComfyUI 风格左侧连线端口小圆点 (按住拖出连线到选区/图钉)
+                Positioned(
+                  left: -6,
+                  top: 8,
+                  child: Tooltip(
+                    message: context.l10n.boardWireDragSourceTooltip,
+                    child: GestureDetector(
+                      onPanStart: (_) {
+                        widget.onStartWireFromNote(
+                          widget.noteNode.offset +
+                              _dragDelta.value +
+                              const Offset(0, 14),
+                        );
+                      },
+                      onPanUpdate: (details) =>
+                          widget.onUpdateWire(details.globalPosition),
+                      onPanEnd: (_) => widget.onEndWire(),
+                      onPanCancel: widget.onEndWire,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: colors.cardBackground,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color, width: 2.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.26),
+                              blurRadius: 3,
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
 
-            // 3. ComfyUI 风格左侧连线端口小圆点 (按住拖出连线到选区/图钉)
-            Positioned(
-              left: -6,
-              top: 8,
-              child: Tooltip(
-                message: context.l10n.boardWireDragSourceTooltip,
-                child: GestureDetector(
-                  onPanStart: (_) {
-                    widget.onStartWireFromNote(notePos + const Offset(0, 14));
-                  },
-                  onPanUpdate: (details) =>
-                      widget.onUpdateWire(details.globalPosition),
-                  onPanEnd: (_) => widget.onEndWire(),
-                  onPanCancel: widget.onEndWire,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: color, width: 2.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.26),
-                          blurRadius: 3,
+                // 4. 右下角缩放手柄 (拖拽调节便签宽高)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: BoardCardResizeHandle(
+                    tooltip: context.l10n.boardNoteResizeTooltip,
+                    color: color,
+                    onPanStart: () {
+                      _noteResizeStartSize =
+                          _liveNoteSize.value ??
+                          Size(widget.noteNode.width, widget.noteNode.height);
+                      _noteResizeAccumDelta = Offset.zero;
+                    },
+                    onPanUpdate: (delta) {
+                      final start =
+                          _noteResizeStartSize ??
+                          Size(widget.noteNode.width, widget.noteNode.height);
+                      final accum =
+                          (_noteResizeAccumDelta ?? Offset.zero) + delta;
+                      _noteResizeAccumDelta = accum;
+                      final next = Size(
+                        (start.width + accum.dx).clamp(
+                          kBoardNoteMinWidth,
+                          kBoardCardMaxSize,
                         ),
-                      ],
-                    ),
+                        (start.height + accum.dy).clamp(
+                          kBoardNoteMinHeight,
+                          kBoardCardMaxSize,
+                        ),
+                      );
+                      _liveNoteSize.value = next;
+                      widget.live.setNodeSize(widget.noteNode.id, next);
+                    },
+                    onPanEnd: _commitNoteResize,
                   ),
                 ),
-              ),
+              ],
             ),
-
-            // 4. 右下角缩放手柄 (拖拽调节便签宽高)
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: BoardCardResizeHandle(
-                tooltip: context.l10n.boardNoteResizeTooltip,
-                color: color,
-                onPanStart: () {
-                  _noteResizeStartSize =
-                      _liveNoteSize ?? Size(note.width, note.height);
-                  _noteResizeAccumDelta = Offset.zero;
-                },
-                onPanUpdate: (delta) {
-                  final start =
-                      _noteResizeStartSize ??
-                      Size(widget.noteNode.width, widget.noteNode.height);
-                  final accum = (_noteResizeAccumDelta ?? Offset.zero) + delta;
-                  _noteResizeAccumDelta = accum;
-                  final next = Size(
-                    (start.width + accum.dx).clamp(
-                      kBoardNoteMinWidth,
-                      kBoardCardMaxSize,
-                    ),
-                    (start.height + accum.dy).clamp(
-                      kBoardNoteMinHeight,
-                      kBoardCardMaxSize,
-                    ),
-                  );
-                  setState(() => _liveNoteSize = next);
-                  widget.live.setNodeSize(widget.noteNode.id, next);
-                },
-                onPanEnd: _commitNoteResize,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -293,20 +332,26 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
 
   /// 便利贴拖拽结束：一次性提交到 ViewModel 并清空本地实时位置
   void _commitNoteDrag() {
-    _noteDragStart = null;
-    final finalPos = _liveNoteOffset;
-    if (finalPos != null) {
-      widget.controller.updateNoteNode(widget.noteNode.id, offset: finalPos);
+    if (!_isNoteDragging && _dragDelta.value == Offset.zero) return;
+    _isNoteDragging = false;
+    final delta = _dragDelta.value;
+    _dragDelta.value = Offset.zero;
+    if (delta != Offset.zero) {
+      widget.controller.updateNoteNode(
+        widget.noteNode.id,
+        offset: widget.noteNode.offset + delta,
+      );
     }
-    setState(() => _liveNoteOffset = null);
     widget.live.clearNodeOffset(widget.noteNode.id);
   }
 
   /// 便利贴缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸
   void _commitNoteResize() {
+    if (_noteResizeStartSize == null && _liveNoteSize.value == null) return;
     _noteResizeStartSize = null;
     _noteResizeAccumDelta = null;
-    final finalSize = _liveNoteSize;
+    final finalSize = _liveNoteSize.value;
+    _liveNoteSize.value = null;
     if (finalSize != null) {
       widget.controller.updateNoteNode(
         widget.noteNode.id,
@@ -314,7 +359,6 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
         height: finalSize.height,
       );
     }
-    setState(() => _liveNoteSize = null);
     widget.live.clearNodeSize(widget.noteNode.id);
   }
 }

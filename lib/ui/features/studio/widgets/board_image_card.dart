@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -20,7 +21,7 @@ class BoardImageCard extends StatefulWidget {
   final CanvasImageNode imageNode;
   final AnnotationToolMode toolMode;
   final bool isPanMode;
-  final bool isWireDragging;
+  final ValueListenable<bool> isWireDragging;
   final BoardLiveApi live;
   final double decodeScale;
 
@@ -52,41 +53,45 @@ class BoardImageCard extends StatefulWidget {
 }
 
 class _BoardImageCardState extends State<BoardImageCard> {
-  // 圈选创建中的起止点 (归一化)
-  Offset? _creatingStart;
-  Offset? _creatingCurrent;
+  // 圈选创建中的起止点 (归一化，作用域 ValueNotifier 仅重建预览层)
+  final ValueNotifier<({Offset start, Offset current})?> _creatingSelection =
+      ValueNotifier<({Offset start, Offset current})?>(null);
 
-  // 卡片本地拖拽 (结束后才提交到 ViewModel，避免全工作台逐帧重建)
-  Offset? _cardDragStart;
-  Offset? _liveCardOffset;
+  // 卡片本地拖拽增量 (经 Transform.translate 合批渲染，零逐帧 setState)
+  final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
+  bool _isCardDragging = false;
 
-  // 卡片本地缩放 (结束后才提交到 ViewModel，连线层经 live 覆盖跟随)
-  Size? _liveCardSize;
+  // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，拖拽期间冻结 cacheWidth)
+  final ValueNotifier<Size?> _liveCardSize = ValueNotifier<Size?>(null);
   Size? _resizeStartSize;
   Offset? _resizeAccumDelta;
-
-  // 选区/图钉本地拖拽
-  String? _draggingAnnotationId;
-  Rect? _liveRect;
-  Offset? _livePoint;
-
-  // 选区四角缩放中正在拖拽的角
-  _RectCorner? _resizeCorner;
+  int? _frozenCacheWidth;
 
   // 图片主体 Stack 的全局键 (把指针全局坐标换算为归一化画布坐标)
   final GlobalKey _canvasStackKey = GlobalKey();
 
-  Widget _buildImage(BuildContext context, Size size) {
+  @override
+  void dispose() {
+    _creatingSelection.dispose();
+    _dragDelta.dispose();
+    _liveCardSize.dispose();
+    super.dispose();
+  }
+
+  int _computeCacheWidth(BuildContext context, double displayWidth) {
     final image = widget.imageNode.image;
     final target =
-        (size.width *
+        (displayWidth *
                 widget.decodeScale *
                 MediaQuery.devicePixelRatioOf(context))
             .ceil();
-    final cacheWidth = (((target + 127) ~/ 128) * 128).clamp(
-      1,
-      image.params.width,
-    );
+    return (((target + 127) ~/ 128) * 128).clamp(1, image.params.width);
+  }
+
+  Widget _buildImage(BuildContext context, Size size) {
+    final image = widget.imageNode.image;
+    final cacheWidth =
+        _frozenCacheWidth ?? _computeCacheWidth(context, size.width);
     Widget fallback() {
       final thumb = image.thumbnailBytes;
       return thumb != null && thumb.isNotEmpty
@@ -122,264 +127,331 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final viewModel = widget.viewModel;
     final annotations = imgNode.annotations;
     final activeId = viewModel.board.activeAnnotationId;
-    final cardPos = _liveCardOffset ?? imgNode.offset;
-    final cardSize = _liveCardSize ?? Size(imgNode.width, imgNode.height);
     final isMain = imgNode.isMain;
     final colors = context.colors;
 
     return Positioned(
-      left: cardPos.dx,
-      top: cardPos.dy,
-      width: cardSize.width,
-      height: cardSize.height + 32,
+      left: imgNode.offset.dx,
+      top: imgNode.offset.dy,
       child: RepaintBoundary(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
-            GestureDetector(
-              onPanStart: (details) {
-                _cardDragStart = _liveCardOffset ?? widget.imageNode.offset;
-              },
-              onPanUpdate: (details) {
-                if (_cardDragStart == null) return;
-                final next = _cardDragStart! + details.delta;
-                _cardDragStart = next;
-                setState(() => _liveCardOffset = next);
-                widget.live.setNodeOffset(widget.imageNode.id, next);
-              },
-              onPanEnd: (_) => _commitCardDrag(),
-              onPanCancel: _commitCardDrag,
-              child: Container(
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: isMain
-                      ? colors.primary
-                      : (context.isDarkMode
-                            ? colors.elevatedBackground
-                            : const Color(0xFF37352F)),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(AppRadius.md),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    // 连线端口：按住拖出连线到选区/图钉 (仅参考图)
-                    if (!isMain) ...[
-                      _WireSourcePort(
-                        color: colors.primary,
-                        onPanStart: () {
-                          widget.onStartWireFromImage(
-                            cardPos + const Offset(14, 14),
-                          );
-                        },
-                        onPanUpdate: widget.onUpdateWire,
-                        onPanEnd: widget.onEndWire,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Icon(
-                      isMain ? Icons.star_rounded : Icons.image_outlined,
-                      size: 13,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        isMain
-                            ? context.l10n.boardImageCardMainTitle
-                            : context.l10n.boardImageCardRefTitle(
-                                imgNode.image.params.width,
-                                imgNode.image.params.height,
-                              ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    if (!isMain)
-                      AppIconButton(
-                        icon: Icons.close_rounded,
-                        tooltip: context.l10n.boardImageCardRemoveTooltip,
-                        size: 24,
-                        iconSize: 14,
-                        variant: AppIconButtonVariant.ghost,
-                        iconColor: Colors.white70,
-                        onPressed: () =>
-                            viewModel.board.removeImageNode(imgNode.id),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 2. 图片主体与圈选交互层 (批注仅主图支持，参考图为纯图片)
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(AppRadius.md),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.26),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final canvasSize = constraints.biggest;
-
-                    return Stack(
-                      key: _canvasStackKey,
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        _buildImage(context, canvasSize),
-
-                        // 绘制选区/锚点手势 (漫游模式与连线拖拽时让位)
-                        if (isMain &&
-                            !widget.isPanMode &&
-                            !widget.isWireDragging)
-                          Positioned.fill(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onPanStart: (details) {
-                                if (widget.toolMode !=
-                                    AnnotationToolMode.rect) {
-                                  return;
-                                }
-                                final norm = _normalize(
-                                  details.localPosition,
-                                  canvasSize,
-                                );
-                                setState(() {
-                                  _creatingStart = norm;
-                                  _creatingCurrent = norm;
-                                });
-                              },
-                              onPanUpdate: (details) {
-                                if (_creatingStart == null) return;
-                                setState(() {
-                                  _creatingCurrent = _normalize(
-                                    details.localPosition,
-                                    canvasSize,
-                                  );
-                                });
-                              },
-                              onPanEnd: (_) {
-                                if (_creatingStart != null &&
-                                    _creatingCurrent != null) {
-                                  final rect = Rect.fromPoints(
-                                    _creatingStart!,
-                                    _creatingCurrent!,
-                                  );
-                                  final pxW = rect.width * canvasSize.width;
-                                  final pxH = rect.height * canvasSize.height;
-
-                                  if (pxW >= 10.0 && pxH >= 10.0) {
-                                    final nextIdx = annotations.length;
-                                    final newAnn = ImageAnnotation.rect(
-                                      normalizedRect: rect,
-                                      colorIndex:
-                                          nextIdx % kAnnotationPalette.length,
-                                    );
-                                    viewModel.board.addAnnotationToImageNode(
-                                      imgNode.id,
-                                      newAnn,
-                                    );
-                                  }
-                                }
-                                setState(() {
-                                  _creatingStart = null;
-                                  _creatingCurrent = null;
-                                });
-                              },
-                              onTapUp: (details) {
-                                if (widget.toolMode !=
-                                    AnnotationToolMode.point) {
-                                  return;
-                                }
-                                final norm = _normalize(
-                                  details.localPosition,
-                                  canvasSize,
-                                );
-                                final nextIdx = annotations.length;
-                                final newAnn = ImageAnnotation.point(
-                                  normalizedPoint: norm,
-                                  colorIndex:
-                                      nextIdx % kAnnotationPalette.length,
-                                );
-                                viewModel.board.addAnnotationToImageNode(
-                                  imgNode.id,
-                                  newAnn,
-                                );
-                              },
-                            ),
-                          ),
-
-                        if (isMain &&
-                            _creatingStart != null &&
-                            _creatingCurrent != null)
-                          _buildCreatingRectPreview(canvasSize),
-
-                        // 已有批注图钉与选区 (仅主图)
-                        if (isMain)
-                          for (var i = 0; i < annotations.length; i++)
-                            _buildAnnotationElement(
-                              annotations[i],
-                              i,
-                              canvasSize,
-                              isActive: annotations[i].id == activeId,
-                            ),
-
-                        // 右下角卡片缩放手柄 (漫游/连线拖拽时让位)
-                        if (!widget.isPanMode && !widget.isWireDragging)
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: BoardCardResizeHandle(
-                              tooltip: context.l10n.boardImageResizeTooltip,
-                              color: isMain
-                                  ? colors.primary
-                                  : (context.isDarkMode
-                                        ? colors.borderHover
-                                        : const Color(0xFF37352F)),
-                              onPanStart: () {
-                                _resizeStartSize =
-                                    _liveCardSize ??
-                                    Size(imgNode.width, imgNode.height);
-                                _resizeAccumDelta = Offset.zero;
-                              },
-                              onPanUpdate: (delta) {
-                                _updateCardResize(delta);
-                              },
-                              onPanEnd: _commitCardResize,
-                            ),
-                          ),
-                      ],
+        child: ValueListenableBuilder<Offset>(
+          valueListenable: _dragDelta,
+          builder: (context, delta, child) =>
+              Transform.translate(offset: delta, child: child),
+          child: ValueListenableBuilder<Size?>(
+            valueListenable: _liveCardSize,
+            builder: (context, liveSize, child) {
+              final cardSize = liveSize ?? Size(imgNode.width, imgNode.height);
+              return SizedBox(
+                width: cardSize.width,
+                height: cardSize.height + 32,
+                child: child,
+              );
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
+                GestureDetector(
+                  onPanStart: (_) {
+                    _isCardDragging = true;
+                  },
+                  onPanUpdate: (details) {
+                    if (!_isCardDragging) return;
+                    final nextDelta = _dragDelta.value + details.delta;
+                    _dragDelta.value = nextDelta;
+                    widget.live.setNodeOffset(
+                      widget.imageNode.id,
+                      widget.imageNode.offset + nextDelta,
                     );
                   },
+                  onPanEnd: (_) => _commitCardDrag(),
+                  onPanCancel: _commitCardDrag,
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: isMain
+                          ? colors.primary
+                          : (context.isDarkMode
+                                ? colors.elevatedBackground
+                                : const Color(0xFF37352F)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.md),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        // 连线端口：按住拖出连线到选区/图钉 (仅参考图)
+                        if (!isMain) ...[
+                          _WireSourcePort(
+                            color: colors.primary,
+                            onPanStart: () {
+                              widget.onStartWireFromImage(
+                                widget.imageNode.offset +
+                                    _dragDelta.value +
+                                    const Offset(14, 14),
+                              );
+                            },
+                            onPanUpdate: widget.onUpdateWire,
+                            onPanEnd: widget.onEndWire,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Icon(
+                          isMain ? Icons.star_rounded : Icons.image_outlined,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            isMain
+                                ? context.l10n.boardImageCardMainTitle
+                                : context.l10n.boardImageCardRefTitle(
+                                    imgNode.image.params.width,
+                                    imgNode.image.params.height,
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (!isMain)
+                          AppIconButton(
+                            icon: Icons.close_rounded,
+                            tooltip: context.l10n.boardImageCardRemoveTooltip,
+                            size: 24,
+                            iconSize: 14,
+                            variant: AppIconButtonVariant.ghost,
+                            iconColor: Colors.white70,
+                            onPressed: () =>
+                                viewModel.board.removeImageNode(imgNode.id),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+
+                // 2. 图片主体与圈选交互层 (批注仅主图支持，参考图为纯图片)
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(AppRadius.md),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.26),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final canvasSize = constraints.biggest;
+
+                        return Stack(
+                          key: _canvasStackKey,
+                          fit: StackFit.expand,
+                          clipBehavior: Clip.none,
+                          children: [
+                            _buildImage(context, canvasSize),
+
+                            // 绘制选区/锚点手势 (漫游模式与连线拖拽时让位)
+                            if (isMain && !widget.isPanMode)
+                              Positioned.fill(
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable: widget.isWireDragging,
+                                  builder: (context, isWireDragging, child) =>
+                                      isWireDragging
+                                      ? const SizedBox.shrink()
+                                      : child!,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onPanStart: (details) {
+                                      if (widget.toolMode !=
+                                          AnnotationToolMode.rect) {
+                                        return;
+                                      }
+                                      final norm = _normalizePoint(
+                                        details.localPosition,
+                                        canvasSize,
+                                      );
+                                      _creatingSelection.value = (
+                                        start: norm,
+                                        current: norm,
+                                      );
+                                    },
+                                    onPanUpdate: (details) {
+                                      final creating = _creatingSelection.value;
+                                      if (creating == null) return;
+                                      _creatingSelection.value = (
+                                        start: creating.start,
+                                        current: _normalizePoint(
+                                          details.localPosition,
+                                          canvasSize,
+                                        ),
+                                      );
+                                    },
+                                    onPanEnd: (_) {
+                                      final creating = _creatingSelection.value;
+                                      _creatingSelection.value = null;
+                                      if (creating != null) {
+                                        final rect = Rect.fromPoints(
+                                          creating.start,
+                                          creating.current,
+                                        );
+                                        final pxW =
+                                            rect.width * canvasSize.width;
+                                        final pxH =
+                                            rect.height * canvasSize.height;
+
+                                        if (pxW >= 10.0 && pxH >= 10.0) {
+                                          final nextIdx = widget
+                                              .imageNode
+                                              .annotations
+                                              .length;
+                                          final newAnn = ImageAnnotation.rect(
+                                            normalizedRect: rect,
+                                            colorIndex:
+                                                nextIdx %
+                                                kAnnotationPalette.length,
+                                          );
+                                          viewModel.board
+                                              .addAnnotationToImageNode(
+                                                imgNode.id,
+                                                newAnn,
+                                              );
+                                        }
+                                      }
+                                    },
+                                    onPanCancel: () {
+                                      _creatingSelection.value = null;
+                                    },
+                                    onTapUp: (details) {
+                                      if (widget.toolMode !=
+                                          AnnotationToolMode.point) {
+                                        return;
+                                      }
+                                      final norm = _normalizePoint(
+                                        details.localPosition,
+                                        canvasSize,
+                                      );
+                                      final nextIdx =
+                                          widget.imageNode.annotations.length;
+                                      final newAnn = ImageAnnotation.point(
+                                        normalizedPoint: norm,
+                                        colorIndex:
+                                            nextIdx % kAnnotationPalette.length,
+                                      );
+                                      viewModel.board.addAnnotationToImageNode(
+                                        imgNode.id,
+                                        newAnn,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+
+                            if (isMain)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child:
+                                      ValueListenableBuilder<
+                                        ({Offset start, Offset current})?
+                                      >(
+                                        valueListenable: _creatingSelection,
+                                        builder: (context, creating, _) {
+                                          if (creating == null) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              _buildCreatingRectPreview(
+                                                creating.start,
+                                                creating.current,
+                                                canvasSize,
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                ),
+                              ),
+
+                            // 已有批注图钉与选区 (仅主图，每条批注自带作用域 ValueNotifier 隔离重建)
+                            if (isMain)
+                              for (var i = 0; i < annotations.length; i++)
+                                _buildAnnotationElement(
+                                  annotations[i],
+                                  i,
+                                  canvasSize,
+                                  isActive: annotations[i].id == activeId,
+                                ),
+
+                            // 右下角卡片缩放手柄 (漫游/连线拖拽时让位)
+                            if (!widget.isPanMode)
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable: widget.isWireDragging,
+                                  builder: (context, isWireDragging, child) =>
+                                      isWireDragging
+                                      ? const SizedBox.shrink()
+                                      : child!,
+                                  child: BoardCardResizeHandle(
+                                    tooltip:
+                                        context.l10n.boardImageResizeTooltip,
+                                    color: isMain
+                                        ? colors.primary
+                                        : (context.isDarkMode
+                                              ? colors.borderHover
+                                              : const Color(0xFF37352F)),
+                                    onPanStart: () {
+                                      final startSize =
+                                          _liveCardSize.value ??
+                                          Size(
+                                            widget.imageNode.width,
+                                            widget.imageNode.height,
+                                          );
+                                      _resizeStartSize = startSize;
+                                      _resizeAccumDelta = Offset.zero;
+                                      _frozenCacheWidth = _computeCacheWidth(
+                                        context,
+                                        startSize.width,
+                                      );
+                                    },
+                                    onPanUpdate: _updateCardResize,
+                                    onPanEnd: _commitCardResize,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -387,12 +459,16 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   /// 卡片拖拽结束：一次性提交到 ViewModel 并清空本地实时位置
   void _commitCardDrag() {
-    _cardDragStart = null;
-    final finalPos = _liveCardOffset;
-    if (finalPos != null) {
-      widget.viewModel.board.moveImageNode(widget.imageNode.id, finalPos);
+    if (!_isCardDragging && _dragDelta.value == Offset.zero) return;
+    _isCardDragging = false;
+    final delta = _dragDelta.value;
+    _dragDelta.value = Offset.zero;
+    if (delta != Offset.zero) {
+      widget.viewModel.board.moveImageNode(
+        widget.imageNode.id,
+        widget.imageNode.offset + delta,
+      );
     }
-    setState(() => _liveCardOffset = null);
     widget.live.clearNodeOffset(widget.imageNode.id);
   }
 
@@ -421,15 +497,22 @@ class _BoardImageCardState extends State<BoardImageCard> {
     }
 
     final next = Size(newW, newH);
-    setState(() => _liveCardSize = next);
+    _liveCardSize.value = next;
     widget.live.setNodeSize(widget.imageNode.id, next);
   }
 
-  /// 卡片缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸
+  /// 卡片缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸，解冻 cacheWidth
   void _commitCardResize() {
+    if (_resizeStartSize == null &&
+        _liveCardSize.value == null &&
+        _frozenCacheWidth == null) {
+      return;
+    }
     _resizeStartSize = null;
     _resizeAccumDelta = null;
-    final finalSize = _liveCardSize;
+    _frozenCacheWidth = null;
+    final finalSize = _liveCardSize.value;
+    _liveCardSize.value = null;
     if (finalSize != null) {
       widget.viewModel.board.resizeImageNode(
         widget.imageNode.id,
@@ -437,20 +520,15 @@ class _BoardImageCardState extends State<BoardImageCard> {
         finalSize.height,
       );
     }
-    setState(() => _liveCardSize = null);
     widget.live.clearNodeSize(widget.imageNode.id);
   }
 
-  /// 画布内坐标归一化到 0.0 ~ 1.0
-  Offset _normalize(Offset local, Size canvasSize) {
-    return Offset(
-      (local.dx / canvasSize.width).clamp(0.0, 1.0),
-      (local.dy / canvasSize.height).clamp(0.0, 1.0),
-    );
-  }
-
-  Widget _buildCreatingRectPreview(Size canvasSize) {
-    final rect = Rect.fromPoints(_creatingStart!, _creatingCurrent!);
+  Widget _buildCreatingRectPreview(
+    Offset start,
+    Offset current,
+    Size canvasSize,
+  ) {
+    final rect = Rect.fromPoints(start, current);
     return Positioned(
       left: rect.left * canvasSize.width,
       top: rect.top * canvasSize.height,
@@ -474,203 +552,215 @@ class _BoardImageCardState extends State<BoardImageCard> {
     Size canvasSize, {
     required bool isActive,
   }) {
-    final color = ann.color;
-    final isDragging = _draggingAnnotationId == ann.id;
-    final imgNode = widget.imageNode;
-
     if (ann.type == AnnotationType.rect && ann.rect != null) {
-      final r = (isDragging && _liveRect != null) ? _liveRect! : ann.rect!;
-      final left = r.left * canvasSize.width;
-      final top = r.top * canvasSize.height;
-      final width = r.width * canvasSize.width;
-      final height = r.height * canvasSize.height;
-
-      return Positioned(
-        left: left,
-        top: top,
-        width: width,
-        height: height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // 选框本体：点击选中 + 拖拽移动选区 + 右键发送到修复
-            StudioContextMenuRegion(
-              onShow: (position) => showStudioContextMenu(
-                context,
-                position: position,
-                actions: [
-                  ContextMenuItem(
-                    icon: Icons.auto_fix_high_outlined,
-                    label: context.l10n.boardImageSendToInpaint,
-                    onTap: () => widget.viewModel.inpaint.sendAnnotation(
-                      imgNode.image,
-                      ann,
-                    ),
-                  ),
-                ],
-              ),
-              child: GestureDetector(
-                onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
-                onPanStart: (details) {
-                  widget.viewModel.board.selectAnnotationId(ann.id);
-                  setState(() {
-                    _draggingAnnotationId = ann.id;
-                    _liveRect = ann.rect;
-                  });
-                },
-                onPanUpdate: (details) {
-                  final cur = _liveRect ?? ann.rect!;
-                  final deltaX = details.delta.dx / canvasSize.width;
-                  final deltaY = details.delta.dy / canvasSize.height;
-                  final newL = (cur.left + deltaX).clamp(0.0, 1.0 - cur.width);
-                  final newT = (cur.top + deltaY).clamp(0.0, 1.0 - cur.height);
-                  final next = Rect.fromLTWH(newL, newT, cur.width, cur.height);
-                  setState(() => _liveRect = next);
-                  widget.live.setAnnotationRect(ann.id, next);
-                },
-                onPanEnd: (_) => _finishAnnotationDrag(ann, rect: _liveRect),
-                onPanCancel: () => _finishAnnotationDrag(ann, rect: _liveRect),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: isActive ? 0.25 : 0.12),
-                    border: Border.all(
-                      color: color,
-                      width: isActive ? 2.5 : 1.8,
-                    ),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ),
-
-            // 左上角编号图钉 (仅点击选中，不提供拉线)
-            Positioned(
-              left: -11,
-              top: -11,
-              child: _PinPortBadge(
-                number: index + 1,
-                color: color,
-                isActive: isActive,
-                onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
-              ),
-            ),
-
-            // 选中态选区右上角删除按钮 (在选区命中盒内，保证可点)
-            if (isActive)
-              Positioned(
-                right: 4,
-                top: 4,
-                child: _AnnotationDeleteChip(
-                  tooltip: context.l10n.boardAnnotationDeleteRect,
-                  onDelete: () => widget.viewModel.board
-                      .removeAnnotationFromImageNode(imgNode.id, ann.id),
-                ),
-              ),
-
-            // 选中态四角缩放手柄 (拖拽调节选区大小，命中盒压在选区角上)
-            if (isActive && !widget.isPanMode && !widget.isWireDragging)
-              ..._RectCorner.values.map(
-                (corner) => _buildRectResizeHandle(ann, corner),
-              ),
-          ],
-        ),
+      return _BoardRectAnnotationOverlay(
+        key: ValueKey(ann.id),
+        viewModel: widget.viewModel,
+        imageNode: widget.imageNode,
+        annotation: ann,
+        index: index,
+        canvasSize: canvasSize,
+        canvasStackKey: _canvasStackKey,
+        isActive: isActive,
+        isPanMode: widget.isPanMode,
+        isWireDragging: widget.isWireDragging,
+        live: widget.live,
       );
     }
 
     if (ann.type == AnnotationType.point && ann.point != null) {
-      final p = (isDragging && _livePoint != null) ? _livePoint! : ann.point!;
-      final cx = p.dx * canvasSize.width;
-      final cy = p.dy * canvasSize.height;
-
-      // 命中盒固定 60x26：图钉在左，选中时删除按钮在右侧 (悬出选区外
-      // 的部分无法命中测试，必须包在同一 Positioned 盒内)
-      return Positioned(
-        left: cx - 12,
-        top: cy - 13,
-        width: 60,
-        height: 26,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              child: GestureDetector(
-                onPanStart: (_) {
-                  widget.viewModel.board.selectAnnotationId(ann.id);
-                  setState(() {
-                    _draggingAnnotationId = ann.id;
-                    _livePoint = ann.point;
-                  });
-                },
-                onPanUpdate: (details) {
-                  final cur = _livePoint ?? ann.point!;
-                  final newX = (cur.dx + details.delta.dx / canvasSize.width)
-                      .clamp(0.0, 1.0);
-                  final newY = (cur.dy + details.delta.dy / canvasSize.height)
-                      .clamp(0.0, 1.0);
-                  final next = Offset(newX, newY);
-                  setState(() => _livePoint = next);
-                  widget.live.setAnnotationPoint(ann.id, next);
-                },
-                onPanEnd: (_) => _finishAnnotationDrag(ann, point: _livePoint),
-                onPanCancel: () =>
-                    _finishAnnotationDrag(ann, point: _livePoint),
-                child: _PinPortBadge(
-                  number: index + 1,
-                  color: color,
-                  isActive: isActive,
-                  onTap: () =>
-                      widget.viewModel.board.selectAnnotationId(ann.id),
-                ),
-              ),
-            ),
-
-            // 选中态图钉右侧删除按钮
-            if (isActive)
-              Positioned(
-                left: 30,
-                top: 4,
-                child: _AnnotationDeleteChip(
-                  tooltip: context.l10n.boardAnnotationDeletePoint,
-                  onDelete: () =>
-                      widget.viewModel.board.removeAnnotationFromImageNode(
-                        widget.imageNode.id,
-                        ann.id,
-                      ),
-                ),
-              ),
-          ],
-        ),
+      return _BoardPointAnnotationOverlay(
+        key: ValueKey(ann.id),
+        viewModel: widget.viewModel,
+        imageNode: widget.imageNode,
+        annotation: ann,
+        index: index,
+        canvasSize: canvasSize,
+        isActive: isActive,
+        live: widget.live,
       );
     }
 
     return const SizedBox.shrink();
   }
+}
 
-  /// 选区/图钉拖拽结束：先清本地实时状态再提交，同一帧内完成位置切换不闪回
-  void _finishAnnotationDrag(ImageAnnotation ann, {Rect? rect, Offset? point}) {
-    final changed =
-        (rect != null && rect != ann.rect) ||
-        (point != null && point != ann.point);
+/// 画布内坐标归一化到 0.0 ~ 1.0
+Offset _normalizePoint(Offset local, Size canvasSize) {
+  return Offset(
+    (local.dx / canvasSize.width).clamp(0.0, 1.0),
+    (local.dy / canvasSize.height).clamp(0.0, 1.0),
+  );
+}
 
-    setState(() {
-      _draggingAnnotationId = null;
-      _liveRect = null;
-      _livePoint = null;
-      _resizeCorner = null;
-    });
-    widget.live.clearAnnotation(ann.id);
+/// 单个矩形选区批注覆层：独占作用域 `ValueNotifier<Rect?>`，拖拽/缩放不重建图片或兄弟批注
+class _BoardRectAnnotationOverlay extends StatefulWidget {
+  final StudioViewModel viewModel;
+  final CanvasImageNode imageNode;
+  final ImageAnnotation annotation;
+  final int index;
+  final Size canvasSize;
+  final GlobalKey canvasStackKey;
+  final bool isActive;
+  final bool isPanMode;
+  final ValueListenable<bool> isWireDragging;
+  final BoardLiveApi live;
 
-    if (changed) {
+  const _BoardRectAnnotationOverlay({
+    super.key,
+    required this.viewModel,
+    required this.imageNode,
+    required this.annotation,
+    required this.index,
+    required this.canvasSize,
+    required this.canvasStackKey,
+    required this.isActive,
+    required this.isPanMode,
+    required this.isWireDragging,
+    required this.live,
+  });
+
+  @override
+  State<_BoardRectAnnotationOverlay> createState() =>
+      _BoardRectAnnotationOverlayState();
+}
+
+class _BoardRectAnnotationOverlayState
+    extends State<_BoardRectAnnotationOverlay> {
+  final ValueNotifier<Rect?> _liveRect = ValueNotifier<Rect?>(null);
+  _RectCorner? _resizeCorner;
+
+  @override
+  void dispose() {
+    _liveRect.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ann = widget.annotation;
+    final imgNode = widget.imageNode;
+    final canvasSize = widget.canvasSize;
+    final color = ann.color;
+    final isActive = widget.isActive;
+
+    return ValueListenableBuilder<Rect?>(
+      valueListenable: _liveRect,
+      builder: (context, liveRect, child) {
+        final r = liveRect ?? ann.rect!;
+        return Positioned(
+          left: r.left * canvasSize.width,
+          top: r.top * canvasSize.height,
+          width: r.width * canvasSize.width,
+          height: r.height * canvasSize.height,
+          child: child!,
+        );
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // 选框本体：点击选中 + 拖拽移动选区 + 右键发送到修复
+          StudioContextMenuRegion(
+            onShow: (position) => showStudioContextMenu(
+              context,
+              position: position,
+              actions: [
+                ContextMenuItem(
+                  icon: Icons.auto_fix_high_outlined,
+                  label: context.l10n.boardImageSendToInpaint,
+                  onTap: () => widget.viewModel.inpaint.sendAnnotation(
+                    imgNode.image,
+                    ann,
+                  ),
+                ),
+              ],
+            ),
+            child: GestureDetector(
+              onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
+              onPanStart: (_) {
+                widget.viewModel.board.selectAnnotationId(ann.id);
+                _liveRect.value = widget.annotation.rect;
+              },
+              onPanUpdate: (details) {
+                final cur = _liveRect.value ?? widget.annotation.rect!;
+                final deltaX = details.delta.dx / widget.canvasSize.width;
+                final deltaY = details.delta.dy / widget.canvasSize.height;
+                final newL = (cur.left + deltaX).clamp(0.0, 1.0 - cur.width);
+                final newT = (cur.top + deltaY).clamp(0.0, 1.0 - cur.height);
+                final next = Rect.fromLTWH(newL, newT, cur.width, cur.height);
+                _liveRect.value = next;
+                widget.live.setAnnotationRect(ann.id, next);
+              },
+              onPanEnd: (_) => _finishDrag(),
+              onPanCancel: _finishDrag,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: isActive ? 0.25 : 0.12),
+                  border: Border.all(color: color, width: isActive ? 2.5 : 1.8),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+
+          // 左上角编号图钉 (仅点击选中，不提供拉线)
+          Positioned(
+            left: -11,
+            top: -11,
+            child: _PinPortBadge(
+              number: widget.index + 1,
+              color: color,
+              isActive: isActive,
+              onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
+            ),
+          ),
+
+          // 选中态选区右上角删除按钮 (在选区命中盒内，保证可点)
+          if (isActive)
+            Positioned(
+              right: 4,
+              top: 4,
+              child: _AnnotationDeleteChip(
+                tooltip: context.l10n.boardAnnotationDeleteRect,
+                onDelete: () => widget.viewModel.board
+                    .removeAnnotationFromImageNode(imgNode.id, ann.id),
+              ),
+            ),
+
+          // 选中态四角缩放手柄 (拖拽调节选区大小，命中盒压在选区角上)
+          if (isActive && !widget.isPanMode)
+            Positioned.fill(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: widget.isWireDragging,
+                builder: (context, isWireDragging, child) =>
+                    isWireDragging ? const SizedBox.shrink() : child!,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final corner in _RectCorner.values)
+                      _buildRectResizeHandle(ann, corner),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _finishDrag() {
+    final finalRect = _liveRect.value;
+    _resizeCorner = null;
+    _liveRect.value = null;
+    widget.live.clearAnnotation(widget.annotation.id);
+
+    if (finalRect != null && finalRect != widget.annotation.rect) {
       widget.viewModel.board.updateAnnotationInImageNode(
         widget.imageNode.id,
-        ann.copyWith(rect: rect, point: point),
+        widget.annotation.copyWith(rect: finalRect),
       );
     }
   }
-
-  // ------------------------- 选区四角缩放 -------------------------
 
   /// 构建选区某个角的缩放手柄 (16x16 命中盒压在选区角上，外侧悬出部分不可点)
   Widget _buildRectResizeHandle(ImageAnnotation ann, _RectCorner corner) {
@@ -703,16 +793,13 @@ class _BoardImageCardState extends State<BoardImageCard> {
       GestureDetector(
         onPanStart: (_) {
           widget.viewModel.board.selectAnnotationId(ann.id);
-          setState(() {
-            _draggingAnnotationId = ann.id;
-            _liveRect = ann.rect;
-            _resizeCorner = corner;
-          });
+          _resizeCorner = corner;
+          _liveRect.value = widget.annotation.rect;
         },
         onPanUpdate: (details) =>
             _updateRectResize(ann, details.globalPosition),
-        onPanEnd: (_) => _finishAnnotationDrag(ann, rect: _liveRect),
-        onPanCancel: () => _finishAnnotationDrag(ann, rect: _liveRect),
+        onPanEnd: (_) => _finishDrag(),
+        onPanCancel: _finishDrag,
         child: Tooltip(
           message: context.l10n.boardAnnotationResizeRect,
           child: MouseRegion(
@@ -741,15 +828,15 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   /// 选区缩放中：把指针全局坐标换算成归一化坐标后重算选区
   void _updateRectResize(ImageAnnotation ann, Offset globalPos) {
-    final ro = _canvasStackKey.currentContext?.findRenderObject();
+    final ro = widget.canvasStackKey.currentContext?.findRenderObject();
     if (ro is! RenderBox || !ro.attached || !ro.hasSize) return;
-    final cur = _liveRect ?? ann.rect;
+    final cur = _liveRect.value ?? widget.annotation.rect;
     final corner = _resizeCorner;
     if (cur == null || corner == null) return;
 
-    final pointerNorm = _normalize(ro.globalToLocal(globalPos), ro.size);
+    final pointerNorm = _normalizePoint(ro.globalToLocal(globalPos), ro.size);
     final next = _resizeRectFromCorner(cur, corner, pointerNorm, ro.size);
-    setState(() => _liveRect = next);
+    _liveRect.value = next;
     widget.live.setAnnotationRect(ann.id, next);
   }
 
@@ -803,6 +890,131 @@ class _BoardImageCardState extends State<BoardImageCard> {
     r = r.clamp(l, 1.0);
     b = b.clamp(t, 1.0);
     return Rect.fromLTRB(l, t, r, b);
+  }
+}
+
+/// 单个图钉批注覆层：独占作用域 `ValueNotifier<Offset?>`，拖拽不重建图片或兄弟批注
+class _BoardPointAnnotationOverlay extends StatefulWidget {
+  final StudioViewModel viewModel;
+  final CanvasImageNode imageNode;
+  final ImageAnnotation annotation;
+  final int index;
+  final Size canvasSize;
+  final bool isActive;
+  final BoardLiveApi live;
+
+  const _BoardPointAnnotationOverlay({
+    super.key,
+    required this.viewModel,
+    required this.imageNode,
+    required this.annotation,
+    required this.index,
+    required this.canvasSize,
+    required this.isActive,
+    required this.live,
+  });
+
+  @override
+  State<_BoardPointAnnotationOverlay> createState() =>
+      _BoardPointAnnotationOverlayState();
+}
+
+class _BoardPointAnnotationOverlayState
+    extends State<_BoardPointAnnotationOverlay> {
+  final ValueNotifier<Offset?> _livePoint = ValueNotifier<Offset?>(null);
+
+  @override
+  void dispose() {
+    _livePoint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ann = widget.annotation;
+    final canvasSize = widget.canvasSize;
+    final color = ann.color;
+    final isActive = widget.isActive;
+
+    return ValueListenableBuilder<Offset?>(
+      valueListenable: _livePoint,
+      builder: (context, livePoint, child) {
+        final p = livePoint ?? ann.point!;
+        final cx = p.dx * canvasSize.width;
+        final cy = p.dy * canvasSize.height;
+        // 命中盒固定 60x26：图钉在左，选中时删除按钮在右侧 (悬出选区外
+        // 的部分无法命中测试，必须包在同一 Positioned 盒内)
+        return Positioned(
+          left: cx - 12,
+          top: cy - 13,
+          width: 60,
+          height: 26,
+          child: child!,
+        );
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            child: GestureDetector(
+              onPanStart: (_) {
+                widget.viewModel.board.selectAnnotationId(ann.id);
+                _livePoint.value = widget.annotation.point;
+              },
+              onPanUpdate: (details) {
+                final cur = _livePoint.value ?? widget.annotation.point!;
+                final newX =
+                    (cur.dx + details.delta.dx / widget.canvasSize.width).clamp(
+                      0.0,
+                      1.0,
+                    );
+                final newY =
+                    (cur.dy + details.delta.dy / widget.canvasSize.height)
+                        .clamp(0.0, 1.0);
+                final next = Offset(newX, newY);
+                _livePoint.value = next;
+                widget.live.setAnnotationPoint(ann.id, next);
+              },
+              onPanEnd: (_) => _finishDrag(),
+              onPanCancel: _finishDrag,
+              child: _PinPortBadge(
+                number: widget.index + 1,
+                color: color,
+                isActive: isActive,
+                onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
+              ),
+            ),
+          ),
+
+          // 选中态图钉右侧删除按钮
+          if (isActive)
+            Positioned(
+              left: 30,
+              top: 4,
+              child: _AnnotationDeleteChip(
+                tooltip: context.l10n.boardAnnotationDeletePoint,
+                onDelete: () => widget.viewModel.board
+                    .removeAnnotationFromImageNode(widget.imageNode.id, ann.id),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _finishDrag() {
+    final finalPoint = _livePoint.value;
+    _livePoint.value = null;
+    widget.live.clearAnnotation(widget.annotation.id);
+
+    if (finalPoint != null && finalPoint != widget.annotation.point) {
+      widget.viewModel.board.updateAnnotationInImageNode(
+        widget.imageNode.id,
+        widget.annotation.copyWith(point: finalPoint),
+      );
+    }
   }
 }
 
