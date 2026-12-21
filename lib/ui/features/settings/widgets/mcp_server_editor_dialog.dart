@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/harness/mcp/mcp_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// MCP 服务新建 / 编辑弹窗
 class McpServerEditorDialog extends StatefulWidget {

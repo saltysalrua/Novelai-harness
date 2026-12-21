@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/repositories/novelai_repository.dart';
-import '../../../../../data/services/anlas_calculator.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/img2img_image_service.dart';
-import '../../../../../data/services/notification_history_service.dart';
-import '../../../../../data/services/prompt_token_counter_service.dart';
-import '../../../../../data/services/vibe_transfer_service.dart';
-import '../../../../../l10n/app_localizations.dart';
-import '../canvas/canvas_mode_controller.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/img2img_image_service.dart';
+import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
 abstract interface class WorkbenchControllerHost {

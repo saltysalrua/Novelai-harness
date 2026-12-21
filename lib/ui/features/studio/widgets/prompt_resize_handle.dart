@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/widgets/app_resize_divider.dart';
-import '../../../core/widgets/stable_edge_selection.dart';
-import 'prompt_edit_actions.dart';
-import 'tag_autocomplete_overlay.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/widgets/app_resize_divider.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tag_autocomplete_overlay.dart';
 
 /// 提示词输入区域垂直调节手柄
 ///

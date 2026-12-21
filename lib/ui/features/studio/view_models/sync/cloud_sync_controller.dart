@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../../../../../data/models/app_config.dart';
-import '../../../../../data/models/cloud_sync_models.dart';
-import '../../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../../data/services/cloud_sync_service.dart';
-import '../../../../../data/services/prompt_library_service.dart';
-import 'sync_change_bus.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/cloud_sync_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
 /// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
 ///

@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../data/models/cloud_sync_models.dart';
-import '../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../../settings/views/settings_dialog.dart';
-import '../../settings/widgets/cloud_sync_settings_tab.dart';
-import '../../settings/widgets/settings_shared.dart';
-import '../view_models/studio_view_model.dart';
-import 'cloud_sync/cloud_sync_shared.dart';
-import 'cloud_sync_diff_dialog.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/cloud_sync_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_diff_dialog.dart';
 
 /// 全局云同步快捷弹窗（从侧边栏 / 移动端顶栏打开）
 ///

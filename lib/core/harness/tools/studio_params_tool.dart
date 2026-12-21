@@ -1,10 +1,12 @@
-import '../../../data/models/novelai_models.dart';
-import '../../../data/services/anlas_calculator.dart';
-import '../presets/agent_preset.dart';
-import '../types.dart';
-import 'agent_tool.dart';
-import 'character_prompt_tools.dart' show buildCharacterPromptsReport;
-import 'reference_guide_tools.dart' show buildReferenceGuidesReport;
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart'
+    show buildCharacterPromptsReport;
+import 'package:novelai_harness/core/harness/tools/reference_guide_tools.dart'
+    show buildReferenceGuidesReport;
 
 /// 回调类型：更新生图参数
 typedef OnStudioParamsUpdate = void Function(NaiGenerationParams newParams);

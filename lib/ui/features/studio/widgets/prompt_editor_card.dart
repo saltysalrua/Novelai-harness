@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_progress_bar.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
-import 'prompt_edit_actions.dart';
-import 'prompt_resize_handle.dart';
-import 'studio_shared.dart';
-import 'tag_browser_dialog.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tag_browser_dialog.dart';
 
 /// 只读灰色标签数据 (PREFIX / SUFFIX / QUALITY / BG / UC 预设词展示)
 class GrayTag {

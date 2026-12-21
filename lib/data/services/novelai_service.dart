@@ -4,12 +4,12 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
-import '../models/novelai_models.dart';
-import 'bounded_decompression.dart';
-import 'img2img_image_service.dart';
-import 'isolated_compute.dart';
-import 'precise_reference_image_service.dart';
-import 'vibe_transfer_service.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/img2img_image_service.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/precise_reference_image_service.dart';
+import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 
 /// 异步并发互斥锁 (保证严格单并发，防止触发官方 429)
 class AsyncLock {

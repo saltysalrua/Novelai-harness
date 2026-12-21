@@ -1,6 +1,6 @@
-import 'nai_precise_reference.dart';
-import 'nai_vibe_reference.dart';
-import 'prompt_library_models.dart';
+import 'package:novelai_harness/data/models/nai_precise_reference.dart';
+import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
 
 /// 词库云同步模式
 enum PromptLibrarySyncMode {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 统一圆角微型进度条 (AppProgressBar)
 ///

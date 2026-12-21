@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
-import '../models/novelai_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// models.dev 在线模型能力目录
 ///

@@ -1,6 +1,6 @@
-import '../../../data/models/novelai_models.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 回调类型：获取当前角色提示词列表
 typedef CharacterPromptsGetter = List<NaiCharacterPrompt> Function();

@@ -1,5 +1,5 @@
-import '../tools/agent_tool.dart';
-import '../types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 供应商额外注入的协议文本，供无 usage 锚点时估算上下文。
 abstract interface class LlmRequestOverhead {

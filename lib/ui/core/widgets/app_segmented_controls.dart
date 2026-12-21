@@ -1,13 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import '../theme/app_haptics.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/app_colors_extension.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_badge.dart';
-import 'app_icon_label.dart';
-import 'app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 part 'app_segmented_cards.dart';
 

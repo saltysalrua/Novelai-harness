@@ -5,14 +5,15 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import '../models/cloud_sync_models.dart';
-import '../models/prompt_library_models.dart';
-import '../models/prompt_library_sync_models.dart';
-import '../models/tag_models.dart';
-import 'atomic_file_writer.dart';
-import 'novelai_service.dart' show AsyncLock;
-import 'path_confinement.dart';
-import 'prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart'
+    show AsyncLock;
+import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/prompt_image_probe.dart';
 
 /// 词组合预设库持久化与管理服务
 class PromptLibraryService {

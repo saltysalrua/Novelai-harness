@@ -1,5 +1,5 @@
 import 'dart:async';
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 工具并发调度模式：`parallel` 允许同轮无依赖工具并发执行，`sequential` 保证串行执行。
 enum ToolExecutionMode { parallel, sequential }

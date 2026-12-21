@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import '../tools/agent_tool.dart';
-import '../types.dart';
-import 'prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 
 /// Anthropic Messages API (`POST /v1/messages`) 的请求体与响应解析。
 ///

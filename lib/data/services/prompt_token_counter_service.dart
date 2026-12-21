@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../models/nai_catalog.dart';
-import '../models/nai_generation_params.dart';
-import '../models/nai_prompt_presets.dart';
-import 'tokenizers/qwen_prompt_token_encoder.dart';
-import 'tokenizers/t5_prompt_token_encoder.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/models/nai_prompt_presets.dart';
+import 'package:novelai_harness/data/services/tokenizers/qwen_prompt_token_encoder.dart';
+import 'package:novelai_harness/data/services/tokenizers/t5_prompt_token_encoder.dart';
 
 export 'tokenizers/prompt_token_encoder.dart';
 

@@ -5,22 +5,24 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
-import '../models/novelai_models.dart';
-import '../services/anlas_calculator.dart';
-import '../services/image_metadata_service.dart';
-import '../services/image_file_store.dart';
-import '../services/image_save_path_service.dart';
-import '../services/inpaint_service.dart';
-import '../services/image_thumbnail_service.dart';
-import '../services/isolated_compute.dart';
-import '../services/media_store_service.dart' show MediaGalleryExportFn;
-import '../services/skia_image_codec.dart' show RawRgbaImage;
-import '../services/watermark_service.dart';
-import '../services/novelai_service.dart';
-import '../services/image_edit_service.dart';
-import '../services/rtx_upscale_service.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/data/services/image_file_store.dart';
+import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/services/inpaint_service.dart';
+import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/media_store_service.dart'
+    show MediaGalleryExportFn;
+import 'package:novelai_harness/data/services/skia_image_codec.dart'
+    show RawRgbaImage;
+import 'package:novelai_harness/data/services/watermark_service.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
+import 'package:novelai_harness/data/services/image_edit_service.dart';
+import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 
-import 'board_layout_store.dart';
+import 'package:novelai_harness/data/repositories/board_layout_store.dart';
 
 export 'board_layout_store.dart';
 

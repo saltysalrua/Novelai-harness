@@ -2,7 +2,7 @@
 library;
 
 import 'dart:math';
-import 'nai_character_prompt.dart';
+import 'package:novelai_harness/data/models/nai_character_prompt.dart';
 
 /// 提示词 token 计数使用的分词器家族 (决定计数方式与官网对齐手段)
 enum NaiTokenizerKind {

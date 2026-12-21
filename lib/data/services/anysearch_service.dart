@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-import '../models/anysearch_models.dart';
+import 'package:novelai_harness/data/models/anysearch_models.dart';
 
 /// AnySearch 官方 REST 服务 (https://api.anysearch.com)
 ///

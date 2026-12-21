@@ -1,24 +1,24 @@
 import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_collapsible_section.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_key_value_row.dart';
-import '../../../core/widgets/app_number_slider.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_toggle_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/studio_view_model.dart';
-import 'image_canvas_actions.dart';
-import 'prompt_editor_card.dart';
-import 'rich_prompt_text_controller.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 const _aiEditAspectRatios = [
   '',

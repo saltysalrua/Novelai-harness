@@ -3,8 +3,8 @@ library;
 
 import 'dart:typed_data';
 
-import 'image_annotation.dart';
-import 'nai_generation_params.dart';
+import 'package:novelai_harness/data/models/image_annotation.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
 
 /// 历史图片来源结构化标记 (纯枚举，展示文案由 UI 层本地化映射)。
 ///

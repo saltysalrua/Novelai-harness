@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:material_color_utilities/material_color_utilities.dart';
 
-import '../models/image_palette.dart';
+import 'package:novelai_harness/data/models/image_palette.dart';
 
 /// 图片主色盘提取服务 (调色盘单一事实源)
 ///

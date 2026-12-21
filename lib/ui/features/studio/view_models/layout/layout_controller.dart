@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../../../data/services/config_service.dart';
-import '../../../../core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 
 enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
 

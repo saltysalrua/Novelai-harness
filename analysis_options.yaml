@@ -32,6 +32,7 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
+    always_use_package_imports: true
     cancel_subscriptions: true
     close_sinks: true
     unawaited_futures: true

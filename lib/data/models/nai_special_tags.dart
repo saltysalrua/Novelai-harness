@@ -1,4 +1,4 @@
-import 'tag_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
 
 /// NovelAI 官方专属标签数据源
 ///

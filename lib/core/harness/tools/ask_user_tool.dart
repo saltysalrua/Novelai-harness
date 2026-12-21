@@ -1,6 +1,6 @@
 import 'dart:async';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// ask_user 工具的选项定义
 class AgentQuestionOption {

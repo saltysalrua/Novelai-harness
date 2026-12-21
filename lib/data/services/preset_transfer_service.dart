@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 
 enum PresetImportError {
   invalidJson,

@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/comfyui_models.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_haptics.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_async_icon_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_progress_bar.dart';
-import '../../../core/widgets/app_tactile_pressable.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/studio_view_model.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/data/models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 左侧面板底部常驻操作坞：统一状态条 (账号等级/点数/V5 体力 或 ComfyUI 状态) + 主操作按钮
 ///

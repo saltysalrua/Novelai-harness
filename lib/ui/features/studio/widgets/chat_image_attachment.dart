@@ -4,13 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/harness/tools/vision_image_codec.dart';
-import '../../../../core/harness/types.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_thumbnail_card.dart';
-import '../../../core/widgets/app_transitions.dart';
+import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 对话图片附件上传上限 (一次最多随消息发送的图片数)
 const int kMaxChatImageAttachments = 4;

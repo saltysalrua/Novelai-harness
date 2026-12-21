@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'package:http/http.dart' as http;
-import 'llm_cache_config.dart';
-import '../tools/agent_tool.dart';
-import '../types.dart';
-import 'anthropic_messages.dart';
-import 'endpoint_capability_cache.dart';
-import 'google_interactions_provider.dart';
-import 'message_transformer.dart';
-import 'openai_responses.dart';
-import 'prompt_cache_policy.dart';
-import 'prompt_tool_codec.dart';
-import 'provider_http_transport.dart';
+import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
+import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
+import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
+import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
+import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
 
 /// `POST /v1/messages`：Anthropic Messages 协议流式与非流式执行器。
 class AnthropicMessagesExecutor {

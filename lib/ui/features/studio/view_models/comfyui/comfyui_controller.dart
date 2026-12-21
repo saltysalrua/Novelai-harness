@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../../../data/models/comfyui_models.dart';
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/repositories/novelai_repository.dart';
-import '../../../../../data/services/comfyui_service.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/notification_history_service.dart';
-import '../../../../../l10n/app_localizations.dart';
-import '../streaming_controllers.dart';
+import 'package:novelai_harness/data/models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/comfyui_service.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 
 /// ComfyUI 模式领域控制器的宿主最小接口。
 abstract interface class ComfyUiControllerHost {

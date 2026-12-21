@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../../../data/services/anlas_calculator.dart';
-import '../../../data/services/bounded_decompression.dart';
-import '../../../data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/path_confinement.dart';
 
 /// 本地图片安全加载结果（成功携带字节与真实尺寸，失败返回不泄露外部路径的通用提示）。
 class LocalImageLoadResult {

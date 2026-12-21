@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' show Color, Offset;
-import 'image_annotation.dart';
-import 'nai_image_result.dart';
+import 'package:novelai_harness/data/models/image_annotation.dart';
+import 'package:novelai_harness/data/models/nai_image_result.dart';
 
 /// 图片卡片拖拽缩放的最小尺寸与全局上限 (UI 手柄与 ViewModel 共用)
 const double kBoardImageCardMinWidth = 140.0;

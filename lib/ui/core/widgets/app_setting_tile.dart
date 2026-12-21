@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../theme/app_haptics.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_action_button.dart';
-import 'app_tactile_pressable.dart';
-import 'app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 
 /// 统一设置项/开关卡片组件 (用于设置弹窗与参数高级选项)
 ///

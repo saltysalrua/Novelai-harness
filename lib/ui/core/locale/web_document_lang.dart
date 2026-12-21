@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'web_document_lang_stub.dart'
+import 'package:novelai_harness/ui/core/locale/web_document_lang_stub.dart'
     if (dart.library.js_interop) 'web_document_lang_web.dart'
     as platform;
 
