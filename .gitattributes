@@ -1,0 +1,9 @@
+# Enforce LF line endings for cross-platform consistency with dart format and Biome.
+* text=auto eol=lf
+
+# Explicitly enforce LF on Cloudflare Worker files (Biome uses LF).
+cloudflare/prompt-library-sync/** text eol=lf
+
+# Keep Windows batch scripts with CRLF if added in the future.
+*.bat text eol=crlf
+*.cmd text eol=crlf
