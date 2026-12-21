@@ -11,6 +11,7 @@ import '../../../../../data/repositories/novelai_repository.dart';
 import '../../../../../data/services/anlas_calculator.dart';
 import '../../../../../data/services/annotation_overlay_renderer.dart';
 import '../canvas/canvas_mode_controller.dart';
+import '../safe_change_notifier_mixin.dart';
 
 part 'board_controller_actions.dart';
 
@@ -55,14 +56,15 @@ abstract interface class BoardControllerHost {
 /// 平移而来，方法签名保持不变；宿主经 [BoardControllerHost] 最小接口交互。
 ///
 /// 通知策略：
-/// - 画板内部节点/连线/选区/便签等变更仅经 [_broadcast] 触发局部 `super.notifyListeners()`，
+/// - 画板内部节点/连线/选区/便签等变更仅经 [notifyListeners] 触发局部 `super.notifyListeners()`，
 ///   由 [FreeformAnnotationBoard] 局部重建消费，不触发宿主全局刷新；
 /// - 批注模式开关切换或宿主选中图片历史批注变更时经 [_broadcastShell] 同步触发
 ///   局部通知与 [BoardControllerHost.requestGlobalNotify]。
 ///
-/// 迟到写入防护：dispose 后所有广播与宿主回调用 [_alive] 卫语句拦截，
+/// 迟到写入防护：dispose 后所有广播与宿主回调用 [isAlive] 卫语句拦截，
 /// 异步链 (await 仓库落盘 / 字节解码) 在恢复执行前必须复查存活状态。
-abstract class _BoardControllerBase extends ChangeNotifier {
+abstract class _BoardControllerBase extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   _BoardControllerBase({
     required this._host,
     required this._repository,
@@ -95,9 +97,6 @@ abstract class _BoardControllerBase extends ChangeNotifier {
   ({String imageId, List<ImageAnnotation> annotations})?
   _pendingAnnotationPersist;
 
-  /// 迟到写入防护：dispose 后拒绝一切广播与宿主回调
-  bool _alive = true;
-
   /// 是否正在画板上批注当前选中的图片
   bool get isAnnotatingImage => _canvasMode.isBoardAnnotating;
 
@@ -107,7 +106,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
     _wasAnnotating = nowAnnotating;
     if (exitedExternally) {
       _activeAnnotationId = null;
-      _broadcast();
+      notifyListeners();
     }
   }
 
@@ -124,16 +123,10 @@ abstract class _BoardControllerBase extends ChangeNotifier {
 
   // ------------------------- 宿主交互封装 -------------------------
 
-  /// 触发大画板局部通知 (dispose 后静默丢弃)
-  void _broadcast() {
-    if (!_alive) return;
-    super.notifyListeners();
-  }
-
   /// 同步触发局部通知与宿主壳全局广播 (批注模式切换、历史选图批注变更等)
   void _broadcastShell() {
-    if (!_alive) return;
-    super.notifyListeners();
+    if (!isAlive) return;
+    notifyListeners();
     _host.requestGlobalNotify();
   }
 
@@ -214,7 +207,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     // 仅当存在未落盘的大画布/批注防抖修改时立即冲刷，避免无修改或已 flush 后重复写盘
     final hasPendingBoardSave = _boardSaveDebounceTimer?.isActive ?? false;
     _boardSaveDebounceTimer?.cancel();
@@ -368,7 +361,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
   /// 退出时保留大画布数据，下次进入原样恢复；仅当画布不存在或
   /// 目标主图发生变化时才重建，避免清空用户手工摆放的布局。
   void setAnnotatingImage(bool annotating, {String? targetImageId}) {
-    if (!_alive) return;
+    if (!isAlive) return;
     NaiGeneratedImage? target;
     if (targetImageId != null) {
       target = _repository.history
@@ -421,7 +414,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
   void selectAnnotationId(String? id) {
     if (_activeAnnotationId == id) return;
     _activeAnnotationId = id;
-    _broadcast();
+    notifyListeners();
   }
 
   // ==================== 大画布节点与便利贴 CRUD ====================
@@ -465,7 +458,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
     );
 
     _boardData = curData.copyWith(imageNodes: [...curData.imageNodes, newNode]);
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -482,7 +475,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
     }).toList();
 
     _boardData = _boardData!.copyWith(imageNodes: updated);
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -497,7 +490,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
     }).toList();
 
     _boardData = _boardData!.copyWith(imageNodes: updated);
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 
@@ -525,7 +518,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
       noteNodes: updatedNotes,
       imageLinks: updatedLinks,
     );
-    _broadcast();
+    notifyListeners();
     _scheduleBoardSave();
   }
 }

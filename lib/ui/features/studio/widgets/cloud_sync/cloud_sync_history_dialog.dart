@@ -65,15 +65,6 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     }
   }
 
-  static String _modeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-    if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
-    return switch (rec.mode) {
-      PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
-      PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
-      PromptLibrarySyncMode.merge => l10n.cloudSyncHistoryModeManual,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -255,7 +246,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                         onTap: () => _selectRecord(idx),
                         child: _HistoryRecordRowContent(
                           record: history[idx],
-                          modeLabel: _modeLabel(l10n, history[idx]),
+                          modeLabel: cloudSyncModeLabel(l10n, history[idx]),
                           isSelected: idx == selectedIndex,
                         ),
                       ),
@@ -304,7 +295,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                 ),
                 child: _HistoryRecordRowContent(
                   record: history[idx],
-                  modeLabel: _modeLabel(l10n, history[idx]),
+                  modeLabel: cloudSyncModeLabel(l10n, history[idx]),
                   isSelected: isSel,
                 ),
               ),
@@ -413,7 +404,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         AppBadge(
-                          label: _modeLabel(l10n, selected),
+                          label: cloudSyncModeLabel(l10n, selected),
                           variant: selected.isAuto
                               ? AppBadgeVariant.neutral
                               : AppBadgeVariant.primary,
@@ -430,23 +421,15 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                             color: colors.textPrimary,
                           ),
                         ),
-                        if (selected.pushedCount > 0)
-                          CloudSyncDeltaMetric(
-                            icon: Icons.arrow_upward_rounded,
-                            label: '${selected.pushedCount}',
-                            color: colors.primary,
-                          ),
-                        if (selected.pulledCount > 0)
-                          CloudSyncDeltaMetric(
-                            icon: Icons.arrow_downward_rounded,
-                            label: '${selected.pulledCount}',
-                            color: colors.success,
-                          ),
-                        if (totalDeleted > 0)
-                          CloudSyncDeltaMetric(
-                            icon: Icons.delete_outline_rounded,
-                            label: '$totalDeleted',
-                            color: colors.error,
+                        if (selected.pushedCount > 0 ||
+                            selected.pulledCount > 0 ||
+                            totalDeleted > 0)
+                          CloudSyncDeltaSummary(
+                            pushed: selected.pushedCount,
+                            pulled: selected.pulledCount,
+                            deleted: totalDeleted,
+                            spacing: 8,
+                            runSpacing: 6,
                           ),
                         if (hasBlobs)
                           CloudSyncDeltaMetric(
@@ -695,30 +678,12 @@ class _HistoryRecordRowContent extends StatelessWidget {
           Row(
             children: [
               if (record.hasChanges) ...[
-                if (record.pushedCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_upward_rounded,
-                    label: '${record.pushedCount}',
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (record.pulledCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_downward_rounded,
-                    label: '${record.pulledCount}',
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (deleted > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.delete_outline_rounded,
-                    label: '$deleted',
-                    color: colors.error,
-                  ),
-                  const SizedBox(width: 6),
-                ],
+                CloudSyncDeltaSummary(
+                  pushed: record.pushedCount,
+                  pulled: record.pulledCount,
+                  deleted: deleted,
+                ),
+                const SizedBox(width: 6),
               ] else ...[
                 Icon(
                   Icons.check_circle_outline_rounded,

@@ -5,6 +5,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_nav_tile.dart';
+import '../../../core/widgets/sliding_pill_indicator_mixin.dart';
 import '../../settings/views/settings_dialog.dart';
 import '../view_models/studio_view_model.dart';
 import 'cloud_sync_popover.dart';
@@ -38,7 +39,9 @@ class StudioSidebar extends StatefulWidget {
 }
 
 class _StudioSidebarState extends State<StudioSidebar>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        SlidingPillIndicatorMixin<StudioSidebar> {
   static const List<StudioSidebarTab> _tabOrder = [
     StudioSidebarTab.parameters,
     StudioSidebarTab.prompts,
@@ -53,106 +56,51 @@ class _StudioSidebarState extends State<StudioSidebar>
 
   final GlobalKey _tabStackKey = GlobalKey();
   late final List<GlobalKey> _tabKeys;
-  late final AnimationController _slideController;
-  late final CurvedAnimation _curvedAnimation;
 
-  Rect? _fromRect;
-  Rect? _toRect;
-  bool _measureScheduled = false;
-  bool _pendingAnimate = false;
-  Rect? _pendingFromOverride;
+  @override
+  Duration get pillSlideDuration => AppMotionDurations.fast;
+
+  @override
+  Curve get pillSlideCurve => AppMotionCurves.smoothOut;
+
+  @override
+  bool get clearPillOnNullTarget => false;
 
   @override
   void initState() {
     super.initState();
     _tabKeys = List<GlobalKey>.generate(_tabOrder.length, (_) => GlobalKey());
-    _slideController = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.fast,
-    );
-    _curvedAnimation = CurvedAnimation(
-      parent: _slideController,
-      curve: AppMotionCurves.smoothOut,
-    );
-    _scheduleMeasure(animate: false);
+    schedulePillMeasure(animate: false);
   }
 
   @override
   void didUpdateWidget(covariant StudioSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.activeTab != oldWidget.activeTab) {
-      _scheduleMeasure(animate: true, fromOverride: _currentVisualRect());
+      schedulePillMeasure(animate: true, fromOverride: currentPillVisualRect());
     }
   }
 
   @override
-  void dispose() {
-    _curvedAnimation.dispose();
-    _slideController.dispose();
-    super.dispose();
-  }
-
-  Rect? _currentVisualRect() {
-    if (_fromRect != null && _toRect != null) {
-      return Rect.lerp(_fromRect, _toRect, _curvedAnimation.value);
-    }
-    return _toRect;
-  }
-
-  void _scheduleMeasure({required bool animate, Rect? fromOverride}) {
-    if (animate) _pendingAnimate = true;
-    if (fromOverride != null) _pendingFromOverride = fromOverride;
-    if (_measureScheduled) return;
-    _measureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureScheduled = false;
-      final shouldAnimate = _pendingAnimate;
-      final override = _pendingFromOverride;
-      _pendingAnimate = false;
-      _pendingFromOverride = null;
-      if (!mounted) return;
-      _syncIndicator(animate: shouldAnimate, fromOverride: override);
-    });
-  }
-
-  void _syncIndicator({required bool animate, Rect? fromOverride}) {
+  Rect? measurePillTargetRect() {
     final stackBox =
         _tabStackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stackBox == null || !stackBox.hasSize || stackBox.size.isEmpty) return;
+    if (stackBox == null || !stackBox.hasSize || stackBox.size.isEmpty) {
+      return null;
+    }
 
     final selectedIndex = _tabOrder.indexOf(widget.activeTab);
-    if (selectedIndex < 0 || selectedIndex >= _tabKeys.length) return;
+    if (selectedIndex < 0 || selectedIndex >= _tabKeys.length) return null;
 
     final itemBox =
         _tabKeys[selectedIndex].currentContext?.findRenderObject()
             as RenderBox?;
-    if (itemBox == null || !itemBox.hasSize || itemBox.size.isEmpty) return;
-
-    final topLeft = itemBox.localToGlobal(Offset.zero, ancestor: stackBox);
-    final targetRect = topLeft & itemBox.size;
-
-    final disableAnimations = AppMotion.shouldReduceMotion(context);
-    final startRect = fromOverride ?? _toRect;
-
-    if (!animate || disableAnimations || startRect == null) {
-      _slideController.stop();
-      if (_fromRect != targetRect || _toRect != targetRect) {
-        setState(() {
-          _fromRect = targetRect;
-          _toRect = targetRect;
-        });
-      }
-      _slideController.value = 1.0;
-      return;
+    if (itemBox == null || !itemBox.hasSize || itemBox.size.isEmpty) {
+      return null;
     }
 
-    if (startRect == targetRect) return;
-
-    setState(() {
-      _fromRect = startRect;
-      _toRect = targetRect;
-    });
-    _slideController.forward(from: 0.0);
+    final topLeft = itemBox.localToGlobal(Offset.zero, ancestor: stackBox);
+    return topLeft & itemBox.size;
   }
 
   @override
@@ -160,7 +108,7 @@ class _StudioSidebarState extends State<StudioSidebar>
     final colors = context.colors;
     final l10n = context.l10n;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasMeasured = _toRect != null;
+    final hasMeasured = hasPillRect;
 
     final Color indicatorBg = isDark
         ? colors.elevatedBackground
@@ -204,7 +152,7 @@ class _StudioSidebarState extends State<StudioSidebar>
         // 主工作区 5 个导航页签 + 悬浮卡片滑动指示器
         NotificationListener<SizeChangedLayoutNotification>(
           onNotification: (_) {
-            _scheduleMeasure(animate: false);
+            schedulePillMeasure(animate: false);
             return false;
           },
           child: SizeChangedLayoutNotifier(
@@ -214,15 +162,9 @@ class _StudioSidebarState extends State<StudioSidebar>
               children: [
                 if (hasMeasured)
                   AnimatedBuilder(
-                    animation: _curvedAnimation,
+                    animation: pillAnimation,
                     builder: (context, _) {
-                      final rect =
-                          Rect.lerp(
-                            _fromRect ?? _toRect!,
-                            _toRect!,
-                            _curvedAnimation.value,
-                          ) ??
-                          _toRect!;
+                      final rect = renderedPillRect ?? pillToRect!;
                       return Positioned(
                         left: rect.left,
                         top: rect.top,
