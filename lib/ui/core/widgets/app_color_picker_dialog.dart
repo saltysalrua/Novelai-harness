@@ -218,10 +218,7 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
                           const SizedBox(height: 3),
                           Text(
                             _hexError!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colors.error,
-                            ),
+                            style: TextStyle(fontSize: 11, color: colors.error),
                           ),
                         ],
                         const SizedBox(height: AppSpacing.xs),
@@ -472,59 +469,60 @@ class _GradientSlider extends StatelessWidget {
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (details) =>
-                    onChanged(_fromFraction(details.localPosition.dx / width)),
-                onHorizontalDragUpdate: (details) => onChanged(
-                  _fromFraction(
-                    (_fraction(value) + details.delta.dx / width).clamp(
-                      0.0,
-                      1.0,
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) => onChanged(
+                    _fromFraction(details.localPosition.dx / width),
+                  ),
+                  onHorizontalDragUpdate: (details) => onChanged(
+                    _fromFraction(
+                      (_fraction(value) + details.delta.dx / width).clamp(
+                        0.0,
+                        1.0,
+                      ),
                     ),
                   ),
-                ),
-                child: Stack(
-                  alignment: Alignment.centerLeft,
-                  children: [
-                    // 渐变条带
-                    Positioned.fill(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 11),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: gradient),
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(color: colors.borderDefault),
-                        ),
-                      ),
-                    ),
-                    // 圆形手柄
-                    Positioned(
-                      left: (fraction * width - 9).clamp(
-                        0.0,
-                        math.max(width - 18, 0.0),
-                      ),
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: colors.borderHover,
-                            width: 1.5,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      // 渐变条带
+                      Positioned.fill(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 11),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: gradient),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(color: colors.borderDefault),
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 2,
-                            ),
-                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      // 圆形手柄
+                      Positioned(
+                        left: (fraction * width - 9).clamp(
+                          0.0,
+                          math.max(width - 18, 0.0),
+                        ),
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colors.borderHover,
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 2,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               ),
             );
           },

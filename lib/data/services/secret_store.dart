@@ -24,8 +24,9 @@ class SecretStoreException implements Exception {
   final String? code;
 
   @override
-  String toString() =>
-      code == null ? 'SecretStoreException: $message' : 'SecretStoreException($code): $message';
+  String toString() => code == null
+      ? 'SecretStoreException: $message'
+      : 'SecretStoreException($code): $message';
 }
 
 /// 基于操作系统安全存储（Android Keystore / Apple Keychain / Windows DPAPI / Linux libsecret）的凭证存储实现。
@@ -83,9 +84,7 @@ class FlutterSecureStorageSecretStore implements SecretStore {
         _useTestMemoryFallback = true;
         return _testMemoryFallback[key];
       }
-      throw const SecretStoreException(
-        '当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。',
-      );
+      throw const SecretStoreException('当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。');
     } on FlutterError catch (error) {
       if (_isUninitializedTestBinding(error)) {
         _useTestMemoryFallback = true;
@@ -111,9 +110,7 @@ class FlutterSecureStorageSecretStore implements SecretStore {
         _testMemoryFallback[key] = value;
         return;
       }
-      throw const SecretStoreException(
-        '当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。',
-      );
+      throw const SecretStoreException('当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。');
     } on FlutterError catch (error) {
       if (_isUninitializedTestBinding(error)) {
         _useTestMemoryFallback = true;
@@ -140,9 +137,7 @@ class FlutterSecureStorageSecretStore implements SecretStore {
         _testMemoryFallback.remove(key);
         return;
       }
-      throw const SecretStoreException(
-        '当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。',
-      );
+      throw const SecretStoreException('当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。');
     } on FlutterError catch (error) {
       if (_isUninitializedTestBinding(error)) {
         _useTestMemoryFallback = true;
@@ -157,7 +152,9 @@ class FlutterSecureStorageSecretStore implements SecretStore {
 }
 
 /// 旧版基于 SharedPreferences 的明文凭证存储实现，仅保留用于兼容引用，严禁作为生产默认存储。
-@Deprecated('Use FlutterSecureStorageSecretStore for production credential storage.')
+@Deprecated(
+  'Use FlutterSecureStorageSecretStore for production credential storage.',
+)
 class SharedPreferencesSecretStore implements SecretStore {
   const SharedPreferencesSecretStore();
 

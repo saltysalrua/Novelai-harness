@@ -24,7 +24,10 @@ class _DummyPingTool extends AgentTool {
       );
 
   @override
-  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) async =>
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async =>
       ToolResult(toolCallId: toolCallId, toolName: name, content: 'pong');
 }
 
@@ -330,7 +333,11 @@ void main() {
                 {'type': 'text', 'text': 'look at image'},
                 {
                   'type': 'image',
-                  'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'AA=='},
+                  'source': {
+                    'type': 'base64',
+                    'media_type': 'image/png',
+                    'data': 'AA==',
+                  },
                 },
               ],
             },
@@ -346,8 +353,11 @@ void main() {
         );
         expect(policy.mode, LlmCacheMode.anthropic);
         policy.apply(payload, 'sess');
-        expect((payload['tools'] as List).last['cache_control'], {'type': 'ephemeral'});
-        final lastContent = (payload['messages'] as List).last['content'] as List;
+        expect((payload['tools'] as List).last['cache_control'], {
+          'type': 'ephemeral',
+        });
+        final lastContent =
+            (payload['messages'] as List).last['content'] as List;
         expect(lastContent.last['type'], 'image');
         expect(lastContent.last['cache_control'], {'type': 'ephemeral'});
 
@@ -372,7 +382,8 @@ void main() {
                   utf8.encode(
                     jsonEncode({
                       'error': {
-                        'message': 'tools.0.cache_control: Extra inputs are not permitted',
+                        'message':
+                            'tools.0.cache_control: Extra inputs are not permitted',
                       },
                     }),
                   ),
@@ -390,17 +401,22 @@ void main() {
             );
           }),
         );
-        final events = await provider.streamChat(
-          messages: [AgentMessage(id: 'u', role: AgentRole.user, content: 'hi')],
-          tools: [
-            const _DummyPingTool(),
-          ],
-          promptCacheKey: 'sess',
-        ).toList();
+        final events = await provider
+            .streamChat(
+              messages: [
+                AgentMessage(id: 'u', role: AgentRole.user, content: 'hi'),
+              ],
+              tools: [const _DummyPingTool()],
+              promptCacheKey: 'sess',
+            )
+            .toList();
         expect(events.whereType<ErrorEvent>(), isEmpty);
         expect(bodies, hasLength(2));
         expect((bodies[0]['tools'] as List).last['cache_control'], isNotNull);
-        expect((bodies[1]['tools'] as List).last.containsKey('cache_control'), isFalse);
+        expect(
+          (bodies[1]['tools'] as List).last.containsKey('cache_control'),
+          isFalse,
+        );
         expect(
           (bodies[1]['messages'] as List).last['content'][0]['cache_control'],
           {'type': 'ephemeral'},
@@ -604,9 +620,10 @@ void main() {
       final restored = LlmProviderConfig.fromJson(provider.toJson());
       expect(restored.defaultCacheConfig.toJson(), providerCache.toJson());
       expect(
-        LlmProviderConfig.fromJson({'id': 'legacy', 'name': 'Legacy'})
-            .defaultCacheConfig
-            .toJson(),
+        LlmProviderConfig.fromJson({
+          'id': 'legacy',
+          'name': 'Legacy',
+        }).defaultCacheConfig.toJson(),
         const LlmCacheConfig().toJson(),
       );
 

@@ -145,7 +145,9 @@ class CloudSyncController extends ChangeNotifier {
     _broadcast();
   }
 
-  Future<CloudSyncHealth> testConnection([CloudSyncConfig? overrideConfig]) async {
+  Future<CloudSyncHealth> testConnection([
+    CloudSyncConfig? overrideConfig,
+  ]) async {
     final cfg = overrideConfig ?? syncConfig;
     _isTesting = true;
     _broadcast();

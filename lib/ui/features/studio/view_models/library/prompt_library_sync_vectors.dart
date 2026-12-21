@@ -234,5 +234,4 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
       );
     });
   }
-
 }

@@ -178,19 +178,22 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
   }
 
   List<CloudSyncDiffItem> _filteredItems() {
-    return widget.plan.items.where((item) {
-      if (!_itemMatchesQuery(item, _searchQuery)) return false;
-      return switch (_filter) {
-        _DiffFilter.all => true,
-        _DiffFilter.conflict => item.isConflict,
-        _DiffFilter.upload => item.action == CloudSyncDiffAction.upload,
-        _DiffFilter.download => item.action == CloudSyncDiffAction.download,
-        _DiffFilter.delete =>
-          item.action == CloudSyncDiffAction.deleteLocal ||
-              item.action == CloudSyncDiffAction.deleteRemote,
-        _DiffFilter.skipped => _resolutions[item.id] == CloudSyncResolution.skip,
-      };
-    }).toList(growable: false);
+    return widget.plan.items
+        .where((item) {
+          if (!_itemMatchesQuery(item, _searchQuery)) return false;
+          return switch (_filter) {
+            _DiffFilter.all => true,
+            _DiffFilter.conflict => item.isConflict,
+            _DiffFilter.upload => item.action == CloudSyncDiffAction.upload,
+            _DiffFilter.download => item.action == CloudSyncDiffAction.download,
+            _DiffFilter.delete =>
+              item.action == CloudSyncDiffAction.deleteLocal ||
+                  item.action == CloudSyncDiffAction.deleteRemote,
+            _DiffFilter.skipped =>
+              _resolutions[item.id] == CloudSyncResolution.skip,
+          };
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -447,9 +450,8 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                                   _expandedIds.add(item.id);
                                 }
                               }),
-                              onResolutionChanged: (next) => setState(
-                                () => _resolutions[item.id] = next,
-                              ),
+                              onResolutionChanged: (next) =>
+                                  setState(() => _resolutions[item.id] = next),
                             ),
                           const SizedBox(height: 10),
                         ],

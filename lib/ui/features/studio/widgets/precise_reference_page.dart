@@ -154,19 +154,18 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               ? file.uri.pathSegments.last
               : 'pasted.$ext';
           if (isImg2Img) {
-            final ok = await widget.viewModel.workbench.setImg2ImgReferenceFromBytes(
-              data,
-              fileName: name,
-            );
+            final ok = await widget.viewModel.workbench
+                .setImg2ImgReferenceFromBytes(data, fileName: name);
             if (ok) imported++;
             break;
           } else if (isVibe) {
-            imported += await widget.viewModel.workbench.importVibeReferencesFromFile(
-              fileName: name,
-              bytes: data,
-            );
+            imported += await widget.viewModel.workbench
+                .importVibeReferencesFromFile(fileName: name, bytes: data);
           } else {
-            widget.viewModel.workbench.addPreciseReferenceFromBytes(data, fileName: name);
+            widget.viewModel.workbench.addPreciseReferenceFromBytes(
+              data,
+              fileName: name,
+            );
             imported++;
           }
         }
@@ -185,7 +184,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   }
 
   NaiGeneratedImage? _currentCanvasImage(StudioViewModel vm) =>
-      vm.canvas.selectedImage ?? (vm.canvas.gallery.isNotEmpty ? vm.canvas.gallery.first : null);
+      vm.canvas.selectedImage ??
+      (vm.canvas.gallery.isNotEmpty ? vm.canvas.gallery.first : null);
 
   Future<void> _addCurrentCanvasImage() async {
     final selected = _currentCanvasImage(widget.viewModel);
@@ -235,7 +235,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           );
           break;
         } else {
-          widget.viewModel.workbench.addPreciseReferenceFromBytes(bytes, fileName: name);
+          widget.viewModel.workbench.addPreciseReferenceFromBytes(
+            bytes,
+            fileName: name,
+          );
         }
       } catch (_) {}
     }
@@ -352,7 +355,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                       : Icons.style_outlined),
             title: _isImg2ImgSubTab
                 ? l10n.img2imgDropTitle
-                : (_isVibeSubTab ? l10n.vibeDropTitle : l10n.referenceDropTitle),
+                : (_isVibeSubTab
+                      ? l10n.vibeDropTitle
+                      : l10n.referenceDropTitle),
             subtitle: _isImg2ImgSubTab
                 ? l10n.img2imgDropSubtitle
                 : (_isVibeSubTab
@@ -376,7 +381,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         ? await vm.library.snapshotWorkspaceVibeReferences()
         : const <PromptLibraryVibeRef>[];
     if (!context.mounted) return;
-    final Uint8List? previewBytes = !isVibe && vm.workbench.preciseReferences.isNotEmpty
+    final Uint8List? previewBytes =
+        !isVibe && vm.workbench.preciseReferences.isNotEmpty
         ? vm.workbench.preciseReferences.first.imageBytes
         : (isVibe && vm.workbench.vibeReferences.isNotEmpty
               ? vm.workbench.vibeReferences.first.previewBytes
@@ -384,7 +390,8 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final suggestedCategory = isVibe
         ? PromptComboCategories.style
         : (vm.workbench.preciseReferences.isNotEmpty &&
-                  vm.workbench.preciseReferences.first.type == NaiPreciseRefType.style
+                  vm.workbench.preciseReferences.first.type ==
+                      NaiPreciseRefType.style
               ? PromptComboCategories.style
               : (vm.workbench.preciseReferences.isNotEmpty &&
                         vm.workbench.preciseReferences.first.type ==
@@ -409,7 +416,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: l10n.referenceClearConfirmTitle,
-      message: l10n.referenceClearConfirmMessage(vm.workbench.preciseReferences.length),
+      message: l10n.referenceClearConfirmMessage(
+        vm.workbench.preciseReferences.length,
+      ),
       confirmLabel: l10n.clear,
       isDestructive: true,
     );
@@ -542,23 +551,25 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                   index: i,
                   reference: refs[i],
                   model: model,
-                  onChanged: ({
-                    NaiPreciseRefType? type,
-                    bool? preferSameOutfit,
-                    double? strength,
-                    double? fidelity,
-                    bool? enabled,
-                  }) {
-                    vm.workbench.updatePreciseReference(
-                      refs[i].id,
-                      type: type,
-                      preferSameOutfit: preferSameOutfit,
-                      strength: strength,
-                      fidelity: fidelity,
-                      enabled: enabled,
-                    );
-                  },
-                  onRemove: () => vm.workbench.removePreciseReference(refs[i].id),
+                  onChanged:
+                      ({
+                        NaiPreciseRefType? type,
+                        bool? preferSameOutfit,
+                        double? strength,
+                        double? fidelity,
+                        bool? enabled,
+                      }) {
+                        vm.workbench.updatePreciseReference(
+                          refs[i].id,
+                          type: type,
+                          preferSameOutfit: preferSameOutfit,
+                          strength: strength,
+                          fidelity: fidelity,
+                          enabled: enabled,
+                        );
+                      },
+                  onRemove: () =>
+                      vm.workbench.removePreciseReference(refs[i].id),
                 ),
                 if (i < refs.length - 1) const SizedBox(height: AppSpacing.md),
               ],
@@ -729,19 +740,21 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                   vibe: vibes[i],
                   model: model,
                   isEncoding: vm.workbench.isEncodingVibe(vibes[i].id),
-                  onChanged: ({
-                    double? strength,
-                    double? informationExtracted,
-                    bool? enabled,
-                  }) {
-                    vm.workbench.updateVibeReference(
-                      vibes[i].id,
-                      strength: strength,
-                      informationExtracted: informationExtracted,
-                      enabled: enabled,
-                    );
-                  },
-                  onEncodeNow: () => vm.workbench.encodeVibeReference(vibes[i].id),
+                  onChanged:
+                      ({
+                        double? strength,
+                        double? informationExtracted,
+                        bool? enabled,
+                      }) {
+                        vm.workbench.updateVibeReference(
+                          vibes[i].id,
+                          strength: strength,
+                          informationExtracted: informationExtracted,
+                          enabled: enabled,
+                        );
+                      },
+                  onEncodeNow: () =>
+                      vm.workbench.encodeVibeReference(vibes[i].id),
                   onRemove: () => vm.workbench.removeVibeReference(vibes[i].id),
                 ),
                 if (i < vibes.length - 1) const SizedBox(height: AppSpacing.md),

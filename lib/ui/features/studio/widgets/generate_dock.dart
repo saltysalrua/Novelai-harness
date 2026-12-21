@@ -65,7 +65,8 @@ class GenerateDock extends StatelessWidget {
         final isAiEditMode =
             isInpaintTab && viewModel.inpaint.params.mode == InpaintMode.aiEdit;
         final isRepairing =
-            viewModel.inpaint.isExecutingInpaint || viewModel.inpaint.isExecutingAiEdit;
+            viewModel.inpaint.isExecutingInpaint ||
+            viewModel.inpaint.isExecutingAiEdit;
 
         final labelStyle = TextStyle(
           fontSize: compact ? 14 : 13.5,
@@ -366,11 +367,7 @@ class _AccountStatusStrip extends StatelessWidget {
                 ],
               ),
               if (showStamina) ...[
-                Container(
-                  width: 1,
-                  height: 12,
-                  color: colors.borderDefault,
-                ),
+                Container(width: 1, height: 12, color: colors.borderDefault),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -468,7 +465,10 @@ class _ComfyStatusRow extends StatelessWidget {
     return Row(
       children: [
         AnimatedContainer(
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
           curve: AppMotionCurves.smoothOut,
           width: 7,
           height: 7,

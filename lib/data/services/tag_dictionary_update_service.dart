@@ -444,9 +444,7 @@ class TagDictionaryUpdateService {
 
       // 5. 原子写入 (临时文件 + rename) 并热替换
       status('写入并应用新词库');
-      tsvTemp = File(
-        '${dir.path}${Platform.pathSeparator}danbooru.tmp.tsv',
-      );
+      tsvTemp = File('${dir.path}${Platform.pathSeparator}danbooru.tmp.tsv');
       await tsvTemp.writeAsString(output.tsv, flush: true);
       final tsvFile = _tsvFile(dir);
       await tsvTemp.rename(tsvFile.path);

@@ -79,7 +79,8 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     if (idx == -1) {
       return ToolResult(
         toolCallId: toolCallId,
-        content: '未找到 ID 为 "$id" 的词库条目。可先调用 prompt_library(action: "search") 查询。',
+        content:
+            '未找到 ID 为 "$id" 的词库条目。可先调用 prompt_library(action: "search") 查询。',
         isError: true,
       );
     }
@@ -119,11 +120,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
         ? args['index']
         : args['image_index'];
     if (rawHistoryIndex != null) {
-      return _applyFromHistoryIndex(
-        toolCallId,
-        {'index': rawHistoryIndex},
-        current,
-      );
+      return _applyFromHistoryIndex(toolCallId, {
+        'index': rawHistoryIndex,
+      }, current);
     }
 
     // 4. 本地图片路径来源
@@ -323,7 +322,6 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   }
 }
 
-
 /// 独立后台预览图生成回调签名（用于待整理区分离后自动重跑预览图，不污染工作台与画板历史）
 typedef GenerateLibraryPreviewCallback =
     Future<({bool ok, String message})> Function({
@@ -357,12 +355,10 @@ class GenerateLibraryPreviewTool extends AgentTool {
              'entry_id': {'type': 'string', 'description': '要更新预览图的词库条目 ID'},
              'prompt': {
                'type': 'string',
-               'description': '用于生成该条目专属预览图的正向提示词（英文 Danbooru 标签；服装可结合所属角色，构图可用简洁主体展示）',
+               'description':
+                   '用于生成该条目专属预览图的正向提示词（英文 Danbooru 标签；服装可结合所属角色，构图可用简洁主体展示）',
              },
-             'negative_prompt': {
-               'type': 'string',
-               'description': '可选：负面提示词',
-             },
+             'negative_prompt': {'type': 'string', 'description': '可选：负面提示词'},
              'character_prompts': {
                'type': 'array',
                'description': '可选：多角色提示词数组 [{name, prompt, negative_prompt}]',
@@ -393,7 +389,8 @@ class GenerateLibraryPreviewTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final entryId =
-        ((args['entry_id'] as String?) ?? (args['id'] as String?))?.trim() ?? '';
+        ((args['entry_id'] as String?) ?? (args['id'] as String?))?.trim() ??
+        '';
     final prompt = (args['prompt'] as String?)?.trim() ?? '';
     if (entryId.isEmpty || prompt.isEmpty) {
       return ToolResult(
@@ -437,4 +434,3 @@ class GenerateLibraryPreviewTool extends AgentTool {
     );
   }
 }
-

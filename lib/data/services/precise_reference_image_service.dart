@@ -321,12 +321,7 @@ class PreciseReferenceImageService {
       numChannels: 4,
     );
     img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 255));
-    img.compositeImage(
-      canvas,
-      resized,
-      dstX: plan.offsetX,
-      dstY: plan.offsetY,
-    );
+    img.compositeImage(canvas, resized, dstX: plan.offsetX, dstY: plan.offsetY);
     return Uint8List.fromList(img.encodePng(canvas));
   }
 

@@ -202,10 +202,7 @@ class _AppSearchFieldState extends State<AppSearchField>
         filled: true,
         fillColor: colors.cardBackground,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 0,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 32,
           minHeight: 34,

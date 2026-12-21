@@ -62,8 +62,7 @@ class LocalImagePathGuard {
       '错误：未配置有效的本地图片保存目录，无法按 image_path 读取文件，请改用 image_index。';
   static const String _invalidImageError =
       '错误：目标文件不是受支持的有效图片格式（仅支持 PNG / JPEG / WebP / GIF / BMP）。';
-  static const String _fileTooLargeError =
-      '错误：本地图片文件超过大小限制，无法读取。';
+  static const String _fileTooLargeError = '错误：本地图片文件超过大小限制，无法读取。';
 
   /// 校验并读取位于 [allowedRoots] 内的本地图片文件。
   static Future<LocalImageLoadResult> loadValidatedImage({

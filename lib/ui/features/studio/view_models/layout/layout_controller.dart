@@ -16,10 +16,7 @@ abstract interface class LayoutControllerHost {
 /// 工作台布局与持久化偏好独立领域控制器：
 /// 集中管理三栏分割线、侧栏页签与折叠、提示词输入框高度与 UI 缩放防抖落盘。
 class LayoutController extends ChangeNotifier {
-  LayoutController({
-    required this._host,
-    required this._configService,
-  });
+  LayoutController({required this._host, required this._configService});
 
   final LayoutControllerHost _host;
   final ConfigService _configService;

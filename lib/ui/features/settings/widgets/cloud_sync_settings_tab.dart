@@ -307,7 +307,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
     final l10n = context.l10n;
     final cfg = _draft.toConfig();
     try {
-      final deleted = await widget.viewModel.cloudSync.runGarbageCollection(cfg);
+      final deleted = await widget.viewModel.cloudSync.runGarbageCollection(
+        cfg,
+      );
       if (!mounted) return;
       final msg = l10n.cloudSyncGcDone(deleted);
       setState(() {
@@ -344,7 +346,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
         final busy = syncing || testing || cleaning;
         final draftCfg = _draft.toConfig();
         final isReady =
-            draftCfg.isConfigured && draftCfg.resolveApiUri('/api/health') != null;
+            draftCfg.isConfigured &&
+            draftCfg.resolveApiUri('/api/health') != null;
         final host = cloudSyncDisplayHost(draftCfg);
         final hostLabel = host != null
             ? '$host · ${draftCfg.normalizedNamespace}'
@@ -655,7 +658,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                               label: l10n.cloudSyncRunGc,
                               variant: AppActionButtonVariant.outlined,
                               isLoading: cleaning,
-                              onPressed: (!isReady || busy) ? null : _handleRunGc,
+                              onPressed: (!isReady || busy)
+                                  ? null
+                                  : _handleRunGc,
                             ),
                             AppActionButton(
                               icon: Icons.cloud_upload_outlined,
@@ -666,7 +671,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                   ? AppActionButtonVariant.danger
                                   : AppActionButtonVariant.outlined,
                               onPressed:
-                                  (!isReady || busy || !draftCfg.hasAnyEnabledScope)
+                                  (!isReady ||
+                                      busy ||
+                                      !draftCfg.hasAnyEnabledScope)
                                   ? null
                                   : () => setState(
                                       () => _pendingOverwriteMode =
@@ -685,7 +692,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                   ? AppActionButtonVariant.danger
                                   : AppActionButtonVariant.outlined,
                               onPressed:
-                                  (!isReady || busy || !draftCfg.hasAnyEnabledScope)
+                                  (!isReady ||
+                                      busy ||
+                                      !draftCfg.hasAnyEnabledScope)
                                   ? null
                                   : () => setState(
                                       () => _pendingOverwriteMode =
@@ -724,10 +733,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                             _pendingOverwriteMode ==
                                                     PromptLibrarySyncMode
                                                         .forcePush
-                                                ? l10n
-                                                      .librarySyncForcePushConfirmMessage
-                                                : l10n
-                                                      .librarySyncForcePullConfirmMessage,
+                                                ? l10n.librarySyncForcePushConfirmMessage
+                                                : l10n.librarySyncForcePullConfirmMessage,
                                             style: TextStyle(
                                               fontSize: 12,
                                               color: colors.textPrimary,
@@ -748,8 +755,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                               .librarySyncOverwriteConfirmButton,
                                           variant:
                                               AppActionButtonVariant.danger,
-                                          onPressed: () =>
-                                              _handleSync(_pendingOverwriteMode!),
+                                          onPressed: () => _handleSync(
+                                            _pendingOverwriteMode!,
+                                          ),
                                         ),
                                       ],
                                     ),

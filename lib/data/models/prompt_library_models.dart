@@ -705,7 +705,9 @@ class PromptInboxItem {
       prompt: params.prompt.trim(),
       negativePrompt: params.negativePrompt.trim(),
       characterPrompts: chars,
-      imagePath: imagePath?.trim().isNotEmpty == true ? imagePath!.trim() : null,
+      imagePath: imagePath?.trim().isNotEmpty == true
+          ? imagePath!.trim()
+          : null,
       note: note?.trim().isNotEmpty == true ? note!.trim() : null,
       createdAt: ts,
       updatedAt: ts,
@@ -749,7 +751,9 @@ class PromptInboxItem {
     }
     for (var i = 0; i < characterPrompts.length; i++) {
       final c = characterPrompts[i];
-      final label = c.name.trim().isNotEmpty ? c.name.trim() : 'Character ${i + 1}';
+      final label = c.name.trim().isNotEmpty
+          ? c.name.trim()
+          : 'Character ${i + 1}';
       lines.add('[$label] ${c.prompt.trim()}');
       if (c.negativePrompt.trim().isNotEmpty) {
         lines.add('[$label UC] ${c.negativePrompt.trim()}');

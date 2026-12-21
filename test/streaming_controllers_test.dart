@@ -175,7 +175,10 @@ void main() {
       expect(tail.previousLine, '第二行思考');
       expect(tail.currentLine, '第三行最新内容');
       expect(
-        raw.substring(tail.currentLineStart, tail.currentLineStart + tail.currentLine.length),
+        raw.substring(
+          tail.currentLineStart,
+          tail.currentLineStart + tail.currentLine.length,
+        ),
         '第三行最新内容',
       );
     });
@@ -184,7 +187,9 @@ void main() {
       final buf = StringBuffer();
       final sw = Stopwatch()..start();
       for (var i = 0; i < 500; i++) {
-        buf.writeln('  Step $i: analyzing prompt composition and lighting tags  ');
+        buf.writeln(
+          '  Step $i: analyzing prompt composition and lighting tags  ',
+        );
         if (i.isEven) {
           buf.writeln('   ');
         }
@@ -249,7 +254,10 @@ void main() {
       const step2 = '$step1\n```\n\nMiddle';
       scanner.advance(step2);
       expect(scanner.committedBlocks.length, 2);
-      expect(scanner.committedBlocks[1], contains('final a = 1;\n\nfinal b = 2;'));
+      expect(
+        scanner.committedBlocks[1],
+        contains('final a = 1;\n\nfinal b = 2;'),
+      );
       expect(scanner.tailOf(step2), 'Middle');
 
       const step3 = '$step2\n\n~~~\nline A\n\nline B';
@@ -275,11 +283,15 @@ void main() {
       const refText = 'See [docs][1] for details.\n\n[1]: https://example.com';
       refScanner.advance(refText);
       expect(refScanner.committedBlocks.length, 1);
-      expect(StreamingMarkdownBlockScanner.needsFullDocumentRender(refText), isTrue);
+      expect(
+        StreamingMarkdownBlockScanner.needsFullDocumentRender(refText),
+        isTrue,
+      );
       expect(refScanner.canReuseOnFinish(refText), isFalse);
 
       // 代码围栏内的 [1]: 不应误判为引用式链接定义
-      const fencedRefText = 'Intro\n\n```\n[1]: https://example.com\n```\n\nOutro';
+      const fencedRefText =
+          'Intro\n\n```\n[1]: https://example.com\n```\n\nOutro';
       expect(
         StreamingMarkdownBlockScanner.needsFullDocumentRender(fencedRefText),
         isFalse,

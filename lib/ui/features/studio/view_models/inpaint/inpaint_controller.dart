@@ -305,7 +305,9 @@ class InpaintController extends ChangeNotifier {
   /// AI 整图编辑可选供应商列表
   List<LlmProviderConfig> get availableImageEditProviders {
     final providers = _host.config.llmProviders;
-    return providers.isNotEmpty ? providers : LlmProviderConfig.defaultProviders;
+    return providers.isNotEmpty
+        ? providers
+        : LlmProviderConfig.defaultProviders;
   }
 
   /// 当前选中的 AI 整图编辑供应商 ID (未配置或已失效时为空串)
@@ -342,7 +344,10 @@ class InpaintController extends ChangeNotifier {
         ? ''
         : (target.protocol == LlmProtocol.openAiImages
                   ? target.models.firstOrNull?.id
-                  : target.models.where((m) => m.imageOutput).firstOrNull?.id) ??
+                  : target.models
+                        .where((m) => m.imageOutput)
+                        .firstOrNull
+                        ?.id) ??
               '';
     if (_host.config.imageEditProviderId == nextProviderId &&
         _host.config.imageEditModelId == nextModelId) {
@@ -484,7 +489,8 @@ class InpaintController extends ChangeNotifier {
     }
     _isReviewingResult = false;
     _pushMaskUndoSnapshot();
-    final clearStaleStrokes = rect != null && _params.brushStrokes.isEmpty == false;
+    final clearStaleStrokes =
+        rect != null && _params.brushStrokes.isEmpty == false;
     _params = _params.copyWith(
       selectionRect: rect,
       clearSelectionRect: rect == null,
@@ -637,10 +643,7 @@ class InpaintController extends ChangeNotifier {
   }
 
   /// 一键将画板上的批注转换为修复选区（合并单次通知，避免连续多发）
-  void useAnnotationAsRect(
-    ImageAnnotation annotation, {
-    bool notify = true,
-  }) {
+  void useAnnotationAsRect(ImageAnnotation annotation, {bool notify = true}) {
     if (annotation.type == AnnotationType.rect && annotation.rect != null) {
       final trimmedNote = annotation.note.trim();
       _params = _params.copyWith(

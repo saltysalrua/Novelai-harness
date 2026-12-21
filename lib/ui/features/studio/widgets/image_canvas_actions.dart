@@ -67,7 +67,8 @@ Future<void> copyImageToClipboard(
       // 走原生通道写缓存文件 + FileProvider URI，完整 PNG 字节含元数据。
       await mediaStore.copyImageToClipboard(bytes);
       success = true;
-    } else if (raw || (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
+    } else if (raw ||
+        (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
       // 原图复制走临时文件路径保留完整 PNG Chunks 元数据；
       // Linux 端 pasteboard 插件未实现 writeImage，同样回退到 writeFiles。
       final tempDir = await getTemporaryDirectory();
@@ -412,11 +413,7 @@ Future<void> pickAndInspectImageMetadata(
     final dims = PromptImageProbe.probeDimensions(bytes);
     final resolvedMeta = (parsed != null && parsed.hasData)
         ? parsed
-        : ImageMetadataResult(
-            software: '',
-            width: dims?.$1,
-            height: dims?.$2,
-          );
+        : ImageMetadataResult(software: '', width: dims?.$1, height: dims?.$2);
     if (!context.mounted) return;
     await MetadataReaderDialog.show(
       context,
@@ -458,7 +455,10 @@ Future<void> exportImageToCustomDirectory(
 ) async {
   try {
     if (isMobilePlatform) {
-      final bytes = await viewModel.canvas.getExportImageBytes(image, raw: false);
+      final bytes = await viewModel.canvas.getExportImageBytes(
+        image,
+        raw: false,
+      );
       if (bytes.isEmpty) {
         if (context.mounted) {
           showCanvasSnackBar(
@@ -516,7 +516,10 @@ Future<void> exportImageToCustomDirectory(
     final selectedDir = await FilePicker.platform.getDirectoryPath();
     if (selectedDir == null || selectedDir.isEmpty) return;
 
-    final ok = await viewModel.canvas.exportImageToDirectory(image, selectedDir);
+    final ok = await viewModel.canvas.exportImageToDirectory(
+      image,
+      selectedDir,
+    );
 
     if (!context.mounted) return;
     showCanvasSnackBar(
@@ -550,7 +553,9 @@ Future<void> saveOrExportSelectedCanvasImage(
   showCanvasSnackBar(
     context,
     ok
-        ? l10n.canvasSavedImage(viewModel.canvas.selectedImage?.localFilePath ?? '')
+        ? l10n.canvasSavedImage(
+            viewModel.canvas.selectedImage?.localFilePath ?? '',
+          )
         : (viewModel.errorMessage ?? l10n.canvasSaveFailed),
   );
 }
@@ -566,7 +571,8 @@ List<ContextMenuAction> buildImageContextMenuActions(
   }
 
   final isGenerating = viewModel.isGenerating;
-  final showCopyRaw = viewModel.canvas.stripMetadata || viewModel.canvas.enableWatermark;
+  final showCopyRaw =
+      viewModel.canvas.stripMetadata || viewModel.canvas.enableWatermark;
   final l10n = context.l10n;
 
   return [
@@ -836,10 +842,7 @@ Future<void> showMobileImageActionSheet(
                     horizontal: 18,
                     vertical: 4,
                   ),
-                  child: Divider(
-                    height: 1,
-                    color: colors.borderSubtle,
-                  ),
+                  child: Divider(height: 1, color: colors.borderSubtle),
                 )
               else if (action is ContextMenuItem)
                 InkWell(
@@ -902,8 +905,12 @@ Future<bool?> _confirmClearHistory(
     context,
     title: l10n.canvasActionClearHistory,
     message: viewModel.canvas.autoSaveImages
-        ? l10n.canvasClearHistoryAutoSaveMessage(viewModel.canvas.gallery.length)
-        : l10n.canvasClearHistoryManualSaveMessage(viewModel.canvas.gallery.length),
+        ? l10n.canvasClearHistoryAutoSaveMessage(
+            viewModel.canvas.gallery.length,
+          )
+        : l10n.canvasClearHistoryManualSaveMessage(
+            viewModel.canvas.gallery.length,
+          ),
     confirmLabel: l10n.clear,
     cancelLabel: l10n.cancel,
     isDestructive: true,

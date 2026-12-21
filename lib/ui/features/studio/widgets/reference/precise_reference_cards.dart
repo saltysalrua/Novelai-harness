@@ -11,7 +11,8 @@ class _PreciseReferenceCard extends StatelessWidget {
     double? strength,
     double? fidelity,
     bool? enabled,
-  }) onChanged;
+  })
+  onChanged;
   final VoidCallback onRemove;
 
   const _PreciseReferenceCard({
@@ -241,7 +242,8 @@ class _VibeReferenceCard extends StatelessWidget {
     double? strength,
     double? informationExtracted,
     bool? enabled,
-  }) onChanged;
+  })
+  onChanged;
   final VoidCallback onEncodeNow;
   final VoidCallback onRemove;
 
@@ -263,7 +265,9 @@ class _VibeReferenceCard extends StatelessWidget {
     final hasEncoding = vibe.hasValidEncodingFor(model);
     final needsEncode = vibe.needsServerEncodingFor(model);
     final missingForModel =
-        model.supportsVibeTransfer && !vibe.isEffectiveFor(model) && vibe.enabled;
+        model.supportsVibeTransfer &&
+        !vibe.isEffectiveFor(model) &&
+        vibe.enabled;
 
     final String statusLabel;
     final AppBadgeVariant statusVariant;

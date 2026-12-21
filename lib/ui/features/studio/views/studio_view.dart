@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -41,7 +41,6 @@ import '../widgets/notification_center_popover.dart';
 import '../widgets/parameter_card.dart';
 import '../widgets/prompt_library_view.dart';
 import '../widgets/studio_sidebar.dart';
-
 
 part 'studio_view_shortcuts.dart';
 part 'studio_view_mobile_chrome.dart';
@@ -128,9 +127,9 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       _viewModel.isGenerating,
       _viewModel.chat.isChatStreaming,
       _viewModel.chat.activeQuestionPrompt != null,
-      _viewModel.inpaint.isExecutingInpaint || _viewModel.inpaint.isExecutingAiEdit,
-      !_viewModel.isComfyUiMode &&
-          _viewModel.workbench.hasActiveReferenceGuide,
+      _viewModel.inpaint.isExecutingInpaint ||
+          _viewModel.inpaint.isExecutingAiEdit,
+      !_viewModel.isComfyUiMode && _viewModel.workbench.hasActiveReferenceGuide,
       _viewModel.layout.canvasHistoryOpen,
       _isMobileComposerOpen,
       _mobileComposerTab,
@@ -225,7 +224,6 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     _outerBuildSeq++;
@@ -284,7 +282,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   fit: StackFit.expand,
                   children: [
                     isNarrow
-                        ? _buildNarrowLayout(context, isLibraryTab: isLibraryTab)
+                        ? _buildNarrowLayout(
+                            context,
+                            isLibraryTab: isLibraryTab,
+                          )
                         : _buildWideLayout(context, isLibraryTab: isLibraryTab),
                     Positioned(
                       top: bannerTop,
@@ -338,7 +339,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                 child: StudioSidebar(
                   viewModel: _viewModel,
                   activeTab: _viewModel.layout.activeSidebarTab,
-                  onToggleCollapse: _viewModel.layout.toggleLeftSidebarCollapsed,
+                  onToggleCollapse:
+                      _viewModel.layout.toggleLeftSidebarCollapsed,
                   onTabChanged: (tab) {
                     FocusManager.instance.primaryFocus?.unfocus();
                     if (tab == StudioSidebarTab.library) {
@@ -506,8 +508,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   onNotification: (notification) {
                     if (notification is ScrollEndNotification &&
                         notification.depth == 0) {
-                      final settled =
-                          _mobilePageController.page?.round() ?? 0;
+                      final settled = _mobilePageController.page?.round() ?? 0;
                       _onMobilePageSettled(settled);
                     }
                     return false;
@@ -749,8 +750,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
         ? StudioSidebarTab.prompts
         : _mobileComposerTab;
     final targetTab = switch (tab) {
-      StudioSidebarTab.prompts ||
-      StudioSidebarTab.parameters => tab!,
+      StudioSidebarTab.prompts || StudioSidebarTab.parameters => tab!,
       StudioSidebarTab.reference =>
         _viewModel.isComfyUiMode ? StudioSidebarTab.prompts : tab!,
       _ => fallbackTab,
@@ -1245,14 +1245,12 @@ class _StudioWideSecondaryTransitionState
       builder: (context, _) {
         final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
         final sidebarOpacity =
-            1.0 -
-            const Interval(0.0, 0.36, curve: Curves.easeOut).transform(s);
+            1.0 - const Interval(0.0, 0.36, curve: Curves.easeOut).transform(s);
         final sidebarDx =
             -14.0 *
             const Interval(0.0, 0.45, curve: Curves.easeOut).transform(s);
         final workspaceOpacity =
-            1.0 -
-            const Interval(0.0, 0.34, curve: Curves.easeOut).transform(s);
+            1.0 - const Interval(0.0, 0.34, curve: Curves.easeOut).transform(s);
         final workspaceDx =
             24.0 *
             const Interval(0.0, 0.50, curve: Curves.easeOut).transform(s);
@@ -1281,4 +1279,3 @@ class _StudioWideSecondaryTransitionState
     );
   }
 }
-

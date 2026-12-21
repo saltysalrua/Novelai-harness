@@ -16,67 +16,67 @@ class RunPipelineTool extends AgentTool {
   final bool Function(String toolName)? isToolAllowed;
   final bool Function()? isCancelled;
 
-  RunPipelineTool({
-    required this.registry,
-    this.isToolAllowed,
-    this.isCancelled,
-  }) : super(
-         name: 'run_pipeline',
-         label: '批量编排',
-         executionMode: ToolExecutionMode.sequential,
-         description:
-             '单轮顺序编排多个工具（含内置二级工具与已连接的 MCP 工具），支持变量组合与中间结果过滤，减少往返与上下文膨胀。\n'
-             '• vars: 可选变量表，支持 {"join": [", ", "@a", [...]]} / {"concat": [...]} 组合字符串；\n'
-             '• steps: 步骤数组 {id?, tool, args?, when?, continue_on_error?, filter?}；\n'
-             '• 引用上步输出: @id / @id.tags / @id.tags_list / @id.lines / @id.first_line / "{{id}}"；\n'
-             '• filter: {extract_tags?, grep?, max_lines?, max_chars?, silent?}；return_steps: 仅返回指定步骤详情（支持 "last"）。',
-         parameters: const {
-           'type': 'object',
-           'properties': {
-             'vars': {
-               'type': 'object',
-               'description': '可选初始变量映射，可用于分段拼装提示词或复用参数',
-             },
-             'steps': {
-               'type': 'array',
-               'description': '按顺序执行的工具步骤列表（最多 20 步）',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'id': {'type': 'string', 'description': '步骤标识，供后续步骤通过 @id 引用'},
-                   'tool': {'type': 'string', 'description': '要调用的工具名'},
-                   'args': {'type': 'object', 'description': '传给该工具的参数对象'},
-                   'when': {
-                     'description': '可选条件（布尔值或 @var / !@var），为 false 时跳过此步',
-                   },
-                   'continue_on_error': {
-                     'type': 'boolean',
-                     'description': '单步失败时是否继续后续步骤，默认 false',
-                   },
-                   'filter': {
-                     'type': 'object',
-                     'description': '对本步输出做过滤/裁剪，减少进入上下文的噪声',
-                     'properties': {
-                       'extract_tags': {'type': 'boolean'},
-                       'grep': {'type': 'string'},
-                       'max_lines': {'type': 'integer', 'minimum': 1},
-                       'max_chars': {'type': 'integer', 'minimum': 1},
-                       'silent': {'type': 'boolean'},
-                     },
-                   },
-                 },
-                 'required': ['tool'],
-               },
-             },
-             'return_steps': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description': '仅详细返回这些步骤 ID 的输出（支持 "last"）',
-             },
-           },
-           'required': ['steps'],
-         },
-       );
+  RunPipelineTool({required this.registry, this.isToolAllowed, this.isCancelled})
+    : super(
+        name: 'run_pipeline',
+        label: '批量编排',
+        executionMode: ToolExecutionMode.sequential,
+        description:
+            '单轮顺序编排多个工具（含内置二级工具与已连接的 MCP 工具），支持变量组合与中间结果过滤，减少往返与上下文膨胀。\n'
+            '• vars: 可选变量表，支持 {"join": [", ", "@a", [...]]} / {"concat": [...]} 组合字符串；\n'
+            '• steps: 步骤数组 {id?, tool, args?, when?, continue_on_error?, filter?}；\n'
+            '• 引用上步输出: @id / @id.tags / @id.tags_list / @id.lines / @id.first_line / "{{id}}"；\n'
+            '• filter: {extract_tags?, grep?, max_lines?, max_chars?, silent?}；return_steps: 仅返回指定步骤详情（支持 "last"）。',
+        parameters: const {
+          'type': 'object',
+          'properties': {
+            'vars': {
+              'type': 'object',
+              'description': '可选初始变量映射，可用于分段拼装提示词或复用参数',
+            },
+            'steps': {
+              'type': 'array',
+              'description': '按顺序执行的工具步骤列表（最多 20 步）',
+              'items': {
+                'type': 'object',
+                'properties': {
+                  'id': {
+                    'type': 'string',
+                    'description': '步骤标识，供后续步骤通过 @id 引用',
+                  },
+                  'tool': {'type': 'string', 'description': '要调用的工具名'},
+                  'args': {'type': 'object', 'description': '传给该工具的参数对象'},
+                  'when': {
+                    'description': '可选条件（布尔值或 @var / !@var），为 false 时跳过此步',
+                  },
+                  'continue_on_error': {
+                    'type': 'boolean',
+                    'description': '单步失败时是否继续后续步骤，默认 false',
+                  },
+                  'filter': {
+                    'type': 'object',
+                    'description': '对本步输出做过滤/裁剪，减少进入上下文的噪声',
+                    'properties': {
+                      'extract_tags': {'type': 'boolean'},
+                      'grep': {'type': 'string'},
+                      'max_lines': {'type': 'integer', 'minimum': 1},
+                      'max_chars': {'type': 'integer', 'minimum': 1},
+                      'silent': {'type': 'boolean'},
+                    },
+                  },
+                },
+                'required': ['tool'],
+              },
+            },
+            'return_steps': {
+              'type': 'array',
+              'items': {'type': 'string'},
+              'description': '仅详细返回这些步骤 ID 的输出（支持 "last"）',
+            },
+          },
+          'required': ['steps'],
+        },
+      );
 
   @override
   Future<ToolResult> execute(
@@ -228,7 +228,8 @@ class RunPipelineTool extends AgentTool {
         );
       }
 
-      if (stepResult.imageBase64 != null && stepResult.imageBase64!.isNotEmpty) {
+      if (stepResult.imageBase64 != null &&
+          stepResult.imageBase64!.isNotEmpty) {
         latestImageBase64 = stepResult.imageBase64;
         latestImageMimeType = stepResult.imageMimeType;
       }
@@ -271,7 +272,8 @@ class RunPipelineTool extends AgentTool {
     return ToolResult(
       toolCallId: toolCallId,
       content: _formatReport(orderedRecords, args['return_steps']),
-      isError: hadAnyError && orderedRecords.every((r) => r.isError || r.skipped),
+      isError:
+          hadAnyError && orderedRecords.every((r) => r.isError || r.skipped),
       imageBase64: latestImageBase64,
       imageMimeType: latestImageMimeType,
     );
@@ -482,9 +484,7 @@ class RunPipelineTool extends AgentTool {
   }
 
   static String _formatAborted(List<_PipelineStepRecord> records) {
-    final prefix = records.isEmpty
-        ? ''
-        : '${_formatReport(records, null)}\n';
+    final prefix = records.isEmpty ? '' : '${_formatReport(records, null)}\n';
     return '$prefix用户已中断，后续编排步骤未执行。';
   }
 

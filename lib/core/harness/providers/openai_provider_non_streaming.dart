@@ -115,7 +115,8 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
         : null;
 
     if (message is! Map) {
-      if (finish == 'length' || OpenAiCompatibleProvider._isSafetyFinishReason(finish)) {
+      if (finish == 'length' ||
+          OpenAiCompatibleProvider._isSafetyFinishReason(finish)) {
         return _ChatCompletion(fatalError: '模型响应不完整: $finish', usage: usage);
       }
       return _ChatCompletion(usage: usage);
@@ -181,7 +182,8 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
             continue;
           }
         }
-        final signature = OpenAiCompatibleProvider._extractToolCallThoughtSignature(call);
+        final signature =
+            OpenAiCompatibleProvider._extractToolCallThoughtSignature(call);
         if (signature != null) signatures.add(signature);
         final rawId = call['id'];
         calls.add(
@@ -211,10 +213,7 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
         visible.isEmpty &&
         calls.isEmpty &&
         reasoning.isEmpty) {
-      return _ChatCompletion(
-        fatalError: '模型响应不完整: $finish',
-        usage: usage,
-      );
+      return _ChatCompletion(fatalError: '模型响应不完整: $finish', usage: usage);
     }
 
     return _ChatCompletion(

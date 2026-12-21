@@ -66,7 +66,9 @@ class DanbooruVectorPackOption {
     required String baseReleaseUrl,
   }) {
     final file = (json['file'] as String? ?? '').trim();
-    final quantStr = (json['quantization'] as String? ?? '').trim().toLowerCase();
+    final quantStr = (json['quantization'] as String? ?? '')
+        .trim()
+        .toLowerCase();
     final quant = switch (quantStr) {
       'int8' => VectorQuantizationType.int8,
       'binary' => VectorQuantizationType.binary,
@@ -96,7 +98,8 @@ class DanbooruVectorPackCatalog {
   static const String releaseTag = 'danbooru-vectors-v1';
   static const String defaultReleaseBaseUrl =
       'https://github.com/saltysalrua/Novelai-harness/releases/download/$releaseTag';
-  static const String defaultManifestUrl = '$defaultReleaseBaseUrl/manifest.json';
+  static const String defaultManifestUrl =
+      '$defaultReleaseBaseUrl/manifest.json';
 
   static const List<DanbooruVectorPackOption> builtinPacks = [
     DanbooruVectorPackOption(
@@ -110,8 +113,7 @@ class DanbooruVectorPackCatalog {
       sizeBytes: 7512424,
       sha256:
           '579c8e21e95d0b8f98163d50ed19c151bde75de817cd7c76c45ca1599be130ba',
-      downloadUrl:
-          '$defaultReleaseBaseUrl/danbooru_bge_m3_50k_binary.nhvec.gz',
+      downloadUrl: '$defaultReleaseBaseUrl/danbooru_bge_m3_50k_binary.nhvec.gz',
     ),
     DanbooruVectorPackOption(
       file: 'danbooru_bge_m3_50k_int4.nhvec.gz',
@@ -137,8 +139,7 @@ class DanbooruVectorPackCatalog {
       sizeBytes: 12177334,
       sha256:
           '39961174b3fd240c59024c5d88eb419182e1fd79868c5b8b21a9a7aa7acf7823',
-      downloadUrl:
-          '$defaultReleaseBaseUrl/danbooru_bge_m3_80k_binary.nhvec.gz',
+      downloadUrl: '$defaultReleaseBaseUrl/danbooru_bge_m3_80k_binary.nhvec.gz',
     ),
     DanbooruVectorPackOption(
       file: 'danbooru_bge_m3_80k_int4.nhvec.gz',
@@ -178,8 +179,7 @@ class DanbooruVectorPackCatalog {
       sizeBytes: 58482941,
       sha256:
           'b3be42e5f8e25ea3bc5ad0a0a64c4670072d9a88d4eab5b3f8aa5ddd419f3b91',
-      downloadUrl:
-          '$defaultReleaseBaseUrl/danbooru_bge_m3_full_int4.nhvec.gz',
+      downloadUrl: '$defaultReleaseBaseUrl/danbooru_bge_m3_full_int4.nhvec.gz',
     ),
   ];
 
@@ -257,7 +257,14 @@ class _ScanCandidate {
 class NhvecCodec {
   const NhvecCodec._();
 
-  static const List<int> magicBytes = [0x4E, 0x48, 0x56, 0x45, 0x43, 0x31]; // NHVEC1
+  static const List<int> magicBytes = [
+    0x4E,
+    0x48,
+    0x56,
+    0x45,
+    0x43,
+    0x31,
+  ]; // NHVEC1
 
   static int quantToCode(VectorQuantizationType q) => switch (q) {
     VectorQuantizationType.int8 => 0,
@@ -294,7 +301,9 @@ class NhvecCodec {
 
   /// 编码生成 NHVEC1 二进制数据（供工具与测试交叉验证使用）
   static Uint8List encode({
-    required List<({String tag, int count, DanbooruTagCategory category, String zh})>
+    required List<
+      ({String tag, int count, DanbooruTagCategory category, String zh})
+    >
     entries,
     required List<Float32List> vectors,
     required VectorQuantizationType quantization,
@@ -338,8 +347,7 @@ class NhvecCodec {
 
     final hasScales = quantization != VectorQuantizationType.binary;
     final rowBytes = rowByteLength(dim, quantization);
-    final headerAndTablesLen =
-        20 + metaBytes.length + 4 + tagTableBytes.length;
+    final headerAndTablesLen = 20 + metaBytes.length + 4 + tagTableBytes.length;
     final scalesLen = hasScales ? count * 4 : 0;
     final totalLen = headerAndTablesLen + scalesLen + count * rowBytes;
 
@@ -378,7 +386,11 @@ class NhvecCodec {
             q.data.offsetInBytes,
             q.data.lengthInBytes,
           );
-          out.setRange(vecOffset + i * rowBytes, vecOffset + (i + 1) * rowBytes, src);
+          out.setRange(
+            vecOffset + i * rowBytes,
+            vecOffset + (i + 1) * rowBytes,
+            src,
+          );
         case VectorQuantizationType.int4:
           final q = VectorQuantizer.quantizeInt4(norm);
           bd.setFloat32(scalesOffset + i * 4, q.scale, Endian.little);
@@ -449,9 +461,15 @@ class NhvecCodec {
   }
 
   /// 全量解码 NHVEC1 到紧凑内存结构（供本库服务与后台 Isolate 调用）
-  static _LoadedDanbooruIndex _decode(Uint8List rawBytes, {int? fileSizeBytes}) {
+  static _LoadedDanbooruIndex _decode(
+    Uint8List rawBytes, {
+    int? fileSizeBytes,
+  }) {
     final bytes = maybeGunzip(rawBytes);
-    final info = parseHeaderOnly(bytes, fileSizeBytes: fileSizeBytes ?? rawBytes.length);
+    final info = parseHeaderOnly(
+      bytes,
+      fileSizeBytes: fileSizeBytes ?? rawBytes.length,
+    );
     final bd = ByteData.sublistView(bytes);
     final metaLen = bd.getUint32(16, Endian.little);
     var cursor = 20 + metaLen;
@@ -504,7 +522,11 @@ class NhvecCodec {
     // sublist 已分配独立紧凑切片，释放原始大 buffer（特别是 gzip 解压后的临时字节）
     final vecSlice = bytes.sublist(cursor, cursor + expectedVecBytes);
     final int8View = info.quantization == VectorQuantizationType.int8
-        ? Int8List.view(vecSlice.buffer, vecSlice.offsetInBytes, vecSlice.length)
+        ? Int8List.view(
+            vecSlice.buffer,
+            vecSlice.offsetInBytes,
+            vecSlice.length,
+          )
         : null;
 
     return _LoadedDanbooruIndex(

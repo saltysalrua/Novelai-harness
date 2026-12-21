@@ -113,6 +113,9 @@ jobs:
           flutter config --no-analytics
           flutter pub get
 
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
       - name: Analyze
         run: dart run tool/gates.dart analyze
 

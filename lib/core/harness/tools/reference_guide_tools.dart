@@ -111,7 +111,9 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
           : '';
       final status = !ref.enabled
           ? '已禁用'
-          : (effective ? '生效 (${ref.resolveApiDescription(model)})' : '当前模型不生效');
+          : (effective
+                ? '生效 (${ref.resolveApiDescription(model)})'
+                : '当前模型不生效');
       buf.writeln(
         '  - [${ref.id}] $name | type: ${ref.type.id}$outfitHint, '
         'strength: ${ref.strength.toStringAsFixed(2)}$fidelityHint | $status',
@@ -125,8 +127,7 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
     final pendingEncode = model.usesEncodedVibeTransfer
         ? effectiveVibes.where((v) => v.needsServerEncodingFor(model)).length
         : 0;
-    final extraSlots =
-        effectiveVibes.length > AnlasCalculator.vibeFreeSlotLimit
+    final extraSlots = effectiveVibes.length > AnlasCalculator.vibeFreeSlotLimit
         ? effectiveVibes.length - AnlasCalculator.vibeFreeSlotLimit
         : 0;
     buf.writeln(
@@ -142,9 +143,7 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
       );
     }
     if (extraSlots > 0) {
-      buf.writeln(
-        '  • 超额槽位: 超过 4 张的部分共 $extraSlots 条（每多 1 张每张成图 +2 Anlas）。',
-      );
+      buf.writeln('  • 超额槽位: 超过 4 张的部分共 $extraSlots 条（每多 1 张每张成图 +2 Anlas）。');
     }
     for (final v in vibes) {
       final encStatus = model.usesEncodedVibeTransfer
@@ -154,7 +153,9 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
           : (v.hasRawImage ? '原图直传' : '缺少原图');
       final status = !v.enabled
           ? '已禁用'
-          : (v.isEffectiveFor(model) && !blockedByPrecise ? encStatus : '当前模型不生效');
+          : (v.isEffectiveFor(model) && !blockedByPrecise
+                ? encStatus
+                : '当前模型不生效');
       buf.writeln(
         '  - [${v.id}] ${v.displayName} | strength: ${v.strength.toStringAsFixed(2)}, '
         'info_extracted: ${v.informationExtracted.toStringAsFixed(2)} | $status',
@@ -289,12 +290,19 @@ class ReferenceGuidesTool extends AgentTool {
              },
              'ref_type': {
                'type': 'string',
-               'enum': ['character', 'character&style', 'style', 'outfit', 'costume'],
+               'enum': [
+                 'character',
+                 'character&style',
+                 'style',
+                 'outfit',
+                 'costume',
+               ],
                'description': '精准参考类型 (add_from_canvas / update)',
              },
              'prefer_same_outfit': {
                'type': 'boolean',
-               'description': 'V5 角色/角色与风格参考是否倾向保留原服装 (add_from_canvas / update)',
+               'description':
+                   'V5 角色/角色与风格参考是否倾向保留原服装 (add_from_canvas / update)',
              },
              'strength': {
                'type': 'number',
@@ -409,7 +417,8 @@ class ReferenceGuidesTool extends AgentTool {
         fileName: fileName,
         bytes: bytes,
         strength: (args['strength'] as num?)?.toDouble(),
-        informationExtracted: (args['information_extracted'] as num?)?.toDouble(),
+        informationExtracted: (args['information_extracted'] as num?)
+            ?.toDouble(),
         replace: replace,
       );
       if (count <= 0) {
@@ -564,7 +573,8 @@ class ReferenceGuidesTool extends AgentTool {
     if (!isPrecise && !isVibe) {
       return ToolResult(
         toolCallId: toolCallId,
-        content: '未找到 ID 为 "$id" 的参考条目。可先调用 reference_guides(action: "list") 查看 ID。',
+        content:
+            '未找到 ID 为 "$id" 的参考条目。可先调用 reference_guides(action: "list") 查看 ID。',
         isError: true,
       );
     }
@@ -586,7 +596,8 @@ class ReferenceGuidesTool extends AgentTool {
       updateVibeReference(
         id,
         strength: (args['strength'] as num?)?.toDouble(),
-        informationExtracted: (args['information_extracted'] as num?)?.toDouble(),
+        informationExtracted: (args['information_extracted'] as num?)
+            ?.toDouble(),
         enabled: args['enabled'] is bool ? args['enabled'] as bool : null,
       );
     }
@@ -661,11 +672,17 @@ class ReferenceGuidesTool extends AgentTool {
         return ToolResult(toolCallId: toolCallId, content: '已清空全部精准参考图。');
       case 'vibe':
         clearVibeReferences();
-        return ToolResult(toolCallId: toolCallId, content: '已清空全部 Vibe Transfer。');
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '已清空全部 Vibe Transfer。',
+        );
       case 'all':
         clearPreciseReferences();
         clearVibeReferences();
-        return ToolResult(toolCallId: toolCallId, content: '已清空全部精准参考与 Vibe Transfer。');
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: '已清空全部精准参考与 Vibe Transfer。',
+        );
       default:
         return ToolResult(
           toolCallId: toolCallId,

@@ -118,98 +118,98 @@ class PromptEditorCard extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-          if (headerTags.isNotEmpty) _TagPanel(tags: headerTags, atTop: true),
-          ResizableTextField(
-            controller: controller,
-            onChanged: onChanged,
-            hintText: hintText,
-            defaultHeight: _defaultInputHeight,
-            initialHeight: initialHeight,
-            onHeightChanged: onHeightChanged,
-            minHeight: minHeight,
-            maxHeight: maxHeight,
-            resizeTooltip: l10n.promptsResizePromptTooltip,
-            enableAutocomplete: enableAutocomplete && !readOnly,
-            showTranslation: showTranslation,
-            readOnly: readOnly,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.48,
-              color: colors.textPrimary,
-            ),
-            hintStyle: TextStyle(
-              fontSize: 13,
-              height: 1.48,
-              color: colors.textMuted,
+        if (headerTags.isNotEmpty) _TagPanel(tags: headerTags, atTop: true),
+        ResizableTextField(
+          controller: controller,
+          onChanged: onChanged,
+          hintText: hintText,
+          defaultHeight: _defaultInputHeight,
+          initialHeight: initialHeight,
+          onHeightChanged: onHeightChanged,
+          minHeight: minHeight,
+          maxHeight: maxHeight,
+          resizeTooltip: l10n.promptsResizePromptTooltip,
+          enableAutocomplete: enableAutocomplete && !readOnly,
+          showTranslation: showTranslation,
+          readOnly: readOnly,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.48,
+            color: colors.textPrimary,
+          ),
+          hintStyle: TextStyle(
+            fontSize: 13,
+            height: 1.48,
+            color: colors.textMuted,
+          ),
+        ),
+        if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
+        if (toolbar != null || actions)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (toolbar != null) ...[
+                  toolbar!,
+                  if (actions) const SizedBox(height: 4),
+                ],
+                if (actions)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      _QuickActionButton(
+                        tooltip: l10n.promptsIncreaseWeightTooltip,
+                        label: '+0.1',
+                        onTap: () => PromptEditActions.adjustWeight(
+                          controller,
+                          onChanged,
+                          up: true,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _QuickActionButton(
+                        tooltip: l10n.promptsDecreaseWeightTooltip,
+                        label: '-0.1',
+                        onTap: () => PromptEditActions.adjustWeight(
+                          controller,
+                          onChanged,
+                          up: false,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _QuickActionButton(
+                        tooltip: l10n.promptsToggleDisabledTooltip,
+                        label: '~',
+                        onTap: () => PromptEditActions.toggleDisabled(
+                          controller,
+                          onChanged,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _QuickActionButton(
+                        tooltip: l10n.promptsFormatTooltip,
+                        icon: Icons.auto_fix_high_outlined,
+                        onTap: () => PromptEditActions.formatPrompt(
+                          controller,
+                          onChanged,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _QuickActionButton(
+                        tooltip: l10n.promptsTagBrowserTooltip,
+                        icon: Icons.style_outlined,
+                        onTap: () => _openTagBrowser(context),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
-          if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
-          if (toolbar != null || actions)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (toolbar != null) ...[
-                    toolbar!,
-                    if (actions) const SizedBox(height: 4),
-                  ],
-                  if (actions)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        _QuickActionButton(
-                          tooltip: l10n.promptsIncreaseWeightTooltip,
-                          label: '+0.1',
-                          onTap: () => PromptEditActions.adjustWeight(
-                            controller,
-                            onChanged,
-                            up: true,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        _QuickActionButton(
-                          tooltip: l10n.promptsDecreaseWeightTooltip,
-                          label: '-0.1',
-                          onTap: () => PromptEditActions.adjustWeight(
-                            controller,
-                            onChanged,
-                            up: false,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        _QuickActionButton(
-                          tooltip: l10n.promptsToggleDisabledTooltip,
-                          label: '~',
-                          onTap: () => PromptEditActions.toggleDisabled(
-                            controller,
-                            onChanged,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        _QuickActionButton(
-                          tooltip: l10n.promptsFormatTooltip,
-                          icon: Icons.auto_fix_high_outlined,
-                          onTap: () => PromptEditActions.formatPrompt(
-                            controller,
-                            onChanged,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        _QuickActionButton(
-                          tooltip: l10n.promptsTagBrowserTooltip,
-                          icon: Icons.style_outlined,
-                          onTap: () => _openTagBrowser(context),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          if (tokenUsage != null) _TokenFooter(usage: tokenUsage!),
-        ],
+        if (tokenUsage != null) _TokenFooter(usage: tokenUsage!),
+      ],
     );
     if (embedded) return content;
     return AppCard(padding: EdgeInsets.zero, child: content);

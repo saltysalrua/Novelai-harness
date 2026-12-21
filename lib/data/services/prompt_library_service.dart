@@ -153,8 +153,8 @@ class PromptLibraryService {
     return [];
   }
 
-  Future<void> _atomicWriteString(File file, String content) =>
-      _writeLock.runExclusive(() => AtomicFileWriter.writeString(file, content));
+  Future<void> _atomicWriteString(File file, String content) => _writeLock
+      .runExclusive(() => AtomicFileWriter.writeString(file, content));
 
   /// 持久化保存词组合列表
   Future<void> saveEntries(List<PromptComboEntry> entries) async {
@@ -178,7 +178,10 @@ class PromptLibraryService {
 
     for (final entry in entries) {
       final titleLower = entry.title.toLowerCase().replaceAll('_', ' ');
-      final seriesLower = entry.series.trim().toLowerCase().replaceAll('_', ' ');
+      final seriesLower = entry.series.trim().toLowerCase().replaceAll(
+        '_',
+        ' ',
+      );
       final categoryLower = entry.category.toLowerCase();
       final tagsLower = entry.tags
           .map((t) => t.toLowerCase().replaceAll('_', ' '))
@@ -358,8 +361,14 @@ class PromptLibraryService {
   }
 
   /// 记录指定作用域下的删除墓碑（如待整理区条目删除）
-  Future<void> recordScopeTombstones(String scopeId, Iterable<String> keys) async {
-    final targetKeys = keys.map((k) => k.trim()).where((k) => k.isNotEmpty).toSet();
+  Future<void> recordScopeTombstones(
+    String scopeId,
+    Iterable<String> keys,
+  ) async {
+    final targetKeys = keys
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toSet();
     if (targetKeys.isEmpty) return;
     final state = await loadCloudSyncState();
     final nextMap = <String, Map<String, DateTime>>{
@@ -375,8 +384,14 @@ class PromptLibraryService {
   }
 
   /// 清除指定作用域下的墓碑（当条目重新创建或恢复时）
-  Future<void> clearScopeTombstones(String scopeId, Iterable<String> keys) async {
-    final targetKeys = keys.map((k) => k.trim()).where((k) => k.isNotEmpty).toSet();
+  Future<void> clearScopeTombstones(
+    String scopeId,
+    Iterable<String> keys,
+  ) async {
+    final targetKeys = keys
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toSet();
     if (targetKeys.isEmpty) return;
     final state = await loadCloudSyncState();
     final existing = state.scopeTombstones[scopeId];
@@ -717,9 +732,7 @@ class PromptLibraryService {
           }
         }
         _cachedInboxItems = list;
-        unawaited(
-          PromptImageProbe.warmUpPaths(list.map((e) => e.imagePath)),
-        );
+        unawaited(PromptImageProbe.warmUpPaths(list.map((e) => e.imagePath)));
         return list;
       }
     } catch (_) {}
@@ -772,7 +785,10 @@ class PromptLibraryService {
 
   /// 批量删除待整理区条目，返回实际删除数量
   Future<int> deleteInboxItems(Iterable<String> ids) async {
-    final targetIds = ids.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    final targetIds = ids
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
     if (targetIds.isEmpty) return 0;
 
     final list = await loadInboxItems();

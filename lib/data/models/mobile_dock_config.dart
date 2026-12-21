@@ -192,7 +192,8 @@ class MobileDockConfig {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! MobileDockConfig) return false;
-    if (composerMode != other.composerMode || items.length != other.items.length) {
+    if (composerMode != other.composerMode ||
+        items.length != other.items.length) {
       return false;
     }
     for (var i = 0; i < items.length; i++) {

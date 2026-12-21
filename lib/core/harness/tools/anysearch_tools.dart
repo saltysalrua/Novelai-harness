@@ -503,7 +503,10 @@ class WebResearchTool extends AgentTool {
              },
              'query': {'type': 'string', 'description': '搜索关键词 (search)'},
              'limit': {'type': 'integer', 'description': '返回结果数上限 (search)'},
-             'sub_domain': {'type': 'string', 'description': '可选垂直领域路由键 (search)'},
+             'sub_domain': {
+               'type': 'string',
+               'description': '可选垂直领域路由键 (search)',
+             },
              'params': {'type': 'object', 'description': '垂直域附加参数 (search)'},
              'url': {'type': 'string', 'description': '单个目标网页 URL (extract)'},
              'urls': {

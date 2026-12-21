@@ -39,10 +39,7 @@ class FixedAffixesCardContent extends StatelessWidget {
           ? colors.borderDefault
           : colors.borderDefault.withValues(alpha: 0.5),
       child: AnimatedOpacity(
-        duration: AppMotion.resolveDuration(
-          context,
-          AppMotionDurations.quick,
-        ),
+        duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
         opacity: isEnabled ? 1.0 : 0.55,
         child: Column(
@@ -52,9 +49,8 @@ class FixedAffixesCardContent extends StatelessWidget {
             Divider(height: 1, thickness: 1, color: colors.borderSubtle),
             ResizableTextField(
               controller: prefixController,
-              onChanged: (val) => viewModel.updateParams(
-                params.copyWith(prefixPrompt: val),
-              ),
+              onChanged: (val) =>
+                  viewModel.updateParams(params.copyWith(prefixPrompt: val)),
               hintText: '<artist>\n0.7::artist_name::, year 2026...',
               defaultHeight: _defaultPrefixHeight,
               initialHeight: viewModel.layout.prefixPromptHeight,
@@ -79,9 +75,8 @@ class FixedAffixesCardContent extends StatelessWidget {
             Divider(height: 1, thickness: 1, color: colors.borderSubtle),
             ResizableTextField(
               controller: suffixController,
-              onChanged: (val) => viewModel.updateParams(
-                params.copyWith(suffixPrompt: val),
-              ),
+              onChanged: (val) =>
+                  viewModel.updateParams(params.copyWith(suffixPrompt: val)),
               hintText: 'very aesthetic, masterpiece...',
               defaultHeight: _defaultSuffixHeight,
               initialHeight: viewModel.layout.suffixPromptHeight,
@@ -175,10 +170,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                     const SizedBox(height: 1),
                     Text(
                       l10n.bannedWordsSubtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
                     ),
                   ],
                 ),

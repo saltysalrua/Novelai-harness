@@ -400,11 +400,7 @@ class SettingsNestedGroup extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
 
-  const SettingsNestedGroup({
-    super.key,
-    required this.child,
-    this.padding,
-  });
+  const SettingsNestedGroup({super.key, required this.child, this.padding});
 
   @override
   Widget build(BuildContext context) {
@@ -441,10 +437,7 @@ class SettingsStatusBanner extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(
-            message,
-            style: TextStyle(fontSize: 12, color: color),
-          ),
+          child: Text(message, style: TextStyle(fontSize: 12, color: color)),
         ),
       ],
     );
@@ -782,7 +775,9 @@ class _SettingsSelectionPillState extends State<SettingsSelectionPill> {
                   fontWeight: widget.isSelected
                       ? FontWeight.w600
                       : FontWeight.w500,
-                  color: widget.isSelected ? colors.primary : colors.textPrimary,
+                  color: widget.isSelected
+                      ? colors.primary
+                      : colors.textPrimary,
                 ),
               ),
               if (widget.trailing != null) ...[

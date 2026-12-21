@@ -1,4 +1,4 @@
-﻿import 'dart:io' show File;
+import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
@@ -310,7 +310,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         ? (_topSafeInset + _dockTopReserve)
         : _dockTopReserve;
     final bottomBound = widget.compact
-        ? math.max(topBound + 40.0, canvasSize.height - (_bottomSafeInset + 76.0))
+        ? math.max(
+            topBound + 40.0,
+            canvasSize.height - (_bottomSafeInset + 76.0),
+          )
         : canvasSize.height;
     if (scaled.bottom < topBound + marginY) {
       ty += (topBound + marginY) - scaled.bottom;
@@ -353,7 +356,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     final bottomReserve = widget.compact ? (_bottomSafeInset + 76.0) : 0.0;
     final anchor = Offset(
       _canvasSize.width / 2,
-      topReserve + math.max(0.0, _canvasSize.height - topReserve - bottomReserve) / 2,
+      topReserve +
+          math.max(0.0, _canvasSize.height - topReserve - bottomReserve) / 2,
     );
     _transformController.value = _scaleAround(
       _currentScale * factor,
@@ -452,7 +456,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
     final vm = widget.viewModel;
     final isAiEdit = vm.inpaint.params.mode == InpaintMode.aiEdit;
-    final isExecuting = vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
+    final isExecuting =
+        vm.inpaint.isExecutingInpaint || vm.inpaint.isExecutingAiEdit;
     final isCtrlOrCmd =
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;

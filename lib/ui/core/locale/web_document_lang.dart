@@ -20,10 +20,7 @@ String? resolveWebDocumentLangTag(
 
 /// Syncs `document.documentElement.lang` on web targets with the active
 /// Flutter [Locale]. No-op on non-web platforms.
-void syncWebDocumentLang(
-  Locale? resolvedLocale, {
-  Locale? fallbackLocale,
-}) {
+void syncWebDocumentLang(Locale? resolvedLocale, {Locale? fallbackLocale}) {
   final tag = resolveWebDocumentLangTag(
     resolvedLocale,
     fallbackLocale: fallbackLocale,

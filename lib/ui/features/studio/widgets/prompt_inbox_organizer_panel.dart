@@ -287,9 +287,8 @@ class _PromptInboxOrganizerLogPanelState
                   minHeight: 92,
                   maxHeight: 260,
                 ),
-                child: logs.isEmpty &&
-                        liveThoughts.isEmpty &&
-                        liveContent.isEmpty
+                child:
+                    logs.isEmpty && liveThoughts.isEmpty && liveContent.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(18),
@@ -788,9 +787,8 @@ class PromptInboxOrganizerSettingsDialog extends StatefulWidget {
   }) {
     return AppDialogScaffold.show<void>(
       context: context,
-      builder: (ctx) => PromptInboxOrganizerSettingsDialog(
-        viewModel: viewModel,
-      ),
+      builder: (ctx) =>
+          PromptInboxOrganizerSettingsDialog(viewModel: viewModel),
     );
   }
 
@@ -1274,11 +1272,13 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                         label,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight:
-                              allowed ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: allowed
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           color: allowed ? colors.primary : colors.textMuted,
-                          decoration:
-                              allowed ? null : TextDecoration.lineThrough,
+                          decoration: allowed
+                              ? null
+                              : TextDecoration.lineThrough,
                         ),
                       ),
                     ],

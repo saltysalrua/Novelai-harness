@@ -506,19 +506,10 @@ void main() {
       expect(find.text('生图分辨率'), findsOneWidget);
       expect(aspectRatioDropdown, findsOneWidget);
       expect(resolutionDropdown, findsOneWidget);
+      expect(tester.widget(aspectRatioDropdown), isA<AppDropdown<String>>());
+      expect(tester.widget(resolutionDropdown), isA<AppDropdown<String>>());
       expect(
-        tester.widget(aspectRatioDropdown),
-        isA<AppDropdown<String>>(),
-      );
-      expect(
-        tester.widget(resolutionDropdown),
-        isA<AppDropdown<String>>(),
-      );
-      expect(
-        find.descendant(
-          of: aspectRatioDropdown,
-          matching: find.text('跟随原图'),
-        ),
+        find.descendant(of: aspectRatioDropdown, matching: find.text('跟随原图')),
         findsOneWidget,
       );
       expect(

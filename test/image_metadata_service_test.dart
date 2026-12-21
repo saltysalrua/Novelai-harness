@@ -743,7 +743,10 @@ void _registerBoundedDecompressionTests() {
       return out.toBytes();
     }
 
-    Uint8List injectChunksBeforeIend(Uint8List basePng, List<Uint8List> chunks) {
+    Uint8List injectChunksBeforeIend(
+      Uint8List basePng,
+      List<Uint8List> chunks,
+    ) {
       // Base PNG ends with 12-byte IEND chunk.
       final splitAt = basePng.length - 12;
       final out = BytesBuilder(copy: false);
@@ -755,40 +758,43 @@ void _registerBoundedDecompressionTests() {
       return out.toBytes();
     }
 
-    test('skips 64 MiB zTXt and iTXt zlib bombs while preserving valid tEXt chunks', () {
-      const targetBytes = 64 * 1024 * 1024;
-      final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x41);
-      final zData = ZLibCodec().encode(bombRaw);
+    test(
+      'skips 64 MiB zTXt and iTXt zlib bombs while preserving valid tEXt chunks',
+      () {
+        const targetBytes = 64 * 1024 * 1024;
+        final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x41);
+        final zData = ZLibCodec().encode(bombRaw);
 
-      final zTxtData = BytesBuilder(copy: false)
-        ..add(latin1.encode('Comment'))
-        ..addByte(0)
-        ..addByte(0) // zlib compression method
-        ..add(zData);
+        final zTxtData = BytesBuilder(copy: false)
+          ..add(latin1.encode('Comment'))
+          ..addByte(0)
+          ..addByte(0) // zlib compression method
+          ..add(zData);
 
-      final iTxtData = BytesBuilder(copy: false)
-        ..add(latin1.encode('Description'))
-        ..addByte(0)
-        ..addByte(1) // compressed
-        ..addByte(0) // zlib compression method
-        ..addByte(0) // empty language tag
-        ..addByte(0) // empty translated keyword
-        ..add(zData);
+        final iTxtData = BytesBuilder(copy: false)
+          ..add(latin1.encode('Description'))
+          ..addByte(0)
+          ..addByte(1) // compressed
+          ..addByte(0) // zlib compression method
+          ..addByte(0) // empty language tag
+          ..addByte(0) // empty translated keyword
+          ..add(zData);
 
-      final baseImage = img.Image(width: 16, height: 16);
-      baseImage.textData = {'Software': 'NovelAI'};
-      final basePng = Uint8List.fromList(img.encodePng(baseImage));
+        final baseImage = img.Image(width: 16, height: 16);
+        baseImage.textData = {'Software': 'NovelAI'};
+        final basePng = Uint8List.fromList(img.encodePng(baseImage));
 
-      final craftedPng = injectChunksBeforeIend(basePng, [
-        buildPngChunk('zTXt', zTxtData.toBytes()),
-        buildPngChunk('iTXt', iTxtData.toBytes()),
-      ]);
+        final craftedPng = injectChunksBeforeIend(basePng, [
+          buildPngChunk('zTXt', zTxtData.toBytes()),
+          buildPngChunk('iTXt', iTxtData.toBytes()),
+        ]);
 
-      final extracted = ImageMetadataService.extractPngTextData(craftedPng);
-      expect(extracted.containsKey('Comment'), isFalse);
-      expect(extracted.containsKey('Description'), isFalse);
-      expect(extracted['Software'], equals('NovelAI'));
-    });
+        final extracted = ImageMetadataService.extractPngTextData(craftedPng);
+        expect(extracted.containsKey('Comment'), isFalse);
+        expect(extracted.containsKey('Description'), isFalse);
+        expect(extracted['Software'], equals('NovelAI'));
+      },
+    );
 
     test('rejects oversized gzip bomb in stealth alpha LSB metadata', () {
       const targetBytes = 8 * 1024 * 1024; // > 4 MiB stealth cap
@@ -807,7 +813,11 @@ void _registerBoundedDecompressionTests() {
       final totalBits = payload.length * 8;
       const height = 256;
       final width = (totalBits + height - 1) ~/ height;
-      final stealthImg = img.Image(width: width, height: height, numChannels: 4);
+      final stealthImg = img.Image(
+        width: width,
+        height: height,
+        numChannels: 4,
+      );
       for (var bitIndex = 0; bitIndex < totalBits; bitIndex++) {
         final byte = payload[bitIndex ~/ 8];
         final bit = (byte >> (7 - (bitIndex % 8))) & 1;

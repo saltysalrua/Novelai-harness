@@ -1,4 +1,4 @@
-﻿part of '../prompt_library_view.dart';
+part of '../prompt_library_view.dart';
 
 /// 词库画廊顶栏、分类导航、系列筛选横幅与整理工具栏分部
 extension _PromptLibraryToolbar on _PromptLibraryViewState {
@@ -537,7 +537,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               Expanded(
                 child: AppShimmerText(
                   text:
-                      vm.inboxOrganizer.status ?? l10n.libraryInboxRunningBanner,
+                      vm.inboxOrganizer.status ??
+                      l10n.libraryInboxRunningBanner,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   baseColor: colors.textSecondary,
@@ -571,5 +572,4 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
       },
     );
   }
-
 }

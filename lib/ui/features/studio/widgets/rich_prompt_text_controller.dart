@@ -158,11 +158,10 @@ class RichPromptTextController extends TextEditingController {
     } else {
       tokens = PromptAstEngine.parsePromptTokens(
         rawText,
-        categoryLookup: (name) => TagDictionaryService.instance.categoryOf(name),
+        categoryLookup: (name) =>
+            TagDictionaryService.instance.categoryOf(name),
       );
-      weightRegions = tokens.isEmpty
-          ? const []
-          : _scanWeightRegions(rawText);
+      weightRegions = tokens.isEmpty ? const [] : _scanWeightRegions(rawText);
       _cachedParsedText = rawText;
       _cachedDictRevision = dictRevision;
       _cachedTokens = tokens;
@@ -201,7 +200,8 @@ class RichPromptTextController extends TextEditingController {
       while (idx < weightRegions.length && weightRegions[idx].end <= start) {
         idx++;
       }
-      if (idx < weightRegions.length && weightRegions[idx].overlaps(start, end)) {
+      if (idx < weightRegions.length &&
+          weightRegions[idx].overlaps(start, end)) {
         return weightRegions[idx];
       }
       return null;
@@ -377,8 +377,12 @@ class RichPromptTextController extends TextEditingController {
         result.add(span);
         continue;
       }
-      final overlapStart = composing.start > start ? composing.start - start : 0;
-      final overlapEnd = composing.end < end ? composing.end - start : text.length;
+      final overlapStart = composing.start > start
+          ? composing.start - start
+          : 0;
+      final overlapEnd = composing.end < end
+          ? composing.end - start
+          : text.length;
       if (overlapStart > 0) {
         result.add(
           TextSpan(text: text.substring(0, overlapStart), style: span.style),

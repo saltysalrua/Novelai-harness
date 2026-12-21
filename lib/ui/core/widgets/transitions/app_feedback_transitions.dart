@@ -1,4 +1,4 @@
-﻿part of '../app_transitions.dart';
+part of '../app_transitions.dart';
 
 /// 文本流光扫掠动效 (`15-shimmer-text`)
 ///
@@ -236,10 +236,7 @@ class AppThinkingStatus extends StatelessWidget {
       layoutBuilder: (currentChild, previousChildren) {
         return Stack(
           alignment: alignment,
-          children: [
-            ...previousChildren,
-            ?currentChild,
-          ],
+          children: [...previousChildren, ?currentChild],
         );
       },
       transitionBuilder: (targetChild, animation) {
@@ -706,4 +703,3 @@ class _AppErrorShakeState extends State<AppErrorShake>
     );
   }
 }
-

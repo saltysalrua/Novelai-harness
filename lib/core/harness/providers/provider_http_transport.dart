@@ -98,10 +98,7 @@ class ProviderHttpTransport {
           if (!abortTrigger.isCompleted) {
             abortTrigger.complete();
           }
-          throw TimeoutException(
-            '等待模型响应头超时 (${timeout.inSeconds}s)',
-            timeout,
-          );
+          throw TimeoutException('等待模型响应头超时 (${timeout.inSeconds}s)', timeout);
         },
       );
     } on TimeoutException {
@@ -304,10 +301,7 @@ class ProviderHttpTransport {
       r'<title[^>]*>([\s\S]*?)</title>',
       caseSensitive: false,
     ).firstMatch(trimmed);
-    final title = titleMatch
-        ?.group(1)
-        ?.replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final title = titleMatch?.group(1)?.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (statusCode == 524) {
       final detail = (title != null && title.isNotEmpty) ? ' [$title]' : '';
       return '网关等待源站响应超时 (Cloudflare 524：单次请求图片过多/体积过大或上游响应超过 100 秒)$detail';
@@ -326,7 +320,8 @@ class ProviderHttpTransport {
   }) async {
     final retrySignals = parseRetryHeaders(response.headers);
     final transient =
-        retrySignals.serverShouldRetry ?? isTransientStatus(response.statusCode);
+        retrySignals.serverShouldRetry ??
+        isTransientStatus(response.statusCode);
     try {
       final errBody = await readResponseText(
         response,

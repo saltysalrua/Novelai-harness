@@ -204,19 +204,19 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
               child: AppPageStack(
                 index: _section.index,
                 itemCount: _BillSection.values.length,
-                itemBuilder: (context, index) => switch (_BillSection
-                    .values[index]) {
-                  _BillSection.models => _buildModelUsagePage(
-                    context,
-                    hPad: hPad,
-                    isCompact: isCompact,
-                  ),
-                  _BillSection.images => _buildImageStatsPage(
-                    context,
-                    hPad: hPad,
-                    isCompact: isCompact,
-                  ),
-                },
+                itemBuilder: (context, index) =>
+                    switch (_BillSection.values[index]) {
+                      _BillSection.models => _buildModelUsagePage(
+                        context,
+                        hPad: hPad,
+                        isCompact: isCompact,
+                      ),
+                      _BillSection.images => _buildImageStatsPage(
+                        context,
+                        hPad: hPad,
+                        isCompact: isCompact,
+                      ),
+                    },
               ),
             ),
           ],
@@ -271,7 +271,8 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
       }
     }
 
-    final hasFilters = effectiveProvider.isNotEmpty || normalizedQuery.isNotEmpty;
+    final hasFilters =
+        effectiveProvider.isNotEmpty || normalizedQuery.isNotEmpty;
 
     return SingleChildScrollView(
       controller: _modelScrollController,
@@ -403,9 +404,10 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
       }
       if (normalizedQuery.isNotEmpty &&
           !row.model.toLowerCase().contains(normalizedQuery) &&
-          !_imageSourceLabel(l10n, row.source)
-              .toLowerCase()
-              .contains(normalizedQuery)) {
+          !_imageSourceLabel(
+            l10n,
+            row.source,
+          ).toLowerCase().contains(normalizedQuery)) {
         return false;
       }
       return true;
@@ -433,8 +435,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
       topSourceFootnote = l10n.billImageCountUnit(topEntry.value);
     }
 
-    final hasFilters =
-        effectiveSource.isNotEmpty || normalizedQuery.isNotEmpty;
+    final hasFilters = effectiveSource.isNotEmpty || normalizedQuery.isNotEmpty;
 
     return SingleChildScrollView(
       controller: _imageScrollController,

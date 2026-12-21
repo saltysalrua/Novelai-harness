@@ -464,9 +464,7 @@ class LlmModelFetcher {
     final contextWindow =
         raw.contextWindow ?? dev?.contextWindow ?? detectContextWindow(raw.id);
     final maxTokens =
-        raw.maxTokens ??
-        dev?.maxTokens ??
-        (isGeminiReasoning ? 65536 : 8192);
+        raw.maxTokens ?? dev?.maxTokens ?? (isGeminiReasoning ? 65536 : 8192);
 
     final imageOutput =
         forceImageOutput ||

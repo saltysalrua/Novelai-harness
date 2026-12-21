@@ -1,4 +1,4 @@
-﻿part of '../app_transitions.dart';
+part of '../app_transitions.dart';
 
 /// 交错上升揭示动效 (`18-texts-reveal`)
 ///
@@ -536,8 +536,10 @@ class _MatrixDotPainter extends CustomPainter {
       return curve.transform((p / 0.15).clamp(0.0, 1.0)).clamp(0.0, 1.0);
     }
     if (p <= 0.45) {
-      return (1.0 - curve.transform(((p - 0.15) / 0.30).clamp(0.0, 1.0)))
-          .clamp(0.0, 1.0);
+      return (1.0 - curve.transform(((p - 0.15) / 0.30).clamp(0.0, 1.0))).clamp(
+        0.0,
+        1.0,
+      );
     }
     return 0.0;
   }
@@ -602,4 +604,3 @@ class _MatrixDotPainter extends CustomPainter {
         oldDelegate.reduceMotion != reduceMotion;
   }
 }
-

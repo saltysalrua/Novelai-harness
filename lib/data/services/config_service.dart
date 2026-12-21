@@ -45,7 +45,8 @@ abstract class _ConfigServiceCore {
   SecretStoreException? get secretStoreWarning => _secretStoreWarning;
 
   // ignore: deprecated_member_use_from_same_package
-  bool get _usesSeparateSecretStore => _secretStore is! SharedPreferencesSecretStore;
+  bool get _usesSeparateSecretStore =>
+      _secretStore is! SharedPreferencesSecretStore;
 
   /// 启动与设置变更共用：安卓需真实读写探测，失败回退应用文档目录。
   Future<String> resolveImageSaveDirectory(String configuredDirectory) =>
@@ -313,7 +314,9 @@ abstract class _ConfigServiceCore {
     final localePref = parseLocalePreference(
       prefs.getString(_keyLocalePreference),
     );
-    final uiZoom = ConfigService.clampUiZoom(prefs.getDouble(_keyUiZoom) ?? 1.0);
+    final uiZoom = ConfigService.clampUiZoom(
+      prefs.getDouble(_keyUiZoom) ?? 1.0,
+    );
     final maxFrameRate = ConfigService.clampMaxFrameRate(
       prefs.getInt(_keyMaxFrameRate) ?? 0,
     );
@@ -803,17 +806,14 @@ abstract class _ConfigServiceCore {
       compactionModelId: compactionModelId,
       inboxOrganizerProviderId:
           prefs.getString(_keyInboxOrganizerProviderId) ?? '',
-      inboxOrganizerModelId:
-          prefs.getString(_keyInboxOrganizerModelId) ?? '',
+      inboxOrganizerModelId: prefs.getString(_keyInboxOrganizerModelId) ?? '',
       inboxOrganizerThinkingEffort:
           prefs.getString(_keyInboxOrganizerThinkingEffort) ?? '',
-      inboxAutoRerunPreview:
-          prefs.getBool(_keyInboxAutoRerunPreview) ?? false,
+      inboxAutoRerunPreview: prefs.getBool(_keyInboxAutoRerunPreview) ?? false,
       inboxOrganizerExcludedCategories: _parseStringListJson(
         prefs.getString(_keyInboxOrganizerExcludedCategories),
       ),
-      inboxOrganizerPresetId:
-          prefs.getString(_keyInboxOrganizerPresetId) ?? '',
+      inboxOrganizerPresetId: prefs.getString(_keyInboxOrganizerPresetId) ?? '',
       inboxOrganizerCustomInstructions:
           prefs.getString(_keyInboxOrganizerCustomInstructions) ?? '',
 
@@ -831,9 +831,7 @@ abstract class _ConfigServiceCore {
   final Set<String> _unconfirmedPreferenceKeys = <String>{};
 
   Future<T> _enqueueWrite<T>(Future<T> Function() action) {
-    final task = _writeQueue
-        .catchError((Object _) {})
-        .then((_) => action());
+    final task = _writeQueue.catchError((Object _) {}).then((_) => action());
     _writeQueue = task;
     return task;
   }
@@ -869,10 +867,7 @@ abstract class _ConfigServiceCore {
     );
     // 仅持久化用户自定义预设，内置预设由代码定义单一事实源提供，大幅缩小偏好文件体积
     final presetsJson = jsonEncode(
-      config.presets
-          .where((p) => !p.isBuiltin)
-          .map((p) => p.toJson())
-          .toList(),
+      config.presets.where((p) => !p.isBuiltin).map((p) => p.toJson()).toList(),
     );
     final customSkillsJson = jsonEncode(
       config.customSkills.map((s) => s.toJson()).toList(),
@@ -1123,9 +1118,7 @@ abstract class _ConfigServiceCore {
       storedRaw = await _secretStore.read(key);
     } on SecretStoreException catch (error) {
       _secretStoreWarning ??= error;
-      return legacyMap.isEmpty
-          ? const {}
-          : Map<String, String>.from(legacyMap);
+      return legacyMap.isEmpty ? const {} : Map<String, String>.from(legacyMap);
     }
     final storedMap = _parseSecretStringMap(storedRaw);
     if (storedMap.isNotEmpty) {
@@ -1178,7 +1171,6 @@ abstract class _ConfigServiceCore {
     _unconfirmedPreferenceKeys.remove(key);
   }
 
-
   Map<String, dynamic>? _tryLoadLocalPiNovelAiJson() {
     try {
       final home =
@@ -1228,5 +1220,4 @@ class ConfigService extends _ConfigServiceCore
   /// 两者必须一致，否则用户缩到小窗口后重启会被旧下限弹回大尺寸。
   static const double minWindowWidth = 360.0;
   static const double minWindowHeight = 500.0;
-
 }

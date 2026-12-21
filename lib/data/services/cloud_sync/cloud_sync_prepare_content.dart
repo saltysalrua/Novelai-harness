@@ -2,7 +2,6 @@ part of '../cloud_sync_service.dart';
 
 /// 阶段一预览作用域准备：词库 / 待整理区 / 偏好 / Agent 套件 / 用量账本
 extension _CloudSyncPrepareContentExt on CloudSyncService {
-
   Future<_PreparedPromptLibraryScope> _preparePromptLibraryScope({
     required PromptLibrarySyncMode mode,
     required bool usedCursor,
@@ -73,7 +72,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final localTomb = localRec == null ? legacyState.tombstones[id] : null;
       final remote = remoteById[id];
 
-      if (localRec == null && localTomb == null && remote != null && remote.isDeleted) {
+      if (localRec == null &&
+          localTomb == null &&
+          remote != null &&
+          remote.isDeleted) {
         passiveRemoteTombstones[id] = remote.deletedAt!;
         continue;
       }
@@ -294,7 +296,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     if (wmPath != null && wmPath.isNotEmpty && File(wmPath).existsSync()) {
       try {
         final bytes = await File(wmPath).readAsBytes();
-        if (bytes.isNotEmpty && bytes.length <= CloudSyncService._maxBlobBytes) {
+        if (bytes.isNotEmpty &&
+            bytes.length <= CloudSyncService._maxBlobBytes) {
           wmHash = CloudSyncCodecs.sha256Bytes(bytes);
           wmExt = CloudSyncService._detectExt(bytes, p.extension(wmPath));
           wmBlob = CloudPendingBlob(
@@ -317,8 +320,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final localChanged = prevDigest != localDigest;
     final localUpdatedAt = localChanged
         ? nowUtc
-        : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:main'] ?? '')
-                  ?.toUtc() ??
+        : (DateTime.tryParse(
+                state.pushedDocUpdatedAt['$scopeId:main'] ?? '',
+              )?.toUtc() ??
               state.lastSyncAt ??
               DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
     final remoteDigest = remoteDoc != null && !remoteDoc.isDeleted
@@ -369,7 +373,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           title: '通用偏好、默认参数与主题水印',
           subtitle: '${diffs.length} 项配置差异',
           action: action,
-          localSummary: '模型 ${localConfig.defaultModel.id} · 步数 ${localConfig.defaultSteps}',
+          localSummary:
+              '模型 ${localConfig.defaultModel.id} · 步数 ${localConfig.defaultSteps}',
           remoteSummary: remoteDoc != null && !remoteDoc.isDeleted
               ? '模型 ${remoteDoc.payload['defaultModel'] ?? '-'} · 步数 ${remoteDoc.payload['defaultSteps'] ?? '-'}'
               : null,
@@ -422,8 +427,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -441,8 +447,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -523,8 +530,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final changed = prevDigests[key] != digest;
       final ts = changed
           ? nowUtc
-          : (DateTime.tryParse(state.pushedDocUpdatedAt['$scopeId:$key'] ?? '')
-                    ?.toUtc() ??
+          : (DateTime.tryParse(
+                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                )?.toUtc() ??
                 state.lastSyncAt ??
                 nowUtc);
       localDocs[key] = CloudSyncDocumentRecord(
@@ -594,7 +602,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           return (
             title: name,
             subtitle: '自定义工具',
-            localSummary: local != null ? (local.payload['name'] as String?) : null,
+            localSummary: local != null
+                ? (local.payload['name'] as String?)
+                : null,
             remoteSummary: activeRemote != null
                 ? (activeRemote.payload['name'] as String?)
                 : null,
@@ -679,7 +689,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final hasRemote = rInline != null || rBlob != null;
       final rDigest = remoteDigests[key];
 
-      final localChanged = localDigest != null && prevDigests[key] != localDigest;
+      final localChanged =
+          localDigest != null && prevDigests[key] != localDigest;
       final remoteDiffers = hasRemote && rDigest != localDigest;
       final needsPush =
           mode == PromptLibrarySyncMode.forcePush ||
@@ -692,7 +703,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
       if (!needsPush && !needsPull) continue;
 
-      final localSummary = local != null ? _formatLedgerBucketSummary(local) : null;
+      final localSummary = local != null
+          ? _formatLedgerBucketSummary(local)
+          : null;
       final remoteSummary = hasRemote
           ? (rInline != null ? _formatLedgerBucketSummary(rInline) : '云端压缩归档')
           : null;
@@ -803,5 +816,4 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
     return (requests: requests, images: images);
   }
-
 }

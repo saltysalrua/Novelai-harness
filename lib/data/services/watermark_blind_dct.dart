@@ -376,7 +376,6 @@ abstract final class _WatermarkBlindCodec {
       }
     }
   }
-
 }
 
 class _BlindEmbedTask {

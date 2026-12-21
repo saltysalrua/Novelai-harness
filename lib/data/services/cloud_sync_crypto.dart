@@ -180,9 +180,7 @@ class CloudSyncCrypto {
     Map<String, dynamic> envelope, {
     required String passphrase,
   }) {
-    return Isolate.run(
-      () => decryptJson(envelope, passphrase: passphrase),
-    );
+    return Isolate.run(() => decryptJson(envelope, passphrase: passphrase));
   }
 
   /// PBKDF2-HMAC-SHA256 (RFC 2898)

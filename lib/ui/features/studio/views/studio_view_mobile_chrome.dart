@@ -1,4 +1,4 @@
-﻿part of 'studio_view.dart';
+part of 'studio_view.dart';
 
 /// 移动端 Stage A 顶部无背景毛玻璃悬浮控制栏 (3-Shape Layer 1 Pills)：
 /// 左：状态胶囊 (模型 · 免费/点数 · V5 体力)；
@@ -32,9 +32,7 @@ class _MobileStageATopBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // 左侧：L1 毛玻璃状态胶囊 (左贴齐，超窄屏自动收缩省略)
-          Flexible(
-            child: _MobileStatusPill(viewModel: viewModel),
-          ),
+          Flexible(child: _MobileStatusPill(viewModel: viewModel)),
           const SizedBox(width: 8),
 
           // 右侧：统一合并毛玻璃胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
@@ -256,8 +254,10 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
         final Color dotColor;
         final List<List<InlineSpan>> spanCandidates;
 
-        TextSpan sepSpan() =>
-            TextSpan(text: ' · ', style: TextStyle(color: colors.textMuted));
+        TextSpan sepSpan() => TextSpan(
+          text: ' · ',
+          style: TextStyle(color: colors.textMuted),
+        );
 
         if (isComfy) {
           final status = viewModel.comfyUi.connectionStatus;

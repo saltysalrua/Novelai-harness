@@ -103,7 +103,9 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       duration: const Duration(milliseconds: 320),
       vsync: this,
     );
-    _bodyCurved = _controller.drive(CurveTween(curve: AppMotionCurves.morphOut));
+    _bodyCurved = _controller.drive(
+      CurveTween(curve: AppMotionCurves.morphOut),
+    );
     _arrowCurved = _controller.drive(
       CurveTween(curve: AppMotionCurves.segmentSnap),
     );

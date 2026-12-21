@@ -13,7 +13,11 @@ extension _SettingsDialogLayout on _SettingsDialogState {
         selectedValue: _activeTabIndex,
         onValueChanged: (index) => _mutateState(() => _activeTabIndex = index),
         items: [
-          for (var i = 0; i < _SettingsDialogState._settingsTabIcons.length; i++)
+          for (
+            var i = 0;
+            i < _SettingsDialogState._settingsTabIcons.length;
+            i++
+          )
             AppSegmentedItem<int>(
               value: i,
               label: _SettingsDialogState._settingsTabLabel(l10n, i),
@@ -45,7 +49,11 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           ),
 
           // 导航选项卡 (与窄屏顶部胶囊栏共用同一份分类清单)
-          for (var i = 0; i < _SettingsDialogState._settingsTabIcons.length; i++)
+          for (
+            var i = 0;
+            i < _SettingsDialogState._settingsTabIcons.length;
+            i++
+          )
             _buildSidebarItem(
               index: i,
               icon: _SettingsDialogState._settingsTabIcons[i],
@@ -101,9 +109,9 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 iconSize: 18,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 onTap: () {
-                Tooltip.dismissAllToolTips();
-                Navigator.of(context).pop();
-              },
+                  Tooltip.dismissAllToolTips();
+                  Navigator.of(context).pop();
+                },
               ),
             )
           else

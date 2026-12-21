@@ -1,4 +1,4 @@
-﻿part of '../prompt_combo_edit_dialog.dart';
+part of '../prompt_combo_edit_dialog.dart';
 
 class _FieldLabel extends StatelessWidget {
   final String text;
@@ -85,9 +85,9 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                           group.name.toLowerCase() == currentLower;
                       return InkWell(
                         borderRadius: BorderRadius.circular(AppRadius.md),
-                        onTap: () => Navigator.of(context).pop(
-                          isSelected ? '' : group.name,
-                        ),
+                        onTap: () => Navigator.of(
+                          context,
+                        ).pop(isSelected ? '' : group.name),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,

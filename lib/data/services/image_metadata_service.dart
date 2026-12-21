@@ -122,7 +122,9 @@ class ImageMetadataService {
     for (final chunk in chunks) {
       final entry = switch (chunk.type) {
         'tEXt' => _ImageMetadataPngCodec._decodeTextChunk(chunk.data),
-        'iTXt' => _ImageMetadataPngCodec._decodeInternationalTextChunk(chunk.data),
+        'iTXt' => _ImageMetadataPngCodec._decodeInternationalTextChunk(
+          chunk.data,
+        ),
         'zTXt' => _ImageMetadataPngCodec._decodeCompressedTextChunk(chunk.data),
         _ => null,
       };
@@ -657,7 +659,6 @@ class ImageMetadataService {
   }
 
   // ==================== 2.5 嵌入 NovelAI 生成元数据 ====================
-
 
   static Uint8List embedNovelAiMetadata({
     required Uint8List pngBytes,

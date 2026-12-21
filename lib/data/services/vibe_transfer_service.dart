@@ -159,8 +159,7 @@ class VibeTransferService {
       drawW = (v3TargetSize * srcRatio).round().clamp(1, v3TargetSize);
     }
 
-    final resized =
-        (decoded.width == drawW && decoded.height == drawH)
+    final resized = (decoded.width == drawW && decoded.height == drawH)
         ? decoded
         : img.copyResize(
             decoded,
@@ -261,8 +260,7 @@ class VibeTransferService {
     NaiVibeSourceType? sourceOverride,
   }) {
     final identifier = map['identifier']?.toString();
-    if (identifier == 'novelai-vibe-transfer-bundle' ||
-        map['vibes'] is List) {
+    if (identifier == 'novelai-vibe-transfer-bundle' || map['vibes'] is List) {
       final vibes = map['vibes'];
       if (vibes is! List) return const [];
       final results = <ParsedVibeData>[];

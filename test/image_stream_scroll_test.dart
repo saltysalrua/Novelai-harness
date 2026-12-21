@@ -246,7 +246,9 @@ void main() {
 
       // 目标图远在懒加载缓存之外 (尚未构建)，触发估算+二次居中路径
       final target = vm.canvas.gallery.last;
-      final targetIndex = vm.canvas.gallery.indexWhere((g) => g.id == target.id);
+      final targetIndex = vm.canvas.gallery.indexWhere(
+        (g) => g.id == target.id,
+      );
       controller.scrollToItem(targetIndex, target.id);
       await tester.pumpAndSettle();
 
@@ -292,7 +294,9 @@ void main() {
 
       // 紧邻视口内 (已构建) 的图：单次 ensureVisible 即居中
       final target = vm.canvas.gallery[1];
-      final targetIndex = vm.canvas.gallery.indexWhere((g) => g.id == target.id);
+      final targetIndex = vm.canvas.gallery.indexWhere(
+        (g) => g.id == target.id,
+      );
       controller.scrollToItem(targetIndex, target.id);
       await tester.pumpAndSettle();
 

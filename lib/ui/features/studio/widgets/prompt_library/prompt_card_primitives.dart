@@ -341,7 +341,10 @@ class _PromptCopyIconButtonState extends State<PromptCopyIconButton> {
               swapKey: _copied,
               enableBlur: false,
               child: _copied
-                  ? AppSuccessCheck(size: widget.iconSize, color: colors.success)
+                  ? AppSuccessCheck(
+                      size: widget.iconSize,
+                      color: colors.success,
+                    )
                   : Icon(
                       Icons.copy_outlined,
                       size: widget.iconSize,

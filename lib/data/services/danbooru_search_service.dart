@@ -364,8 +364,7 @@ class DanbooruSearchService {
     try {
       final parsed = jsonDecode(trimmed);
       if (parsed is Map) {
-        final detail =
-            parsed['error'] ?? parsed['detail'] ?? parsed['message'];
+        final detail = parsed['error'] ?? parsed['detail'] ?? parsed['message'];
         if (detail != null) {
           final text = detail.toString().trim();
           if (text.isNotEmpty) return text;

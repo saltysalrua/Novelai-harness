@@ -220,9 +220,15 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
         'Fate/Grand Order',
       );
       final illya = await TagDictionaryService.instance.search('伊莉雅', limit: 3);
-      expect(illya.any((r) => r.tag == 'fate/kaleid liner prisma illya'), isTrue);
+      expect(
+        illya.any((r) => r.tag == 'fate/kaleid liner prisma illya'),
+        isTrue,
+      );
 
-      final suspender = await TagDictionaryService.instance.search('背带', limit: 3);
+      final suspender = await TagDictionaryService.instance.search(
+        '背带',
+        limit: 3,
+      );
       expect(suspender.any((r) => r.tag == 'harness'), isTrue);
 
       // 2. 逗号次要释义“狐娘”仍可命中，且展示保持简洁首段
@@ -357,10 +363,10 @@ fox_girl\t146313\t狐狸女孩,狐娘\tkitsune_girl\t0
         expect(plan2, contains('VIRTUAL TABLE INDEX'));
         expect(plan2, isNot(contains('SCAN t')));
 
-        final q3 = buildTagMultiTokenFtsQuery(
-          const ['初音', 'miku'],
-          candidateLimit: 60,
-        );
+        final q3 = buildTagMultiTokenFtsQuery(const [
+          '初音',
+          'miku',
+        ], candidateLimit: 60);
         expect(q3, isNotNull);
         final plan3 = explainPlan(q3!.sql, q3.args);
         expect(plan3, contains('VIRTUAL TABLE INDEX'));

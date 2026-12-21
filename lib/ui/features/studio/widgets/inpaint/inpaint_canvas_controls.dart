@@ -1,4 +1,4 @@
-﻿part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_canvas_overlay.dart';
 
 /// 局部修复画板工具坞、费用标签与底部控制栏分部
 extension _InpaintCanvasControls on _InpaintRepairCanvasState {
@@ -425,7 +425,9 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                   iconSize: 15,
                   radius: btnRadius,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: vm.inpaint.canUndoMask ? vm.inpaint.undoMask : null,
+                  onPressed: vm.inpaint.canUndoMask
+                      ? vm.inpaint.undoMask
+                      : null,
                 ),
                 AppIconButton(
                   key: const Key('inpaint_redo_button'),
@@ -435,7 +437,9 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
                   iconSize: 15,
                   radius: btnRadius,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: vm.inpaint.canRedoMask ? vm.inpaint.redoMask : null,
+                  onPressed: vm.inpaint.canRedoMask
+                      ? vm.inpaint.redoMask
+                      : null,
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: _maskVisibleNotifier,
@@ -1127,7 +1131,9 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
         ? (isAiEdit ? l10n.dockAiEditing : l10n.dockInpainting)
         : (isAiEdit
               ? l10n.startAiEdit
-              : (vm.inpaint.hasResults ? l10n.inpaintRetry : l10n.startInpaint));
+              : (vm.inpaint.hasResults
+                    ? l10n.inpaintRetry
+                    : l10n.startInpaint));
     final ctaEnabled = hasImage && !isExecuting && !vm.isGenerating;
     final ctaBg = ctaEnabled ? colors.primary : colors.mutedBackground;
     final ctaFg = ctaEnabled ? colors.onPrimary : colors.textMuted;

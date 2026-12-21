@@ -130,16 +130,16 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
         }
         final raw = _controller.value;
         final isClosing = _controller.status == AnimationStatus.reverse;
-        final sizeT = (isClosing
-                ? AppMotionCurves.morphOut.transform(raw)
-                : AppMotionCurves.smoothOut.transform(raw))
-            .clamp(0.0, 1.0);
+        final sizeT =
+            (isClosing
+                    ? AppMotionCurves.morphOut.transform(raw)
+                    : AppMotionCurves.smoothOut.transform(raw))
+                .clamp(0.0, 1.0);
         final scaleCurve = isClosing
             ? AppMotionCurves.morphOut
             : AppMotionCurves.tactileBounce;
         final scaleT = scaleCurve.transform(raw);
-        final scale =
-            widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
+        final scale = widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
         final opacity = AppMotionCurves.smoothOut
             .transform(raw)
             .clamp(0.0, 1.0);

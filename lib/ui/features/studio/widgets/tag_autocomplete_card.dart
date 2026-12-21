@@ -409,9 +409,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
             height: barHeight,
             decoration: BoxDecoration(
               color: colors.cardBackground,
-              border: Border(
-                top: BorderSide(color: colors.borderDefault),
-              ),
+              border: Border(top: BorderSide(color: colors.borderDefault)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.08),
@@ -439,11 +437,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(
-                  width: 1,
-                  height: 22,
-                  color: colors.borderSubtle,
-                ),
+                Container(width: 1, height: 22, color: colors.borderSubtle),
                 if (suggestions.length > 1)
                   InkWell(
                     onTap: onToggleExpand,

@@ -112,30 +112,33 @@ void main() {
       },
     );
 
-    test('style entry toJson and fromJson round-trip keeps affixes and negativePrompt', () {
-      final original = PromptComboEntry(
-        id: 'style_100',
-        title: '水彩厚涂',
-        category: '风格',
-        prefixPrompt: 'artist:foo, watercolor style',
-        suffixPrompt: 'very aesthetic, soft lighting',
-        negativePrompt: '3d, photorealistic',
-        createdAt: DateTime(2026, 8, 1),
-        updatedAt: DateTime(2026, 8, 2),
-        tags: ['watercolor'],
-      );
+    test(
+      'style entry toJson and fromJson round-trip keeps affixes and negativePrompt',
+      () {
+        final original = PromptComboEntry(
+          id: 'style_100',
+          title: '水彩厚涂',
+          category: '风格',
+          prefixPrompt: 'artist:foo, watercolor style',
+          suffixPrompt: 'very aesthetic, soft lighting',
+          negativePrompt: '3d, photorealistic',
+          createdAt: DateTime(2026, 8, 1),
+          updatedAt: DateTime(2026, 8, 2),
+          tags: ['watercolor'],
+        );
 
-      final json = original.toJson();
-      expect(json['prefixPrompt'], 'artist:foo, watercolor style');
-      expect(json['suffixPrompt'], 'very aesthetic, soft lighting');
-      expect(json['negativePrompt'], '3d, photorealistic');
+        final json = original.toJson();
+        expect(json['prefixPrompt'], 'artist:foo, watercolor style');
+        expect(json['suffixPrompt'], 'very aesthetic, soft lighting');
+        expect(json['negativePrompt'], '3d, photorealistic');
 
-      final reconstructed = PromptComboEntry.fromJson(json);
-      expect(reconstructed.prefixPrompt, original.prefixPrompt);
-      expect(reconstructed.suffixPrompt, original.suffixPrompt);
-      expect(reconstructed.negativePrompt, original.negativePrompt);
-      expect(reconstructed.hasEffectiveContent, isTrue);
-    });
+        final reconstructed = PromptComboEntry.fromJson(json);
+        expect(reconstructed.prefixPrompt, original.prefixPrompt);
+        expect(reconstructed.suffixPrompt, original.suffixPrompt);
+        expect(reconstructed.negativePrompt, original.negativePrompt);
+        expect(reconstructed.hasEffectiveContent, isTrue);
+      },
+    );
 
     test('toJson and fromJson round-trip keeps values intact', () {
       final original = PromptComboEntry(
@@ -420,7 +423,10 @@ void main() {
         expect(entry.vibeReferences.single.rawImagePath, isNull);
         expect(entry.vibeReferences.single.thumbnailPath, isNull);
         expect(
-          entry.vibeReferences.single.encodingsByModel['nai-diffusion-4-5-full'],
+          entry
+              .vibeReferences
+              .single
+              .encodingsByModel['nai-diffusion-4-5-full'],
           'ENCODED_VEC',
         );
 
@@ -557,15 +563,16 @@ void main() {
         expect(match.insertText, contains('watercolor style'));
         expect(match.isPromptCombo, isTrue);
 
-      // 角色分类条目 (如 初音未来) 同样支持补全，且 insertText 仅为主提示词
-      final charMatches = service.searchAsSuggestions('初音');
-      expect(charMatches.isNotEmpty, isTrue);
-      final charMatch = charMatches.first;
-      expect(charMatch.tag, '初音未来 (Hatsune Miku)');
-      expect(charMatch.customCategoryLabel, '角色');
-      expect(charMatch.insertText, contains('hatsune miku'));
-      expect(charMatch.isPromptCombo, isTrue);
-    });
+        // 角色分类条目 (如 初音未来) 同样支持补全，且 insertText 仅为主提示词
+        final charMatches = service.searchAsSuggestions('初音');
+        expect(charMatches.isNotEmpty, isTrue);
+        final charMatch = charMatches.first;
+        expect(charMatch.tag, '初音未来 (Hatsune Miku)');
+        expect(charMatch.customCategoryLabel, '角色');
+        expect(charMatch.insertText, contains('hatsune miku'));
+        expect(charMatch.isPromptCombo, isTrue);
+      },
+    );
 
     test(
       'applyPromptCombo asStyle populates affixes and negative prompt with replace/append and legacy fallback',
@@ -674,107 +681,124 @@ void main() {
       ),
     ];
 
-    test('extractActiveCharacterMention detects @ query and skips emails/spaces', () {
-      final m1 = extractActiveCharacterMention('画一下 @初音', 7);
-      expect(m1, isNotNull);
-      expect(m1!.atIndex, 4);
-      expect(m1.query, '初音');
+    test(
+      'extractActiveCharacterMention detects @ query and skips emails/spaces',
+      () {
+        final m1 = extractActiveCharacterMention('画一下 @初音', 7);
+        expect(m1, isNotNull);
+        expect(m1!.atIndex, 4);
+        expect(m1.query, '初音');
 
-      final mEmpty = extractActiveCharacterMention('@', 1);
-      expect(mEmpty, isNotNull);
-      expect(mEmpty!.query, '');
+        final mEmpty = extractActiveCharacterMention('@', 1);
+        expect(mEmpty, isNotNull);
+        expect(mEmpty!.query, '');
 
-      expect(extractActiveCharacterMention('user@example.com', 16), isNull);
-      expect(extractActiveCharacterMention('画 @[初音未来] 在海边', 15), isNull);
-    });
+        expect(extractActiveCharacterMention('user@example.com', 16), isNull);
+        expect(extractActiveCharacterMention('画 @[初音未来] 在海边', 15), isNull);
+      },
+    );
 
-    test('matchCharacterMentionSuggestions filters characters only and ranks favorites', () {
-      final all = matchCharacterMentionSuggestions('', entries);
-      expect(all.any((e) => e.id == 's_wc'), isFalse);
-      expect(all.first.id, 'c_miku');
+    test(
+      'matchCharacterMentionSuggestions filters characters only and ranks favorites',
+      () {
+        final all = matchCharacterMentionSuggestions('', entries);
+        expect(all.any((e) => e.id == 's_wc'), isFalse);
+        expect(all.first.id, 'c_miku');
 
-      final byTag = matchCharacterMentionSuggestions('vocaloid', entries);
-      expect(byTag.single.id, 'c_miku');
-    });
+        final byTag = matchCharacterMentionSuggestions('vocaloid', entries);
+        expect(byTag.single.id, 'c_miku');
+      },
+    );
 
-    test('extractLinkedCharacters and removeCharacterMention handle @[title]', () {
-      final text = '帮我画 ${formatCharacterMention('初音未来 (Hatsune Miku)')} 和镜音铃';
-      final linked = extractLinkedCharacters(text, entries);
-      expect(linked.map((e) => e.id), ['c_miku']);
+    test(
+      'extractLinkedCharacters and removeCharacterMention handle @[title]',
+      () {
+        final text =
+            '帮我画 ${formatCharacterMention('初音未来 (Hatsune Miku)')} 和镜音铃';
+        final linked = extractLinkedCharacters(text, entries);
+        expect(linked.map((e) => e.id), ['c_miku']);
 
-      final cleaned = removeCharacterMention(text, entries.first);
-      expect(cleaned, '帮我画 和镜音铃');
-    });
+        final cleaned = removeCharacterMention(text, entries.first);
+        expect(cleaned, '帮我画 和镜音铃');
+      },
+    );
 
-    test('resolveLibraryCharactersForMessage resolves explicit, implicit alias, and sanitizes banned words', () {
-      final ctx1 = resolveLibraryCharactersForMessage(
-        '让 Hatsune Miku 和 @[镜音铃] 一起喝奶茶',
-        entries,
-        sanitizeText: (s) => s.replaceAll('secret_tag', '').replaceAll('secret_uc', ''),
-      );
-      expect(ctx1, isNotNull);
-      expect(ctx1, contains('<library_characters>'));
-      expect(ctx1, contains('hatsune miku, aqua hair'));
-      expect(ctx1, contains('kagamine rin, blonde hair'));
-      expect(ctx1, isNot(contains('secret_tag')));
-      expect(ctx1, isNot(contains('secret_uc')));
+    test(
+      'resolveLibraryCharactersForMessage resolves explicit, implicit alias, and sanitizes banned words',
+      () {
+        final ctx1 = resolveLibraryCharactersForMessage(
+          '让 Hatsune Miku 和 @[镜音铃] 一起喝奶茶',
+          entries,
+          sanitizeText: (s) =>
+              s.replaceAll('secret_tag', '').replaceAll('secret_uc', ''),
+        );
+        expect(ctx1, isNotNull);
+        expect(ctx1, contains('<library_characters>'));
+        expect(ctx1, contains('hatsune miku, aqua hair'));
+        expect(ctx1, contains('kagamine rin, blonde hair'));
+        expect(ctx1, isNot(contains('secret_tag')));
+        expect(ctx1, isNot(contains('secret_uc')));
 
-      // 单字符名称 'K' 不得误触发隐式关联
-      final ctxNoShort = resolveLibraryCharactersForMessage(
-        'ok let us draw a cat',
-        entries,
-      );
-      expect(ctxNoShort, isNull);
-    });
+        // 单字符名称 'K' 不得误触发隐式关联
+        final ctxNoShort = resolveLibraryCharactersForMessage(
+          'ok let us draw a cat',
+          entries,
+        );
+        expect(ctxNoShort, isNull);
+      },
+    );
 
-    test('ChatMentionTextController encodes/decodes inline atomic tokens without drift', () {
-      var loaded = <PromptComboEntry>[];
-      final controller = ChatMentionTextController(
-        entriesProvider: () => loaded,
-      );
-      addTearDown(controller.dispose);
+    test(
+      'ChatMentionTextController encodes/decodes inline atomic tokens without drift',
+      () {
+        var loaded = <PromptComboEntry>[];
+        final controller = ChatMentionTextController(
+          entriesProvider: () => loaded,
+        );
+        addTearDown(controller.dispose);
 
-      // 词库未加载前保留纯文本，加载后 upgradeRawMentions 原地升级并保持光标正确
-      controller.setSerializedText('画 @[镜音铃] 在海边');
-      expect(controller.text, '画 @[镜音铃] 在海边');
+        // 词库未加载前保留纯文本，加载后 upgradeRawMentions 原地升级并保持光标正确
+        controller.setSerializedText('画 @[镜音铃] 在海边');
+        expect(controller.text, '画 @[镜音铃] 在海边');
 
-      loaded = entries;
-      controller.upgradeRawMentions();
-      expect(controller.text.length, 7); // '画 ' + 1 占位符 + ' 在海边'
-      expect(controller.toSerializedText(), '画 @[镜音铃] 在海边');
-      expect(controller.selection.baseOffset, 7);
+        loaded = entries;
+        controller.upgradeRawMentions();
+        expect(controller.text.length, 7); // '画 ' + 1 占位符 + ' 在海边'
+        expect(controller.toSerializedText(), '画 @[镜音铃] 在海边');
+        expect(controller.selection.baseOffset, 7);
 
-      // 插入第二个角色并校验范围序列化与原子移除
-      controller.insertMention(
-        '初音未来 (Hatsune Miku)',
-        replaceStart: 7,
-        replaceEnd: 7,
-      );
-      expect(
-        controller.toSerializedText(),
-        '画 @[镜音铃] 在海边@[初音未来 (Hatsune Miku)] ',
-      );
-      expect(controller.containsMentionInRange(0, controller.text.length), isTrue);
-      expect(controller.serializeRange(2, 3), '@[镜音铃]');
+        // 插入第二个角色并校验范围序列化与原子移除
+        controller.insertMention(
+          '初音未来 (Hatsune Miku)',
+          replaceStart: 7,
+          replaceEnd: 7,
+        );
+        expect(
+          controller.toSerializedText(),
+          '画 @[镜音铃] 在海边@[初音未来 (Hatsune Miku)] ',
+        );
+        expect(
+          controller.containsMentionInRange(0, controller.text.length),
+          isTrue,
+        );
+        expect(controller.serializeRange(2, 3), '@[镜音铃]');
 
-      // 在占位符后直接输入 @ 不会把占位符误并入查询，也不会阻断新提及
-      final withAt = '${controller.text}@初';
-      final active = extractActiveCharacterMention(withAt, withAt.length);
-      expect(active, isNotNull);
-      expect(active!.query, '初');
+        // 在占位符后直接输入 @ 不会把占位符误并入查询，也不会阻断新提及
+        final withAt = '${controller.text}@初';
+        final active = extractActiveCharacterMention(withAt, withAt.length);
+        expect(active, isNotNull);
+        expect(active!.query, '初');
 
-      // 点击卡片删除后，顺带清理多余空格且保留后续文本
-      controller.removeTokenAt(2);
-      expect(
-        controller.toSerializedText(),
-        '画 在海边@[初音未来 (Hatsune Miku)] ',
-      );
+        // 点击卡片删除后，顺带清理多余空格且保留后续文本
+        controller.removeTokenAt(2);
+        expect(controller.toSerializedText(), '画 在海边@[初音未来 (Hatsune Miku)] ');
 
-      // clearAll 后状态重置
-      controller.clearAll();
-      expect(controller.text, isEmpty);
-      expect(controller.toSerializedText(), isEmpty);
-    });
+        // clearAll 后状态重置
+        controller.clearAll();
+        expect(controller.text, isEmpty);
+        expect(controller.toSerializedText(), isEmpty);
+      },
+    );
   });
 
   group('Prompt Library Inbox Tests', () {
@@ -841,15 +865,73 @@ void main() {
       'inbox persistence, image reference safety across combo promotion and sync cleanup',
       () async {
         final imgBytes = Uint8List.fromList([
-          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-          0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-          0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-          0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-          0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-          0x42, 0x60, 0x82,
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          0x00,
+          0x00,
+          0x00,
+          0x0D,
+          0x49,
+          0x48,
+          0x44,
+          0x52,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x08,
+          0x06,
+          0x00,
+          0x00,
+          0x00,
+          0x1F,
+          0x15,
+          0xC4,
+          0x89,
+          0x00,
+          0x00,
+          0x00,
+          0x0A,
+          0x49,
+          0x44,
+          0x41,
+          0x54,
+          0x78,
+          0x9C,
+          0x63,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x05,
+          0x00,
+          0x01,
+          0x0D,
+          0x0A,
+          0x2D,
+          0xB4,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x49,
+          0x45,
+          0x4E,
+          0x44,
+          0xAE,
+          0x42,
+          0x60,
+          0x82,
         ]);
 
         final sharedImgPath = await service.savePreviewImageBytes(
@@ -925,15 +1007,73 @@ void main() {
         addTearDown(vm.dispose);
 
         final pngBytes = Uint8List.fromList([
-          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-          0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-          0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-          0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-          0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-          0x42, 0x60, 0x82,
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          0x00,
+          0x00,
+          0x00,
+          0x0D,
+          0x49,
+          0x48,
+          0x44,
+          0x52,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x08,
+          0x06,
+          0x00,
+          0x00,
+          0x00,
+          0x1F,
+          0x15,
+          0xC4,
+          0x89,
+          0x00,
+          0x00,
+          0x00,
+          0x0A,
+          0x49,
+          0x44,
+          0x41,
+          0x54,
+          0x78,
+          0x9C,
+          0x63,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x05,
+          0x00,
+          0x01,
+          0x0D,
+          0x0A,
+          0x2D,
+          0xB4,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x49,
+          0x45,
+          0x4E,
+          0x44,
+          0xAE,
+          0x42,
+          0x60,
+          0x82,
         ]);
 
         final generated = NaiGeneratedImage(
@@ -1109,10 +1249,10 @@ void main() {
         expect(groups.length, 1);
         expect(groups.single.name, '小祈');
         expect(groups.single.count, 3);
-        expect(
-          resolveSeriesSiblings(formA, all).map((e) => e.id),
-          ['inori_twintail', 'inori_swim'],
-        );
+        expect(resolveSeriesSiblings(formA, all).map((e) => e.id), [
+          'inori_twintail',
+          'inori_swim',
+        ]);
 
         // 2. Explicit @[系列:小祈] injects all forms in the series
         final seriesCtx = resolveLibraryCharactersForMessage(
@@ -1183,7 +1323,8 @@ void main() {
       // 简单的确定性词袋向量：维度0=白丝/水手服，维度1=雨夜/赛博，维度2=夜晚氛围
       List<double> fakeEmbed(String text) {
         final t = text.toLowerCase();
-        final v0 = (t.contains('white') || t.contains('白丝') || t.contains('水手服'))
+        final v0 =
+            (t.contains('white') || t.contains('白丝') || t.contains('水手服'))
             ? 1.0
             : 0.05;
         final v1 = (t.contains('cyber') || t.contains('雨夜') || t.contains('霓虹'))
@@ -1349,9 +1490,13 @@ void main() {
       );
       await cfgSvc.saveConfig(const AppConfig(semanticSearch: semantic));
 
-      expect(secrets.values, containsAll(['secret-emb-key', 'secret-rerank-key']));
+      expect(
+        secrets.values,
+        containsAll(['secret-emb-key', 'secret-rerank-key']),
+      );
       final prefs = await SharedPreferences.getInstance();
-      final rawJson = prefs.getString('novelai_semantic_search_config_json') ?? '';
+      final rawJson =
+          prefs.getString('novelai_semantic_search_config_json') ?? '';
       expect(rawJson, isNot(contains('secret-emb-key')));
       expect(rawJson, isNot(contains('secret-rerank-key')));
 
@@ -1359,49 +1504,52 @@ void main() {
       expect(loaded.semanticSearch, semantic);
     });
 
-    test('cleanupStaleFiles removes stale .tmp and orphaned previews safely, skipping when JSON is corrupt', () async {
-      final dir = Directory.systemTemp.createTempSync('pl_cleanup_');
-      addTearDown(() => dir.deleteSync(recursive: true));
+    test(
+      'cleanupStaleFiles removes stale .tmp and orphaned previews safely, skipping when JSON is corrupt',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('pl_cleanup_');
+        addTearDown(() => dir.deleteSync(recursive: true));
 
-      final svc = PromptLibraryService.instance;
-      svc.setCustomStorageDirectory(dir.path);
-      addTearDown(() => svc.setCustomStorageDirectory(null));
+        final svc = PromptLibraryService.instance;
+        svc.setCustomStorageDirectory(dir.path);
+        addTearDown(() => svc.setCustomStorageDirectory(null));
 
-      final keepPreview = await svc.savePreviewImageBytes(
-        Uint8List.fromList([1, 2, 3, 4]),
-      );
-      final orphanPreview = await svc.savePreviewImageBytes(
-        Uint8List.fromList([5, 6, 7, 8]),
-      );
-      final now = DateTime.now();
-      await svc.saveEntries([
-        PromptComboEntry(
-          id: 'e1',
-          title: 'Keep',
-          category: '风格',
-          prompt: '1girl',
-          previewImagePath: keepPreview,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ]);
-      final staleTmp = File('${dir.path}/prompt_library.json.999.1.tmp')
-        ..writeAsStringSync('partial');
+        final keepPreview = await svc.savePreviewImageBytes(
+          Uint8List.fromList([1, 2, 3, 4]),
+        );
+        final orphanPreview = await svc.savePreviewImageBytes(
+          Uint8List.fromList([5, 6, 7, 8]),
+        );
+        final now = DateTime.now();
+        await svc.saveEntries([
+          PromptComboEntry(
+            id: 'e1',
+            title: 'Keep',
+            category: '风格',
+            prompt: '1girl',
+            previewImagePath: keepPreview,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+        final staleTmp = File('${dir.path}/prompt_library.json.999.1.tmp')
+          ..writeAsStringSync('partial');
 
-      final removed = await svc.cleanupStaleFiles(minAge: Duration.zero);
-      expect(removed, 2);
-      expect(staleTmp.existsSync(), isFalse);
-      expect(File(keepPreview!).existsSync(), isTrue);
-      expect(File(orphanPreview!).existsSync(), isFalse);
+        final removed = await svc.cleanupStaleFiles(minAge: Duration.zero);
+        expect(removed, 2);
+        expect(staleTmp.existsSync(), isFalse);
+        expect(File(keepPreview!).existsSync(), isTrue);
+        expect(File(orphanPreview!).existsSync(), isFalse);
 
-      // 损坏的 JSON 文件不得触发误删预览图
-      File('${dir.path}/prompt_library.json').writeAsStringSync('{corrupt');
-      final removedWhenCorrupt = await svc.cleanupStaleFiles(
-        minAge: Duration.zero,
-      );
-      expect(removedWhenCorrupt, 0);
-      expect(File(keepPreview).existsSync(), isTrue);
-    });
+        // 损坏的 JSON 文件不得触发误删预览图
+        File('${dir.path}/prompt_library.json').writeAsStringSync('{corrupt');
+        final removedWhenCorrupt = await svc.cleanupStaleFiles(
+          minAge: Duration.zero,
+        );
+        expect(removedWhenCorrupt, 0);
+        expect(File(keepPreview).existsSync(), isTrue);
+      },
+    );
   });
 
   group('PromptLibrarySearchService 缓存索引与惰性中文翻译', () {
@@ -1545,10 +1693,10 @@ void main() {
 
       // 修改 m1 的 prompt 和 updatedAt，仅重建 m1，复用 m2
       final e1Edited = e1.copyWith(prompt: 'gamma_tag', updatedAt: t2);
-      final editedHits = PromptLibrarySearchService.searchEntries(
-        [e1Edited, e2],
-        query: 'gamma',
-      );
+      final editedHits = PromptLibrarySearchService.searchEntries([
+        e1Edited,
+        e2,
+      ], query: 'gamma');
       expect(editedHits.map((h) => h.entry.id), ['m1']);
       expect(PromptLibrarySearchService.debugBaseIndexBuildCount, 3);
 

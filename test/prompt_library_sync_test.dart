@@ -165,7 +165,11 @@ class _FakeCloudflareSyncServer {
           missing.add(h);
         }
       }
-      return _jsonResponse({'ok': true, 'existing': existing, 'missing': missing});
+      return _jsonResponse({
+        'ok': true,
+        'existing': existing,
+        'missing': missing,
+      });
     }
 
     final imgMatch = RegExp(r'^/api/images/([a-f0-9]{64})$').firstMatch(path);
@@ -175,7 +179,10 @@ class _FakeCloudflareSyncServer {
         final bytes = req.bodyBytes;
         final actual = sha256.convert(bytes).toString();
         if (actual != hash) {
-          return _jsonResponse({'ok': false, 'error': 'SHA-256 mismatch'}, status: 400);
+          return _jsonResponse({
+            'ok': false,
+            'error': 'SHA-256 mismatch',
+          }, status: 400);
         }
         images[hash] = (
           bytes: bytes,
@@ -188,7 +195,10 @@ class _FakeCloudflareSyncServer {
       if (req.method == 'GET') {
         final img = images[hash];
         if (img == null) {
-          return _jsonResponse({'ok': false, 'error': 'Not found'}, status: 404);
+          return _jsonResponse({
+            'ok': false,
+            'error': 'Not found',
+          }, status: 404);
         }
         imageDownloadCount++;
         return http.Response.bytes(
@@ -205,10 +215,36 @@ class _FakeCloudflareSyncServer {
 
 Uint8List _samplePngBytes(int marker) {
   return Uint8List.fromList([
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-    0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-    0x08, 0x06, 0x00, 0x00, 0x00, marker,
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x0D,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x08,
+    0x06,
+    0x00,
+    0x00,
+    0x00,
+    marker,
   ]);
 }
 
@@ -420,22 +456,24 @@ void main() {
       } catch (_) {}
     });
 
-    test('testConnection rejects wrong token and returns stats on valid token',
-        () async {
-      await expectLater(
-        () => syncA.testConnection(
-          const PromptLibrarySyncConfig(
-            endpoint: 'https://sync.example.com',
-            token: 'wrong-token',
+    test(
+      'testConnection rejects wrong token and returns stats on valid token',
+      () async {
+        await expectLater(
+          () => syncA.testConnection(
+            const PromptLibrarySyncConfig(
+              endpoint: 'https://sync.example.com',
+              token: 'wrong-token',
+            ),
           ),
-        ),
-        throwsA(isA<PromptLibrarySyncException>()),
-      );
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
 
-      final health = await syncA.testConnection(syncConfig);
-      expect(health.namespace, 'default');
-      expect(health.activeEntries, 0);
-    });
+        final health = await syncA.testConnection(syncConfig);
+        expect(health.namespace, 'default');
+        expect(health.activeEntries, 0);
+      },
+    );
 
     test(
       'syncs entries + deduplicated preview images, propagates edits & tombstones, and prunes orphaned files',
@@ -616,7 +654,9 @@ void main() {
                 }),
               ),
               200,
-              headers: const {'content-type': 'application/json; charset=utf-8'},
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
             );
           }
           if (req.method == 'POST' && req.url.path == '/api/sync/push') {
@@ -629,7 +669,9 @@ void main() {
                 }),
               ),
               400,
-              headers: const {'content-type': 'application/json; charset=utf-8'},
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
             );
           }
           return http.Response('not found', 404);
@@ -645,7 +687,11 @@ void main() {
           throwsA(
             isA<PromptLibrarySyncException>()
                 .having((e) => e.statusCode, 'statusCode', 400)
-                .having((e) => e.message, 'message', contains('npm run deploy')),
+                .having(
+                  (e) => e.message,
+                  'message',
+                  contains('npm run deploy'),
+                ),
           ),
         );
       },
@@ -942,7 +988,10 @@ void main() {
         expect(entryB.preciseReferences.length, 1);
         expect(entryB.preciseReferences.first.type, NaiPreciseRefType.outfit);
         expect(entryB.preciseReferences.first.strength, 1.75);
-        expect(File(entryB.preciseReferences.first.imagePath).existsSync(), isTrue);
+        expect(
+          File(entryB.preciseReferences.first.imagePath).existsSync(),
+          isTrue,
+        );
         expect(
           await File(entryB.preciseReferences.first.imagePath).readAsBytes(),
           equals(refBytes),
@@ -951,11 +1000,17 @@ void main() {
         expect(entryB.vibeReferences.length, 1);
         expect(entryB.vibeReferences.first.displayName, 'Soft Glow');
         expect(
-          entryB.vibeReferences.first.encodingsByModel['nai-diffusion-4-5-full'],
+          entryB
+              .vibeReferences
+              .first
+              .encodingsByModel['nai-diffusion-4-5-full'],
           'ENCODED_VIBE_DATA',
         );
         expect(entryB.vibeReferences.first.rawImagePath, isNotNull);
-        expect(File(entryB.vibeReferences.first.rawImagePath!).existsSync(), isTrue);
+        expect(
+          File(entryB.vibeReferences.first.rawImagePath!).existsSync(),
+          isTrue,
+        );
         expect(
           await File(entryB.vibeReferences.first.rawImagePath!).readAsBytes(),
           equals(vibeBytes),
@@ -1027,10 +1082,7 @@ void main() {
         await vm.init();
         // Wait for startup background auto-sync to complete
         await Future<void>.delayed(const Duration(milliseconds: 120));
-        expect(
-          vm.library.entries.any((e) => e.id == 'remote_seed'),
-          isTrue,
-        );
+        expect(vm.library.entries.any((e) => e.id == 'remote_seed'), isTrue);
 
         // Rapid local mutations should debounce into automatic push
         final now = DateTime.now();
@@ -1090,7 +1142,9 @@ void main() {
     test(
       'sync round-trip preserves characterPrompts and linkedEntryIds across devices',
       () async {
-        final server = _FakeCloudflareSyncServer(expectedToken: 'tok-char-link');
+        final server = _FakeCloudflareSyncServer(
+          expectedToken: 'tok-char-link',
+        );
         final dirA = Directory.systemTemp.createTempSync('sync_char_a_');
         final dirB = Directory.systemTemp.createTempSync('sync_char_b_');
         addTearDown(() {
@@ -1137,7 +1191,8 @@ void main() {
         final pullRes = await syncSvc.sync(cfg);
         expect(pullRes.pulledEntries, 1);
 
-        final pulled = (await PromptLibraryService.instance.loadEntries()).single;
+        final pulled =
+            (await PromptLibraryService.instance.loadEntries()).single;
         expect(pulled.id, 'scene_multi');
         expect(pulled.series, '祈酱日常');
         expect(pulled.characterPrompts.length, 1);
@@ -1182,10 +1237,7 @@ void main() {
         expect(reloaded.inboxOrganizerThinkingEffort, 'low');
         expect(reloaded.inboxOrganizerExcludedCategories, ['构图', '环境']);
         expect(reloaded.inboxOrganizerPresetId, 'v5-architect-preset');
-        expect(
-          reloaded.inboxOrganizerCustomInstructions,
-          '优先保留画师标签，不要翻译角色英文名',
-        );
+        expect(reloaded.inboxOrganizerCustomInstructions, '优先保留画师标签，不要翻译角色英文名');
 
         final syncSvc = PromptLibrarySyncService(
           libraryService: PromptLibraryService.instance,
@@ -1350,59 +1402,78 @@ void main() {
   });
 
   group('CloudSync v2 Crypto, Codecs & Full-Scope Batch Protocol', () {
-    test('CloudSyncCrypto passes RFC 8439 ChaCha20 vector and rejects wrong key or tampered MAC', () {
-      // RFC 8439 Section 2.4.2 test vector
-      final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
-      final nonce = Uint8List.fromList([
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4a, 0x00, 0x00, 0x00, 0x00,
-      ]);
-      final plaintext = Uint8List.fromList(
-        utf8.encode(
-          "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
-        ),
-      );
-      final cipher = CloudSyncCrypto.chacha20Xor(
-        key: key,
-        nonce: nonce,
-        counter: 1,
-        input: plaintext,
-      );
-      final hex = cipher
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join();
-      expect(
-        hex.startsWith('6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b'),
-        isTrue,
-      );
+    test(
+      'CloudSyncCrypto passes RFC 8439 ChaCha20 vector and rejects wrong key or tampered MAC',
+      () {
+        // RFC 8439 Section 2.4.2 test vector
+        final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
+        final nonce = Uint8List.fromList([
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x4a,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+        ]);
+        final plaintext = Uint8List.fromList(
+          utf8.encode(
+            "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
+          ),
+        );
+        final cipher = CloudSyncCrypto.chacha20Xor(
+          key: key,
+          nonce: nonce,
+          counter: 1,
+          input: plaintext,
+        );
+        final hex = cipher
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join();
+        expect(
+          hex.startsWith(
+            '6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b',
+          ),
+          isTrue,
+        );
 
-      final env = CloudSyncCrypto.encryptJson(
-        {'novelAiKey': 'pst-secret-key', 'nested': {'k': 1}},
-        passphrase: 'my-strong-passphrase',
-        iterations: 2000,
-      );
-      final restored = CloudSyncCrypto.decryptJson(
-        env,
-        passphrase: 'my-strong-passphrase',
-      );
-      expect(restored['novelAiKey'], 'pst-secret-key');
-
-      expect(
-        () => CloudSyncCrypto.decryptJson(env, passphrase: 'wrong-pass'),
-        throwsA(isA<CloudSyncCryptoException>()),
-      );
-
-      final tampered = Map<String, dynamic>.from(env);
-      final ctBytes = Uint8List.fromList(base64Decode(env['ct'] as String));
-      ctBytes[0] ^= 0x01;
-      tampered['ct'] = base64Encode(ctBytes);
-      expect(
-        () => CloudSyncCrypto.decryptJson(
-          tampered,
+        final env = CloudSyncCrypto.encryptJson(
+          {
+            'novelAiKey': 'pst-secret-key',
+            'nested': {'k': 1},
+          },
           passphrase: 'my-strong-passphrase',
-        ),
-        throwsA(isA<CloudSyncCryptoException>()),
-      );
-    });
+          iterations: 2000,
+        );
+        final restored = CloudSyncCrypto.decryptJson(
+          env,
+          passphrase: 'my-strong-passphrase',
+        );
+        expect(restored['novelAiKey'], 'pst-secret-key');
+
+        expect(
+          () => CloudSyncCrypto.decryptJson(env, passphrase: 'wrong-pass'),
+          throwsA(isA<CloudSyncCryptoException>()),
+        );
+
+        final tampered = Map<String, dynamic>.from(env);
+        final ctBytes = Uint8List.fromList(base64Decode(env['ct'] as String));
+        ctBytes[0] ^= 0x01;
+        tampered['ct'] = base64Encode(ctBytes);
+        expect(
+          () => CloudSyncCrypto.decryptJson(
+            tampered,
+            passphrase: 'my-strong-passphrase',
+          ),
+          throwsA(isA<CloudSyncCryptoException>()),
+        );
+      },
+    );
 
     test(
       'CloudSyncCrypto async isolate helpers round-trip, preserve CloudSyncCryptoException, and keep main isolate timers responsive',
@@ -1477,109 +1548,113 @@ void main() {
       },
     );
 
-    test('CloudSyncCodecs redacts secrets and preserves local-only keys & stdio MCP on apply', () {
-      final localCfg = AppConfig(
-        novelAiKey: 'local-nai-secret',
-        saveDirectory: r'D:\LocalOnly\Images',
-        comfyUiBaseUrl: 'http://192.168.1.9:8188',
-        llmProviders: [
-          LlmProviderConfig.defaultDeepSeekProvider.copyWith(
-            apiKey: 'sk-local-deepseek',
-          ),
-        ],
-        mcpServers: const [
-          McpServerConfig(
-            id: 'local_stdio',
-            name: 'Local Stdio',
-            transport: McpTransportType.stdio,
-            command: 'npx',
-            args: ['-y', 'demo'],
-          ),
-          McpServerConfig(
-            id: 'remote_http',
-            name: 'Remote HTTP',
-            transport: McpTransportType.http,
-            url: 'https://mcp.example.com/sse',
-            headers: {
-              'Authorization': 'Bearer secret-token',
-              'X-Custom-Mode': 'fast',
-            },
-          ),
-        ],
-      );
+    test(
+      'CloudSyncCodecs redacts secrets and preserves local-only keys & stdio MCP on apply',
+      () {
+        final localCfg = AppConfig(
+          novelAiKey: 'local-nai-secret',
+          saveDirectory: r'D:\LocalOnly\Images',
+          comfyUiBaseUrl: 'http://192.168.1.9:8188',
+          llmProviders: [
+            LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+              apiKey: 'sk-local-deepseek',
+            ),
+          ],
+          mcpServers: const [
+            McpServerConfig(
+              id: 'local_stdio',
+              name: 'Local Stdio',
+              transport: McpTransportType.stdio,
+              command: 'npx',
+              args: ['-y', 'demo'],
+            ),
+            McpServerConfig(
+              id: 'remote_http',
+              name: 'Remote HTTP',
+              transport: McpTransportType.http,
+              url: 'https://mcp.example.com/sse',
+              headers: {
+                'Authorization': 'Bearer secret-token',
+                'X-Custom-Mode': 'fast',
+              },
+            ),
+          ],
+        );
 
-      final prefs = CloudSyncCodecs.extractSyncablePreferences(localCfg);
-      expect(prefs.containsKey('saveDirectory'), isFalse);
-      expect(prefs.containsKey('novelAiKey'), isFalse);
-      expect(prefs.containsKey('comfyUiBaseUrl'), isFalse);
+        final prefs = CloudSyncCodecs.extractSyncablePreferences(localCfg);
+        expect(prefs.containsKey('saveDirectory'), isFalse);
+        expect(prefs.containsKey('novelAiKey'), isFalse);
+        expect(prefs.containsKey('comfyUiBaseUrl'), isFalse);
 
-      final redacted = CloudSyncCodecs.extractRedactedProviderProfiles(localCfg);
-      final provList = redacted['llmProviders'] as List;
-      expect((provList.first as Map)['apiKey'], '');
-      final mcpList = redacted['httpMcpServers'] as List;
-      expect(mcpList.length, 1);
-      final httpHeaders = (mcpList.first as Map)['headers'] as Map;
-      expect(httpHeaders.containsKey('Authorization'), isFalse);
-      expect(httpHeaders['X-Custom-Mode'], 'fast');
+        final redacted = CloudSyncCodecs.extractRedactedProviderProfiles(
+          localCfg,
+        );
+        final provList = redacted['llmProviders'] as List;
+        expect((provList.first as Map)['apiKey'], '');
+        final mcpList = redacted['httpMcpServers'] as List;
+        expect(mcpList.length, 1);
+        final httpHeaders = (mcpList.first as Map)['headers'] as Map;
+        expect(httpHeaders.containsKey('Authorization'), isFalse);
+        expect(httpHeaders['X-Custom-Mode'], 'fast');
 
-      // Applying redacted remote profile back onto local config must preserve local API key, auth header, and stdio MCP
-      final merged = CloudSyncCodecs.applyRedactedProviderProfiles(
-        localCfg,
-        redacted,
-      );
-      expect(merged.llmProviders.first.apiKey, 'sk-local-deepseek');
-      expect(
-        merged.mcpServers.any((s) => s.id == 'local_stdio'),
-        isTrue,
-      );
-      final mergedHttp = merged.mcpServers.firstWhere((s) => s.id == 'remote_http');
-      expect(mergedHttp.headers['Authorization'], 'Bearer secret-token');
+        // Applying redacted remote profile back onto local config must preserve local API key, auth header, and stdio MCP
+        final merged = CloudSyncCodecs.applyRedactedProviderProfiles(
+          localCfg,
+          redacted,
+        );
+        expect(merged.llmProviders.first.apiKey, 'sk-local-deepseek');
+        expect(merged.mcpServers.any((s) => s.id == 'local_stdio'), isTrue);
+        final mergedHttp = merged.mcpServers.firstWhere(
+          (s) => s.id == 'remote_http',
+        );
+        expect(mergedHttp.headers['Authorization'], 'Bearer secret-token');
 
-      // Session image extraction and lossless restoration (both data: URI and Pi raw base64 blocks)
-      final samplePng = _samplePngBytes(0x77);
-      final sampleB64 = base64Encode(samplePng);
-      final jsonl = '{"image_url":"data:image/png;base64,$sampleB64"}';
-      final extracted = CloudSyncCodecs.processSessionImages(
-        jsonl,
-        includeImages: true,
-      );
-      expect(extracted.blobs.length, 1);
-      expect(extracted.jsonl, contains('cloud_blob://'));
-      final restoredJsonl = CloudSyncCodecs.restoreSessionImages(
-        extracted.jsonl,
-        {extracted.blobs.first.hash: extracted.blobs.first.bytes},
-      );
-      expect(restoredJsonl, jsonl);
+        // Session image extraction and lossless restoration (both data: URI and Pi raw base64 blocks)
+        final samplePng = _samplePngBytes(0x77);
+        final sampleB64 = base64Encode(samplePng);
+        final jsonl = '{"image_url":"data:image/png;base64,$sampleB64"}';
+        final extracted = CloudSyncCodecs.processSessionImages(
+          jsonl,
+          includeImages: true,
+        );
+        expect(extracted.blobs.length, 1);
+        expect(extracted.jsonl, contains('cloud_blob://'));
+        final restoredJsonl = CloudSyncCodecs.restoreSessionImages(
+          extracted.jsonl,
+          {extracted.blobs.first.hash: extracted.blobs.first.bytes},
+        );
+        expect(restoredJsonl, jsonl);
 
-      // Pi JSONL raw base64 image content blocks
-      final piJsonl =
-          '{"type":"message","id":"m1","message":{"role":"user","content":['
-          '{"type":"text","text":"look"},'
-          '{"type":"image","mimeType":"image/png","data":"$sampleB64"}]}}';
-      final piOmitted = CloudSyncCodecs.processSessionImages(
-        piJsonl,
-        includeImages: false,
-      );
-      expect(piOmitted.blobs, isEmpty);
-      expect(piOmitted.jsonl, isNot(contains(sampleB64)));
-      expect(piOmitted.jsonl, contains('cloud_omitted_image://image/png'));
+        // Pi JSONL raw base64 image content blocks
+        final piJsonl =
+            '{"type":"message","id":"m1","message":{"role":"user","content":['
+            '{"type":"text","text":"look"},'
+            '{"type":"image","mimeType":"image/png","data":"$sampleB64"}]}}';
+        final piOmitted = CloudSyncCodecs.processSessionImages(
+          piJsonl,
+          includeImages: false,
+        );
+        expect(piOmitted.blobs, isEmpty);
+        expect(piOmitted.jsonl, isNot(contains(sampleB64)));
+        expect(piOmitted.jsonl, contains('cloud_omitted_image://image/png'));
 
-      final piExtracted = CloudSyncCodecs.processSessionImages(
-        piJsonl,
-        includeImages: true,
-      );
-      expect(piExtracted.blobs.length, 1);
-      expect(piExtracted.jsonl, contains('cloud_blob_raw://'));
-      expect(
-        CloudSyncCodecs.extractSessionBlobHashes(piExtracted.jsonl),
-        contains(piExtracted.blobs.first.hash),
-      );
-      final piRestored = CloudSyncCodecs.restoreSessionImages(
-        piExtracted.jsonl,
-        {piExtracted.blobs.first.hash: piExtracted.blobs.first.bytes},
-      );
-      expect(piRestored, piJsonl);
-    });
+        final piExtracted = CloudSyncCodecs.processSessionImages(
+          piJsonl,
+          includeImages: true,
+        );
+        expect(piExtracted.blobs.length, 1);
+        expect(piExtracted.jsonl, contains('cloud_blob_raw://'));
+        expect(
+          CloudSyncCodecs.extractSessionBlobHashes(piExtracted.jsonl),
+          contains(piExtracted.blobs.first.hash),
+        );
+        final piRestored = CloudSyncCodecs.restoreSessionImages(
+          piExtracted.jsonl,
+          {piExtracted.blobs.first.hash: piExtracted.blobs.first.bytes},
+        );
+        expect(piRestored, piJsonl);
+      },
+    );
 
     test(
       'CloudSyncService v2 batch syncs all 7 new scopes across devices, short-circuits unchanged sync to 1 HTTP request, honors scope selection and daily budget guard',
@@ -1796,8 +1871,9 @@ void main() {
         );
 
         // Pull everything EXCEPT libraryVectors
-        final partialScopes = Set<CloudSyncScope>.from(CloudSyncScope.orderedAll)
-          ..remove(CloudSyncScope.libraryVectors);
+        final partialScopes = Set<CloudSyncScope>.from(
+          CloudSyncScope.orderedAll,
+        )..remove(CloudSyncScope.libraryVectors);
         await serviceB.sync(
           syncCfgAll.copyWith(enabledScopes: partialScopes),
           adapter: adapterB,
@@ -1873,7 +1949,8 @@ void main() {
         // Generate > 512 KiB of ledger entries in a single month (2026-09)
         for (var i = 0; i < 3200; i++) {
           ledgerA.record(
-            key: 'heavy_month_req_${i.toString().padLeft(6, '0')}_padding_key_value',
+            key:
+                'heavy_month_req_${i.toString().padLeft(6, '0')}_padding_key_value',
             provider: 'openai-compatible-provider-long-id',
             model: 'gemini-4-neon-high-preview',
             usage: TokenUsage(input: 100 + i, output: 50),
@@ -2473,7 +2550,10 @@ void main() {
         await sess.init(baseDir: '${root.path}/sessions');
 
         // Create 100 sessions (first 5 > 48 KiB archive sessions, rest inline)
-        final largeBody = List.filled(2600, 'archive-session-content').join(' ');
+        final largeBody = List.filled(
+          2600,
+          'archive-session-content',
+        ).join(' ');
         final sessionIds = <String>[];
         for (var i = 0; i < 100; i++) {
           final sid = 'sess-inc-${i.toString().padLeft(3, '0')}';
@@ -2522,7 +2602,9 @@ void main() {
                 'contentHash': 'hash_${m}_$j',
                 'dim': 4,
                 'scale': 0.01,
-                'vecB64': base64Encode(Uint8List.fromList([m + 1, j + 1, 3, 4])),
+                'vecB64': base64Encode(
+                  Uint8List.fromList([m + 1, j + 1, 3, 4]),
+                ),
                 'updatedAt': 1796550000000 + j,
               },
           ]);
@@ -2667,10 +2749,19 @@ void main() {
         await sess.init(baseDir: sessDir);
 
         // Write an external attachment file and a session referencing it
-        final attDir = Directory('$sessDir/${SessionLogService.kAttachmentsDirName}');
+        final attDir = Directory(
+          '$sessDir/${SessionLogService.kAttachmentsDirName}',
+        );
         await attDir.create(recursive: true);
         final imgBytes = Uint8List.fromList([
-          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
           ...List<int>.generate(12000, (i) => i % 251),
         ]);
         final attHash = sha256.convert(imgBytes).toString();
@@ -2817,7 +2908,8 @@ void main() {
 
         final delayedClient = MockClient((req) async {
           final path = req.url.path;
-          final isUpload = req.method == 'PUT' && path.startsWith('/api/blobs/');
+          final isUpload =
+              req.method == 'PUT' && path.startsWith('/api/blobs/');
           final isDownload =
               req.method == 'GET' && path.startsWith('/api/blobs/');
           final isPush = req.method == 'POST' && path == '/api/v2/sync/push';
@@ -2856,10 +2948,23 @@ void main() {
           String? imgPath;
           if (i < 10) {
             final imgBytes = Uint8List.fromList([
-              0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-              i, i + 1, i + 2, i + 3,
+              0x89,
+              0x50,
+              0x4E,
+              0x47,
+              0x0D,
+              0x0A,
+              0x1A,
+              0x0A,
+              i,
+              i + 1,
+              i + 2,
+              i + 3,
             ]);
-            imgPath = await lib.savePreviewImageBytes(imgBytes, extension: 'png');
+            imgPath = await lib.savePreviewImageBytes(
+              imgBytes,
+              extension: 'png',
+            );
           }
           entries.add(
             PromptComboEntry(
@@ -2893,7 +2998,9 @@ void main() {
         );
         final resA = await serviceA.sync(
           cfg,
-          adapter: _TestCloudSyncAdapter(config: const AppConfig(defaultSteps: 36)),
+          adapter: _TestCloudSyncAdapter(
+            config: const AppConfig(defaultSteps: 36),
+          ),
         );
         expect(resA.uploadedBlobs, 10);
         expect(resA.scopes[CloudSyncScope.promptLibrary]?.pushed, 220);
@@ -2991,10 +3098,23 @@ void main() {
           String? imgPath;
           if (i < 8) {
             final imgBytes = Uint8List.fromList([
-              0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-              100 + i, i, 7, 9,
+              0x89,
+              0x50,
+              0x4E,
+              0x47,
+              0x0D,
+              0x0A,
+              0x1A,
+              0x0A,
+              100 + i,
+              i,
+              7,
+              9,
             ]);
-            imgPath = await lib.savePreviewImageBytes(imgBytes, extension: 'png');
+            imgPath = await lib.savePreviewImageBytes(
+              imgBytes,
+              extension: 'png',
+            );
           }
           entries.add(
             PromptComboEntry(
@@ -3205,10 +3325,10 @@ class _FakeV2CloudSyncServer {
             final m = Map<String, dynamic>.from(item as Map);
             final payloadJson = jsonEncode(m['payload'] ?? const {});
             if (payloadJson.length > 512 * 1024) {
-              return _json(
-                {'ok': false, 'error': '文档 ${m['docKey']} 超过 512 KiB 上限，请改用 Blob 存储'},
-                status: 400,
-              );
+              return _json({
+                'ok': false,
+                'error': '文档 ${m['docKey']} 超过 512 KiB 上限，请改用 Blob 存储',
+              }, status: 400);
             }
             m['revision'] = nextRev;
             map[m['docKey'] as String] = m;
@@ -3310,7 +3430,9 @@ void _registerSyncSecurityHardeningTests() {
         await library.importFromJson(craftedJson, replaceAll: true);
         final entries = await library.loadEntries();
         expect(
-          entries.singleWhere((e) => e.id == 'canary_import_1').previewImagePath,
+          entries
+              .singleWhere((e) => e.id == 'canary_import_1')
+              .previewImagePath,
           isNull,
         );
 
@@ -3368,19 +3490,25 @@ void _registerSyncSecurityHardeningTests() {
       },
     );
 
-    test('CloudSyncCodecs.gunzipJson rejects 64 MiB high-ratio gzip bomb and returns null', () {
-      const targetBytes = 64 * 1024 * 1024;
-      final rawJson = Uint8List(targetBytes)
-        ..setAll(0, utf8.encode('{"padding":"'))
-        ..fillRange(12, targetBytes - 2, 0x41)
-        ..setAll(targetBytes - 2, utf8.encode('"}'));
-      final gzJson = Uint8List.fromList(gzip.encode(rawJson));
+    test(
+      'CloudSyncCodecs.gunzipJson rejects 64 MiB high-ratio gzip bomb and returns null',
+      () {
+        const targetBytes = 64 * 1024 * 1024;
+        final rawJson = Uint8List(targetBytes)
+          ..setAll(0, utf8.encode('{"padding":"'))
+          ..fillRange(12, targetBytes - 2, 0x41)
+          ..setAll(targetBytes - 2, utf8.encode('"}'));
+        final gzJson = Uint8List.fromList(gzip.encode(rawJson));
 
-      expect(CloudSyncCodecs.gunzipJson(gzJson), isNull);
+        expect(CloudSyncCodecs.gunzipJson(gzJson), isNull);
 
-      // Valid small payload still decodes normally.
-      final validGz = CloudSyncCodecs.gzipJson({'ok': true, 'n': 42});
-      expect(CloudSyncCodecs.gunzipJson(validGz), equals({'ok': true, 'n': 42}));
-    });
+        // Valid small payload still decodes normally.
+        final validGz = CloudSyncCodecs.gzipJson({'ok': true, 'n': 42});
+        expect(
+          CloudSyncCodecs.gunzipJson(validGz),
+          equals({'ok': true, 'n': 42}),
+        );
+      },
+    );
   });
 }

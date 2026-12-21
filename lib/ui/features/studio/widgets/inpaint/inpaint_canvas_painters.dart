@@ -1,4 +1,4 @@
-﻿part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_canvas_overlay.dart';
 
 enum _RectDragMode { none, marquee, move }
 
@@ -61,12 +61,7 @@ class _BrushCursorPainter extends CustomPainter {
     if (!imageRect.contains(transformController.toScene(pos))) return;
 
     final rPx = brushRadius * shortSide * safeScale;
-    _drawBrushRing(
-      canvas,
-      pos,
-      rPx,
-      isEraser: tool == InpaintTool.eraser,
-    );
+    _drawBrushRing(canvas, pos, rPx, isEraser: tool == InpaintTool.eraser);
   }
 
   void _drawBrushRing(
@@ -125,10 +120,7 @@ class _BrushCursorPainter extends CustomPainter {
           RRect.fromRectAndRadius(pillRect, const Radius.circular(8)),
           Paint()..color = Colors.black.withValues(alpha: 0.72),
         );
-        tp.paint(
-          canvas,
-          Offset(pillRect.left + 6, pillRect.top + 3),
-        );
+        tp.paint(canvas, Offset(pillRect.left + 6, pillRect.top + 3));
       } finally {
         tp.dispose();
       }
@@ -365,10 +357,7 @@ class _InpaintSelectionBorderPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0 / viewScale,
     );
-    canvas.drawRect(
-      r,
-      Paint()..color = selectionColor.withValues(alpha: 0.10),
-    );
+    canvas.drawRect(r, Paint()..color = selectionColor.withValues(alpha: 0.10));
   }
 
   @override
@@ -432,7 +421,10 @@ class _CompareSplitOverlay extends StatelessWidget {
           ).dx;
 
           final visibleTop = imgViewport.top.clamp(0.0, canvasSize.height);
-          final visibleBottom = imgViewport.bottom.clamp(0.0, canvasSize.height);
+          final visibleBottom = imgViewport.bottom.clamp(
+            0.0,
+            canvasSize.height,
+          );
           final lineHeight = visibleBottom - visibleTop;
           if (lineHeight <= 4.0) return const SizedBox.shrink();
 
@@ -518,7 +510,10 @@ class _CompareSplitOverlay extends StatelessWidget {
               // 右侧「结果」小标
               if (rightWidth >= 56 && lineHeight >= 52)
                 Positioned(
-                  right: math.max(8.0, canvasSize.width - imgViewport.right + 8.0),
+                  right: math.max(
+                    8.0,
+                    canvasSize.width - imgViewport.right + 8.0,
+                  ),
                   top: labelTop,
                   child: cornerBadge(afterLabel),
                 ),

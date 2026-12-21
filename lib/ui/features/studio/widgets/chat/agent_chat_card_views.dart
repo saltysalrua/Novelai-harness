@@ -21,7 +21,12 @@ extension _AgentChatCardViews on AgentChatCardState {
           Positioned.fill(
             child: _buildChatMessageStage(
               floatingChrome: true,
-              listPadding: EdgeInsets.fromLTRB(12, topReserve, 12, bottomReserve),
+              listPadding: EdgeInsets.fromLTRB(
+                12,
+                topReserve,
+                12,
+                bottomReserve,
+              ),
               scrollButtonBottom: mediaPadding.bottom + 98.0,
               compactKeyboardAwareScrollButton: true,
             ),
@@ -278,13 +283,17 @@ extension _AgentChatCardViews on AgentChatCardState {
               }
             },
             onPointerUp: (_) {
-              _pressedPointers = _pressedPointers > 0 ? _pressedPointers - 1 : 0;
+              _pressedPointers = _pressedPointers > 0
+                  ? _pressedPointers - 1
+                  : 0;
               _thumbHeld = false;
               _maybeUnfreezeExtent();
               _resumeFollowingAtBottom();
             },
             onPointerCancel: (_) {
-              _pressedPointers = _pressedPointers > 0 ? _pressedPointers - 1 : 0;
+              _pressedPointers = _pressedPointers > 0
+                  ? _pressedPointers - 1
+                  : 0;
               _thumbHeld = false;
               _maybeUnfreezeExtent();
               _resumeFollowingAtBottom();
@@ -508,10 +517,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           final strippedThoughts = ReplyMarker.strip(msg.thoughts).trim();
           if (strippedThoughts.isNotEmpty) {
             mySteps.add(
-              AgentThoughtStep(
-                sourceMessageId: msg.id,
-                text: msg.thoughts,
-              ),
+              AgentThoughtStep(sourceMessageId: msg.id, text: msg.thoughts),
             );
           }
           final calls = msg.toolCalls;
@@ -709,8 +715,7 @@ extension _AgentChatCardViews on AgentChatCardState {
         }
 
         final message = messages[index];
-        final keepAlive =
-            index >= messages.length - _maxKeptAliveMessages;
+        final keepAlive = index >= messages.length - _maxKeptAliveMessages;
         final isHidden = turnLayout.hiddenIndices.contains(index);
         final processSteps =
             turnLayout.processStepsByAnchor[index] ??

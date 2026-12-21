@@ -143,9 +143,7 @@ String _secretSlotTitle(
   if (slotKey.startsWith('llm:')) {
     final id = slotKey.substring(4);
     final name = providerNamesById[id];
-    return name != null && name.isNotEmpty
-        ? 'LLM 密钥 · $name'
-        : 'LLM 密钥 · $id';
+    return name != null && name.isNotEmpty ? 'LLM 密钥 · $name' : 'LLM 密钥 · $id';
   }
   if (slotKey.startsWith('mcp:')) {
     final rest = slotKey.substring(4);

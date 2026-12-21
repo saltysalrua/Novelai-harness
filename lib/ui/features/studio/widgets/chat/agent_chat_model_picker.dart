@@ -79,7 +79,9 @@ String buildChatSessionUsageTooltip(
       ),
     );
     if (health.midSessionResets > 0) {
-      diag.write(' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}');
+      diag.write(
+        ' · ${l10n.chatSessionCacheDriftCount(health.midSessionResets)}',
+      );
     }
     if (health.missCount > 0 && health.lastMissReason != null) {
       diag.write(
@@ -90,8 +92,9 @@ String buildChatSessionUsageTooltip(
 
     final activeProvider = viewModel.config.activeLlmProvider;
     final activeModel = activeProvider.activeModel;
-    final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
-        .toLowerCase();
+    final host = Uri.tryParse(
+      activeProvider.baseUrl.trim(),
+    )?.host.toLowerCase();
     const officialHosts = {
       'api.openai.com',
       'api.anthropic.com',
@@ -144,10 +147,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
       fontWeight: FontWeight.w600,
       color: colors.textPrimary,
     );
-    final sepStyle = TextStyle(
-      fontSize: 12,
-      color: colors.textMuted,
-    );
+    final sepStyle = TextStyle(fontSize: 12, color: colors.textMuted);
     final modelStyle = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w500,
@@ -728,10 +728,7 @@ class _ComposerActionMorph extends StatefulWidget {
   final bool isStreaming;
   final Widget child;
 
-  const _ComposerActionMorph({
-    required this.isStreaming,
-    required this.child,
-  });
+  const _ComposerActionMorph({required this.isStreaming, required this.child});
 
   @override
   State<_ComposerActionMorph> createState() => _ComposerActionMorphState();

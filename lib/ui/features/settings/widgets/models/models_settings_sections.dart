@@ -86,7 +86,8 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                 key: ValueKey<String>(_draft.selectedProviderId),
                 provider: _draft.currentProvider,
                 isFetching: _draft.isFetchingModels,
-                onSelect: (m) => _mutateState(() => _draft.setActiveModel(m.id)),
+                onSelect: (m) =>
+                    _mutateState(() => _draft.setActiveModel(m.id)),
                 onEdit: _editModel,
                 onDelete: _deleteModel,
               ),

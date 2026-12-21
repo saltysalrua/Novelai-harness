@@ -553,7 +553,10 @@ void main() {
       final updatedHeadersConfig = oldConfig.copyWith(
         mcpServers: [
           baseMcp.copyWith(
-            headers: const {'Authorization': 'Bearer tok_two', 'X-Mode': 'fast'},
+            headers: const {
+              'Authorization': 'Bearer tok_two',
+              'X-Mode': 'fast',
+            },
           ),
         ],
       );
@@ -565,7 +568,10 @@ void main() {
       final reorderedHeadersConfig = oldConfig.copyWith(
         mcpServers: [
           baseMcp.copyWith(
-            headers: const {'X-Mode': 'fast', 'Authorization': 'Bearer tok_one'},
+            headers: const {
+              'X-Mode': 'fast',
+              'Authorization': 'Bearer tok_one',
+            },
           ),
         ],
       );

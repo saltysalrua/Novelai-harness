@@ -14,11 +14,7 @@ final Map<String, dynamic> sampleCatalog = {
         'name': 'GPT-4o',
         'reasoning': false,
         'limit': {'context': 128000, 'output': 16384},
-        'cost': {
-          'input': 2.5,
-          'output': 10.0,
-          'cache_read': 1.25,
-        },
+        'cost': {'input': 2.5, 'output': 10.0, 'cache_read': 1.25},
         'modalities': {
           'input': ['text', 'image'],
           'output': ['text'],
@@ -315,10 +311,7 @@ void main() {
       expect(gpt4o.isMultimodal, isTrue);
 
       // 渠道已删除的模型不再保留
-      expect(
-        result.models.any((m) => m.id == 'removed-remote-model'),
-        isFalse,
-      );
+      expect(result.models.any((m) => m.id == 'removed-remote-model'), isFalse);
     });
 
     test('刷新模型保留仍受支持的默认思考档位并清理失效档位', () async {
@@ -470,7 +463,10 @@ void main() {
           LlmModelConfig(
             id: 'custom-relay-model',
             name: 'Relay Model',
-            pricing: LlmModelPricing(inputPerMillion: 0.8, outputPerMillion: 2.4),
+            pricing: LlmModelPricing(
+              inputPerMillion: 0.8,
+              outputPerMillion: 2.4,
+            ),
           ),
         ],
       );

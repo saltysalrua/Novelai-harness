@@ -67,7 +67,8 @@ abstract final class _CloudSyncSessionCodecs {
     }
     try {
       final bytes = Uint8List.fromList(base64Decode(b64));
-      if (bytes.isEmpty) return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
+      if (bytes.isEmpty)
+        return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
       final hash = CloudSyncCodecs.sha256Bytes(bytes);
       metasByHash.putIfAbsent(
         hash,
@@ -163,19 +164,22 @@ abstract final class _CloudSyncSessionCodecs {
     }
 
     // 2) 兼容处理文本/JSON 中可能出现的 data:image/...;base64,... URI
-    final processed = stage1.replaceAllMapped(CloudSyncCodecs._dataImageUriPattern, (match) {
-      final mime = match.group(1) ?? 'image/png';
-      final b64 = match.group(2) ?? '';
-      return _extractOrOmitBase64Image(
-        mime: mime,
-        b64: b64,
-        includeImages: includeImages,
-        collectBlobs: collectBlobs,
-        blobPrefix: CloudSyncCodecs.sessionBlobPrefix,
-        blobsByHash: blobsByHash,
-        metasByHash: metasByHash,
-      );
-    });
+    final processed = stage1.replaceAllMapped(
+      CloudSyncCodecs._dataImageUriPattern,
+      (match) {
+        final mime = match.group(1) ?? 'image/png';
+        final b64 = match.group(2) ?? '';
+        return _extractOrOmitBase64Image(
+          mime: mime,
+          b64: b64,
+          includeImages: includeImages,
+          collectBlobs: collectBlobs,
+          blobPrefix: CloudSyncCodecs.sessionBlobPrefix,
+          blobsByHash: blobsByHash,
+          metasByHash: metasByHash,
+        );
+      },
+    );
     return SessionImageExtractResult(
       jsonl: processed,
       blobs: blobsByHash.values.toList(growable: false),
@@ -198,7 +202,9 @@ abstract final class _CloudSyncSessionCodecs {
     String jsonl,
     Map<String, Uint8List> blobMap,
   ) {
-    return jsonl.replaceAllMapped(CloudSyncCodecs._cloudBlobRefPattern, (match) {
+    return jsonl.replaceAllMapped(CloudSyncCodecs._cloudBlobRefPattern, (
+      match,
+    ) {
       final isRaw = match.group(1) == '_raw';
       final hash = match.group(2) ?? '';
       final mime = match.group(3) ?? 'image/png';
@@ -235,5 +241,4 @@ abstract final class _CloudSyncSessionCodecs {
     } catch (_) {}
     return null;
   }
-
 }

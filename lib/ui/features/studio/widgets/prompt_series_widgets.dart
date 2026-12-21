@@ -321,10 +321,7 @@ class _SeriesCollageHeader extends StatelessWidget {
 
     return AspectRatio(
       aspectRatio: 4 / 3,
-      child: ColoredBox(
-        color: colors.elevatedBackground,
-        child: collage,
-      ),
+      child: ColoredBox(color: colors.elevatedBackground, child: collage),
     );
   }
 }
@@ -470,11 +467,11 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(
-      text: widget.initialSeriesName.trim(),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    _nameController =
+        TextEditingController(text: widget.initialSeriesName.trim())
+          ..addListener(() {
+            if (mounted) setState(() {});
+          });
     _selectedIds = Set<String>.from(widget.initialSelectedIds);
     _originalIds = Set<String>.from(widget.initialSelectedIds);
   }
@@ -663,186 +660,197 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                       );
                     },
                   ),
-              const SizedBox(height: 8),
-              AppSegmentedPillBar<String>(
-                scrollable: true,
-                variant: AppPillVariant.soft,
-                spacing: 4,
-                itemPadding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
-                selectedValue: _categoryFilter,
-                onValueChanged: (cat) => setState(() => _categoryFilter = cat),
-                items: [
-                  for (final cat in categories)
-                    AppSegmentedItem<String>(
-                      value: cat,
-                      label: cat == '全部'
-                          ? l10n.chatLibraryPickerAll
-                          : comboCategoryLabelOf(l10n, cat),
-                      activeColor: PromptComboEntry.isCharacterCategory(cat)
-                          ? colors.error
-                          : null,
+                  const SizedBox(height: 8),
+                  AppSegmentedPillBar<String>(
+                    scrollable: true,
+                    variant: AppPillVariant.soft,
+                    spacing: 4,
+                    itemPadding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: Container(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  decoration: BoxDecoration(
-                    color: colors.elevatedBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: colors.borderSubtle),
+                    selectedValue: _categoryFilter,
+                    onValueChanged: (cat) =>
+                        setState(() => _categoryFilter = cat),
+                    items: [
+                      for (final cat in categories)
+                        AppSegmentedItem<String>(
+                          value: cat,
+                          label: cat == '全部'
+                              ? l10n.chatLibraryPickerAll
+                              : comboCategoryLabelOf(l10n, cat),
+                          activeColor: PromptComboEntry.isCharacterCategory(cat)
+                              ? colors.error
+                              : null,
+                        ),
+                    ],
                   ),
-                  child: filtered.isEmpty
-                      ? Center(
-                          heightFactor: 1.0,
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Text(
-                              l10n.chatLibraryPickerEmpty,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textMuted,
-                              ),
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(4),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final entry = filtered[index];
-                            final selected = _selectedIds.contains(entry.id);
-                            final previewPath = entry.previewImagePath?.trim();
-                            final hasPreview =
-                                previewPath != null &&
-                                previewPath.isNotEmpty &&
-                                !PromptImageProbe.isKnownMissing(previewPath);
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedIds.remove(entry.id);
-                                  } else {
-                                    _selectedIds.add(entry.id);
-                                  }
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 6,
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: Container(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      decoration: BoxDecoration(
+                        color: colors.elevatedBackground,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: colors.borderSubtle),
+                      ),
+                      child: filtered.isEmpty
+                          ? Center(
+                              heightFactor: 1.0,
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  l10n.chatLibraryPickerEmpty,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.textMuted,
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: selected ? colors.primaryTint : null,
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(4),
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final entry = filtered[index];
+                                final selected = _selectedIds.contains(
+                                  entry.id,
+                                );
+                                final previewPath = entry.previewImagePath
+                                    ?.trim();
+                                final hasPreview =
+                                    previewPath != null &&
+                                    previewPath.isNotEmpty &&
+                                    !PromptImageProbe.isKnownMissing(
+                                      previewPath,
+                                    );
+                                return InkWell(
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.sm,
                                   ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      selected
-                                          ? Icons.check_box_rounded
-                                          : Icons
-                                                .check_box_outline_blank_rounded,
-                                      size: 17,
+                                  onTap: () {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedIds.remove(entry.id);
+                                      } else {
+                                        _selectedIds.add(entry.id);
+                                      }
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: selected
-                                          ? colors.primary
-                                          : colors.textMuted,
+                                          ? colors.primaryTint
+                                          : null,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    if (hasPreview)
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.sm,
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          selected
+                                              ? Icons.check_box_rounded
+                                              : Icons
+                                                    .check_box_outline_blank_rounded,
+                                          size: 17,
+                                          color: selected
+                                              ? colors.primary
+                                              : colors.textMuted,
                                         ),
-                                        child: SizedBox(
-                                          width: 26,
-                                          height: 26,
-                                          child: Image(
-                                            image: ResizeImage(
-                                              FileImage(File(previewPath)),
-                                              width: 64,
-                                              height: 64,
-                                              policy: ResizeImagePolicy.fit,
+                                        const SizedBox(width: 8),
+                                        if (hasPreview)
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.sm,
                                             ),
-                                            fit: BoxFit.cover,
-                                            gaplessPlayback: true,
+                                            child: SizedBox(
+                                              width: 26,
+                                              height: 26,
+                                              child: Image(
+                                                image: ResizeImage(
+                                                  FileImage(File(previewPath)),
+                                                  width: 64,
+                                                  height: 64,
+                                                  policy: ResizeImagePolicy.fit,
+                                                ),
+                                                fit: BoxFit.cover,
+                                                gaplessPlayback: true,
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          Container(
+                                            width: 26,
+                                            height: 26,
+                                            decoration: BoxDecoration(
+                                              color: colors.mutedBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    AppRadius.sm,
+                                                  ),
+                                            ),
+                                            child: Icon(
+                                              entry.isCharacter
+                                                  ? Icons.person_outline_rounded
+                                                  : Icons.bookmark_outline,
+                                              size: 14,
+                                              color: colors.textMuted,
+                                            ),
+                                          ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            entry.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                              color: colors.textPrimary,
+                                            ),
                                           ),
                                         ),
-                                      )
-                                    else
-                                      Container(
-                                        width: 26,
-                                        height: 26,
-                                        decoration: BoxDecoration(
-                                          color: colors.mutedBackground,
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.sm,
+                                        const SizedBox(width: 6),
+                                        if (entry.hasSeries) ...[
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 104,
+                                            ),
+                                            child: AppBadge.pill(
+                                              label: entry.series.trim(),
+                                              variant: AppBadgeVariant.neutral,
+                                              fontSize: 9.5,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Text(
+                                          comboCategoryLabelOf(
+                                            l10n,
+                                            entry.category,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: entry.isCharacter
+                                                ? colors.error
+                                                : colors.textMuted,
                                           ),
                                         ),
-                                        child: Icon(
-                                          entry.isCharacter
-                                              ? Icons.person_outline_rounded
-                                              : Icons.bookmark_outline,
-                                          size: 14,
-                                          color: colors.textMuted,
-                                        ),
-                                      ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        entry.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: selected
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 6),
-                                    if (entry.hasSeries) ...[
-                                      ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 104,
-                                        ),
-                                        child: AppBadge.pill(
-                                          label: entry.series.trim(),
-                                          variant: AppBadgeVariant.neutral,
-                                          fontSize: 9.5,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Text(
-                                      comboCategoryLabelOf(
-                                        l10n,
-                                        entry.category,
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        color: entry.isCharacter
-                                            ? colors.error
-                                            : colors.textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ),
                 ],
               ),
             ),

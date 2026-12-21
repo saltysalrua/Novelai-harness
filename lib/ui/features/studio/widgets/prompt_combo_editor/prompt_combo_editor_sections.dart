@@ -1,4 +1,4 @@
-﻿part of '../prompt_combo_edit_dialog.dart';
+part of '../prompt_combo_edit_dialog.dart';
 
 /// 词组合编辑弹窗各区块表单与参考图列表构建分部
 extension _PromptComboEditorSections on _PromptComboEditDialogState {
@@ -658,47 +658,48 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           builder: (fieldCtx) => TextField(
             controller: _seriesController,
             style: TextStyle(fontSize: 13, color: colors.textPrimary),
-            decoration: _softFieldDecoration(
-              context,
-              hintText: l10n.libraryEditSeriesHint,
-            ).copyWith(
-              suffixIcon:
-                  currentSeries.isEmpty && existingSeriesGroups.isEmpty
-                  ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (currentSeries.isNotEmpty)
-                          AppIconButton(
-                            icon: Icons.close_rounded,
-                            size: 28,
-                            iconSize: 14.5,
-                            variant: AppIconButtonVariant.ghost,
-                            iconColor: colors.textMuted,
-                            tooltip: l10n.clear,
-                            onPressed: () => _seriesController.clear(),
-                          ),
-                        if (existingSeriesGroups.isNotEmpty)
-                          AppIconButton(
-                            icon: Icons.keyboard_arrow_down_rounded,
-                            size: 28,
-                            iconSize: 17,
-                            variant: AppIconButtonVariant.ghost,
-                            iconColor: colors.textSecondary,
-                            tooltip: l10n.librarySeriesLabel,
-                            onPressed: () => _openSeriesPickerPopover(
-                              fieldCtx,
-                              existingSeriesGroups,
-                            ),
-                          ),
-                        const SizedBox(width: 4),
-                      ],
-                    ),
-              suffixIconConstraints: const BoxConstraints(
-                minWidth: 28,
-                minHeight: 28,
-              ),
-            ),
+            decoration:
+                _softFieldDecoration(
+                  context,
+                  hintText: l10n.libraryEditSeriesHint,
+                ).copyWith(
+                  suffixIcon:
+                      currentSeries.isEmpty && existingSeriesGroups.isEmpty
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (currentSeries.isNotEmpty)
+                              AppIconButton(
+                                icon: Icons.close_rounded,
+                                size: 28,
+                                iconSize: 14.5,
+                                variant: AppIconButtonVariant.ghost,
+                                iconColor: colors.textMuted,
+                                tooltip: l10n.clear,
+                                onPressed: () => _seriesController.clear(),
+                              ),
+                            if (existingSeriesGroups.isNotEmpty)
+                              AppIconButton(
+                                icon: Icons.keyboard_arrow_down_rounded,
+                                size: 28,
+                                iconSize: 17,
+                                variant: AppIconButtonVariant.ghost,
+                                iconColor: colors.textSecondary,
+                                tooltip: l10n.librarySeriesLabel,
+                                onPressed: () => _openSeriesPickerPopover(
+                                  fieldCtx,
+                                  existingSeriesGroups,
+                                ),
+                              ),
+                            const SizedBox(width: 4),
+                          ],
+                        ),
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                ),
           ),
         ),
         if (siblings.isNotEmpty) ...[
@@ -755,13 +756,12 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         .map((id) => byId[id])
         .whereType<PromptComboEntry>()
         .toList(growable: false);
-    final linkableEntries = allEntries
-        .where((e) => e.id.isNotEmpty && e.id != currentId)
-        .toList()
-      ..sort((a, b) {
-        if (a.isCharacter != b.isCharacter) return a.isCharacter ? -1 : 1;
-        return a.title.compareTo(b.title);
-      });
+    final linkableEntries =
+        allEntries.where((e) => e.id.isNotEmpty && e.id != currentId).toList()
+          ..sort((a, b) {
+            if (a.isCharacter != b.isCharacter) return a.isCharacter ? -1 : 1;
+            return a.title.compareTo(b.title);
+          });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -889,5 +889,4 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
       ),
     );
   }
-
 }

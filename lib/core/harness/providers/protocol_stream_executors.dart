@@ -112,19 +112,21 @@ class AnthropicMessagesExecutor {
         timeout: requestStartupTimeout,
         abortTrigger: abortTrigger,
       );
-      final (response, errBody) =
-          await ProviderHttpTransport.drainRejectedCacheFields(
-            initialResponse: initialResponse,
-            client: client,
-            apiKey: apiKey,
-            model: model,
-            endpoint: endpoint,
-            requestBody: requestBody,
-            cacheHeaders: cacheHeaders,
-            capabilityCache: capabilityCache,
-            timeout: requestStartupTimeout,
-            abortTrigger: abortTrigger,
-          );
+      final (
+        response,
+        errBody,
+      ) = await ProviderHttpTransport.drainRejectedCacheFields(
+        initialResponse: initialResponse,
+        client: client,
+        apiKey: apiKey,
+        model: model,
+        endpoint: endpoint,
+        requestBody: requestBody,
+        cacheHeaders: cacheHeaders,
+        capabilityCache: capabilityCache,
+        timeout: requestStartupTimeout,
+        abortTrigger: abortTrigger,
+      );
       streamedResponse = response;
       badRequestBody = errBody;
     } catch (e) {
@@ -302,19 +304,21 @@ class OpenAiResponsesExecutor {
         timeout: requestStartupTimeout,
         abortTrigger: abortTrigger,
       );
-      final (response, errBody) =
-          await ProviderHttpTransport.drainRejectedCacheFields(
-            initialResponse: initialResponse,
-            client: client,
-            apiKey: apiKey,
-            model: model,
-            endpoint: endpoint,
-            requestBody: requestBody,
-            cacheHeaders: cacheHeaders,
-            capabilityCache: capabilityCache,
-            timeout: requestStartupTimeout,
-            abortTrigger: abortTrigger,
-          );
+      final (
+        response,
+        errBody,
+      ) = await ProviderHttpTransport.drainRejectedCacheFields(
+        initialResponse: initialResponse,
+        client: client,
+        apiKey: apiKey,
+        model: model,
+        endpoint: endpoint,
+        requestBody: requestBody,
+        cacheHeaders: cacheHeaders,
+        capabilityCache: capabilityCache,
+        timeout: requestStartupTimeout,
+        abortTrigger: abortTrigger,
+      );
       streamedResponse = response;
       badRequestBody = errBody;
     } catch (e) {

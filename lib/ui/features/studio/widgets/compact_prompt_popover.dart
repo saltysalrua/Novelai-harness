@@ -116,7 +116,9 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
           final isComfyUi = viewModel.isComfyUiMode;
           if (!isComfyUi &&
               !PromptTokenCounterService.instance.isReady(params.model)) {
-            unawaited(viewModel.workbench.precachePromptTokenizers(params.model));
+            unawaited(
+              viewModel.workbench.precachePromptTokenizers(params.model),
+            );
           }
 
           final showCategoryColors = viewModel.config.showTagCategoryColors;
@@ -392,9 +394,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
         color: colors.canvasBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: character.enabled
-              ? colors.borderDefault
-              : colors.borderSubtle,
+          color: character.enabled ? colors.borderDefault : colors.borderSubtle,
         ),
       ),
       clipBehavior: Clip.antiAlias,

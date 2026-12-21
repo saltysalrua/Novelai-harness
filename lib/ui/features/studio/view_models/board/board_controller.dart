@@ -93,7 +93,7 @@ abstract class _BoardControllerBase extends ChangeNotifier {
   /// 连线便利贴打字时同步主图批注的防抖计时器 (避免每次击键写盘)
   Timer? _annotationPersistDebounceTimer;
   ({String imageId, List<ImageAnnotation> annotations})?
-      _pendingAnnotationPersist;
+  _pendingAnnotationPersist;
 
   /// 迟到写入防护：dispose 后拒绝一切广播与宿主回调
   bool _alive = true;
@@ -528,7 +528,6 @@ abstract class _BoardControllerBase extends ChangeNotifier {
     _broadcast();
     _scheduleBoardSave();
   }
-
 }
 
 class BoardController extends _BoardControllerBase

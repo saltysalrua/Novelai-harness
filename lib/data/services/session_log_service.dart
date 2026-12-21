@@ -220,7 +220,10 @@ class SessionLogService implements SessionRecorder {
     _baseDir = dir;
 
     // 接管最新会话文件：后续记录追加到该文件末尾
-    final resumed = await runIsolated(_SessionLogCodec._resumeLatestFile, dirPath);
+    final resumed = await runIsolated(
+      _SessionLogCodec._resumeLatestFile,
+      dirPath,
+    );
     if (resumed != null) {
       _currentFile = File(resumed.path);
       _lastEntryId = resumed.lastEntryId;
@@ -265,7 +268,9 @@ class SessionLogService implements SessionRecorder {
     SessionSnapshot? snapshot,
     Map<String, Object?> contextState,
   })?
-  _initAndLoadLatestTask(({String directory, String? preferredSessionId}) task) {
+  _initAndLoadLatestTask(
+    ({String directory, String? preferredSessionId}) task,
+  ) {
     final preferred = task.preferredSessionId?.trim();
     final file = (preferred != null && preferred.isNotEmpty)
         ? (_findSessionInDirectory(task.directory, preferred) ??
@@ -427,10 +432,10 @@ class SessionLogService implements SessionRecorder {
         msg['timestamp'] = message.createdAt.millisecondsSinceEpoch;
     }
 
-    _appendEntry(
-      {'type': 'message', 'message': msg},
-      pendingAttachments: pendingAttachments,
-    );
+    _appendEntry({
+      'type': 'message',
+      'message': msg,
+    }, pendingAttachments: pendingAttachments);
   }
 
   @override
@@ -571,7 +576,9 @@ class SessionLogService implements SessionRecorder {
 
     // JSONL 可包含大量 base64 图片；读取和 JSON 解码都不能占用 UI isolate。
     if (changed.isNotEmpty) {
-      final parsed = await Isolate.run(() => _SessionLogCodec._readSessionInfos(changed));
+      final parsed = await Isolate.run(
+        () => _SessionLogCodec._readSessionInfos(changed),
+      );
       for (final path in changed) {
         final stamp = stamps[path]!;
         _sessionInfoCache[path] = (
@@ -800,9 +807,8 @@ class SessionLogService implements SessionRecorder {
     return result.deletedPaths.length;
   }
 
-  static ({List<String> deletedPaths, bool hasAttachments}) _deleteSessionsInDir(
-    ({String directory, List<String> sessionIds}) task,
-  ) {
+  static ({List<String> deletedPaths, bool hasAttachments})
+  _deleteSessionsInDir(({String directory, List<String> sessionIds}) task) {
     final dir = Directory(task.directory);
     if (!dir.existsSync()) {
       return (deletedPaths: const [], hasAttachments: false);
@@ -836,7 +842,8 @@ class SessionLogService implements SessionRecorder {
 
     return (
       deletedPaths: deletedPaths,
-      hasAttachments: deletedPaths.isNotEmpty && _hasAttachmentFiles(task.directory),
+      hasAttachments:
+          deletedPaths.isNotEmpty && _hasAttachmentFiles(task.directory),
     );
   }
 
@@ -910,7 +917,9 @@ class SessionLogService implements SessionRecorder {
   /// - [includeImages] 为 false 时直接以省略占位符替换外置附件，零附件读盘；
   /// - 传入 [externalAttachmentsOut] 且 [includeImages] 为 true 时直接对原文件字节求 SHA-256，
   ///   写入 `cloud_blob_raw://<hash>/<mime>`，彻底消除 Base64 编码再解码往返。
-  Future<({String fileName, String jsonl, String? contextJson, DateTime modifiedAt})?>
+  Future<
+    ({String fileName, String jsonl, String? contextJson, DateTime modifiedAt})?
+  >
   exportSessionFiles(
     String sessionId, {
     String? filePath,
@@ -1156,17 +1165,18 @@ class SessionLogService implements SessionRecorder {
     unawaited(
       _enqueue(() async {
         if (baseDirPath != null) {
-          final saved = await runIsolated(_SessionLogCodec._saveAttachmentsBatch, (
-            baseDirPath: baseDirPath,
-            items: items,
-          ));
+          final saved = await runIsolated(
+            _SessionLogCodec._saveAttachmentsBatch,
+            (baseDirPath: baseDirPath, items: items),
+          );
           for (var i = 0; i < pendingAttachments.length; i++) {
             final res = saved[i];
             final part = pendingAttachments[i].part;
             if (res.attachment != null) {
               part['attachment'] = res.attachment;
             } else {
-              part['data'] = res.fallbackData ?? pendingAttachments[i].base64 ?? '';
+              part['data'] =
+                  res.fallbackData ?? pendingAttachments[i].base64 ?? '';
             }
           }
         } else {
@@ -1251,10 +1261,7 @@ class SessionLogService implements SessionRecorder {
       // Base64 长度约 4/3 倍原始字节，仅当超过阈值时异步外置落盘
       if (baseDir != null &&
           inlineBase64.length >= (kExternalAttachmentThresholdBytes * 4) ~/ 3) {
-        final part = <String, dynamic>{
-          'type': 'image',
-          'mimeType': mimeType,
-        };
+        final part = <String, dynamic>{'type': 'image', 'mimeType': mimeType};
         pendingAttachments.add((
           part: part,
           base64: inlineBase64,
@@ -1263,17 +1270,10 @@ class SessionLogService implements SessionRecorder {
         ));
         return part;
       }
-      return {
-        'type': 'image',
-        'mimeType': mimeType,
-        'data': inlineBase64,
-      };
+      return {'type': 'image', 'mimeType': mimeType, 'data': inlineBase64};
     }
     if (filePath != null && filePath.isNotEmpty && baseDir != null) {
-      final part = <String, dynamic>{
-        'type': 'image',
-        'mimeType': mimeType,
-      };
+      final part = <String, dynamic>{'type': 'image', 'mimeType': mimeType};
       pendingAttachments.add((
         part: part,
         base64: null,
@@ -1282,11 +1282,7 @@ class SessionLogService implements SessionRecorder {
       ));
       return part;
     }
-    return {
-      'type': 'image',
-      'mimeType': mimeType,
-      'data': '',
-    };
+    return {'type': 'image', 'mimeType': mimeType, 'data': ''};
   }
 
   Map<String, dynamic> _usageJson(TokenUsage? u) => {

@@ -127,7 +127,8 @@ class CloudSyncConfig {
   int get normalizedDailyRequestBudget =>
       dailyRequestBudget.clamp(minDailyRequestBudget, maxDailyRequestBudget);
 
-  bool get isConfigured => endpoint.trim().isNotEmpty && token.trim().isNotEmpty;
+  bool get isConfigured =>
+      endpoint.trim().isNotEmpty && token.trim().isNotEmpty;
 
   bool get hasAnyEnabledScope => enabledScopes.isNotEmpty;
 
@@ -784,10 +785,8 @@ class CloudSyncResult {
     required this.syncedAt,
   });
 
-  int get totalPushed =>
-      scopes.values.fold(0, (acc, s) => acc + s.pushed);
-  int get totalPulled =>
-      scopes.values.fold(0, (acc, s) => acc + s.pulled);
+  int get totalPushed => scopes.values.fold(0, (acc, s) => acc + s.pushed);
+  int get totalPulled => scopes.values.fold(0, (acc, s) => acc + s.pulled);
   int get totalDeletedLocal =>
       scopes.values.fold(0, (acc, s) => acc + s.deletedLocal);
   int get totalDeletedRemote =>

@@ -166,30 +166,34 @@ class PromptTokenCounterService {
     _touchUsage();
     return switch (model.tokenizerKind) {
       NaiTokenizerKind.clip => Future<void>.value(),
-      NaiTokenizerKind.t5 => _t5Loading ??= T5PromptTokenEncoder.load(
-        assetPath: t5AssetPath,
-      ).then((encoder) {
-        _t5 = encoder;
-        _singleCountCache.removeWhere((k, _) => k.$1 == NaiTokenizerKind.t5);
-        _touchUsage();
-        readyRevision.value++;
-      }).catchError((Object e, StackTrace st) {
-        _t5Loading = null;
-        Error.throwWithStackTrace(e, st);
-      }),
-      NaiTokenizerKind.qwen35 => _qwenLoading ??= QwenPromptTokenEncoder.load(
-        assetPath: qwenAssetPath,
-      ).then((encoder) {
-        _qwen = encoder;
-        _singleCountCache.removeWhere(
-          (k, _) => k.$1 == NaiTokenizerKind.qwen35,
-        );
-        _touchUsage();
-        readyRevision.value++;
-      }).catchError((Object e, StackTrace st) {
-        _qwenLoading = null;
-        Error.throwWithStackTrace(e, st);
-      }),
+      NaiTokenizerKind.t5 =>
+        _t5Loading ??= T5PromptTokenEncoder.load(assetPath: t5AssetPath)
+            .then((encoder) {
+              _t5 = encoder;
+              _singleCountCache.removeWhere(
+                (k, _) => k.$1 == NaiTokenizerKind.t5,
+              );
+              _touchUsage();
+              readyRevision.value++;
+            })
+            .catchError((Object e, StackTrace st) {
+              _t5Loading = null;
+              Error.throwWithStackTrace(e, st);
+            }),
+      NaiTokenizerKind.qwen35 =>
+        _qwenLoading ??= QwenPromptTokenEncoder.load(assetPath: qwenAssetPath)
+            .then((encoder) {
+              _qwen = encoder;
+              _singleCountCache.removeWhere(
+                (k, _) => k.$1 == NaiTokenizerKind.qwen35,
+              );
+              _touchUsage();
+              readyRevision.value++;
+            })
+            .catchError((Object e, StackTrace st) {
+              _qwenLoading = null;
+              Error.throwWithStackTrace(e, st);
+            }),
     };
   }
 

@@ -235,8 +235,9 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                           character: characters[i],
                           index: i,
                           isSelected: characters[i].id == selectedId,
-                          onTap: () =>
-                              viewModel.workbench.selectCharacterId(characters[i].id),
+                          onTap: () => viewModel.workbench.selectCharacterId(
+                            characters[i].id,
+                          ),
                         ),
                       ],
                     ],
@@ -253,7 +254,8 @@ class CanvasPositionFloatingControls extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => viewModel.workbench.setEditingCharacterPositions(false),
+              onTap: () =>
+                  viewModel.workbench.setEditingCharacterPositions(false),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 height: 38,

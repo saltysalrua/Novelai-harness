@@ -462,7 +462,8 @@ class ImageAnnotationsTool extends AgentTool {
 
   ImageAnnotationsTool({
     required List<NaiGeneratedImage> Function() getHistory,
-    required Future<Uint8List?> Function(NaiGeneratedImage image) loadImageBytes,
+    required Future<Uint8List?> Function(NaiGeneratedImage image)
+    loadImageBytes,
     required bool Function() isModelMultimodal,
     AnnotationOverlayRenderFn? renderOverlay,
     required Future<bool> Function(
@@ -532,7 +533,8 @@ class ImageAnnotationsTool extends AgentTool {
              },
              'text': {'type': 'string', 'description': '批注说明文本 (add / update)'},
              'rect': {
-               'description': '矩形选区 [ymin, xmin, ymax, xmax] (0~1 归一化或 0~100 百分比)',
+               'description':
+                   '矩形选区 [ymin, xmin, ymax, xmax] (0~1 归一化或 0~100 百分比)',
              },
              'point': {'description': '图钉锚点 [y, x]'},
              'color': {'type': 'string', 'description': '批注颜色十六进制'},
@@ -558,7 +560,10 @@ class ImageAnnotationsTool extends AgentTool {
   ) async {
     final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
     return switch (action) {
-      'view' || 'list' || 'get' || 'read' => _viewTool.execute(toolCallId, args),
+      'view' ||
+      'list' ||
+      'get' ||
+      'read' => _viewTool.execute(toolCallId, args),
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
       'remove' || 'delete' => _removeTool.execute(toolCallId, args),

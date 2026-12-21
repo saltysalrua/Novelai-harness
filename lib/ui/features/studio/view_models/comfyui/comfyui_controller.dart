@@ -41,10 +41,7 @@ abstract interface class ComfyUiControllerHost {
 /// ComfyUI 模式独立领域控制器：
 /// 管理 Bridge 服务连接、节点注册快照、采样器/调度器实时清单与队列出图轮询。
 class ComfyUiController extends ChangeNotifier {
-  ComfyUiController({
-    required this._host,
-    required this._repository,
-  });
+  ComfyUiController({required this._host, required this._repository});
 
   static const Duration _pollInterval = Duration(seconds: 2);
   static const Duration _waitTimeout = Duration(minutes: 15);

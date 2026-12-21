@@ -402,15 +402,15 @@ void main() {
     });
 
     test('RRF 正确融合多路排序并将双路共同命中置顶', () {
-      final fused = VectorQuantizer.rrfFuse<String>(
-        [
-          ['a', 'b', 'c'],
-          ['c', 'b', 'd'],
-        ],
-        (s) => s,
-      );
+      final fused = VectorQuantizer.rrfFuse<String>([
+        ['a', 'b', 'c'],
+        ['c', 'b', 'd'],
+      ], (s) => s);
       expect(fused.first.item, anyOf('b', 'c'));
-      expect(fused.map((e) => e.item).toList(), containsAll(['a', 'b', 'c', 'd']));
+      expect(
+        fused.map((e) => e.item).toList(),
+        containsAll(['a', 'b', 'c', 'd']),
+      );
       expect(fused.last.item, 'd');
     });
   });
@@ -422,7 +422,10 @@ void main() {
       final svc = EmbeddingService.forTesting(
         client: MockClient((req) async {
           calls++;
-          expect(req.url.toString(), 'https://api.siliconflow.cn/v1/embeddings');
+          expect(
+            req.url.toString(),
+            'https://api.siliconflow.cn/v1/embeddings',
+          );
           expect(req.headers['Authorization'], 'Bearer sf-key');
           capturedBody = jsonDecode(req.body) as Map<String, dynamic>;
           final inputs = capturedBody['input'] as List<dynamic>;
@@ -431,8 +434,14 @@ void main() {
               utf8.encode(
                 jsonEncode({
                   'data': [
-                    {'index': 1, 'embedding': [0.0, 3.0, 4.0]},
-                    {'index': 0, 'embedding': [3.0, 4.0, 0.0]},
+                    {
+                      'index': 1,
+                      'embedding': [0.0, 3.0, 4.0],
+                    },
+                    {
+                      'index': 0,
+                      'embedding': [3.0, 4.0, 0.0],
+                    },
                   ],
                 }),
               ),
@@ -443,7 +452,10 @@ void main() {
             utf8.encode(
               jsonEncode({
                 'data': [
-                  {'index': 0, 'embedding': [1.0, 0.0, 0.0]},
+                  {
+                    'index': 0,
+                    'embedding': [1.0, 0.0, 0.0],
+                  },
                 ],
               }),
             ),
@@ -486,8 +498,12 @@ void main() {
               utf8.encode(
                 jsonEncode({
                   'embeddings': [
-                    {'values': [1.0, 0.0]},
-                    {'values': [0.0, 1.0]},
+                    {
+                      'values': [1.0, 0.0],
+                    },
+                    {
+                      'values': [0.0, 1.0],
+                    },
                   ],
                 }),
               ),
@@ -520,7 +536,10 @@ void main() {
       expect(batch.length, 2);
       final q = await svc.embedQuery('rainy night', config: cfg);
       expect(q[0], closeTo(0.6, 1e-5));
-      expect(urls[0], endsWith('/models/gemini-embedding-001:batchEmbedContents'));
+      expect(
+        urls[0],
+        endsWith('/models/gemini-embedding-001:batchEmbedContents'),
+      );
       expect(urls[1], endsWith('/models/gemini-embedding-001:embedContent'));
     });
 
@@ -646,138 +665,144 @@ void main() {
       );
     });
 
-    test('DanbooruSearchService 优先路由本地向量包、支持 Rerank 与 allowRerank 控流', () async {
-      var remoteCalls = 0;
-      var rerankCalls = 0;
+    test(
+      'DanbooruSearchService 优先路由本地向量包、支持 Rerank 与 allowRerank 控流',
+      () async {
+        var remoteCalls = 0;
+        var rerankCalls = 0;
 
-      final entries = [
-        (
-          tag: 'white_thighhighs',
-          count: 150000,
-          category: DanbooruTagCategory.general,
-          zh: '白丝',
-        ),
-        (
-          tag: 'neon_lights',
-          count: 80000,
-          category: DanbooruTagCategory.general,
-          zh: '霓虹灯',
-        ),
-        (
-          tag: 'hatsune_miku',
-          count: 500000,
-          category: DanbooruTagCategory.character,
-          zh: '初音未来',
-        ),
-      ];
-      final vecs = [
-        Float32List.fromList([1.0, 0.2, 0.0, 0.0]),
-        Float32List.fromList([0.2, 1.0, 0.0, 0.0]),
-        Float32List.fromList([0.0, 0.2, 1.0, 0.0]),
-      ];
-      final packBytes = NhvecCodec.encode(
-        entries: entries,
-        vectors: vecs,
-        quantization: VectorQuantizationType.int4,
-        model: 'BAAI/bge-m3',
-      );
+        final entries = [
+          (
+            tag: 'white_thighhighs',
+            count: 150000,
+            category: DanbooruTagCategory.general,
+            zh: '白丝',
+          ),
+          (
+            tag: 'neon_lights',
+            count: 80000,
+            category: DanbooruTagCategory.general,
+            zh: '霓虹灯',
+          ),
+          (
+            tag: 'hatsune_miku',
+            count: 500000,
+            category: DanbooruTagCategory.character,
+            zh: '初音未来',
+          ),
+        ];
+        final vecs = [
+          Float32List.fromList([1.0, 0.2, 0.0, 0.0]),
+          Float32List.fromList([0.2, 1.0, 0.0, 0.0]),
+          Float32List.fromList([0.0, 0.2, 1.0, 0.0]),
+        ];
+        final packBytes = NhvecCodec.encode(
+          entries: entries,
+          vectors: vecs,
+          quantization: VectorQuantizationType.int4,
+          model: 'BAAI/bge-m3',
+        );
 
-      final embSvc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
-          return http.Response.bytes(
-            utf8.encode(
-              jsonEncode({
-                'data': [
-                  {'index': 0, 'embedding': [0.3, 0.95, 0.0, 0.0]},
-                ],
-              }),
-            ),
-            200,
-          );
-        }),
-      );
-      final rerankSvc = RerankService.forTesting(
-        client: MockClient((req) async {
-          rerankCalls++;
-          final body = jsonDecode(req.body) as Map<String, dynamic>;
-          final docs = (body['documents'] as List<dynamic>).cast<String>();
-          return http.Response.bytes(
-            utf8.encode(
-              jsonEncode({
-                'results': [
-                  for (var i = 0; i < docs.length; i++)
+        final embSvc = EmbeddingService.forTesting(
+          client: MockClient((req) async {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'data': [
                     {
-                      'index': i,
-                      'relevance_score': docs[i].contains('白丝') ? 0.98 : 0.4,
+                      'index': 0,
+                      'embedding': [0.3, 0.95, 0.0, 0.0],
                     },
-                ],
-              }),
-            ),
-            200,
-          );
-        }),
-      );
+                  ],
+                }),
+              ),
+              200,
+            );
+          }),
+        );
+        final rerankSvc = RerankService.forTesting(
+          client: MockClient((req) async {
+            rerankCalls++;
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            final docs = (body['documents'] as List<dynamic>).cast<String>();
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'results': [
+                    for (var i = 0; i < docs.length; i++)
+                      {
+                        'index': i,
+                        'relevance_score': docs[i].contains('白丝') ? 0.98 : 0.4,
+                      },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }),
+        );
 
-      final localIndex = DanbooruVectorIndexService.forTesting(
-        embeddingService: embSvc,
-        rerankService: rerankSvc,
-        preloadedBytes: packBytes,
-      );
-      addTearDown(localIndex.dispose);
+        final localIndex = DanbooruVectorIndexService.forTesting(
+          embeddingService: embSvc,
+          rerankService: rerankSvc,
+          preloadedBytes: packBytes,
+        );
+        addTearDown(localIndex.dispose);
 
-      final svc = DanbooruSearchService.forTesting(
-        baseUrl: 'http://remote-hf/api',
-        vectorIndex: localIndex,
-        client: MockClient((req) async {
-          remoteCalls++;
-          return http.Response('should not hit remote', 500);
-        }),
-      );
-      svc.applyConfig(
-        const SemanticSearchConfig(
-          embeddingEnabled: true,
-          embeddingProvider: EmbeddingProviderType.openaiCompatible,
-          embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
-          embeddingApiKey: 'sf-key',
-          embeddingModel: 'BAAI/bge-m3',
-          rerankEnabled: true,
-          rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
-          rerankModel: 'BAAI/bge-reranker-v2-m3',
-        ),
-      );
+        final svc = DanbooruSearchService.forTesting(
+          baseUrl: 'http://remote-hf/api',
+          vectorIndex: localIndex,
+          client: MockClient((req) async {
+            remoteCalls++;
+            return http.Response('should not hit remote', 500);
+          }),
+        );
+        svc.applyConfig(
+          const SemanticSearchConfig(
+            embeddingEnabled: true,
+            embeddingProvider: EmbeddingProviderType.openaiCompatible,
+            embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+            embeddingApiKey: 'sf-key',
+            embeddingModel: 'BAAI/bge-m3',
+            rerankEnabled: true,
+            rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
+            rerankModel: 'BAAI/bge-reranker-v2-m3',
+          ),
+        );
 
-      // 1. 补全模式 allowRerank: false -> 走本地 Int4 向量，0 次远程 HF、0 次 Rerank
-      final acResults = await svc.searchTags(
-        '雨夜街道',
-        limit: 5,
-        useSegmentation: false,
-        allowRerank: false,
-      );
-      expect(remoteCalls, 0);
-      expect(rerankCalls, 0);
-      expect(acResults.first.tag, 'neon_lights');
+        // 1. 补全模式 allowRerank: false -> 走本地 Int4 向量，0 次远程 HF、0 次 Rerank
+        final acResults = await svc.searchTags(
+          '雨夜街道',
+          limit: 5,
+          useSegmentation: false,
+          allowRerank: false,
+        );
+        expect(remoteCalls, 0);
+        expect(rerankCalls, 0);
+        expect(acResults.first.tag, 'neon_lights');
 
-      // 2. Agent 模式 allowRerank: true -> 本地向量粗排 + Rerank 精排提权，仍 0 次远程 HF
-      final agentResults = await svc.searchTags(
-        '白丝少女',
-        limit: 5,
-        useSegmentation: false,
-        allowRerank: true,
-      );
-      expect(remoteCalls, 0);
-      expect(rerankCalls, 1);
-      expect(agentResults.first.tag, 'white_thighhighs');
+        // 2. Agent 模式 allowRerank: true -> 本地向量粗排 + Rerank 精排提权，仍 0 次远程 HF
+        final agentResults = await svc.searchTags(
+          '白丝少女',
+          limit: 5,
+          useSegmentation: false,
+          allowRerank: true,
+        );
+        expect(remoteCalls, 0);
+        expect(rerankCalls, 1);
+        expect(agentResults.first.tag, 'white_thighhighs');
 
-      // 3. 分类过滤仅查 Character
-      final charOnly = await svc.searchTags(
-        '歌姬',
-        limit: 5,
-        categories: const [DanbooruTagCategory.character],
-        allowRerank: false,
-      );
-      expect(charOnly.length, 1);
-      expect(charOnly.first.tag, 'hatsune_miku');
-    });
+        // 3. 分类过滤仅查 Character
+        final charOnly = await svc.searchTags(
+          '歌姬',
+          limit: 5,
+          categories: const [DanbooruTagCategory.character],
+          allowRerank: false,
+        );
+        expect(charOnly.length, 1);
+        expect(charOnly.first.tag, 'hatsune_miku');
+      },
+    );
 
     test('维度不匹配时抛出清晰可读的 SemanticSearchException', () async {
       final packBytes = NhvecCodec.encode(
@@ -789,7 +814,9 @@ void main() {
             zh: '单人女性',
           ),
         ],
-        vectors: [Float32List.fromList([1.0, 0.0, 0.0, 0.0])],
+        vectors: [
+          Float32List.fromList([1.0, 0.0, 0.0, 0.0]),
+        ],
         quantization: VectorQuantizationType.binary,
         model: 'BAAI/bge-m3',
       );
@@ -799,7 +826,10 @@ void main() {
             utf8.encode(
               jsonEncode({
                 'data': [
-                  {'index': 0, 'embedding': [1.0, 0.0]},
+                  {
+                    'index': 0,
+                    'embedding': [1.0, 0.0],
+                  },
                 ],
               }),
             ),
@@ -833,95 +863,104 @@ void main() {
       );
     });
 
-    test('DanbooruVectorPackCatalog 解析 manifest 且 installFromUrl 校验 SHA-256', () async {
-      final parsed = DanbooruVectorPackCatalog.parseManifestJson(
-        jsonEncode({
-          'packs': [
-            {
-              'file': 'danbooru_bge_m3_50k_binary.nhvec.gz',
-              'tier': '50k',
-              'count': 50000,
-              'dimensions': 1024,
-              'quantization': 'binary',
-              'model': 'BAAI/bge-m3',
-              'provider': 'openai_compatible',
-              'sizeBytes': 7512424,
-              'sha256': 'abc123',
-            },
+    test(
+      'DanbooruVectorPackCatalog 解析 manifest 且 installFromUrl 校验 SHA-256',
+      () async {
+        final parsed = DanbooruVectorPackCatalog.parseManifestJson(
+          jsonEncode({
+            'packs': [
+              {
+                'file': 'danbooru_bge_m3_50k_binary.nhvec.gz',
+                'tier': '50k',
+                'count': 50000,
+                'dimensions': 1024,
+                'quantization': 'binary',
+                'model': 'BAAI/bge-m3',
+                'provider': 'openai_compatible',
+                'sizeBytes': 7512424,
+                'sha256': 'abc123',
+              },
+            ],
+          }),
+          baseReleaseUrl: 'https://example.com/rel',
+        );
+        expect(parsed.length, 1);
+        expect(
+          parsed.first.downloadUrl,
+          'https://example.com/rel/danbooru_bge_m3_50k_binary.nhvec.gz',
+        );
+        expect(parsed.first.quantization, VectorQuantizationType.binary);
+
+        // 构造一份合法 gzip 向量包测试 SHA-256 校验通过与篡改拦截
+        final raw = NhvecCodec.encode(
+          entries: [
+            (
+              tag: '1girl',
+              count: 100000,
+              category: DanbooruTagCategory.general,
+              zh: '单人女性',
+            ),
           ],
-        }),
-        baseReleaseUrl: 'https://example.com/rel',
-      );
-      expect(parsed.length, 1);
-      expect(
-        parsed.first.downloadUrl,
-        'https://example.com/rel/danbooru_bge_m3_50k_binary.nhvec.gz',
-      );
-      expect(parsed.first.quantization, VectorQuantizationType.binary);
+          vectors: [
+            Float32List.fromList([1.0, 0.0, 0.0, 0.0]),
+          ],
+          quantization: VectorQuantizationType.int4,
+        );
+        final gz = Uint8List.fromList(GZipCodec().encode(raw));
+        final goodHash = sha256.convert(gz).toString();
 
-      // 构造一份合法 gzip 向量包测试 SHA-256 校验通过与篡改拦截
-      final raw = NhvecCodec.encode(
-        entries: [
-          (
-            tag: '1girl',
-            count: 100000,
-            category: DanbooruTagCategory.general,
-            zh: '单人女性',
+        final tmpDir = Directory.systemTemp.createTempSync('nhvec_dl_test_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+        final svc = DanbooruVectorIndexService.forTesting(
+          embeddingService: EmbeddingService.forTesting(),
+          rerankService: RerankService.forTesting(),
+          indexPath: '${tmpDir.path}/danbooru_index.nhvec',
+          httpClient: MockClient.streaming((req, bodyStream) async {
+            return http.StreamedResponse(
+              Stream.value(gz),
+              200,
+              contentLength: gz.length,
+            );
+          }),
+        );
+        addTearDown(svc.dispose);
+
+        // 篡改哈希必须拦截
+        await expectLater(
+          svc.installFromUrl(
+            'https://example.com/pack.nhvec.gz',
+            expectedSha256: '0000deadbeef',
           ),
-        ],
-        vectors: [Float32List.fromList([1.0, 0.0, 0.0, 0.0])],
-        quantization: VectorQuantizationType.int4,
-      );
-      final gz = Uint8List.fromList(GZipCodec().encode(raw));
-      final goodHash = sha256.convert(gz).toString();
+          throwsA(
+            isA<SemanticSearchException>().having(
+              (e) => e.message,
+              'message',
+              contains('SHA-256'),
+            ),
+          ),
+        );
 
-      final tmpDir = Directory.systemTemp.createTempSync('nhvec_dl_test_');
-      addTearDown(() => tmpDir.deleteSync(recursive: true));
-      final svc = DanbooruVectorIndexService.forTesting(
-        embeddingService: EmbeddingService.forTesting(),
-        rerankService: RerankService.forTesting(),
-        indexPath: '${tmpDir.path}/danbooru_index.nhvec',
-        httpClient: MockClient.streaming((req, bodyStream) async {
-          return http.StreamedResponse(
-            Stream.value(gz),
-            200,
-            contentLength: gz.length,
-          );
-        }),
-      );
-      addTearDown(svc.dispose);
-
-      // 篡改哈希必须拦截
-      await expectLater(
-        svc.installFromUrl(
+        // 正确哈希通过并落盘
+        final info = await svc.installFromUrl(
           'https://example.com/pack.nhvec.gz',
-          expectedSha256: '0000deadbeef',
-        ),
-        throwsA(
-          isA<SemanticSearchException>().having(
-            (e) => e.message,
-            'message',
-            contains('SHA-256'),
-          ),
-        ),
-      );
-
-      // 正确哈希通过并落盘
-      final info = await svc.installFromUrl(
-        'https://example.com/pack.nhvec.gz',
-        expectedSha256: goodHash,
-      );
-      expect(info.count, 1);
-      expect(await svc.hasInstalledIndex(), isTrue);
-    });
+          expectedSha256: goodHash,
+        );
+        expect(info.count, 1);
+        expect(await svc.hasInstalledIndex(), isTrue);
+      },
+    );
 
     test('cleanupStaleTempFiles 仅清理遗留 .nhvec.*.tmp 并保留正式索引', () async {
       final tmpDir = Directory.systemTemp.createTempSync('nhvec_cleanup_');
       addTearDown(() => tmpDir.deleteSync(recursive: true));
 
       final indexFile = File('${tmpDir.path}/danbooru_index.nhvec');
-      final staleDl = File('${tmpDir.path}/danbooru_index.nhvec.dl.123.456.tmp');
-      final staleInstall = File('${tmpDir.path}/danbooru_index.nhvec.123.789.tmp');
+      final staleDl = File(
+        '${tmpDir.path}/danbooru_index.nhvec.dl.123.456.tmp',
+      );
+      final staleInstall = File(
+        '${tmpDir.path}/danbooru_index.nhvec.123.789.tmp',
+      );
       final otherFile = File('${tmpDir.path}/prompt_library_vectors.sqlite');
       indexFile.writeAsStringSync('valid');
       staleDl.writeAsStringSync('partial');
@@ -959,10 +998,7 @@ void main() {
         DanbooruSearchService.normalizeSeedTag(r'hatsune_miku_\(vocaloid\)'),
         'hatsune_miku_(vocaloid)',
       );
-      expect(
-        DanbooruSearchService.normalizeSeedTag('artist: WLOP'),
-        'wlop',
-      );
+      expect(DanbooruSearchService.normalizeSeedTag('artist: WLOP'), 'wlop');
     });
 
     test('503 休眠 HTML 页按 retryDelays 重试后成功，422 立即报错并提取 detail', () async {
@@ -981,10 +1017,7 @@ void main() {
               200,
             );
           }
-          return http.Response(
-            jsonEncode({'detail': 'invalid payload'}),
-            422,
-          );
+          return http.Response(jsonEncode({'detail': 'invalid payload'}), 422);
         }),
       );
 
@@ -1031,22 +1064,25 @@ void main() {
       expect(c2['twintail'], 'twintails');
     });
 
-    test('NhvecCodec.maybeGunzip rejects oversized (>256 MiB) gzip bomb with FormatException', () {
-      // Stream-encode 260 MiB of zeros in 1 MiB chunks to avoid large test allocations
-      final chunk = Uint8List(1024 * 1024);
-      final compressedBuilder = BytesBuilder(copy: false);
-      final sink = gzip.encoder.startChunkedConversion(
-        ByteConversionSink.withCallback(compressedBuilder.add),
-      );
-      for (var i = 0; i < 260; i++) {
-        sink.add(chunk);
-      }
-      sink.close();
-      final gzVec = compressedBuilder.takeBytes();
-      expect(
-        () => NhvecCodec.maybeGunzip(gzVec),
-        throwsA(isA<FormatException>()),
-      );
-    });
+    test(
+      'NhvecCodec.maybeGunzip rejects oversized (>256 MiB) gzip bomb with FormatException',
+      () {
+        // Stream-encode 260 MiB of zeros in 1 MiB chunks to avoid large test allocations
+        final chunk = Uint8List(1024 * 1024);
+        final compressedBuilder = BytesBuilder(copy: false);
+        final sink = gzip.encoder.startChunkedConversion(
+          ByteConversionSink.withCallback(compressedBuilder.add),
+        );
+        for (var i = 0; i < 260; i++) {
+          sink.add(chunk);
+        }
+        sink.close();
+        final gzVec = compressedBuilder.takeBytes();
+        expect(
+          () => NhvecCodec.maybeGunzip(gzVec),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 }

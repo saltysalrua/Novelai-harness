@@ -31,10 +31,7 @@ class _McpServerCard extends StatelessWidget {
         l10n.mcpStatusConnecting,
         AppBadgeVariant.primary,
       ),
-      McpConnectionStatus.error => (
-        l10n.mcpStatusError,
-        AppBadgeVariant.error,
-      ),
+      McpConnectionStatus.error => (l10n.mcpStatusError, AppBadgeVariant.error),
       McpConnectionStatus.disconnected => (
         l10n.mcpStatusDisconnected,
         AppBadgeVariant.neutral,
@@ -124,10 +121,7 @@ class _McpServerCard extends StatelessWidget {
                 onPressed: onDelete,
               ),
               const SizedBox(width: 6),
-              AppSwitch(
-                value: server.enabled,
-                onChanged: onToggle,
-              ),
+              AppSwitch(value: server.enabled, onChanged: onToggle),
             ],
           ),
           if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...[

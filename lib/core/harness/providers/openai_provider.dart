@@ -613,19 +613,21 @@ class OpenAiCompatibleProvider
         timeout: requestStartupTimeout,
         abortTrigger: abortTrigger,
       );
-      final (response, errBody) =
-          await ProviderHttpTransport.drainRejectedCacheFields(
-            initialResponse: initialResponse,
-            client: _client,
-            apiKey: apiKey,
-            model: model,
-            endpoint: endpoint,
-            requestBody: requestBody,
-            cacheHeaders: cacheHeaders,
-            capabilityCache: _capabilityCache,
-            timeout: requestStartupTimeout,
-            abortTrigger: abortTrigger,
-          );
+      final (
+        response,
+        errBody,
+      ) = await ProviderHttpTransport.drainRejectedCacheFields(
+        initialResponse: initialResponse,
+        client: _client,
+        apiKey: apiKey,
+        model: model,
+        endpoint: endpoint,
+        requestBody: requestBody,
+        cacheHeaders: cacheHeaders,
+        capabilityCache: _capabilityCache,
+        timeout: requestStartupTimeout,
+        abortTrigger: abortTrigger,
+      );
       streamedResponse = response;
       badRequestBody = errBody;
     } catch (e) {
@@ -789,22 +791,6 @@ class OpenAiCompatibleProvider
                 final emitLen = rest.length - overlap;
                 if (emitLen > 0) {
                   final emit = rest.substring(0, emitLen);
-                    if (inThinkTag) {
-                      emittedThoughts = true;
-                      yield ThoughtDeltaEvent(emit);
-                    } else {
-                      for (final evt in contentEvents(emit)) {
-                        yield evt;
-                      }
-                    }
-                  }
-                  if (overlap > 0) {
-                    pendingTagBuffer = rest.substring(emitLen);
-                  }
-                  break;
-                }
-                if (idx > 0) {
-                  final emit = rest.substring(0, idx);
                   if (inThinkTag) {
                     emittedThoughts = true;
                     yield ThoughtDeltaEvent(emit);
@@ -814,55 +800,71 @@ class OpenAiCompatibleProvider
                     }
                   }
                 }
-                rest = rest.substring(idx + tag.length);
-                inThinkTag = !inThinkTag;
+                if (overlap > 0) {
+                  pendingTagBuffer = rest.substring(emitLen);
+                }
+                break;
               }
+              if (idx > 0) {
+                final emit = rest.substring(0, idx);
+                if (inThinkTag) {
+                  emittedThoughts = true;
+                  yield ThoughtDeltaEvent(emit);
+                } else {
+                  for (final evt in contentEvents(emit)) {
+                    yield evt;
+                  }
+                }
+              }
+              rest = rest.substring(idx + tag.length);
+              inThinkTag = !inThinkTag;
             }
           }
+        }
 
-          // 3. 处理 tool_calls 流式组装
-          if (!promptToolUse && delta['tool_calls'] is List) {
-            final deltaToolCalls = delta['tool_calls'] as List<dynamic>;
-            for (var position = 0; position < deltaToolCalls.length; position++) {
-              final tc = deltaToolCalls[position];
-              final index = tc['index'] as int? ?? position;
-              if (!toolCallsAccumulator.containsKey(index)) {
-                toolCallsAccumulator[index] = {
-                  'id':
-                      tc['id'] ??
-                      'call_${DateTime.now().millisecondsSinceEpoch}_$index',
-                  'name': StringBuffer(),
-                  'arguments': StringBuffer(),
-                  'thoughtSignature': null,
-                };
-              }
+        // 3. 处理 tool_calls 流式组装
+        if (!promptToolUse && delta['tool_calls'] is List) {
+          final deltaToolCalls = delta['tool_calls'] as List<dynamic>;
+          for (var position = 0; position < deltaToolCalls.length; position++) {
+            final tc = deltaToolCalls[position];
+            final index = tc['index'] as int? ?? position;
+            if (!toolCallsAccumulator.containsKey(index)) {
+              toolCallsAccumulator[index] = {
+                'id':
+                    tc['id'] ??
+                    'call_${DateTime.now().millisecondsSinceEpoch}_$index',
+                'name': StringBuffer(),
+                'arguments': StringBuffer(),
+                'thoughtSignature': null,
+              };
+            }
 
-              final current = toolCallsAccumulator[index]!;
-              if (tc['id'] != null) {
-                current['id'] = tc['id'];
+            final current = toolCallsAccumulator[index]!;
+            if (tc['id'] != null) {
+              current['id'] = tc['id'];
+            }
+            final tcSig = _extractToolCallThoughtSignature(tc);
+            if (tcSig != null) {
+              current['thoughtSignature'] = tcSig;
+              yield ThoughtSignatureEvent(tcSig);
+            }
+            final func = tc['function'] as Map<String, dynamic>?;
+            if (func != null) {
+              final namePart = func['name'];
+              final nameBuf = current['name'] as StringBuffer;
+              if (namePart is String &&
+                  namePart.isNotEmpty &&
+                  namePart != nameBuf.toString()) {
+                nameBuf.write(namePart);
               }
-              final tcSig = _extractToolCallThoughtSignature(tc);
-              if (tcSig != null) {
-                current['thoughtSignature'] = tcSig;
-                yield ThoughtSignatureEvent(tcSig);
-              }
-              final func = tc['function'] as Map<String, dynamic>?;
-              if (func != null) {
-                final namePart = func['name'];
-                final nameBuf = current['name'] as StringBuffer;
-                if (namePart is String &&
-                    namePart.isNotEmpty &&
-                    namePart != nameBuf.toString()) {
-                  nameBuf.write(namePart);
-                }
-                final argPart = func['arguments'];
-                if (argPart is String && argPart.isNotEmpty) {
-                  (current['arguments'] as StringBuffer).write(argPart);
-                }
+              final argPart = func['arguments'];
+              if (argPart is String && argPart.isNotEmpty) {
+                (current['arguments'] as StringBuffer).write(argPart);
               }
             }
           }
         }
+      }
 
       // 流结束: 冲刷残缺标签缓冲 (没等到完整标签出现，按当前状态原文输出)
       if (pendingTagBuffer.isNotEmpty) {
@@ -922,18 +924,11 @@ class OpenAiCompatibleProvider
         }
 
         completedCalls.add(
-          ToolCall(
-            id: id,
-            name: name,
-            arguments: args,
-            thoughtSignature: sig,
-          ),
+          ToolCall(id: id, name: name, arguments: args, thoughtSignature: sig),
         );
       }
       final refusal = refusalBuffer.toString().trim();
-      if (refusal.isNotEmpty &&
-          completedCalls.isEmpty &&
-          !emittedContent) {
+      if (refusal.isNotEmpty && completedCalls.isEmpty && !emittedContent) {
         yield ErrorEvent(
           '模型拒绝回答: $refusal',
           code: HarnessErrorCode.modelRequestFailed,
@@ -980,5 +975,4 @@ class OpenAiCompatibleProvider
       yield UsageEvent(finalUsage);
     }
   }
-
 }

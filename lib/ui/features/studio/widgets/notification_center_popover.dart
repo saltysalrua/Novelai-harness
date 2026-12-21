@@ -271,10 +271,8 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                         record: record,
                         sourceLabel: _sourceLabel(l10n, record.source),
                         timestampLabel: _formatTimestamp(record.timestamp),
-                        onCopy: () => _copyText(
-                          context,
-                          _formatRecordLine(l10n, record),
-                        ),
+                        onCopy: () =>
+                            _copyText(context, _formatRecordLine(l10n, record)),
                         onDelete: () => viewModel.removeNotification(record.id),
                       );
                     },

@@ -475,8 +475,7 @@ class NaiGenerationParams {
       'add_original_image': false,
       'image_format': 'png',
       if (activeImg2Img != null) ...{
-        'image':
-            preparedImg2ImgImage ?? base64Encode(activeImg2Img.imageBytes),
+        'image': preparedImg2ImgImage ?? base64Encode(activeImg2Img.imageBytes),
         'strength': activeImg2Img.clampedStrength,
         'noise': activeImg2Img.clampedNoise,
         'extra_noise_seed': seed - 1,

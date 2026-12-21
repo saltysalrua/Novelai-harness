@@ -210,7 +210,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
 
     if (!identical(oldWidget.viewModel, widget.viewModel) &&
-        widget.viewModel.chat.chatDraft != _inputController.toSerializedText()) {
+        widget.viewModel.chat.chatDraft !=
+            _inputController.toSerializedText()) {
       _inputController.setSerializedText(widget.viewModel.chat.chatDraft);
     }
   }
@@ -659,7 +660,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
               size: buttonSize,
               iconSize: stopIconSize,
               radius: AppRadius.pill,
-              tooltip: compact ? l10n.chatStopOutputMobile : l10n.chatStopOutput,
+              tooltip: compact
+                  ? l10n.chatStopOutputMobile
+                  : l10n.chatStopOutput,
               iconColor: colors.error,
               variant: AppIconButtonVariant.outlined,
               onPressed: widget.viewModel.chat.abortChat,
@@ -826,8 +829,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             radius: AppRadius.pill,
             tooltip: l10n.chatQueueRemoveTooltip,
             variant: AppIconButtonVariant.ghost,
-            onPressed: () =>
-                widget.viewModel.chat.removeQueuedMessage(item.id),
+            onPressed: () => widget.viewModel.chat.removeQueuedMessage(item.id),
           ),
         ],
       ),
@@ -975,10 +977,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     children: [
                       plusButton,
                       const Spacer(),
-                      SizedBox(
-                        height: 36,
-                        child: Center(child: contextStatus),
-                      ),
+                      SizedBox(height: 36, child: Center(child: contextStatus)),
                       const SizedBox(width: 4),
                       send,
                     ],
@@ -991,10 +990,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                       const SizedBox(width: 6),
                       Expanded(child: fieldWidget),
                       const SizedBox(width: 2),
-                      SizedBox(
-                        height: 36,
-                        child: Center(child: contextStatus),
-                      ),
+                      SizedBox(height: 36, child: Center(child: contextStatus)),
                       const SizedBox(width: 4),
                       send,
                     ],
@@ -1246,5 +1242,4 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       ),
     );
   }
-
 }

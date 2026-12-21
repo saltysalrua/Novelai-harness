@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Brightness, Color, Colors, immutable;
+import 'package:flutter/material.dart'
+    show Brightness, Color, Colors, immutable;
 import 'package:material_color_utilities/material_color_utilities.dart';
 
 import '../../../data/services/config_service.dart';
@@ -137,11 +138,16 @@ M3AccentTokens buildM3AccentTokens({
       4.6,
       fallback: 26.0,
     );
-    final double primaryTone = math.min(baseTone, contrastTone).clamp(24.0, 46.0);
+    final double primaryTone = math
+        .min(baseTone, contrastTone)
+        .clamp(24.0, 46.0);
     final Color primary = Color(Hct.from(hue, chroma, primaryTone).toInt());
     final Color primaryLight = Color(
-      Hct.from(hue, chroma * 0.76, (primaryTone + 18.0).clamp(56.0, 74.0))
-          .toInt(),
+      Hct.from(
+        hue,
+        chroma * 0.76,
+        (primaryTone + 18.0).clamp(56.0, 74.0),
+      ).toInt(),
     );
     final Color primaryDark = Color(
       Hct.from(hue, chroma, (primaryTone - 10.0).clamp(20.0, 38.0)).toInt(),
@@ -170,8 +176,11 @@ M3AccentTokens buildM3AccentTokens({
   final double primaryTone = math.max(baseTone, contrastTone).clamp(58.0, 78.0);
   final Color primary = Color(Hct.from(hue, chroma, primaryTone).toInt());
   final Color primaryLight = Color(
-    Hct.from(hue, chroma * 0.80, (primaryTone + 10.0).clamp(70.0, 84.0))
-        .toInt(),
+    Hct.from(
+      hue,
+      chroma * 0.80,
+      (primaryTone + 10.0).clamp(70.0, 84.0),
+    ).toInt(),
   );
   final Color primaryDark = Color(
     Hct.from(hue, chroma, (primaryTone - 14.0).clamp(38.0, 54.0)).toInt(),
@@ -347,7 +356,9 @@ AppSurfaceTokens _buildFollowAccentSurfaces({
       borderSubtle: borders.subtle,
       borderDefault: borders.defaultBorder,
       borderHover: borders.hover,
-      textPrimary: Color(Hct.from(hue, math.min(baseChroma, 6.0), 13.0).toInt()),
+      textPrimary: Color(
+        Hct.from(hue, math.min(baseChroma, 6.0), 13.0).toInt(),
+      ),
       textSecondary: Color(
         Hct.from(hue, math.min(baseChroma * 1.1, 7.0), 38.0).toInt(),
       ),
@@ -502,7 +513,9 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
   final double cCap = math.min(chroma, 26.0);
 
   final Color card = Color(Hct.from(hue, cCap * 0.95, cardTone).toInt());
-  final Color elevated = Color(Hct.from(hue, cCap * 0.90, elevatedTone).toInt());
+  final Color elevated = Color(
+    Hct.from(hue, cCap * 0.90, elevatedTone).toInt(),
+  );
   final Color muted = Color(Hct.from(hue, cCap * 0.85, mutedTone).toInt());
 
   final double primaryTextTone = math
@@ -554,9 +567,7 @@ double _softCapSurfaceChroma(double chroma, double cap) {
   required double chroma,
   required bool isDark,
 }) {
-  final Color ink = Color(
-    Hct.from(hue, chroma, isDark ? 86.0 : 22.0).toInt(),
-  );
+  final Color ink = Color(Hct.from(hue, chroma, isDark ? 86.0 : 22.0).toInt());
   return (
     subtle: ink.withValues(alpha: isDark ? 0.09 : 0.07),
     defaultBorder: ink.withValues(alpha: isDark ? 0.16 : 0.13),

@@ -430,7 +430,10 @@ void main() {
       expect(ok, isTrue);
       expect(vm.canvas.selectedImage!.isUnsaved, isFalse);
       expect(vm.canvas.selectedImage!.localFilePath, isNotNull);
-      expect(File(vm.canvas.selectedImage!.localFilePath!).existsSync(), isTrue);
+      expect(
+        File(vm.canvas.selectedImage!.localFilePath!).existsSync(),
+        isTrue,
+      );
       expect(cacheFile.existsSync(), isTrue);
       expect(vm.canvas.selectedImage!.originalFilePath, cacheFile.path);
       expect(vm.statusMessage, contains('已保存到'));
@@ -478,9 +481,15 @@ void main() {
       );
       repo.addImageForTesting(image);
 
-      expect(await vm.canvas.exportImageToDirectory(image, exportDir.path), isTrue);
+      expect(
+        await vm.canvas.exportImageToDirectory(image, exportDir.path),
+        isTrue,
+      );
       // 同种子同秒重复导出：必须自动递增编号，不得覆盖已有文件
-      expect(await vm.canvas.exportImageToDirectory(image, exportDir.path), isTrue);
+      expect(
+        await vm.canvas.exportImageToDirectory(image, exportDir.path),
+        isTrue,
+      );
 
       final exported = Directory(
         exportDir.path,

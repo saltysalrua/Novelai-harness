@@ -156,7 +156,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final overlayBox = _findOverlayBox();
     final triggerBox =
         _triggerKey.currentContext?.findRenderObject() as RenderBox?;
-    final rect = _rectInOverlay(triggerBox, overlayBox) ?? _triggerRectInOverlay;
+    final rect =
+        _rectInOverlay(triggerBox, overlayBox) ?? _triggerRectInOverlay;
     final size = (overlayBox != null && overlayBox.hasSize)
         ? overlayBox.size
         : (_overlaySize.isEmpty ? MediaQuery.sizeOf(context) : _overlaySize);
@@ -254,7 +255,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       // 用户仅长按唤出菜单并未拖动：保留浮层以便后续点选
       return;
     }
-    final chosenIndex = _hoveredIndex ?? _hitTestOptionIndex(details.globalPosition);
+    final chosenIndex =
+        _hoveredIndex ?? _hitTestOptionIndex(details.globalPosition);
     if (chosenIndex != null &&
         chosenIndex >= 0 &&
         chosenIndex < widget.options.length) {
@@ -282,8 +284,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final pos = (overlayBox != null && overlayBox.hasSize)
         ? overlayBox.globalToLocal(globalPos)
         : globalPos;
-    final popupBox =
-        _popupKey.currentContext?.findRenderObject() as RenderBox?;
+    final popupBox = _popupKey.currentContext?.findRenderObject() as RenderBox?;
     final popupRect = _rectInOverlay(popupBox, overlayBox);
     final triggerRect = _measureInOverlay().triggerRect;
     final bandTop = popupRect != null
@@ -487,7 +488,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
               duration: colorDuration,
               curve: AppMotionCurves.smoothOut,
               builder: (context, t, _) {
-                final fg = Color.lerp(unselectedFg, selectedFg, t) ?? selectedFg;
+                final fg =
+                    Color.lerp(unselectedFg, selectedFg, t) ?? selectedFg;
                 final iconFg =
                     Color.lerp(unselectedFg, selectedIconFg, t) ??
                     selectedIconFg;
@@ -542,7 +544,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final colors = context.colors;
     final active = _activeOption;
     final isHighlighted = _isMenuVisible && !_isClosing;
-    final iconColor = isHighlighted ||
+    final iconColor =
+        isHighlighted ||
             (active.tab == StudioSidebarTab.reference && widget.showBadge)
         ? colors.primary
         : colors.textPrimary;

@@ -42,7 +42,13 @@ class PromptComboApplySelection {
       selectedVibeRefIds.isNotEmpty;
 }
 
-enum _PromptApplyMode { append, replace, asCharacter, asStyleReplace, asStyleAppend }
+enum _PromptApplyMode {
+  append,
+  replace,
+  asCharacter,
+  asStyleReplace,
+  asStyleAppend,
+}
 
 /// 词库条目选择性应用弹窗：允许自由勾选「提示词 / 精准参考 / Vibe Transfer」及追加或替换模式。
 class PromptComboApplyDialog extends StatefulWidget {
@@ -125,7 +131,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
     return switch (type) {
       NaiPreciseRefType.character => l10n.referenceTypeCharacter,
       NaiPreciseRefType.characterAndStyle =>
-          l10n.referenceTypeCharacterAndStyle,
+        l10n.referenceTypeCharacterAndStyle,
       NaiPreciseRefType.style => l10n.referenceTypeStyle,
       NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
     };
@@ -174,28 +180,27 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
           controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
           child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. 提示词勾选区块
-                if (_combo.hasPromptText) ...[
-                  _SectionCard(
-                    checked: _applyPrompt,
-                    title: l10n.librarySelectiveApplyPromptSection,
-                    subtitle: _combo.displayPromptSummary,
-                    onToggle: () =>
-                        setState(() => _applyPrompt = !_applyPrompt),
-                    footer: AppPanelReveal(
-                      visible: _applyPrompt,
-                      openDuration: AppMotionDurations.fast,
-                      closeDuration: AppMotionDurations.quick,
-                      slideOffset: AppMotionDistances.micro,
-                      enableBlur: false,
-                      child: _buildPromptModeSelector(context),
-                    ),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 1. 提示词勾选区块
+              if (_combo.hasPromptText) ...[
+                _SectionCard(
+                  checked: _applyPrompt,
+                  title: l10n.librarySelectiveApplyPromptSection,
+                  subtitle: _combo.displayPromptSummary,
+                  onToggle: () => setState(() => _applyPrompt = !_applyPrompt),
+                  footer: AppPanelReveal(
+                    visible: _applyPrompt,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.micro,
+                    enableBlur: false,
+                    child: _buildPromptModeSelector(context),
                   ),
-                  const SizedBox(height: 10),
-                ],
+                ),
+                const SizedBox(height: 10),
+              ],
 
               // 2. 精准参考勾选区块
               if (_combo.hasPreciseReferences) ...[
@@ -227,7 +232,8 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     checked: _selectedPreciseIds.contains(ref.id),
                     imagePath: ref.imagePath,
                     title:
-                        (ref.fileName != null && ref.fileName!.trim().isNotEmpty)
+                        (ref.fileName != null &&
+                            ref.fileName!.trim().isNotEmpty)
                         ? ref.fileName!.trim()
                         : _refTypeLabel(context, ref.type),
                     badges: [
@@ -349,19 +355,19 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
             ],
           ),
         ),
-      actions: [
-        AppActionButton(
-          label: l10n.cancel,
-          variant: AppActionButtonVariant.ghost,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        AppActionButton(
-          label: l10n.librarySelectiveApplyConfirm,
-          icon: Icons.bolt_outlined,
-          variant: AppActionButtonVariant.primary,
-          onPressed: _hasAnySelection ? _confirm : null,
-        ),
-      ],
+        actions: [
+          AppActionButton(
+            label: l10n.cancel,
+            variant: AppActionButtonVariant.ghost,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          AppActionButton(
+            label: l10n.librarySelectiveApplyConfirm,
+            icon: Icons.bolt_outlined,
+            variant: AppActionButtonVariant.primary,
+            onPressed: _hasAnySelection ? _confirm : null,
+          ),
+        ],
       ),
     );
   }
@@ -491,10 +497,7 @@ class _SectionCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
                   child: IgnorePointer(
-                    child: AppCheckbox(
-                      value: checked,
-                      onChanged: (_) {},
-                    ),
+                    child: AppCheckbox(value: checked, onChanged: (_) {}),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -579,10 +582,7 @@ class _SelectableAssetTile extends StatelessWidget {
           child: Row(
             children: [
               IgnorePointer(
-                child: AppCheckbox(
-                  value: checked,
-                  onChanged: (_) {},
-                ),
+                child: AppCheckbox(value: checked, onChanged: (_) {}),
               ),
               const SizedBox(width: 8),
               ClipRRect(

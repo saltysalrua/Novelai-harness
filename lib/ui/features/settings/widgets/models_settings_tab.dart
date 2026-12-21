@@ -334,7 +334,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final urlField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
+                  SettingsFieldLabel(
+                    label: l10n.settingsApiEndpointAndProtocol,
+                  ),
                   const SizedBox(height: 6),
                   SettingsTextField(
                     controller: _draft.baseUrlController,
@@ -481,8 +483,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   ListenableBuilder(
                     listenable: _draft.baseUrlController,
                     builder: (context, _) {
-                      final hasUrl =
-                          _draft.baseUrlController.text.trim().isNotEmpty;
+                      final hasUrl = _draft.baseUrlController.text
+                          .trim()
+                          .isNotEmpty;
                       final fullEndpoint = _calculateFullEndpoint(
                         _draft.baseUrlController.text,
                         _draft.protocol,

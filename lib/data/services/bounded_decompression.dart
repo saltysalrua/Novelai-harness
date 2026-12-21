@@ -121,7 +121,9 @@ class BoundedDecompression {
 
       final file = header.file;
       if (file == null || (file.flags & 1) != 0) {
-        throw const FormatException('Unsupported encrypted or malformed ZIP entry.');
+        throw const FormatException(
+          'Unsupported encrypted or malformed ZIP entry.',
+        );
       }
 
       final compressed = file.rawContent?.toUint8List();

@@ -99,19 +99,25 @@ abstract final class _CloudSyncProviderCodecs {
   static bool isFactoryDefaultLlmProvider(LlmProviderConfig provider) {
     for (final def in LlmProviderConfig.defaultProviders) {
       if (def.id != provider.id) continue;
-      return CloudSyncCodecs.stableJsonDigest(extractRedactedLlmProvider(def)) ==
-          CloudSyncCodecs.stableJsonDigest(extractRedactedLlmProvider(provider));
+      return CloudSyncCodecs.stableJsonDigest(
+            extractRedactedLlmProvider(def),
+          ) ==
+          CloudSyncCodecs.stableJsonDigest(
+            extractRedactedLlmProvider(provider),
+          );
     }
     return false;
   }
 
-  static final String _factoryDefaultPreferencesDigest = CloudSyncCodecs.stableJsonDigest(
-    CloudSyncCodecs.extractSyncablePreferences(const AppConfig()),
-  );
+  static final String _factoryDefaultPreferencesDigest =
+      CloudSyncCodecs.stableJsonDigest(
+        CloudSyncCodecs.extractSyncablePreferences(const AppConfig()),
+      );
 
   /// 判断通用偏好是否与出厂默认值完全一致
   static bool isFactoryDefaultPreferences(Map<String, dynamic> payload) =>
-      CloudSyncCodecs.stableJsonDigest(payload) == _factoryDefaultPreferencesDigest;
+      CloudSyncCodecs.stableJsonDigest(payload) ==
+      _factoryDefaultPreferencesDigest;
 
   /// 判断是否为新版细粒度 provider_profiles 文档键
   static bool isGranularProviderDocKey(String docKey) =>
@@ -135,12 +141,13 @@ abstract final class _CloudSyncProviderCodecs {
         final id = (map['id'] as String?)?.trim() ?? '';
         if (id.isEmpty) continue;
         map['apiKey'] = '';
-        out['${CloudSyncCodecs.llmProviderDocPrefix}$id'] = CloudSyncDocumentRecord(
-          docKey: '${CloudSyncCodecs.llmProviderDocPrefix}$id',
-          payload: map,
-          updatedAt: legacyDoc.updatedAt,
-          revision: legacyDoc.revision,
-        );
+        out['${CloudSyncCodecs.llmProviderDocPrefix}$id'] =
+            CloudSyncDocumentRecord(
+              docKey: '${CloudSyncCodecs.llmProviderDocPrefix}$id',
+              payload: map,
+              updatedAt: legacyDoc.updatedAt,
+              revision: legacyDoc.revision,
+            );
       }
     }
     final rawHttpMcp = payload['httpMcpServers'];
@@ -173,8 +180,10 @@ abstract final class _CloudSyncProviderCodecs {
       out[CloudSyncCodecs.providerSelectionDocKey] = CloudSyncDocumentRecord(
         docKey: CloudSyncCodecs.providerSelectionDocKey,
         payload: {
-          'activeLlmProviderId': (payload['activeLlmProviderId'] as String?) ?? '',
-          'imageEditProviderId': (payload['imageEditProviderId'] as String?) ?? '',
+          'activeLlmProviderId':
+              (payload['activeLlmProviderId'] as String?) ?? '',
+          'imageEditProviderId':
+              (payload['imageEditProviderId'] as String?) ?? '',
           'imageEditModelId': (payload['imageEditModelId'] as String?) ?? '',
         },
         updatedAt: legacyDoc.updatedAt,
@@ -490,8 +499,8 @@ abstract final class _CloudSyncProviderCodecs {
       slots['anySearchApiKey'] = config.anySearchApiKey.trim();
     }
     if (config.semanticSearch.embeddingApiKey.trim().isNotEmpty) {
-      slots['semanticEmbeddingApiKey'] =
-          config.semanticSearch.embeddingApiKey.trim();
+      slots['semanticEmbeddingApiKey'] = config.semanticSearch.embeddingApiKey
+          .trim();
     }
     if (config.semanticSearch.rerankApiKey.trim().isNotEmpty) {
       slots['semanticRerankApiKey'] = config.semanticSearch.rerankApiKey.trim();
@@ -579,8 +588,8 @@ abstract final class _CloudSyncProviderCodecs {
     return {
       'novelAiKey': (slots['novelAiKey'] ?? '').trim(),
       'anySearchApiKey': (slots['anySearchApiKey'] ?? '').trim(),
-      'semanticEmbeddingApiKey':
-          (slots['semanticEmbeddingApiKey'] ?? '').trim(),
+      'semanticEmbeddingApiKey': (slots['semanticEmbeddingApiKey'] ?? '')
+          .trim(),
       'semanticRerankApiKey': (slots['semanticRerankApiKey'] ?? '').trim(),
       'llmProviderApiKeys': providerKeys,
       'mcpHttpHeaders': mcpHeaders,
@@ -673,7 +682,10 @@ abstract final class _CloudSyncProviderCodecs {
     );
 
     return base.copyWith(
-      novelAiKey: pickNonEmpty(secrets['novelAiKey'] as String?, base.novelAiKey),
+      novelAiKey: pickNonEmpty(
+        secrets['novelAiKey'] as String?,
+        base.novelAiKey,
+      ),
       anySearchApiKey: pickNonEmpty(
         secrets['anySearchApiKey'] as String?,
         base.anySearchApiKey,
@@ -683,5 +695,4 @@ abstract final class _CloudSyncProviderCodecs {
       semanticSearch: nextSemantic,
     );
   }
-
 }

@@ -231,8 +231,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     final mediaPadding = MediaQuery.paddingOf(context);
     final topReserve = mediaPadding.top + 60.0;
     final hasCheckpoints = checkpoints.isNotEmpty;
-    final bottomReserve =
-        mediaPadding.bottom + (hasCheckpoints ? 124.0 : 24.0);
+    final bottomReserve = mediaPadding.bottom + (hasCheckpoints ? 124.0 : 24.0);
 
     return ColoredBox(
       color: colors.cardBackground,
@@ -674,7 +673,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                   : (index == selectedIndex
                         ? _CheckpointStage.target
                         : _CheckpointStage.discarded));
-        final nextIsTarget = selectedIndex != null && index + 1 == selectedIndex;
+        final nextIsTarget =
+            selectedIndex != null && index + 1 == selectedIndex;
         final itemKey = _itemKeys.putIfAbsent(index, GlobalKey.new);
 
         return _RewindTimelineRow(
@@ -746,7 +746,9 @@ class _RewindTimelineRowState extends State<_RewindTimelineRow> {
     }
     if (uniqueNames.isEmpty) return l10n.rewindToolCallsCount(tools.length);
     final preview = uniqueNames.take(2).join(' · ');
-    final overflow = uniqueNames.length > 2 ? ' +${uniqueNames.length - 2}' : '';
+    final overflow = uniqueNames.length > 2
+        ? ' +${uniqueNames.length - 2}'
+        : '';
     return '${l10n.rewindToolCallsCount(tools.length)} · $preview$overflow';
   }
 

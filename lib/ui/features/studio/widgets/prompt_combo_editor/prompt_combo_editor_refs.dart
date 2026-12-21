@@ -167,7 +167,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
     return switch (type) {
       NaiPreciseRefType.character => l10n.referenceTypeCharacter,
       NaiPreciseRefType.characterAndStyle =>
-          l10n.referenceTypeCharacterAndStyle,
+        l10n.referenceTypeCharacterAndStyle,
       NaiPreciseRefType.style => l10n.referenceTypeStyle,
       NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
     };
@@ -363,7 +363,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.delete,
-                onPressed: () => _mutateState(() => _preciseRefs.removeAt(index)),
+                onPressed: () =>
+                    _mutateState(() => _preciseRefs.removeAt(index)),
               ),
             ],
           ),
@@ -572,7 +573,10 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
   Widget _buildCategoryChips(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final options = [...PromptComboCategories.defaults, _PromptComboEditDialogState._customCategorySentinel];
+    final options = [
+      ...PromptComboCategories.defaults,
+      _PromptComboEditDialogState._customCategorySentinel,
+    ];
 
     return Wrap(
       spacing: 6,
@@ -581,11 +585,13 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         for (final category in options)
           AppToolChip(
             icon: _categoryIcon(category),
-            label: category == _PromptComboEditDialogState._customCategorySentinel
+            label:
+                category == _PromptComboEditDialogState._customCategorySentinel
                 ? l10n.libraryEditCustomCategoryOption
                 : comboCategoryLabelOf(l10n, category),
             isSelected: _isCustomCategory
-                ? category == _PromptComboEditDialogState._customCategorySentinel
+                ? category ==
+                      _PromptComboEditDialogState._customCategorySentinel
                 : _selectedCategory == category,
             variant: AppToolChipVariant.tinted,
             unselectedBackgroundColor: colors.elevatedBackground,
@@ -593,7 +599,9 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
             radius: AppRadius.md,
             onTap: () {
               _mutateState(() {
-                _isCustomCategory = category == _PromptComboEditDialogState._customCategorySentinel;
+                _isCustomCategory =
+                    category ==
+                    _PromptComboEditDialogState._customCategorySentinel;
                 if (!_isCustomCategory) {
                   _selectedCategory = category;
                 }
@@ -612,7 +620,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
       PromptComboCategories.composition => Icons.crop_free_outlined,
       PromptComboCategories.environment => Icons.landscape_outlined,
       PromptComboCategories.effect => Icons.auto_awesome_outlined,
-      _PromptComboEditDialogState._customCategorySentinel => Icons.edit_outlined,
+      _PromptComboEditDialogState._customCategorySentinel =>
+        Icons.edit_outlined,
       _ => Icons.label_outline,
     };
   }

@@ -125,7 +125,9 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.title ?? context.maybeL10n?.commonDropImage ?? '松开鼠标导入图片',
+                widget.title ??
+                    context.maybeL10n?.commonDropImage ??
+                    '松开鼠标导入图片',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,

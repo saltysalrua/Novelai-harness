@@ -62,7 +62,8 @@ const WORKER_CAPABILITIES = [
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Image-Ext, X-Blob-Ext',
+  'Access-Control-Allow-Headers':
+    'Authorization, Content-Type, X-Image-Ext, X-Blob-Ext',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -122,7 +123,8 @@ async function timingSafeTokenEqual(expected, actual) {
 }
 
 async function authorize(request, env) {
-  const configuredToken = typeof env.SYNC_TOKEN === 'string' ? env.SYNC_TOKEN.trim() : '';
+  const configuredToken =
+    typeof env.SYNC_TOKEN === 'string' ? env.SYNC_TOKEN.trim() : '';
   if (!configuredToken) {
     return errorResponse(
       'Worker 未配置 SYNC_TOKEN Secret，请先执行 wrangler secret put SYNC_TOKEN',
@@ -188,7 +190,12 @@ function sanitizeBlobMimeType(rawMimeType) {
   return 'application/octet-stream';
 }
 
-function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = false } = {}) {
+function detectBlobFormat(
+  bytes,
+  extHint,
+  contentTypeHint,
+  { isImageEndpoint = false } = {},
+) {
   if (
     bytes.length >= 8 &&
     bytes[0] === 0x89 &&
@@ -202,7 +209,12 @@ function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = f
   ) {
     return { mimeType: 'image/png', ext: 'png' };
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
     return { mimeType: 'image/jpeg', ext: 'jpg' };
   }
   if (
@@ -218,14 +230,30 @@ function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = f
   ) {
     return { mimeType: 'image/webp', ext: 'webp' };
   }
-  if (bytes.length >= 4 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38
+  ) {
     return { mimeType: 'image/gif', ext: 'gif' };
   }
-  if (!isImageEndpoint && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+  if (
+    !isImageEndpoint &&
+    bytes.length >= 2 &&
+    bytes[0] === 0x1f &&
+    bytes[1] === 0x8b
+  ) {
     return { mimeType: 'application/gzip', ext: 'gz' };
   }
 
-  const cleanExt = (extHint || '').trim().toLowerCase().replace(/^\./, '').replace(/[^a-z0-9_-]/g, '').slice(0, 16);
+  const cleanExt = (extHint || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\./, '')
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 16);
   if (cleanExt === 'jpg' || cleanExt === 'jpeg') {
     return { mimeType: 'image/jpeg', ext: 'jpg' };
   }
@@ -252,7 +280,13 @@ function detectBlobFormat(bytes, extHint, contentTypeHint, { isImageEndpoint = f
   if (cleanExt === 'json' || ct === 'application/json') {
     return { mimeType: 'application/json', ext: cleanExt || 'json' };
   }
-  if (cleanExt === 'md' || cleanExt === 'txt' || cleanExt === 'yaml' || cleanExt === 'yml' || ct === 'text/plain') {
+  if (
+    cleanExt === 'md' ||
+    cleanExt === 'txt' ||
+    cleanExt === 'yaml' ||
+    cleanExt === 'yml' ||
+    ct === 'text/plain'
+  ) {
     return { mimeType: 'text/plain; charset=utf-8', ext: cleanExt || 'txt' };
   }
   if (cleanExt === 'gz' || ct === 'application/gzip') {
@@ -278,7 +312,9 @@ function parseJsonObjectField(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return {};
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : {};
   } catch {
     return {};
   }
@@ -312,7 +348,13 @@ function sanitizeBlobHashes(rawList) {
 
 function sanitizePreciseReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
-  const allowedTypes = new Set(['character', 'character&style', 'style', 'costume', 'outfit']);
+  const allowedTypes = new Set([
+    'character',
+    'character&style',
+    'style',
+    'costume',
+    'outfit',
+  ]);
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 32; i++) {
     const item = rawList[i];
@@ -320,8 +362,14 @@ function sanitizePreciseReferences(rawList) {
     const imageHash = sanitizeOptionalHash(item.imageHash);
     if (!imageHash) continue;
     const imageExt = sanitizeOptionalExt(item.imageExt, true) || 'png';
-    const rawType = typeof item.type === 'string' ? item.type.trim() : 'character&style';
-    const type = rawType === 'outfit' ? 'costume' : allowedTypes.has(rawType) ? rawType : 'character&style';
+    const rawType =
+      typeof item.type === 'string' ? item.type.trim() : 'character&style';
+    const type =
+      rawType === 'outfit'
+        ? 'costume'
+        : allowedTypes.has(rawType)
+          ? rawType
+          : 'character&style';
     const id =
       typeof item.id === 'string' && item.id.trim()
         ? item.id.trim().slice(0, 128)
@@ -330,9 +378,15 @@ function sanitizePreciseReferences(rawList) {
       typeof item.fileName === 'string' && item.fileName.trim()
         ? item.fileName.trim().slice(0, 200)
         : null;
-    const strength = Number.isFinite(Number(item.strength)) ? Number(item.strength) : 1.0;
-    const fidelity = Number.isFinite(Number(item.fidelity)) ? Number(item.fidelity) : 1.0;
-    const informationExtracted = Number.isFinite(Number(item.informationExtracted))
+    const strength = Number.isFinite(Number(item.strength))
+      ? Number(item.strength)
+      : 1.0;
+    const fidelity = Number.isFinite(Number(item.fidelity))
+      ? Number(item.fidelity)
+      : 1.0;
+    const informationExtracted = Number.isFinite(
+      Number(item.informationExtracted),
+    )
       ? Number(item.informationExtracted)
       : 1.0;
     out.push({
@@ -356,17 +410,32 @@ function sanitizePreciseReferences(rawList) {
 
 function sanitizeVibeReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
-  const allowedSources = new Set(['rawImage', 'naiv4vibe', 'naiv4vibebundle', 'pngEmbedded']);
+  const allowedSources = new Set([
+    'rawImage',
+    'naiv4vibe',
+    'naiv4vibebundle',
+    'pngEmbedded',
+  ]);
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 32; i++) {
     const item = rawList[i];
     if (!item || typeof item !== 'object') continue;
     const rawImageHash = sanitizeOptionalHash(item.rawImageHash);
-    const rawImageExt = sanitizeOptionalExt(item.rawImageExt, Boolean(rawImageHash));
+    const rawImageExt = sanitizeOptionalExt(
+      item.rawImageExt,
+      Boolean(rawImageHash),
+    );
     const thumbnailHash = sanitizeOptionalHash(item.thumbnailHash);
-    const thumbnailExt = sanitizeOptionalExt(item.thumbnailExt, Boolean(thumbnailHash));
+    const thumbnailExt = sanitizeOptionalExt(
+      item.thumbnailExt,
+      Boolean(thumbnailHash),
+    );
     const encodingsByModel = {};
-    if (item.encodingsByModel && typeof item.encodingsByModel === 'object' && !Array.isArray(item.encodingsByModel)) {
+    if (
+      item.encodingsByModel &&
+      typeof item.encodingsByModel === 'object' &&
+      !Array.isArray(item.encodingsByModel)
+    ) {
       for (const [k, v] of Object.entries(item.encodingsByModel)) {
         const key = String(k).trim();
         const val = typeof v === 'string' ? v.trim() : '';
@@ -398,9 +467,12 @@ function sanitizeVibeReferences(rawList) {
       typeof item.displayName === 'string' && item.displayName.trim()
         ? item.displayName.trim().slice(0, 200)
         : 'Vibe';
-    const rawSource = typeof item.sourceType === 'string' ? item.sourceType.trim() : 'rawImage';
+    const rawSource =
+      typeof item.sourceType === 'string' ? item.sourceType.trim() : 'rawImage';
     const sourceType = allowedSources.has(rawSource) ? rawSource : 'rawImage';
-    const strength = Number.isFinite(Number(item.strength)) ? Number(item.strength) : 0.6;
+    const strength = Number.isFinite(Number(item.strength))
+      ? Number(item.strength)
+      : 0.6;
     const rawInfo = Number(item.informationExtracted);
     const informationExtracted = Number.isFinite(rawInfo)
       ? Math.min(1.0, Math.max(0.01, rawInfo))
@@ -409,8 +481,12 @@ function sanitizeVibeReferences(rawList) {
       id,
       displayName,
       sourceType,
-      ...(rawImageHash ? { rawImageHash, rawImageExt: rawImageExt || 'png' } : {}),
-      ...(thumbnailHash ? { thumbnailHash, thumbnailExt: thumbnailExt || 'png' } : {}),
+      ...(rawImageHash
+        ? { rawImageHash, rawImageExt: rawImageExt || 'png' }
+        : {}),
+      ...(thumbnailHash
+        ? { thumbnailHash, thumbnailExt: thumbnailExt || 'png' }
+        : {}),
       ...(Object.keys(encodingsByModel).length > 0 ? { encodingsByModel } : {}),
       ...(Object.keys(encodedInfoExtractedByModel).length > 0
         ? { encodedInfoExtractedByModel }
@@ -431,7 +507,8 @@ function sanitizeCharacterPrompts(rawList) {
     if (!item || typeof item !== 'object') continue;
     const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : '';
     if (!prompt) continue;
-    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
+    const name =
+      typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
     const negativePrompt =
       typeof item.negativePrompt === 'string' ? item.negativePrompt.trim() : '';
     out.push({
@@ -663,40 +740,45 @@ async function handleHealth(url, env) {
 
   await ensureSchema(env.DB);
 
-  const [metaRow, entryStats, imageStats, scopeMetaRows, docStatsRows] = await Promise.all([
-    env.DB.prepare('SELECT revision, updated_at FROM sync_meta WHERE namespace = ?')
-      .bind(namespace)
-      .first(),
-    env.DB.prepare(
-      `SELECT
+  const [metaRow, entryStats, imageStats, scopeMetaRows, docStatsRows] =
+    await Promise.all([
+      env.DB.prepare(
+        'SELECT revision, updated_at FROM sync_meta WHERE namespace = ?',
+      )
+        .bind(namespace)
+        .first(),
+      env.DB.prepare(
+        `SELECT
          SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS active_count,
          SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS tombstone_count
        FROM sync_entries
        WHERE namespace = ?`,
-    )
-      .bind(namespace)
-      .first(),
-    env.DB.prepare(
-      `SELECT
+      )
+        .bind(namespace)
+        .first(),
+      env.DB.prepare(
+        `SELECT
          COUNT(*) AS image_count,
          COALESCE(SUM(size_bytes), 0) AS image_bytes
        FROM sync_images`,
-    ).first(),
-    env.DB.prepare('SELECT scope, revision, updated_at FROM sync_scope_meta WHERE namespace = ?')
-      .bind(namespace)
-      .all(),
-    env.DB.prepare(
-      `SELECT
+      ).first(),
+      env.DB.prepare(
+        'SELECT scope, revision, updated_at FROM sync_scope_meta WHERE namespace = ?',
+      )
+        .bind(namespace)
+        .all(),
+      env.DB.prepare(
+        `SELECT
          scope,
          SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS active_count,
          SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS tombstone_count
        FROM sync_documents
        WHERE namespace = ?
        GROUP BY scope`,
-    )
-      .bind(namespace)
-      .all(),
-  ]);
+      )
+        .bind(namespace)
+        .all(),
+    ]);
 
   const promptRev = Number(metaRow?.revision ?? 0);
   const activeEntries = Number(entryStats?.active_count ?? 0);
@@ -761,12 +843,19 @@ async function handleGetSync(url, env) {
   const sinceRaw = url.searchParams.get('since_rev');
   const sinceRev = sinceRaw !== null ? Number.parseInt(sinceRaw, 10) : null;
 
-  const metaRow = await env.DB.prepare('SELECT revision FROM sync_meta WHERE namespace = ?')
+  const metaRow = await env.DB.prepare(
+    'SELECT revision FROM sync_meta WHERE namespace = ?',
+  )
     .bind(namespace)
     .first();
 
   const currentRev = Number(metaRow?.revision ?? 0);
-  if (sinceRev !== null && Number.isFinite(sinceRev) && sinceRev >= 0 && currentRev <= sinceRev) {
+  if (
+    sinceRev !== null &&
+    Number.isFinite(sinceRev) &&
+    sinceRev >= 0 &&
+    currentRev <= sinceRev
+  ) {
     return jsonResponse({
       ok: true,
       namespace,
@@ -806,34 +895,60 @@ function validatePushEntry(raw, fallbackIso) {
     return { error: '条目 id 无效' };
   }
   const deletedAt =
-    raw.deletedAt !== null && raw.deletedAt !== undefined && String(raw.deletedAt).trim() !== ''
+    raw.deletedAt !== null &&
+    raw.deletedAt !== undefined &&
+    String(raw.deletedAt).trim() !== ''
       ? normalizeIsoString(raw.deletedAt, fallbackIso)
       : null;
 
   const title = typeof raw.title === 'string' ? raw.title : '';
-  const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : '其他';
-  const series = deletedAt === null && typeof raw.series === 'string' ? raw.series.trim().slice(0, 120) : '';
+  const category =
+    typeof raw.category === 'string' && raw.category.trim()
+      ? raw.category.trim()
+      : '其他';
+  const series =
+    deletedAt === null && typeof raw.series === 'string'
+      ? raw.series.trim().slice(0, 120)
+      : '';
   const prompt = typeof raw.prompt === 'string' ? raw.prompt : '';
 
   const catLower = category.trim().toLowerCase();
   const isChar = catLower === '角色' || catLower === 'character';
-  const isStyle = catLower === '风格' || catLower === '画风' || catLower === 'style';
+  const isStyle =
+    catLower === '风格' || catLower === '画风' || catLower === 'style';
 
-  const negativePrompt = (isChar || isStyle) && typeof raw.negativePrompt === 'string' ? raw.negativePrompt : '';
-  const prefixPrompt = isStyle && typeof raw.prefixPrompt === 'string' ? raw.prefixPrompt : '';
-  const suffixPrompt = isStyle && typeof raw.suffixPrompt === 'string' ? raw.suffixPrompt : '';
+  const negativePrompt =
+    (isChar || isStyle) && typeof raw.negativePrompt === 'string'
+      ? raw.negativePrompt
+      : '';
+  const prefixPrompt =
+    isStyle && typeof raw.prefixPrompt === 'string' ? raw.prefixPrompt : '';
+  const suffixPrompt =
+    isStyle && typeof raw.suffixPrompt === 'string' ? raw.suffixPrompt : '';
 
-  const characterPrompts = deletedAt === null ? sanitizeCharacterPrompts(raw.characterPrompts) : [];
-  const linkedEntryIds = deletedAt === null ? sanitizeLinkedEntryIds(raw.linkedEntryIds) : [];
-  const preciseReferences = deletedAt === null ? sanitizePreciseReferences(raw.preciseReferences) : [];
-  const vibeReferences = deletedAt === null ? sanitizeVibeReferences(raw.vibeReferences) : [];
+  const characterPrompts =
+    deletedAt === null ? sanitizeCharacterPrompts(raw.characterPrompts) : [];
+  const linkedEntryIds =
+    deletedAt === null ? sanitizeLinkedEntryIds(raw.linkedEntryIds) : [];
+  const preciseReferences =
+    deletedAt === null ? sanitizePreciseReferences(raw.preciseReferences) : [];
+  const vibeReferences =
+    deletedAt === null ? sanitizeVibeReferences(raw.vibeReferences) : [];
 
   const hasPromptContent =
     characterPrompts.length > 0 ||
     (isStyle
-      ? Boolean(prompt.trim() || prefixPrompt.trim() || suffixPrompt.trim() || negativePrompt.trim())
+      ? Boolean(
+          prompt.trim() ||
+            prefixPrompt.trim() ||
+            suffixPrompt.trim() ||
+            negativePrompt.trim(),
+        )
       : Boolean(prompt.trim()));
-  const hasContent = hasPromptContent || preciseReferences.length > 0 || vibeReferences.length > 0;
+  const hasContent =
+    hasPromptContent ||
+    preciseReferences.length > 0 ||
+    vibeReferences.length > 0;
 
   if (deletedAt === null && (!title.trim() || !hasContent)) {
     return { error: `条目 ${id} 缺少 title 或 prompt` };
@@ -898,12 +1013,17 @@ function validatePushDocument(raw, fallbackIso, scope = '') {
     return { error: '文档 docKey 无效' };
   }
   const deletedAt =
-    raw.deletedAt !== null && raw.deletedAt !== undefined && String(raw.deletedAt).trim() !== ''
+    raw.deletedAt !== null &&
+    raw.deletedAt !== undefined &&
+    String(raw.deletedAt).trim() !== ''
       ? normalizeIsoString(raw.deletedAt, fallbackIso)
       : null;
   const updatedAt = normalizeIsoString(raw.updatedAt, fallbackIso);
   const payloadObj =
-    deletedAt === null && raw.payload && typeof raw.payload === 'object' && !Array.isArray(raw.payload)
+    deletedAt === null &&
+    raw.payload &&
+    typeof raw.payload === 'object' &&
+    !Array.isArray(raw.payload)
       ? raw.payload
       : {};
   if (scope === 'sessions') {
@@ -923,9 +1043,12 @@ function validatePushDocument(raw, fallbackIso, scope = '') {
   }
   const payloadJson = JSON.stringify(payloadObj);
   if (payloadJson.length > MAX_DOC_PAYLOAD_BYTES) {
-    return { error: `文档 ${docKey} 超过 ${MAX_DOC_PAYLOAD_BYTES / 1024} KiB 上限，请改用 Blob 存储` };
+    return {
+      error: `文档 ${docKey} 超过 ${MAX_DOC_PAYLOAD_BYTES / 1024} KiB 上限，请改用 Blob 存储`,
+    };
   }
-  const blobHashes = deletedAt === null ? sanitizeBlobHashes(raw.blobHashes) : [];
+  const blobHashes =
+    deletedAt === null ? sanitizeBlobHashes(raw.blobHashes) : [];
   return {
     doc: {
       docKey,
@@ -1095,14 +1218,26 @@ function validateAndNormalizeDocuments(rawDocs, serverNow, scope = '') {
   return { docs: Array.from(dedupByKey.values()) };
 }
 
-async function applyNormalizedPromptEntriesPush(db, namespace, mode, normalized, serverNow) {
-  const nextRevision = await allocateNamespaceRevision(db, namespace, serverNow);
+async function applyNormalizedPromptEntriesPush(
+  db,
+  namespace,
+  mode,
+  normalized,
+  serverNow,
+) {
+  const nextRevision = await allocateNamespaceRevision(
+    db,
+    namespace,
+    serverNow,
+  );
   const statements = [];
   let appliedCount = 0;
 
   if (mode === 'replace') {
     const { results: existingRows } = await db
-      .prepare('SELECT id FROM sync_entries WHERE namespace = ? AND deleted_at IS NULL')
+      .prepare(
+        'SELECT id FROM sync_entries WHERE namespace = ? AND deleted_at IS NULL',
+      )
       .bind(namespace)
       .all();
 
@@ -1152,16 +1287,40 @@ async function applyNormalizedPromptEntriesPush(db, namespace, mode, normalized,
   return { revision: nextRevision, appliedCount };
 }
 
-async function applyPromptEntriesPush(db, namespace, mode, rawEntries, serverNow) {
+async function applyPromptEntriesPush(
+  db,
+  namespace,
+  mode,
+  rawEntries,
+  serverNow,
+) {
   const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
   if (checked.error) {
     return { error: checked.error };
   }
-  return applyNormalizedPromptEntriesPush(db, namespace, mode, checked.entries, serverNow);
+  return applyNormalizedPromptEntriesPush(
+    db,
+    namespace,
+    mode,
+    checked.entries,
+    serverNow,
+  );
 }
 
-async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normalized, serverNow) {
-  const nextRevision = await allocateScopeRevision(db, namespace, scope, serverNow);
+async function applyNormalizedDocumentsPush(
+  db,
+  namespace,
+  scope,
+  mode,
+  normalized,
+  serverNow,
+) {
+  const nextRevision = await allocateScopeRevision(
+    db,
+    namespace,
+    scope,
+    serverNow,
+  );
   const statements = [];
   let appliedCount = 0;
 
@@ -1186,14 +1345,23 @@ async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normaliz
                SET deleted_at = ?, updated_at = ?, payload_json = '{}', blob_hashes_json = '[]', revision = ?
                WHERE namespace = ? AND scope = ? AND doc_key = ?`,
             )
-            .bind(serverNow, serverNow, nextRevision, namespace, scope, row.doc_key),
+            .bind(
+              serverNow,
+              serverNow,
+              nextRevision,
+              namespace,
+              scope,
+              row.doc_key,
+            ),
         );
         appliedCount++;
       }
     }
 
     for (const doc of normalized) {
-      statements.push(prepareUpsertDocument(db, namespace, scope, doc, nextRevision));
+      statements.push(
+        prepareUpsertDocument(db, namespace, scope, doc, nextRevision),
+      );
       appliedCount++;
     }
   } else {
@@ -1210,7 +1378,9 @@ async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normaliz
       if (existingMs !== undefined && incomingMs < existingMs) {
         continue;
       }
-      statements.push(prepareUpsertDocument(db, namespace, scope, doc, nextRevision));
+      statements.push(
+        prepareUpsertDocument(db, namespace, scope, doc, nextRevision),
+      );
       appliedCount++;
     }
   }
@@ -1219,12 +1389,26 @@ async function applyNormalizedDocumentsPush(db, namespace, scope, mode, normaliz
   return { revision: nextRevision, appliedCount };
 }
 
-async function applyDocumentsPush(db, namespace, scope, mode, rawDocs, serverNow) {
+async function applyDocumentsPush(
+  db,
+  namespace,
+  scope,
+  mode,
+  rawDocs,
+  serverNow,
+) {
   const checked = validateAndNormalizeDocuments(rawDocs, serverNow, scope);
   if (checked.error) {
     return { error: checked.error };
   }
-  return applyNormalizedDocumentsPush(db, namespace, scope, mode, checked.docs, serverNow);
+  return applyNormalizedDocumentsPush(
+    db,
+    namespace,
+    scope,
+    mode,
+    checked.docs,
+    serverNow,
+  );
 }
 
 async function handlePushSync(request, env) {
@@ -1249,7 +1433,13 @@ async function handlePushSync(request, env) {
   }
 
   const serverNow = new Date().toISOString();
-  const result = await applyPromptEntriesPush(env.DB, namespace, mode, rawEntries, serverNow);
+  const result = await applyPromptEntriesPush(
+    env.DB,
+    namespace,
+    mode,
+    rawEntries,
+    serverNow,
+  );
   if (result.error) {
     return errorResponse(result.error, 400, 'INVALID_ENTRY');
   }
@@ -1283,7 +1473,11 @@ async function handleV2Pull(request, env) {
   for (const s of rawScopes) {
     const scope = typeof s === 'string' ? s.trim() : '';
     if (!ALL_SCOPES.has(scope)) {
-      return errorResponse(`不支持的同步作用域: ${String(s)}`, 400, 'INVALID_SCOPE');
+      return errorResponse(
+        `不支持的同步作用域: ${String(s)}`,
+        400,
+        'INVALID_SCOPE',
+      );
     }
     if (!seen.has(scope)) {
       seen.add(scope);
@@ -1293,8 +1487,13 @@ async function handleV2Pull(request, env) {
 
   await ensureSchema(env.DB);
 
-  const cursors = body?.cursors && typeof body.cursors === 'object' ? body.cursors : {};
-  const fullSet = new Set(Array.isArray(body?.fullScopes) ? body.fullScopes.map((s) => String(s)) : []);
+  const cursors =
+    body?.cursors && typeof body.cursors === 'object' ? body.cursors : {};
+  const fullSet = new Set(
+    Array.isArray(body?.fullScopes)
+      ? body.fullScopes.map((s) => String(s))
+      : [],
+  );
 
   // 第一步：仅用最多 2 条轻量元数据查询获取全部作用域版本号，零读跳过未变动模块
   const needPromptMeta = seen.has('prompt_library');
@@ -1302,10 +1501,14 @@ async function handleV2Pull(request, env) {
 
   const [promptMetaRow, scopeMetaRows] = await Promise.all([
     needPromptMeta
-      ? env.DB.prepare('SELECT revision FROM sync_meta WHERE namespace = ?').bind(namespace).first()
+      ? env.DB.prepare('SELECT revision FROM sync_meta WHERE namespace = ?')
+          .bind(namespace)
+          .first()
       : Promise.resolve(null),
     needDocMeta
-      ? env.DB.prepare('SELECT scope, revision FROM sync_scope_meta WHERE namespace = ?')
+      ? env.DB.prepare(
+          'SELECT scope, revision FROM sync_scope_meta WHERE namespace = ?',
+        )
           .bind(namespace)
           .all()
       : Promise.resolve({ results: [] }),
@@ -1321,15 +1524,24 @@ async function handleV2Pull(request, env) {
 
   for (const scope of requestedScopes) {
     const currentRev =
-      scope === 'prompt_library' ? Number(promptMetaRow?.revision ?? 0) : (docRevMap.get(scope) ?? 0);
+      scope === 'prompt_library'
+        ? Number(promptMetaRow?.revision ?? 0)
+        : (docRevMap.get(scope) ?? 0);
     const forceFull = fullSet.has(scope);
     const rawCursor = cursors[scope];
     const parsedCursor =
-      !forceFull && rawCursor !== null && rawCursor !== undefined && Number.isFinite(Number(rawCursor))
+      !forceFull &&
+      rawCursor !== null &&
+      rawCursor !== undefined &&
+      Number.isFinite(Number(rawCursor))
         ? Math.floor(Number(rawCursor))
         : null;
 
-    if (parsedCursor !== null && parsedCursor >= 0 && currentRev <= parsedCursor) {
+    if (
+      parsedCursor !== null &&
+      parsedCursor >= 0 &&
+      currentRev <= parsedCursor
+    ) {
       responseScopes[scope] =
         scope === 'prompt_library'
           ? { revision: currentRev, unchanged: true, entries: [] }
@@ -1408,9 +1620,15 @@ async function handleV2Push(request, env) {
 
   let validatedPromptEntries = null;
   if (body?.prompt_library !== undefined && body?.prompt_library !== null) {
-    const rawEntries = Array.isArray(body.prompt_library?.entries) ? body.prompt_library.entries : null;
+    const rawEntries = Array.isArray(body.prompt_library?.entries)
+      ? body.prompt_library.entries
+      : null;
     if (!rawEntries) {
-      return errorResponse('prompt_library.entries 必须是数组', 400, 'INVALID_ENTRIES');
+      return errorResponse(
+        'prompt_library.entries 必须是数组',
+        400,
+        'INVALID_ENTRIES',
+      );
     }
     if (mode === 'replace' || rawEntries.length > 0) {
       const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
@@ -1422,17 +1640,27 @@ async function handleV2Push(request, env) {
   }
 
   const rawDocumentsMap =
-    body?.documents && typeof body.documents === 'object' && !Array.isArray(body.documents)
+    body?.documents &&
+    typeof body.documents === 'object' &&
+    !Array.isArray(body.documents)
       ? body.documents
       : {};
 
   const validatedDocScopes = [];
   for (const [scope, rawDocs] of Object.entries(rawDocumentsMap)) {
     if (!DOCUMENT_SCOPES.has(scope)) {
-      return errorResponse(`不支持的文档作用域: ${scope}`, 400, 'INVALID_SCOPE');
+      return errorResponse(
+        `不支持的文档作用域: ${scope}`,
+        400,
+        'INVALID_SCOPE',
+      );
     }
     if (!Array.isArray(rawDocs)) {
-      return errorResponse(`documents.${scope} 必须是数组`, 400, 'INVALID_DOCUMENTS');
+      return errorResponse(
+        `documents.${scope} 必须是数组`,
+        400,
+        'INVALID_DOCUMENTS',
+      );
     }
     if (mode !== 'replace' && rawDocs.length === 0) {
       continue;
@@ -1505,7 +1733,11 @@ async function handleBlobCheck(request, env) {
   for (const h of rawHashes) {
     const clean = typeof h === 'string' ? h.trim().toLowerCase() : '';
     if (!isValidSha256(clean)) {
-      return errorResponse(`无效的 SHA-256 哈希: ${String(h)}`, 400, 'INVALID_HASH');
+      return errorResponse(
+        `无效的 SHA-256 哈希: ${String(h)}`,
+        400,
+        'INVALID_HASH',
+      );
     }
     if (!seen.has(clean)) {
       seen.add(clean);
@@ -1520,7 +1752,9 @@ async function handleBlobCheck(request, env) {
       const chunk = uniqueHashes.slice(i, i + SQL_IN_BATCH_SIZE);
       const placeholders = chunk.map(() => '?').join(', ');
       statements.push(
-        env.DB.prepare(`SELECT hash FROM sync_images WHERE hash IN (${placeholders})`).bind(...chunk),
+        env.DB.prepare(
+          `SELECT hash FROM sync_images WHERE hash IN (${placeholders})`,
+        ).bind(...chunk),
       );
     }
     const batchResults = await executeBatches(env.DB, statements);
@@ -1541,13 +1775,20 @@ async function handleBlobCheck(request, env) {
   return jsonResponse({ ok: true, existing, missing });
 }
 
-async function handleBlobPut(hashParam, request, env, { isImageEndpoint = false } = {}) {
+async function handleBlobPut(
+  hashParam,
+  request,
+  env,
+  { isImageEndpoint = false } = {},
+) {
   const hash = hashParam.toLowerCase();
   if (!isValidSha256(hash)) {
     return errorResponse('无效的 SHA-256 哈希', 400, 'INVALID_HASH');
   }
 
-  const existing = await env.DB.prepare('SELECT hash, size_bytes FROM sync_images WHERE hash = ?')
+  const existing = await env.DB.prepare(
+    'SELECT hash, size_bytes FROM sync_images WHERE hash = ?',
+  )
     .bind(hash)
     .first();
   if (existing) {
@@ -1564,7 +1805,11 @@ async function handleBlobPut(hashParam, request, env, { isImageEndpoint = false 
     return errorResponse('文件内容不能为空', 400, 'EMPTY_BLOB');
   }
   if (buffer.byteLength > MAX_BLOB_BYTES) {
-    return errorResponse(`文件大小超过 ${MAX_BLOB_BYTES / (1024 * 1024)} MiB 限制`, 413, 'BLOB_TOO_LARGE');
+    return errorResponse(
+      `文件大小超过 ${MAX_BLOB_BYTES / (1024 * 1024)} MiB 限制`,
+      413,
+      'BLOB_TOO_LARGE',
+    );
   }
 
   const actualHash = await sha256Hex(buffer);
@@ -1684,7 +1929,8 @@ async function handleBlobGc(env) {
 
   const referencedHashes = new Set();
   for (const row of entryRowsRes?.results || []) {
-    if (row.preview_hash) referencedHashes.add(String(row.preview_hash).toLowerCase());
+    if (row.preview_hash)
+      referencedHashes.add(String(row.preview_hash).toLowerCase());
     for (const ref of parseJsonArrayField(row.references_json)) {
       if (ref && typeof ref.imageHash === 'string' && ref.imageHash) {
         referencedHashes.add(ref.imageHash.toLowerCase());
@@ -1694,7 +1940,11 @@ async function handleBlobGc(env) {
       if (vibe && typeof vibe.rawImageHash === 'string' && vibe.rawImageHash) {
         referencedHashes.add(vibe.rawImageHash.toLowerCase());
       }
-      if (vibe && typeof vibe.thumbnailHash === 'string' && vibe.thumbnailHash) {
+      if (
+        vibe &&
+        typeof vibe.thumbnailHash === 'string' &&
+        vibe.thumbnailHash
+      ) {
         referencedHashes.add(vibe.thumbnailHash.toLowerCase());
       }
     }
@@ -1720,8 +1970,12 @@ async function handleBlobGc(env) {
     const chunk = orphanHashes.slice(i, i + SQL_IN_BATCH_SIZE);
     const placeholders = chunk.map(() => '?').join(', ');
     statements.push(
-      env.DB.prepare(`DELETE FROM sync_image_chunks WHERE hash IN (${placeholders})`).bind(...chunk),
-      env.DB.prepare(`DELETE FROM sync_images WHERE hash IN (${placeholders})`).bind(...chunk),
+      env.DB.prepare(
+        `DELETE FROM sync_image_chunks WHERE hash IN (${placeholders})`,
+      ).bind(...chunk),
+      env.DB.prepare(
+        `DELETE FROM sync_images WHERE hash IN (${placeholders})`,
+      ).bind(...chunk),
     );
   }
   await executeBatches(env.DB, statements);
@@ -1759,17 +2013,25 @@ export async function handleRequest(request, env) {
   if (request.method === 'POST' && path === '/api/v2/sync/push') {
     return handleV2Push(request, env);
   }
-  if (request.method === 'POST' && (path === '/api/images/check' || path === '/api/blobs/check')) {
+  if (
+    request.method === 'POST' &&
+    (path === '/api/images/check' || path === '/api/blobs/check')
+  ) {
     return handleBlobCheck(request, env);
   }
-  if (request.method === 'POST' && (path === '/api/images/gc' || path === '/api/blobs/gc')) {
+  if (
+    request.method === 'POST' &&
+    (path === '/api/images/gc' || path === '/api/blobs/gc')
+  ) {
     return handleBlobGc(env);
   }
 
   const imageMatch = path.match(/^\/api\/images\/([a-fA-F0-9]{64})$/);
   if (imageMatch) {
     if (request.method === 'PUT') {
-      return handleBlobPut(imageMatch[1], request, env, { isImageEndpoint: true });
+      return handleBlobPut(imageMatch[1], request, env, {
+        isImageEndpoint: true,
+      });
     }
     if (request.method === 'GET') {
       return handleBlobGet(imageMatch[1], env);
@@ -1779,7 +2041,9 @@ export async function handleRequest(request, env) {
   const blobMatch = path.match(/^\/api\/blobs\/([a-fA-F0-9]{64})$/);
   if (blobMatch) {
     if (request.method === 'PUT') {
-      return handleBlobPut(blobMatch[1], request, env, { isImageEndpoint: false });
+      return handleBlobPut(blobMatch[1], request, env, {
+        isImageEndpoint: false,
+      });
     }
     if (request.method === 'GET') {
       return handleBlobGet(blobMatch[1], env);

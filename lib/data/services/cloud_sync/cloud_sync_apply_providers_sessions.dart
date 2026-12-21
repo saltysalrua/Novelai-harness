@@ -65,8 +65,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             if (item.localDigest != null) {
               nextScopeDigests[item.docKey] = item.localDigest!;
             }
-            nextUpdatedAt['$scopeId:${item.docKey}'] = pushTs
-                .toIso8601String();
+            nextUpdatedAt['$scopeId:${item.docKey}'] = pushTs.toIso8601String();
           } else {
             final delTs = _ensurePushTimestampBeatsRemote(
               item.localTombstone ?? nowUtc,
@@ -95,18 +94,19 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 .toIso8601String();
             if (item.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
               pulledProviders[item.docKey.substring(
-                CloudSyncCodecs.llmProviderDocPrefix.length,
-              )] = remote.payload;
+                    CloudSyncCodecs.llmProviderDocPrefix.length,
+                  )] =
+                  remote.payload;
             } else if (item.docKey.startsWith(
               CloudSyncCodecs.mcpHttpDocPrefix,
             )) {
               pulledHttpMcp[item.docKey.substring(
-                CloudSyncCodecs.mcpHttpDocPrefix.length,
-              )] = remote.payload;
+                    CloudSyncCodecs.mcpHttpDocPrefix.length,
+                  )] =
+                  remote.payload;
             } else if (item.docKey == CloudSyncCodecs.semanticSearchDocKey) {
               pulledSemantic = remote.payload;
-            } else if (item.docKey ==
-                CloudSyncCodecs.providerSelectionDocKey) {
+            } else if (item.docKey == CloudSyncCodecs.providerSelectionDocKey) {
               pulledSelection = remote.payload;
             }
           } else {
@@ -125,9 +125,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               CloudSyncCodecs.mcpHttpDocPrefix,
             )) {
               deletedMcpIds.add(
-                item.docKey.substring(
-                  CloudSyncCodecs.mcpHttpDocPrefix.length,
-                ),
+                item.docKey.substring(CloudSyncCodecs.mcpHttpDocPrefix.length),
               );
             }
           }
@@ -291,8 +289,6 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             deletedRemoteCount == 0,
       );
     }
-
-
   }
 
   Future<void> _applySessionsScope() async {
@@ -331,8 +327,9 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           final jsonlStat = await jsonlFile.stat();
           if (jsonlStat.type != FileSystemEntityType.file) continue;
           final jsonlSize = jsonlStat.size;
-          final jsonlModifiedMs =
-              jsonlStat.modified.toUtc().millisecondsSinceEpoch;
+          final jsonlModifiedMs = jsonlStat.modified
+              .toUtc()
+              .millisecondsSinceEpoch;
           int? ctxSize;
           int? ctxModifiedMs;
           final ctxFile = File('${info.filePath}.context.json');
@@ -486,7 +483,9 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         pulled: resolved.pulledActive.length,
         deletedLocal: resolved.deletedLocalKeys.length,
         deletedRemote: resolved.deletedRemoteCount,
-        revision: resolved.hadSkippedRemote ? (ss.prevCursor ?? 0) : ss.remoteRev,
+        revision: resolved.hadSkippedRemote
+            ? (ss.prevCursor ?? 0)
+            : ss.remoteRev,
         unchanged:
             pushedActiveCount == 0 &&
             resolved.pulledActive.isEmpty &&
@@ -667,7 +666,9 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         scope: CloudSyncScope.libraryVectors,
         pushed: pushedActiveCount,
         pulled: resolved.pulledActive.length,
-        revision: resolved.hadSkippedRemote ? (lv.prevCursor ?? 0) : lv.remoteRev,
+        revision: resolved.hadSkippedRemote
+            ? (lv.prevCursor ?? 0)
+            : lv.remoteRev,
         unchanged:
             pushedActiveCount == 0 &&
             resolved.pulledActive.isEmpty &&

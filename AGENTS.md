@@ -11,11 +11,13 @@ project:
 ## 常用命令
 commands:
   run: flutter run -d windows # 或 macos / linux / android
+  format: dart format lib test tool # 格式化 Dart 代码
+  format_check: dart run tool/gates.dart format # 格式门禁 (dart format + cloudflare worker format:check；首次运行需先在 cloudflare/prompt-library-sync 执行 npm ci 安装 Biome)
   analyze: dart analyze       # 静态检查 (门禁: 必须 0 警告)
   test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步单测
-  gates: dart run tool/gates.dart # 门禁串行执行脚本 (analyze + flutter test + cloudflare)
+  gates: dart run tool/gates.dart # 门禁串行执行脚本 (format + analyze + flutter test + cloudflare)
 
 ## 什么时候做 (When)
 when_to_do:
@@ -33,6 +35,7 @@ when_to_do:
     - 拆分大组件: 提炼为无状态、参数驱动的原子组件放 lib/ui/core/widgets/，不要按行数硬切，不复制代码
     - 界面文案: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)
   after_coding:
+    - 格式检查: 执行 dart format lib test tool 格式化代码，并运行 dart run tool/gates.dart format 确保格式门禁通过 (首次或全新克隆需先在 cloudflare/prompt-library-sync 执行 npm ci 安装 Biome)
     - 静态检查: 执行 dart run tool/gates.dart analyze，必须 0 警告
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 

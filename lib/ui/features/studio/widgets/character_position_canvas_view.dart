@@ -308,9 +308,17 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     if (isGridMode) {
       final col = (_dragX * 5).floor().clamp(0, 4);
       final row = (_dragY * 5).floor().clamp(0, 4);
-      viewModel.workbench.updateCharacterCoordinates(character.id, col / 4.0, row / 4.0);
+      viewModel.workbench.updateCharacterCoordinates(
+        character.id,
+        col / 4.0,
+        row / 4.0,
+      );
     } else {
-      viewModel.workbench.updateCharacterCoordinates(character.id, _dragX, _dragY);
+      viewModel.workbench.updateCharacterCoordinates(
+        character.id,
+        _dragX,
+        _dragY,
+      );
     }
     setState(() => _draggingId = null);
   }

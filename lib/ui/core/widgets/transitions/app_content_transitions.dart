@@ -1,4 +1,4 @@
-﻿part of '../app_transitions.dart';
+part of '../app_transitions.dart';
 
 /// 图标原地切换动效 (`09-icon-swap`)
 ///
@@ -55,10 +55,7 @@ class AppIconSwap extends StatelessWidget {
       layoutBuilder: (currentChild, previousChildren) {
         return Stack(
           alignment: alignment,
-          children: [
-            ...previousChildren,
-            ?currentChild,
-          ],
+          children: [...previousChildren, ?currentChild],
         );
       },
       transitionBuilder: (targetChild, animation) {
@@ -155,10 +152,7 @@ class AppTextSwap extends StatelessWidget {
       layoutBuilder: (currentChild, previousChildren) {
         return Stack(
           alignment: alignment,
-          children: [
-            ...previousChildren,
-            ?currentChild,
-          ],
+          children: [...previousChildren, ?currentChild],
         );
       },
       transitionBuilder: (targetChild, animation) {
@@ -363,13 +357,7 @@ class _AppNumberPopInState extends State<AppNumberPopIn>
     );
   }
 
-  Widget _buildDigit(
-    String ch,
-    int index,
-    int total,
-    int totalMs,
-    int charMs,
-  ) {
+  Widget _buildDigit(String ch, int index, int total, int totalMs, int charMs) {
     final delayMs =
         _staggerUnitsForIndex(index, total) *
         widget.staggerDelay.inMilliseconds;
@@ -763,4 +751,3 @@ class _AppPageSideBySideState extends State<AppPageSideBySide>
     );
   }
 }
-

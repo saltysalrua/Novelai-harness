@@ -95,13 +95,20 @@ void main() {
       );
       h.restoreMessages([
         AgentMessage(id: 'u1', role: AgentRole.user, content: '旧消息 ' * 200),
-        AgentMessage(id: 'a1', role: AgentRole.assistant, content: '旧回复 ' * 200),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          content: '旧回复 ' * 200,
+        ),
       ]);
 
       final events = await h.send('新问题').toList();
       expect(events.whereType<CompactionEvent>(), hasLength(1));
       expect(events.whereType<ErrorEvent>(), isEmpty);
-      expect(events.whereType<TurnEndEvent>().single.finalMessage.content, '压缩后重试成功');
+      expect(
+        events.whereType<TurnEndEvent>().single.finalMessage.content,
+        '压缩后重试成功',
+      );
       expect(calls, 2);
 
       // 二次溢出不再无限循环压缩
@@ -121,7 +128,11 @@ void main() {
       );
       h2.restoreMessages([
         AgentMessage(id: 'u1', role: AgentRole.user, content: '旧消息 ' * 200),
-        AgentMessage(id: 'a1', role: AgentRole.assistant, content: '旧回复 ' * 200),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          content: '旧回复 ' * 200,
+        ),
       ]);
       final e2 = await h2.send('还是溢出').toList();
       expect(overflowCalls, 2);

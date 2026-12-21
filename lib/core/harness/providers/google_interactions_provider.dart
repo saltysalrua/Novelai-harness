@@ -585,7 +585,8 @@ class GoogleInteractionsProvider
             final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
             if (callId.isEmpty) {
               // 孤立工具结果无法配对 call_id，降级为 user_input 避免空 call_id 触发 400
-              final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'.trim();
+              final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'
+                  .trim();
               inputSteps.add({
                 'type': 'user_input',
                 'content': [

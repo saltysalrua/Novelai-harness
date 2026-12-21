@@ -83,7 +83,8 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     List<List<_HistoryMasonrySlot>> columns,
     double contentHeight,
     double? selectedTopY,
-  })? _cachedLayout;
+  })?
+  _cachedLayout;
   List<NaiGeneratedImage>? _cachedGalleryRef;
   int _cachedGalleryLength = -1;
   String? _cachedFirstId;
@@ -496,9 +497,7 @@ class HistorySidebarHeader extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: showBottomDivider
-                ? colors.borderSubtle
-                : Colors.transparent,
+            color: showBottomDivider ? colors.borderSubtle : Colors.transparent,
           ),
         ),
       ),

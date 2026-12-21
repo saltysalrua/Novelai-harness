@@ -232,37 +232,40 @@ void main() {
       expect(progressEvents[2].finalImage, dummyPng);
     });
 
-    test('extractImagesFromNovelAiZipBytes rejects oversized ZIP bomb and excessive entries', () {
-      final validArchive = Archive()
-        ..addFile(
-          ArchiveFile('image_0.png', 8, [137, 80, 78, 71, 13, 10, 26, 10]),
+    test(
+      'extractImagesFromNovelAiZipBytes rejects oversized ZIP bomb and excessive entries',
+      () {
+        final validArchive = Archive()
+          ..addFile(
+            ArchiveFile('image_0.png', 8, [137, 80, 78, 71, 13, 10, 26, 10]),
+          );
+        final validZip = Uint8List.fromList(ZipEncoder().encode(validArchive)!);
+        final extracted = extractImagesFromNovelAiZipBytes(validZip);
+        expect(extracted, hasLength(1));
+        expect(extracted.first, equals([137, 80, 78, 71, 13, 10, 26, 10]));
+
+        // High-ratio 72 MiB single-entry ZIP bomb (> 64 MiB per-entry cap)
+        const bombSize = 72 * 1024 * 1024;
+        final bombBytes = Uint8List(bombSize)..fillRange(0, bombSize, 0x41);
+        final bombArchive = Archive()
+          ..addFile(ArchiveFile('bomb.png', bombBytes.length, bombBytes));
+        final bombZip = Uint8List.fromList(ZipEncoder().encode(bombArchive)!);
+        expect(
+          () => extractImagesFromNovelAiZipBytes(bombZip),
+          throwsA(isA<DecompressionLimitExceededException>()),
         );
-      final validZip = Uint8List.fromList(ZipEncoder().encode(validArchive)!);
-      final extracted = extractImagesFromNovelAiZipBytes(validZip);
-      expect(extracted, hasLength(1));
-      expect(extracted.first, equals([137, 80, 78, 71, 13, 10, 26, 10]));
 
-      // High-ratio 72 MiB single-entry ZIP bomb (> 64 MiB per-entry cap)
-      const bombSize = 72 * 1024 * 1024;
-      final bombBytes = Uint8List(bombSize)..fillRange(0, bombSize, 0x41);
-      final bombArchive = Archive()
-        ..addFile(ArchiveFile('bomb.png', bombBytes.length, bombBytes));
-      final bombZip = Uint8List.fromList(ZipEncoder().encode(bombArchive)!);
-      expect(
-        () => extractImagesFromNovelAiZipBytes(bombZip),
-        throwsA(isA<DecompressionLimitExceededException>()),
-      );
-
-      // Too many entries (> 32 entries cap)
-      final manyArchive = Archive();
-      for (var i = 0; i < 40; i++) {
-        manyArchive.addFile(ArchiveFile('img_$i.png', 4, [1, 2, 3, 4]));
-      }
-      final manyZip = Uint8List.fromList(ZipEncoder().encode(manyArchive)!);
-      expect(
-        () => extractImagesFromNovelAiZipBytes(manyZip),
-        throwsA(isA<FormatException>()),
-      );
-    });
+        // Too many entries (> 32 entries cap)
+        final manyArchive = Archive();
+        for (var i = 0; i < 40; i++) {
+          manyArchive.addFile(ArchiveFile('img_$i.png', 4, [1, 2, 3, 4]));
+        }
+        final manyZip = Uint8List.fromList(ZipEncoder().encode(manyArchive)!);
+        expect(
+          () => extractImagesFromNovelAiZipBytes(manyZip),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 }

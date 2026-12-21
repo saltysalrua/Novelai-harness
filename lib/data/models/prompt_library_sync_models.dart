@@ -63,7 +63,8 @@ class PromptLibrarySyncConfig {
   }
 
   /// 是否已配置必要凭证
-  bool get isConfigured => endpoint.trim().isNotEmpty && token.trim().isNotEmpty;
+  bool get isConfigured =>
+      endpoint.trim().isNotEmpty && token.trim().isNotEmpty;
 
   /// 解析并校验服务地址；格式无效返回 null
   Uri? resolveApiUri(String path, [Map<String, String>? queryParameters]) {
@@ -169,7 +170,8 @@ class PromptLibrarySyncState {
     'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
     'lastRevision': lastRevision,
     'tombstones': {
-      for (final e in tombstones.entries) e.key: e.value.toUtc().toIso8601String(),
+      for (final e in tombstones.entries)
+        e.key: e.value.toUtc().toIso8601String(),
     },
     'previewHashCache': {
       for (final e in previewHashCache.entries) e.key: e.value.toJson(),
@@ -330,8 +332,9 @@ class RemoteVibeRefRecord {
 
   PromptLibraryVibeRef? toLocal(String? Function(String hash) resolvePath) {
     final rawPath = rawImageHash != null ? resolvePath(rawImageHash!) : null;
-    final thumbPath =
-        thumbnailHash != null ? resolvePath(thumbnailHash!) : null;
+    final thumbPath = thumbnailHash != null
+        ? resolvePath(thumbnailHash!)
+        : null;
     if ((rawPath == null || rawPath.isEmpty) && encodingsByModel.isEmpty) {
       return null;
     }
@@ -377,12 +380,15 @@ class RemoteVibeRefRecord {
 
   static RemoteVibeRefRecord? fromJson(Map<String, dynamic> json) {
     final rawHashRaw = (json['rawImageHash'] as String?)?.trim().toLowerCase();
-    final rawImageHash =
-        rawHashRaw != null && rawHashRaw.length == 64 ? rawHashRaw : null;
-    final thumbHashRaw =
-        (json['thumbnailHash'] as String?)?.trim().toLowerCase();
-    final thumbnailHash =
-        thumbHashRaw != null && thumbHashRaw.length == 64 ? thumbHashRaw : null;
+    final rawImageHash = rawHashRaw != null && rawHashRaw.length == 64
+        ? rawHashRaw
+        : null;
+    final thumbHashRaw = (json['thumbnailHash'] as String?)
+        ?.trim()
+        .toLowerCase();
+    final thumbnailHash = thumbHashRaw != null && thumbHashRaw.length == 64
+        ? thumbHashRaw
+        : null;
 
     final encodings = <String, String>{};
     final rawEnc = json['encodingsByModel'];
@@ -688,8 +694,7 @@ class RemotePromptEntryRecord {
               fallbackNow)
         : fallbackNow;
     final updatedAt = json['updatedAt'] is String
-        ? (DateTime.tryParse(json['updatedAt'] as String)?.toUtc() ??
-              createdAt)
+        ? (DateTime.tryParse(json['updatedAt'] as String)?.toUtc() ?? createdAt)
         : createdAt;
     final deletedRaw = json['deletedAt'];
     final deletedAt = deletedRaw is String && deletedRaw.trim().isNotEmpty
@@ -703,7 +708,8 @@ class RemotePromptEntryRecord {
         ? rawHash.trim().toLowerCase()
         : null;
     final rawExt = json['previewExt'];
-    final previewExt = previewHash != null && rawExt is String && rawExt.trim().isNotEmpty
+    final previewExt =
+        previewHash != null && rawExt is String && rawExt.trim().isNotEmpty
         ? rawExt.trim().toLowerCase()
         : null;
 
@@ -855,6 +861,5 @@ class PromptLibrarySyncException implements Exception {
   const PromptLibrarySyncException(this.message, {this.statusCode});
 
   @override
-  String toString() =>
-      statusCode != null ? '[$statusCode] $message' : message;
+  String toString() => statusCode != null ? '[$statusCode] $message' : message;
 }

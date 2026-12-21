@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/models/prompt_library_models.dart';
@@ -317,11 +317,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   void _applyStyleCombo(PromptComboEntry combo, {required bool replace}) {
     final l10n = context.l10n;
-    widget.viewModel.library.applyCombo(
-      combo,
-      replace: replace,
-      asStyle: true,
-    );
+    widget.viewModel.library.applyCombo(combo, replace: replace, asStyle: true);
     showAppToast(
       context,
       message: l10n.libraryApplyStyleSuccess(combo.title),
@@ -385,7 +381,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
     showAppToast(
       context,
-      message: l10n.librarySelectiveApplySuccess(combo.title, parts.join(' + ')),
+      message: l10n.librarySelectiveApplySuccess(
+        combo.title,
+        parts.join(' + '),
+      ),
       tone: AppToastTone.success,
       duration: const Duration(milliseconds: 1600),
       actionLabel: widget.onClose != null
@@ -425,7 +424,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
     showAppToast(
       context,
-      message: l10n.librarySelectiveApplySuccess(combo.title, parts.join(' + ')),
+      message: l10n.librarySelectiveApplySuccess(
+        combo.title,
+        parts.join(' + '),
+      ),
       tone: AppToastTone.success,
       duration: const Duration(milliseconds: 1600),
       actionLabel: widget.onClose != null
@@ -494,7 +496,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       );
       return;
     }
-    await widget.viewModel.library.assignEntriesToSeries([combo.id], result.seriesName);
+    await widget.viewModel.library.assignEntriesToSeries([
+      combo.id,
+    ], result.seriesName);
     if (!mounted) return;
     showAppToast(
       context,
@@ -520,7 +524,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
     if (result == null || !mounted) return;
     if (result.removedIds.isNotEmpty) {
-      await widget.viewModel.library.assignEntriesToSeries(result.removedIds, '');
+      await widget.viewModel.library.assignEntriesToSeries(
+        result.removedIds,
+        '',
+      );
     }
     if (result.selectedIds.isNotEmpty && result.seriesName.isNotEmpty) {
       await widget.viewModel.library.assignEntriesToSeries(
@@ -812,7 +819,6 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       },
     );
   }
-
 
   void _mutateState(VoidCallback fn) => setState(fn);
 }

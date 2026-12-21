@@ -136,9 +136,7 @@ class _SlashCommandOverlayShellState extends State<SlashCommandOverlayShell>
       reverseDuration: AppMotionDurations.dropdownClose,
     );
     _controller.addStatusListener((status) {
-      if (status == AnimationStatus.dismissed &&
-          !widget.visible &&
-          mounted) {
+      if (status == AnimationStatus.dismissed && !widget.visible && mounted) {
         widget.onDismissComplete?.call();
       }
     });

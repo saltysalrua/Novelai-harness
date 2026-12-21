@@ -289,7 +289,8 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
         final syncing = widget.viewModel.library.isSyncing;
         final stage = widget.viewModel.library.syncStage;
         final draft = _draftConfig();
-        final isReady = draft.isConfigured && draft.resolveApiUri('/api/health') != null;
+        final isReady =
+            draft.isConfigured && draft.resolveApiUri('/api/health') != null;
         final lastSync = widget.viewModel.library.lastSyncAt;
         final lastSyncText = lastSync != null
             ? l10n.librarySyncLastSynced(
@@ -320,11 +321,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 ),
                 const SizedBox(height: 12),
 
-                _buildAutoSyncCard(
-                  context,
-                  l10n: l10n,
-                  syncing: syncing,
-                ),
+                _buildAutoSyncCard(context, l10n: l10n, syncing: syncing),
                 const SizedBox(height: 12),
 
                 // 连接配置折叠区：未配置时默认展开，已配置好后默认收起
@@ -335,7 +332,8 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       : (_displayHost(draft) ??
                             l10n.librarySyncConfigCollapsedHint),
                   isExpanded: _configExpanded,
-                  onExpansionChanged: (v) => setState(() => _configExpanded = v),
+                  onExpansionChanged: (v) =>
+                      setState(() => _configExpanded = v),
                   trailing: _hasUnsavedDraft
                       ? AppBadge.pill(
                           label: l10n.librarySyncSaveConfig,
@@ -637,11 +635,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             const SizedBox(height: 6),
             Text(
               l10n.librarySyncFailed(widget.viewModel.library.lastSyncError!),
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: colors.error,
-              ),
+              style: TextStyle(fontSize: 12, height: 1.4, color: colors.error),
             ),
           ],
         ],
@@ -718,13 +712,16 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   width: isNarrow ? null : 170,
                   isExpanded: isNarrow,
                   enabled: !syncing,
-                  onChanged: (v) =>
-                      _updateAutoSyncSetting(intervalMinutes: v),
+                  onChanged: (v) => _updateAutoSyncSetting(intervalMinutes: v),
                 );
                 if (isNarrow) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [labelWidget, const SizedBox(height: 6), dropdown],
+                    children: [
+                      labelWidget,
+                      const SizedBox(height: 6),
+                      dropdown,
+                    ],
                   );
                 }
                 return Row(

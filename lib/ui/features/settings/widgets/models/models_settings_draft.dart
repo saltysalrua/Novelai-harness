@@ -113,18 +113,16 @@ class ModelsSettingsDraft {
     final provider = providers[idx];
     var updatedCount = 0;
     var divergentCount = 0;
-    final updatedModels = provider.models
-        .map((m) {
-          if (m.cacheConfig == previous) {
-            updatedCount++;
-            return m.copyWith(cacheConfig: next);
-          }
-          if (m.cacheConfig != next) {
-            divergentCount++;
-          }
-          return m;
-        })
-        .toList();
+    final updatedModels = provider.models.map((m) {
+      if (m.cacheConfig == previous) {
+        updatedCount++;
+        return m.copyWith(cacheConfig: next);
+      }
+      if (m.cacheConfig != next) {
+        divergentCount++;
+      }
+      return m;
+    }).toList();
     providers[idx] = provider.copyWith(
       models: updatedModels,
       defaultCacheConfig: next,

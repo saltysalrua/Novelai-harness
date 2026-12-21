@@ -272,7 +272,9 @@ class ImageEditService {
   static bool looksLikeSvg(Uint8List bytes) {
     if (bytes.length < 10) return false;
     final text = utf8.decode(bytes, allowMalformed: true).trimLeft();
-    final cleaned = text.startsWith('\uFEFF') ? text.substring(1).trimLeft() : text;
+    final cleaned = text.startsWith('\uFEFF')
+        ? text.substring(1).trimLeft()
+        : text;
     return RegExp(
       r'^(?:<\?xml[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE[\s\S]*?>\s*)*<svg\b',
       caseSensitive: false,
@@ -420,9 +422,7 @@ class ImageEditService {
     bool transparentBackground = false,
   }) {
     if (task == AiImageEditTask.svgLayering) {
-      throw Exception(
-        '当前 /images/generations 协议不支持分层 SVG 导出，请切换到标准编辑或图层拆分。',
-      );
+      throw Exception('当前 /images/generations 协议不支持分层 SVG 导出，请切换到标准编辑或图层拆分。');
     }
 
     final trimmedModel = modelId.trim();
@@ -511,19 +511,14 @@ class ImageEditService {
 
     // 仅标准编辑允许透传 previous_interaction_id：
     // upscale 仅接收图片，svg_layering 官方规定单轮，decompose 面向当前底图拆层。
-    final usePrevId =
-        task == AiImageEditTask.edit && trimmedPrevId.isNotEmpty;
+    final usePrevId = task == AiImageEditTask.edit && trimmedPrevId.isNotEmpty;
 
     final List<Map<String, dynamic>> inputBlocks;
     switch (task) {
       case AiImageEditTask.upscale:
         // 官方硬约束：task = "upscale" 仅允许传图片，带文本会触发 HTTP 400。
         inputBlocks = [
-          {
-            'type': 'image',
-            'mime_type': inputMime,
-            'data': inputBase64,
-          },
+          {'type': 'image', 'mime_type': inputMime, 'data': inputBase64},
         ];
       case AiImageEditTask.edit:
         if (usePrevId) {
@@ -532,11 +527,7 @@ class ImageEditService {
           ];
         } else {
           inputBlocks = [
-            {
-              'type': 'image',
-              'mime_type': inputMime,
-              'data': inputBase64,
-            },
+            {'type': 'image', 'mime_type': inputMime, 'data': inputBase64},
             {'type': 'text', 'text': trimmedPrompt},
           ];
         }
@@ -545,11 +536,7 @@ class ImageEditService {
             ? trimmedPrompt
             : defaultDecomposePrompt;
         inputBlocks = [
-          {
-            'type': 'image',
-            'mime_type': inputMime,
-            'data': inputBase64,
-          },
+          {'type': 'image', 'mime_type': inputMime, 'data': inputBase64},
           {'type': 'text', 'text': effectivePrompt},
         ];
       case AiImageEditTask.svgLayering:
@@ -557,11 +544,7 @@ class ImageEditService {
             ? trimmedPrompt
             : defaultSvgLayeringPrompt;
         inputBlocks = [
-          {
-            'type': 'image',
-            'mime_type': inputMime,
-            'data': inputBase64,
-          },
+          {'type': 'image', 'mime_type': inputMime, 'data': inputBase64},
           {'type': 'text', 'text': effectivePrompt},
         ];
     }
@@ -879,7 +862,6 @@ class ImageEditService {
       interactionId: extracted.interactionId,
     );
   }
-
 
   static List<String> extractImageCandidates(dynamic decoded) =>
       _ImageEditResponseParser.extractImageCandidates(decoded);

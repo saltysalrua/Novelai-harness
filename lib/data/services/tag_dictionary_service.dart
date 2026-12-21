@@ -99,10 +99,7 @@ class TagDictionaryService {
   void clearQueryCache() => _queryCache.clear();
 
   /// 用外部下载的新词库内容整体热替换当前词库 (后台流式事务建库 + 原子 rename)
-  Future<void> replaceWithContent(
-    String rawTsv, {
-    bool fromInstalled = false,
-  }) {
+  Future<void> replaceWithContent(String rawTsv, {bool fromInstalled = false}) {
     final task = _replaceQueue.catchError((Object _) {}).then((_) async {
       await _loadingFuture;
       await _rebuildFromTsv(rawTsv, fromInstalled: fromInstalled);
@@ -468,7 +465,9 @@ class TagDictionaryService {
     // 3. SQLite 候选召回 + 打分：有磁盘 DB 且开启后台检索时走短生命周期 Isolate
     final List<TagSuggestion> dictMatches;
     final dbPath = _dbPath;
-    if (backgroundSearchEnabled && dbPath != null && File(dbPath).existsSync()) {
+    if (backgroundSearchEnabled &&
+        dbPath != null &&
+        File(dbPath).existsSync()) {
       _activeSearchCount++;
       try {
         dictMatches = await runIsolated(_searchDiskDbTask, (

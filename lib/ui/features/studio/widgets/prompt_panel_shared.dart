@@ -48,8 +48,7 @@ void togglePromptTransparentBg(
 ) {
   final params = viewModel.params;
   var p = promptController.text;
-  if (p.contains('transparent background') ||
-      p.contains('simple background')) {
+  if (p.contains('transparent background') || p.contains('simple background')) {
     p = p.replaceAll(
       RegExp(r',?\s*transparent background', caseSensitive: false),
       '',
@@ -82,7 +81,8 @@ Widget? buildPositivePromptToolbar(
   final quality = AppDropdown<String>.simple(
     value: resolveQualityPreset(params),
     items: NovelAiQualityTagsHelper.getAvailablePresets(params.model),
-    labelOf: (p) => '${l10n.promptsQualityTags}: ${promptPresetLabel(context, p)}',
+    labelOf: (p) =>
+        '${l10n.promptsQualityTags}: ${promptPresetLabel(context, p)}',
     variant: AppDropdownVariant.chip,
     isExpanded: false,
     onChanged: (preset) => applyPromptQualityPreset(viewModel, preset),

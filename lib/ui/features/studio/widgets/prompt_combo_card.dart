@@ -199,7 +199,10 @@ class PromptComboCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPromptSnippet(BuildContext context, {required bool hasNegative}) {
+  Widget _buildPromptSnippet(
+    BuildContext context, {
+    required bool hasNegative,
+  }) {
     final colors = context.colors;
     final summary = combo.displayPromptSummary;
     final tooltipText = !combo.isStyle && hasNegative

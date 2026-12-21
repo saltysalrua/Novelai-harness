@@ -116,7 +116,8 @@ class AppDialogScaffold extends StatelessWidget {
         ? math.min(height!, effectiveMaxHeight)
         : null;
     final VoidCallback? effectiveClose =
-        onClose ?? (barrierDismissible ? () => Navigator.of(context).pop() : null);
+        onClose ??
+        (barrierDismissible ? () => Navigator.of(context).pop() : null);
     final resolvedSurface = surfaceColor ?? colors.cardBackground;
     final normalizedActions = actions == null
         ? null

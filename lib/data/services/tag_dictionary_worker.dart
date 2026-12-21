@@ -184,19 +184,13 @@ int _buildSqliteDatabaseFromTsv(
   }
 
   insertStmt.dispose();
-  db.execute(
-    'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)',
-    ['from_installed', fromInstalled ? '1' : '0'],
-  );
-  db.execute(
-    'CREATE UNIQUE INDEX idx_tags_spaced ON tags(tag_spaced);',
-  );
-  db.execute(
-    'CREATE INDEX idx_tags_tag_prefix ON tags(tag COLLATE NOCASE);',
-  );
-  db.execute(
-    'CREATE INDEX idx_tags_count ON tags(count DESC);',
-  );
+  db.execute('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [
+    'from_installed',
+    fromInstalled ? '1' : '0',
+  ]);
+  db.execute('CREATE UNIQUE INDEX idx_tags_spaced ON tags(tag_spaced);');
+  db.execute('CREATE INDEX idx_tags_tag_prefix ON tags(tag COLLATE NOCASE);');
+  db.execute('CREATE INDEX idx_tags_count ON tags(count DESC);');
   db.execute('''
     CREATE VIRTUAL TABLE tags_fts USING fts5(
       tag_spaced,
@@ -216,12 +210,7 @@ int _buildSqliteDatabaseFromTsv(
 }
 
 List<TagSuggestion> _searchDiskDbTask(
-  ({
-    String dbPath,
-    String query,
-    DanbooruTagCategory? category,
-    int limit,
-  })
+  ({String dbPath, String query, DanbooruTagCategory? category, int limit})
   task,
 ) {
   final db = sqlite3.open(task.dbPath, mode: OpenMode.readOnly);
@@ -398,10 +387,10 @@ List<TagSuggestion> _queryDatabase(
       final aliases = aliasesRaw.isEmpty
           ? const <String>[]
           : aliasesRaw
-              .split(',')
-              .map((a) => a.trim())
-              .where((a) => a.isNotEmpty)
-              .toList(growable: false);
+                .split(',')
+                .map((a) => a.trim())
+                .where((a) => a.isNotEmpty)
+                .toList(growable: false);
       candidates.add(
         _DictEntry(
           tag: tag,
@@ -504,7 +493,12 @@ List<TagSuggestion> _queryDatabase(
     );
   }
 
-  return _scanEntries(candidates, normalizedQ, category: category, limit: limit);
+  return _scanEntries(
+    candidates,
+    normalizedQ,
+    category: category,
+    limit: limit,
+  );
 }
 
 String _escapeLike(String input) {
@@ -622,8 +616,7 @@ bool _aliasContains(List<String> aliases, String token) {
     if (aLower.contains(token) || aLower.contains(tokenUnder)) {
       return true;
     }
-    if (aLower.contains('_') &&
-        aLower.replaceAll('_', ' ').contains(token)) {
+    if (aLower.contains('_') && aLower.replaceAll('_', ' ').contains(token)) {
       return true;
     }
   }

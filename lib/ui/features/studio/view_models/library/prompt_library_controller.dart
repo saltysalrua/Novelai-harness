@@ -506,8 +506,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
     }
 
     final resetCharacterAiPosition =
-        nextCharacters != null &&
-        (replace || params.characterPrompts.isEmpty);
+        nextCharacters != null && (replace || params.characterPrompts.isEmpty);
 
     _host.updateParams(
       params.copyWith(
@@ -520,7 +519,8 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
   }
 
   /// 将当前工作台挂载的精准参考图落盘为词库托管条目列表
-  Future<List<PromptLibraryPreciseRef>> snapshotWorkspacePreciseReferences() async {
+  Future<List<PromptLibraryPreciseRef>>
+  snapshotWorkspacePreciseReferences() async {
     final result = <PromptLibraryPreciseRef>[];
     var seq = 0;
     for (final ref in _host.params.preciseReferences) {

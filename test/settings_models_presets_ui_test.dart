@@ -54,15 +54,14 @@ class _FakeStudioViewModel implements StudioViewModel {
       );
 
   @override
-  BillImageSummary buildImageBillSummary(BillPeriod period) =>
-      BillImageSummary(
-        period: period,
-        totalCount: 0,
-        opusFreeCount: 0,
-        paidCount: 0,
-        bySource: const {},
-        rows: const [],
-      );
+  BillImageSummary buildImageBillSummary(BillPeriod period) => BillImageSummary(
+    period: period,
+    totalCount: 0,
+    opusFreeCount: 0,
+    paidCount: 0,
+    bySource: const {},
+    rows: const [],
+  );
 
   @override
   List<Skill> get availableSkills => const [
@@ -270,22 +269,26 @@ void main() {
       ),
     ];
 
-    expect(
-      sortLlmModels(models, ModelSortMode.defaultOrder).map((m) => m.id),
-      ['m-zeta', 'm-alpha', 'm-beta'],
-    );
-    expect(
-      sortLlmModels(models, ModelSortMode.nameAsc).map((m) => m.id),
-      ['m-alpha', 'm-beta', 'm-zeta'],
-    );
-    expect(
-      sortLlmModels(models, ModelSortMode.nameDesc).map((m) => m.id),
-      ['m-zeta', 'm-beta', 'm-alpha'],
-    );
-    expect(
-      sortLlmModels(models, ModelSortMode.contextDesc).map((m) => m.id),
-      ['m-beta', 'm-alpha', 'm-zeta'],
-    );
+    expect(sortLlmModels(models, ModelSortMode.defaultOrder).map((m) => m.id), [
+      'm-zeta',
+      'm-alpha',
+      'm-beta',
+    ]);
+    expect(sortLlmModels(models, ModelSortMode.nameAsc).map((m) => m.id), [
+      'm-alpha',
+      'm-beta',
+      'm-zeta',
+    ]);
+    expect(sortLlmModels(models, ModelSortMode.nameDesc).map((m) => m.id), [
+      'm-zeta',
+      'm-beta',
+      'm-alpha',
+    ]);
+    expect(sortLlmModels(models, ModelSortMode.contextDesc).map((m) => m.id), [
+      'm-beta',
+      'm-alpha',
+      'm-zeta',
+    ]);
     expect(
       sortLlmModels(models, ModelSortMode.maxTokensDesc).map((m) => m.id),
       ['m-beta', 'm-alpha', 'm-zeta'],
@@ -335,11 +338,7 @@ void main() {
         const RemoteModelFetchResult(
           models: [
             LlmModelConfig(id: 'kept-chat', name: 'Kept Chat'),
-            LlmModelConfig(
-              id: 'new-img',
-              name: 'New Image',
-              imageOutput: true,
-            ),
+            LlmModelConfig(id: 'new-img', name: 'New Image', imageOutput: true),
           ],
           enrichedCount: 0,
         ),
@@ -500,51 +499,50 @@ void main() {
     },
   );
 
-  testWidgets(
-    'SettingsDialog ESC unfocuses active text field before closing',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets('SettingsDialog ESC unfocuses active text field before closing', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        _wrapApp(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  SettingsDialog.show(context, _FakeStudioViewModel()),
-              child: const Text('open'),
-            ),
+    await tester.pumpWidget(
+      _wrapApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                SettingsDialog.show(context, _FakeStudioViewModel()),
+            child: const Text('open'),
           ),
         ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
-      expect(find.byType(SettingsDialog), findsOneWidget);
-      final firstField = find.byType(TextField).first;
-      await tester.ensureVisible(firstField);
-      await tester.pumpAndSettle();
-      await tester.tap(firstField);
-      await tester.pumpAndSettle();
-      expect(
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorStateOfType<EditableTextState>(),
-        isNotNull,
-      );
+    expect(find.byType(SettingsDialog), findsOneWidget);
+    final firstField = find.byType(TextField).first;
+    await tester.ensureVisible(firstField);
+    await tester.pumpAndSettle();
+    await tester.tap(firstField);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorStateOfType<EditableTextState>(),
+      isNotNull,
+    );
 
-      // 首次 ESC 仅退焦，不关闭弹窗
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(SettingsDialog), findsOneWidget);
+    // 首次 ESC 仅退焦，不关闭弹窗
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsDialog), findsOneWidget);
 
-      // 再次 ESC 关闭设置弹窗
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(SettingsDialog), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    // 再次 ESC 关闭设置弹窗
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'BillSettingsTab updates table and empty state in place without stacking duplicate views',
@@ -665,20 +663,22 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-    testWidgets('discard resets a changed draft and back button closes without saving', (
-      tester,
-    ) async {
-      final vm = await openEnglishDraft(tester);
-      await tester.tap(find.text('放弃更改'));
-      await tester.pumpAndSettle();
-      expect(vm.savedConfigs, isEmpty);
-      expect(find.byType(SettingsDialog), findsOneWidget);
+    testWidgets(
+      'discard resets a changed draft and back button closes without saving',
+      (tester) async {
+        final vm = await openEnglishDraft(tester);
+        await tester.tap(find.text('放弃更改'));
+        await tester.pumpAndSettle();
+        expect(vm.savedConfigs, isEmpty);
+        expect(find.byType(SettingsDialog), findsOneWidget);
 
-      await tester.tap(find.text('设置'));
-      await tester.pumpAndSettle();
-      expect(vm.savedConfigs, isEmpty);
-      expect(find.byType(SettingsDialog), findsNothing);
-      expect(tester.takeException(), isNull);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+        await tester.tap(find.text('设置'));
+        await tester.pumpAndSettle();
+        expect(vm.savedConfigs, isEmpty);
+        expect(find.byType(SettingsDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 }

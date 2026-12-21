@@ -103,7 +103,10 @@ abstract final class PromptImageProbe {
           // 绝大多数 PNG/WebP 仅需 32 字节；JPEG EXIF 后 SOF 通常在 64KB 内
           final head = await raf.read(32);
           var ratio = probeBytes(head);
-          if (ratio == null && head.length >= 2 && head[0] == 0xFF && head[1] == 0xD8) {
+          if (ratio == null &&
+              head.length >= 2 &&
+              head[0] == 0xFF &&
+              head[1] == 0xD8) {
             await raf.setPosition(0);
             final larger = await raf.read(65536);
             ratio = probeBytes(larger);

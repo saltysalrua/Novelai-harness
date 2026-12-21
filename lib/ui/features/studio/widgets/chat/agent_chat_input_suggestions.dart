@@ -147,7 +147,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                   child: ChatImageThumbnail(
                     bytes: attachment.bytes,
                     onRemove: () {
-                      _mutateState(() => _pendingAttachments.remove(attachment));
+                      _mutateState(
+                        () => _pendingAttachments.remove(attachment),
+                      );
                     },
                   ),
                 ),
@@ -294,7 +296,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
   void _hideSuggestions() {
     if (!mounted) return;
     if (!_suggestionsVisible && !_overlayController.isShowing) return;
-    if (AppMotion.shouldReduceMotion(context) || !_overlayController.isShowing) {
+    if (AppMotion.shouldReduceMotion(context) ||
+        !_overlayController.isShowing) {
       if (_overlayController.isShowing) _overlayController.hide();
       if (_suggestions.isNotEmpty ||
           _mentionSuggestions.isNotEmpty ||
@@ -501,7 +504,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
               _updateComposerSuggestions();
               _inputFocusNode.requestFocus();
             },
-            onSelected: (index) => _applyMentionItem(_mentionSuggestions[index]),
+            onSelected: (index) =>
+                _applyMentionItem(_mentionSuggestions[index]),
             onHovered: (index) {
               if (index != _selectedIndex) {
                 _mutateState(() => _selectedIndex = index);
@@ -531,5 +535,4 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
       ),
     );
   }
-
 }

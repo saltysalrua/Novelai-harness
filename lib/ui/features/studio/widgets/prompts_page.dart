@@ -286,11 +286,8 @@ class _PromptsPageState extends State<PromptsPage> {
     ];
   }
 
-  Widget? _promptToolbar() => buildPositivePromptToolbar(
-    context,
-    widget.viewModel,
-    _promptController,
-  );
+  Widget? _promptToolbar() =>
+      buildPositivePromptToolbar(context, widget.viewModel, _promptController);
 
   Widget? _negativeToolbar() =>
       buildNegativePromptToolbar(context, widget.viewModel);
@@ -552,7 +549,8 @@ class _PromptsPageState extends State<PromptsPage> {
                   minLines: 8,
                   maxLines: 16,
                   initialHeight: viewModel.layout.negativePromptHeightTabbed,
-                  onHeightChanged: viewModel.layout.updateNegativePromptHeightTabbed,
+                  onHeightChanged:
+                      viewModel.layout.updateNegativePromptHeightTabbed,
                   footerTags: _negativeFooterTags(params),
                   toolbar: _negativeToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,

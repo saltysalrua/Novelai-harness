@@ -267,81 +267,89 @@ void main() {
       expect(result.content, isNot(contains('.error')));
     });
 
-    test('NovelAiInpaintTool 在非 Opus 或 V5 体力透支时不绕过 AnlasCalculator 确认闸门', () async {
-      int? capturedCost;
-      final nonOpusTool = NovelAiInpaintTool(
-        repository: repository,
-        configService: configService,
-        getCurrentParams: () => const NaiGenerationParams(
-          prompt: 'p',
-          width: 832,
-          height: 1216,
-          steps: 28,
-        ),
-        getAccountInfo: () => const NaiAccountInfo(
-          tierName: 'Scroll',
-          tier: 2,
-          active: true,
-          staminaPercent: 100,
-          timeUntilNextPercent: 0,
-          totalAnlas: 500,
-          fixedAnlas: 500,
-          purchasedAnlas: 0,
-          taskPriority: 0,
-          unlimitedFree: false,
-        ),
-        onConfirmPaidGeneration: ({required params, required estimatedCost}) async {
-          capturedCost = estimatedCost;
-          return false;
-        },
-      );
-      final deniedNonOpus = await nonOpusTool.execute('c_non_opus', {
-        'mode': 'focus',
-        'rect': [0.2, 0.2, 0.4, 0.4],
-      });
-      expect(deniedNonOpus.isError, isTrue);
-      expect(capturedCost, isNotNull);
-      expect(capturedCost!, greaterThan(0));
-      expect(deniedNonOpus.content, contains('用户已拒绝扣费'));
+    test(
+      'NovelAiInpaintTool 在非 Opus 或 V5 体力透支时不绕过 AnlasCalculator 确认闸门',
+      () async {
+        int? capturedCost;
+        final nonOpusTool = NovelAiInpaintTool(
+          repository: repository,
+          configService: configService,
+          getCurrentParams: () => const NaiGenerationParams(
+            prompt: 'p',
+            width: 832,
+            height: 1216,
+            steps: 28,
+          ),
+          getAccountInfo: () => const NaiAccountInfo(
+            tierName: 'Scroll',
+            tier: 2,
+            active: true,
+            staminaPercent: 100,
+            timeUntilNextPercent: 0,
+            totalAnlas: 500,
+            fixedAnlas: 500,
+            purchasedAnlas: 0,
+            taskPriority: 0,
+            unlimitedFree: false,
+          ),
+          onConfirmPaidGeneration:
+              ({required params, required estimatedCost}) async {
+                capturedCost = estimatedCost;
+                return false;
+              },
+        );
+        final deniedNonOpus = await nonOpusTool.execute('c_non_opus', {
+          'mode': 'focus',
+          'rect': [0.2, 0.2, 0.4, 0.4],
+        });
+        expect(deniedNonOpus.isError, isTrue);
+        expect(capturedCost, isNotNull);
+        expect(capturedCost!, greaterThan(0));
+        expect(deniedNonOpus.content, contains('用户已拒绝扣费'));
 
-      capturedCost = null;
-      final exhaustedV5Tool = NovelAiInpaintTool(
-        repository: repository,
-        configService: configService,
-        getCurrentParams: () => const NaiGenerationParams(
-          prompt: 'p',
-          model: NaiModel.v5Full,
-          width: 832,
-          height: 1216,
-          steps: 28,
-        ),
-        getAccountInfo: () => const NaiAccountInfo(
-          tierName: 'Opus',
-          tier: 3,
-          active: true,
-          staminaPercent: 0,
-          timeUntilNextPercent: 0,
-          totalAnlas: 500,
-          fixedAnlas: 500,
-          purchasedAnlas: 0,
-          taskPriority: 10,
-          unlimitedFree: true,
-          v5QuotaExhausted: true,
-        ),
-        onConfirmPaidGeneration: ({required params, required estimatedCost}) async {
-          capturedCost = estimatedCost;
-          return false;
-        },
-      );
-      final deniedExhausted = await exhaustedV5Tool.execute('c_v5_exhausted', {
-        'mode': 'focus',
-        'rect': [0.2, 0.2, 0.4, 0.4],
-      });
-      expect(deniedExhausted.isError, isTrue);
-      expect(capturedCost, isNotNull);
-      expect(capturedCost!, greaterThan(0));
-      expect(deniedExhausted.content, contains('用户已拒绝扣费'));
-    });
+        capturedCost = null;
+        final exhaustedV5Tool = NovelAiInpaintTool(
+          repository: repository,
+          configService: configService,
+          getCurrentParams: () => const NaiGenerationParams(
+            prompt: 'p',
+            model: NaiModel.v5Full,
+            width: 832,
+            height: 1216,
+            steps: 28,
+          ),
+          getAccountInfo: () => const NaiAccountInfo(
+            tierName: 'Opus',
+            tier: 3,
+            active: true,
+            staminaPercent: 0,
+            timeUntilNextPercent: 0,
+            totalAnlas: 500,
+            fixedAnlas: 500,
+            purchasedAnlas: 0,
+            taskPriority: 10,
+            unlimitedFree: true,
+            v5QuotaExhausted: true,
+          ),
+          onConfirmPaidGeneration:
+              ({required params, required estimatedCost}) async {
+                capturedCost = estimatedCost;
+                return false;
+              },
+        );
+        final deniedExhausted = await exhaustedV5Tool.execute(
+          'c_v5_exhausted',
+          {
+            'mode': 'focus',
+            'rect': [0.2, 0.2, 0.4, 0.4],
+          },
+        );
+        expect(deniedExhausted.isError, isTrue);
+        expect(capturedCost, isNotNull);
+        expect(capturedCost!, greaterThan(0));
+        expect(deniedExhausted.content, contains('用户已拒绝扣费'));
+      },
+    );
 
     test('NovelAiInpaintTool focus 模式无选区时报错而非静默修中心', () async {
       final tool = NovelAiInpaintTool(
@@ -527,14 +535,15 @@ void main() {
         final upscaleTool = NovelAiUpscaleTool(
           repository: isolatedRepo,
           configService: configService,
-          onConfirmPaidUpscale: ({
-            required int estimatedCost,
-            required int inputWidth,
-            required int inputHeight,
-          }) async {
-            upscaleConfirmCalled = true;
-            return false;
-          },
+          onConfirmPaidUpscale:
+              ({
+                required int estimatedCost,
+                required int inputWidth,
+                required int inputHeight,
+              }) async {
+                upscaleConfirmCalled = true;
+                return false;
+              },
         );
         final inpaintTool = NovelAiInpaintTool(
           repository: isolatedRepo,
@@ -609,7 +618,10 @@ void main() {
             isOpusFree: false,
           ),
         );
-        final corruptHistRes = await upscaleTool.execute('call_corrupt_hist', {});
+        final corruptHistRes = await upscaleTool.execute(
+          'call_corrupt_hist',
+          {},
+        );
         expect(corruptHistRes.isError, isTrue);
 
         expect(upscaleConfirmCalled, isFalse);

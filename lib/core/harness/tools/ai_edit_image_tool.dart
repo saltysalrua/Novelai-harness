@@ -244,7 +244,9 @@ class AiEditImageTool extends AgentTool {
       buffer.writeln('• 任务模式: ${task.id}');
       if (task != AiImageEditTask.upscale) {
         final shownPrompt = (promptArg == null || promptArg.trim().isEmpty)
-            ? (prompt.isEmpty ? '(默认)' : targetImage.params.textForAgent(prompt))
+            ? (prompt.isEmpty
+                  ? '(默认)'
+                  : targetImage.params.textForAgent(prompt))
             : prompt;
         final shown = shownPrompt.isEmpty ? '(默认)' : shownPrompt;
         buffer.writeln(

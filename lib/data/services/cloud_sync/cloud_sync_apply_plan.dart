@@ -12,33 +12,33 @@ class _ApplyPlanRunner {
     required this.conflictPolicy,
     required this.status,
   }) : config = ctx.config,
-        mode = ctx.mode,
-        state = ctx.initialState,
-        nowUtc = DateTime.now().toUtc(),
-        warnings = List<String>.from(ctx.warnings),
-        nextRevisions = Map<String, int>.from(ctx.initialState.scopeRevisions),
-        nextTombstones = {
-          for (final e in ctx.initialState.scopeTombstones.entries)
-            e.key: Map<String, DateTime>.from(e.value),
-        },
-        nextDigests = {
-          for (final e in ctx.initialState.pushedDocDigests.entries)
-            e.key: Map<String, String>.from(e.value),
-        },
-        nextUpdatedAt = Map<String, String>.from(
-          ctx.initialState.pushedDocUpdatedAt,
-        ),
-        nextSessionFingerprints = Map<String, SessionSyncFingerprint>.from(
-          ctx.initialState.sessionFingerprints,
-        ),
-        nextVectorFingerprints = Map<String, VectorSyncFingerprint>.from(
-          ctx.initialState.vectorFingerprints,
-        ),
-        nextSkillResourceFingerprints =
-            Map<String, SkillResourceFingerprint>.from(
-              ctx.initialState.skillResourceFingerprints,
-            ),
-        workingConfig = adapter.readConfig();
+       mode = ctx.mode,
+       state = ctx.initialState,
+       nowUtc = DateTime.now().toUtc(),
+       warnings = List<String>.from(ctx.warnings),
+       nextRevisions = Map<String, int>.from(ctx.initialState.scopeRevisions),
+       nextTombstones = {
+         for (final e in ctx.initialState.scopeTombstones.entries)
+           e.key: Map<String, DateTime>.from(e.value),
+       },
+       nextDigests = {
+         for (final e in ctx.initialState.pushedDocDigests.entries)
+           e.key: Map<String, String>.from(e.value),
+       },
+       nextUpdatedAt = Map<String, String>.from(
+         ctx.initialState.pushedDocUpdatedAt,
+       ),
+       nextSessionFingerprints = Map<String, SessionSyncFingerprint>.from(
+         ctx.initialState.sessionFingerprints,
+       ),
+       nextVectorFingerprints = Map<String, VectorSyncFingerprint>.from(
+         ctx.initialState.vectorFingerprints,
+       ),
+       nextSkillResourceFingerprints =
+           Map<String, SkillResourceFingerprint>.from(
+             ctx.initialState.skillResourceFingerprints,
+           ),
+       workingConfig = adapter.readConfig();
 
   final CloudSyncService service;
   final CloudSyncPlan plan;
@@ -89,8 +89,7 @@ class _ApplyPlanRunner {
       return switch (conflictPolicy) {
         CloudSyncConflictPolicy.skipConflicts => CloudSyncResolution.skip,
         CloudSyncConflictPolicy.preferLocal => CloudSyncResolution.keepLocal,
-        CloudSyncConflictPolicy.preferRemote =>
-          CloudSyncResolution.keepRemote,
+        CloudSyncConflictPolicy.preferRemote => CloudSyncResolution.keepRemote,
         CloudSyncConflictPolicy.autoMerge => item.defaultResolution,
       };
     }
@@ -126,16 +125,15 @@ class _ApplyPlanRunner {
       if (toUpload.isNotEmpty) {
         var completed = 0;
         status('正在上传文件 (0/${toUpload.length})...');
-        await CloudSyncTransport.runBounded<CloudPendingBlob, void>(
-          toUpload,
-          (blob, _) async {
-            await service._uploadBlob(client, config, blob);
-            uploadedBlobs++;
-            completed++;
-            status('正在上传文件 ($completed/${toUpload.length})...');
-          },
-          concurrency: CloudSyncTransport.defaultBlobConcurrency,
-        );
+        await CloudSyncTransport.runBounded<CloudPendingBlob, void>(toUpload, (
+          blob,
+          _,
+        ) async {
+          await service._uploadBlob(client, config, blob);
+          uploadedBlobs++;
+          completed++;
+          status('正在上传文件 ($completed/${toUpload.length})...');
+        }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
       }
     }
 
@@ -163,29 +161,28 @@ class _ApplyPlanRunner {
                   : promptList.length,
             ),
         ];
-        await CloudSyncTransport.runBounded<List<RemotePromptEntryRecord>, void>(
-          chunks,
-          (chunk, index) async {
-            final isLast = index == chunks.length - 1;
-            final pushedRevs = await service._pushV2Batch(
-              client,
-              config,
-              mode: modeStr,
-              promptEntries: chunk,
-              documentsByScope: isLast ? pendingPushDocs : const {},
-            );
-            // 仅对未跳过远端冲突的作用域推进游标，并发乱序响应时保留最大 revision
-            for (final e in pushedRevs.entries) {
-              if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
-                final prev = nextRevisions[e.key] ?? 0;
-                if (e.value > prev) {
-                  nextRevisions[e.key] = e.value;
-                }
+        await CloudSyncTransport.runBounded<
+          List<RemotePromptEntryRecord>,
+          void
+        >(chunks, (chunk, index) async {
+          final isLast = index == chunks.length - 1;
+          final pushedRevs = await service._pushV2Batch(
+            client,
+            config,
+            mode: modeStr,
+            promptEntries: chunk,
+            documentsByScope: isLast ? pendingPushDocs : const {},
+          );
+          // 仅对未跳过远端冲突的作用域推进游标，并发乱序响应时保留最大 revision
+          for (final e in pushedRevs.entries) {
+            if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
+              final prev = nextRevisions[e.key] ?? 0;
+              if (e.value > prev) {
+                nextRevisions[e.key] = e.value;
               }
             }
-          },
-          concurrency: CloudSyncTransport.defaultPushBatchConcurrency,
-        );
+          }
+        }, concurrency: CloudSyncTransport.defaultPushBatchConcurrency);
       } else {
         final pushedRevs = await service._pushV2Batch(
           client,
@@ -209,19 +206,15 @@ class _ApplyPlanRunner {
       final hashList = neededDownloadBlobs.keys.toList(growable: false);
       var completed = 0;
       status('正在下载文件 (0/${hashList.length})...');
-      await CloudSyncTransport.runBounded<String, void>(
-        hashList,
-        (h, _) async {
-          final bytes = await service._downloadBlob(client, config, h);
-          if (bytes != null) {
-            downloadedBytesMap[h] = bytes;
-            downloadedBlobs++;
-          }
-          completed++;
-          status('正在下载文件 ($completed/${hashList.length})...');
-        },
-        concurrency: CloudSyncTransport.defaultBlobConcurrency,
-      );
+      await CloudSyncTransport.runBounded<String, void>(hashList, (h, _) async {
+        final bytes = await service._downloadBlob(client, config, h);
+        if (bytes != null) {
+          downloadedBytesMap[h] = bytes;
+          downloadedBlobs++;
+        }
+        completed++;
+        status('正在下载文件 ($completed/${hashList.length})...');
+      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
     }
 
     // -------------------- 5. 统一落盘并回调刷新宿主状态 --------------------
@@ -320,7 +313,6 @@ class _ApplyPlanRunner {
     }
 
     return result;
-
   }
 }
 

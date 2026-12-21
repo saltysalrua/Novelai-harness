@@ -135,247 +135,252 @@ class _BoardImageCardState extends State<BoardImageCard> {
       child: RepaintBoundary(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
-          GestureDetector(
-            onPanStart: (details) {
-              _cardDragStart = _liveCardOffset ?? widget.imageNode.offset;
-            },
-            onPanUpdate: (details) {
-              if (_cardDragStart == null) return;
-              final next = _cardDragStart! + details.delta;
-              _cardDragStart = next;
-              setState(() => _liveCardOffset = next);
-              widget.live.setNodeOffset(widget.imageNode.id, next);
-            },
-            onPanEnd: (_) => _commitCardDrag(),
-            onPanCancel: _commitCardDrag,
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: isMain
-                    ? colors.primary
-                    : (context.isDarkMode
-                          ? colors.elevatedBackground
-                          : const Color(0xFF37352F)),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.md),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
+          children: [
+            // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
+            GestureDetector(
+              onPanStart: (details) {
+                _cardDragStart = _liveCardOffset ?? widget.imageNode.offset;
+              },
+              onPanUpdate: (details) {
+                if (_cardDragStart == null) return;
+                final next = _cardDragStart! + details.delta;
+                _cardDragStart = next;
+                setState(() => _liveCardOffset = next);
+                widget.live.setNodeOffset(widget.imageNode.id, next);
+              },
+              onPanEnd: (_) => _commitCardDrag(),
+              onPanCancel: _commitCardDrag,
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: isMain
+                      ? colors.primary
+                      : (context.isDarkMode
+                            ? colors.elevatedBackground
+                            : const Color(0xFF37352F)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.md),
                   ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  // 连线端口：按住拖出连线到选区/图钉 (仅参考图)
-                  if (!isMain) ...[
-                    _WireSourcePort(
-                      color: colors.primary,
-                      onPanStart: () {
-                        widget.onStartWireFromImage(
-                          cardPos + const Offset(14, 14),
-                        );
-                      },
-                      onPanUpdate: widget.onUpdateWire,
-                      onPanEnd: widget.onEndWire,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
                     ),
-                    const SizedBox(width: 6),
                   ],
-                  Icon(
-                    isMain ? Icons.star_rounded : Icons.image_outlined,
-                    size: 13,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      isMain
-                          ? context.l10n.boardImageCardMainTitle
-                          : context.l10n.boardImageCardRefTitle(
-                              imgNode.image.params.width,
-                              imgNode.image.params.height,
-                            ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                ),
+                child: Row(
+                  children: [
+                    // 连线端口：按住拖出连线到选区/图钉 (仅参考图)
+                    if (!isMain) ...[
+                      _WireSourcePort(
+                        color: colors.primary,
+                        onPanStart: () {
+                          widget.onStartWireFromImage(
+                            cardPos + const Offset(14, 14),
+                          );
+                        },
+                        onPanUpdate: widget.onUpdateWire,
+                        onPanEnd: widget.onEndWire,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Icon(
+                      isMain ? Icons.star_rounded : Icons.image_outlined,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        isMain
+                            ? context.l10n.boardImageCardMainTitle
+                            : context.l10n.boardImageCardRefTitle(
+                                imgNode.image.params.width,
+                                imgNode.image.params.height,
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                  if (!isMain)
-                    AppIconButton(
-                      icon: Icons.close_rounded,
-                      tooltip: context.l10n.boardImageCardRemoveTooltip,
-                      size: 24,
-                      iconSize: 14,
-                      variant: AppIconButtonVariant.ghost,
-                      iconColor: Colors.white70,
-                      onPressed: () =>
-                          viewModel.board.removeImageNode(imgNode.id),
-                    ),
-                ],
+                    if (!isMain)
+                      AppIconButton(
+                        icon: Icons.close_rounded,
+                        tooltip: context.l10n.boardImageCardRemoveTooltip,
+                        size: 24,
+                        iconSize: 14,
+                        variant: AppIconButtonVariant.ghost,
+                        iconColor: Colors.white70,
+                        onPressed: () =>
+                            viewModel.board.removeImageNode(imgNode.id),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // 2. 图片主体与圈选交互层 (批注仅主图支持，参考图为纯图片)
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(AppRadius.md),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.26),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+            // 2. 图片主体与圈选交互层 (批注仅主图支持，参考图为纯图片)
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(AppRadius.md),
                   ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final canvasSize = constraints.biggest;
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.26),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final canvasSize = constraints.biggest;
 
-                  return Stack(
-                    key: _canvasStackKey,
-                    fit: StackFit.expand,
-                    clipBehavior: Clip.none,
-                    children: [
-                      _buildImage(context, canvasSize),
+                    return Stack(
+                      key: _canvasStackKey,
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        _buildImage(context, canvasSize),
 
-                      // 绘制选区/锚点手势 (漫游模式与连线拖拽时让位)
-                      if (isMain && !widget.isPanMode && !widget.isWireDragging)
-                        Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onPanStart: (details) {
-                              if (widget.toolMode != AnnotationToolMode.rect) {
-                                return;
-                              }
-                              final norm = _normalize(
-                                details.localPosition,
-                                canvasSize,
-                              );
-                              setState(() {
-                                _creatingStart = norm;
-                                _creatingCurrent = norm;
-                              });
-                            },
-                            onPanUpdate: (details) {
-                              if (_creatingStart == null) return;
-                              setState(() {
-                                _creatingCurrent = _normalize(
+                        // 绘制选区/锚点手势 (漫游模式与连线拖拽时让位)
+                        if (isMain &&
+                            !widget.isPanMode &&
+                            !widget.isWireDragging)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: (details) {
+                                if (widget.toolMode !=
+                                    AnnotationToolMode.rect) {
+                                  return;
+                                }
+                                final norm = _normalize(
                                   details.localPosition,
                                   canvasSize,
                                 );
-                              });
-                            },
-                            onPanEnd: (_) {
-                              if (_creatingStart != null &&
-                                  _creatingCurrent != null) {
-                                final rect = Rect.fromPoints(
-                                  _creatingStart!,
-                                  _creatingCurrent!,
-                                );
-                                final pxW = rect.width * canvasSize.width;
-                                final pxH = rect.height * canvasSize.height;
+                                setState(() {
+                                  _creatingStart = norm;
+                                  _creatingCurrent = norm;
+                                });
+                              },
+                              onPanUpdate: (details) {
+                                if (_creatingStart == null) return;
+                                setState(() {
+                                  _creatingCurrent = _normalize(
+                                    details.localPosition,
+                                    canvasSize,
+                                  );
+                                });
+                              },
+                              onPanEnd: (_) {
+                                if (_creatingStart != null &&
+                                    _creatingCurrent != null) {
+                                  final rect = Rect.fromPoints(
+                                    _creatingStart!,
+                                    _creatingCurrent!,
+                                  );
+                                  final pxW = rect.width * canvasSize.width;
+                                  final pxH = rect.height * canvasSize.height;
 
-                                if (pxW >= 10.0 && pxH >= 10.0) {
-                                  final nextIdx = annotations.length;
-                                  final newAnn = ImageAnnotation.rect(
-                                    normalizedRect: rect,
-                                    colorIndex:
-                                        nextIdx % kAnnotationPalette.length,
-                                  );
-                                  viewModel.board.addAnnotationToImageNode(
-                                    imgNode.id,
-                                    newAnn,
-                                  );
+                                  if (pxW >= 10.0 && pxH >= 10.0) {
+                                    final nextIdx = annotations.length;
+                                    final newAnn = ImageAnnotation.rect(
+                                      normalizedRect: rect,
+                                      colorIndex:
+                                          nextIdx % kAnnotationPalette.length,
+                                    );
+                                    viewModel.board.addAnnotationToImageNode(
+                                      imgNode.id,
+                                      newAnn,
+                                    );
+                                  }
                                 }
-                              }
-                              setState(() {
-                                _creatingStart = null;
-                                _creatingCurrent = null;
-                              });
-                            },
-                            onTapUp: (details) {
-                              if (widget.toolMode != AnnotationToolMode.point) {
-                                return;
-                              }
-                              final norm = _normalize(
-                                details.localPosition,
-                                canvasSize,
-                              );
-                              final nextIdx = annotations.length;
-                              final newAnn = ImageAnnotation.point(
-                                normalizedPoint: norm,
-                                colorIndex: nextIdx % kAnnotationPalette.length,
-                              );
-                              viewModel.board.addAnnotationToImageNode(
-                                imgNode.id,
-                                newAnn,
-                              );
-                            },
-                          ),
-                        ),
-
-                      if (isMain &&
-                          _creatingStart != null &&
-                          _creatingCurrent != null)
-                        _buildCreatingRectPreview(canvasSize),
-
-                      // 已有批注图钉与选区 (仅主图)
-                      if (isMain)
-                        for (var i = 0; i < annotations.length; i++)
-                          _buildAnnotationElement(
-                            annotations[i],
-                            i,
-                            canvasSize,
-                            isActive: annotations[i].id == activeId,
+                                setState(() {
+                                  _creatingStart = null;
+                                  _creatingCurrent = null;
+                                });
+                              },
+                              onTapUp: (details) {
+                                if (widget.toolMode !=
+                                    AnnotationToolMode.point) {
+                                  return;
+                                }
+                                final norm = _normalize(
+                                  details.localPosition,
+                                  canvasSize,
+                                );
+                                final nextIdx = annotations.length;
+                                final newAnn = ImageAnnotation.point(
+                                  normalizedPoint: norm,
+                                  colorIndex:
+                                      nextIdx % kAnnotationPalette.length,
+                                );
+                                viewModel.board.addAnnotationToImageNode(
+                                  imgNode.id,
+                                  newAnn,
+                                );
+                              },
+                            ),
                           ),
 
-                      // 右下角卡片缩放手柄 (漫游/连线拖拽时让位)
-                      if (!widget.isPanMode && !widget.isWireDragging)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: BoardCardResizeHandle(
-                            tooltip: context.l10n.boardImageResizeTooltip,
-                            color: isMain
-                                ? colors.primary
-                                : (context.isDarkMode
-                                      ? colors.borderHover
-                                      : const Color(0xFF37352F)),
-                            onPanStart: () {
-                              _resizeStartSize =
-                                  _liveCardSize ??
-                                  Size(imgNode.width, imgNode.height);
-                              _resizeAccumDelta = Offset.zero;
-                            },
-                            onPanUpdate: (delta) {
-                              _updateCardResize(delta);
-                            },
-                            onPanEnd: _commitCardResize,
+                        if (isMain &&
+                            _creatingStart != null &&
+                            _creatingCurrent != null)
+                          _buildCreatingRectPreview(canvasSize),
+
+                        // 已有批注图钉与选区 (仅主图)
+                        if (isMain)
+                          for (var i = 0; i < annotations.length; i++)
+                            _buildAnnotationElement(
+                              annotations[i],
+                              i,
+                              canvasSize,
+                              isActive: annotations[i].id == activeId,
+                            ),
+
+                        // 右下角卡片缩放手柄 (漫游/连线拖拽时让位)
+                        if (!widget.isPanMode && !widget.isWireDragging)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: BoardCardResizeHandle(
+                              tooltip: context.l10n.boardImageResizeTooltip,
+                              color: isMain
+                                  ? colors.primary
+                                  : (context.isDarkMode
+                                        ? colors.borderHover
+                                        : const Color(0xFF37352F)),
+                              onPanStart: () {
+                                _resizeStartSize =
+                                    _liveCardSize ??
+                                    Size(imgNode.width, imgNode.height);
+                                _resizeAccumDelta = Offset.zero;
+                              },
+                              onPanUpdate: (delta) {
+                                _updateCardResize(delta);
+                              },
+                              onPanEnd: _commitCardResize,
+                            ),
                           ),
-                        ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
