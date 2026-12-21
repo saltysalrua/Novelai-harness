@@ -201,6 +201,7 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
               axis: Axis.horizontal,
               hitThickness: _dividerWidth,
               enabled: !widget.leftCollapsed,
+              showIdleHandle: false,
               onDragStart: () => setState(() => _isDraggingLeft = true),
               onDragEnd: () {
                 if (_isDraggingLeft) {
@@ -282,6 +283,7 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
                 key: const Key('split_view_right_divider'),
                 axis: Axis.horizontal,
                 hitThickness: _dividerWidth,
+                showIdleHandle: false,
                 onDragStart: () => setState(() => _isDraggingRight = true),
                 onDragEnd: () {
                   if (_isDraggingRight) {

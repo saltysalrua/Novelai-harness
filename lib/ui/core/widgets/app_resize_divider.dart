@@ -78,6 +78,10 @@ class AppResizeDivider extends StatefulWidget {
   /// 是否启用交互与键盘聚焦 (如侧栏折叠时置为 false 移出 Tab 顺序)
   final bool enabled;
 
+  /// 常态（非悬停、非拖拽、非聚焦）下是否显示手柄指示条，默认 true；
+  /// 设为 false 时平时保持透明隐藏，仅在悬停、拖拽或键盘聚焦时显现。
+  final bool showIdleHandle;
+
   /// 可选外部焦点节点
   final FocusNode? focusNode;
 
@@ -97,6 +101,7 @@ class AppResizeDivider extends StatefulWidget {
     this.stepSize = 24.0,
     this.largeStepSize = 72.0,
     this.enabled = true,
+    this.showIdleHandle = true,
     this.focusNode,
   });
 
@@ -423,6 +428,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
     final isActive =
         widget.enabled &&
         (_isHovered || _isDragging || _isFocused || _isTapPinned);
+    final showHandle = widget.showIdleHandle || isActive || _showFocusHighlight;
     final handleLength = isActive
         ? widget.expandedHandleSize
         : widget.initialHandleSize;
@@ -433,18 +439,20 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
               ? colors.primary.withValues(alpha: 0.65)
               : colors.borderHover);
 
-    Widget handle = Center(
-      child: AnimatedContainer(
-        // 悬停与拖拽反馈必须瞬时生效，不对手柄尺寸和颜色做补间。
-        duration: Duration.zero,
-        width: isVertical ? handleLength : widget.handleThickness,
-        height: isVertical ? widget.handleThickness : handleLength,
-        decoration: BoxDecoration(
-          color: handleColor,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-      ),
-    );
+    Widget handle = showHandle
+        ? Center(
+            child: AnimatedContainer(
+              // 悬停与拖拽反馈必须瞬时生效，不对手柄尺寸和颜色做补间。
+              duration: Duration.zero,
+              width: isVertical ? handleLength : widget.handleThickness,
+              height: isVertical ? widget.handleThickness : handleLength,
+              decoration: BoxDecoration(
+                color: handleColor,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
 
     Widget content = Container(
       key: _dividerKey,
