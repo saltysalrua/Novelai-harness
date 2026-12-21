@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../data/services/config_service.dart';
+import '../../../data/models/app_config.dart';
 import 'app_accent_controller.dart';
 import 'app_colors_extension.dart';
 import 'app_motion.dart';

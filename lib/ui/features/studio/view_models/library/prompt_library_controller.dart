@@ -11,6 +11,7 @@ import '../../../../../data/models/prompt_library_models.dart';
 import '../../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/image_metadata_service.dart';
+import '../../../../../data/services/prompt_library_search.dart';
 import '../../../../../data/services/prompt_library_service.dart';
 import '../../../../../data/services/cloud_sync/cloud_sync_transport.dart';
 import '../../../../../data/services/prompt_library_sync_service.dart';
@@ -121,6 +122,26 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
 
   /// 当前词库画廊排序模式
   PromptLibrarySortMode get sortMode => _sortMode;
+
+  List<PromptLibrarySearchHit> searchEntries(
+    List<PromptComboEntry> entries, {
+    String query = '',
+    String category = '',
+    String series = '',
+  }) => PromptLibrarySearchService.searchEntries(
+    entries,
+    query: query,
+    category: category,
+    series: series,
+  );
+
+  List<PromptComboEntry> sortEntries(
+    List<PromptComboEntry> entries,
+    PromptLibrarySortMode mode,
+  ) => PromptLibrarySearchService.sortEntries(entries, mode);
+
+  int categorySortRank(String category) =>
+      PromptLibrarySearchService.categorySortRank(category);
 
   /// 云同步状态与配置
   bool get isSyncing => _isSyncing;

@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/prompt_image_probe.dart';
-import '../../../../data/services/prompt_library_mention.dart';
+import '../../../../data/models/prompt_image_probe.dart';
+import '../../../../data/models/prompt_library_mention.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
 import '../../../core/theme/app_motion.dart';

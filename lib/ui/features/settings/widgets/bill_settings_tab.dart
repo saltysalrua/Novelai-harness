@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/harness/types.dart';
-import '../../../../data/services/models_dev_catalog.dart';
-import '../../../../data/services/usage_ledger_service.dart';
+import '../../../../data/models/usage_ledger_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -15,6 +14,7 @@ import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_segmented_controls.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../view_models/settings_controller.dart';
 import 'bill_metric_widgets.dart';
 
 enum _BillSection { models, images }
@@ -22,8 +22,9 @@ enum _BillSection { models, images }
 /// Bill 页：按周期与维度统计 LLM Token 费用账单及独立生图统计 (只读)
 class BillSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
+  final SettingsController? controller;
 
-  const BillSettingsTab({super.key, required this.viewModel});
+  const BillSettingsTab({super.key, required this.viewModel, this.controller});
 
   @override
   State<BillSettingsTab> createState() => _BillSettingsTabState();
@@ -31,6 +32,9 @@ class BillSettingsTab extends StatefulWidget {
 
 class _BillSettingsTabState extends State<BillSettingsTab> {
   static const double _compactBreakpoint = 680.0;
+
+  late final SettingsController _controller;
+  late final bool _ownsController;
 
   _BillSection _section = _BillSection.models;
   BillPeriod _billPeriod = BillPeriod.today;
@@ -55,6 +59,8 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SettingsController();
     _refreshSummaries();
     _warmCatalogIfNeeded();
   }
@@ -74,6 +80,9 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
     _imageSearchController.dispose();
     _modelScrollController.dispose();
     _imageScrollController.dispose();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -84,10 +93,10 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
   void _warmCatalogIfNeeded() {
     if (_cachedSummary.unpricedModelCount <= 0 ||
-        ModelsDevCatalog.instance.isLoaded) {
+        _controller.isModelsDevCatalogLoaded) {
       return;
     }
-    ModelsDevCatalog.instance.ensureLoaded().then((loaded) {
+    _controller.ensureModelsDevCatalogLoaded().then((loaded) {
       if (!loaded || !mounted) return;
       setState(_refreshSummaries);
     });
@@ -312,9 +321,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
               items: [
                 BillKpiItem(
                   label: l10n.billMetricEstimatedCost,
-                  value: pricedCount > 0
-                      ? UsageLedgerService.formatUsd(filteredCost)
-                      : '-',
+                  value: pricedCount > 0 ? formatUsdAmount(filteredCost) : '-',
                   footnote: unpricedCount > 0
                       ? l10n.billMetricUnpricedCount(unpricedCount)
                       : null,
@@ -326,7 +333,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                 ),
                 BillKpiItem(
                   label: l10n.billMetricTotalTokens,
-                  value: UsageLedgerService.formatTokens(filteredUsage.total),
+                  value: formatTokenCount(filteredUsage.total),
                 ),
                 BillKpiItem(
                   label: l10n.billMetricCacheHitRate,

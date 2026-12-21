@@ -173,6 +173,19 @@ class InpaintController extends ChangeNotifier {
     _broadcast();
   }
 
+  /// 计算焦点特写的外延裁剪与蒙版几何信息。
+  InpaintGeometry resolveGeometry({
+    required int sourceWidth,
+    required int sourceHeight,
+    required Rect selectionRect,
+    required double contextPadding,
+  }) => InpaintService.resolveGeometry(
+    sourceWidth: sourceWidth,
+    sourceHeight: sourceHeight,
+    selectionRect: selectionRect,
+    contextPadding: contextPadding,
+  );
+
   void _broadcast() {
     if (!_alive) return;
     super.notifyListeners();

@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../data/services/config_service.dart';
+import '../../../../data/models/app_config.dart';
+import '../../../../data/models/cloud_sync_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -259,7 +260,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
     try {
       final result = await runInteractiveCloudSync(
         context,
-        viewModel: widget.viewModel,
+        controller: widget.viewModel.cloudSync,
         mode: mode,
         overrideConfig: cfg,
       );

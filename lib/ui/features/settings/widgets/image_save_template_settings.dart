@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/services/image_save_path_service.dart';
+import '../../../../data/models/image_save_path_models.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_dropdown.dart';

@@ -2,8 +2,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../models/anlas_pricing.dart';
 import '../models/novelai_models.dart';
 import 'prompt_image_probe.dart';
+
+export '../models/anlas_pricing.dart';
 
 /// Anlas 预计消耗计算器 (移植自 Aaalice_NAI_Launcher 的 AnlasCalculator)
 ///
@@ -47,16 +50,18 @@ class AnlasCalculator {
   static const double _stepAreaCoefficient = 5.753298233447344e-7;
 
   /// 每张精准参考图每张生成图片的附加费用 (V5 与 V4.5 均为 5 Anlas)
-  static const int preciseReferenceCostPerImage = 5;
+  static const int preciseReferenceCostPerImage =
+      AnlasPricing.preciseReferenceCostPerImage;
 
   /// Vibe Transfer 免费槽位上限 (前 4 张免生成附加费，第 5 张起每张每图 +2 Anlas)
-  static const int vibeFreeSlotLimit = 4;
+  static const int vibeFreeSlotLimit = AnlasPricing.vibeFreeSlotLimit;
 
   /// 超出免费槽位后的 Vibe Transfer 每张每图附加费
-  static const int vibeExtraSlotCostPerImage = 2;
+  static const int vibeExtraSlotCostPerImage =
+      AnlasPricing.vibeExtraSlotCostPerImage;
 
   /// V4 / V4.5 原始图首次编码为 Vibe 的单次费用 (2 Anlas / 张)
-  static const int vibeEncodeCostPerImage = 2;
+  static const int vibeEncodeCostPerImage = AnlasPricing.vibeEncodeCostPerImage;
 
   /// 预估一次生图请求的 Anlas 消耗
   ///

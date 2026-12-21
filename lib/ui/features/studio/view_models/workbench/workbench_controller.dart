@@ -13,6 +13,7 @@ import '../../../../../data/services/prompt_token_counter_service.dart';
 import '../../../../../data/services/vibe_transfer_service.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../canvas/canvas_mode_controller.dart';
+import 'tag_search_controller.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
 abstract interface class WorkbenchControllerHost {
@@ -80,6 +81,29 @@ class WorkbenchController extends ChangeNotifier {
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
   int get referenceSubTab => _referenceSubTab;
+  TagSearchController get tagSearch => TagSearchController.shared;
+
+  ValueListenable<int> get promptTokenCounterReadyRevision =>
+      PromptTokenCounterService.instance.readyRevision;
+
+  bool isPromptTokenCounterReady(NaiModel model) =>
+      PromptTokenCounterService.instance.isReady(model);
+
+  PromptTokenUsage countPositivePromptTokens(NaiGenerationParams params) =>
+      PromptTokenCounterService.instance.countPositive(params);
+
+  PromptTokenUsage countNegativePromptTokens(NaiGenerationParams params) =>
+      PromptTokenCounterService.instance.countNegative(params);
+
+  Future<List<ParsedVibeData>> parseImportedVibeFile({
+    required String fileName,
+    required Uint8List bytes,
+    required NaiModel activeModel,
+  }) => VibeTransferService.parseImportedFile(
+    fileName: fileName,
+    bytes: bytes,
+    activeModel: activeModel,
+  );
 
   void _onCanvasModeChanged() {
     final nowEditing = _canvasMode.isEditingCharacters;

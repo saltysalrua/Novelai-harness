@@ -2,11 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../data/models/danbooru_vector_models.dart';
+import '../../../../data/models/prompt_library_vector_models.dart';
 import '../../../../data/models/semantic_search_models.dart';
-import '../../../../data/services/danbooru_vector_index_service.dart';
-import '../../../../data/services/embedding_service.dart';
-import '../../../../data/services/prompt_library_vector_service.dart';
-import '../../../../data/services/rerank_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -18,6 +16,7 @@ import '../../../core/widgets/app_section_header.dart';
 import '../../../core/widgets/app_setting_tile.dart';
 import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
+import '../view_models/settings_controller.dart';
 import 'danbooru_vector_pack_dialog.dart';
 import 'settings_shared.dart';
 
@@ -162,6 +161,7 @@ class SemanticSearchDraft {
 /// 语义检索、个人词库向量化与 Rerank 重排设置区块（纯回调驱动，不耦合 ViewModel）
 class SemanticSearchSettingsSection extends StatefulWidget {
   final SemanticSearchDraft draft;
+  final SettingsController? controller;
   final Future<PromptLibraryVectorStats> Function(SemanticSearchConfig config)?
   loadVectorStats;
   final Future<PromptLibraryVectorSyncResult> Function(
@@ -173,6 +173,7 @@ class SemanticSearchSettingsSection extends StatefulWidget {
   const SemanticSearchSettingsSection({
     super.key,
     required this.draft,
+    this.controller,
     this.loadVectorStats,
     this.syncLibraryVectors,
   });
@@ -184,6 +185,9 @@ class SemanticSearchSettingsSection extends StatefulWidget {
 
 class _SemanticSearchSettingsSectionState
     extends State<SemanticSearchSettingsSection> {
+  late final SettingsController _controller;
+  late final bool _ownsController;
+
   bool _testingEmbed = false;
   String _embedTestMsg = '';
   bool _embedTestOk = false;
@@ -206,8 +210,18 @@ class _SemanticSearchSettingsSectionState
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SettingsController();
     _refreshVectorStats();
     _refreshDanbooruIndexInfo();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
   }
 
   void _mutate(VoidCallback fn) {
@@ -217,7 +231,7 @@ class _SemanticSearchSettingsSectionState
 
   Future<void> _refreshDanbooruIndexInfo() async {
     try {
-      final info = await DanbooruVectorIndexService.instance.getInstalledInfo();
+      final info = await _controller.getInstalledDanbooruVectorInfo();
       if (!mounted) return;
       _draft.setInstalledDanbooruPack(info != null);
       setState(() => _danbooruIndexInfo = info);
@@ -238,8 +252,9 @@ class _SemanticSearchSettingsSectionState
       _danbooruIndexError = false;
     });
     try {
-      final info = await DanbooruVectorIndexService.instance
-          .installFromLocalFile(filePath);
+      final info = await _controller.installDanbooruVectorFromLocalFile(
+        filePath,
+      );
       if (!mounted) return;
       _draft.setInstalledDanbooruPack(true);
       setState(() {
@@ -263,6 +278,7 @@ class _SemanticSearchSettingsSectionState
       context,
       installedInfo: _danbooruIndexInfo,
       initialCustomUrl: _draft.danbooruVectorIndexUrlController.text.trim(),
+      controller: _controller,
     );
     if (!mounted || installed == null) return;
     _draft.setInstalledDanbooruPack(true);
@@ -281,7 +297,7 @@ class _SemanticSearchSettingsSectionState
       _danbooruIndexError = false;
     });
     try {
-      await DanbooruVectorIndexService.instance.deleteInstalledIndex();
+      await _controller.deleteInstalledDanbooruVectorIndex();
       if (!mounted) return;
       _draft.setInstalledDanbooruPack(false);
       setState(() => _danbooruIndexInfo = null);
@@ -314,9 +330,7 @@ class _SemanticSearchSettingsSectionState
       _embedTestMsg = '';
     });
     try {
-      final dim = await EmbeddingService.instance.testConnection(
-        _draft.toConfig(),
-      );
+      final dim = await _controller.testEmbeddingConnection(_draft.toConfig());
       if (!mounted) return;
       setState(() {
         _embedTestOk = true;
@@ -341,9 +355,7 @@ class _SemanticSearchSettingsSectionState
       _rerankTestMsg = '';
     });
     try {
-      final score = await RerankService.instance.testConnection(
-        _draft.toConfig(),
-      );
+      final score = await _controller.testRerankConnection(_draft.toConfig());
       if (!mounted) return;
       setState(() {
         _rerankTestOk = true;

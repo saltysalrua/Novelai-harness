@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/harness/presets/agent_preset.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/config_service.dart';
+import '../../../../data/models/app_config.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
 import '../../../core/theme/app_tokens.dart';

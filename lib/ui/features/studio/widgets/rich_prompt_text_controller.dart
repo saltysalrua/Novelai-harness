@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../data/models/prompt_ast_engine.dart';
 import '../../../../data/models/tag_models.dart';
-import '../../../../data/services/prompt_ast_engine.dart';
-import '../../../../data/services/tag_dictionary_service.dart';
 import '../../../core/theme/theme_context_extensions.dart';
+import '../view_models/workbench/tag_search_controller.dart';
 
 /// 数值权重染色区域：从 `N::` 头标记延伸到下一个 `::`
 /// (无论它是闭合尾标记还是下一个权重的头标记)，跨逗号生效；
@@ -78,10 +78,15 @@ class RichPromptTextController extends TextEditingController {
   List<NaiPromptToken> _cachedTokens = const [];
   List<_WeightRegion> _cachedWeightRegions = const [];
 
+  final int Function()? tagDictionaryRevision;
+  final DanbooruTagCategory? Function(String name)? resolveTagCategory;
+
   RichPromptTextController({
     super.text,
     this.enableHighlight = true,
     this.showCategoryColors = true,
+    this.tagDictionaryRevision,
+    this.resolveTagCategory,
   });
 
   /// 同步高亮开关 (设置项变更时调用)，仅在值真正变化时通知重绘
@@ -139,7 +144,9 @@ class RichPromptTextController extends TextEditingController {
       return TextSpan(text: rawText, style: baseStyle);
     }
 
-    final dictRevision = TagDictionaryService.instance.revision;
+    final dictRevision =
+        (tagDictionaryRevision ??
+        () => TagSearchController.shared.dictionaryRevision)();
     if (_cachedTextSpan != null &&
         _cachedSpanText == rawText &&
         _cachedSpanDictRevision == dictRevision &&
@@ -156,10 +163,11 @@ class RichPromptTextController extends TextEditingController {
       tokens = _cachedTokens;
       weightRegions = _cachedWeightRegions;
     } else {
+      final categoryLookup =
+          resolveTagCategory ?? TagSearchController.shared.categoryOf;
       tokens = PromptAstEngine.parsePromptTokens(
         rawText,
-        categoryLookup: (name) =>
-            TagDictionaryService.instance.categoryOf(name),
+        categoryLookup: categoryLookup,
       );
       weightRegions = tokens.isEmpty ? const [] : _scanWeightRegions(rawText);
       _cachedParsedText = rawText;

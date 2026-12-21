@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
-import '../../../data/services/window_state_service.dart';
 
 /// 桌面窗口控制 (窗口移动 / 双击最大化 / 最小化、最大化、关闭) 共用状态机。
 ///
@@ -82,11 +81,19 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
     } catch (_) {}
   }
 
-  /// 关闭窗口 (经 [WindowStateService] 统一等待参数/会话等待落盘状态)
+  /// 可选窗口关闭回调（由壳层或 ViewModel 注入以执行保存/清理后再关窗）。
+  Future<void> Function()? get onCloseWindow => null;
+
+  /// 关闭窗口（优先走注入的 [onCloseWindow] 回调，未注入时直接调用原生关闭）
   Future<void> closeAppWindow() async {
     if (!isDesktopWindow) return;
     try {
-      await WindowStateService.instance.closeWindow();
+      final handler = onCloseWindow;
+      if (handler != null) {
+        await handler();
+      } else {
+        await windowManager.close();
+      }
     } catch (_) {}
   }
 

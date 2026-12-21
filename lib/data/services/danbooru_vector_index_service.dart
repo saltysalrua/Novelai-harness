@@ -11,12 +11,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/danbooru_search_models.dart';
+import '../models/danbooru_vector_models.dart';
 import '../models/semantic_search_models.dart';
 import '../models/tag_models.dart';
 import 'bounded_decompression.dart';
 import 'embedding_service.dart';
 import 'rerank_service.dart';
 import 'vector_quantizer.dart';
+
+export '../models/danbooru_vector_models.dart';
 
 part 'danbooru_vector_codec.dart';
 

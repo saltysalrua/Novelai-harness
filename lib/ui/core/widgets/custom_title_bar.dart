@@ -13,10 +13,14 @@ class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
   /// 是否在底部绘制 1px 分隔线，默认 false 以与下方画布/页面自然融合
   final bool showBottomBorder;
 
+  /// 可选窗口关闭回调（由壳层或 ViewModel 注入）
+  final Future<void> Function()? onCloseWindow;
+
   const CustomTitleBar({
     super.key,
     this.backgroundColor,
     this.showBottomBorder = false,
+    this.onCloseWindow,
   });
 
   @override
@@ -29,6 +33,9 @@ class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
 }
 
 class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
+  @override
+  Future<void> Function()? get onCloseWindow => widget.onCloseWindow;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;

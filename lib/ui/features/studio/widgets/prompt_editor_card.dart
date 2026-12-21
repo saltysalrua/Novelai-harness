@@ -7,7 +7,7 @@ import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_badge.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_progress_bar.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
+import '../../../../data/models/prompt_token_models.dart';
 import 'prompt_edit_actions.dart';
 import 'prompt_resize_handle.dart';
 import 'studio_shared.dart';

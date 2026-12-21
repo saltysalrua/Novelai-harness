@@ -756,12 +756,12 @@ class AgentChatCardState extends State<AgentChatCard> {
           baseChild: chatStage,
           overlayBuilder: (view) => switch (view) {
             _AgentCardView.sessions => AgentSessionListView(
-              viewModel: widget.viewModel,
+              controller: widget.viewModel.chat,
               onBack: () => _switchView(_AgentCardView.chat),
               compact: widget.compact,
             ),
             _AgentCardView.rewind => AgentRewindView(
-              viewModel: widget.viewModel,
+              controller: widget.viewModel.chat,
               onBack: () => _switchView(_AgentCardView.chat),
               compact: widget.compact,
             ),

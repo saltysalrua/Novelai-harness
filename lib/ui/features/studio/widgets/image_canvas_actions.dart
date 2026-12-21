@@ -7,10 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../../../../data/models/media_store_models.dart';
 import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/image_metadata_service.dart';
-import '../../../../data/services/media_store_service.dart';
-import '../../../../data/services/prompt_image_probe.dart';
+import '../../../../data/models/prompt_image_probe.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
@@ -59,13 +58,12 @@ Future<void> copyImageToClipboard(
   bool raw = false,
 }) async {
   var success = false;
-  final mediaStore = MediaStoreService.instance;
   try {
     final bytes = await viewModel.canvas.getExportImageBytes(image, raw: raw);
-    if (mediaStore.isSupported) {
+    if (viewModel.canvas.isMediaStoreSupported) {
       // 安卓：Pasteboard 插件不支持安卓写入，系统剪贴板只认 content URI；
       // 走原生通道写缓存文件 + FileProvider URI，完整 PNG 字节含元数据。
-      await mediaStore.copyImageToClipboard(bytes);
+      await viewModel.canvas.copyImageToAndroidClipboard(bytes);
       success = true;
     } else if (raw ||
         (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
@@ -149,7 +147,7 @@ Future<void> promptAndHandleImportedImage(
   VoidCallback? onSwitchToStudioPanel,
 }) async {
   if (imageBytes.isEmpty) return;
-  final metadata = await ImageMetadataService.parseMetadataAsync(imageBytes);
+  final metadata = await viewModel.canvas.parseImageMetadata(imageBytes);
   if (!context.mounted) return;
 
   final action = await ClipboardImageActionDialog.show(
@@ -409,7 +407,7 @@ Future<void> pickAndInspectImageMetadata(
       }
       return;
     }
-    final parsed = await ImageMetadataService.parseMetadataAsync(bytes);
+    final parsed = await viewModel.canvas.parseImageMetadata(bytes);
     final dims = PromptImageProbe.probeDimensions(bytes);
     final resolvedMeta = (parsed != null && parsed.hasData)
         ? parsed
@@ -468,14 +466,13 @@ Future<void> exportImageToCustomDirectory(
         }
         return;
       }
-      final mediaStore = MediaStoreService.instance;
       final fileName = viewModel.canvas.resolveExportFileName(image);
       final subDir = viewModel.canvas.resolveExportSubDir(image);
       final treeUri = viewModel.config.androidExportTreeUri;
-      if (mediaStore.isSupported && treeUri.isNotEmpty) {
+      if (viewModel.canvas.isMediaStoreSupported && treeUri.isNotEmpty) {
         try {
           final relativePath = subDir.isEmpty ? fileName : '$subDir/$fileName';
-          final location = await mediaStore.saveImageToDirectory(
+          final location = await viewModel.canvas.saveImageToAndroidDirectory(
             bytes,
             treeUri,
             relativePath,
@@ -488,9 +485,9 @@ Future<void> exportImageToCustomDirectory(
           debugPrint('自选目录导出失败，回退默认链: $error');
         }
       }
-      if (mediaStore.isSupported) {
+      if (viewModel.canvas.isMediaStoreSupported) {
         try {
-          final location = await mediaStore.saveImage(
+          final location = await viewModel.canvas.saveImageToAndroidGallery(
             bytes,
             fileName,
             subDir: subDir.isEmpty ? 'NovelAI' : 'NovelAI/$subDir',
@@ -707,7 +704,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       label: l10n.canvasActionViewPalette,
       onTap: () => PaletteInspectorDialog.show(
         context,
-        viewModel: viewModel,
+        controller: viewModel.canvas,
         image: image,
       ),
     ),

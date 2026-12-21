@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/harness/skills/skills.dart';
-import '../../../../data/services/skill_package_service.dart';
+import '../../../../data/models/skill_package.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/skill_error_l10n.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
@@ -112,9 +112,7 @@ abstract final class SkillSettingsActions {
     try {
       final bytes = await viewModel.exportSkillPackage(skill);
       if (!context.mounted) return;
-      final name = SkillPackageService.skillIdPattern.hasMatch(skill.id)
-          ? skill.id
-          : 'skill';
+      final name = kSkillIdPattern.hasMatch(skill.id) ? skill.id : 'skill';
       final path = await FilePicker.platform.saveFile(
         fileName: '$name.zip',
         type: FileType.custom,

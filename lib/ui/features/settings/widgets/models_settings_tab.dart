@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../data/models/app_config.dart';
+import '../../../../data/models/llm_model_fetch_result.dart';
 import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/config_service.dart';
-import '../../../../data/services/llm_model_fetcher.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
@@ -25,6 +25,7 @@ import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../view_models/settings_controller.dart';
 import 'model_cache_settings.dart';
 import 'model_card.dart';
 import 'model_profile_dialog.dart';
@@ -37,11 +38,13 @@ part 'models/models_settings_sections.dart';
 class ModelsSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final ModelsSettingsDraft draft;
+  final SettingsController? controller;
 
   const ModelsSettingsTab({
     super.key,
     required this.viewModel,
     required this.draft,
+    this.controller,
   });
 
   @override
@@ -50,7 +53,8 @@ class ModelsSettingsTab extends StatefulWidget {
 
 class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   ModelsSettingsDraft get _draft => widget.draft;
-  final LlmModelFetcher _modelFetcher = LlmModelFetcher();
+  late final SettingsController _controller;
+  late final bool _ownsController;
   late final SmoothWheelScrollController _scrollController;
   int _fetchErrorShakeTrigger = 0;
   String _cachedFetchStatus = '';
@@ -59,13 +63,17 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SettingsController();
     _scrollController = SmoothWheelScrollController();
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _modelFetcher.close();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -160,7 +168,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
       _draft.syncFromForm(l10n.settingsCustomProviderDefaultName);
       final existingModels = _draft.currentProvider.models;
 
-      final result = await _modelFetcher.fetchRemoteModels(
+      final result = await _controller.fetchRemoteModels(
         baseUrl: baseUrl,
         protocol: _draft.protocol,
         apiKey: apiKey,

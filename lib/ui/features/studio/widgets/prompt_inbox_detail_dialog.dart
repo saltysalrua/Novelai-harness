@@ -10,7 +10,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../settings/widgets/settings_shared.dart';
-import '../view_models/studio_view_model.dart';
+import '../view_models/library/prompt_library_controller.dart';
 
 class _InboxCharacterDraft {
   final TextEditingController nameController;
@@ -35,14 +35,14 @@ class _InboxCharacterDraft {
 /// 待整理区条目详情与编辑弹窗：
 /// 完整呈现图片、主提示词、主负面词及全部角色提示词（支持直接修改保存、手动建词条或交给后台助手整理）。
 class PromptInboxDetailDialog extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final PromptLibraryController controller;
   final PromptInboxItem item;
   final VoidCallback onOrganizeWithAgent;
   final ValueChanged<PromptInboxItem> onManualConvert;
 
   const PromptInboxDetailDialog({
     super.key,
-    required this.viewModel,
+    required this.controller,
     required this.item,
     required this.onOrganizeWithAgent,
     required this.onManualConvert,
@@ -50,7 +50,7 @@ class PromptInboxDetailDialog extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context, {
-    required StudioViewModel viewModel,
+    required PromptLibraryController controller,
     required PromptInboxItem item,
     required VoidCallback onOrganizeWithAgent,
     required ValueChanged<PromptInboxItem> onManualConvert,
@@ -58,7 +58,7 @@ class PromptInboxDetailDialog extends StatefulWidget {
     return AppDialogScaffold.show<void>(
       context: context,
       builder: (ctx) => PromptInboxDetailDialog(
-        viewModel: viewModel,
+        controller: controller,
         item: item,
         onOrganizeWithAgent: onOrganizeWithAgent,
         onManualConvert: onManualConvert,
@@ -152,7 +152,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.viewModel.library.updateInboxItem(_buildCurrentItem());
+      await widget.controller.updateInboxItem(_buildCurrentItem());
       if (!mounted) return;
       Navigator.of(context).pop();
       showAppToast(
@@ -180,7 +180,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
     if (_hasUnsavedEdits(current)) {
       setState(() => _saving = true);
       try {
-        await widget.viewModel.library.updateInboxItem(current);
+        await widget.controller.updateInboxItem(current);
       } catch (e) {
         if (!mounted) return;
         setState(() => _saving = false);

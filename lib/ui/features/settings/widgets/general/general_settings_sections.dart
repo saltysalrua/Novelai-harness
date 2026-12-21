@@ -3,8 +3,9 @@ part of '../general_settings_tab.dart';
 /// 3. 图片存储、导出与本地放大区块 (独立于具体生图后端)
 class _ImageStorageSection extends StatefulWidget {
   final GeneralSettingsDraft draft;
+  final SettingsController controller;
 
-  const _ImageStorageSection({required this.draft});
+  const _ImageStorageSection({required this.draft, required this.controller});
 
   @override
   State<_ImageStorageSection> createState() => _ImageStorageSectionState();
@@ -25,12 +26,12 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
   }
 
   Future<void> _refreshExportFolderName() async {
-    final mediaStore = MediaStoreService.instance;
-    if (!mediaStore.isSupported || _draft.androidExportTreeUri.isEmpty) {
+    if (!widget.controller.isMediaStoreSupported ||
+        _draft.androidExportTreeUri.isEmpty) {
       return;
     }
     try {
-      final info = await mediaStore.verifyExportDirectory(
+      final info = await widget.controller.verifyExportDirectory(
         _draft.androidExportTreeUri,
       );
       if (!mounted) return;
@@ -49,10 +50,9 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
   }
 
   Future<void> _pickExportFolder() async {
-    final mediaStore = MediaStoreService.instance;
-    if (!mediaStore.isSupported) return;
+    if (!widget.controller.isMediaStoreSupported) return;
     try {
-      final info = await mediaStore.pickExportDirectory();
+      final info = await widget.controller.pickExportDirectory();
       if (!mounted || info == null) return;
       _mutate(() {
         _draft.androidExportTreeUri = info.uri;
@@ -206,8 +206,12 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
 /// 4. Danbooru 标签补全与离线词库区块
 class _TagAutocompleteSection extends StatefulWidget {
   final GeneralSettingsDraft draft;
+  final SettingsController controller;
 
-  const _TagAutocompleteSection({required this.draft});
+  const _TagAutocompleteSection({
+    required this.draft,
+    required this.controller,
+  });
 
   @override
   State<_TagAutocompleteSection> createState() =>
@@ -232,7 +236,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
   }
 
   Future<void> _refreshDictInfo() async {
-    final meta = await TagDictionaryUpdateService.instance.loadMeta();
+    final meta = await widget.controller.loadTagDictionaryMeta();
     if (!mounted) return;
     setState(() => _dictMeta = meta);
   }
@@ -244,7 +248,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
       _dictStatus = '';
     });
     try {
-      final result = await TagDictionaryUpdateService.instance.updateNow(
+      final result = await widget.controller.updateTagDictionaryNow(
         onStatus: (stage) {
           if (mounted) setState(() => _dictStatus = stage);
         },
@@ -266,7 +270,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
   }
 
   String _dictInfoText(AppLocalizations l10n) {
-    final count = TagDictionaryService.instance.count;
+    final count = widget.controller.tagDictionaryCount;
     final meta = _dictMeta;
     if (meta != null) {
       final date = DateFormat('yyyy-MM-dd HH:mm').format(meta.installedAt);

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../../../../data/services/prompt_image_probe.dart';
+import '../../../../../data/models/prompt_image_probe.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/theme_context_extensions.dart';

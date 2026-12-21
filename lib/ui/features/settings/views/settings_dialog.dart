@@ -5,8 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/harness/presets/agent_preset.dart';
+import '../../../../data/models/app_config.dart';
+import '../../../../data/models/cloud_sync_models.dart';
 import '../../../../data/models/llm_models.dart';
-import '../../../../data/services/config_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
@@ -23,6 +24,7 @@ import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/custom_title_bar.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../view_models/settings_controller.dart';
 import '../widgets/bill_settings_tab.dart';
 import '../widgets/cloud_sync_settings_tab.dart';
 import '../widgets/defaults_settings_tab.dart';
@@ -47,6 +49,7 @@ class SettingsDialog extends StatefulWidget {
 
   final StudioViewModel viewModel;
   final int initialTabIndex;
+  final SettingsController? controller;
 
   /// 由同构过渡路由注入的路由进度动画；直接挂载组件时默认静止在完成态。
   final Animation<double>? transitionAnimation;
@@ -58,6 +61,7 @@ class SettingsDialog extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.initialTabIndex = 0,
+    this.controller,
     this.transitionAnimation,
     this.startLeftInset = _expandedStudioCardLeftInset,
   });
@@ -195,6 +199,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
         _ => l10n.settings,
       };
 
+  late final SettingsController _settingsController;
+  late final bool _ownsSettingsController;
+
   int _activeTabIndex = 0;
   int _draftGeneration = 0;
   int _syncedDraftGeneration = 0;
@@ -241,6 +248,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
   @override
   void initState() {
     super.initState();
+    _ownsSettingsController = widget.controller == null;
+    _settingsController = widget.controller ?? SettingsController();
     _activeTabIndex = widget.initialTabIndex.clamp(
       0,
       _settingsTabIcons.length - 1,
@@ -336,6 +345,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       () => GeneralSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
         draft: _generalDraft,
+        controller: _settingsController,
         loadLibraryVectorStats: (cfg) =>
             widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
         syncLibraryVectors: (cfg, onProgress) => widget.viewModel.library
@@ -345,11 +355,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
         key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
         draft: _modelsDraft,
+        controller: _settingsController,
       ),
       () => PresetsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
         draft: _presetsDraft,
+        controller: _settingsController,
         onOpenExtensionsTab: () => setState(() => _activeTabIndex = 3),
       ),
       () => ExtensionsSettingsTab(
@@ -364,7 +376,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
         getActiveProviderId: () => _modelsDraft.selectedProviderId,
         getPresets: () => _presetsDraft.presets,
       ),
-      () => BillSettingsTab(viewModel: widget.viewModel),
+      () => BillSettingsTab(
+        viewModel: widget.viewModel,
+        controller: _settingsController,
+      ),
       () => CloudSyncSettingsTab(
         viewModel: widget.viewModel,
         draft: _cloudSyncDraft,
@@ -641,6 +656,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _attachedCloudSyncNotifier?.removeListener(_onCloudSyncStateChanged);
     _hasUnsavedChangesNotifier.dispose();
     _disposeDrafts();
+    if (_ownsSettingsController) {
+      _settingsController.dispose();
+    }
     super.dispose();
   }
 
@@ -850,7 +868,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 顶部共享窗口标题栏纹丝不动，不参与页面形变或缩放
-            if (showCustomTitleBar) const CustomTitleBar(),
+            if (showCustomTitleBar)
+              CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {

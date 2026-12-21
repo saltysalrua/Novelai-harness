@@ -19,9 +19,7 @@ class SkillPackageService {
   static const maxInstructionBytes = 256 * 1024;
 
   /// 标准规范：小写字母、数字与连字符，不能以连字符开头或结尾。
-  static final skillIdPattern = RegExp(
-    r'^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$',
-  );
+  static final RegExp skillIdPattern = kSkillIdPattern;
   final Future<Directory> Function() _rootDirectory;
 
   SkillPackageService({Future<Directory> Function()? rootDirectory})

@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -69,7 +68,7 @@ class _InpaintPageState extends State<InpaintPage> {
     widget.viewModel.workbench,
     widget.viewModel.inpaint,
     widget.viewModel.canvas,
-    PromptTokenCounterService.instance.readyRevision,
+    widget.viewModel.workbench.promptTokenCounterReadyRevision,
   ]);
 
   @override
@@ -127,7 +126,7 @@ class _InpaintPageState extends State<InpaintPage> {
             !isAiEdit &&
             !vm.isComfyUiMode &&
             (!inpaint.useMainPrompt || !inpaint.useMainNegative)) {
-          if (!PromptTokenCounterService.instance.isReady(inpaintModel)) {
+          if (!vm.workbench.isPromptTokenCounterReady(inpaintModel)) {
             unawaited(vm.workbench.precachePromptTokenizers(inpaintModel));
           }
         }
@@ -513,7 +512,7 @@ class _InpaintPageState extends State<InpaintPage> {
                     // AI 整图编辑走外部绘图模型，不适用 NAI 分词器计数
                     tokenUsage: isAiEdit
                         ? null
-                        : PromptTokenCounterService.instance.countPositive(
+                        : vm.workbench.countPositivePromptTokens(
                             vm.params.copyWith(prompt: inpaint.customPrompt),
                           ),
                   ),
@@ -574,12 +573,11 @@ class _InpaintPageState extends State<InpaintPage> {
                     enableAutocomplete:
                         !ucLocked && vm.config.enableTagAutocomplete,
                     showTranslation: vm.config.showTagTranslations,
-                    tokenUsage: PromptTokenCounterService.instance
-                        .countNegative(
-                          vm.params.copyWith(
-                            negativePrompt: inpaint.customNegativePrompt,
-                          ),
-                        ),
+                    tokenUsage: vm.workbench.countNegativePromptTokens(
+                      vm.params.copyWith(
+                        negativePrompt: inpaint.customNegativePrompt,
+                      ),
+                    ),
                   ),
                 ] else ...[
                   _buildReusedPromptPreview(

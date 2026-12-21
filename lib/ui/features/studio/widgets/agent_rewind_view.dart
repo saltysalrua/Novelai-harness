@@ -17,8 +17,8 @@ import '../../../core/widgets/app_icon_label.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../../core/widgets/stable_scrollbar.dart';
+import '../view_models/chat/chat_session_controller.dart';
 import '../view_models/chat_checkpoints.dart';
-import '../view_models/studio_view_model.dart';
 
 enum _CheckpointStage { kept, target, discarded }
 
@@ -30,7 +30,7 @@ enum _CheckpointStage { kept, target, discarded }
 /// - 零延迟单击选中（移除阻塞手势识别的 `onDoubleTap`），桌面端保留快速双击与键盘 `↑/↓/Enter/Esc`。
 /// - 展示用户图片附件计数、剥离内部 `ReplyMarker` 的助手回复摘要及折叠后的工具调用概要。
 class AgentRewindView extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final ChatSessionController controller;
   final VoidCallback onBack;
 
   /// 移动端/窄屏全出血毛玻璃形态
@@ -38,7 +38,7 @@ class AgentRewindView extends StatefulWidget {
 
   const AgentRewindView({
     super.key,
-    required this.viewModel,
+    required this.controller,
     required this.onBack,
     this.compact = false,
   });
@@ -78,7 +78,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }
 
   List<ChatCheckpoint> _extractCheckpoints() =>
-      extractChatCheckpoints(widget.viewModel.chat.messages);
+      extractChatCheckpoints(widget.controller.messages);
 
   String _formatTime(DateTime? dt) {
     if (dt == null) return '';
@@ -133,7 +133,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     final target = checkpoints[selected];
     setState(() => _confirming = true);
     try {
-      await widget.viewModel.chat.rewindToMessage(target.userMessage.id);
+      await widget.controller.rewindToMessage(target.userMessage.id);
     } finally {
       if (mounted) setState(() => _confirming = false);
     }
@@ -190,7 +190,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.viewModel.chat,
+      listenable: widget.controller,
       builder: (context, _) {
         final checkpoints = _extractCheckpoints();
         final selected = _selectedCheckpointIndex;

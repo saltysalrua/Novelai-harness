@@ -89,10 +89,9 @@ Future<void> main(List<String> args) async {
           exitCode = 1;
           break;
         }
-        final okAnalyze = await _runGate(
-          '门禁 2/$totalGates · dart analyze',
-          'dart',
-          ['analyze'],
+        final okAnalyze = await _runAnalyzeGate(
+          stepIndex: 2,
+          totalGates: totalGates,
         );
         if (!okAnalyze) {
           exitCode = 1;
@@ -118,9 +117,7 @@ Future<void> main(List<String> args) async {
       case 'format':
         exitCode = await _runFormatGate() ? 0 : 1;
       case 'analyze':
-        exitCode = await _runGate('门禁 · dart analyze', 'dart', ['analyze'])
-            ? 0
-            : 1;
+        exitCode = await _runAnalyzeGate() ? 0 : 1;
       case 'test':
         exitCode =
             await _runGate(
@@ -197,6 +194,95 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
     'run',
     'format:check',
   ], workingDirectory: kCloudflareDir);
+}
+
+Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
+  final analyzeTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
+    _ => '门禁 1/2 · dart analyze',
+  };
+  final okAnalyze = await _runGate(analyzeTitle, 'dart', ['analyze']);
+  if (!okAnalyze) return false;
+
+  final boundaryTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}b/$total · MVVM layer boundary',
+    _ => '门禁 2/2 · MVVM layer boundary',
+  };
+  return _runLayerBoundaryGate(boundaryTitle);
+}
+
+final RegExp _directiveImportPattern = RegExp(
+  r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+);
+
+/// 静态 MVVM 分层边界门禁：
+/// 禁止 `lib/ui/` 下的非控制器文件（路径不含 `/view_models/` 或 `/controllers/`）
+/// 直接 `import` 或 `export` `data/services/` 或 `data/repositories/`。
+bool _runLayerBoundaryGate(String title) {
+  final elapsed = Stopwatch()..start();
+  stdout.writeln('');
+  stdout.writeln('━━━ $title ━━━');
+
+  final uiDir = Directory('lib/ui');
+  if (!uiDir.existsSync()) {
+    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+    stdout.writeln(
+      '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+    );
+    return true;
+  }
+
+  final violations = <String>[];
+  final dartFiles =
+      uiDir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+  for (final file in dartFiles) {
+    final normalizedPath = file.path.replaceAll('\\', '/');
+    if (normalizedPath.contains('/view_models/') ||
+        normalizedPath.contains('/controllers/')) {
+      continue;
+    }
+
+    final lines = file.readAsLinesSync();
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final match = _directiveImportPattern.firstMatch(line);
+      if (match == null) continue;
+      final uri = match.group(1)!;
+      if (uri.contains('data/services/') ||
+          uri.contains('data/repositories/')) {
+        violations.add('$normalizedPath:${i + 1}: ${line.trim()}');
+      }
+    }
+  }
+
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+  if (violations.isNotEmpty) {
+    stderr.writeln(
+      '[gates] 检测到 ${violations.length} 处 UI 层直接依赖 data/services 或 data/repositories 违规：',
+    );
+    for (final v in violations) {
+      stderr.writeln('  - $v');
+    }
+    stderr.writeln(
+      '[gates] 请将纯模型/DTO 抽离到 lib/data/models/，并将运行时服务调用收敛到对应 view_models/ 控制器。',
+    );
+    stdout.writeln(
+      '❌ FAIL · $title · ${seconds}s · ${violations.length} 处分层违规',
+    );
+    return false;
+  }
+
+  stdout.writeln(
+    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+  );
+  return true;
 }
 
 Future<bool> _runCloudflareGate(String title) {

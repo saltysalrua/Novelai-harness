@@ -72,7 +72,7 @@ void main() {
             child: ListenableBuilder(
               listenable: vm,
               builder: (_, _) =>
-                  AgentSessionListView(viewModel: vm, onBack: () {}),
+                  AgentSessionListView(controller: vm.chat, onBack: () {}),
             ),
           ),
         ),

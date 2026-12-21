@@ -15,7 +15,7 @@ import 'package:markdown/markdown.dart' as md;
 import '../../../../core/harness/reply_marker.dart';
 import '../../../../core/harness/types.dart';
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/prompt_library_mention.dart';
+import '../../../../data/models/prompt_library_mention.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';

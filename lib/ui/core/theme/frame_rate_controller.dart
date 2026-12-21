@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../data/services/config_service.dart';
+import '../../../data/models/app_config.dart';
 
 /// 全局渲染帧率上限控制器。
 ///
@@ -21,8 +21,8 @@ class AppFrameRateController {
   /// 当前生效的帧率上限（`0` = 不限制）
   final ValueNotifier<int> maxFps = ValueNotifier<int>(0);
 
-  /// 钳制到合法范围（与 ConfigService 单一事实源对齐）
-  static int clamp(int value) => ConfigService.clampMaxFrameRate(value);
+  /// 钳制到合法范围（与 AppConfig 单一事实源对齐）
+  static int clamp(int value) => clampMaxFrameRateValue(value);
 
   /// 配置加载/保存后同步；同值不触发监听。
   void syncFromConfig(AppConfig config) {
@@ -74,7 +74,7 @@ class FrameRatePacer {
 
   /// 更新上限；若放开限制或提高到不再需要等待的阈值，立刻唤醒被挂起的帧请求。
   void setMaxFps(int value, {VoidCallback? onFlush}) {
-    final next = ConfigService.clampMaxFrameRate(value);
+    final next = clampMaxFrameRateValue(value);
     if (_maxFps == next) return;
     _maxFps = next;
     if (_deferredTimer != null && (_maxFps <= 0 || _shouldDispatchNow())) {

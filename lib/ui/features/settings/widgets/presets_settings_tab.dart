@@ -8,8 +8,8 @@ import '../../../../data/models/skill_package.dart';
 import '../../../../core/harness/presets/agent_preset.dart';
 import '../../../../core/harness/skills/skills.dart';
 import '../../../../core/harness/tools/agent_tool.dart';
-import '../../../../data/services/config_service.dart';
-import '../../../../data/services/preset_transfer_service.dart';
+import '../../../../data/models/app_config.dart';
+import '../../../../data/models/preset_transfer_models.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -29,6 +29,7 @@ import '../../../core/widgets/app_tool_chip.dart';
 import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/smooth_scroll_controller.dart';
 import '../../studio/view_models/studio_view_model.dart';
+import '../view_models/settings_controller.dart';
 import 'settings_shared.dart';
 import 'skill_card.dart';
 import 'skill_editor_dialog.dart';
@@ -43,12 +44,14 @@ part 'presets/presets_settings_actions.dart';
 class PresetsSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final PresetsSettingsDraft draft;
+  final SettingsController? controller;
   final VoidCallback? onOpenExtensionsTab;
 
   const PresetsSettingsTab({
     super.key,
     required this.viewModel,
     required this.draft,
+    this.controller,
     this.onOpenExtensionsTab,
   });
 

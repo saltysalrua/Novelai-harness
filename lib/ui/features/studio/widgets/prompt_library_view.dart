@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../data/models/prompt_image_probe.dart';
+import '../../../../data/models/prompt_library_mention.dart';
 import '../../../../data/models/prompt_library_models.dart';
 import '../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../data/services/prompt_image_probe.dart';
-import '../../../../data/services/prompt_library_mention.dart';
-import '../../../../data/services/prompt_library_search.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/l10n/model_label_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -216,12 +215,15 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
             if (liveById.containsKey(item.id)) liveById[item.id]!,
         ];
       } else {
-        filtered = PromptLibrarySearchService.searchEntries(
-          entries,
-          query: q,
-          category: currentCat,
-          series: currentSeries,
-        ).map((hit) => hit.entry).toList(growable: false);
+        filtered = widget.viewModel.library
+            .searchEntries(
+              entries,
+              query: q,
+              category: currentCat,
+              series: currentSeries,
+            )
+            .map((hit) => hit.entry)
+            .toList(growable: false);
       }
 
       // 搜索词非空且处于默认排序时保留相关性排位；其余情况按用户选定排序方式重排
@@ -229,7 +231,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           filterByQuery && sortMode == PromptLibrarySortMode.newest;
       _cachedFilteredEntries = keepSearchRelevance
           ? filtered
-          : PromptLibrarySearchService.sortEntries(filtered, sortMode);
+          : widget.viewModel.library.sortEntries(filtered, sortMode);
 
       _cachedSourceEntries = entries;
       _cachedCategoryFilter = _selectedCategory;
@@ -666,7 +668,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   void _inspectInboxItem(PromptInboxItem item) {
     PromptInboxDetailDialog.show(
       context,
-      viewModel: widget.viewModel,
+      controller: widget.viewModel.library,
       item: item,
       onOrganizeWithAgent: () => _askAgentToOrganizeInbox(item: item),
       onManualConvert: _manualConvertInboxItem,

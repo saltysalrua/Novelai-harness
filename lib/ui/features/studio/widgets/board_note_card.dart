@@ -4,13 +4,13 @@ import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../view_models/studio_view_model.dart';
+import '../view_models/board/board_controller.dart';
 import 'board_wire_painter.dart';
 
 /// 自由大画布上的便利贴节点卡片：
 /// 顶栏拖拽移动 + 连线状态 + 删除 + 文本编辑 + 左侧连线端口
 class BoardNoteCard extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final BoardController controller;
   final CanvasNoteNode noteNode;
   final BoardLiveApi live;
 
@@ -25,7 +25,7 @@ class BoardNoteCard extends StatefulWidget {
 
   const BoardNoteCard({
     super.key,
-    required this.viewModel,
+    required this.controller,
     required this.noteNode,
     required this.live,
     required this.onStartWireFromNote,
@@ -73,7 +73,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
   @override
   Widget build(BuildContext context) {
     final note = widget.noteNode;
-    final viewModel = widget.viewModel;
+    final controller = widget.controller;
     final color = note.color;
     final notePos = _liveNoteOffset ?? note.offset;
     final noteSize = _liveNoteSize ?? Size(note.width, note.height);
@@ -159,7 +159,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                   variant: AppIconButtonVariant.ghost,
                                   iconColor: colors.textMuted,
                                   onPressed: () =>
-                                      viewModel.board.disconnectNote(note.id),
+                                      controller.disconnectNote(note.id),
                                 ),
                               const SizedBox(width: 4),
                               AppIconButton(
@@ -170,7 +170,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                 variant: AppIconButtonVariant.ghost,
                                 iconColor: colors.textMuted,
                                 onPressed: () =>
-                                    viewModel.board.removeNoteNode(note.id),
+                                    controller.removeNoteNode(note.id),
                               ),
                             ],
                           ),
@@ -203,7 +203,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                               border: InputBorder.none,
                             ),
                             onChanged: (val) {
-                              viewModel.board.updateNoteNode(
+                              controller.updateNoteNode(
                                 note.id,
                                 text: val,
                                 broadcast: false,
@@ -296,10 +296,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
     _noteDragStart = null;
     final finalPos = _liveNoteOffset;
     if (finalPos != null) {
-      widget.viewModel.board.updateNoteNode(
-        widget.noteNode.id,
-        offset: finalPos,
-      );
+      widget.controller.updateNoteNode(widget.noteNode.id, offset: finalPos);
     }
     setState(() => _liveNoteOffset = null);
     widget.live.clearNodeOffset(widget.noteNode.id);
@@ -311,7 +308,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
     _noteResizeAccumDelta = null;
     final finalSize = _liveNoteSize;
     if (finalSize != null) {
-      widget.viewModel.board.updateNoteNode(
+      widget.controller.updateNoteNode(
         widget.noteNode.id,
         width: finalSize.width,
         height: finalSize.height,

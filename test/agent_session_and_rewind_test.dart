@@ -56,7 +56,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        buildTestApp(AgentSessionListView(viewModel: viewModel, onBack: () {})),
+        buildTestApp(
+          AgentSessionListView(controller: viewModel.chat, onBack: () {}),
+        ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -79,7 +81,7 @@ void main() {
         SizedBox(
           width: 400,
           height: 800,
-          child: AgentRewindView(viewModel: viewModel, onBack: () {}),
+          child: AgentRewindView(controller: viewModel.chat, onBack: () {}),
         ),
       ),
     );
@@ -493,7 +495,7 @@ Paragraph two''',
             child: ListenableBuilder(
               listenable: localVm,
               builder: (_, _) =>
-                  AgentSessionListView(viewModel: localVm, onBack: () {}),
+                  AgentSessionListView(controller: localVm.chat, onBack: () {}),
             ),
           ),
         ),

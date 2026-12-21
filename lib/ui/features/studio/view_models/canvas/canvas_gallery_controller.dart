@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../../data/models/image_palette.dart';
 import '../../../../../data/models/novelai_models.dart';
 import '../../../../../data/repositories/novelai_repository.dart';
 import '../../../../../data/services/anlas_calculator.dart';
@@ -11,6 +12,7 @@ import '../../../../../data/services/config_service.dart';
 import '../../../../../data/services/image_file_store.dart';
 import '../../../../../data/services/image_metadata_service.dart';
 import '../../../../../data/services/image_save_path_service.dart';
+import '../../../../../data/services/media_store_service.dart';
 import '../../../../../data/services/notification_history_service.dart';
 import '../../../../../data/services/palette_service.dart';
 import '../../../../../data/services/watermark_service.dart';
@@ -617,6 +619,41 @@ class CanvasGalleryController extends ChangeNotifier {
     applyGeneratedImage(imported, wasViewingLatest: true);
     return imported;
   }
+
+  // ------------------------- 画板/元数据/剪贴板/图库服务门面 -------------------------
+
+  Future<ImagePalette?> extractPalette(Uint8List bytes, {String? cacheKey}) =>
+      PaletteService.instance.extract(bytes, cacheKey: cacheKey);
+
+  Future<(Uint8List?, String?)> readClipboardImage() =>
+      ImageMetadataService.readClipboardImageAsync();
+
+  Future<ImageMetadataResult?> parseImageMetadata(Uint8List bytes) =>
+      ImageMetadataService.parseMetadataAsync(bytes);
+
+  Future<String?> extractBlindWatermark(Uint8List bytes) =>
+      WatermarkService.extractBlindWatermarkAsync(bytes);
+
+  bool get isMediaStoreSupported => MediaStoreService.instance.isSupported;
+
+  Future<void> copyImageToAndroidClipboard(Uint8List bytes) =>
+      MediaStoreService.instance.copyImageToClipboard(bytes);
+
+  Future<String> saveImageToAndroidDirectory(
+    Uint8List bytes,
+    String treeUri,
+    String relativePath,
+  ) => MediaStoreService.instance.saveImageToDirectory(
+    bytes,
+    treeUri,
+    relativePath,
+  );
+
+  Future<String> saveImageToAndroidGallery(
+    Uint8List bytes,
+    String fileName, {
+    required String subDir,
+  }) => MediaStoreService.instance.saveImage(bytes, fileName, subDir: subDir);
 
   @override
   void dispose() {

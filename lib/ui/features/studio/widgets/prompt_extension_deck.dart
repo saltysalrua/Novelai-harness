@@ -16,7 +16,7 @@ import '../../../core/widgets/app_transitions.dart';
 import '../../../core/widgets/overlay_anchor.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/prompt_image_probe.dart';
+import '../../../../data/models/prompt_image_probe.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../view_models/studio_view_model.dart';

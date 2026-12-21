@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../data/services/config_service.dart';
+import '../../../data/models/app_config.dart';
 
 /// 应用语言全局单一事实源 (阶段 4A 实装)。
 ///

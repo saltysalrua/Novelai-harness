@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:pasteboard/pasteboard.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/models/prompt_library_models.dart';
-import '../../../../data/services/anlas_calculator.dart';
+import '../../../../data/models/anlas_pricing.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -453,7 +453,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final activeCount = vm.workbench.effectivePreciseReferenceCount;
     final extraCost =
         activeCount *
-        AnlasCalculator.preciseReferenceCostPerImage *
+        AnlasPricing.preciseReferenceCostPerImage *
         params.nSamples;
 
     return Column(
@@ -589,19 +589,18 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final blockedByPrecise =
         model.supportsVibeTransfer && params.hasEffectivePreciseReferences;
 
-    final extraSlotCount =
-        activeVibes.length > AnlasCalculator.vibeFreeSlotLimit
-        ? activeVibes.length - AnlasCalculator.vibeFreeSlotLimit
+    final extraSlotCount = activeVibes.length > AnlasPricing.vibeFreeSlotLimit
+        ? activeVibes.length - AnlasPricing.vibeFreeSlotLimit
         : 0;
     final slotCost =
         extraSlotCount *
-        AnlasCalculator.vibeExtraSlotCostPerImage *
+        AnlasPricing.vibeExtraSlotCostPerImage *
         params.nSamples;
     final pendingEncodeCount = model.usesEncodedVibeTransfer
         ? activeVibes.where((v) => v.needsServerEncodingFor(model)).length
         : 0;
     final totalExtraCost =
-        slotCost + pendingEncodeCount * AnlasCalculator.vibeEncodeCostPerImage;
+        slotCost + pendingEncodeCount * AnlasPricing.vibeEncodeCostPerImage;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

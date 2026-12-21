@@ -532,7 +532,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
 
                 // 叠加角色或水印位置交互层
                 if (viewModel.canvas.isEditingWatermarkPosition)
-                  WatermarkPositionOverlay(viewModel: viewModel)
+                  WatermarkPositionOverlay(controller: viewModel.canvas)
                 else
                   CharacterPositionOverlay(viewModel: viewModel),
               ],

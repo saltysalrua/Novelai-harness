@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/harness/types.dart';
-import '../../../../data/services/usage_ledger_service.dart';
+import '../../../../data/models/usage_ledger_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -290,7 +290,7 @@ class BillModelTable extends StatelessWidget {
       fontFeatures: tabular,
     );
 
-    String fmt(int v) => UsageLedgerService.formatTokens(v);
+    String fmt(int v) => formatTokenCount(v);
 
     Widget textCell(
       String text, {
@@ -369,9 +369,7 @@ class BillModelTable extends StatelessWidget {
             style: cellStyle(weight: FontWeight.w600),
           ),
           textCell(
-            hasCost
-                ? UsageLedgerService.formatUsd(model.costUsd!)
-                : l10n.billCostUnpriced,
+            hasCost ? formatUsdAmount(model.costUsd!) : l10n.billCostUnpriced,
             style: cellStyle(
               color: hasCost ? colors.primary : colors.textMuted,
               weight: hasCost ? FontWeight.w600 : FontWeight.w400,
@@ -468,7 +466,7 @@ class BillModelTable extends StatelessWidget {
                 style: cellStyle(weight: FontWeight.w700),
               ),
               textCell(
-                hasAnyPriced ? UsageLedgerService.formatUsd(totalCostUsd) : '-',
+                hasAnyPriced ? formatUsdAmount(totalCostUsd) : '-',
                 style: cellStyle(
                   color: hasAnyPriced ? colors.primary : colors.textMuted,
                   weight: FontWeight.w700,
@@ -512,7 +510,7 @@ class _BillModelMobileCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final hasCost = row.costUsd != null;
-    String fmt(int v) => UsageLedgerService.formatTokens(v);
+    String fmt(int v) => formatTokenCount(v);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -556,9 +554,7 @@ class _BillModelMobileCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                hasCost
-                    ? UsageLedgerService.formatUsd(row.costUsd!)
-                    : l10n.billCostUnpriced,
+                hasCost ? formatUsdAmount(row.costUsd!) : l10n.billCostUnpriced,
                 style: TextStyle(
                   fontSize: hasCost ? 14.5 : 11.5,
                   fontWeight: hasCost ? FontWeight.w700 : FontWeight.w500,

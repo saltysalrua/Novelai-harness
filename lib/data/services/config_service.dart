@@ -1196,25 +1196,19 @@ class ConfigService extends _ConfigServiceCore
   static final ConfigService shared = ConfigService();
 
   /// UI 缩放安全档位：钳到合法范围并防御 NaN/无穷 (损坏的持久化值回退 1.0)
-  static double clampUiZoom(double value) {
-    if (value.isNaN || value.isInfinite) return 1.0;
-    return value.clamp(minUiZoom, maxUiZoom).toDouble();
-  }
+  static double clampUiZoom(double value) => clampUiZoomValue(value);
 
   /// UI 缩放合法范围 (80% ~ 175%)，与 AppUiZoomController 共用的单一事实源
-  static const double minUiZoom = 0.8;
-  static const double maxUiZoom = 1.75;
+  static const double minUiZoom = kMinUiZoom;
+  static const double maxUiZoom = kMaxUiZoom;
 
   /// 帧率上限合法档位（0 = 不限制，正整数 = 目标 FPS）
-  static const List<int> supportedMaxFrameRates = [0, 30, 60, 90, 120, 144];
-  static const int minFrameRate = 24;
-  static const int maxFrameRateLimit = 240;
+  static const List<int> supportedMaxFrameRates = kSupportedMaxFrameRates;
+  static const int minFrameRate = kMinFrameRate;
+  static const int maxFrameRateLimit = kMaxFrameRateLimit;
 
   /// 帧率上限安全档位：0 或负数归一化为 0（不限制），其余钳到 24~240 FPS
-  static int clampMaxFrameRate(int value) {
-    if (value <= 0) return 0;
-    return value.clamp(minFrameRate, maxFrameRateLimit);
-  }
+  static int clampMaxFrameRate(int value) => clampMaxFrameRateValue(value);
 
   /// 窗口最小可用尺寸单一事实源：`main.dart` 的 minimumSize 与窗口状态钳制共用，
   /// 两者必须一致，否则用户缩到小窗口后重启会被旧下限弹回大尺寸。

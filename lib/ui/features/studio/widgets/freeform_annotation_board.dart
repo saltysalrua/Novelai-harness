@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/image_metadata_service.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
@@ -341,13 +340,13 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
   Future<void> _handlePaste() async {
     try {
-      final (imageBytes, fileName) =
-          await ImageMetadataService.readClipboardImageAsync();
+      final (imageBytes, fileName) = await widget.viewModel.canvas
+          .readClipboardImage();
       if (imageBytes == null || imageBytes.isEmpty) return;
 
       // 与工作台全局 Ctrl+V 行为对齐：携带 NovelAI 元数据则优先弹窗检查，
       // 而不是直接落成画板参考图节点
-      final metadata = await ImageMetadataService.parseMetadataAsync(
+      final metadata = await widget.viewModel.canvas.parseImageMetadata(
         imageBytes,
       );
       if (metadata != null && metadata.hasData && mounted) {
@@ -594,7 +593,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                           in boardData.noteNodes)
                                         BoardNoteCard(
                                           key: ValueKey(noteNode.id),
-                                          viewModel: viewModel,
+                                          controller: viewModel.board,
                                           noteNode: noteNode,
                                           live: _liveApi,
                                           onStartWireFromNote: (anchor) =>

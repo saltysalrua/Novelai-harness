@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/services/danbooru_vector_index_service.dart';
+import '../../../../data/models/danbooru_vector_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/context_l10n.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
 import '../../../core/widgets/app_dialog_scaffold.dart';
+import '../view_models/settings_controller.dart';
 import 'settings_shared.dart';
 
 /// Danbooru 向量底包档位选择与在线下载弹窗
@@ -18,23 +19,27 @@ import 'settings_shared.dart';
 class DanbooruVectorPackDialog extends StatefulWidget {
   final DanbooruVectorIndexInfo? installedInfo;
   final String initialCustomUrl;
+  final SettingsController? controller;
 
   const DanbooruVectorPackDialog({
     super.key,
     this.installedInfo,
     this.initialCustomUrl = '',
+    this.controller,
   });
 
   static Future<DanbooruVectorIndexInfo?> show(
     BuildContext context, {
     DanbooruVectorIndexInfo? installedInfo,
     String initialCustomUrl = '',
+    SettingsController? controller,
   }) {
     return AppDialogScaffold.show<DanbooruVectorIndexInfo>(
       context: context,
       builder: (_) => DanbooruVectorPackDialog(
         installedInfo: installedInfo,
         initialCustomUrl: initialCustomUrl,
+        controller: controller,
       ),
     );
   }
@@ -45,6 +50,8 @@ class DanbooruVectorPackDialog extends StatefulWidget {
 }
 
 class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
+  late final SettingsController _controller;
+  late final bool _ownsController;
   late final TextEditingController _customUrlController;
 
   List<DanbooruVectorPackOption> _packs =
@@ -59,6 +66,8 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
   @override
   void initState() {
     super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SettingsController();
     _customUrlController = TextEditingController(text: widget.initialCustomUrl);
     _refreshManifest();
   }
@@ -66,12 +75,14 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
   @override
   void dispose() {
     _customUrlController.dispose();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _refreshManifest() async {
-    final fetched = await DanbooruVectorIndexService.instance
-        .fetchAvailablePacks();
+    final fetched = await _controller.fetchAvailableDanbooruVectorPacks();
     if (!mounted) return;
     setState(() => _packs = fetched);
   }
@@ -106,7 +117,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       _errorText = '';
     });
     try {
-      final info = await DanbooruVectorIndexService.instance.installFromUrl(
+      final info = await _controller.installDanbooruVectorFromUrl(
         cleanUrl,
         expectedSha256: expectedSha256,
         onProgress: (received, total) {
