@@ -6,22 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_bottom_controls_bar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_compact_controls.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_cost_badge.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_result_review_pill.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_tool_dock.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///

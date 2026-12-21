@@ -1,0 +1,184 @@
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+
+/// 系统提示词与精简二级工具索引拼装器（纯 Dart）
+abstract final class HarnessPromptBuilder {
+  static const Set<String> defaultPrimaryToolNames = {
+    'update_studio_parameters',
+    'character_prompts',
+    'novelai_generate',
+    'novelai_inpaint',
+    'view_canvas_image',
+    'ask_user',
+    'load_skill',
+    'run_pipeline',
+    'describe_tools',
+  };
+
+  static bool shouldUseCompactToolSurface({
+    required bool compactToolSurface,
+    required List<AgentTool> enabledTools,
+    required Set<String> primaryToolNames,
+  }) {
+    if (!compactToolSurface) return false;
+    final hasBridge = enabledTools.any(
+      (t) => t.name == 'run_pipeline' || t.name == 'describe_tools',
+    );
+    if (!hasBridge) return false;
+    return enabledTools.any(
+      (t) => t.usesCompactSurface && !primaryToolNames.contains(t.name),
+    );
+  }
+
+  static List<AgentTool> resolveProviderTools({
+    required bool useCompactToolSurface,
+    required List<AgentTool> enabledTools,
+    required Set<String> primaryToolNames,
+    required Set<String> mountedSecondaryToolNames,
+  }) {
+    if (!useCompactToolSurface) return enabledTools;
+    return enabledTools
+        .where(
+          (t) =>
+              !t.usesCompactSurface ||
+              primaryToolNames.contains(t.name) ||
+              mountedSecondaryToolNames.contains(t.name),
+        )
+        .toList();
+  }
+
+  /// 非 ASCII 保守按一字符一 token 估计，避免中文 chars/4 严重低估。
+  static int estimateTextTokens(String text) {
+    var ascii = 0;
+    var other = 0;
+    for (final code in text.runes) {
+      if (code < 128) {
+        ascii++;
+      } else {
+        other++;
+      }
+    }
+    return (ascii / 4).ceil() + other;
+  }
+
+  static String formatCompactToolSignature(AgentTool tool) {
+    final props = tool.parameters['properties'];
+    final requiredList = tool.parameters['required'];
+    final requiredSet = requiredList is List
+        ? requiredList.map((e) => e.toString()).toSet()
+        : const <String>{};
+    if (props is! Map || props.isEmpty) {
+      return '${tool.name}(): ${tool.label}';
+    }
+    final args = props.keys
+        .map((k) {
+          final name = k.toString();
+          final suffix = requiredSet.contains(name) ? '' : '?';
+          final spec = props[k];
+          if (name == 'action' && spec is Map) {
+            final rawEnum = spec['enum'];
+            if (rawEnum is List && rawEnum.isNotEmpty && rawEnum.length <= 12) {
+              final values = rawEnum.map((e) => e.toString()).join('|');
+              return '$name$suffix=$values';
+            }
+          }
+          return '$name$suffix';
+        })
+        .join(', ');
+    return '${tool.name}($args): ${tool.label}';
+  }
+
+  /// 构建本轮对话的完整系统提示词
+  /// (预设人设/工作流 + Pi 标准 available_skills 按需加载声明 + 精简二级工具索引)
+  static String buildSystemPrompt({
+    required AgentPreset preset,
+    required SkillRegistry? skillRegistry,
+    required List<AgentTool> enabledTools,
+    required bool useCompactToolSurface,
+    required Set<String> primaryToolNames,
+  }) {
+    final buffer = StringBuffer(preset.systemPrompt.trim());
+    final enabledSkills = preset.enabledSkillIds
+        .map(
+          (id) => skillRegistry != null
+              ? skillRegistry.get(id)
+              : BuiltinSkills.findById(id),
+        )
+        .whereType<Skill>()
+        .toList();
+    final pinnedSet = preset.pinnedSkillIds.toSet();
+    final pinnedSkills = enabledSkills
+        .where((s) => pinnedSet.contains(s.id) && !s.disableModelInvocation)
+        .toList();
+    final onDemandSkills = enabledSkills
+        .where((s) => !pinnedSet.contains(s.id))
+        .toList();
+    if (pinnedSkills.isNotEmpty) {
+      buffer.writeln('\n\n<pinned_skills>');
+      buffer.writeln(
+        '以下核心技能已常驻预加载至系统前缀，请直接遵循其中规范，无需重复调用 `load_skill` 读取其正文（若需读取其配套参考资源文件，可直接传 `skill_name` + `path`/`paths`）。',
+      );
+      for (final skill in pinnedSkills) {
+        buffer.writeln('<skill name="${skill.id}">');
+        buffer.writeln('### 【${skill.name}】专业指令与工作流');
+        buffer.writeln(skill.systemPrompt.trim());
+        if (skill.resourcePaths.isNotEmpty) {
+          buffer.writeln(
+            '配套资源（${skill.resourcePaths.length} 个）：${skill.resourcePaths.join(', ')}',
+          );
+        }
+        buffer.writeln('</skill>');
+      }
+      buffer.write('</pinned_skills>');
+    }
+    if (onDemandSkills.isNotEmpty) {
+      final skillsXml = Skill.formatSkillsForSystemPrompt(onDemandSkills);
+      if (skillsXml.isNotEmpty) {
+        buffer.writeln('\n\n$skillsXml');
+        buffer.writeln(
+          '如需加载多个技能/参考文档或同时读取工作台参数，请在首轮并行批量调用（`load_skill` 支持 `skill_names` / `paths`），避免串行多轮爬坡。',
+        );
+      }
+    }
+    if (useCompactToolSurface) {
+      final secondary = enabledTools
+          .where(
+            (t) => t.usesCompactSurface && !primaryToolNames.contains(t.name),
+          )
+          .toList();
+      if (secondary.isNotEmpty) {
+        buffer.writeln('\n<secondary_tools>');
+        buffer.writeln(
+          '以下二级工具（含已接入的 MCP 外部工具）已启用但未展开完整 Schema。请优先用 `run_pipeline` 直接编排执行（支持 @step.tags、vars.join 拼装与 filter 过滤），或先调用 `describe_tools` 查看精确参数：',
+        );
+        for (final tool in secondary) {
+          buffer.writeln('- ${formatCompactToolSignature(tool)}');
+        }
+        buffer.write('</secondary_tools>');
+      }
+    }
+    buffer.writeln(
+      '\n每条助手回复由系统注入稳定的 [回复 #编号] 引用标记，正文中禁止输出、'
+      '回显或以任何形式重复该标记。'
+      '可用 context_memory 保存关键事实为会话笔记、删除过期笔记、'
+      '按编号读取或释放旧回复；清理请用 ids 数组一次批量处理，不要逐条多次调用。'
+      '释放不删除用户原文；请先记录必要结论。',
+    );
+    if (enabledTools.any((t) => t.name == 'prompt_library')) {
+      buffer.writeln(
+        '若用户消息末尾附带 <library_characters>，表示系统已自动关联本地词库角色，'
+        '请直接采用其提示词设定，无需让用户提醒去查词库；若提及未自动关联的角色或整理归档词库，'
+        '可调用 prompt_library(action: "search", category: "角色", include_prompt_preview: true) '
+        '盘点现有条目或用核心特征词检索，不要因单一猜测词未命中就重复新建，新增条目时建议补充中英文检索 tags。',
+      );
+    }
+    if (enabledTools.any((t) => t.name == 'danbooru_tags')) {
+      buffer.writeln(
+        '查询常规 Danbooru / NovelAI 标签时，优先使用 danbooru_tags(action: "local", query: "...") 离线秒查（支持逗号分隔多词或 queries 数组）；'
+        '复杂自然语言描述用 action: "search"，共现关联/画师推荐用 action: "related" / "artists" 并传 tags（未展开顶层 Schema 时经由 run_pipeline 调用）。',
+      );
+    }
+    return buffer.toString();
+  }
+}

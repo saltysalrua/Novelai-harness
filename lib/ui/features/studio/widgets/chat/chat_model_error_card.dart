@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
+
+/// Agent 卡片内嵌的模型调用错误卡片（纯参数驱动，不写入 LLM 协议历史）
+class ChatModelErrorCard extends StatelessWidget {
+  final String message;
+  final String? modelLabel;
+  final List<String> attemptReasons;
+  final VoidCallback? onDismiss;
+
+  const ChatModelErrorCard({
+    super.key,
+    required this.message,
+    this.modelLabel,
+    this.attemptReasons = const [],
+    this.onDismiss,
+  });
+
+  String _buildCopyText() {
+    final buf = StringBuffer();
+    if (modelLabel != null && modelLabel!.trim().isNotEmpty) {
+      buf.writeln('[${modelLabel!.trim()}]');
+    }
+    buf.write(message.trim());
+    if (attemptReasons.isNotEmpty) {
+      buf.writeln();
+      for (final reason in attemptReasons) {
+        buf.writeln(reason);
+      }
+    }
+    return buf.toString().trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    final title = l10n?.chatModelErrorTitle ?? '模型调用失败';
+    final dismissTooltip = l10n?.chatModelErrorDismissTooltip ?? '关闭错误提示';
+    final copyTooltip = l10n?.chatCopyMessageTooltip ?? '复制内容';
+    final copiedTooltip = l10n?.chatCopiedTooltip ?? '已复制';
+    final label = modelLabel?.trim();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+        decoration: BoxDecoration(
+          color: colors.error.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: colors.error.withValues(alpha: 0.28)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIconLabel(
+                        leading: Icon(
+                          Icons.error_outline_rounded,
+                          size: 15,
+                          color: colors.error,
+                        ),
+                        label: title,
+                        gap: 5,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.error,
+                        ),
+                      ),
+                      if (label != null && label.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '· $label',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                SelectionContainer.disabled(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MessageCopyButton(
+                        key: const ValueKey('chat_model_error_copy_button'),
+                        text: _buildCopyText(),
+                        size: 26,
+                        iconColor: colors.textSecondary,
+                        copyTooltip: copyTooltip,
+                        copiedTooltip: copiedTooltip,
+                      ),
+                      if (onDismiss != null)
+                        AppIconButton(
+                          key: const ValueKey(
+                            'chat_model_error_dismiss_button',
+                          ),
+                          icon: Icons.close_rounded,
+                          size: 26,
+                          iconSize: 15,
+                          radius: AppRadius.pill,
+                          iconColor: colors.textSecondary,
+                          tooltip: dismissTooltip,
+                          variant: AppIconButtonVariant.ghost,
+                          onPressed: onDismiss,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, right: 4),
+              child: BoundedSelectableText(
+                text: message,
+                maxHeight: 220,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+            if (attemptReasons.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              CollapsibleTile(
+                margin: EdgeInsets.zero,
+                borderRadius: AppRadius.sm,
+                inlineChevron: true,
+                rotateChevronRightToDown: true,
+                headerPadding: const EdgeInsets.symmetric(
+                  horizontal: 0,
+                  vertical: 2,
+                ),
+                bodyPadding: const EdgeInsets.fromLTRB(0, 4, 4, 2),
+                header: SelectionContainer.disabled(
+                  child: Text(
+                    l10n?.chatModelErrorRetryHistory(attemptReasons.length) ??
+                        '重试记录（${attemptReasons.length} 次）',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+                bodyBuilder: (context) => Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: colors.cardBackground.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(
+                      color: colors.borderSubtle.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: BoundedSelectableText(
+                    text: attemptReasons.join('\n'),
+                    maxHeight: 160,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontFamily: 'monospace',
+                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      color: colors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

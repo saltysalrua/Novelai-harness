@@ -388,168 +388,179 @@ abstract final class _SessionLogCodec {
     return results;
   }
 
-  static final RegExp _attachmentRefPattern = RegExp(
-    r'"attachment"\s*:\s*"([^"\\/]+)"',
-  );
-
-  /// 扫描会话目录中所有现存 `.jsonl` 引用的附件名，删除 `attachments/` 下的孤儿文件。
-  /// 若任意 `.jsonl` 读取失败则保守放弃本次清理，防止误删仍在使用的附件。
-  static int _pruneOrphanedAttachmentsInDir(String baseDirPath) {
-    final attDir = Directory(
-      p.join(baseDirPath, SessionLogService.kAttachmentsDirName),
-    );
-    if (!attDir.existsSync()) return 0;
-
-    final attachmentFiles = <File>[];
-    try {
-      for (final entity in attDir.listSync(followLinks: false)) {
-        if (entity is File && !entity.path.endsWith('.tmp')) {
-          attachmentFiles.add(entity);
-        }
-      }
-    } catch (_) {
-      return 0;
-    }
-    if (attachmentFiles.isEmpty) return 0;
-
-    final referenced = <String>{};
-    try {
-      final dir = Directory(baseDirPath);
-      if (!dir.existsSync()) return 0;
-      for (final entity in dir.listSync(followLinks: false)) {
-        if (entity is! File || !entity.path.endsWith('.jsonl')) continue;
-        final content = entity.readAsStringSync();
-        if (!content.contains('"attachment"')) continue;
-        for (final match in _attachmentRefPattern.allMatches(content)) {
-          final name = match.group(1);
-          if (name != null && name.isNotEmpty) {
-            referenced.add(name);
-          }
-        }
-      }
-    } catch (_) {
-      return 0;
-    }
-
-    var removed = 0;
-    for (final file in attachmentFiles) {
-      final name = p.basename(file.path);
-      if (referenced.contains(name)) continue;
-      try {
-        file.deleteSync();
-        removed++;
-      } catch (_) {}
-    }
-    return removed;
-  }
-
   static String? _resolveAttachmentPath(
     String? attachmentName,
     String? baseDirPath,
+  ) => SessionAttachmentGc.resolveAttachmentPath(attachmentName, baseDirPath);
+
+  static ({
+    String path,
+    String? lastEntryId,
+    String? provider,
+    String? modelId,
+    String? thinkingLevel,
+    SessionSnapshot? snapshot,
+    Map<String, Object?> contextState,
+  })?
+  _initAndLoadLatestTask(
+    ({String directory, String? preferredSessionId}) task,
   ) {
-    if (attachmentName == null ||
-        attachmentName.isEmpty ||
-        baseDirPath == null ||
-        baseDirPath.isEmpty) {
-      return null;
+    final preferred = task.preferredSessionId?.trim();
+    final file = (preferred != null && preferred.isNotEmpty)
+        ? (SessionLogService._findSessionInDirectory(
+                task.directory,
+                preferred,
+              ) ??
+              SessionLogService._latestSessionInDirectory(task.directory))
+        : SessionLogService._latestSessionInDirectory(task.directory);
+    if (file == null) return null;
+
+    final snapshot = _loadSnapshotFromFile(file);
+    String? lastEntryId = snapshot?.lastEntryId;
+    String? provider = snapshot?.provider;
+    String? modelId = snapshot?.modelId;
+    String? thinkingLevel = snapshot?.thinkingLevel;
+    if (snapshot == null) {
+      final tail = _tailMetaOfFile(file);
+      lastEntryId = tail.lastEntryId;
+      provider = tail.provider;
+      modelId = tail.modelId;
+      thinkingLevel = tail.thinkingLevel;
     }
-    // 严格防止路径穿越，只允许单段文件名
-    if (p.basename(attachmentName) != attachmentName) return null;
-    final fullPath = p.join(
-      baseDirPath,
-      SessionLogService.kAttachmentsDirName,
-      attachmentName,
+
+    var contextState = const <String, Object?>{};
+    try {
+      final ctxFile = File('${file.path}.context.json');
+      if (ctxFile.existsSync()) {
+        final decoded = jsonDecode(ctxFile.readAsStringSync());
+        if (decoded is Map<String, Object?>) {
+          contextState = decoded;
+        }
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'loadContextState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return (
+      path: file.path,
+      lastEntryId: lastEntryId,
+      provider: provider,
+      modelId: modelId,
+      thinkingLevel: thinkingLevel,
+      snapshot: snapshot,
+      contextState: contextState,
     );
-    return File(fullPath).existsSync() ? fullPath : null;
   }
 
-  /// 云同步导出时处理外置 attachment 引用：
-  /// - [includeImages] 为 false 时直接替换为 `cloud_omitted_image://<mime>`，不读附件磁盘字节；
-  /// - [externalAttachmentsOut] 非空时直接对原始文件字节求 SHA-256 并替换为
-  ///   `cloud_blob_raw://<hash>/<mime>`，消除 Base64 编解码往返；
-  /// - 其余情况保持兼容展开为标准 data Base64。
-  static String _inlineExternalAttachmentsForExport(
-    String jsonl,
-    String baseDirPath, {
-    bool includeImages = true,
-    List<SessionExternalAttachmentMeta>? externalAttachmentsOut,
-    String omittedImagePrefix = 'cloud_omitted_image://',
-    String rawBlobPrefix = 'cloud_blob_raw://',
-  }) {
-    if (!jsonl.contains('"attachment"')) return jsonl;
-    final lines = jsonl.split('\n');
-    var changed = false;
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      if (!line.contains('"attachment"')) continue;
-      final trimmed = line.trim();
-      if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
-      try {
-        final decoded = jsonDecode(trimmed);
-        if (decoded is! Map<String, dynamic>) continue;
-        final msg = decoded['message'];
-        if (msg is! Map<String, dynamic>) continue;
-        final content = msg['content'];
-        if (content is! List) continue;
-        var lineChanged = false;
-        for (final part in content) {
-          if (part is! Map<String, dynamic>) continue;
-          if (part['type'] != 'image') continue;
-          final att = part['attachment'] as String?;
-          final path = _resolveAttachmentPath(att, baseDirPath);
-          if (path == null) continue;
-          final mime = (part['mimeType'] as String?)?.trim();
-          final effectiveMime = (mime != null && mime.isNotEmpty)
-              ? mime
-              : 'image/png';
-          if (!includeImages) {
-            part.remove('attachment');
-            part['data'] = '$omittedImagePrefix$effectiveMime';
-            lineChanged = true;
-            continue;
-          }
-          final bytes = File(path).readAsBytesSync();
-          assert(() {
-            SessionLogService.debugAttachmentReadCount++;
-            return true;
-          }());
-          if (bytes.isEmpty) continue;
-          part.remove('attachment');
-          if (externalAttachmentsOut != null) {
-            final hash = sha256.convert(bytes).toString();
-            final ext = switch (effectiveMime.toLowerCase()) {
-              'image/jpeg' => 'jpg',
-              'image/webp' => 'webp',
-              'image/gif' => 'gif',
-              _ => 'png',
-            };
-            externalAttachmentsOut.add((
-              hash: hash,
-              sizeBytes: bytes.length,
-              filePath: path,
-              ext: ext,
-              mimeType: effectiveMime,
-            ));
-            part['data'] = '$rawBlobPrefix$hash/$effectiveMime';
-          } else {
-            part['data'] = base64Encode(bytes);
-          }
-          lineChanged = true;
-        }
-        if (lineChanged) {
-          lines[i] = jsonEncode(decoded);
-          changed = true;
-        }
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'SessionLogCodec',
-          operation: 'inlineExternalAttachmentsForExport',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
+  static ({
+    String? path,
+    SessionSnapshot? snapshot,
+    String? lastEntryId,
+    String? provider,
+    String? modelId,
+    String? thinkingLevel,
+  })
+  _readSessionTask(({String directory, String? sessionId}) task) {
+    final directory = task.directory, sessionId = task.sessionId;
+    final file = sessionId == null
+        ? SessionLogService._latestSessionInDirectory(directory)
+        : SessionLogService._findSessionInDirectory(directory, sessionId);
+    if (file == null) {
+      return (
+        path: null,
+        snapshot: null,
+        lastEntryId: null,
+        provider: null,
+        modelId: null,
+        thinkingLevel: null,
+      );
     }
-    return changed ? lines.join('\n') : jsonl;
+    final snapshot = _loadSnapshotFromFile(file);
+    if (snapshot != null) {
+      return (
+        path: file.path,
+        snapshot: snapshot,
+        lastEntryId: snapshot.lastEntryId,
+        provider: snapshot.provider,
+        modelId: snapshot.modelId,
+        thinkingLevel: snapshot.thinkingLevel,
+      );
+    }
+    final tail = _tailMetaOfFile(file);
+    return (
+      path: file.path,
+      snapshot: null,
+      lastEntryId: tail.lastEntryId,
+      provider: tail.provider,
+      modelId: tail.modelId,
+      thinkingLevel: tail.thinkingLevel,
+    );
+  }
+
+  static String? _truncateSessionFile(({String path, int keepCount}) task) {
+    final file = File(task.path);
+    final keepCount = task.keepCount;
+    List<String> lines;
+    try {
+      lines = file.readAsLinesSync();
+    } catch (_) {
+      return null;
+    }
+    if (lines.isEmpty) return null;
+
+    final keptLines = <String>[lines.first];
+    int msgCount = 0;
+    String? lastKeptId;
+
+    for (var i = 1; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty) continue;
+      Map<String, dynamic> entry;
+      try {
+        entry = jsonDecode(line) as Map<String, dynamic>;
+      } catch (_) {
+        continue;
+      }
+
+      if (entry['type'] == 'message') {
+        if (msgCount >= keepCount) break;
+        msgCount++;
+      }
+      keptLines.add(line);
+      lastKeptId = entry['id'] as String? ?? lastKeptId;
+    }
+
+    AtomicFileWriter.writeStringSync(file, '${keptLines.join('\n')}\n');
+    return lastKeptId;
+  }
+
+  static void _renameSessionFile(({String path, String title}) task) {
+    final file = File(task.path);
+    if (!file.existsSync()) return;
+    final infoEntry = <String, dynamic>{
+      'type': 'session_info',
+      'title': task.title,
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+    };
+    try {
+      file.writeAsStringSync(
+        '${jsonEncode(infoEntry)}\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'renameSessionFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static AgentMessage? _parseMessageEntry(

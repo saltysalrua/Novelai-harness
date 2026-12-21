@@ -1,0 +1,448 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+
+/// 待整理区后台整理时间线单条日志项（无状态、纯参数驱动）
+class PromptOrganizerLogItem extends StatelessWidget {
+  final InboxOrganizerLogEntry entry;
+  final bool isLive;
+
+  const PromptOrganizerLogItem({
+    super.key,
+    required this.entry,
+    this.isLive = false,
+  });
+
+  static const double _trackWidth = 18.0;
+  static const double _trackGap = 8.0;
+  static const double _contentIndent = _trackWidth + _trackGap;
+
+  static String _singleLinePreview(String raw) {
+    return raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static String _prettyBodyText(String raw) {
+    final trimmed = raw.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+        (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        return const JsonEncoder.withIndent('  ').convert(decoded);
+      } catch (_) {
+        return trimmed;
+      }
+    }
+    return trimmed;
+  }
+
+  static IconData _toolIcon(String? title) {
+    final name = title?.trim() ?? '';
+    return switch (name) {
+      'prompt_library' => Icons.auto_stories_outlined,
+      'generate_library_preview' => Icons.auto_awesome_outlined,
+      _ => Icons.build_outlined,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final timeStr = DateFormat('HH:mm:ss').format(entry.timestamp.toLocal());
+
+    return switch (entry.kind) {
+      InboxOrganizerLogKind.error => _buildErrorCard(context, timeStr),
+      InboxOrganizerLogKind.thought => _buildThoughtRow(context, timeStr),
+      InboxOrganizerLogKind.toolCall => _buildCollapsibleStep(
+        context,
+        icon: _toolIcon(entry.title),
+        iconColor: colors.textSecondary,
+        title: entry.title?.isNotEmpty == true ? entry.title! : '调用工具',
+        titleColor: colors.textPrimary.withValues(alpha: 0.88),
+        summary: _singleLinePreview(entry.text),
+        summaryColor: colors.textMuted,
+        bodyText: _prettyBodyText(entry.text),
+        bodyColor: colors.textSecondary,
+        monoBody: true,
+        timeStr: timeStr,
+      ),
+      InboxOrganizerLogKind.toolResult => _buildCollapsibleStep(
+        context,
+        icon: entry.isError
+            ? Icons.error_outline_rounded
+            : Icons.check_circle_outline_rounded,
+        iconColor: entry.isError ? colors.error : colors.success,
+        title: entry.title?.isNotEmpty == true ? entry.title! : '工具结果',
+        titleColor: entry.isError
+            ? colors.error
+            : colors.textPrimary.withValues(alpha: 0.85),
+        summary: _singleLinePreview(entry.text),
+        summaryColor: entry.isError
+            ? colors.error.withValues(alpha: 0.85)
+            : colors.textMuted,
+        bodyText: entry.text.trim(),
+        bodyColor: entry.isError ? colors.error : colors.textSecondary,
+        monoBody: false,
+        timeStr: timeStr,
+      ),
+      InboxOrganizerLogKind.content => _buildContentBlock(context, timeStr),
+      InboxOrganizerLogKind.system => _buildSystemRow(context, timeStr),
+    };
+  }
+
+  Widget _buildErrorCard(BuildContext context, String timeStr) {
+    final colors = context.colors;
+    final title = entry.title?.isNotEmpty == true ? entry.title! : '整理出错';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+        decoration: BoxDecoration(
+          color: colors.error.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: colors.error.withValues(alpha: 0.28)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: AppIconLabel(
+                    leading: Icon(
+                      Icons.error_outline_rounded,
+                      size: 14,
+                      color: colors.error,
+                    ),
+                    label: title,
+                    gap: 5,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.error,
+                    ),
+                  ),
+                ),
+                Text(
+                  timeStr,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontFamily: 'monospace',
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            BoundedSelectableText(
+              text: entry.text,
+              maxHeight: 160,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildThoughtRow(BuildContext context, String timeStr) {
+    final colors = context.colors;
+    final preview = _singleLinePreview(entry.text);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: CollapsibleTile(
+        margin: EdgeInsets.zero,
+        borderRadius: AppRadius.sm,
+        inlineChevron: true,
+        rotateChevronRightToDown: true,
+        isExpanded: isLive ? true : null,
+        headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
+        bodyPadding: const EdgeInsets.fromLTRB(_contentIndent, 4, 4, 2),
+        header: Row(
+          children: [
+            SizedBox(
+              width: _trackWidth,
+              height: 18,
+              child: Center(
+                child: Icon(
+                  Icons.psychology_alt_outlined,
+                  size: 14,
+                  color: colors.textMuted,
+                ),
+              ),
+            ),
+            const SizedBox(width: _trackGap),
+            Text(
+              isLive ? '正在思考' : '思考过程',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: colors.textSecondary,
+              ),
+            ),
+            if (!isLive && preview.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  preview,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+                ),
+              ),
+            ] else
+              const Spacer(),
+            const SizedBox(width: 8),
+            Text(
+              timeStr,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontFamily: 'monospace',
+                color: colors.textMuted.withValues(alpha: 0.75),
+              ),
+            ),
+          ],
+        ),
+        bodyBuilder: (context) => Container(
+          padding: const EdgeInsets.only(left: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: colors.borderDefault, width: 2),
+            ),
+          ),
+          child: BoundedSelectableText(
+            text: entry.text.trim(),
+            maxHeight: 160,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: colors.textMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCollapsibleStep(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required Color titleColor,
+    required String summary,
+    required Color summaryColor,
+    required String bodyText,
+    required Color bodyColor,
+    required bool monoBody,
+    required String timeStr,
+  }) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: CollapsibleTile(
+        margin: EdgeInsets.zero,
+        borderRadius: AppRadius.sm,
+        inlineChevron: true,
+        rotateChevronRightToDown: true,
+        headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
+        bodyPadding: const EdgeInsets.fromLTRB(_contentIndent, 4, 4, 4),
+        header: Row(
+          children: [
+            SizedBox(
+              width: _trackWidth,
+              height: 18,
+              child: Center(child: Icon(icon, size: 14, color: iconColor)),
+            ),
+            const SizedBox(width: _trackGap),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: titleColor,
+                ),
+              ),
+            ),
+            if (summary.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  summary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: summaryColor),
+                ),
+              ),
+            ] else
+              const Spacer(),
+            const SizedBox(width: 8),
+            Text(
+              timeStr,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontFamily: 'monospace',
+                color: colors.textMuted.withValues(alpha: 0.75),
+              ),
+            ),
+          ],
+        ),
+        bodyBuilder: (context) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground.withValues(alpha: 0.75),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: BoundedSelectableText(
+            text: bodyText,
+            maxHeight: 180,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontFamily: monoBody ? 'monospace' : null,
+              fontFamilyFallback: const [AppTheme.fontFamily],
+              color: bodyColor,
+              height: 1.45,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContentBlock(BuildContext context, String timeStr) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: colors.elevatedBackground.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: AppIconLabel(
+                    leading: Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 13.5,
+                      color: colors.primary,
+                    ),
+                    label: isLive ? '正在汇总' : '整理汇报',
+                    gap: 5,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+                Text(
+                  timeStr,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontFamily: 'monospace',
+                    color: colors.textMuted.withValues(alpha: 0.75),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              entry.text.trim(),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSystemRow(BuildContext context, String timeStr) {
+    final colors = context.colors;
+    final hasTitle = entry.title != null && entry.title!.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: _trackWidth,
+            height: 18,
+            child: Center(
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: colors.textMuted.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: _trackGap),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (hasTitle)
+                    TextSpan(
+                      text: '${entry.title!} · ',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  TextSpan(
+                    text: entry.text,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            timeStr,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontFamily: 'monospace',
+              color: colors.textMuted.withValues(alpha: 0.75),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
