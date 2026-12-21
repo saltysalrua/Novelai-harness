@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/diagnostics/diagnostic_logger.dart';
 import '../models/danbooru_search_models.dart';
 import '../models/semantic_search_models.dart';
 import '../models/tag_models.dart';

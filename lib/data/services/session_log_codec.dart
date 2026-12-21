@@ -13,7 +13,14 @@ abstract final class _SessionLogCodec {
         final header = jsonDecode(line) as Map<String, dynamic>;
         return header['id'] as String?;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogCodec',
+        operation: 'extractSessionIdFromFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 
@@ -72,7 +79,14 @@ abstract final class _SessionLogCodec {
           continue;
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogCodec',
+        operation: 'readTailMetaOfFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return (
       lastEntryId: lastEntryId,
       provider: provider,
@@ -360,7 +374,14 @@ abstract final class _SessionLogCodec {
             }
             continue;
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'SessionLogCodec',
+            operation: 'readAttachmentBytes',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       results.add(const (attachment: null, fallbackData: ''));
     }
@@ -519,7 +540,14 @@ abstract final class _SessionLogCodec {
           lines[i] = jsonEncode(decoded);
           changed = true;
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionLogCodec',
+          operation: 'inlineExternalAttachmentsForExport',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return changed ? lines.join('\n') : jsonl;
   }

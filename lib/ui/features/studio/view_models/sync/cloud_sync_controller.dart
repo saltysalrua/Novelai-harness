@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../../../core/diagnostics/diagnostic_logger.dart';
 import '../../../../../data/models/app_config.dart';
 import '../../../../../data/models/cloud_sync_models.dart';
 import '../../../../../data/models/prompt_library_sync_models.dart';
@@ -105,7 +106,14 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       _lastWorkerProtocolVersion = state.lastWorkerProtocolVersion;
       _history = history;
       notifyListeners();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncController',
+        operation: 'loadState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<List<CloudSyncHistoryRecord>> loadHistory() async {

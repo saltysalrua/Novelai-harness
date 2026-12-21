@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import '../../diagnostics/diagnostic_logger.dart';
 import 'mcp_models.dart';
 
 /// MCP 工具调用返回结果
@@ -170,7 +171,14 @@ class HttpMcpClient implements McpClient {
     // 发送标准 initialized 通知（忽略 202/204 无响应体）
     try {
       await _sendNotification('notifications/initialized', const {});
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'McpClient',
+        operation: 'sendInitializedNotification',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:window_manager/window_manager.dart';
+import 'core/diagnostics/diagnostic_logger.dart';
 import 'data/services/config_service.dart';
 import 'data/services/media_store_service.dart';
 import 'data/services/window_state_service.dart';
@@ -24,6 +25,19 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
+  DiagnosticLogger.setSink((
+    message, {
+    required scope,
+    required operation,
+    required sanitizedError,
+    stackTrace,
+  }) {
+    if (kDebugMode && stackTrace != null) {
+      debugPrint('$message\n$stackTrace');
+    } else {
+      debugPrint(message);
+    }
+  });
 
   final isDesktop =
       !kIsWeb &&

@@ -25,6 +25,70 @@ const String kCloudflarePackageJsonRelPath = 'package.json';
 const String kCloudflareTestRelPath = 'test/worker.test.mjs';
 const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 
+/// 已审计的低风险清理/释放/格式探测与中风险降级空 catch 基线 (file -> max count)。
+/// 禁止新增任何超出基线的空 `catch (...) {}`；新错误处理应通过
+/// `DiagnosticLogger.logError(...)` 记录诊断信息。
+const Map<String, int> kEmptyCatchBaseline = {
+  'lib/core/harness/mcp/mcp_client.dart': 2,
+  'lib/core/harness/mcp/mcp_manager.dart': 3,
+  'lib/core/harness/providers/google_interactions_provider.dart': 1,
+  'lib/core/harness/providers/provider_http_transport.dart': 1,
+  'lib/core/harness/tools/danbooru_search_tools.dart': 1,
+  'lib/core/harness/tools/novelai_inpaint_tool.dart': 1,
+  'lib/core/harness/tools/novelai_tools.dart': 2,
+  'lib/core/harness/tools/pipeline_tool.dart': 1,
+  'lib/core/harness/types.dart': 6,
+  'lib/data/repositories/board_layout_store.dart': 2,
+  'lib/data/repositories/novelai_repository.dart': 1,
+  'lib/data/repositories/novelai_repository_upscale.dart': 2,
+  'lib/data/services/atomic_file_writer.dart': 4,
+  'lib/data/services/cloud_sync/cloud_sync_apply_scopes.dart': 1,
+  'lib/data/services/cloud_sync_crypto.dart': 1,
+  'lib/data/services/cloud_sync_service.dart': 2,
+  'lib/data/services/comfyui_service.dart': 2,
+  'lib/data/services/danbooru_search_service.dart': 1,
+  'lib/data/services/danbooru_vector_codec.dart': 1,
+  'lib/data/services/danbooru_vector_index_service.dart': 5,
+  'lib/data/services/embedding_service.dart': 1,
+  'lib/data/services/image_edit_service.dart': 1,
+  'lib/data/services/image_metadata_png_codec.dart': 1,
+  'lib/data/services/image_metadata_service.dart': 4,
+  'lib/data/services/novelai_service.dart': 2,
+  'lib/data/services/prompt_library_service.dart': 7,
+  'lib/data/services/prompt_library_vector_service.dart': 3,
+  'lib/data/services/rerank_service.dart': 1,
+  'lib/data/services/rtx_upscale_service.dart': 1,
+  'lib/data/services/session_log_codec.dart': 1,
+  'lib/data/services/session_log_service.dart': 7,
+  'lib/data/services/skill_package_service.dart': 1,
+  'lib/data/services/tag_dictionary_service.dart': 7,
+  'lib/data/services/tag_dictionary_update_service.dart': 6,
+  'lib/data/services/tag_dictionary_worker.dart': 2,
+  'lib/data/services/vibe_transfer_service.dart': 2,
+  'lib/data/services/watermark_service.dart': 2,
+  'lib/data/services/window_state_service.dart': 3,
+  'lib/ui/core/widgets/window_controls.dart': 4,
+  'lib/ui/features/settings/widgets/general/general_settings_sections.dart': 1,
+  'lib/ui/features/settings/widgets/semantic_search_settings_section.dart': 2,
+  'lib/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart': 1,
+  'lib/ui/features/studio/view_models/library/prompt_library_sync_vectors.dart':
+      1,
+  'lib/ui/features/studio/view_models/studio_view_model.dart': 1,
+  'lib/ui/features/studio/view_models/workbench/workbench_controller.dart': 3,
+  'lib/ui/features/studio/views/studio_view_shortcuts.dart': 1,
+  'lib/ui/features/studio/widgets/freeform_annotation_board.dart': 1,
+  'lib/ui/features/studio/widgets/image_canvas_actions.dart': 3,
+  'lib/ui/features/studio/widgets/mobile_composer_dock_switcher.dart': 1,
+  'lib/ui/features/studio/widgets/precise_reference_page.dart': 1,
+  'lib/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart': 1,
+  'lib/ui/features/studio/widgets/prompt_library_view.dart': 1,
+};
+
+final RegExp _emptyCatchPattern = RegExp(
+  r'catch\s*\([^)]*\)\s*\{\s*(?:(?://[^\n]*|/\*[\s\S]*?\*/)\s*)*\}',
+  multiLine: true,
+);
+
 String get _cloudflareBiomeBinPath =>
     '$kCloudflareDir/node_modules/.bin/${Platform.isWindows ? 'biome.cmd' : 'biome'}';
 
@@ -89,10 +153,9 @@ Future<void> main(List<String> args) async {
           exitCode = 1;
           break;
         }
-        final okAnalyze = await _runGate(
-          '门禁 2/$totalGates · dart analyze',
-          'dart',
-          ['analyze'],
+        final okAnalyze = await _runAnalyzeGate(
+          stepIndex: 2,
+          totalGates: totalGates,
         );
         if (!okAnalyze) {
           exitCode = 1;
@@ -118,9 +181,7 @@ Future<void> main(List<String> args) async {
       case 'format':
         exitCode = await _runFormatGate() ? 0 : 1;
       case 'analyze':
-        exitCode = await _runGate('门禁 · dart analyze', 'dart', ['analyze'])
-            ? 0
-            : 1;
+        exitCode = await _runAnalyzeGate() ? 0 : 1;
       case 'test':
         exitCode =
             await _runGate(
@@ -197,6 +258,95 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
     'run',
     'format:check',
   ], workingDirectory: kCloudflareDir);
+}
+
+Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
+  final analyzeTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
+    _ => '门禁 1/2 · dart analyze',
+  };
+  final okAnalyze = await _runGate(analyzeTitle, 'dart', ['analyze']);
+  if (!okAnalyze) return false;
+
+  final emptyCatchTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
+    _ => '门禁 2/2 · empty catch gate',
+  };
+  return _runEmptyCatchGate(emptyCatchTitle);
+}
+
+bool _isGeneratedDartFile(String relPath) {
+  final fileName = relPath.split('/').last;
+  return fileName.endsWith('.g.dart') ||
+      fileName.endsWith('.freezed.dart') ||
+      fileName.startsWith('app_localizations');
+}
+
+bool _runEmptyCatchGate(String title) {
+  final elapsed = Stopwatch()..start();
+  stdout.writeln('');
+  stdout.writeln('━━━ $title ━━━');
+
+  final libDir = Directory('lib');
+  if (!libDir.existsSync()) {
+    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行空 catch 检查。');
+    stdout.writeln('❌ FAIL · $title');
+    return false;
+  }
+
+  final files =
+      libDir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+  final violations = <String>[];
+  var scannedFiles = 0;
+  var totalEmptyCatches = 0;
+
+  for (final file in files) {
+    final relPath = file.path.replaceAll('\\', '/');
+    if (_isGeneratedDartFile(relPath)) continue;
+    scannedFiles++;
+
+    final content = file.readAsStringSync();
+    final matches = _emptyCatchPattern.allMatches(content).toList();
+    if (matches.isEmpty) continue;
+
+    totalEmptyCatches += matches.length;
+    final allowed = kEmptyCatchBaseline[relPath] ?? 0;
+    if (matches.length > allowed) {
+      final lineNumbers = [
+        for (final m in matches)
+          '\n'.allMatches(content.substring(0, m.start)).length + 1,
+      ];
+      violations.add(
+        '$relPath (found ${matches.length}, baseline allows $allowed) at line(s): ${lineNumbers.join(', ')}',
+      );
+    }
+  }
+
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+  if (violations.isNotEmpty) {
+    stderr.writeln(
+      '[gates] 检测到超出基线的空 catch 块（请改用 DiagnosticLogger.logError 记录诊断信息）：',
+    );
+    for (final v in violations) {
+      stderr.writeln('  - $v');
+    }
+    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
+    return false;
+  }
+
+  stdout.writeln(
+    '[gates] 已扫描 $scannedFiles 个非生成文件，共 $totalEmptyCatches 处基线内空 catch，0 处新增违规。',
+  );
+  stdout.writeln(
+    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+  );
+  return true;
 }
 
 Future<bool> _runCloudflareGate(String title) {

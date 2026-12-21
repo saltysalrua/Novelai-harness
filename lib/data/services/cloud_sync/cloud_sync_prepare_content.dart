@@ -307,7 +307,14 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
             mimeType: CloudSyncService._mimeFromExt(wmExt),
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncPrepareContent',
+          operation: 'readWatermarkImageForSync',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     final localPayload = CloudSyncCodecs.extractSyncablePreferences(
@@ -519,7 +526,14 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
                 ),
               );
             }
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'CloudSyncPrepareContent',
+              operation: 'prepareSkillResourceForSync',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
       final payload = CloudSyncCodecs.encodeCustomSkillDoc(
