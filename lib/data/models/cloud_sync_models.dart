@@ -1,4 +1,4 @@
-import 'prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
 /// 全域云同步支持的数据作用域（用户可在设置 → 云同步中逐项勾选）
 enum CloudSyncScope {

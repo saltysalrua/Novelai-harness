@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../models/semantic_search_models.dart';
-import 'vector_quantizer.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 统一文本向量化 (Embedding) 客户端
 ///

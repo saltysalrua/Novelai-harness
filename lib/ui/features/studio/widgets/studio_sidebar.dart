@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_nav_tile.dart';
-import '../../../core/widgets/sliding_pill_indicator_mixin.dart';
-import '../../settings/views/settings_dialog.dart';
-import '../view_models/studio_view_model.dart';
-import 'cloud_sync_popover.dart';
-import 'notification_center_popover.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 桌面端最左侧悬浮导航窄轨 (Plan C：去壳融入画布底 + 悬浮卡片滑动指示器)
 ///

@@ -2,19 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/models/nai_precise_reference.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_toggle_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/data/models/nai_precise_reference.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 
 /// 词库条目选择性应用结果
 class PromptComboApplySelection {

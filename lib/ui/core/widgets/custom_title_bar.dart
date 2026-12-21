@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../context_l10n.dart';
-import '../theme/app_theme.dart';
-import '../theme/theme_context_extensions.dart';
-import 'window_controls.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/window_controls.dart';
 
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
 class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {

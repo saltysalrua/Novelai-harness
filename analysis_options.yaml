@@ -47,6 +47,7 @@ linter:
   # producing the lint.
   rules:
     always_declare_return_types: true
+    always_use_package_imports: true
     cancel_subscriptions: true
     close_sinks: true
     unawaited_futures: true

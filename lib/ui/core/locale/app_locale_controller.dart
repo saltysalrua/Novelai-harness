@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../data/services/config_service.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 
 /// 应用语言全局单一事实源 (阶段 4A 实装)。
 ///

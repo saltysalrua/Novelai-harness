@@ -7,8 +7,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../models/inpaint_models.dart';
-import '../models/llm_models.dart';
+import 'package:novelai_harness/data/models/inpaint_models.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
 
 part 'image_edit_response_parser.dart';
 

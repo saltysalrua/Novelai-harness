@@ -1,4 +1,4 @@
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 纯文本模型降级图像附件时使用的固定占位符。
 const String kUnsupportedVisionImagePlaceholder = '[当前模型不支持图像输入，图片内容已略]';

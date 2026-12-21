@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import '../skills/skills.dart';
-import 'vision_image_codec.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// Skill 查询解析器函数类型
 typedef SkillResolver = Skill? Function(String skillIdOrName);

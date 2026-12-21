@@ -1,5 +1,5 @@
-import '../../../core/harness/skills/skill_format_exception.dart';
-import '../../../l10n/app_localizations.dart';
+import 'package:novelai_harness/core/harness/skills/skill_format_exception.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 
 String skillErrorText(AppLocalizations l10n, Object error) {
   if (error is! SkillFormatException) {

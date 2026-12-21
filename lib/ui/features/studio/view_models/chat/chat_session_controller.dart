@@ -2,25 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../../../core/harness/agent_harness.dart';
-import '../../../../../core/harness/context_memory.dart';
-import '../../../../../core/harness/presets/agent_preset.dart';
-import '../../../../../core/harness/tools/ask_user_tool.dart'
+import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/context_memory.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
-import '../../../../../core/harness/tools/novelai_tools.dart'
+import 'package:novelai_harness/core/harness/tools/novelai_tools.dart'
     show buildPaidGenerationReasons;
-import '../../../../../core/harness/types.dart';
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/models/prompt_library_models.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/notification_history_service.dart';
-import '../../../../../data/services/prompt_library_mention.dart';
-import '../../../../../data/services/session_log_service.dart';
-import '../../../../../data/services/usage_ledger_service.dart';
-import '../../../../../l10n/app_localizations.dart' show AppLocalizations;
-import '../param_snapshot_journal.dart';
-import '../streaming_controllers.dart';
-import '../sync/sync_change_bus.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_mention.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart'
+    show AppLocalizations;
+import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_journal.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
 /// 回溯后放回输入框的一次草稿 (文本 + 图片附件)。
 class ComposerRestore {

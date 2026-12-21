@@ -4,10 +4,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../theme/app_haptics.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 方案 C 按压深度与 3D 方向倾斜层级预设 (L1–L4)
 enum AppTactileTier {

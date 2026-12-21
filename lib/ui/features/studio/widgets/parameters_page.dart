@@ -1,25 +1,25 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/comfyui_models.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_async_icon_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_collapsible_section.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_number_slider.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/overlay_anchor.dart';
-import '../view_models/studio_view_model.dart';
-import 'resolution_pad_picker.dart';
-import 'studio_shared.dart';
-import 'watermark_pad_picker.dart';
+import 'package:novelai_harness/data/models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/resolution_pad_picker.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/watermark_pad_picker.dart';
 
 String _seedModeShortLabel(AppLocalizations l10n, NaiSeedMode mode) =>
     switch (mode) {

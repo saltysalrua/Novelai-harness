@@ -1,4 +1,4 @@
-import '../../core/harness/types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 模型单价配置 (单位：USD / 1M tokens)
 class LlmModelPricing {

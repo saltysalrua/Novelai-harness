@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../../../../data/models/cloud_sync_models.dart';
-import '../../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../../l10n/app_localizations.dart';
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_action_button.dart';
-import '../../../../core/widgets/app_badge.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_icon_label.dart';
-import '../../../../core/widgets/app_progress_bar.dart';
-import '../../../../core/widgets/app_toast.dart';
-import '../../../../core/widgets/app_transitions.dart';
-import '../../../settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 云同步作用域显示名称（单一事实源，供快捷弹窗、Diff 弹窗、历史弹窗与设置页共用）
 String cloudSyncScopeLabel(AppLocalizations l10n, CloudSyncScope scope) =>

@@ -3,9 +3,9 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_motion.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 骨架屏脉冲占位块 (`14-skeleton-reveal`)
 ///

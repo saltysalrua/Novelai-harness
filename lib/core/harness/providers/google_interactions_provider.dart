@@ -3,16 +3,16 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
-import '../../diagnostics/diagnostic_logger.dart';
-import 'llm_cache_config.dart';
-import '../tools/agent_tool.dart';
-import '../types.dart';
-import 'llm_provider.dart';
-import 'message_transformer.dart';
-import 'prompt_cache_policy.dart';
-import 'prompt_tool_codec.dart';
-import 'provider_http_transport.dart';
-import 'tool_call_ids.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
+import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 
 part 'google_interactions_parser.dart';
 

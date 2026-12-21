@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 
 /// 条件控件动态宽缩显隐容器（如移动端底栏条件下载键、可删除标签胶囊）
 ///

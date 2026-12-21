@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import '../models/novelai_models.dart';
-import 'prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/prompt_image_probe.dart';
 
 /// Anlas 预计消耗计算器 (移植自 Aaalice_NAI_Launcher 的 AnlasCalculator)
 ///

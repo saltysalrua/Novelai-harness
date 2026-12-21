@@ -13,7 +13,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/comfyui_models.dart';
 
 /// ComfyUI AI Bridge 通信服务 (无状态，可按 baseUrl 随时重建)。
 class ComfyUiService {

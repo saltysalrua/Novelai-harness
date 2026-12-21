@@ -1,4 +1,4 @@
-import '../types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 多供应商上下文溢出报错正则表（移植自 `pi/packages/ai/src/utils/overflow.ts`）。
 final List<RegExp> kOverflowPatterns = [

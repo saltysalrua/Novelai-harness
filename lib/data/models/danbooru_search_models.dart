@@ -1,4 +1,4 @@
-import 'tag_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
 
 /// 中文名首段截取 (与 Plana-App cnHead 同款逻辑)：
 /// 逗号多段取首段，首段不含汉字视为上游未译出，返回 null。

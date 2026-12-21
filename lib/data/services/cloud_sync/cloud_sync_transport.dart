@@ -6,10 +6,10 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
-import '../../../core/diagnostics/diagnostic_logger.dart';
-import '../../models/prompt_library_models.dart';
-import '../../models/prompt_library_sync_models.dart';
-import '../path_confinement.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/path_confinement.dart';
 
 /// 本地图片哈希信息
 typedef LocalPreviewHashInfo = ({String hash, String ext});

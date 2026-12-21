@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../../../../../core/diagnostics/diagnostic_logger.dart';
-import '../../../../../data/models/app_config.dart';
-import '../../../../../data/models/cloud_sync_models.dart';
-import '../../../../../data/models/prompt_library_sync_models.dart';
-import '../../../../../data/services/cloud_sync_service.dart';
-import '../../../../../data/services/prompt_library_service.dart';
-import '../../../../../data/services/prompt_library_vector_service.dart';
-import '../../../../../data/services/session_log_service.dart';
-import '../../../../../data/services/skill_package_service.dart';
-import '../../../../../data/services/usage_ledger_service.dart';
-import '../safe_change_notifier_mixin.dart';
-import 'sync_change_bus.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/cloud_sync_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/services/skill_package_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
 /// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
 ///

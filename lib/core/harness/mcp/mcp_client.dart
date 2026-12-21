@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
-import '../../diagnostics/diagnostic_logger.dart';
-import 'mcp_models.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 
 /// MCP 工具调用返回结果
 class McpCallResult {

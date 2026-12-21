@@ -1,7 +1,7 @@
 import 'dart:convert';
-import '../agent_harness.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 笔记写入与请求侧释放统一经 Harness 状态入口，原始历史只读。
 ///
