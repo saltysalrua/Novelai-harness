@@ -7,21 +7,17 @@ import 'package:flutter/services.dart';
 import '../../../../data/models/novelai_models.dart';
 import '../../../../data/services/inpaint_service.dart';
 import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_haptics.dart';
-import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_context_extensions.dart';
 import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_tactile_pressable.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../../../core/widgets/app_transitions.dart';
 import '../view_models/studio_view_model.dart';
 import 'image_canvas_actions.dart';
+import 'inpaint/inpaint_bottom_controls_bar.dart';
+import 'inpaint/inpaint_compact_controls.dart';
+import 'inpaint/inpaint_cost_badge.dart';
+import 'inpaint/inpaint_result_review_pill.dart';
+import 'inpaint/inpaint_tool_dock.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///

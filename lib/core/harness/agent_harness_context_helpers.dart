@@ -109,7 +109,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         continue;
       }
       if (includeTurnDeltas && m.role == AgentRole.user) {
-        final delta = _turnDeltas[m.id];
+        final delta = _anchor.deltaFor(m.id);
         if (delta != null && !delta.isEmpty) {
           result.add(
             AgentMessage(
@@ -227,19 +227,19 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
     final useAnchored =
-        supportsMidConversationSystemInput && _anchoredSystemPrompt != null;
+        supportsMidConversationSystemInput && _anchor.systemPrompt != null;
     final prompt =
         systemPrompt ??
         (useAnchored
-            ? _anchoredSystemPrompt!
+            ? _anchor.systemPrompt!
             : buildSystemPrompt(currentPreset));
     final request = _buildRequestMessages(
       prompt,
       includeTurnDeltas: useAnchored,
     );
     final toolTokens =
-        (useAnchored && _anchoredBaseTools != null
-                ? _anchoredBaseTools!
+        (useAnchored && _anchor.baseTools != null
+                ? _anchor.baseTools!
                 : _resolveProviderTools(_enabledToolsForPreset(currentPreset)))
             .fold<int>(
               0,
@@ -418,33 +418,20 @@ extension _AgentHarnessContextHelpers on AgentHarness {
     final trimmed = summaryBuffer.toString().trim();
     return trimmed.isEmpty ? null : trimmed;
   }
-}
 
-class _ToolSignatureSnapshot {
-  final AgentTool tool;
-  final String fingerprint;
-
-  _ToolSignatureSnapshot(this.tool)
-    : fingerprint = jsonEncode({
-        'name': tool.name,
-        'description': tool.description,
-        'parameters': tool.parameters,
-      });
-}
-
-class _MidConversationDelta {
-  final String instructionText;
-  final List<MidConversationToolSpec> addedTools;
-  final List<String> removedToolNames;
-
-  const _MidConversationDelta({
-    this.instructionText = '',
-    this.addedTools = const [],
-    this.removedToolNames = const [],
-  });
-
-  bool get isEmpty =>
-      instructionText.isEmpty && addedTools.isEmpty && removedToolNames.isEmpty;
+  void _restoreReplyNumbers() {
+    _replySequence = 0;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (m.role != AgentRole.assistant) continue;
+      final n = m.replyNumber ?? _replySequence + 1;
+      if (n > _replySequence) _replySequence = n;
+      _messages[i] = m.copyWith(
+        replyNumber: n,
+        content: AgentHarness.stripReplyMarkers(m.content),
+      );
+    }
+  }
 }
 
 class _ContextUsageCache {

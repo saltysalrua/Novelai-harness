@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+
+import '../../../../../core/harness/types.dart';
+import '../../../../../data/models/prompt_library_models.dart';
+import '../../../../../data/services/prompt_library_mention.dart';
+import '../../../../core/context_l10n.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/theme_context_extensions.dart';
+import '../../../../core/widgets/app_icon_label.dart';
+import '../chat_image_attachment.dart';
+import '../chat_mention_text_controller.dart';
+import '../image_lightbox.dart';
+import 'chat_message_action_bar.dart';
+
+/// 用户通过 `/sys` 注入的中段系统指令卡片
+class SystemInstructionRow extends StatelessWidget {
+  final AgentMessage message;
+  final ValueChanged<String>? onRewind;
+
+  const SystemInstructionRow({super.key, required this.message, this.onRewind});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    final label = l10n?.chatSystemInstructionLabel ?? '系统指令';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: HoverableMessageActionScope(
+        builder: (context, hoveredListenable) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: colors.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconLabel(
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      size: 13,
+                      color: colors.textSecondary,
+                    ),
+                    label: label,
+                    gap: 5,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    message.content,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: colors.textPrimary,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: MessageActionBar(
+                hoveredListenable: hoveredListenable,
+                copyText: message.content,
+                copyKey: ValueKey('sys_msg_copy_${message.id}'),
+                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
+                rewindKey: ValueKey('sys_msg_rewind_${message.id}'),
+                rewindIcon: Icons.history_rounded,
+                rewindIconSize: 16.5,
+                rewindTooltip: l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
+                restAlpha: 0.65,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 用户消息: 右侧柔和圆角气泡 + 图片附件缩略图 + 底部复制/编辑撤回操作栏
+class UserMessageRow extends StatelessWidget {
+  final AgentMessage message;
+  final ValueChanged<String>? onRewind;
+  final List<PromptComboEntry> libraryEntries;
+
+  const UserMessageRow({
+    super.key,
+    required this.message,
+    this.onRewind,
+    this.libraryEntries = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    final images = message.images;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, left: 36),
+      child: HoverableMessageActionScope(
+        builder: (context, hoveredListenable) => Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.mutedBackground.withValues(alpha: 0.85),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(6),
+                  bottomLeft: Radius.circular(18),
+                  bottomRight: Radius.circular(18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (images.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final img in images)
+                          ChatImageThumbnail(
+                            filePath: img.filePath,
+                            bytes: img.filePath == null ? img.bytes : null,
+                            size: 72,
+                            onTap: () {
+                              if (img.filePath != null &&
+                                  img.filePath!.isNotEmpty) {
+                                showImageLightboxLoader(
+                                  context,
+                                  bytes: img.cachedBytes,
+                                  loader: img.loadBytes,
+                                );
+                              } else {
+                                showImageLightboxBytes(context, img.bytes);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  if (images.isNotEmpty && message.content.isNotEmpty)
+                    const SizedBox(height: 6),
+                  if (message.content.isNotEmpty)
+                    _buildUserContent(
+                      context,
+                      message.content,
+                      TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                        color: colors.textPrimary,
+                        height: 1.5,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (message.content.isNotEmpty || onRewind != null) ...[
+              const SizedBox(height: 4),
+              MessageActionBar(
+                hoveredListenable: hoveredListenable,
+                copyText: message.content.isNotEmpty ? message.content : null,
+                copyKey: ValueKey('user_msg_copy_${message.id}'),
+                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
+                rewindKey: ValueKey('user_msg_rewind_${message.id}'),
+                rewindIcon: Icons.edit_outlined,
+                rewindIconSize: 16,
+                rewindTooltip: l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
+                restAlpha: 0.68,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUserContent(
+    BuildContext context,
+    String content,
+    TextStyle baseStyle,
+  ) {
+    final matches = bracketMentionRegex.allMatches(content).toList();
+    if (matches.isEmpty) {
+      return SelectableText(content, style: baseStyle);
+    }
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: content.substring(cursor, match.start)));
+      }
+      final rawToken = match.group(1)?.trim() ?? '';
+      if (rawToken.isNotEmpty) {
+        final seriesGroup = findSeriesGroupByMentionToken(
+          rawToken,
+          libraryEntries,
+        );
+        final entry = seriesGroup == null
+            ? findCharacterByMentionToken(rawToken, libraryEntries)
+            : null;
+        final fallbackSeries = extractSeriesNameFromMentionToken(rawToken);
+        final isSeries = seriesGroup != null || fallbackSeries != null;
+        final displayTitle =
+            seriesGroup?.name ?? fallbackSeries ?? entry?.title ?? rawToken;
+        final tip = buildLibraryMentionTooltip(
+          context,
+          entry: entry,
+          series: seriesGroup,
+        );
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: CharacterMentionChip(
+              title: displayTitle,
+              category: entry?.category,
+              previewImagePath:
+                  seriesGroup?.coverImagePath ?? entry?.previewImagePath,
+              isSeries: isSeries,
+              seriesCount: seriesGroup?.count,
+              tooltip: tip.isNotEmpty ? tip : null,
+            ),
+          ),
+        );
+      } else {
+        spans.add(TextSpan(text: match.group(0)));
+      }
+      cursor = match.end;
+    }
+    if (cursor < content.length) {
+      spans.add(TextSpan(text: content.substring(cursor)));
+    }
+    return SelectableText.rich(TextSpan(style: baseStyle, children: spans));
+  }
+}

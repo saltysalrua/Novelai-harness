@@ -282,7 +282,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
       padding: const EdgeInsets.fromLTRB(0, 4, 4, 6),
       child: Container(
         margin: const EdgeInsets.only(left: 8.5),
-        padding: const EdgeInsets.only(left: _kTimelineContentIndent - 9.5),
+        padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(

@@ -1,0 +1,232 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/context_l10n.dart';
+import '../../../../core/theme/app_haptics.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/theme_context_extensions.dart';
+import '../../../../core/widgets/app_action_button.dart';
+import '../../../../core/widgets/app_floating_dock.dart';
+import '../../../../core/widgets/app_icon_button.dart';
+import '../../../../core/widgets/app_tactile_pressable.dart';
+import '../../../../core/widgets/app_tool_chip.dart';
+import '../../view_models/inpaint/inpaint_controller.dart'
+    show InpaintCompareViewMode;
+
+/// 修复结果对比/应用浮条（桌面 + 手机共用，纯参数驱动）
+class InpaintResultReviewPill extends StatelessWidget {
+  final bool isReviewingResult;
+  final int resultCount;
+  final int activeResultIndex;
+  final InpaintCompareViewMode compareViewMode;
+  final bool compact;
+  final bool isAiEdit;
+  final bool glass;
+  final VoidCallback onEnterReview;
+  final VoidCallback onDismissResults;
+  final VoidCallback onSelectPrevious;
+  final VoidCallback onSelectNext;
+  final ValueChanged<InpaintCompareViewMode> onSelectCompareMode;
+  final VoidCallback onEditMask;
+  final VoidCallback onAdoptAsSource;
+
+  const InpaintResultReviewPill({
+    super.key,
+    required this.isReviewingResult,
+    required this.resultCount,
+    required this.activeResultIndex,
+    required this.compareViewMode,
+    required this.compact,
+    required this.isAiEdit,
+    required this.glass,
+    required this.onEnterReview,
+    required this.onDismissResults,
+    required this.onSelectPrevious,
+    required this.onSelectNext,
+    required this.onSelectCompareMode,
+    required this.onEditMask,
+    required this.onAdoptAsSource,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final surface = glass
+        ? AppFloatingDockSurface.glassDock
+        : AppFloatingDockSurface.card;
+
+    if (!isReviewingResult) {
+      final label = resultCount > 1
+          ? '${l10n.inpaintViewResult} ($resultCount)'
+          : l10n.inpaintViewResult;
+      return AppFloatingDock(
+        key: const ValueKey('inpaint-result-resume-pill'),
+        surface: surface,
+        radius: AppRadius.pill,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        enableBlur: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppToolChip(
+              key: const Key('inpaint_view_result_button'),
+              icon: Icons.compare_rounded,
+              label: label,
+              isSelected: true,
+              variant: AppToolChipVariant.tinted,
+              fontSize: 11.5,
+              iconSize: 14,
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              radius: AppRadius.pill,
+              onTap: onEnterReview,
+            ),
+            const SizedBox(width: 2),
+            AppIconButton(
+              key: const Key('inpaint_dismiss_results_button'),
+              icon: Icons.close_rounded,
+              tooltip: l10n.inpaintDiscardResults,
+              size: 26,
+              iconSize: 14,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.ghost,
+              onPressed: onDismissResults,
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget modeChip({
+      required Key key,
+      required InpaintCompareViewMode mode,
+      required String label,
+    }) {
+      final selected = compareViewMode == mode;
+      return AppTactilePressable(
+        key: key,
+        tier: AppTactileTier.micro,
+        hapticTier: AppHapticTier.light,
+        onTap: () => onSelectCompareMode(mode),
+        child: AnimatedContainer(
+          duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
+          curve: AppMotionCurves.smoothOut,
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? colors.primaryTint : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? colors.primary : colors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget divider() => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Container(width: 1, height: 16, color: colors.borderDefault),
+    );
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: AppFloatingDock(
+        key: const ValueKey('inpaint-result-review-pill'),
+        surface: surface,
+        radius: AppRadius.pill,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        enableBlur: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (resultCount > 1) ...[
+              AppIconButton(
+                key: const Key('inpaint_prev_result_button'),
+                icon: Icons.chevron_left_rounded,
+                tooltip: l10n.inpaintPrevResult,
+                size: 26,
+                iconSize: 16,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.ghost,
+                onPressed: onSelectPrevious,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  '${activeResultIndex + 1}/$resultCount',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              AppIconButton(
+                key: const Key('inpaint_next_result_button'),
+                icon: Icons.chevron_right_rounded,
+                tooltip: l10n.inpaintNextResult,
+                size: 26,
+                iconSize: 16,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.ghost,
+                onPressed: onSelectNext,
+              ),
+              divider(),
+            ],
+            modeChip(
+              key: const Key('inpaint_compare_original_button'),
+              mode: InpaintCompareViewMode.original,
+              label: l10n.inpaintCompareOriginal,
+            ),
+            modeChip(
+              key: const Key('inpaint_compare_split_button'),
+              mode: InpaintCompareViewMode.split,
+              label: l10n.inpaintCompareSplit,
+            ),
+            modeChip(
+              key: const Key('inpaint_compare_result_button'),
+              mode: InpaintCompareViewMode.result,
+              label: l10n.inpaintCompareResult,
+            ),
+            divider(),
+            if (!compact && !isAiEdit) ...[
+              AppToolChip(
+                key: const Key('inpaint_edit_mask_button'),
+                icon: Icons.brush_outlined,
+                label: l10n.inpaintEditMask,
+                variant: AppToolChipVariant.tinted,
+                fontSize: 11.5,
+                iconSize: 13.5,
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                radius: AppRadius.pill,
+                onTap: onEditMask,
+              ),
+              const SizedBox(width: 4),
+            ],
+            AppActionButton(
+              key: const Key('inpaint_adopt_result_button'),
+              icon: Icons.check_rounded,
+              label: l10n.inpaintAdoptAsSource,
+              variant: AppActionButtonVariant.primary,
+              iconSize: 14,
+              height: 28,
+              radius: AppRadius.pill,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              onPressed: onAdoptAsSource,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

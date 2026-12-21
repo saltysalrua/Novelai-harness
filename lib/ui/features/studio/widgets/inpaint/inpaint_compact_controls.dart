@@ -1,0 +1,648 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+
+import '../../../../../data/models/novelai_models.dart';
+import '../../../../core/context_l10n.dart';
+import '../../../../core/theme/app_haptics.dart';
+import '../../../../core/theme/app_motion.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/theme_context_extensions.dart';
+import '../../../../core/widgets/app_floating_dock.dart';
+import '../../../../core/widgets/app_icon_button.dart';
+import '../../../../core/widgets/app_tactile_pressable.dart';
+import '../../../../core/widgets/app_transitions.dart';
+import 'inpaint_brush_slider.dart';
+
+/// 移动端 (compact == true) 3-Shape 悬浮毛玻璃顶栏（纯参数驱动）
+class InpaintCompactTopBar extends StatelessWidget {
+  final double topSafeInset;
+  final InpaintMode mode;
+  final bool isAiEdit;
+  final bool isFree;
+  final bool isExecuting;
+  final bool hasImage;
+  final bool isReviewingResult;
+  final bool canSaveActiveResult;
+  final bool hasMask;
+  final bool canUndoMask;
+  final bool canRedoMask;
+  final ValueListenable<bool> maskVisibleListenable;
+  final VoidCallback onExit;
+  final VoidCallback? onToggleParams;
+  final VoidCallback onUndoMask;
+  final VoidCallback onRedoMask;
+  final VoidCallback onToggleMaskVisibility;
+  final VoidCallback onClearMask;
+  final VoidCallback? onSaveActiveResult;
+
+  const InpaintCompactTopBar({
+    super.key,
+    required this.topSafeInset,
+    required this.mode,
+    required this.isAiEdit,
+    required this.isFree,
+    required this.isExecuting,
+    required this.hasImage,
+    required this.isReviewingResult,
+    required this.canSaveActiveResult,
+    required this.hasMask,
+    required this.canUndoMask,
+    required this.canRedoMask,
+    required this.maskVisibleListenable,
+    required this.onExit,
+    this.onToggleParams,
+    required this.onUndoMask,
+    required this.onRedoMask,
+    required this.onToggleMaskVisibility,
+    required this.onClearMask,
+    this.onSaveActiveResult,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    final modeLabel = switch (mode) {
+      InpaintMode.focus => l10n.inpaintModeFocus,
+      InpaintMode.standard => l10n.inpaintModeStandard,
+      InpaintMode.aiEdit => l10n.inpaintModeAiEdit,
+    };
+
+    final Color dotColor;
+    final String? costShort;
+    final Color costColor;
+    if (isAiEdit) {
+      dotColor = colors.primary;
+      costShort = null;
+      costColor = colors.textSecondary;
+    } else {
+      dotColor = isFree ? colors.success : colors.warning;
+      costShort = isFree ? l10n.inpaintFreeShort : l10n.inpaintPointsShort;
+      costColor = isFree ? colors.success : colors.warning;
+    }
+
+    return Positioned(
+      top: topSafeInset + 8,
+      left: 12,
+      right: 12,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // 左：融合毛玻璃胶囊 [ 返回 | ● 模式 · 免费 ] (30px 控件 + 3px 边距 + 1px 描边 = 38px，与右侧胶囊像素级等高同心)
+          Flexible(
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: const EdgeInsets.fromLTRB(3, 3, 11, 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    key: const Key('inpaint_exit_button'),
+                    icon: Icons.arrow_back_rounded,
+                    size: 30,
+                    iconSize: 17,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.inpaintExit,
+                    onPressed: isExecuting ? null : onExit,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Container(
+                      width: 1,
+                      height: 15,
+                      color: colors.borderSubtle,
+                    ),
+                  ),
+                  Flexible(
+                    child: AppTactilePressable(
+                      tier: AppTactileTier.micro,
+                      hapticTier: AppHapticTier.light,
+                      onTap: onToggleParams,
+                      child: SizedBox(
+                        height: 30,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6.5,
+                              height: 6.5,
+                              decoration: BoxDecoration(
+                                color: dotColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: modeLabel,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    if (costShort != null) ...[
+                                      TextSpan(
+                                        text: ' · ',
+                                        style: TextStyle(
+                                          color: colors.textMuted,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: costShort,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: costColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
+          // 右：合并毛玻璃动作胶囊 (全 3px 同心内边距，与左胶囊 38px 严格等高齐平)
+          if (hasImage && !isAiEdit && !isReviewingResult)
+            AppFloatingDock(
+              key: const ValueKey('inpaint-history-dock'),
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: const EdgeInsets.all(3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    key: const Key('inpaint_undo_button'),
+                    icon: Icons.undo_rounded,
+                    tooltip: l10n.inpaintUndoMask,
+                    size: 30,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: canUndoMask ? onUndoMask : null,
+                  ),
+                  const SizedBox(width: 2),
+                  AppIconButton(
+                    key: const Key('inpaint_redo_button'),
+                    icon: Icons.redo_rounded,
+                    tooltip: l10n.inpaintRedoMask,
+                    size: 30,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: canRedoMask ? onRedoMask : null,
+                  ),
+                  const SizedBox(width: 2),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: maskVisibleListenable,
+                    builder: (context, visible, _) => AppIconButton(
+                      key: const Key('inpaint_mask_visibility_button'),
+                      icon: visible
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      tooltip: visible
+                          ? l10n.inpaintToggleMaskVisibility
+                          : l10n.inpaintShowMask,
+                      size: 30,
+                      iconSize: 16,
+                      radius: AppRadius.pill,
+                      variant: visible
+                          ? AppIconButtonVariant.ghost
+                          : AppIconButtonVariant.primary,
+                      onPressed: onToggleMaskVisibility,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  AppIconButton(
+                    key: const Key('inpaint_clear_mask_button'),
+                    icon: Icons.delete_sweep_outlined,
+                    tooltip: l10n.inpaintClearMask,
+                    size: 30,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    iconColor: hasMask ? colors.error : null,
+                    backgroundColor: hasMask ? colors.errorSurface : null,
+                    onPressed: hasMask ? onClearMask : null,
+                  ),
+                ],
+              ),
+            )
+          else if (hasImage && isReviewingResult && canSaveActiveResult)
+            AppFloatingDock(
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: const EdgeInsets.all(3),
+              child: AppIconButton(
+                key: const Key('inpaint_save_result_button'),
+                icon: Icons.download_rounded,
+                tooltip: l10n.save,
+                size: 30,
+                iconSize: 17,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.ghost,
+                iconColor: colors.primary,
+                onPressed: onSaveActiveResult,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 移动端缩放复位胶囊：仅在双指缩放或明显平移偏离默认视图时居中轻盈浮现，默认态零占位
+class InpaintCompactZoomResetPill extends StatelessWidget {
+  final double topSafeInset;
+  final ValueListenable<Matrix4> transformListenable;
+  final VoidCallback onResetViewport;
+
+  const InpaintCompactZoomResetPill({
+    super.key,
+    required this.topSafeInset,
+    required this.transformListenable,
+    required this.onResetViewport,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    return Positioned(
+      top: topSafeInset + 54,
+      left: 0,
+      right: 0,
+      child: ValueListenableBuilder<Matrix4>(
+        valueListenable: transformListenable,
+        builder: (context, matrix, _) {
+          final scale = matrix.getMaxScaleOnAxis();
+          final isDefaultView =
+              (scale - 1.0).abs() < 0.02 &&
+              matrix.storage[12].abs() < 8.0 &&
+              matrix.storage[13].abs() < 8.0;
+          if (isDefaultView) return const SizedBox.shrink();
+          return Center(
+            child: Tooltip(
+              message: l10n.inpaintZoomReset,
+              child: AppTactilePressable(
+                key: const Key('inpaint_zoom_reset_text'),
+                tier: AppTactileTier.button,
+                hapticTier: AppHapticTier.light,
+                onTap: onResetViewport,
+                child: AppFloatingDock(
+                  surface: AppFloatingDockSurface.glassPill,
+                  radius: AppRadius.pill,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.fit_screen_rounded,
+                        size: 13.5,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${(scale * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 移动端底部融合悬浮操作区：上方条件浮现状态/对比/笔刷条 + 底部单一毛玻璃主坞（纯参数驱动）
+class InpaintCompactBottomStack extends StatelessWidget {
+  final double bottomSafeInset;
+  final InpaintTool activeTool;
+  final double brushRadius;
+  final double minBrushRadius;
+  final double maxBrushRadius;
+  final int minSide;
+  final bool isAiEdit;
+  final bool isExecuting;
+  final bool isGenerating;
+  final bool hasImage;
+  final bool hasResults;
+  final bool isReviewingResult;
+  final bool paramsExpanded;
+  final ValueListenable<bool> isPanModeListenable;
+  final ValueListenable<double?> brushPreviewListenable;
+  final Widget? resultReviewPill;
+  final VoidCallback onTogglePanMode;
+  final ValueChanged<InpaintTool> onSelectTool;
+  final VoidCallback onImportImage;
+  final VoidCallback? onToggleParams;
+  final VoidCallback onExecute;
+  final ValueChanged<double?> onBrushPreviewChanged;
+  final ValueChanged<double> onBrushCommit;
+
+  const InpaintCompactBottomStack({
+    super.key,
+    required this.bottomSafeInset,
+    required this.activeTool,
+    required this.brushRadius,
+    required this.minBrushRadius,
+    required this.maxBrushRadius,
+    required this.minSide,
+    required this.isAiEdit,
+    required this.isExecuting,
+    required this.isGenerating,
+    required this.hasImage,
+    required this.hasResults,
+    required this.isReviewingResult,
+    required this.paramsExpanded,
+    required this.isPanModeListenable,
+    required this.brushPreviewListenable,
+    this.resultReviewPill,
+    required this.onTogglePanMode,
+    required this.onSelectTool,
+    required this.onImportImage,
+    this.onToggleParams,
+    required this.onExecute,
+    required this.onBrushPreviewChanged,
+    required this.onBrushCommit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final showBrushSize =
+        hasImage &&
+        !isAiEdit &&
+        !isExecuting &&
+        !isReviewingResult &&
+        (activeTool == InpaintTool.brush || activeTool == InpaintTool.eraser);
+
+    final ctaLabel = isExecuting
+        ? (isAiEdit ? l10n.dockAiEditing : l10n.dockInpainting)
+        : (isAiEdit
+              ? l10n.startAiEdit
+              : (hasResults ? l10n.inpaintRetry : l10n.startInpaint));
+    final ctaEnabled = hasImage && !isExecuting && !isGenerating;
+    final ctaBg = ctaEnabled ? colors.primary : colors.mutedBackground;
+    final ctaFg = ctaEnabled ? colors.onPrimary : colors.textMuted;
+
+    return Positioned(
+      bottom: bottomSafeInset + 12,
+      left: 12,
+      right: 12,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // 1. 条件浮现二级胶囊 (修复对比应用 / 笔刷尺寸，二者互斥永不堆叠；执行中由底部主按钮承载进度，不重复显示状态条)
+          if (!isExecuting && hasImage && resultReviewPill != null) ...[
+            resultReviewPill!,
+            const SizedBox(height: 8),
+          ] else if (showBrushSize)
+            ValueListenableBuilder<bool>(
+              valueListenable: isPanModeListenable,
+              builder: (context, isPanMode, _) => AppPanelReveal(
+                visible: !isPanMode,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.micro,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InpaintBrushSizePill(
+                    isEraser: activeTool == InpaintTool.eraser,
+                    brushRadius: brushRadius,
+                    minRadius: minBrushRadius,
+                    maxRadius: maxBrushRadius,
+                    minSide: minSide,
+                    glass: true,
+                    previewListenable: brushPreviewListenable,
+                    onPreviewChanged: onBrushPreviewChanged,
+                    onCommit: onBrushCommit,
+                  ),
+                ),
+              ),
+            ),
+
+          // 2. 底部单一融合毛玻璃操作坞 (对齐 Stage A MobileStudioFloatingDock 视觉标尺)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: isPanModeListenable,
+              builder: (context, isPanMode, _) {
+                Widget toolIcon({
+                  required Key key,
+                  required InpaintTool tool,
+                  required IconData icon,
+                  required String tooltip,
+                }) {
+                  final selected =
+                      !isPanMode && !isReviewingResult && activeTool == tool;
+                  return AppIconButton(
+                    key: key,
+                    icon: icon,
+                    tooltip: tooltip,
+                    size: 36,
+                    iconSize: 18.5,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    iconColor: selected ? colors.primary : null,
+                    backgroundColor: selected ? colors.primaryTint : null,
+                    onPressed: hasImage ? () => onSelectTool(tool) : null,
+                  );
+                }
+
+                return AppFloatingDock(
+                  key: const Key('mobile_inpaint_floating_dock'),
+                  surface: AppFloatingDockSurface.glassDock,
+                  radius: AppRadius.pill,
+                  padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
+                  child: SizedBox(
+                    height: 40,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!isAiEdit) ...[
+                          AppIconButton(
+                            key: const Key('inpaint_pan_toggle_button'),
+                            icon: Icons.pan_tool_outlined,
+                            tooltip: l10n.inpaintToolPan,
+                            size: 36,
+                            iconSize: 18,
+                            radius: AppRadius.pill,
+                            variant: AppIconButtonVariant.ghost,
+                            iconColor: isPanMode ? colors.primary : null,
+                            backgroundColor: isPanMode
+                                ? colors.primaryTint
+                                : null,
+                            onPressed: hasImage ? onTogglePanMode : null,
+                          ),
+                          const SizedBox(width: 1),
+                          toolIcon(
+                            key: const Key('inpaint_tool_rect_button'),
+                            tool: InpaintTool.rect,
+                            icon: Icons.crop_free_rounded,
+                            tooltip: l10n.inpaintToolRect,
+                          ),
+                          const SizedBox(width: 1),
+                          toolIcon(
+                            key: const Key('inpaint_tool_brush_button'),
+                            tool: InpaintTool.brush,
+                            icon: Icons.brush_rounded,
+                            tooltip: l10n.inpaintToolBrush,
+                          ),
+                          const SizedBox(width: 1),
+                          toolIcon(
+                            key: const Key('inpaint_tool_eraser_button'),
+                            tool: InpaintTool.eraser,
+                            icon: Icons.layers_clear_rounded,
+                            tooltip: l10n.inpaintToolEraser,
+                          ),
+                        ] else ...[
+                          AppIconButton(
+                            key: const Key('inpaint_mobile_import_button'),
+                            icon: Icons.add_photo_alternate_outlined,
+                            tooltip: l10n.inpaintImportImage,
+                            size: 36,
+                            iconSize: 18.5,
+                            radius: AppRadius.pill,
+                            variant: AppIconButtonVariant.ghost,
+                            onPressed: onImportImage,
+                          ),
+                        ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Container(
+                            width: 1,
+                            height: 18,
+                            color: colors.borderDefault,
+                          ),
+                        ),
+                        AppIconButton(
+                          key: const Key('mobile_inpaint_params_toggle'),
+                          icon: Icons.tune_rounded,
+                          tooltip: l10n.inpaintParamsToggleTooltip,
+                          size: 36,
+                          iconSize: 18.5,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.ghost,
+                          iconColor: paramsExpanded ? colors.primary : null,
+                          backgroundColor: paramsExpanded
+                              ? colors.primaryTint
+                              : null,
+                          onPressed: onToggleParams,
+                        ),
+                        const SizedBox(width: 5),
+                        Semantics(
+                          container: true,
+                          button: true,
+                          enabled: ctaEnabled,
+                          child: AppTactilePressable(
+                            key: const Key('inpaint_canvas_start_button'),
+                            tier: AppTactileTier.button,
+                            hapticTier: AppHapticTier.medium,
+                            enabled: ctaEnabled,
+                            onTap: ctaEnabled ? onExecute : null,
+                            child: AnimatedContainer(
+                              duration: AppMotion.resolveDuration(
+                                context,
+                                AppMotionDurations.quick,
+                              ),
+                              curve: AppMotionCurves.smoothOut,
+                              height: 40,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: ctaBg,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                                border: Border.all(
+                                  color: ctaFg.withValues(alpha: 0.14),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isExecuting)
+                                    SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              ctaFg,
+                                            ),
+                                      ),
+                                    )
+                                  else
+                                    Icon(
+                                      isAiEdit
+                                          ? Icons.auto_awesome
+                                          : (hasResults
+                                                ? Icons.refresh_rounded
+                                                : Icons.auto_fix_high_outlined),
+                                      size: 15.5,
+                                      color: ctaFg,
+                                    ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    ctaLabel,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: ctaFg,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

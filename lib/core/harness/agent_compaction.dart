@@ -98,7 +98,7 @@ extension AgentCompaction on AgentHarness {
       _compactedMemorySnapshot = memory.prompt;
       _contextStartIndex = cut;
       // 压缩重排了上下文起点，重置前缀缓存锚点，下一轮以最新系统提示词和已挂载工具重新锚定。
-      _resetMidConversationAnchor(clearMountedTools: false);
+      _anchor.reset(clearMountedTools: false);
       // 当前主请求可能仍使用旧快照，连同其下一条响应用量一起失效。
       _usageFloor = _messages.length + (_activeRun != null ? 1 : 0);
       return CompactionEvent(
@@ -112,5 +112,38 @@ extension AgentCompaction on AgentHarness {
       }
       return null;
     }
+  }
+
+  /// 轮次发送前检测上下文窗口：临近硬阈值时同步等待压缩，否则按需触发后台压缩。
+  /// 若已取消或压缩后仍超窗，返回 `abort: true`（并按需附带错误事件）。
+  Future<({HarnessEvent? event, bool abort})> _prepareTurnCompaction(
+    String systemPrompt,
+    _HarnessRun run,
+  ) async {
+    if (!compactionEnabled || contextWindowTokens <= 0) {
+      return (event: null, abort: false);
+    }
+    final used = _estimateContextTokens(systemPrompt);
+    if (used > _hardContextLimit) {
+      final evt = await run.wait(compactContext());
+      if (run.isCancelled) return (event: null, abort: true);
+      if (_estimateContextTokens(systemPrompt) > _hardContextLimit) {
+        return (
+          event: const ErrorEvent(
+            '上下文超过安全窗口，压缩未能释放足够空间。请释放旧回复、手动压缩或切换更大窗口模型。',
+            code: HarnessErrorCode.contextWindowInsufficient,
+          ),
+          abort: true,
+        );
+      }
+      return (event: evt, abort: false);
+    }
+    if (backgroundCompactionEnabled &&
+        used > _hardContextLimit * 0.7 &&
+        _lastBackgroundSize != _messages.length) {
+      _lastBackgroundSize = _messages.length;
+      unawaited(compactContext());
+    }
+    return (event: null, abort: false);
   }
 }
