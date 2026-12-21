@@ -415,7 +415,14 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
                 }
               }
             }
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'GoogleInteractionsParser',
+              operation: 'parseSseEvent',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
 

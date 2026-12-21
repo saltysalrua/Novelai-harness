@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
+import '../../core/diagnostics/diagnostic_logger.dart';
 import '../models/prompt_library_models.dart';
 import '../models/prompt_library_sync_models.dart';
 import 'cloud_sync/cloud_sync_transport.dart';
@@ -912,7 +913,14 @@ class PromptLibrarySyncService {
           sizeBytes: stat.size,
           modifiedMs: stat.modified.millisecondsSinceEpoch,
         );
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibrarySyncService',
+          operation: 'cacheDownloadedPreviewStat',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return savedPath;
   }

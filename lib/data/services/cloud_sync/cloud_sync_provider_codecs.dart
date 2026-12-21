@@ -230,7 +230,14 @@ abstract final class _CloudSyncProviderCodecs {
           if (seenIds.add(provider.id)) {
             parsed.add(provider);
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncProviderCodecs',
+            operation: 'decodePulledLlmProvider',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       if (keepUnmatchedLocalProviders) {
         for (final local in base.llmProviders) {
@@ -275,7 +282,14 @@ abstract final class _CloudSyncProviderCodecs {
           if (seenMcpIds.add(server.id)) {
             parsedHttp.add(server.copyWith(headers: mergedHeaders));
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncProviderCodecs',
+            operation: 'decodePulledHttpMcpServer',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       if (keepUnmatchedLocalProviders) {
         for (final local in base.mcpServers) {
@@ -360,7 +374,14 @@ abstract final class _CloudSyncProviderCodecs {
             nextProviders.add(LlmProviderConfig.fromJson(map));
             seenProviderIds.add(local.id);
             continue;
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'CloudSyncProviderCodecs',
+              operation: 'mergeExistingLlmProvider',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
         nextProviders.add(local);
         seenProviderIds.add(local.id);
@@ -379,7 +400,14 @@ abstract final class _CloudSyncProviderCodecs {
         map['apiKey'] = localKeysById[entry.key] ?? localKeysBySig[sig] ?? '';
         nextProviders.add(LlmProviderConfig.fromJson(map));
         seenProviderIds.add(entry.key);
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncProviderCodecs',
+          operation: 'mergeNewLlmProvider',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     final safeProviders = nextProviders.isNotEmpty

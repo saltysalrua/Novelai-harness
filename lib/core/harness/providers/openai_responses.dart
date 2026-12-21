@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../data/services/http_protocol_helpers.dart';
+import '../../diagnostics/diagnostic_logger.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';
 import 'prompt_tool_codec.dart';
@@ -589,7 +590,14 @@ class OpenAiResponses {
         if (decoded is Map) {
           return decoded.map((key, value) => MapEntry(key.toString(), value));
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'OpenAiResponses',
+          operation: 'decodeArguments',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return {};
   }

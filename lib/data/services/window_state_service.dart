@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
+import '../../core/diagnostics/diagnostic_logger.dart';
 import 'config_service.dart';
 import 'tag_dictionary_service.dart';
 
@@ -131,7 +132,14 @@ class WindowStateService with WindowListener {
         isMaximized: false,
       );
       await _lastSaveFuture;
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WindowStateService',
+        operation: 'persistWindowSnapshot',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// 立即获取当前窗口状态并持久化

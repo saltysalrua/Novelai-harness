@@ -32,7 +32,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
         promptSyncAutoIntervalMinutes: config.normalizedAutoSyncIntervalMinutes,
       ),
     );
-    _broadcast();
+    notifyListeners();
   }
 
   bool get canRunAutoSync {
@@ -68,7 +68,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
 
   @override
   void scheduleAutoSync() {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (delegateAutoSyncToHost) {
       if (isAutoSyncSuppressed) {
         _pendingAutoSync = true;
@@ -93,7 +93,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   /// 后台整理结束后调用：若期间有挂起同步则立刻触发防抖同步。
   @override
   void flushDeferredAutoSyncAfterOrganizer() {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (_pendingAutoSync) {
       _pendingAutoSync = false;
       if (delegateAutoSyncToHost) {
@@ -105,7 +105,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   }
 
   Future<void> _runAutoSync() async {
-    if (!_alive || !canRunAutoSync) return;
+    if (!isAlive || !canRunAutoSync) return;
     if (isAutoSyncSuppressed || _isSyncing) {
       _pendingAutoSync = true;
       return;
@@ -134,19 +134,19 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
     _autoSyncDebounceTimer = null;
     _isSyncing = true;
     _syncStage = null;
-    _broadcast();
+    notifyListeners();
 
     try {
       final result = await _syncService.sync(
         targetConfig,
         mode: mode,
         onStatus: (stage) {
-          if (!_alive) return;
+          if (!isAlive) return;
           _syncStage = stage;
-          _broadcast();
+          notifyListeners();
         },
       );
-      if (!_alive) return result;
+      if (!isAlive) return result;
       _lastSyncAt = result.syncedAt;
       _lastSyncResult = result;
       _lastSyncError = null;
@@ -156,10 +156,10 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
       _lastSyncError = e.toString();
       rethrow;
     } finally {
-      if (_alive) {
+      if (isAlive) {
         _isSyncing = false;
         _syncStage = null;
-        _broadcast();
+        notifyListeners();
         if (_pendingAutoSync) {
           _pendingAutoSync = false;
           scheduleAutoSync();
@@ -213,11 +213,11 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   @override
   void scheduleVectorSync() {
     _vectorSyncDebounceTimer?.cancel();
-    if (!_alive || _entries.isEmpty) return;
+    if (!isAlive || _entries.isEmpty) return;
     final cfg = _host.config.semanticSearch;
     if (!cfg.isEmbeddingReady) return;
     _vectorSyncDebounceTimer = Timer(const Duration(seconds: 2), () {
-      if (!_alive) return;
+      if (!isAlive) return;
       final latestCfg = _host.config.semanticSearch;
       if (!latestCfg.isEmbeddingReady || _entries.isEmpty) return;
       unawaited(

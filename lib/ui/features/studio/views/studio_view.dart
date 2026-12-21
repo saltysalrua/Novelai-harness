@@ -12,6 +12,7 @@ import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/prompt_token_counter_service.dart';
 import '../../../../data/services/window_state_service.dart';
 import '../../../core/context_l10n.dart';
+import '../../../core/focus_utils.dart';
 import '../../../core/theme/app_haptics.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';

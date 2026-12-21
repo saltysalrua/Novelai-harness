@@ -1,0 +1,112 @@
+import 'dart:developer' as developer;
+
+/// Optional sink callback invoked by [DiagnosticLogger.logError] when bound
+/// (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
+typedef DiagnosticLogSink =
+    void Function(
+      String message, {
+      required String scope,
+      required String operation,
+      required String sanitizedError,
+      StackTrace? stackTrace,
+    });
+
+/// Pure-Dart diagnostic reporter shared by `lib/core/harness/`, data services,
+/// repositories, and UI view models.
+///
+/// Defaults to `dart:developer` [developer.log] so background isolates and
+/// pure-Dart code paths work without depending on Flutter libraries.
+abstract final class DiagnosticLogger {
+  static const int _maxSanitizedLength = 512;
+
+  static DiagnosticLogSink? _sink;
+
+  static final RegExp _bearerPattern = RegExp(
+    r'\bBearer\s+[A-Za-z0-9._~+/=-]{6,}',
+    caseSensitive: false,
+  );
+
+  static final RegExp _authHeaderPattern = RegExp(
+    r'((?:authorization|x-api-key|api-key)\s*[:=]\s*)([^\r\n,;}\]]+)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _jsonSensitiveFieldPattern = RegExp(
+    r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|authorization|x-api-key)"\s*:\s*")([^"]*)(")',
+    caseSensitive: false,
+  );
+
+  static final RegExp _kvSensitivePattern = RegExp(
+    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)\s*[=:]\s*)([^\s&;,}\]]+)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _knownTokenPrefixPattern = RegExp(
+    r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,})',
+  );
+
+  /// Binds (or clears when `null`) a custom log sink such as `debugPrint`.
+  static void setSink(DiagnosticLogSink? sink) {
+    _sink = sink;
+  }
+
+  /// Sanitizes sensitive credentials (API keys, tokens, authorization headers)
+  /// and truncates oversized payloads before emitting diagnostic output.
+  static String sanitize(String input) {
+    var sanitized = input
+        .replaceAllMapped(_authHeaderPattern, (m) => '${m.group(1)}[REDACTED]')
+        .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
+        .replaceAllMapped(
+          _jsonSensitiveFieldPattern,
+          (m) => '${m.group(1)}[REDACTED]${m.group(3)}',
+        )
+        .replaceAllMapped(_kvSensitivePattern, (m) => '${m.group(1)}[REDACTED]')
+        .replaceAll(_knownTokenPrefixPattern, '[REDACTED]');
+
+    if (sanitized.length > _maxSanitizedLength) {
+      sanitized =
+          '${sanitized.substring(0, _maxSanitizedLength)}...[truncated]';
+    }
+    return sanitized;
+  }
+
+  /// Logs a caught error with structured scope, operation, sanitized error text,
+  /// and optional stack trace while never throwing back to callers.
+  static void logError({
+    required String scope,
+    required String operation,
+    required Object error,
+    StackTrace? stackTrace,
+  }) {
+    final safeError = sanitize('$error');
+    final message = '[$scope] $operation failed: $safeError';
+    final sink = _sink;
+    if (sink != null) {
+      try {
+        sink(
+          message,
+          scope: scope,
+          operation: operation,
+          sanitizedError: safeError,
+          stackTrace: stackTrace,
+        );
+        return;
+      } catch (sinkError, sinkStack) {
+        developer.log(
+          '[$scope] diagnostic sink failed for $operation: ${sanitize('$sinkError')}',
+          name: 'DiagnosticLogger',
+          error: sanitize('$sinkError'),
+          stackTrace: sinkStack,
+          level: 900,
+        );
+      }
+    }
+    developer.log(
+      message,
+      name: scope,
+      error: safeError,
+      stackTrace: stackTrace,
+      level: 900,
+    );
+  }
+}

@@ -106,7 +106,9 @@ String extractHttpErrorMessage(
       );
       if (extracted != null) return extracted;
     }
-  } catch (_) {}
+  } on FormatException {
+    // 非 JSON 错误响应体，回退到原始文本。
+  }
 
   final fallback = trimFallback ? trimmed : rawBody;
   if (maxFallbackLength != null && fallback.length > maxFallbackLength) {
