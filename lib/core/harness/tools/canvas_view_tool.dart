@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
+import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
-import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 
 export 'package:novelai_harness/data/models/overlay_render_result.dart'
     show OverlayRenderResult;
@@ -108,36 +109,18 @@ class ViewCanvasImageTool extends AgentTool {
     }
 
     final history = getHistory();
-    if (history.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '画板当前没有已生成的图片历史。请先生成图片后再查看。',
-        isError: true,
-      );
-    }
+    final selection = resolveHistoryImageSelection(
+      toolCallId: toolCallId,
+      history: history,
+      rawIndex: args['index'],
+      emptyHistoryMessage: '画板当前没有已生成的图片历史。请先生成图片后再查看。',
+      outOfRangeMessage: (index, length) =>
+          '指定的图片索引 $index 超出范围。当前共有 $length 张历史图片，有效索引范围为 0 到 ${length - 1}（0 表示最新生成的一张，${length - 1} 表示最早的一张）。',
+    );
+    if (selection.error != null) return selection.error!;
 
-    final rawIndex = args['index'];
-    final int index;
-    if (rawIndex is int) {
-      index = rawIndex;
-    } else if (rawIndex is num) {
-      index = rawIndex.toInt();
-    } else if (rawIndex is String) {
-      index = int.tryParse(rawIndex) ?? 0;
-    } else {
-      index = 0;
-    }
-
-    if (index < 0 || index >= history.length) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content:
-            '指定的图片索引 $index 超出范围。当前共有 ${history.length} 张历史图片，有效索引范围为 0 到 ${history.length - 1}（0 表示最新生成的一张，${history.length - 1} 表示最早的一张）。',
-        isError: true,
-      );
-    }
-
-    final targetImage = history[index];
+    final index = selection.index!;
+    final targetImage = selection.image!;
     final imageBytes = await resolveCanvasImageBytes(
       targetImage,
       loadImageBytes,

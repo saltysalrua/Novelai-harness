@@ -1,15 +1,15 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Rect;
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
-import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 
 /// 归一化两点矩形：钳制 0~1 并自动纠正坐标乱序 (模型给出的
 /// [ymin, xmin, ymax, xmax] 或 left/top/width/h 都不保证有序合法)
@@ -375,53 +375,16 @@ class NovelAiInpaintTool extends AgentTool {
       }
 
       // 1. 解析目标底图
-      NaiGeneratedImage? targetImage;
-      final imagePath = args['image_path'] as String?;
-      if (imagePath != null && imagePath.trim().isNotEmpty) {
-        final loaded = await LocalImagePathGuard.loadValidatedImage(
-          rawPath: imagePath,
-          allowedRoots: [config.saveDirectory],
-        );
-        if (!loaded.isValid) {
-          return ToolResult(
-            toolCallId: toolCallId,
-            content: loaded.errorMessage!,
-            isError: true,
-          );
-        }
-        targetImage = NaiGeneratedImage(
-          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: loaded.bytes!,
-          localFilePath: loaded.canonicalPath!,
-          params: NaiGenerationParams(
-            prompt: '',
-            width: loaded.width!,
-            height: loaded.height!,
-          ),
-          createdAt: DateTime.now(),
-          seed: 0,
-          isOpusFree: false,
-        );
-      }
-
-      if (targetImage == null) {
-        final imageIndex = (args['image_index'] as num?)?.toInt() ?? 0;
-        if (_repository.history.isNotEmpty) {
-          final validIndex = imageIndex.clamp(
-            0,
-            _repository.history.length - 1,
-          );
-          targetImage = _repository.history[validIndex];
-        }
-      }
-
-      if (targetImage == null) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: '错误：未找到可供修复的底图，请先生成图片或提供本地图片路径。',
-          isError: true,
-        );
-      }
+      final targetResult = await resolveToolTargetImage(
+        toolCallId: toolCallId,
+        args: args,
+        allowedRoots: [config.saveDirectory],
+        history: _repository.history,
+        missingTargetMessage: '错误：未找到可供修复的底图，请先生成图片或提供本地图片路径。',
+        failOnMissingPath: true,
+      );
+      if (targetResult.error != null) return targetResult.error!;
+      var targetImage = targetResult.image!;
 
       // 2. 按实际图片字节解码尺寸 (导入图 params 可能是假宽高；
       //    rect 像素坐标换算也依赖真实尺寸，必须先于选区解析)

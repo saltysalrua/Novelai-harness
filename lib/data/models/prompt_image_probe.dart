@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
+
 /// 轻量级图片宽高比探测器：只读取文件头字节解析真实分辨率，
 /// 不解码完整像素，供词库瀑布流以零留白、零裁切方式展示完整图片。
 abstract final class PromptImageProbe {
@@ -127,96 +129,17 @@ abstract final class PromptImageProbe {
     });
   }
 
-  /// 从字节头解析真实宽高 (PNG / WebP / JPEG)
+  /// 从字节头解析真实宽高 (PNG / GIF / WebP / JPEG)
   static (int, int)? probeDimensions(Uint8List bytes) {
-    final size = _parseSize(bytes);
-    if (size == null || size.$1 <= 0 || size.$2 <= 0) return null;
-    return size;
+    final size = parseImageHeaderDimensions(bytes);
+    if (size == null) return null;
+    return (size.width, size.height);
   }
 
-  /// 从字节头解析宽高比 (PNG / WebP / JPEG)
+  /// 从字节头解析宽高比 (PNG / GIF / WebP / JPEG)
   static double? probeBytes(Uint8List bytes) {
     final size = probeDimensions(bytes);
     if (size == null) return null;
     return size.$1 / size.$2;
-  }
-
-  static (int, int)? _parseSize(Uint8List b) {
-    // 1. PNG
-    if (b.length >= 24 &&
-        b[0] == 0x89 &&
-        b[1] == 0x50 &&
-        b[2] == 0x4E &&
-        b[3] == 0x47 &&
-        b[4] == 0x0D &&
-        b[5] == 0x0A &&
-        b[6] == 0x1A &&
-        b[7] == 0x0A) {
-      final w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
-      final h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
-      return (w, h);
-    }
-
-    // 2. WebP
-    if (b.length >= 30 &&
-        b[0] == 0x52 &&
-        b[1] == 0x49 &&
-        b[2] == 0x46 &&
-        b[3] == 0x46 &&
-        b[8] == 0x57 &&
-        b[9] == 0x45 &&
-        b[10] == 0x42 &&
-        b[11] == 0x50) {
-      // VP8
-      if (b[12] == 0x56 && b[13] == 0x50 && b[14] == 0x38 && b[15] == 0x20) {
-        final w = (b[26] | (b[27] << 8)) & 0x3FFF;
-        final h = (b[28] | (b[29] << 8)) & 0x3FFF;
-        return (w, h);
-      }
-      // VP8L
-      if (b[12] == 0x56 && b[13] == 0x50 && b[14] == 0x38 && b[15] == 0x4C) {
-        final bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
-        final w = (bits & 0x3FFF) + 1;
-        final h = ((bits >> 14) & 0x3FFF) + 1;
-        return (w, h);
-      }
-      // VP8X
-      if (b[12] == 0x56 && b[13] == 0x50 && b[14] == 0x38 && b[15] == 0x58) {
-        final w = (b[24] | (b[25] << 8) | (b[26] << 16)) + 1;
-        final h = (b[27] | (b[28] << 8) | (b[29] << 16)) + 1;
-        return (w, h);
-      }
-    }
-
-    // 3. JPEG
-    if (b.length >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
-      var offset = 2;
-      while (offset + 1 < b.length) {
-        while (offset < b.length && b[offset] == 0xFF) {
-          offset++;
-        }
-        if (offset >= b.length) break;
-        final marker = b[offset++];
-        if (marker == 0xD9 || marker == 0xDA) break;
-        if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
-        if (offset + 1 >= b.length) break;
-        final segLen = (b[offset] << 8) | b[offset + 1];
-        if (segLen < 2) break;
-        if ((marker >= 0xC0 && marker <= 0xCF) &&
-            marker != 0xC4 &&
-            marker != 0xC8 &&
-            marker != 0xCC) {
-          if (offset + 6 < b.length) {
-            final h = (b[offset + 3] << 8) | b[offset + 4];
-            final w = (b[offset + 5] << 8) | b[offset + 6];
-            return (w, h);
-          }
-          break;
-        }
-        offset += segLen;
-      }
-    }
-
-    return null;
   }
 }

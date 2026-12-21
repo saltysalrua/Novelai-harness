@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/isolated_compute.dart';
 
@@ -269,11 +270,11 @@ class PreciseReferenceImageService {
     if (decoded == null) return inputBytes;
 
     // 对齐官网：清理 stealth_pngcomp 带来的 254/1 alpha 噪点
-    final normalized = _normalizeAlphaIfNeeded(decoded);
+    final normalized = normalizeNovelAiStealthAlpha(decoded);
 
     if (useV5Bucket) {
       final plan = computeV5BucketCrop(normalized.width, normalized.height);
-      if (plan.unchanged && _isPng(inputBytes)) {
+      if (plan.unchanged && isPngBytes(inputBytes)) {
         return inputBytes;
       }
       final resized =
@@ -304,55 +305,15 @@ class PreciseReferenceImageService {
 
     // V4.5: Contain 缩放 + 黑底居中填充至三档大尺寸之一
     final plan = computeV45Letterbox(normalized.width, normalized.height);
-    final resized =
-        (normalized.width == plan.drawWidth &&
-            normalized.height == plan.drawHeight)
-        ? normalized
-        : img.copyResize(
-            normalized,
-            width: plan.drawWidth,
-            height: plan.drawHeight,
-            interpolation: img.Interpolation.cubic,
-          );
-
-    final canvas = img.Image(
-      width: plan.canvasWidth,
-      height: plan.canvasHeight,
-      numChannels: 4,
+    return encodeLetterboxedBlackCanvasPng(
+      normalized,
+      canvasWidth: plan.canvasWidth,
+      canvasHeight: plan.canvasHeight,
+      drawWidth: plan.drawWidth,
+      drawHeight: plan.drawHeight,
+      offsetX: plan.offsetX,
+      offsetY: plan.offsetY,
     );
-    img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 255));
-    img.compositeImage(canvas, resized, dstX: plan.offsetX, dstY: plan.offsetY);
-    return Uint8List.fromList(img.encodePng(canvas));
-  }
-
-  static bool _isPng(Uint8List bytes) {
-    if (bytes.length < 8) return false;
-    return bytes[0] == 137 &&
-        bytes[1] == 80 &&
-        bytes[2] == 78 &&
-        bytes[3] == 71 &&
-        bytes[4] == 13 &&
-        bytes[5] == 10 &&
-        bytes[6] == 26 &&
-        bytes[7] == 10;
-  }
-
-  static img.Image _normalizeAlphaIfNeeded(img.Image image) {
-    if (image.numChannels < 4) return image;
-    // 若存在 NovelAI 隐写残留 alpha=254，顺手归整避免边缘杂色；
-    // 仅检测首像素快速短路，普通不透明 PNG 零开销。
-    final first = image.getPixel(0, 0);
-    if (first.a.toInt() != 254) return image;
-    final copy = image.clone();
-    for (final pixel in copy) {
-      final a = pixel.a.toInt();
-      if (a == 254) {
-        pixel.a = 255;
-      } else if (a == 1) {
-        pixel.a = 0;
-      }
-    }
-    return copy;
   }
 }
 

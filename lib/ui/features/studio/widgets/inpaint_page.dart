@@ -19,28 +19,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.da
 import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
-const _aiEditAspectRatios = [
-  '',
-  '1:1',
-  '2:3',
-  '3:2',
-  '3:4',
-  '4:3',
-  '4:5',
-  '5:4',
-  '9:16',
-  '16:9',
-  '21:9',
-  '1:4',
-  '4:1',
-  '1:8',
-  '8:1',
-];
-
-const _aiEditResolutions = ['', '1K', '1.5K', '2K', '4K', '8K'];
-const _aiEditUpscaleResolutions = ['2K', '4K', '8K'];
-const _aiEditThinkingLevels = ['', 'minimal', 'medium', 'high'];
-
 /// 侧边栏页面三：局部修复与焦点特写配置页 (Notion 极简风格)
 class InpaintPage extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -278,12 +256,12 @@ class _InpaintPageState extends State<InpaintPage> {
                           if (isAiUpscale)
                             AppDropdown<String>.simple(
                               value:
-                                  _aiEditUpscaleResolutions.contains(
+                                  AiEditOptions.upscaleResolutions.contains(
                                     inpaint.aiEditResolution,
                                   )
                                   ? inpaint.aiEditResolution
                                   : '2K',
-                              items: _aiEditUpscaleResolutions,
+                              items: AiEditOptions.upscaleResolutions,
                               labelOf: (v) => v,
                               iconOf: (_) =>
                                   Icons.photo_size_select_actual_outlined,
@@ -292,12 +270,12 @@ class _InpaintPageState extends State<InpaintPage> {
                           else
                             AppDropdown<String>.simple(
                               value:
-                                  _aiEditThinkingLevels.contains(
+                                  AiEditOptions.uiThinkingLevels.contains(
                                     inpaint.aiEditThinkingLevel,
                                   )
                                   ? inpaint.aiEditThinkingLevel
                                   : '',
-                              items: _aiEditThinkingLevels,
+                              items: AiEditOptions.uiThinkingLevels,
                               labelOf: (v) => switch (v) {
                                 'minimal' => l10n.inpaintAiEditThinkingMinimal,
                                 'medium' => l10n.inpaintAiEditThinkingMedium,
@@ -327,12 +305,12 @@ class _InpaintPageState extends State<InpaintPage> {
                                 'inpaint_ai_edit_aspect_ratio_dropdown',
                               ),
                               value:
-                                  _aiEditAspectRatios.contains(
+                                  AiEditOptions.uiAspectRatios.contains(
                                     inpaint.aiEditAspectRatio,
                                   )
                                   ? inpaint.aiEditAspectRatio
                                   : '',
-                              items: _aiEditAspectRatios,
+                              items: AiEditOptions.uiAspectRatios,
                               labelOf: (v) => v.isEmpty
                                   ? l10n.inpaintAiEditFollowSource
                                   : v,
@@ -354,12 +332,12 @@ class _InpaintPageState extends State<InpaintPage> {
                                 'inpaint_ai_edit_resolution_dropdown',
                               ),
                               value:
-                                  _aiEditResolutions.contains(
+                                  AiEditOptions.uiResolutions.contains(
                                     inpaint.aiEditResolution,
                                   )
                                   ? inpaint.aiEditResolution
                                   : '',
-                              items: _aiEditResolutions,
+                              items: AiEditOptions.uiResolutions,
                               labelOf: (v) => v.isEmpty
                                   ? l10n.inpaintAiEditDefaultResolution
                                   : v,

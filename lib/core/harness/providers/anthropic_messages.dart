@@ -1,8 +1,9 @@
 import 'dart:convert';
 
+import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
 
 /// Anthropic Messages API (`POST /v1/messages`) 的请求体与响应解析。
 ///
@@ -486,19 +487,12 @@ class AnthropicMessages {
     );
   }
 
-  static String? _errorText(Map<String, dynamic> json) {
-    final error = json['error'];
-    if (error is String && error.isNotEmpty) return error;
-    if (error is Map) {
-      final message = error['message'];
-      if (message is String && message.isNotEmpty) return message;
-    }
-    if (json['type'] == 'error') {
-      final message = json['message'];
-      if (message is String && message.isNotEmpty) return message;
-    }
-    return null;
-  }
+  static String? _errorText(Map<String, dynamic> json) =>
+      extractJsonErrorMessage(
+        json,
+        acceptTopLevelMessage: false,
+        requireErrorTypeForTopLevelMessage: true,
+      );
 
   static bool _isTransient(Map<String, dynamic> json) {
     final error = json['error'];

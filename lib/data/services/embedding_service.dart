@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 统一文本向量化 (Embedding) 客户端
@@ -367,23 +368,13 @@ class EmbeddingService {
     }
   }
 
-  static String _extractErrorMessage(String body) {
-    try {
-      final decoded = jsonDecode(body);
-      if (decoded is Map<String, dynamic>) {
-        final err = decoded['error'];
-        if (err is Map<String, dynamic> && err['message'] is String) {
-          return (err['message'] as String).trim();
-        }
-        if (err is String && err.trim().isNotEmpty) return err.trim();
-        if (decoded['message'] is String) {
-          return (decoded['message'] as String).trim();
-        }
-      }
-    } catch (_) {}
-    final trimmed = body.trim();
-    return trimmed.length > 160 ? '${trimmed.substring(0, 160)}…' : trimmed;
-  }
+  static String _extractErrorMessage(String body) => extractHttpErrorMessage(
+    body,
+    trimMessage: true,
+    allowEmptyMessage: true,
+    maxFallbackLength: 160,
+    truncationSuffix: '…',
+  );
 
   void dispose() => _client.close();
 }
