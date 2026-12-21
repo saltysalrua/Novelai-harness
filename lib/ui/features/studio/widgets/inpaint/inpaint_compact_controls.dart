@@ -602,12 +602,17 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                     SizedBox(
                                       width: 14,
                                       height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                              ctaFg,
-                                            ),
+                                      child: Center(
+                                        child: AppMatrixDotLoader(
+                                          variant: AppMatrixDotVariant.orbit,
+                                          rounded: true,
+                                          dotSize: 2.0,
+                                          gap: 1.5,
+                                          baseColor: ctaFg.withValues(
+                                            alpha: 0.28,
+                                          ),
+                                          activeColor: ctaFg,
+                                        ),
                                       ),
                                     )
                                   else

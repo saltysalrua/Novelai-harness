@@ -719,9 +719,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       isCard: false,
       headerPadding: const EdgeInsets.symmetric(vertical: 6),
       contentPadding: const EdgeInsets.only(top: 4),
-      trailing: IconButton(
-        icon: const Icon(Icons.copy_rounded, size: 14),
-        visualDensity: VisualDensity.compact,
+      trailing: AppIconButton(
+        icon: Icons.copy_rounded,
+        size: 26,
+        iconSize: 14,
+        variant: AppIconButtonVariant.ghost,
         tooltip: l10n.metadataCopyRawTooltip,
         onPressed: () => _copyText(rawJson, l10n.metadataCopiedRaw),
       ),

@@ -2826,5 +2826,7 @@
   "sessionMoreActions": "More actions",
   "resizeDecreaseTooltip": "Decrease size",
   "resizeResetTooltip": "Reset size",
-  "resizeIncreaseTooltip": "Increase size"
+  "resizeIncreaseTooltip": "Increase size",
+  "settingsKeyFieldShowTooltip": "Show key",
+  "settingsKeyFieldHideTooltip": "Hide key"
 }

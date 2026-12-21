@@ -436,12 +436,10 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                           ),
                           child: _loadingResource
                               ? const Center(
-                                  child: SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                  child: AppMatrixDotLoader(
+                                    variant: AppMatrixDotVariant.orbit,
+                                    dotSize: 2.5,
+                                    gap: 2.0,
                                   ),
                                 )
                               : _previewResourceImage != null
