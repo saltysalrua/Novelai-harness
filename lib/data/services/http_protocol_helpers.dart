@@ -47,7 +47,7 @@ String? extractJsonErrorMessage(
 
   if (checkNestedResponseError) {
     final response = json['response'];
-    if (response is Map) {
+    if (response is Map<Object?, Object?>) {
       final nested = formatJsonErrorValue(
         response['error'],
         includeStatusPrefix: includeStatusPrefix,
@@ -167,7 +167,7 @@ String? formatJsonErrorValue(
     final value = trimMessage ? errObj.trim() : errObj;
     if (value.isNotEmpty) return value;
   }
-  if (errObj is Map) {
+  if (errObj is Map<Object?, Object?>) {
     return _formatErrorMap(
       errObj,
       includeStatusPrefix: includeStatusPrefix,
@@ -179,7 +179,7 @@ String? formatJsonErrorValue(
 }
 
 String? _formatErrorMap(
-  Map<dynamic, dynamic> map, {
+  Map<Object?, Object?> map, {
   required bool includeStatusPrefix,
   required bool trimMessage,
   required bool allowEmptyMessage,

@@ -2,7 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:novelai_harness/data/services/image_binary_helpers.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 
 /// 轻量级图片宽高比探测器：只读取文件头字节解析真实分辨率，
 /// 不解码完整像素，供词库瀑布流以零留白、零裁切方式展示完整图片。

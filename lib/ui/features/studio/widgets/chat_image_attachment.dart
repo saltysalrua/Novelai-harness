@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/data/services/image_binary_helpers.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
