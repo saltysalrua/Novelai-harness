@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_haptics.dart';
@@ -8,6 +9,7 @@ import '../theme/theme_context_extensions.dart';
 import 'app_badge.dart';
 import 'app_icon_label.dart';
 import 'app_tactile_pressable.dart';
+import 'sliding_pill_indicator_mixin.dart';
 
 part 'app_segmented_cards.dart';
 
@@ -120,30 +122,19 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
 }
 
 class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        SlidingPillIndicatorMixin<AppSegmentedPillBar<T>> {
   final GlobalKey _stackKey = GlobalKey();
   late List<GlobalKey> _itemKeys;
-  late final AnimationController _slideController;
-  late final CurvedAnimation _curvedAnimation;
 
   List<Rect> _itemRects = const [];
-  Rect? _fromRect;
-  Rect? _toRect;
-  bool _measureScheduled = false;
 
   @override
   void initState() {
     super.initState();
     _itemKeys = List.generate(widget.items.length, (_) => GlobalKey());
-    _slideController = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.segmentGlide,
-    );
-    _curvedAnimation = CurvedAnimation(
-      parent: _slideController,
-      curve: AppMotionCurves.segmentSnap,
-    );
-    _scheduleMeasure(animate: false);
+    schedulePillMeasure(animate: false);
   }
 
   int? _hitTestSegmentIndex(Offset localPosition) {
@@ -192,41 +183,17 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     }
 
     if (widget.selectedValue != oldWidget.selectedValue) {
-      final currentVisualRect = _currentVisualRect();
-      _scheduleMeasure(animate: true, fromOverride: currentVisualRect);
+      schedulePillMeasure(animate: true, fromOverride: currentPillVisualRect());
     } else if (widget.items.length != oldWidget.items.length ||
         widget.expand != oldWidget.expand ||
         widget.spacing != oldWidget.spacing ||
         widget.variant != oldWidget.variant) {
-      _scheduleMeasure(animate: false);
+      schedulePillMeasure(animate: false);
     }
   }
 
   @override
-  void dispose() {
-    _curvedAnimation.dispose();
-    _slideController.dispose();
-    super.dispose();
-  }
-
-  Rect? _currentVisualRect() {
-    if (_fromRect != null && _toRect != null && _slideController.isAnimating) {
-      return Rect.lerp(_fromRect, _toRect, _curvedAnimation.value);
-    }
-    return _toRect;
-  }
-
-  void _scheduleMeasure({required bool animate, Rect? fromOverride}) {
-    if (_measureScheduled && !animate) return;
-    _measureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureScheduled = false;
-      if (!mounted) return;
-      _syncIndicator(animate: animate, fromOverride: fromOverride);
-    });
-  }
-
-  void _syncIndicator({required bool animate, Rect? fromOverride}) {
+  void onMeasurePillIndicator({required bool animate, Rect? fromOverride}) {
     final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     if (stackBox == null || !stackBox.hasSize) return;
 
@@ -249,52 +216,20 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? measuredRects[selectedIndex]
         : null;
 
-    if (targetRect == null) {
-      if (_toRect != null || _fromRect != null || _itemRects.isNotEmpty) {
-        setState(() {
-          _itemRects = measuredRects;
-          _fromRect = null;
-          _toRect = null;
-        });
-      }
-      return;
-    }
-
-    final disableAnimations = AppMotion.shouldReduceMotion(context);
-    final startRect = fromOverride ?? _toRect;
-
-    if (!animate || disableAnimations || startRect == null) {
-      _slideController.stop();
-      setState(() {
-        _itemRects = measuredRects;
-        _fromRect = targetRect;
-        _toRect = targetRect;
-      });
-      _slideController.value = 1.0;
-      return;
-    }
-
-    if (startRect == targetRect) {
-      if (measuredRects.length != _itemRects.length) {
-        setState(() => _itemRects = measuredRects);
-      }
-      return;
-    }
-
-    setState(() {
-      _itemRects = measuredRects;
-      _fromRect = startRect;
-      _toRect = targetRect;
-    });
-    _slideController.forward(from: 0.0);
+    applyPillTargetRect(
+      targetRect,
+      animate: animate,
+      fromOverride: fromOverride,
+      onStateUpdate: () => _itemRects = measuredRects,
+      hasExtraChange: !listEquals(measuredRects, _itemRects),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final disableAnimations = AppMotion.shouldReduceMotion(context);
-    final hasMeasured =
-        _itemRects.length == widget.items.length && _toRect != null;
+    final hasMeasured = _itemRects.length == widget.items.length && hasPillRect;
 
     final selectedIndex = widget.items.indexWhere(
       (item) => item.value == widget.selectedValue,
@@ -329,7 +264,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
 
     final Widget stack = NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
-        _scheduleMeasure(animate: false);
+        schedulePillMeasure(animate: false);
         return false;
       },
       child: SizeChangedLayoutNotifier(
@@ -352,11 +287,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
               ),
             if (hasMeasured)
               AnimatedBuilder(
-                animation: _curvedAnimation,
+                animation: pillAnimation,
                 builder: (context, _) {
-                  final rect = (_fromRect != null && _toRect != null)
-                      ? Rect.lerp(_fromRect, _toRect, _curvedAnimation.value)
-                      : _toRect;
+                  final rect = renderedPillRect;
                   if (rect == null) return const SizedBox.shrink();
 
                   if (widget.variant == AppPillVariant.underline) {
@@ -682,97 +615,47 @@ class AppSlidingSelectionBar extends StatefulWidget {
 }
 
 class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        SlidingPillIndicatorMixin<AppSlidingSelectionBar> {
   final GlobalKey _stackKey = GlobalKey();
   late List<GlobalKey> _itemKeys;
-  late final AnimationController _slideController;
-  late CurvedAnimation _curvedAnimation;
 
-  Rect? _fromRect;
-  Rect? _toRect;
-  bool _measureScheduled = false;
-  bool _pendingAnimate = false;
-  Rect? _pendingFromOverride;
+  @override
+  Duration get pillSlideDuration => widget.duration;
+
+  @override
+  Curve get pillSlideCurve => widget.curve;
 
   @override
   void initState() {
     super.initState();
     _itemKeys = List.generate(widget.children.length, (_) => GlobalKey());
-    _slideController = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
-    _curvedAnimation = CurvedAnimation(
-      parent: _slideController,
-      curve: widget.curve,
-    );
-    _scheduleMeasure(animate: false);
+    schedulePillMeasure(animate: false);
   }
 
   @override
   void didUpdateWidget(covariant AppSlidingSelectionBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.duration != oldWidget.duration) {
-      _slideController.duration = widget.duration;
-    }
-    if (widget.curve != oldWidget.curve) {
-      _curvedAnimation.dispose();
-      _curvedAnimation = CurvedAnimation(
-        parent: _slideController,
-        curve: widget.curve,
-      );
+    if (widget.duration != oldWidget.duration ||
+        widget.curve != oldWidget.curve) {
+      updatePillAnimation(duration: widget.duration, curve: widget.curve);
     }
     if (widget.children.length != _itemKeys.length) {
       _itemKeys = List.generate(widget.children.length, (_) => GlobalKey());
     }
 
     if (widget.selectedIndex != oldWidget.selectedIndex) {
-      final currentVisualRect = _currentVisualRect();
-      _scheduleMeasure(animate: true, fromOverride: currentVisualRect);
+      schedulePillMeasure(animate: true, fromOverride: currentPillVisualRect());
     } else if (widget.children.length != oldWidget.children.length ||
         widget.expand != oldWidget.expand ||
         widget.spacing != oldWidget.spacing) {
-      _scheduleMeasure(animate: false);
+      schedulePillMeasure(animate: false);
     }
   }
 
   @override
-  void dispose() {
-    _curvedAnimation.dispose();
-    _slideController.dispose();
-    super.dispose();
-  }
-
-  Rect? _currentVisualRect() {
-    if (_fromRect != null && _toRect != null && _slideController.isAnimating) {
-      return Rect.lerp(_fromRect, _toRect, _curvedAnimation.value);
-    }
-    return _toRect;
-  }
-
-  void _scheduleMeasure({required bool animate, Rect? fromOverride}) {
-    if (_measureScheduled) {
-      if (animate) {
-        _pendingAnimate = true;
-        _pendingFromOverride = fromOverride;
-      }
-      return;
-    }
-    _measureScheduled = true;
-    _pendingAnimate = animate;
-    _pendingFromOverride = fromOverride;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final shouldAnimate = _pendingAnimate;
-      final overrideRect = _pendingFromOverride;
-      _measureScheduled = false;
-      _pendingAnimate = false;
-      _pendingFromOverride = null;
-      if (!mounted) return;
-      _syncIndicator(animate: shouldAnimate, fromOverride: overrideRect);
-    });
-  }
-
-  Rect? _measureSelectedRect() {
+  Rect? measurePillTargetRect() {
     final index = widget.selectedIndex;
     if (index < 0 || index >= _itemKeys.length) {
       return null;
@@ -790,49 +673,6 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
 
     final topLeft = itemBox.localToGlobal(Offset.zero, ancestor: stackBox);
     return topLeft & itemBox.size;
-  }
-
-  void _syncIndicator({required bool animate, Rect? fromOverride}) {
-    final targetRect = _measureSelectedRect();
-    if (targetRect == null) {
-      if (_toRect != null || _fromRect != null) {
-        setState(() {
-          _fromRect = null;
-          _toRect = null;
-        });
-      }
-      return;
-    }
-
-    final disableAnimations = AppMotion.shouldReduceMotion(context);
-    final startRect = fromOverride ?? _toRect;
-
-    if (!animate || disableAnimations || startRect == null) {
-      // 布局尺寸微调（如滚动条显隐）若发生在滑动动画进行中，仅修正终点矩形而不掐断动画
-      if (!disableAnimations &&
-          _slideController.isAnimating &&
-          startRect != null) {
-        if (_toRect != targetRect) {
-          setState(() => _toRect = targetRect);
-        }
-        return;
-      }
-      _slideController.stop();
-      setState(() {
-        _fromRect = targetRect;
-        _toRect = targetRect;
-      });
-      _slideController.value = 1.0;
-      return;
-    }
-
-    if (startRect == targetRect) return;
-
-    setState(() {
-      _fromRect = startRect;
-      _toRect = targetRect;
-    });
-    _slideController.forward(from: 0.0);
   }
 
   int? _hitTestChildIndex(Offset localPosition) {
@@ -890,7 +730,7 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
 
     final Widget stack = NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
-        _scheduleMeasure(animate: false);
+        schedulePillMeasure(animate: false);
         return false;
       },
       child: SizeChangedLayoutNotifier(
@@ -899,11 +739,9 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
           clipBehavior: Clip.none,
           children: [
             AnimatedBuilder(
-              animation: _curvedAnimation,
+              animation: pillAnimation,
               builder: (context, _) {
-                final rect = (_fromRect != null && _toRect != null)
-                    ? Rect.lerp(_fromRect, _toRect, _curvedAnimation.value)
-                    : _toRect;
+                final rect = renderedPillRect;
                 if (rect == null) return const SizedBox.shrink();
 
                 return Positioned(

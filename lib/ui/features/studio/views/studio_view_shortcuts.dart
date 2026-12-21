@@ -2,16 +2,6 @@ part of 'studio_view.dart';
 
 /// 工作台全局快捷键分发、双击 ESC 回溯与全局 Ctrl+V 剪贴板粘贴路由
 extension _StudioViewShortcuts on _StudioViewState {
-  bool _isTypingText() {
-    final currentFocus = FocusManager.instance.primaryFocus;
-    if (currentFocus == null || currentFocus.context == null) return false;
-    final widget = currentFocus.context!.widget;
-    if (widget is EditableText) return true;
-    return currentFocus.context!
-            .findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-  }
-
   bool _handleGlobalKeyEvents(KeyEvent event) {
     // 仅处理按下与长按重复；ESC 重复必须一并吞掉，否则会穿透到根级
     // 双击 ESC 判定，长按 ESC 误触发回溯视图
@@ -28,7 +18,7 @@ extension _StudioViewShortcuts on _StudioViewState {
 
     // 当处于批注模式时：
     if (_viewModel.board.isAnnotatingImage) {
-      if (_isTypingText()) return false;
+      if (isEditingTextFocus()) return false;
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         if (event is KeyDownEvent) {
           _viewModel.board.setAnnotatingImage(false);
@@ -39,7 +29,7 @@ extension _StudioViewShortcuts on _StudioViewState {
 
     // 当处于角色或水印位置编辑模式时：
     if (_viewModel.workbench.isEditingCharacterPositions) {
-      if (_isTypingText()) return false;
+      if (isEditingTextFocus()) return false;
 
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.arrowLeft ||
@@ -62,7 +52,7 @@ extension _StudioViewShortcuts on _StudioViewState {
     }
 
     if (_viewModel.canvas.isEditingWatermarkPosition) {
-      if (_isTypingText()) return false;
+      if (isEditingTextFocus()) return false;
       final key = event.logicalKey;
       if (key == LogicalKeyboardKey.escape) {
         if (event is KeyDownEvent) {
@@ -79,7 +69,7 @@ extension _StudioViewShortcuts on _StudioViewState {
     if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyV) {
       final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
       if (isTopRoute &&
-          !_isTypingText() &&
+          !isEditingTextFocus() &&
           !_viewModel.workbench.isEditingCharacterPositions &&
           !_viewModel.canvas.isEditingWatermarkPosition &&
           !_viewModel.board.isAnnotatingImage) {
@@ -118,7 +108,7 @@ extension _StudioViewShortcuts on _StudioViewState {
       } else {
         isZoomKey = false;
       }
-      if (isZoomKey && !_isTypingText()) {
+      if (isZoomKey && !isEditingTextFocus()) {
         if (key == LogicalKeyboardKey.equal ||
             key == LogicalKeyboardKey.numpadAdd) {
           _viewModel.layout.zoomInUi();
