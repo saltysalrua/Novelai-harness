@@ -39,6 +39,9 @@ class PromptComboCard extends StatelessWidget {
   /// 窄屏/多列高密度模式：缩减内边距与字号，将操作区拆分为「应用」与「分类+工具」两行以避免按钮挤压截断。
   final bool compact;
 
+  /// 预览图异步探测到新宽高比或确认缺失时的回调，用于同步父级瀑布流高度缓存
+  final ValueChanged<double?>? onPreviewAspectRatioResolved;
+
   const PromptComboCard({
     super.key,
     required this.combo,
@@ -57,6 +60,7 @@ class PromptComboCard extends StatelessWidget {
     required this.onDelete,
     this.loadImage = true,
     this.compact = false,
+    this.onPreviewAspectRatioResolved,
   });
 
   void _copyToClipboard(BuildContext context) {
@@ -498,6 +502,7 @@ class PromptComboCard extends StatelessWidget {
               path: rawPath,
               decodeMaxSide: _previewDecodeMaxSide,
               loadImage: loadImage,
+              onAspectRatioResolved: onPreviewAspectRatioResolved,
             ),
 
           Padding(

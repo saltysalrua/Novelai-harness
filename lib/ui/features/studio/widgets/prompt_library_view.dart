@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -89,6 +90,33 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   List<String> _cachedCategories = const [];
   Map<String, int> _cachedCategoryCounts = const {};
   List<PromptComboEntry> _cachedFilteredEntries = const [];
+  Map<String, PromptComboEntry> _cachedEntryById = const {};
+
+  // 画廊分组与关联词条映射缓存
+  List<PromptComboEntry>? _cachedGalleryFilteredRef;
+  Map<String, PromptComboEntry>? _cachedGalleryEntryByIdRef;
+  bool? _cachedGroupBySeries;
+  String? _cachedGalleryActiveSeries;
+  PromptLibrarySortMode? _cachedGallerySortMode;
+  String? _cachedGallerySearchQuery;
+  List<_GalleryCardItem> _cachedGalleryItems = const [];
+  Map<String, List<PromptComboEntry>> _cachedLinkedEntriesById = const {};
+
+  // 待整理区过滤缓存
+  List<PromptInboxItem>? _cachedInboxSourceRef;
+  String? _cachedInboxQuery;
+  List<PromptInboxItem> _cachedFilteredInbox = const [];
+
+  // 瀑布流分列几何缓存与实测卡片高度表
+  bool _isVirtualizationActive = false;
+  final _MasonryLayoutCache<_GalleryCardItem> _galleryLayoutCache =
+      _MasonryLayoutCache<_GalleryCardItem>();
+  final _MasonryLayoutCache<PromptInboxItem> _inboxLayoutCache =
+      _MasonryLayoutCache<PromptInboxItem>();
+  double _measuredColumnWidth = -1.0;
+  final Map<String, double> _measuredCardHeights = <String, double>{};
+  int _masonryHeightVersion = 0;
+  bool _masonryRelayoutScheduled = false;
 
   // 语义+重排防抖异步增强状态（先立即展示本地词法命中，停顿后平滑升级排序）
   Timer? _semanticDebounceTimer;
@@ -106,7 +134,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 
   void _onGridScrolled() {
-    if (!_gridScrollController.hasClients) return;
+    if (!_isVirtualizationActive || !_gridScrollController.hasClients) return;
     final nextBucket = (_gridScrollController.offset / 320.0).floor();
     if (nextBucket != _scrollBucket.value) {
       _scrollBucket.value = nextBucket;
@@ -182,6 +210,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       }
       _cachedCategories = catSet.toList(growable: false);
       _cachedCategoryCounts = counts;
+      _cachedEntryById = <String, PromptComboEntry>{
+        for (final e in entries)
+          if (e.id.isNotEmpty) e.id: e,
+      };
     }
 
     final sortMode = widget.viewModel.library.sortMode;
@@ -727,21 +759,30 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 
   List<PromptInboxItem> _filterInboxItems(List<PromptInboxItem> items) {
+    if (identical(_cachedInboxSourceRef, items) &&
+        _cachedInboxQuery == _searchQuery) {
+      return _cachedFilteredInbox;
+    }
     final q = _searchQuery.toLowerCase();
-    if (q.isEmpty) return items;
-    return items
-        .where((item) {
-          if (item.prompt.toLowerCase().contains(q)) return true;
-          if (item.negativePrompt.toLowerCase().contains(q)) return true;
-          if (item.note?.toLowerCase().contains(q) == true) return true;
-          return item.characterPrompts.any(
-            (c) =>
-                c.name.toLowerCase().contains(q) ||
-                c.prompt.toLowerCase().contains(q) ||
-                c.negativePrompt.toLowerCase().contains(q),
-          );
-        })
-        .toList(growable: false);
+    final filtered = q.isEmpty
+        ? items
+        : items
+              .where((item) {
+                if (item.prompt.toLowerCase().contains(q)) return true;
+                if (item.negativePrompt.toLowerCase().contains(q)) return true;
+                if (item.note?.toLowerCase().contains(q) == true) return true;
+                return item.characterPrompts.any(
+                  (c) =>
+                      c.name.toLowerCase().contains(q) ||
+                      c.prompt.toLowerCase().contains(q) ||
+                      c.negativePrompt.toLowerCase().contains(q),
+                );
+              })
+              .toList(growable: false);
+    _cachedInboxSourceRef = items;
+    _cachedInboxQuery = _searchQuery;
+    _cachedFilteredInbox = filtered;
+    return filtered;
   }
 
   @override
@@ -806,14 +847,23 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
               Expanded(
                 child: _isInboxSelected
                     ? (filteredInbox.isEmpty
-                          ? _buildInboxEmptyState(
-                              context,
-                              allInboxItems.isEmpty,
-                            )
+                          ? () {
+                              _isVirtualizationActive = false;
+                              return _buildInboxEmptyState(
+                                context,
+                                allInboxItems.isEmpty,
+                              );
+                            }()
                           : _buildInboxMasonryGallery(filteredInbox))
                     : (filtered.isEmpty
-                          ? _buildEmptyState(context, allEntries.isEmpty)
-                          : _buildMasonryGallery(filtered, allEntries)),
+                          ? () {
+                              _isVirtualizationActive = false;
+                              return _buildEmptyState(
+                                context,
+                                allEntries.isEmpty,
+                              );
+                            }()
+                          : _buildMasonryGallery(filtered)),
               ),
             ],
           ),

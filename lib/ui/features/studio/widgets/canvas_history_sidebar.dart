@@ -77,6 +77,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   final ValueNotifier<int> _scrollBucket = ValueNotifier<int>(0);
   bool _didAutoScrollToSelected = false;
   double? _pendingSelectedTopY;
+  bool _isVirtualizationActive = false;
 
   // 瀑布流布局缓存：仅当画廊内容、选中项、生成态或列宽变化时才重算两列几何
   ({
@@ -121,6 +122,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     if (_hasScrolledNotifier.value != scrolled) {
       _hasScrolledNotifier.value = scrolled;
     }
+    if (!_isVirtualizationActive) return;
     final bucket = (offset / _scrollBucketExtent).floor();
     if (_scrollBucket.value != bucket) {
       _scrollBucket.value = bucket;
@@ -369,6 +371,8 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     final gallery = widget.viewModel.canvas.gallery;
     final isGenerating = widget.viewModel.isGenerating;
     final itemCount = isGenerating ? gallery.length + 1 : gallery.length;
+    final useVirtualization = itemCount > _virtualizeThreshold;
+    _isVirtualizationActive = useVirtualization;
     final maxGridHeight = math.max(96.0, widget.maxHeight - _headerHeight);
 
     return AppFloatingDock(
@@ -396,7 +400,30 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
             final naturalGridHeight =
                 _gridTopPadding + _gridBottomPadding + layout.contentHeight;
             final viewportHeight = math.min(naturalGridHeight, maxGridHeight);
-            final useVirtualization = itemCount > _virtualizeThreshold;
+
+            Widget buildGridRow({
+              required double renderTop,
+              required double renderBottom,
+            }) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var c = 0; c < _crossAxisCount; c++) ...[
+                    if (c > 0) const SizedBox(width: _gridSpacing),
+                    Expanded(
+                      child: _buildMasonryColumn(
+                        layout.columns[c],
+                        useVirtualization: useVirtualization,
+                        renderTop: renderTop,
+                        renderBottom: renderBottom,
+                        isGenerating: isGenerating,
+                        galleryLength: gallery.length,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
 
             body = SizedBox(
               height: viewportHeight,
@@ -408,32 +435,29 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
                   _gridHorizontalPadding,
                   _gridBottomPadding,
                 ),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _scrollBucket,
-                  builder: (context, bucket, _) {
-                    final approxOffset = bucket * _scrollBucketExtent;
-                    final renderTop = approxOffset - 480.0;
-                    final renderBottom = approxOffset + viewportHeight + 480.0;
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (var c = 0; c < _crossAxisCount; c++) ...[
-                          if (c > 0) const SizedBox(width: _gridSpacing),
-                          Expanded(
-                            child: _buildMasonryColumn(
-                              layout.columns[c],
-                              useVirtualization: useVirtualization,
-                              renderTop: renderTop,
-                              renderBottom: renderBottom,
-                              isGenerating: isGenerating,
-                              galleryLength: gallery.length,
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                  },
-                ),
+                child: useVirtualization
+                    ? ValueListenableBuilder<int>(
+                        valueListenable: _scrollBucket,
+                        builder: (context, bucket, _) {
+                          final effectiveBucket = _scrollController.hasClients
+                              ? (_scrollController.offset / _scrollBucketExtent)
+                                    .floor()
+                              : bucket;
+                          final approxOffset =
+                              effectiveBucket * _scrollBucketExtent;
+                          final renderTop = approxOffset - 480.0;
+                          final renderBottom =
+                              approxOffset + viewportHeight + 480.0;
+                          return buildGridRow(
+                            renderTop: renderTop,
+                            renderBottom: renderBottom,
+                          );
+                        },
+                      )
+                    : buildGridRow(
+                        renderTop: double.negativeInfinity,
+                        renderBottom: double.infinity,
+                      ),
               ),
             );
           }

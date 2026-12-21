@@ -23,6 +23,7 @@ class PromptInboxCard extends StatelessWidget {
   final VoidCallback onDelete;
   final bool loadImage;
   final bool compact;
+  final ValueChanged<double?>? onPreviewAspectRatioResolved;
 
   const PromptInboxCard({
     super.key,
@@ -33,6 +34,7 @@ class PromptInboxCard extends StatelessWidget {
     required this.onDelete,
     this.loadImage = true,
     this.compact = false,
+    this.onPreviewAspectRatioResolved,
   });
 
   void _copyToClipboard(BuildContext context) {
@@ -108,6 +110,7 @@ class PromptInboxCard extends StatelessWidget {
               path: rawPath,
               decodeMaxSide: _previewDecodeMaxSide,
               loadImage: loadImage,
+              onAspectRatioResolved: onPreviewAspectRatioResolved,
             ),
           Padding(
             padding: compact

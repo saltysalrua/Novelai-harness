@@ -7,6 +7,7 @@ import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 词库/待整理区共用的自然比例预览图：零留白、零裁切，缺失时静默收起。
@@ -14,12 +15,14 @@ class PromptNaturalPreviewImage extends StatefulWidget {
   final String path;
   final int decodeMaxSide;
   final bool loadImage;
+  final ValueChanged<double?>? onAspectRatioResolved;
 
   const PromptNaturalPreviewImage({
     super.key,
     required this.path,
     required this.decodeMaxSide,
     required this.loadImage,
+    this.onAspectRatioResolved,
   });
 
   @override
@@ -58,26 +61,35 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
       return;
     }
     _aspectRatio = null;
-    PromptImageProbe.probeFile(widget.path).then((ratio) {
-      if (!mounted) return;
-      if (ratio == null) {
-        setState(() => _failed = true);
-      } else if (_aspectRatio != ratio) {
-        setState(() => _aspectRatio = ratio);
-      }
-    });
+    final targetPath = widget.path;
+    unawaited(
+      PromptImageProbe.probeFile(targetPath).then((ratio) {
+        if (!mounted || widget.path != targetPath) return;
+        if (ratio == null) {
+          setState(() => _failed = true);
+          widget.onAspectRatioResolved?.call(null);
+        } else if (_aspectRatio != ratio) {
+          setState(() => _aspectRatio = ratio);
+          widget.onAspectRatioResolved?.call(ratio);
+        }
+      }),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (_failed) return const SizedBox.shrink();
-    final colors = context.colors;
     final ratio = (_aspectRatio ?? 1.0).clamp(0.45, 2.2);
 
-    if (!widget.loadImage) {
+    if (!widget.loadImage || _aspectRatio == null) {
       return AspectRatio(
         aspectRatio: ratio,
-        child: ColoredBox(color: colors.elevatedBackground),
+        child: AppSkeletonBox(
+          width: double.infinity,
+          height: double.infinity,
+          radius: 0,
+          animate: widget.loadImage,
+        ),
       );
     }
 
@@ -97,7 +109,11 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
         gaplessPlayback: true,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (wasSynchronouslyLoaded || frame != null) return child;
-          return ColoredBox(color: colors.elevatedBackground);
+          return const AppSkeletonBox(
+            width: double.infinity,
+            height: double.infinity,
+            radius: 0,
+          );
         },
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       ),
