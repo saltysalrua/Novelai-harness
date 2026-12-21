@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
-import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -23,22 +23,30 @@ class TagBrowserDialog extends StatefulWidget {
   /// 是否显示中文释义 (设置项控制)
   final bool showTranslation;
 
+  /// 标签查询回调（未注入时默认走 TagSearchController.shared）
+  final Future<List<TagSuggestion>> Function(String query, {int limit})?
+  onSearchTags;
+
   const TagBrowserDialog({
     super.key,
     required this.onTagSelected,
     this.showTranslation = true,
+    this.onSearchTags,
   });
 
   static Future<void> show(
     BuildContext context, {
     required ValueChanged<String> onTagSelected,
     bool showTranslation = true,
+    Future<List<TagSuggestion>> Function(String query, {int limit})?
+    onSearchTags,
   }) {
     return AppDialogScaffold.show(
       context: context,
       builder: (ctx) => TagBrowserDialog(
         onTagSelected: onTagSelected,
         showTranslation: showTranslation,
+        onSearchTags: onSearchTags,
       ),
     );
   }
@@ -88,7 +96,9 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
     }
 
     // AppSearchField 已自带 120ms 防抖，这里直接检索并用递增序号防过期结果覆盖
-    final results = await TagDictionaryService.instance.search(q, limit: 30);
+    final results =
+        await (widget.onSearchTags ??
+            TagSearchController.shared.searchOfflineTags)(q, limit: 30);
     if (!mounted || seq != _searchSeq) return;
     setState(() {
       _searchResults = results;

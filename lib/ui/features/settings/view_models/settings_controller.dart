@@ -1,0 +1,156 @@
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
+import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
+import 'package:novelai_harness/data/services/media_store_service.dart';
+import 'package:novelai_harness/data/services/models_dev_catalog.dart';
+import 'package:novelai_harness/data/services/preset_transfer_service.dart';
+import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+
+/// 设置域独立领域控制器：收敛设置页及其子弹窗涉及的全部数据层服务调用，
+/// 使 `lib/ui/features/settings/` 下的视图与组件保持纯声明式与回调驱动。
+class SettingsController {
+  SettingsController({
+    DanbooruVectorIndexService? danbooruVectorIndexService,
+    EmbeddingService? embeddingService,
+    RerankService? rerankService,
+    LlmModelFetcher? modelFetcher,
+    ModelsDevCatalog? modelsDevCatalog,
+    MediaStoreService? mediaStoreService,
+    TagDictionaryService? tagDictionaryService,
+    TagDictionaryUpdateService? tagDictionaryUpdateService,
+  }) : _danbooruVectorIndexService =
+           danbooruVectorIndexService ?? DanbooruVectorIndexService.instance,
+       _embeddingService = embeddingService ?? EmbeddingService.instance,
+       _rerankService = rerankService ?? RerankService.instance,
+       _modelFetcher = modelFetcher ?? LlmModelFetcher(),
+       _ownsModelFetcher = modelFetcher == null,
+       _modelsDevCatalog = modelsDevCatalog ?? ModelsDevCatalog.instance,
+       _mediaStoreService = mediaStoreService ?? MediaStoreService.instance,
+       _tagDictionaryService =
+           tagDictionaryService ?? TagDictionaryService.instance,
+       _tagDictionaryUpdateService =
+           tagDictionaryUpdateService ?? TagDictionaryUpdateService.instance;
+
+  final DanbooruVectorIndexService _danbooruVectorIndexService;
+  final EmbeddingService _embeddingService;
+  final RerankService _rerankService;
+  final LlmModelFetcher _modelFetcher;
+  final bool _ownsModelFetcher;
+  final ModelsDevCatalog _modelsDevCatalog;
+  final MediaStoreService _mediaStoreService;
+  final TagDictionaryService _tagDictionaryService;
+  final TagDictionaryUpdateService _tagDictionaryUpdateService;
+
+  // ---------------------------------------------------------------------------
+  // Danbooru 向量底包
+  // ---------------------------------------------------------------------------
+
+  Future<DanbooruVectorIndexInfo?> getInstalledDanbooruVectorInfo() =>
+      _danbooruVectorIndexService.getInstalledInfo();
+
+  Future<DanbooruVectorIndexInfo> installDanbooruVectorFromLocalFile(
+    String filePath,
+  ) => _danbooruVectorIndexService.installFromLocalFile(filePath);
+
+  Future<void> deleteInstalledDanbooruVectorIndex() =>
+      _danbooruVectorIndexService.deleteInstalledIndex();
+
+  Future<List<DanbooruVectorPackOption>> fetchAvailableDanbooruVectorPacks() =>
+      _danbooruVectorIndexService.fetchAvailablePacks();
+
+  Future<DanbooruVectorIndexInfo> installDanbooruVectorFromUrl(
+    String url, {
+    String? expectedSha256,
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) => _danbooruVectorIndexService.installFromUrl(
+    url,
+    expectedSha256: expectedSha256,
+    onProgress: onProgress,
+  );
+
+  // ---------------------------------------------------------------------------
+  // 语义检索连通性测试 (Embedding / Rerank)
+  // ---------------------------------------------------------------------------
+
+  Future<int> testEmbeddingConnection(SemanticSearchConfig config) =>
+      _embeddingService.testConnection(config);
+
+  Future<double> testRerankConnection(SemanticSearchConfig config) =>
+      _rerankService.testConnection(config);
+
+  // ---------------------------------------------------------------------------
+  // 远程 LLM 模型拉取与 models.dev 目录
+  // ---------------------------------------------------------------------------
+
+  Future<RemoteModelFetchResult> fetchRemoteModels({
+    required String baseUrl,
+    required LlmProtocol protocol,
+    required String apiKey,
+    List<LlmModelConfig> existingModels = const [],
+    LlmCacheConfig defaultCacheConfig = const LlmCacheConfig(),
+  }) => _modelFetcher.fetchRemoteModels(
+    baseUrl: baseUrl,
+    protocol: protocol,
+    apiKey: apiKey,
+    existingModels: existingModels,
+    defaultCacheConfig: defaultCacheConfig,
+  );
+
+  bool get isModelsDevCatalogLoaded => _modelsDevCatalog.isLoaded;
+
+  Future<bool> ensureModelsDevCatalogLoaded() =>
+      _modelsDevCatalog.ensureLoaded();
+
+  // ---------------------------------------------------------------------------
+  // Android MediaStore / SAF 导出目录
+  // ---------------------------------------------------------------------------
+
+  bool get isMediaStoreSupported => _mediaStoreService.isSupported;
+
+  Future<SafDirectoryInfo?> verifyExportDirectory(String uri) =>
+      _mediaStoreService.verifyExportDirectory(uri);
+
+  Future<SafDirectoryInfo?> pickExportDirectory() =>
+      _mediaStoreService.pickExportDirectory();
+
+  // ---------------------------------------------------------------------------
+  // 离线 Danbooru 标签词典与热更新
+  // ---------------------------------------------------------------------------
+
+  int get tagDictionaryCount => _tagDictionaryService.count;
+
+  Future<TagDictMeta?> loadTagDictionaryMeta() =>
+      _tagDictionaryUpdateService.loadMeta();
+
+  Future<TagDictUpdateResult> updateTagDictionaryNow({
+    void Function(String stage)? onStatus,
+  }) => _tagDictionaryUpdateService.updateNow(onStatus: onStatus);
+
+  // ---------------------------------------------------------------------------
+  // Agent 预设 JSON 导入/导出
+  // ---------------------------------------------------------------------------
+
+  List<AgentPreset> decodePresets(
+    String source, {
+    required Iterable<AgentPreset> existing,
+    required Iterable<String> availableToolNames,
+  }) => PresetTransferService.decode(
+    source,
+    existing: existing,
+    availableToolNames: availableToolNames,
+  );
+
+  String encodePreset(AgentPreset preset) =>
+      PresetTransferService.encode(preset);
+
+  void dispose() {
+    if (_ownsModelFetcher) {
+      _modelFetcher.close();
+    }
+  }
+}

@@ -12,8 +12,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/watermark_position_ov
 // 角色位置交互层文件拆分导出：
 // - CanvasPositionFloatingControls / CharacterWheelCycleListener 等 -> canvas_position_floating_controls.dart
 // - WatermarkPositionOverlay (水印 2D 交互层) -> watermark_position_overlay.dart
-export 'canvas_position_floating_controls.dart';
-export 'watermark_position_overlay.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/canvas_position_floating_controls.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/watermark_position_overlay.dart';
 
 class CharacterPositionOverlay extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -532,7 +532,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
 
                 // 叠加角色或水印位置交互层
                 if (viewModel.canvas.isEditingWatermarkPosition)
-                  WatermarkPositionOverlay(viewModel: viewModel)
+                  WatermarkPositionOverlay(controller: viewModel.canvas)
                 else
                   CharacterPositionOverlay(viewModel: viewModel),
               ],

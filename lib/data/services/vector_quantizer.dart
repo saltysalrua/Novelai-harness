@@ -1,17 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// 向量压缩量化格式
-enum VectorQuantizationType {
-  /// 8-bit 有符号对称标量量化 (体积 ÷ 4，精度损失 < 0.5%)
-  int8,
-
-  /// 4-bit 有符号对称标量量化 (体积 ÷ 8，每字节存 2 维，精度损失约 2%)
-  int4,
-
-  /// 1-bit 符号二值化量化 (体积 ÷ 32，每字节存 8 维，适合超快粗排 + Rerank)
-  binary,
-}
+export 'package:novelai_harness/data/models/danbooru_vector_models.dart'
+    show VectorQuantizationType;
 
 /// Int8 标量量化后的紧凑向量
 class Int8QuantizedVector {

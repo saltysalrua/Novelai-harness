@@ -67,7 +67,7 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
     try {
       final result = await runInteractiveCloudSync(
         context,
-        viewModel: widget.viewModel,
+        controller: widget.viewModel.cloudSync,
         mode: PromptLibrarySyncMode.merge,
       );
       if (!context.mounted || result == null) return;

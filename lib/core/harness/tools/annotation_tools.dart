@@ -16,7 +16,7 @@ import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart'
         unavailableCanvasImageResult;
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 
-export '../../../data/models/overlay_render_result.dart'
+export 'package:novelai_harness/data/models/overlay_render_result.dart'
     show AnnotationOverlayRenderResult;
 
 part 'annotation_write_tools.dart';

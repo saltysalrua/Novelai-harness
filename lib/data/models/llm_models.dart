@@ -3,8 +3,8 @@ library;
 
 import 'package:novelai_harness/data/models/llm_cache_config.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
-export 'llm_cache_config.dart';
-export 'llm_model_pricing.dart';
+export 'package:novelai_harness/data/models/llm_cache_config.dart';
+export 'package:novelai_harness/data/models/llm_model_pricing.dart';
 
 /// LLM 接口协议类型 (纯结构化枚举，UI 展示名由 model_label_l10n 接管)
 enum LlmProtocol {

@@ -2,7 +2,6 @@ import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -106,7 +105,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
         listenable: Listenable.merge([
           viewModel,
           viewModel.workbench,
-          PromptTokenCounterService.instance.readyRevision,
+          viewModel.workbench.promptTokenCounterReadyRevision,
         ]),
         builder: (context, _) {
           _syncFromViewModel();
@@ -115,7 +114,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
           final params = viewModel.params;
           final isComfyUi = viewModel.isComfyUiMode;
           if (!isComfyUi &&
-              !PromptTokenCounterService.instance.isReady(params.model)) {
+              !viewModel.workbench.isPromptTokenCounterReady(params.model)) {
             unawaited(
               viewModel.workbench.precachePromptTokenizers(params.model),
             );
@@ -239,8 +238,8 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                     viewModel.config.showTagTranslations,
                                 tokenUsage: isComfyUi
                                     ? null
-                                    : PromptTokenCounterService.instance
-                                          .countPositive(params),
+                                    : viewModel.workbench
+                                          .countPositivePromptTokens(params),
                               )
                             : PromptEditorCard(
                                 key: const Key('compact_prompt_negative_card'),
@@ -265,8 +264,8 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                     viewModel.config.showTagTranslations,
                                 tokenUsage: isComfyUi
                                     ? null
-                                    : PromptTokenCounterService.instance
-                                          .countNegative(params),
+                                    : viewModel.workbench
+                                          .countNegativePromptTokens(params),
                               ),
                       ),
 

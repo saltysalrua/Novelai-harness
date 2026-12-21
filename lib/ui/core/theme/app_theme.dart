@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';

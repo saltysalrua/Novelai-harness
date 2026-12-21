@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';

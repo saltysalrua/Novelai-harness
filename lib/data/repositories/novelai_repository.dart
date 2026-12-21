@@ -25,7 +25,7 @@ import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
 
-export 'board_layout_store.dart';
+export 'package:novelai_harness/data/repositories/board_layout_store.dart';
 
 part 'novelai_repository_inpaint.dart';
 part 'novelai_repository_upscale.dart';

@@ -8,8 +8,8 @@ import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/data/services/preset_transfer_service.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -29,6 +29,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
@@ -43,12 +44,14 @@ part 'presets/presets_settings_actions.dart';
 class PresetsSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final PresetsSettingsDraft draft;
+  final SettingsController? controller;
   final VoidCallback? onOpenExtensionsTab;
 
   const PresetsSettingsTab({
     super.key,
     required this.viewModel,
     required this.draft,
+    this.controller,
     this.onOpenExtensionsTab,
   });
 

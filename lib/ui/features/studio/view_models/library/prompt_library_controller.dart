@@ -12,14 +12,15 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 part 'prompt_library_sync_vectors.dart';
 
@@ -118,6 +119,26 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
 
   /// 当前词库画廊排序模式
   PromptLibrarySortMode get sortMode => _sortMode;
+
+  List<PromptLibrarySearchHit> searchEntries(
+    List<PromptComboEntry> entries, {
+    String query = '',
+    String category = '',
+    String series = '',
+  }) => PromptLibrarySearchService.searchEntries(
+    entries,
+    query: query,
+    category: category,
+    series: series,
+  );
+
+  List<PromptComboEntry> sortEntries(
+    List<PromptComboEntry> entries,
+    PromptLibrarySortMode mode,
+  ) => PromptLibrarySearchService.sortEntries(entries, mode);
+
+  int categorySortRank(String category) =>
+      PromptLibrarySearchService.categorySortRank(category);
 
   /// 云同步状态与配置
   bool get isSyncing => _isSyncing;

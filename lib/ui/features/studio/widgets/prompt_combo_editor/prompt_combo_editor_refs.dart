@@ -127,7 +127,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
           if (await f.exists()) bytes = await f.readAsBytes();
         }
         if (bytes == null || bytes.isEmpty) continue;
-        final parsed = await VibeTransferService.parseImportedFile(
+        final parsed = await widget.viewModel.workbench.parseImportedVibeFile(
           fileName: file.name,
           bytes: bytes,
           activeModel: widget.viewModel.params.model,

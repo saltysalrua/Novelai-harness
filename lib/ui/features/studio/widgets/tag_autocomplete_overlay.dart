@@ -3,12 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
-import 'package:novelai_harness/data/services/danbooru_search_service.dart';
-import 'package:novelai_harness/data/services/prompt_ast_engine.dart';
-import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tag_autocomplete_card.dart';
 
 bool _isSpaceChar(String c) =>
@@ -28,8 +27,19 @@ class TagAutocompleteAnchor extends StatefulWidget {
   /// 是否在建议项中显示中文释义 (设置项控制)
   final bool showTranslation;
 
-  /// 在线语义搜索服务 (可注入 mock；默认 DanbooruSearch 单例)
-  final DanbooruSearchService? searchService;
+  /// 离线词典查询回调（未注入时默认走 TagSearchController.shared）
+  final Future<List<TagSuggestion>> Function(String query, {int limit})?
+  onSearchOfflineTags;
+
+  /// 在线语义检索回调（未注入时默认走 TagSearchController.shared）
+  final Future<List<TagSuggestion>> Function(String query, {int limit})?
+  onSearchOnlineTags;
+
+  /// 在线语义检索开关检查（未注入时默认走 TagSearchController.shared）
+  final bool Function()? isOnlineSemanticEnabled;
+
+  /// 中日韩查询判定（未注入时默认走 TagSearchController.shared）
+  final bool Function(String query)? isCjkQuery;
 
   const TagAutocompleteAnchor({
     super.key,
@@ -39,7 +49,10 @@ class TagAutocompleteAnchor extends StatefulWidget {
     required this.child,
     this.enabled = true,
     this.showTranslation = true,
-    this.searchService,
+    this.onSearchOfflineTags,
+    this.onSearchOnlineTags,
+    this.isOnlineSemanticEnabled,
+    this.isCjkQuery,
   });
 
   @override
@@ -90,7 +103,10 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     }
     if (oldWidget.controller != widget.controller ||
         oldWidget.focusNode != widget.focusNode ||
-        oldWidget.searchService != widget.searchService ||
+        oldWidget.onSearchOfflineTags != widget.onSearchOfflineTags ||
+        oldWidget.onSearchOnlineTags != widget.onSearchOnlineTags ||
+        oldWidget.isOnlineSemanticEnabled != widget.isOnlineSemanticEnabled ||
+        oldWidget.isCjkQuery != widget.isCjkQuery ||
         oldWidget.enabled != widget.enabled) {
       _hideOverlay();
     }
@@ -186,19 +202,25 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
   Future<void> _searchAndShow(String query, int epoch) async {
     if (!_isCurrentSearch(epoch)) return;
-    final onlineService =
-        widget.searchService ?? DanbooruSearchService.instance;
+    const tagSearch = TagSearchController.shared;
 
     // 1) 离线词库立即可用：前缀/别名/中文释义匹配
-    final offline = await TagDictionaryService.instance.search(query, limit: 8);
+    final offline =
+        await (widget.onSearchOfflineTags ?? tagSearch.searchOfflineTags)(
+          query,
+          limit: 8,
+        );
     if (!_isCurrentSearch(epoch)) return;
 
     // 2) 判断是否需要在线语义增强 (DanbooruSearch HF Space，10~30s 慢路径)：
     //    - 中文查询：语义搜词能把模糊描述映射到标准标签，是主增强场景
     //    - 英文查询：离线结果不足 3 条时用语义搜词兜底 (拼写容错)
-    final isCjk = onlineService.isCjkQuery(query);
+    final isCjk = (widget.isCjkQuery ?? tagSearch.isCjkQuery)(query);
+    final onlineEnabled =
+        (widget.isOnlineSemanticEnabled ??
+        () => tagSearch.isOnlineSemanticEnabled)();
     final wantsOnline =
-        onlineService.autocompleteOnlineSemanticEnabled &&
+        onlineEnabled &&
         ((isCjk && query.trim().length >= 2) ||
             (!isCjk && query.trim().length >= 4 && offline.length < 3));
 
@@ -229,12 +251,11 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
     // 3) 在线语义搜索：结果到达后与离线合并去重 (在线优先)
     try {
-      final online = await onlineService.searchTags(
-        query,
-        limit: 8,
-        useSegmentation: false,
-        allowRerank: false,
-      );
+      final online =
+          await (widget.onSearchOnlineTags ?? tagSearch.searchOnlineTags)(
+            query,
+            limit: 8,
+          );
       if (!_isCurrentSearch(epoch)) return;
 
       if (online.isEmpty) {
@@ -242,9 +263,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         return;
       }
 
-      final merged = <TagSuggestion>[
-        for (final r in online) r.toTagSuggestion(),
-      ];
+      final merged = List<TagSuggestion>.of(online);
       final seen = <String>{for (final s in merged) s.tag.toLowerCase()};
       for (final s in _suggestions) {
         if (seen.add(s.tag.toLowerCase())) merged.add(s);

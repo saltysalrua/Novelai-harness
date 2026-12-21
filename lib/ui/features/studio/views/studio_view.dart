@@ -6,13 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
-import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -42,6 +38,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/notification_center_p
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 
 part 'studio_view_shortcuts.dart';
 part 'studio_view_mobile_chrome.dart';
@@ -179,8 +176,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     _viewModel.canvasMode.addListener(_onViewModelChanged);
     _viewModel.canvas.addListener(_onViewModelChanged);
     _viewModel.chat.addListener(_onViewModelChanged);
-    WindowStateService.instance.beforeClose = _handleWindowBeforeClose;
-    WindowStateService.instance.beforeDestroy = _handleWindowBeforeDestroy;
+    _viewModel.attachWindowLifecycle(
+      beforeClose: _handleWindowBeforeClose,
+      beforeDestroy: _handleWindowBeforeDestroy,
+    );
     StudioView.testViewModelHook = _viewModel;
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvents);
@@ -188,13 +187,13 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() {
-    PromptTokenCounterService.instance.evictAll();
+    _viewModel.evictPromptTokenCache();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      PromptTokenCounterService.instance.evictAll();
+      _viewModel.evictPromptTokenCache();
     }
   }
 
@@ -209,13 +208,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     _viewModel.chat.removeListener(_onViewModelChanged);
     _mobilePageController.dispose();
     _mobilePageIndexNotifier.dispose();
-    if (WindowStateService.instance.beforeClose == _handleWindowBeforeClose) {
-      WindowStateService.instance.beforeClose = null;
-    }
-    if (WindowStateService.instance.beforeDestroy ==
-        _handleWindowBeforeDestroy) {
-      WindowStateService.instance.beforeDestroy = null;
-    }
+    _viewModel.detachWindowLifecycle(
+      beforeClose: _handleWindowBeforeClose,
+      beforeDestroy: _handleWindowBeforeDestroy,
+    );
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvents);
     if (StudioView.testViewModelHook == _viewModel) {
@@ -321,7 +317,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       children: [
         // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽与三键控制)
         if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS)
-          const CustomTitleBar(),
+          CustomTitleBar(onCloseWindow: _viewModel.closeWindow),
 
         // 主体区域：最左侧导航栏 + 主工作台/全屏词库覆盖视图
         // 进入设置页时随路由 secondaryAnimation 与设置侧栏/卡片同频退让和归位，顶栏保持静止。
@@ -490,7 +486,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                   page.clamp(0.0, 1.0),
                 )!;
               }
-              return CustomTitleBar(backgroundColor: bgColor);
+              return CustomTitleBar(
+                backgroundColor: bgColor,
+                onCloseWindow: _viewModel.closeWindow,
+              );
             },
           ),
 

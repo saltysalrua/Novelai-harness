@@ -1,19 +1,9 @@
 import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 
-enum PresetImportError {
-  invalidJson,
-  invalidField,
-  unknownTool,
-  unknownParameter,
-}
-
-class PresetImportException implements Exception {
-  final PresetImportError code;
-  final String detail;
-  const PresetImportException(this.code, [this.detail = '']);
-}
+export 'package:novelai_harness/data/models/preset_transfer_models.dart';
 
 /// Portable presets are stricter than legacy saved configuration: missing
 /// permissions must never fall back to the legacy full-access defaults.

@@ -35,11 +35,13 @@ import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -59,18 +61,18 @@ import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_c
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
 
-export 'canvas/canvas_gallery_controller.dart';
-export 'canvas/canvas_mode_controller.dart';
-export 'chat/chat_session_controller.dart';
-export 'comfyui/comfyui_controller.dart';
-export 'inbox_organizer_models.dart';
-export 'inpaint/inpaint_controller.dart';
-export 'layout/layout_controller.dart';
-export 'library/inbox_organizer_controller.dart';
-export 'library/prompt_library_controller.dart';
-export 'sync/cloud_sync_controller.dart';
-export 'sync/sync_change_bus.dart';
-export 'workbench/workbench_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/comfyui/comfyui_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/inpaint/inpaint_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/layout/layout_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/library/inbox_organizer_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
+export 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
 
 part 'studio_vm_generation.dart';
 part 'studio_vm_harness.dart';
@@ -849,6 +851,36 @@ class StudioViewModel extends ChangeNotifier
   void clearStatus() {
     _statusMessage = null;
     notifyListeners();
+  }
+
+  /// 通过窗口状态服务关闭当前桌面窗口（落盘几何后销毁）。
+  Future<void> closeWindow() => WindowStateService.instance.closeWindow();
+
+  /// 绑定桌面窗口关闭/销毁前的生命周期钩子。
+  void attachWindowLifecycle({
+    required Future<void> Function() beforeClose,
+    required Future<void> Function() beforeDestroy,
+  }) {
+    WindowStateService.instance.beforeClose = beforeClose;
+    WindowStateService.instance.beforeDestroy = beforeDestroy;
+  }
+
+  /// 仅当当前钩子仍指向本视图回调时解绑，避免误清已切换的新实例。
+  void detachWindowLifecycle({
+    required Future<void> Function() beforeClose,
+    required Future<void> Function() beforeDestroy,
+  }) {
+    if (WindowStateService.instance.beforeClose == beforeClose) {
+      WindowStateService.instance.beforeClose = null;
+    }
+    if (WindowStateService.instance.beforeDestroy == beforeDestroy) {
+      WindowStateService.instance.beforeDestroy = null;
+    }
+  }
+
+  /// 内存告警或应用切后台时驱逐提示词分词器缓存。
+  void evictPromptTokenCache() {
+    PromptTokenCounterService.instance.evictAll();
   }
 
   /// 领域控制器宿主回调专用：借用全局广播刷新 UI。

@@ -450,11 +450,10 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
       int catRank(_GalleryCardItem item) => item.isSeries
           ? item.series!.entries
                 .map(
-                  (e) =>
-                      PromptLibrarySearchService.categorySortRank(e.category),
+                  (e) => widget.viewModel.library.categorySortRank(e.category),
                 )
                 .reduce((a, b) => a < b ? a : b)
-          : PromptLibrarySearchService.categorySortRank(item.entry!.category);
+          : widget.viewModel.library.categorySortRank(item.entry!.category);
 
       items.sort((a, b) {
         return switch (sortMode) {
