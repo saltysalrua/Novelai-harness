@@ -160,6 +160,12 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
     super.didUpdateWidget(oldWidget);
     if (!_isInteractive && _isHovered) {
       _isHovered = false;
+      if (widget.onHoverChanged != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _isHovered) return;
+          widget.onHoverChanged?.call(false);
+        });
+      }
     }
   }
 
@@ -175,6 +181,7 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
     final effectiveHoverColor =
         widget.hoverColor ?? colors.mutedBackground.withValues(alpha: 0.6);
     final effectiveBg = hovered ? effectiveHoverColor : widget.backgroundColor;
+    final hasVisibleBg = effectiveBg != null && effectiveBg.a > 0;
 
     final hasBorder =
         widget.borderColor != null || widget.hoverBorderColor != null;
@@ -182,7 +189,8 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
         ? (widget.hoverBorderColor ?? widget.borderColor)
         : widget.borderColor;
 
-    final hasDecoration = effectiveBg != null || hasBorder;
+    final hasDecoration =
+        hasVisibleBg || hasBorder || widget.clipBehavior != Clip.none;
     final inner = widget.builder?.call(context, hovered) ?? widget.child!;
 
     final surface = Container(
@@ -194,7 +202,7 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
       clipBehavior: hasDecoration ? widget.clipBehavior : Clip.none,
       decoration: hasDecoration
           ? BoxDecoration(
-              color: effectiveBg,
+              color: hasVisibleBg ? effectiveBg : null,
               borderRadius: resolvedRadius,
               border: hasBorder
                   ? Border.all(

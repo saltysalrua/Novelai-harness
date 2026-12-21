@@ -383,6 +383,8 @@ class MobileTagAutocompleteBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
+    final materialL10n = MaterialLocalizations.of(context);
     final hasAnyTranslation =
         showTranslation &&
         suggestions.any(
@@ -453,6 +455,9 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                     alignment: Alignment.center,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                    semanticLabel: expanded
+                        ? materialL10n.expandedIconTapHint
+                        : materialL10n.collapsedIconTapHint,
                     semanticButton: true,
                     semanticExpanded: expanded,
                     child: Icon(
@@ -471,6 +476,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                   alignment: Alignment.center,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                  semanticLabel: l10n.close,
                   semanticButton: true,
                   child: Icon(
                     Icons.close_rounded,
