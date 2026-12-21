@@ -2,6 +2,7 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' as rendering show ScrollCacheExtent;
 import '../../../../data/models/novelai_models.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -527,7 +528,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           child: ListView.builder(
             controller: controller.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            scrollCacheExtent: ScrollCacheExtent.pixels(
+            scrollCacheExtent: rendering.ScrollCacheExtent.pixels(
               widget.compact ? 360 : 1200,
             ),
             addAutomaticKeepAlives: false,
