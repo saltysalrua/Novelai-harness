@@ -224,6 +224,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                           thumb,
                                           fit: BoxFit.cover,
                                           cacheWidth: 240,
+                                          gaplessPlayback: true,
                                         );
                                       }
                                       return const AppSkeletonBox(

@@ -12,6 +12,7 @@ import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -400,13 +401,13 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                     control: _AccentSeedSwatch(
                       color:
                           _seedColorOf(_draft.accentSeedColor) ??
-                          const Color(0xFF0075DE),
+                          AppTheme.notionBlue,
                       onTap: () async {
                         final picked = await AppColorPickerDialog.show(
                           context,
                           initialColor:
                               _seedColorOf(_draft.accentSeedColor) ??
-                              const Color(0xFF0075DE),
+                              AppTheme.notionBlue,
                         );
                         if (picked == null) return;
                         mutateDraft(() {

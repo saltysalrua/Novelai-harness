@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart'
         RenderSliverMultiBoxAdaptor,
         SliverMultiBoxAdaptorParentData;
 
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 自研稳定滚动条（不依赖 Flutter 原生 RawScrollbar / ScrollbarPainter）：
@@ -45,7 +46,7 @@ class StableScrollbarState extends State<StableScrollbar>
   static const double _minThumbExtent = 24.0;
   static const double _defaultThickness = 6.0;
   static const Radius _defaultRadius = Radius.circular(4.0);
-  static const Duration _fadeDuration = Duration(milliseconds: 160);
+  static const Duration _fadeDuration = AppMotionDurations.scrollGlide;
   static const Duration _fadeDelay = Duration(milliseconds: 900);
 
   late final AnimationController _fadeController;
@@ -176,7 +177,11 @@ class StableScrollbarState extends State<StableScrollbar>
 
   void _showScrollbar({bool autoFade = true}) {
     _fadeTimer?.cancel();
-    if (_fadeController.value < 1.0 &&
+    if (AppMotion.shouldReduceMotion(context)) {
+      if (_fadeController.value != 1.0) {
+        _fadeController.value = 1.0;
+      }
+    } else if (_fadeController.value < 1.0 &&
         _fadeController.status != AnimationStatus.forward) {
       _fadeController.forward();
     }
@@ -192,7 +197,11 @@ class StableScrollbarState extends State<StableScrollbar>
       if (!mounted || _isDraggingThumb || _hoveringStrip || _isUserScrolling) {
         return;
       }
-      _fadeController.reverse();
+      if (AppMotion.shouldReduceMotion(context)) {
+        _fadeController.value = 0.0;
+      } else {
+        _fadeController.reverse();
+      }
     });
   }
 
@@ -460,10 +469,14 @@ class StableScrollbarState extends State<StableScrollbar>
         final target = (y < rect.top ? pos.pixels - step : pos.pixels + step)
             .clamp(pos.minScrollExtent, pos.maxScrollExtent)
             .toDouble();
-        widget.controller.animateTo(
-          target,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+        unawaited(
+          AppMotion.scrollTo(
+            widget.controller,
+            target,
+            context: context,
+            duration: AppMotionDurations.scrollbarTrackJump,
+            curve: AppMotionCurves.decelerate,
+          ),
         );
       }
       return;

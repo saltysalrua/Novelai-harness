@@ -1245,15 +1245,17 @@ class _StudioWideSecondaryTransitionState
       builder: (context, _) {
         final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
         final sidebarOpacity =
-            1.0 - const Interval(0.0, 0.36, curve: Curves.easeOut).transform(s);
+            1.0 -
+            const Interval(0.0, 0.36, curve: AppMotionCurves.out).transform(s);
         final sidebarDx =
             -14.0 *
-            const Interval(0.0, 0.45, curve: Curves.easeOut).transform(s);
+            const Interval(0.0, 0.45, curve: AppMotionCurves.out).transform(s);
         final workspaceOpacity =
-            1.0 - const Interval(0.0, 0.34, curve: Curves.easeOut).transform(s);
+            1.0 -
+            const Interval(0.0, 0.34, curve: AppMotionCurves.out).transform(s);
         final workspaceDx =
             24.0 *
-            const Interval(0.0, 0.50, curve: Curves.easeOut).transform(s);
+            const Interval(0.0, 0.50, curve: AppMotionCurves.out).transform(s);
 
         return Row(
           children: [

@@ -610,8 +610,8 @@ class _StageIndicatorPainter extends CustomPainter {
 
     // 2. 顶层液态滑移主色胶囊 (镜像对称 Worm 曲线：前导边抢先伸展，尾随边延迟收拢)
     final t = page.clamp(0.0, 1.0);
-    final rightT = Curves.easeInOut.transform((t / 0.72).clamp(0.0, 1.0));
-    final leftT = Curves.easeInOut.transform(
+    final rightT = AppMotionCurves.inOut.transform((t / 0.72).clamp(0.0, 1.0));
+    final leftT = AppMotionCurves.inOut.transform(
       ((t - 0.28) / 0.72).clamp(0.0, 1.0),
     );
     final travel = trackWidth - activeWidth;

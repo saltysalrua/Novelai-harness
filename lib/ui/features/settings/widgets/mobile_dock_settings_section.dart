@@ -301,17 +301,17 @@ class _DockLivePreview extends StatelessWidget {
                       ),
                       child: Center(
                         child: AppIconLabel(
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.auto_awesome_rounded,
                             size: 15,
-                            color: Colors.white,
+                            color: colors.onPrimary,
                           ),
                           label: l10n.generateImage,
                           gap: 5,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: colors.onPrimary,
                           ),
                         ),
                       ),

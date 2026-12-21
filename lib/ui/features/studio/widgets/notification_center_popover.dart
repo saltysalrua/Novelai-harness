@@ -32,7 +32,7 @@ class NotificationBellButton extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: viewModel.notificationNotifier,
       builder: (context, _) {
         final hasUnread = viewModel.unreadNotificationCount > 0;
         return Stack(
@@ -168,7 +168,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
     return KeyedSubtree(
       key: const Key('notification_center_popover'),
       child: ListenableBuilder(
-        listenable: viewModel,
+        listenable: viewModel.notificationNotifier,
         builder: (context, _) {
           final colors = context.colors;
           final l10n = context.l10n;

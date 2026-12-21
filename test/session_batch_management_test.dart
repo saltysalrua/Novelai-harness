@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_view.dart';
@@ -97,7 +98,7 @@ void main() {
     // 避免在 fakeAsync 内 pumpAndSettle 把等待磁盘的忙碌动画推进到超时。
     for (var attempt = 0; attempt < 100; attempt++) {
       if (!vm.chat.sessions.any((s) => s.title.startsWith('目标')) &&
-          find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+          find.byType(AppProgressBar).evaluate().isEmpty) {
         break;
       }
       await tester.runAsync(

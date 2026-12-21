@@ -355,6 +355,7 @@ class StudioViewModel extends ChangeNotifier
           _notificationLog.init(baseDir: sessionDir),
         ]);
         if (_disposed) return;
+        _notifyNotificationChanged();
 
         final restored =
             results[0]
@@ -911,6 +912,7 @@ class StudioViewModel extends ChangeNotifier
     _harness.dispose();
     unawaited(_mcpManager.dispose());
     mcpStateNotifier.dispose();
+    notificationNotifier.dispose();
     _liveProgressController.dispose();
     bannerController.dispose();
     // 底层共享客户端与仓储最后关闭

@@ -142,12 +142,18 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   void _handleZoomFrame() {
     if (_zoomTween case final tween?) {
       _transformationController.value = tween.transform(
-        Curves.easeOutCubic.transform(_zoomController.value),
+        AppMotionCurves.decelerate.transform(_zoomController.value),
       );
     }
   }
 
   void _animateTo(Matrix4 target) {
+    if (AppMotion.shouldReduceMotion(context)) {
+      _zoomController.stop();
+      _zoomTween = null;
+      _transformationController.value = target;
+      return;
+    }
     _zoomTween = Matrix4Tween(
       begin: _transformationController.value.clone(),
       end: target,
@@ -275,39 +281,22 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                               Transform(transform: matrix, child: child),
                           child: RepaintBoundary(
                             child: Center(
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  if (_activeBytes != null &&
-                                      _activeBytes!.isNotEmpty)
-                                    Image.memory(
+                              child:
+                                  _activeBytes != null &&
+                                      _activeBytes!.isNotEmpty
+                                  ? Image.memory(
                                       _activeBytes!,
                                       fit: BoxFit.contain,
                                       gaplessPlayback: true,
                                     )
-                                  else if (widget.placeholderBytes != null &&
-                                      widget.placeholderBytes!.isNotEmpty)
-                                    Image.memory(
+                                  : widget.placeholderBytes != null &&
+                                        widget.placeholderBytes!.isNotEmpty
+                                  ? Image.memory(
                                       widget.placeholderBytes!,
                                       fit: BoxFit.contain,
                                       gaplessPlayback: true,
                                     )
-                                  else
-                                    const SizedBox(width: 100, height: 100),
-                                  if (_isLoading)
-                                    Center(
-                                      child: AppMatrixDotLoader(
-                                        dotSize: 4.5,
-                                        gap: 3.5,
-                                        variant: AppMatrixDotVariant.orbit,
-                                        baseColor: Colors.white.withValues(
-                                          alpha: 0.25,
-                                        ),
-                                        activeColor: Colors.white70,
-                                      ),
-                                    ),
-                                ],
-                              ),
+                                  : const SizedBox(width: 100, height: 100),
                             ),
                           ),
                         ),
@@ -315,6 +304,23 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     ),
                   ),
                 ),
+
+                if (_isLoading)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: Center(
+                          child: AppMatrixDotLoader(
+                            dotSize: 4.5,
+                            gap: 3.5,
+                            variant: AppMatrixDotVariant.orbit,
+                            baseColor: Colors.white.withValues(alpha: 0.25),
+                            activeColor: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
 
                 // 2. 右上角关闭按钮 (无多余信息提示条，纯净直接)
                 Positioned(

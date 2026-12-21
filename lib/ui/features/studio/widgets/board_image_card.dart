@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -10,6 +11,9 @@ import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
+
+/// 浅色模式下参考图顶栏与缩放手柄的深炭色标识铬
+const Color _lightReferenceChromeColor = Color(0xFF37352F);
 
 /// 自由大画布上的图片节点卡片：
 /// 顶栏拖拽移动 + 连线端口 + 图片主体圈选批注 + 选区/图钉本地拖拽
@@ -90,7 +94,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
     Widget fallback() {
       final thumb = image.thumbnailBytes;
       return thumb != null && thumb.isNotEmpty
-          ? Image.memory(thumb, fit: BoxFit.contain)
+          ? Image.memory(thumb, fit: BoxFit.contain, gaplessPlayback: true)
           : const Center(child: Icon(Icons.broken_image_outlined));
     }
 
@@ -126,6 +130,10 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final cardSize = _liveCardSize ?? Size(imgNode.width, imgNode.height);
     final isMain = imgNode.isMain;
     final colors = context.colors;
+    final isDark = context.isDarkMode;
+    final headerForeground = isMain
+        ? colors.onPrimary
+        : (isDark ? colors.textPrimary : Colors.white);
 
     return Positioned(
       left: cardPos.dx,
@@ -156,9 +164,9 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 decoration: BoxDecoration(
                   color: isMain
                       ? colors.primary
-                      : (context.isDarkMode
+                      : (isDark
                             ? colors.elevatedBackground
-                            : const Color(0xFF37352F)),
+                            : _lightReferenceChromeColor),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(AppRadius.md),
                   ),
@@ -189,7 +197,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                     Icon(
                       isMain ? Icons.star_rounded : Icons.image_outlined,
                       size: 13,
-                      color: Colors.white,
+                      color: headerForeground,
                     ),
                     const SizedBox(width: 5),
                     Expanded(
@@ -202,10 +210,10 @@ class _BoardImageCardState extends State<BoardImageCard> {
                               ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: headerForeground,
                         ),
                       ),
                     ),
@@ -216,7 +224,9 @@ class _BoardImageCardState extends State<BoardImageCard> {
                         size: 24,
                         iconSize: 14,
                         variant: AppIconButtonVariant.ghost,
-                        iconColor: Colors.white70,
+                        iconColor: isDark
+                            ? colors.textSecondary
+                            : Colors.white70,
                         onPressed: () =>
                             viewModel.board.removeImageNode(imgNode.id),
                       ),
@@ -360,7 +370,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                                   ? colors.primary
                                   : (context.isDarkMode
                                         ? colors.borderHover
-                                        : const Color(0xFF37352F)),
+                                        : _lightReferenceChromeColor),
                               onPanStart: () {
                                 _resizeStartSize =
                                     _liveCardSize ??
@@ -830,7 +840,11 @@ class _PinPortBadge extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.compactState,
+          ),
+          curve: AppMotion.resolveCurve(context, AppMotionCurves.out),
           width: isActive ? 26 : 22,
           height: isActive ? 26 : 22,
           decoration: BoxDecoration(

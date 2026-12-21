@@ -220,7 +220,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                               ? colors.primary
                               : null,
                           customForegroundColor: isSelectedInCanvas
-                              ? Colors.white
+                              ? colors.onPrimary
                               : null,
                           customBorderColor: isSelectedInCanvas
                               ? Colors.transparent
@@ -443,7 +443,7 @@ class _PositionPill extends StatelessWidget {
                 Icons.open_with_rounded,
                 size: 12,
                 color: isSelected
-                    ? Colors.white
+                    ? colors.onPrimary
                     : (isCustom ? colors.primary : colors.textMuted),
               ),
               const SizedBox(width: 4),
@@ -453,7 +453,7 @@ class _PositionPill extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: isSelected
-                      ? Colors.white
+                      ? colors.onPrimary
                       : (isCustom ? colors.primary : colors.textSecondary),
                 ),
               ),

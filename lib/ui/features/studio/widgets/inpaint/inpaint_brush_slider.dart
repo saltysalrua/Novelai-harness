@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
@@ -50,7 +49,7 @@ class InpaintBrushSizePill extends StatelessWidget {
           Icon(
             isEraser ? Icons.layers_clear_rounded : Icons.circle,
             size: isEraser ? 12 : 9,
-            color: isEraser ? colors.textSecondary : AppTheme.coral,
+            color: isEraser ? colors.textSecondary : colors.coral,
           ),
           const SizedBox(width: 4),
           InpaintBrushSizeSlider(

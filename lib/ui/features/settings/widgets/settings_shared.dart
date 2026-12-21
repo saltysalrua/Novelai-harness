@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -277,25 +279,21 @@ class _SettingsKeyFieldState extends State<SettingsKeyField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final suffix = IconButton(
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(
-        width: 34,
-        height: SettingsMetrics.controlHeight,
+    final l10n = context.l10n;
+    final suffix = Center(
+      child: AppIconButton(
+        icon: _obscure
+            ? Icons.visibility_off_outlined
+            : Icons.visibility_outlined,
+        tooltip: _obscure
+            ? l10n.settingsKeyFieldShowTooltip
+            : l10n.settingsKeyFieldHideTooltip,
+        size: 28,
+        iconSize: 15,
+        variant: AppIconButtonVariant.ghost,
+        iconColor: colors.textMuted,
+        onPressed: () => setState(() => _obscure = !_obscure),
       ),
-      splashRadius: 16,
-      icon: AppIconSwap(
-        swapKey: _obscure,
-        enableBlur: false,
-        child: Icon(
-          _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-          key: ValueKey<bool>(_obscure),
-          size: 15,
-          color: colors.textMuted,
-        ),
-      ),
-      onPressed: () => setState(() => _obscure = !_obscure),
     );
 
     return SettingsTextField(

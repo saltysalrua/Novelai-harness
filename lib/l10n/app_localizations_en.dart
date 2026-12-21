@@ -6580,4 +6580,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resizeIncreaseTooltip => 'Increase size';
+
+  @override
+  String get settingsKeyFieldShowTooltip => 'Show key';
+
+  @override
+  String get settingsKeyFieldHideTooltip => 'Hide key';
 }

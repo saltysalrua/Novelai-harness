@@ -20,6 +20,7 @@ mixin _StudioCore on ChangeNotifier {
   late final SkillPackageService _skillPackageService;
   late final McpManager _mcpManager;
   final ValueNotifier<int> mcpStateNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> notificationNotifier = ValueNotifier<int>(0);
   Future<void> _skillWriteQueue = Future<void>.value();
   final SessionLogService _sessionLog = SessionLogService();
   final UsageLedgerService _usageLedger = UsageLedgerService();
@@ -372,6 +373,12 @@ mixin _StudioCore on ChangeNotifier {
     AppNoticeSource.system => vmL10n.notificationSourceSystem,
   };
 
+  void _notifyNotificationChanged() {
+    if (!_disposed) {
+      notificationNotifier.value++;
+    }
+  }
+
   /// 统一上报错误/通知：同步更新最新 errorMessage、写入持久化历史，并推送右上角悬浮通知卡片。
   void reportError(
     String message, {
@@ -388,6 +395,7 @@ mixin _StudioCore on ChangeNotifier {
       level: level,
       source: source,
     );
+    _notifyNotificationChanged();
     final tone = switch (level) {
       AppNoticeLevel.error => AppToastTone.error,
       AppNoticeLevel.warning => AppToastTone.warning,
@@ -407,6 +415,7 @@ mixin _StudioCore on ChangeNotifier {
 
   void markAllNotificationsRead() {
     if (_notificationLog.markAllRead()) {
+      _notifyNotificationChanged();
       notifyListeners();
     }
   }
@@ -414,6 +423,7 @@ mixin _StudioCore on ChangeNotifier {
   void removeNotification(String id) {
     if (_notificationLog.remove(id)) {
       bannerController.dismiss(id);
+      _notifyNotificationChanged();
       notifyListeners();
     }
   }
@@ -421,6 +431,9 @@ mixin _StudioCore on ChangeNotifier {
   void clearNotificationHistory() {
     final hadBanner = bannerController.items.isNotEmpty;
     final clearedLog = _notificationLog.clear();
+    if (clearedLog) {
+      _notifyNotificationChanged();
+    }
     if (hadBanner) bannerController.clear();
     if (_errorMessage != null) _errorMessage = null;
     if (hadBanner || clearedLog) {

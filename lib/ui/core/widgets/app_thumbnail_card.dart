@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
@@ -23,6 +24,7 @@ class AppThumbnailCard extends StatefulWidget {
   final bool isSelected;
   final String? badgeLabel;
   final Color? badgeColor;
+  final Color? badgeForegroundColor;
 
   /// 角标方位 (默认右上，对齐既有画板历史侧栏规范)
   final AppThumbnailBadgePosition badgePosition;
@@ -45,6 +47,7 @@ class AppThumbnailCard extends StatefulWidget {
     this.isSelected = false,
     this.badgeLabel,
     this.badgeColor,
+    this.badgeForegroundColor,
     this.badgePosition = AppThumbnailBadgePosition.topRight,
     this.onTap,
     this.onContextMenu,
@@ -156,10 +159,14 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
                           ),
                           child: Text(
                             widget.badgeLabel!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color:
+                                  widget.badgeForegroundColor ??
+                                  (widget.badgeColor != null
+                                      ? resolveOnPrimary(widget.badgeColor!)
+                                      : colors.onPrimary),
                               height: 1.1,
                             ),
                           ),

@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
@@ -404,7 +405,7 @@ class SessionListCompactLayout extends StatelessWidget {
                   if (showBusyVisual)
                     const Padding(
                       padding: EdgeInsets.only(top: 6),
-                      child: LinearProgressIndicator(minHeight: 2),
+                      child: AppProgressBar(value: null, height: 2),
                     ),
                 ],
               ),
@@ -634,7 +635,8 @@ class SessionListDesktopLayout extends StatelessWidget {
             ),
           ),
 
-          if (showBusyVisual) const LinearProgressIndicator(minHeight: 2),
+          if (showBusyVisual)
+            const AppProgressBar(value: null, height: 2, radius: 0),
 
           Expanded(
             child: SessionListBody(

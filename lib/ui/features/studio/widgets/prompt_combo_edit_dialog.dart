@@ -98,6 +98,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   late final TextEditingController _negativePromptController;
   late final TextEditingController _tagsController;
   late final SmoothWheelScrollController _formScrollController;
+  final TransformationController _previewTransformController =
+      TransformationController();
 
   late String _selectedCategory;
   bool _isCustomCategory = false;
@@ -229,6 +231,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     _negativePromptController.dispose();
     _tagsController.dispose();
     _formScrollController.dispose();
+    _previewTransformController.dispose();
     for (final c in _characterDrafts) {
       c.dispose();
     }
@@ -236,6 +239,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   }
 
   void _setPreviewBytes(Uint8List bytes, {String? path}) {
+    _previewTransformController.value = Matrix4.identity();
     setState(() {
       _previewBytes = bytes;
       _previewImagePath = path;
@@ -311,6 +315,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   }
 
   void _clearPreviewImage() {
+    _previewTransformController.value = Matrix4.identity();
     setState(() {
       _previewBytes = null;
       _previewImagePath = null;

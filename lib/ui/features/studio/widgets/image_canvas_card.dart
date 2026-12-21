@@ -89,15 +89,15 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
 
     _buttonController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 160),
-      reverseDuration: const Duration(milliseconds: 90),
+      duration: AppMotionDurations.scrollGlide,
+      reverseDuration: AppMotionDurations.compactButtonHide,
       value: initial.showButton ? 1.0 : 0.0,
     );
 
     _collapsedDockController = AnimationController(
       vsync: this,
       duration: AppMotionDurations.fast,
-      reverseDuration: const Duration(milliseconds: 90),
+      reverseDuration: AppMotionDurations.compactButtonHide,
       value: initialCollapsedDock ? 1.0 : 0.0,
     );
 

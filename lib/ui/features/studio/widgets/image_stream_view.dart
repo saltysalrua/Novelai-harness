@@ -188,7 +188,8 @@ class CanvasStreamController {
   void scrollToTop() {
     if (!scrollController.hasClients) return;
     _animateAnchor(
-      scrollController.animateTo(
+      AppMotion.scrollTo(
+        scrollController,
         0.0,
         duration: AppMotionDurations.medium,
         curve: AppMotionCurves.smoothOut,
@@ -210,47 +211,46 @@ class CanvasStreamController {
         pos.minScrollExtent,
         pos.maxScrollExtent,
       );
-      scrollController
-          .animateTo(
-            clampedTarget,
-            duration: AppMotionDurations.medium,
-            curve: AppMotionCurves.smoothOut,
-          )
-          .whenComplete(() {
-            if (_anchorEpoch != epoch) return;
-            final ctx = _itemKeys[imageId]?.currentContext;
-            if (ctx != null && ctx.mounted && scrollController.hasClients) {
-              final renderBox = ctx.findRenderObject() as RenderBox?;
-              final scrollRender =
-                  scrollController.position.context.notificationContext
-                          ?.findRenderObject()
-                      as RenderBox?;
-              if (renderBox != null &&
-                  renderBox.hasSize &&
-                  scrollRender != null &&
-                  scrollRender.hasSize) {
-                final itemCenter = renderBox
-                    .localToGlobal(Offset(0, renderBox.size.height / 2))
-                    .dy;
-                final viewportCenter = scrollRender
-                    .localToGlobal(Offset(0, scrollRender.size.height / 2))
-                    .dy;
-                if ((itemCenter - viewportCenter).abs() > 1.0) {
-                  _ensureItemVisible(
-                    ctx,
-                    duration: Duration.zero,
-                    alignment: 0.5,
-                  ).whenComplete(() {
-                    if (_anchorEpoch == epoch) {
-                      isAdjustingAnchor = false;
-                    }
-                  });
-                  return;
+      AppMotion.scrollTo(
+        scrollController,
+        clampedTarget,
+        duration: AppMotionDurations.medium,
+        curve: AppMotionCurves.smoothOut,
+      ).whenComplete(() {
+        if (_anchorEpoch != epoch) return;
+        final ctx = _itemKeys[imageId]?.currentContext;
+        if (ctx != null && ctx.mounted && scrollController.hasClients) {
+          final renderBox = ctx.findRenderObject() as RenderBox?;
+          final scrollRender =
+              scrollController.position.context.notificationContext
+                      ?.findRenderObject()
+                  as RenderBox?;
+          if (renderBox != null &&
+              renderBox.hasSize &&
+              scrollRender != null &&
+              scrollRender.hasSize) {
+            final itemCenter = renderBox
+                .localToGlobal(Offset(0, renderBox.size.height / 2))
+                .dy;
+            final viewportCenter = scrollRender
+                .localToGlobal(Offset(0, scrollRender.size.height / 2))
+                .dy;
+            if ((itemCenter - viewportCenter).abs() > 1.0) {
+              _ensureItemVisible(
+                ctx,
+                duration: Duration.zero,
+                alignment: 0.5,
+              ).whenComplete(() {
+                if (_anchorEpoch == epoch) {
+                  isAdjustingAnchor = false;
                 }
-              }
+              });
+              return;
             }
-            isAdjustingAnchor = false;
-          });
+          }
+        }
+        isAdjustingAnchor = false;
+      });
       return;
     }
 
@@ -273,30 +273,29 @@ class CanvasStreamController {
     );
     final epoch = ++_anchorEpoch;
     isAdjustingAnchor = true;
-    scrollController
-        .animateTo(
-          fallbackOffset,
-          duration: AppMotionDurations.medium,
-          curve: AppMotionCurves.smoothOut,
-        )
-        .whenComplete(() {
-          if (_anchorEpoch != epoch) return;
-          final ctx = _itemKeys[imageId]?.currentContext;
-          if (ctx == null || !ctx.mounted) {
-            isAdjustingAnchor = false;
-            return;
-          }
-          _ensureItemVisible(
-            ctx,
-            duration: AppMotionDurations.fast,
-            curve: AppMotionCurves.smoothOut,
-            alignment: 0.5,
-          ).whenComplete(() {
-            if (_anchorEpoch == epoch) {
-              isAdjustingAnchor = false;
-            }
-          });
-        });
+    AppMotion.scrollTo(
+      scrollController,
+      fallbackOffset,
+      duration: AppMotionDurations.medium,
+      curve: AppMotionCurves.smoothOut,
+    ).whenComplete(() {
+      if (_anchorEpoch != epoch) return;
+      final ctx = _itemKeys[imageId]?.currentContext;
+      if (ctx == null || !ctx.mounted) {
+        isAdjustingAnchor = false;
+        return;
+      }
+      _ensureItemVisible(
+        ctx,
+        duration: AppMotionDurations.fast,
+        curve: AppMotionCurves.smoothOut,
+        alignment: 0.5,
+      ).whenComplete(() {
+        if (_anchorEpoch == epoch) {
+          isAdjustingAnchor = false;
+        }
+      });
+    });
   }
 
   /// 无动画锚定到指定图 (保持用户正在浏览的历史图视野不动)
@@ -324,16 +323,17 @@ class CanvasStreamController {
   Future<void> _ensureItemVisible(
     BuildContext itemContext, {
     Duration duration = Duration.zero,
-    Curve curve = Curves.ease,
+    Curve curve = AppMotionCurves.smoothOut,
     double alignment = 0.5,
   }) async {
     if (!scrollController.hasClients || !itemContext.mounted) return;
     final target = itemContext.findRenderObject();
     if (target == null || !target.attached) return;
+    final storageContext = scrollController.position.context.storageContext;
     await scrollController.position.ensureVisible(
       target,
-      duration: duration,
-      curve: curve,
+      duration: AppMotion.resolveDuration(storageContext, duration),
+      curve: AppMotion.resolveCurve(storageContext, curve),
       alignment: alignment,
     );
   }

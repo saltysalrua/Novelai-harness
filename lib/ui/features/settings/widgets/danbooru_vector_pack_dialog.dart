@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -246,13 +247,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
           ),
           if (isDownloadingThis) ...[
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              child: LinearProgressIndicator(
-                value: _progressRatio,
-                minHeight: 4,
-              ),
-            ),
+            AppProgressBar(value: _progressRatio, height: 4),
           ],
         ],
       ),
@@ -300,13 +295,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
               ),
               if (isCustomDownloading) ...[
                 const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: LinearProgressIndicator(
-                    value: _progressRatio,
-                    minHeight: 4,
-                  ),
-                ),
+                AppProgressBar(value: _progressRatio, height: 4),
               ],
               if (_errorText.isNotEmpty) ...[
                 const SizedBox(height: 10),

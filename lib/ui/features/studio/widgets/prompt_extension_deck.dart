@@ -25,6 +25,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/fixed_affixes_panel.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 String _genderLabel(AppLocalizations l10n, NaiCharacterGender gender) =>
     switch (gender) {
@@ -507,11 +508,8 @@ class _AddCharacterMenuButton extends StatefulWidget {
 class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
   bool _isOpen = false;
 
-  static Color _genderColor(NaiCharacterGender gender) => switch (gender) {
-    NaiCharacterGender.female => const Color(0xFFEC4899),
-    NaiCharacterGender.male => const Color(0xFF3B82F6),
-    NaiCharacterGender.other => const Color(0xFF8B5CF6),
-  };
+  static Color _genderColor(NaiCharacterGender gender) =>
+      characterGenderColor(gender);
 
   static IconData _genderIcon(NaiCharacterGender gender) => switch (gender) {
     NaiCharacterGender.female => Icons.female_rounded,
@@ -831,6 +829,7 @@ class _StylePresetPopoverItem extends StatelessWidget {
                     policy: ResizeImagePolicy.fit,
                   ),
                   fit: BoxFit.cover,
+                  gaplessPlayback: true,
                   errorBuilder: (_, _, _) => Icon(
                     Icons.palette_outlined,
                     size: 16,

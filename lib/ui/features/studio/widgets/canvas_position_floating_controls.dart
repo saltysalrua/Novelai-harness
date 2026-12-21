@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 class CharacterWheelCycleListener extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -81,7 +82,7 @@ CharacterChipDisplay resolveCharacterChipDisplay(
 
   IconData? genderIcon;
   // 粉/蓝/紫性别三色为业务身份色 (跨主题恒定)，非主题语义色
-  Color color = const Color(0xFF8B5CF6); // 默认紫色 (other)
+  Color color = characterGenderColor(NaiCharacterGender.other);
 
   final isFemale = tags.any(
     (t) =>
@@ -102,10 +103,10 @@ CharacterChipDisplay resolveCharacterChipDisplay(
 
   if (isFemale) {
     genderIcon = Icons.female_rounded;
-    color = const Color(0xFFEC4899); // 粉色
+    color = characterGenderColor(NaiCharacterGender.female);
   } else if (isMale) {
     genderIcon = Icons.male_rounded;
-    color = const Color(0xFF3B82F6); // 蓝色
+    color = characterGenderColor(NaiCharacterGender.male);
   }
 
   String label = character.name.trim();
