@@ -3,8 +3,8 @@ import '../../../data/models/novelai_models.dart';
 import '../../../data/repositories/novelai_repository.dart';
 import '../../../data/services/config_service.dart';
 import 'agent_tool.dart';
-import 'local_image_path_guard.dart';
 import 'novelai_tools.dart';
+import 'tool_image_helpers.dart';
 
 /// AI 整图编辑工具：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
 ///
@@ -51,28 +51,12 @@ class AiEditImageTool extends AgentTool {
              },
              'aspect_ratio': {
                'type': 'string',
-               'enum': [
-                 'auto',
-                 '1:1',
-                 '2:3',
-                 '3:2',
-                 '3:4',
-                 '4:3',
-                 '4:5',
-                 '5:4',
-                 '9:16',
-                 '16:9',
-                 '21:9',
-                 '1:4',
-                 '4:1',
-                 '1:8',
-                 '8:1',
-               ],
+               'enum': AiEditOptions.toolAspectRatios,
                'description': '生图比例，auto 或留空 = 跟随原图；不同绘图模型支持的子集不同，不被支持的值会被忽略',
              },
              'resolution': {
                'type': 'string',
-               'enum': ['1K', '1.5K', '2K', '4K', '8K'],
+               'enum': AiEditOptions.resolutions,
                'description':
                    '生图分辨率档位，留空 = 默认；Nano Banana 3 支持 1K/2K/4K/8K，Seedream 5.0 支持 1K/1.5K/2K',
              },
@@ -83,7 +67,7 @@ class AiEditImageTool extends AgentTool {
              },
              'thinking_level': {
                'type': 'string',
-               'enum': ['minimal', 'medium', 'high'],
+               'enum': AiEditOptions.thinkingLevels,
                'description':
                    '思考强度 (Nano Banana 3)：minimal=快速，medium=均衡，high=适合复杂拆层与密集构图',
              },
@@ -131,53 +115,16 @@ class AiEditImageTool extends AgentTool {
       }
 
       // 1. 解析目标底图
-      NaiGeneratedImage? targetImage;
-      final imagePath = args['image_path'] as String?;
-      if (imagePath != null && imagePath.trim().isNotEmpty) {
-        final loaded = await LocalImagePathGuard.loadValidatedImage(
-          rawPath: imagePath,
-          allowedRoots: [config.saveDirectory],
-        );
-        if (!loaded.isValid) {
-          return ToolResult(
-            toolCallId: toolCallId,
-            content: loaded.errorMessage!,
-            isError: true,
-          );
-        }
-        targetImage = NaiGeneratedImage(
-          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: loaded.bytes!,
-          localFilePath: loaded.canonicalPath!,
-          params: NaiGenerationParams(
-            prompt: '',
-            width: loaded.width!,
-            height: loaded.height!,
-          ),
-          createdAt: DateTime.now(),
-          seed: 0,
-          isOpusFree: false,
-        );
-      }
-
-      if (targetImage == null) {
-        final imageIndex = (args['image_index'] as num?)?.toInt() ?? 0;
-        if (_repository.history.isNotEmpty) {
-          final validIndex = imageIndex.clamp(
-            0,
-            _repository.history.length - 1,
-          );
-          targetImage = _repository.history[validIndex];
-        }
-      }
-
-      if (targetImage == null) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: '错误：未找到可供编辑的底图，请先生成图片或提供本地图片路径。',
-          isError: true,
-        );
-      }
+      final targetResult = await resolveToolTargetImage(
+        toolCallId: toolCallId,
+        args: args,
+        allowedRoots: [config.saveDirectory],
+        history: _repository.history,
+        missingTargetMessage: '错误：未找到可供编辑的底图，请先生成图片或提供本地图片路径。',
+        failOnMissingPath: true,
+      );
+      if (targetResult.error != null) return targetResult.error!;
+      final targetImage = targetResult.image!;
 
       final task = AiImageEditTask.fromId(args['task'] as String?);
       final promptArg = args['prompt'] as String?;

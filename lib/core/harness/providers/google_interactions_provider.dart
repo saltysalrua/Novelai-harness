@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
+import '../../../data/services/http_protocol_helpers.dart';
 import 'llm_cache_config.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';
@@ -106,28 +107,8 @@ class GoogleInteractionsProvider
   }
 
   /// 解析最终 `/interactions` 端点地址
-  static String resolveEndpointUrl(String rawBaseUrl) {
-    var endpoint = rawBaseUrl.trim();
-    while (endpoint.endsWith('/')) {
-      endpoint = endpoint.substring(0, endpoint.length - 1);
-    }
-    if (endpoint.endsWith('/openai/interactions')) {
-      endpoint =
-          '${endpoint.substring(0, endpoint.length - '/openai/interactions'.length)}/interactions';
-    } else if (endpoint.endsWith('/openai')) {
-      endpoint = endpoint.substring(0, endpoint.length - '/openai'.length);
-    }
-    if (endpoint.endsWith('/interactions')) {
-      return endpoint;
-    }
-    final uri = Uri.tryParse(endpoint);
-    if (uri != null &&
-        uri.host == 'generativelanguage.googleapis.com' &&
-        (uri.path.isEmpty || uri.path == '/')) {
-      return '$endpoint/v1beta/interactions';
-    }
-    return '$endpoint/interactions';
-  }
+  static String resolveEndpointUrl(String rawBaseUrl) =>
+      normalizeGoogleInteractionsEndpoint(rawBaseUrl);
 
   /// 将本应用六档思考强度收敛为 Google Interactions API 支持的等级
   static String resolveThinkingLevel(
@@ -717,31 +698,12 @@ class GoogleInteractionsProvider
     return _extractBlocksText(content) ?? _extractBlocksText(delta['summary']);
   }
 
-  static String _extractErrorMessage(String rawBody) {
-    final trimmed = rawBody.trim();
-    if (trimmed.isEmpty) return '空错误响应';
-    try {
-      final decoded = jsonDecode(trimmed);
-      if (decoded is Map<String, dynamic>) {
-        final msg =
-            _formatErrorObject(decoded['error']) ?? _formatErrorObject(decoded);
-        if (msg != null && msg.isNotEmpty) return msg;
-      }
-    } catch (_) {}
-    return trimmed;
-  }
+  static String _extractErrorMessage(String rawBody) => extractHttpErrorMessage(
+    rawBody,
+    includeStatusPrefix: true,
+    emptyFallback: '空错误响应',
+  );
 
-  static String? _formatErrorObject(Object? errObj) {
-    if (errObj is String && errObj.isNotEmpty) return errObj;
-    if (errObj is Map) {
-      final message = errObj['message'] as String?;
-      final status = errObj['status'] as String?;
-      if (message != null && message.isNotEmpty) {
-        return status != null && status.isNotEmpty
-            ? '[$status] $message'
-            : message;
-      }
-    }
-    return null;
-  }
+  static String? _formatErrorObject(Object? errObj) =>
+      formatJsonErrorValue(errObj, includeStatusPrefix: true);
 }

@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import 'image_binary_helpers.dart';
 import 'isolated_compute.dart';
 import 'prompt_image_probe.dart';
 
@@ -108,14 +109,14 @@ class Img2ImgImageService {
     }
 
     // 快速通道：已是目标尺寸的 PNG 且不含 alpha=254 隐写噪点时直接透传，避免无谓重编
-    if (_isPng(inputBytes)) {
+    if (isPngBytes(inputBytes)) {
       final probed = PromptImageProbe.probeDimensions(inputBytes);
       if (probed != null &&
           probed.$1 == targetWidth &&
           probed.$2 == targetHeight) {
         final decoded = img.decodePng(inputBytes);
         if (decoded == null) return inputBytes;
-        final cleaned = _normalizeAlphaIfNeeded(decoded);
+        final cleaned = normalizeNovelAiStealthAlpha(decoded);
         if (identical(cleaned, decoded)) {
           return inputBytes;
         }
@@ -126,7 +127,7 @@ class Img2ImgImageService {
     final decoded = img.decodeImage(inputBytes);
     if (decoded == null) return inputBytes;
 
-    final normalized = _normalizeAlphaIfNeeded(decoded);
+    final normalized = normalizeNovelAiStealthAlpha(decoded);
     final resized =
         (normalized.width == targetWidth && normalized.height == targetHeight)
         ? normalized
@@ -138,34 +139,6 @@ class Img2ImgImageService {
           );
 
     return Uint8List.fromList(img.encodePng(resized, level: 1));
-  }
-
-  static bool _isPng(Uint8List bytes) {
-    if (bytes.length < 8) return false;
-    return bytes[0] == 137 &&
-        bytes[1] == 80 &&
-        bytes[2] == 78 &&
-        bytes[3] == 71 &&
-        bytes[4] == 13 &&
-        bytes[5] == 10 &&
-        bytes[6] == 26 &&
-        bytes[7] == 10;
-  }
-
-  static img.Image _normalizeAlphaIfNeeded(img.Image image) {
-    if (image.numChannels < 4) return image;
-    final first = image.getPixel(0, 0);
-    if (first.a.toInt() != 254) return image;
-    final copy = image.clone();
-    for (final pixel in copy) {
-      final a = pixel.a.toInt();
-      if (a == 254) {
-        pixel.a = 255;
-      } else if (a == 1) {
-        pixel.a = 0;
-      }
-    }
-    return copy;
   }
 }
 

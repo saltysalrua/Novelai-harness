@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import '../../../data/services/image_binary_helpers.dart';
+
 /// 发送给多模态模型的图片压缩上限：最长边 (像素)
 const int kVisionImageMaxSide = 1024;
 
@@ -19,36 +21,8 @@ class VisionImagePayload {
 }
 
 /// 嗅探图片字节的真实 MIME 类型 (PNG / JPEG / WebP / GIF，其余按 PNG 处理)
-String sniffImageMimeType(Uint8List bytes) {
-  if (bytes.length >= 8 &&
-      bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4E &&
-      bytes[3] == 0x47) {
-    return 'image/png';
-  }
-  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
-    return 'image/jpeg';
-  }
-  if (bytes.length >= 12 &&
-      bytes[0] == 0x52 &&
-      bytes[1] == 0x49 &&
-      bytes[2] == 0x46 &&
-      bytes[3] == 0x46 &&
-      bytes[8] == 0x57 &&
-      bytes[9] == 0x45 &&
-      bytes[10] == 0x42 &&
-      bytes[11] == 0x50) {
-    return 'image/webp';
-  }
-  if (bytes.length >= 6 &&
-      bytes[0] == 0x47 &&
-      bytes[1] == 0x49 &&
-      bytes[2] == 0x46) {
-    return 'image/gif';
-  }
-  return 'image/png';
-}
+String sniffImageMimeType(Uint8List bytes) =>
+    sniffSupportedImageMimeType(bytes);
 
 /// 压缩发给多模态模型的图片附件：最长边超过 [maxSide] 时等比缩小，
 /// 透明底统一合成纯白底并重编码为 JPEG（默认质量 [kVisionImageJpegQuality]）。

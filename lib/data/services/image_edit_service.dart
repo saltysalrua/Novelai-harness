@@ -9,6 +9,8 @@ import 'package:http/http.dart' as http;
 
 import '../models/inpaint_models.dart';
 import '../models/llm_models.dart';
+import 'http_protocol_helpers.dart';
+import 'image_binary_helpers.dart';
 
 part 'image_edit_response_parser.dart';
 
@@ -125,35 +127,12 @@ class ImageEditService {
   }
 
   /// 计算 Google Interactions API `/interactions` 完整端点
-  static String interactionsEndpoint(String baseUrl) {
-    var endpoint = baseUrl.trim();
-    if (endpoint.isEmpty) return '';
-    while (endpoint.endsWith('/')) {
-      endpoint = endpoint.substring(0, endpoint.length - 1);
-    }
-    if (endpoint.endsWith('/chat/completions')) {
-      endpoint = endpoint.substring(
-        0,
-        endpoint.length - '/chat/completions'.length,
+  static String interactionsEndpoint(String baseUrl) =>
+      normalizeGoogleInteractionsEndpoint(
+        baseUrl,
+        stripChatCompletions: true,
+        emptyReturnsEmpty: true,
       );
-    }
-    if (endpoint.endsWith('/openai/interactions')) {
-      endpoint =
-          '${endpoint.substring(0, endpoint.length - '/openai/interactions'.length)}/interactions';
-    } else if (endpoint.endsWith('/openai')) {
-      endpoint = endpoint.substring(0, endpoint.length - '/openai'.length);
-    }
-    if (endpoint.endsWith('/interactions')) {
-      return endpoint;
-    }
-    final uri = Uri.tryParse(endpoint);
-    if (uri != null &&
-        uri.host == 'generativelanguage.googleapis.com' &&
-        (uri.path.isEmpty || uri.path == '/')) {
-      return '$endpoint/v1beta/interactions';
-    }
-    return '$endpoint/interactions';
-  }
 
   /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
   static String imagesGenerationsEndpoint(String baseUrl) {
@@ -200,73 +179,12 @@ class ImageEditService {
   }
 
   /// 根据文件头魔数探测输入位图 MIME 类型
-  static String detectImageMimeType(Uint8List bytes) {
-    if (bytes.length >= 4 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return 'image/png';
-    }
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8 &&
-        bytes[2] == 0xFF) {
-      return 'image/jpeg';
-    }
-    if (bytes.length >= 12 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'image/webp';
-    }
-    if (bytes.length >= 4 &&
-        bytes[0] == 0x47 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x38) {
-      return 'image/gif';
-    }
-    return 'image/png';
-  }
+  static String detectImageMimeType(Uint8List bytes) =>
+      sniffSupportedImageMimeType(bytes, strict: true);
 
   /// 校验字节是否为受支持的位图格式 (PNG / JPEG / WebP / GIF)
-  static bool looksLikeImage(Uint8List bytes) {
-    if (bytes.length < 12) return false;
-    // PNG: 89 50 4E 47
-    if (bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return true;
-    }
-    // JPEG: FF D8 FF
-    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) return true;
-    // WebP: RIFF....WEBP
-    if (bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return true;
-    }
-    // GIF: GIF8
-    if (bytes[0] == 0x47 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x38) {
-      return true;
-    }
-    return false;
-  }
+  static bool looksLikeImage(Uint8List bytes) =>
+      looksLikeSupportedRasterImage(bytes);
 
   /// 校验字节是否为有效的 SVG XML 文本
   static bool looksLikeSvg(Uint8List bytes) {
@@ -792,23 +710,14 @@ class ImageEditService {
 
     if (response.statusCode != 200) {
       final errBody = utf8.decode(response.bodyBytes, allowMalformed: true);
-      String? serverMessage;
-      try {
-        final decoded = jsonDecode(errBody);
-        if (decoded is Map<String, dynamic>) {
-          final err = decoded['error'];
-          if (err is Map<String, dynamic> && err['message'] is String) {
-            serverMessage = err['message'] as String;
-          } else if (decoded['message'] is String) {
-            serverMessage = decoded['message'] as String;
-          }
-        }
-      } catch (_) {}
-      throw Exception(
-        serverMessage != null
-            ? '服务端响应错误 (HTTP ${response.statusCode}): $serverMessage'
-            : '服务端响应错误 (HTTP ${response.statusCode}): ${errBody.length > 200 ? errBody.substring(0, 200) : errBody}',
+      final detail = extractHttpErrorMessage(
+        errBody,
+        acceptErrorString: false,
+        allowEmptyMessage: true,
+        trimFallback: false,
+        maxFallbackLength: 200,
       );
+      throw Exception('服务端响应错误 (HTTP ${response.statusCode}): $detail');
     }
 
     final dynamic decoded;

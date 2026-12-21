@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../data/services/http_protocol_helpers.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';
 import 'prompt_tool_codec.dart';
@@ -593,33 +594,15 @@ class OpenAiResponses {
     return {};
   }
 
-  static String? _errorText(Map<String, dynamic> json) {
-    final direct = _messageOf(json['error']);
-    if (direct != null) return direct;
-    if (json['type'] == 'error') {
-      final message = json['message'];
-      if (message is String && message.isNotEmpty) return message;
-    }
-    final response = json['response'];
-    if (response is Map) {
-      final nested = _messageOf(response['error']);
-      if (nested != null) return nested;
-      if (response['status'] == 'failed') {
-        final message = response['message'];
-        if (message is String && message.isNotEmpty) return message;
-      }
-    }
-    return null;
-  }
+  static String? _errorText(Map<String, dynamic> json) =>
+      extractJsonErrorMessage(
+        json,
+        acceptTopLevelMessage: false,
+        requireErrorTypeForTopLevelMessage: true,
+        checkNestedResponseError: true,
+      );
 
-  static String? _messageOf(Object? error) {
-    if (error is String && error.isNotEmpty) return error;
-    if (error is Map) {
-      final message = error['message'];
-      if (message is String && message.isNotEmpty) return message;
-    }
-    return null;
-  }
+  static String? _messageOf(Object? error) => formatJsonErrorValue(error);
 
   static bool _isTransient(Map<String, dynamic> json) {
     final response = json['response'];

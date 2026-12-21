@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import '../models/novelai_models.dart';
+import 'image_binary_helpers.dart';
 import 'isolated_compute.dart';
 
 /// 解析结果快照 (纯数据，可跨 Isolate 传输)
@@ -95,7 +96,7 @@ class VibeTransferService {
       if (parsed.isNotEmpty) return parsed;
     }
 
-    if (ext == 'png' || _isPng(bytes)) {
+    if (ext == 'png' || isPngBytes(bytes)) {
       final embedded = _tryParsePngEmbedded(
         bytes,
         fileName,
@@ -144,43 +145,15 @@ class VibeTransferService {
     if (decoded == null) return inputBytes;
     if (decoded.width == v3TargetSize &&
         decoded.height == v3TargetSize &&
-        _isPng(inputBytes)) {
+        isPngBytes(inputBytes)) {
       return inputBytes;
     }
 
-    final srcRatio = decoded.width / decoded.height;
-    final int drawW;
-    final int drawH;
-    if (srcRatio > 1.0) {
-      drawW = v3TargetSize;
-      drawH = (v3TargetSize / srcRatio).round().clamp(1, v3TargetSize);
-    } else {
-      drawH = v3TargetSize;
-      drawW = (v3TargetSize * srcRatio).round().clamp(1, v3TargetSize);
-    }
-
-    final resized = (decoded.width == drawW && decoded.height == drawH)
-        ? decoded
-        : img.copyResize(
-            decoded,
-            width: drawW,
-            height: drawH,
-            interpolation: img.Interpolation.cubic,
-          );
-
-    final canvas = img.Image(
-      width: v3TargetSize,
-      height: v3TargetSize,
-      numChannels: 4,
+    return encodeLetterboxedBlackCanvasPng(
+      decoded,
+      canvasWidth: v3TargetSize,
+      canvasHeight: v3TargetSize,
     );
-    img.fill(canvas, color: img.ColorRgba8(0, 0, 0, 255));
-    img.compositeImage(
-      canvas,
-      resized,
-      dstX: ((v3TargetSize - drawW) / 2).round(),
-      dstY: ((v3TargetSize - drawH) / 2).round(),
-    );
-    return Uint8List.fromList(img.encodePng(canvas));
   }
 
   static List<ParsedVibeData> _tryParseJsonPayload(
@@ -388,18 +361,6 @@ class VibeTransferService {
     } catch (_) {
       return null;
     }
-  }
-
-  static bool _isPng(Uint8List bytes) {
-    if (bytes.length < 8) return false;
-    return bytes[0] == 137 &&
-        bytes[1] == 80 &&
-        bytes[2] == 78 &&
-        bytes[3] == 71 &&
-        bytes[4] == 13 &&
-        bytes[5] == 10 &&
-        bytes[6] == 26 &&
-        bytes[7] == 10;
   }
 }
 

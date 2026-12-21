@@ -139,6 +139,48 @@ enum AiImageEditTask {
   }
 }
 
+/// AI 整图编辑可选常量表（Agent 工具 Schema 与修复面板 UI 共用单一事实源）。
+abstract final class AiEditOptions {
+  /// 明确指定的生图比例选项（不含 auto / 空串）
+  static const List<String> aspectRatios = [
+    '1:1',
+    '2:3',
+    '3:2',
+    '3:4',
+    '4:3',
+    '4:5',
+    '5:4',
+    '9:16',
+    '16:9',
+    '21:9',
+    '1:4',
+    '4:1',
+    '1:8',
+    '8:1',
+  ];
+
+  /// UI 面板用比例选项（首项空串表示跟随原图）
+  static const List<String> uiAspectRatios = ['', ...aspectRatios];
+
+  /// Agent 工具 Schema 用比例枚举（首项 `'auto'` 表示跟随原图）
+  static const List<String> toolAspectRatios = ['auto', ...aspectRatios];
+
+  /// 明确指定的生图分辨率档位（工具 Schema 共用）
+  static const List<String> resolutions = ['1K', '1.5K', '2K', '4K', '8K'];
+
+  /// UI 面板用分辨率选项（首项空串表示默认）
+  static const List<String> uiResolutions = ['', ...resolutions];
+
+  /// 直接超分支持的分辨率档位
+  static const List<String> upscaleResolutions = ['2K', '4K', '8K'];
+
+  /// 明确指定的思考强度档位（工具 Schema 共用）
+  static const List<String> thinkingLevels = ['minimal', 'medium', 'high'];
+
+  /// UI 面板用思考强度选项（首项空串表示默认）
+  static const List<String> uiThinkingLevels = ['', ...thinkingLevels];
+}
+
 /// 焦点重绘几何信息 (对齐 Aaalice / NovelAI 空间布局标准)
 class InpaintGeometry {
   /// 待修复目标在原图中的绝对像素矩形边界
