@@ -154,8 +154,14 @@ abstract final class _CloudSyncSessionCodecs {
             lines[i] = jsonEncode(decoded);
             changedAnyLine = true;
           }
-        } catch (_) {
+        } catch (error, stackTrace) {
           // 非法 JSON 行保持原样，继续后续处理
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncSessionCodecs',
+            operation: 'extractSessionImagesLine',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
       if (changedAnyLine) {
@@ -238,7 +244,14 @@ abstract final class _CloudSyncSessionCodecs {
       final decoded = jsonDecode(utf8.decode(raw));
       if (decoded is Map<String, dynamic>) return decoded;
       if (decoded is Map) return Map<String, dynamic>.from(decoded);
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncSessionCodecs',
+        operation: 'gunzipJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 }

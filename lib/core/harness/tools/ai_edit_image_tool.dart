@@ -101,7 +101,7 @@ class AiEditImageTool extends AgentTool {
                'description': '本地图片绝对路径 (若指定则优先使用该图片)',
              },
            },
-           'required': [],
+           'required': <String>[],
          },
        );
 

@@ -39,7 +39,7 @@ String formatCloudSyncSummary(AppLocalizations l10n, CloudSyncResult result) {
 }
 
 /// 云同步独立页草稿状态
-class CloudSyncSettingsDraft {
+class CloudSyncSettingsDraft implements NotifiableSettingsDraft {
   CloudSyncSettingsDraft(AppConfig config, {required this.onChanged})
     : endpointController = TextEditingController(
         text: config.promptSyncEndpoint,
@@ -90,6 +90,7 @@ class CloudSyncSettingsDraft {
     e2eePassphraseController,
   ];
 
+  @override
   void notifyChanged() => onChanged();
 
   CloudSyncConfig toConfig() {
@@ -162,7 +163,8 @@ class CloudSyncSettingsTab extends StatefulWidget {
   State<CloudSyncSettingsTab> createState() => _CloudSyncSettingsTabState();
 }
 
-class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
+class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
+    with SettingsDraftMutateMixin<CloudSyncSettingsTab> {
   static const List<int> _budgetPresets = [100, 250, 500, 1000, 2000, 5000];
 
   late final SmoothWheelScrollController _scrollController =
@@ -201,14 +203,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
   }
 
   @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   Future<void> _handleTestConnection() async {
@@ -492,7 +492,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                           label: l10n.cloudSyncSelectDefaultScopes,
                           variant: AppActionButtonVariant.ghost,
                           height: SettingsMetrics.toolbarHeight,
-                          onPressed: () => _mutate(
+                          onPressed: () => mutateDraft(
                             () => _draft.enabledScopes = Set.of(
                               CloudSyncScope.defaultEnabled,
                             ),
@@ -503,7 +503,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                           label: l10n.cloudSyncSelectAllScopes,
                           variant: AppActionButtonVariant.ghost,
                           height: SettingsMetrics.toolbarHeight,
-                          onPressed: () => _mutate(
+                          onPressed: () => mutateDraft(
                             () => _draft.enabledScopes = Set.of(
                               CloudSyncScope.orderedAll,
                             ),
@@ -517,7 +517,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                       key: Key('cloud_sync_scope_${scope.id}'),
                       title: cloudSyncScopeLabel(l10n, scope),
                       value: _draft.enabledScopes.contains(scope),
-                      onChanged: (enabled) => _mutate(() {
+                      onChanged: (enabled) => mutateDraft(() {
                         final next = Set<CloudSyncScope>.from(
                           _draft.enabledScopes,
                         );
@@ -544,7 +544,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                 subtitle: l10n.cloudSyncSecretsE2eeSubtitle,
                                 value: _draft.secretsE2ee,
                                 onChanged: (val) =>
-                                    _mutate(() => _draft.secretsE2ee = val),
+                                    mutateDraft(() => _draft.secretsE2ee = val),
                               ),
                               AppPanelReveal(
                                 visible: _draft.secretsE2ee,
@@ -580,7 +580,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                             key: const Key('cloud_sync_session_images_switch'),
                             title: l10n.cloudSyncIncludeSessionImagesTitle,
                             value: _draft.includeSessionImages,
-                            onChanged: (val) => _mutate(
+                            onChanged: (val) => mutateDraft(
                               () => _draft.includeSessionImages = val,
                             ),
                           ),
@@ -596,7 +596,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                     title: l10n.settingsLibrarySyncAutoTitle,
                     subtitle: l10n.settingsLibrarySyncAutoSubtitle,
                     value: _draft.autoEnabled,
-                    onChanged: (val) => _mutate(() => _draft.autoEnabled = val),
+                    onChanged: (val) =>
+                        mutateDraft(() => _draft.autoEnabled = val),
                   ),
                   AppPanelReveal(
                     visible: _draft.autoEnabled,
@@ -614,7 +615,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                                   : l10n.librarySyncIntervalMinutes(minutes),
                               width: SettingsMetrics.dropdownWidth,
                               height: SettingsMetrics.controlHeight,
-                              onChanged: (val) => _mutate(
+                              onChanged: (val) => mutateDraft(
                                 () => _draft.autoIntervalMinutes = val,
                               ),
                             ),
@@ -627,7 +628,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab> {
                               labelOf: (v) => '$v',
                               width: SettingsMetrics.fieldWidthCompact,
                               height: SettingsMetrics.controlHeight,
-                              onChanged: (val) => _mutate(
+                              onChanged: (val) => mutateDraft(
                                 () => _draft.dailyRequestBudget = val,
                               ),
                             ),

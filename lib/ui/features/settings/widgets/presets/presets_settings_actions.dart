@@ -283,7 +283,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 
   void _openInspectToolSchemaDialog(AgentTool tool) {
-    AppDialogScaffold.show(
+    AppDialogScaffold.show<void>(
       context: context,
       builder: (ctx) =>
           ToolEditorDialog(tool: tool, isReadOnlySchemaView: true),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
@@ -588,7 +589,14 @@ class OpenAiResponses {
         if (decoded is Map) {
           return decoded.map((key, value) => MapEntry(key.toString(), value));
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'OpenAiResponses',
+          operation: 'decodeArguments',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return {};
   }

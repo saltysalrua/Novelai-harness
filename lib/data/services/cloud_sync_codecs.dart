@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -249,7 +250,14 @@ class CloudSyncCodecs {
             imageBytes: resolvedWatermarkImageBytes,
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncCodecs',
+          operation: 'decodeWatermarkConfig',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     final excludedRaw = payload['inboxOrganizerExcludedCategories'];

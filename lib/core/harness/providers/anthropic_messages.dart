@@ -186,7 +186,7 @@ class AnthropicMessages {
     }
     final rawUrl = switch (part['image_url']) {
       final String url => url,
-      final Map m => m['url'] as String?,
+      final Map<Object?, Object?> m => m['url'] as String?,
       _ => part['url'] as String?,
     };
     if (rawUrl == null || rawUrl.isEmpty) return null;

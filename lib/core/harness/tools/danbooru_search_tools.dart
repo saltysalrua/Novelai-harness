@@ -14,7 +14,8 @@ String _parseTextArg(Object? raw) {
   return switch (raw) {
     null => '',
     String s => s.trim(),
-    List l => l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
+    List<Object?> l =>
+      l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString().trim(),
   };
 }

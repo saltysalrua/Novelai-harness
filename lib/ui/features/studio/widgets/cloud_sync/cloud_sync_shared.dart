@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -53,6 +54,16 @@ String cloudSyncIntervalLabel(AppLocalizations l10n, int minutes) =>
     ? l10n.librarySyncIntervalChangeOnly
     : l10n.librarySyncIntervalMinutes(minutes);
 
+/// 格式化云同步历史记录的触发模式文案（供历史弹窗与快捷浮窗共用）
+String cloudSyncModeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
+  if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
+  return switch (rec.mode) {
+    PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
+    PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
+    PromptLibrarySyncMode.merge => l10n.cloudSyncHistoryModeManual,
+  };
+}
+
 /// 统一语义计数胶囊（用于 Diff 底栏、历史记录卡片与状态概览）
 class CloudSyncDeltaMetric extends StatelessWidget {
   final IconData icon;
@@ -77,6 +88,82 @@ class CloudSyncDeltaMetric extends StatelessWidget {
         fontWeight: FontWeight.w600,
         color: color,
       ),
+    );
+  }
+}
+
+/// 统一云同步变更计数摘要组（推送 / 拉取 / 删除三联胶囊，支持 Row 与 Wrap 布局）
+class CloudSyncDeltaSummary extends StatelessWidget {
+  final int pushed;
+  final int pulled;
+  final int deleted;
+  final IconData pushedIcon;
+  final IconData pulledIcon;
+  final IconData deletedIcon;
+  final String? pushedLabel;
+  final String? pulledLabel;
+  final String? deletedLabel;
+  final double spacing;
+  final double? runSpacing;
+  final List<Widget> trailing;
+
+  const CloudSyncDeltaSummary({
+    super.key,
+    required this.pushed,
+    required this.pulled,
+    required this.deleted,
+    this.pushedIcon = Icons.arrow_upward_rounded,
+    this.pulledIcon = Icons.arrow_downward_rounded,
+    this.deletedIcon = Icons.delete_outline_rounded,
+    this.pushedLabel,
+    this.pulledLabel,
+    this.deletedLabel,
+    this.spacing = 6,
+    this.runSpacing,
+    this.trailing = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final items = <Widget>[
+      if (pushed > 0)
+        CloudSyncDeltaMetric(
+          icon: pushedIcon,
+          label: pushedLabel ?? '$pushed',
+          color: colors.primary,
+        ),
+      if (pulled > 0)
+        CloudSyncDeltaMetric(
+          icon: pulledIcon,
+          label: pulledLabel ?? '$pulled',
+          color: colors.success,
+        ),
+      if (deleted > 0)
+        CloudSyncDeltaMetric(
+          icon: deletedIcon,
+          label: deletedLabel ?? '$deleted',
+          color: colors.error,
+        ),
+      ...trailing,
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    if (runSpacing != null) {
+      return Wrap(
+        spacing: spacing,
+        runSpacing: runSpacing!,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: items,
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < items.length; i++) ...[
+          if (i > 0) SizedBox(width: spacing),
+          items[i],
+        ],
+      ],
     );
   }
 }
@@ -460,33 +547,11 @@ class _LastResultCompactStrip extends StatelessWidget {
       );
     }
     final deleted = result.totalDeletedLocal + result.totalDeletedRemote;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (result.totalPushed > 0) ...[
-          CloudSyncDeltaMetric(
-            icon: Icons.arrow_upward_rounded,
-            label: '${result.totalPushed}',
-            color: colors.primary,
-          ),
-          const SizedBox(width: 6),
-        ],
-        if (result.totalPulled > 0) ...[
-          CloudSyncDeltaMetric(
-            icon: Icons.arrow_downward_rounded,
-            label: '${result.totalPulled}',
-            color: colors.success,
-          ),
-          const SizedBox(width: 6),
-        ],
-        if (deleted > 0) ...[
-          CloudSyncDeltaMetric(
-            icon: Icons.delete_outline_rounded,
-            label: '$deleted',
-            color: colors.error,
-          ),
-          const SizedBox(width: 6),
-        ],
+    return CloudSyncDeltaSummary(
+      pushed: result.totalPushed,
+      pulled: result.totalPulled,
+      deleted: deleted,
+      trailing: [
         Text(
           '${result.httpRequests} req',
           style: TextStyle(fontSize: 11, color: colors.textMuted),

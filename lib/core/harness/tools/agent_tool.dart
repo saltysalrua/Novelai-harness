@@ -92,7 +92,7 @@ class CustomAgentTool extends AgentTool {
         description: json['description'] as String? ?? '',
         parameters: json['parameters'] is Map<String, dynamic>
             ? json['parameters'] as Map<String, dynamic>
-            : const {'type': 'object', 'properties': {}},
+            : const {'type': 'object', 'properties': <String, dynamic>{}},
         outputTemplate: json['outputTemplate'] as String? ?? '',
       );
 }

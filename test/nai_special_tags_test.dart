@@ -137,7 +137,10 @@ void main() {
           .map((e) => int.parse(e.tag.substring('year '.length)))
           .toList();
       expect(years.every((y) => '$y'.startsWith('20')), isTrue);
-      expect(years, orderedEquals([...years]..sort((a, b) => b.compareTo(a))));
+      expect(
+        years,
+        orderedEquals(<int>[...years]..sort((a, b) => b.compareTo(a))),
+      );
     });
 
     test('仅输入 year 时给出近年候选', () async {

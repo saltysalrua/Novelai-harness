@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -899,7 +900,14 @@ class CloudSyncService {
             mimeType: _mimeFromExt(src.ext),
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncService',
+          operation: 'readPendingBlobBytes',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
@@ -927,7 +935,14 @@ class CloudSyncService {
         sizeBytes: stat.size,
         modifiedMs: stat.modified.millisecondsSinceEpoch,
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncService',
+        operation: 'recordHashCache',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static Map<String, dynamic> _mapOf(Object? raw) =>

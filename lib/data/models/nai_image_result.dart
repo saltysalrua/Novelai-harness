@@ -3,6 +3,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_annotation.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 
@@ -174,7 +175,14 @@ class NaiGeneratedImage {
         if (item is Map<String, dynamic>) {
           try {
             annotations.add(ImageAnnotation.fromJson(item));
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'NaiGeneratedImage',
+              operation: 'parseAnnotation',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
     }

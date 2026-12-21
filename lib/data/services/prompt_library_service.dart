@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -139,7 +140,14 @@ class PromptLibraryService {
           if (item is Map<String, dynamic>) {
             try {
               list.add(PromptComboEntry.fromJson(item));
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryService',
+                operation: 'parsePromptComboEntry',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         _cachedEntries = list;
@@ -148,7 +156,14 @@ class PromptLibraryService {
         );
         return list;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryService',
+        operation: 'loadEntries',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     _cachedEntries = [];
     return [];
@@ -273,7 +288,14 @@ class PromptLibraryService {
         _cachedSyncState = PromptLibrarySyncState.fromJson(decoded);
         return _cachedSyncState!;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryService',
+        operation: 'loadSyncState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _cachedSyncState = const PromptLibrarySyncState();
     return _cachedSyncState!;
   }
@@ -300,7 +322,14 @@ class PromptLibraryService {
         _cachedCloudSyncState = CloudSyncState.fromJson(decoded);
         return _cachedCloudSyncState!;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryService',
+        operation: 'loadCloudSyncState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _cachedCloudSyncState = const CloudSyncState();
     return _cachedCloudSyncState!;
   }
@@ -334,7 +363,14 @@ class PromptLibraryService {
         _cachedCloudSyncHistory = parsed;
         return List.unmodifiable(parsed);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryService',
+        operation: 'loadCloudSyncHistory',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _cachedCloudSyncHistory = const [];
     return const [];
   }
@@ -729,14 +765,28 @@ class PromptLibraryService {
           if (item is Map<String, dynamic>) {
             try {
               list.add(PromptInboxItem.fromJson(item));
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryService',
+                operation: 'parsePromptInboxItem',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         _cachedInboxItems = list;
         unawaited(PromptImageProbe.warmUpPaths(list.map((e) => e.imagePath)));
         return list;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryService',
+        operation: 'loadInboxItems',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _cachedInboxItems = [];
     return [];
   }
@@ -957,7 +1007,14 @@ class PromptLibraryService {
               canonicalPreviewDir: canonicalPreviewDir,
             ),
           );
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryService',
+            operation: 'importPromptComboEntry',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
     }
 

@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 /// 修复结果预览与对比模式
 enum InpaintCompareViewMode {
@@ -70,7 +71,7 @@ abstract interface class InpaintControllerHost {
 ///   `super.notifyListeners()`，由修复页与修复画板局部消费，不触发全工作台重建；
 /// - 执行态启停 (`isExecutingInpaint` / `isExecutingAiEdit`) 等需外壳同步的
 ///   低频状态变更经 [_broadcastShell] 同步触发局部通知与宿主壳通知。
-class InpaintController extends ChangeNotifier {
+class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   InpaintController({
     required this._host,
     required this._repository,
@@ -97,7 +98,6 @@ class InpaintController extends ChangeNotifier {
   bool _isReviewingResult = false;
   InpaintCompareViewMode _compareViewMode = InpaintCompareViewMode.result;
   InpaintTool _tool = InpaintTool.rect;
-  bool _alive = true;
 
   // Google Interactions API 多轮连续编辑会话锚点
   String? _lastInteractionId;
@@ -135,7 +135,7 @@ class InpaintController extends ChangeNotifier {
   /// 修复执行中的中间帧预览 (仅修复画板展示，完成后清空)
   Uint8List? get previewBytes => previewNotifier.value;
   set _previewBytes(Uint8List? bytes) {
-    if (_alive) previewNotifier.value = bytes;
+    if (isAlive) previewNotifier.value = bytes;
   }
 
   /// 当前修复底图引用（未显式指定时回退宿主选中图 / 历史首图）
@@ -170,17 +170,12 @@ class InpaintController extends ChangeNotifier {
   /// 宿主启动恢复持久化修复参数时注入（不触发二次写盘）
   void restoreParams(InpaintParams restored) {
     _params = restored;
-    _broadcast();
-  }
-
-  void _broadcast() {
-    if (!_alive) return;
-    super.notifyListeners();
+    notifyListeners();
   }
 
   void _broadcastShell() {
-    if (!_alive) return;
-    super.notifyListeners();
+    if (!isAlive) return;
+    notifyListeners();
     _host.requestGlobalNotify();
   }
 
@@ -236,7 +231,7 @@ class InpaintController extends ChangeNotifier {
     if (reviewing && activeResult == null) return;
     if (_isReviewingResult == reviewing) return;
     _isReviewingResult = reviewing;
-    _broadcast();
+    notifyListeners();
   }
 
   /// 切换对比视图模式 (结果 / 分屏拉帘 / 干净原图)
@@ -245,7 +240,7 @@ class InpaintController extends ChangeNotifier {
     if (_isReviewingResult && _compareViewMode == mode) return;
     _isReviewingResult = true;
     _compareViewMode = mode;
-    _broadcast();
+    notifyListeners();
   }
 
   /// 切换当前检视的候选结果索引
@@ -255,7 +250,7 @@ class InpaintController extends ChangeNotifier {
     if (_activeResultIndex == clamped && _isReviewingResult) return;
     _activeResultIndex = clamped;
     _isReviewingResult = true;
-    _broadcast();
+    notifyListeners();
   }
 
   void selectPreviousResult() {
@@ -360,7 +355,7 @@ class InpaintController extends ChangeNotifier {
         imageEditModelId: nextModelId,
       ),
     );
-    _broadcast();
+    notifyListeners();
   }
 
   /// 在修复页直接切换 AI 整图编辑绘图模型 (立即持久化)
@@ -368,7 +363,7 @@ class InpaintController extends ChangeNotifier {
     if (_host.config.imageEditModelId == modelId) return;
     _clearAiEditSession();
     await _host.updateConfig(_host.config.copyWith(imageEditModelId: modelId));
-    _broadcast();
+    notifyListeners();
   }
 
   /// AI 整图编辑的绘图模型信息 (未配置时返回 null，修复页信息卡展示用)
@@ -417,7 +412,7 @@ class InpaintController extends ChangeNotifier {
   void resetAiEditSession() {
     if (_lastInteractionId == null) return;
     _clearAiEditSession();
-    _broadcast();
+    notifyListeners();
   }
 
   ({int width, int height}) _sourceDims() {
@@ -466,7 +461,7 @@ class InpaintController extends ChangeNotifier {
   void updateParams(InpaintParams newParams) {
     _params = newParams;
     _host.scheduleParameterSave();
-    _broadcast();
+    notifyListeners();
   }
 
   void setMode(InpaintMode mode) {
@@ -479,7 +474,7 @@ class InpaintController extends ChangeNotifier {
     if (!changed) return;
     _tool = tool;
     _isReviewingResult = false;
-    _broadcast();
+    notifyListeners();
   }
 
   void setSelectionRect(Rect? rect) {
@@ -498,7 +493,7 @@ class InpaintController extends ChangeNotifier {
       clearBrushStrokes: clearStaleStrokes,
       clearMaskBounds: clearStaleStrokes,
     );
-    _broadcast();
+    notifyListeners();
   }
 
   void setContextPadding(double padding) {
@@ -540,7 +535,7 @@ class InpaintController extends ChangeNotifier {
       maskBounds: bounds,
       clearMaskBounds: bounds == null,
     );
-    _broadcast();
+    notifyListeners();
   }
 
   void undoMask() {
@@ -549,7 +544,7 @@ class InpaintController extends ChangeNotifier {
     _maskRedoStack.add(_captureMaskSnapshot());
     final previous = _maskUndoStack.removeLast();
     _applyMaskSnapshot(previous);
-    _broadcast();
+    notifyListeners();
   }
 
   void redoMask() {
@@ -558,7 +553,7 @@ class InpaintController extends ChangeNotifier {
     _maskUndoStack.add(_captureMaskSnapshot());
     final next = _maskRedoStack.removeLast();
     _applyMaskSnapshot(next);
-    _broadcast();
+    notifyListeners();
   }
 
   void clearMask() {
@@ -573,7 +568,7 @@ class InpaintController extends ChangeNotifier {
       clearSelectionRect: true,
       clearMaskBounds: true,
     );
-    _broadcast();
+    notifyListeners();
   }
 
   void setCustomPrompt(String prompt) {
@@ -639,7 +634,7 @@ class InpaintController extends ChangeNotifier {
       _clearResultCandidates();
     }
     _sourceImage = img;
-    _broadcast();
+    notifyListeners();
   }
 
   /// 一键将画板上的批注转换为修复选区（合并单次通知，避免连续多发）
@@ -668,7 +663,7 @@ class InpaintController extends ChangeNotifier {
     _host.setStatusMessage(
       _host.l10n.vmInpaintSentToBoard(image.localFilePath ?? image.id),
     );
-    _broadcast();
+    notifyListeners();
     _host.switchToInpaintTab();
   }
 
@@ -676,7 +671,7 @@ class InpaintController extends ChangeNotifier {
   Future<bool> sendBytes(Uint8List bytes, {String? fileName}) async {
     if (bytes.isEmpty) return false;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (!_alive) return false;
+    if (!isAlive) return false;
     final genParams = _host.generationParams;
     final imported = NaiGeneratedImage(
       id: 'inpaint_ext_${DateTime.now().microsecondsSinceEpoch}',
@@ -704,7 +699,7 @@ class InpaintController extends ChangeNotifier {
     _host.setStatusMessage(
       _host.l10n.vmInpaintSentToBoard(fileName ?? imported.id),
     );
-    _broadcast();
+    notifyListeners();
     _host.switchToInpaintTab();
     return true;
   }
@@ -770,7 +765,7 @@ class InpaintController extends ChangeNotifier {
 
     try {
       final sourceBytes = await _host.ensureImageLoaded(target);
-      if (!_alive) return;
+      if (!isAlive) return;
       if (sourceBytes == null || sourceBytes.isEmpty) {
         _host.reportError(_host.l10n.vmInpaintNoImage, notify: false);
         _host.setStatusMessage(null);
@@ -796,7 +791,7 @@ class InpaintController extends ChangeNotifier {
         );
 
         await for (final progress in stream) {
-          if (!_alive) return;
+          if (!isAlive) return;
           if (progress.isFinal && progress.generatedImage != null) {
             final result = progress.generatedImage!;
             _host.applyGeneratedImage(result, wasViewingLatest: true);
@@ -824,7 +819,7 @@ class InpaintController extends ChangeNotifier {
           autoSave: config.autoSaveImages,
           imageSaveTemplate: config.imageSaveTemplate,
         );
-        if (!_alive) return;
+        if (!isAlive) return;
         _host.applyGeneratedImage(result, wasViewingLatest: true);
         if (_sourceImage?.id == target.id) {
           _recordResultCandidate(result);
@@ -834,7 +829,7 @@ class InpaintController extends ChangeNotifier {
       _previewBytes = null;
       _host.setStatusMessage(_host.l10n.vmInpaintDone);
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _host.reportError(_host.l10n.vmInpaintFailed('$e'), notify: false);
       }
     } finally {
@@ -882,7 +877,7 @@ class InpaintController extends ChangeNotifier {
 
     try {
       final sourceBytes = await _host.ensureImageLoaded(target);
-      if (!_alive) return;
+      if (!isAlive) return;
       if (sourceBytes == null || sourceBytes.isEmpty) {
         _host.reportError(_host.l10n.vmAiEditNoImage, notify: false);
         _host.setStatusMessage(null);
@@ -917,7 +912,7 @@ class InpaintController extends ChangeNotifier {
         autoSave: config.autoSaveImages,
         imageSaveTemplate: config.imageSaveTemplate,
       );
-      if (!_alive) return;
+      if (!isAlive) return;
 
       final primary = outcome.primaryImage;
       if (primary != null) {
@@ -958,7 +953,7 @@ class InpaintController extends ChangeNotifier {
         _host.setStatusMessage(_host.l10n.vmAiEditDone);
       }
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _host.reportError(_host.l10n.vmAiEditFailed('$e'), notify: false);
       }
     } finally {
@@ -969,7 +964,7 @@ class InpaintController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
     }

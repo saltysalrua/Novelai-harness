@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart'
@@ -46,7 +47,14 @@ class BoardLayoutStore {
         _lastPrunedRefsSignature = sig;
         await _pruneBoardRefs(data, saveDir);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'BoardLayoutStore',
+        operation: 'saveBoardLayout',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   });
 
   static String _refsSignature(CanvasBoardData data, String saveDir) {
@@ -85,7 +93,14 @@ class BoardLayoutStore {
         if (image == null) continue;
         try {
           imageNodes.add(CanvasImageNode.fromJson(raw, image: image));
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'BoardLayoutStore',
+            operation: 'parseCanvasImageNode',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
 
       final rawNotes = decoded['noteNodes'];

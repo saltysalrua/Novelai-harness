@@ -623,7 +623,7 @@ class ChatSessionController extends ChangeNotifier {
             _broadcastLocal();
           }
         },
-        onError: (e) {
+        onError: (Object e) {
           final msg = _host.l10n.vmChatError('$e');
           _recordModelError(msg, attemptReasons: attemptReasons);
           _host.reportError(msg, source: AppNoticeSource.agent, notify: false);

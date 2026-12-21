@@ -65,7 +65,7 @@ http.StreamedResponse _sse(
         ],
       },
     {
-      'choices': [],
+      'choices': <Map<String, Object?>>[],
       'usage': {'prompt_tokens': 100, 'completion_tokens': 20},
     },
   ];

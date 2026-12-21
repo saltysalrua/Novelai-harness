@@ -5,6 +5,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
@@ -230,7 +231,14 @@ abstract class _NovelAiRepositoryCore {
       for (final item in validEntries) {
         _history.add(NaiGeneratedImage.fromJson(item, bytes: Uint8List(0)));
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiRepository',
+        operation: 'loadPersistedHistory',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     if (includeThumbnails) await loadHistoryThumbnails(saveDir: saveDir);
     return List.unmodifiable(_history);
   }
@@ -336,7 +344,14 @@ abstract class _NovelAiRepositoryCore {
       final jsonList = _history.map((img) => img.toJson()).toList();
       final encoded = await runIsolated(_encodeHistoryJson, jsonList);
       await BoardLayoutStore.atomicWriteString(historyFile, encoded);
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiRepository',
+        operation: 'savePersistedHistory',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   });
 
   /// 确保保存目录存在并写入图片文件，返回落盘路径 (目录为空或写入失败返回 null)

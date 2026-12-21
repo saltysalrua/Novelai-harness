@@ -487,30 +487,19 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           ),
         ],
       ),
-      footerLeading: Wrap(
+      footerLeading: CloudSyncDeltaSummary(
+        pushed: effective.upload,
+        pulled: effective.download,
+        deleted: effective.delete,
+        pushedIcon: Icons.cloud_upload_outlined,
+        pulledIcon: Icons.cloud_download_outlined,
+        pushedLabel: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
+        pulledLabel:
+            '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
+        deletedLabel: l10n.cloudSyncDiffFilterDelete(effective.delete),
         spacing: 10,
         runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (effective.upload > 0)
-            CloudSyncDeltaMetric(
-              icon: Icons.cloud_upload_outlined,
-              label: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
-              color: colors.primary,
-            ),
-          if (effective.download > 0)
-            CloudSyncDeltaMetric(
-              icon: Icons.cloud_download_outlined,
-              label:
-                  '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
-              color: colors.success,
-            ),
-          if (effective.delete > 0)
-            CloudSyncDeltaMetric(
-              icon: Icons.delete_outline_rounded,
-              label: l10n.cloudSyncDiffFilterDelete(effective.delete),
-              color: colors.error,
-            ),
+        trailing: [
           if (effective.skip > 0 || activeCount == 0)
             CloudSyncDeltaMetric(
               icon: Icons.block_rounded,

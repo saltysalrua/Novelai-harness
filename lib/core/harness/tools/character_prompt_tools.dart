@@ -97,7 +97,10 @@ class NovelAiListCharacterPromptsTool extends AgentTool {
          name: 'list_character_prompts',
          label: '角色列表',
          description: '查看工作台当前的全部多角色提示词 (id、名称、启停、定位与正负提示词) 与全局位置模式。',
-         parameters: const {'type': 'object', 'properties': {}},
+         parameters: const {
+           'type': 'object',
+           'properties': <String, dynamic>{},
+         },
        );
 
   @override

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -118,15 +117,6 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
       widget.viewModel,
       initialTabIndex: SettingsDialog.cloudSyncTabIndex,
     );
-  }
-
-  String _modeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-    if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
-    return switch (rec.mode) {
-      PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
-      PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
-      PromptLibrarySyncMode.merge => l10n.cloudSyncHistoryModeManual,
-    };
   }
 
   @override
@@ -292,7 +282,10 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
                           if (i > 0) const SizedBox(height: 5),
                           _RecentRecordRow(
                             record: recentHistory[i],
-                            modeLabel: _modeLabel(l10n, recentHistory[i]),
+                            modeLabel: cloudSyncModeLabel(
+                              l10n,
+                              recentHistory[i],
+                            ),
                             enabled: !syncing,
                             onTap: () => _openHistory(context, initialIndex: i),
                           ),
@@ -452,30 +445,12 @@ class _RecentRecordRowState extends State<_RecentRecordRow> {
               ),
               const SizedBox(width: 8),
               if (record.hasChanges) ...[
-                if (record.pushedCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_upward_rounded,
-                    label: '${record.pushedCount}',
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (record.pulledCount > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.arrow_downward_rounded,
-                    label: '${record.pulledCount}',
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (deleted > 0) ...[
-                  CloudSyncDeltaMetric(
-                    icon: Icons.delete_outline_rounded,
-                    label: '$deleted',
-                    color: colors.error,
-                  ),
-                  const SizedBox(width: 6),
-                ],
+                CloudSyncDeltaSummary(
+                  pushed: record.pushedCount,
+                  pulled: record.pulledCount,
+                  deleted: deleted,
+                ),
+                const SizedBox(width: 6),
               ] else ...[
                 Icon(
                   Icons.check_circle_outline_rounded,
