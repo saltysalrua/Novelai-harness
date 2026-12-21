@@ -310,7 +310,6 @@ class _BoardImageCardState extends State<BoardImageCard> {
                                     },
                                     onPanEnd: (_) {
                                       final creating = _creatingSelection.value;
-                                      _creatingSelection.value = null;
                                       if (creating != null) {
                                         final rect = Rect.fromPoints(
                                           creating.start,
@@ -339,6 +338,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                                               );
                                         }
                                       }
+                                      _creatingSelection.value = null;
                                     },
                                     onPanCancel: () {
                                       _creatingSelection.value = null;
@@ -462,13 +462,13 @@ class _BoardImageCardState extends State<BoardImageCard> {
     if (!_isCardDragging && _dragDelta.value == Offset.zero) return;
     _isCardDragging = false;
     final delta = _dragDelta.value;
-    _dragDelta.value = Offset.zero;
     if (delta != Offset.zero) {
       widget.viewModel.board.moveImageNode(
         widget.imageNode.id,
         widget.imageNode.offset + delta,
       );
     }
+    _dragDelta.value = Offset.zero;
     widget.live.clearNodeOffset(widget.imageNode.id);
   }
 
@@ -508,11 +508,10 @@ class _BoardImageCardState extends State<BoardImageCard> {
         _frozenCacheWidth == null) {
       return;
     }
+    final finalSize = _liveCardSize.value;
     _resizeStartSize = null;
     _resizeAccumDelta = null;
     _frozenCacheWidth = null;
-    final finalSize = _liveCardSize.value;
-    _liveCardSize.value = null;
     if (finalSize != null) {
       widget.viewModel.board.resizeImageNode(
         widget.imageNode.id,
@@ -520,6 +519,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
         finalSize.height,
       );
     }
+    _liveCardSize.value = null;
     widget.live.clearNodeSize(widget.imageNode.id);
   }
 
@@ -751,15 +751,14 @@ class _BoardRectAnnotationOverlayState
   void _finishDrag() {
     final finalRect = _liveRect.value;
     _resizeCorner = null;
-    _liveRect.value = null;
-    widget.live.clearAnnotation(widget.annotation.id);
-
     if (finalRect != null && finalRect != widget.annotation.rect) {
       widget.viewModel.board.updateAnnotationInImageNode(
         widget.imageNode.id,
         widget.annotation.copyWith(rect: finalRect),
       );
     }
+    _liveRect.value = null;
+    widget.live.clearAnnotation(widget.annotation.id);
   }
 
   /// 构建选区某个角的缩放手柄 (16x16 命中盒压在选区角上，外侧悬出部分不可点)
@@ -1006,15 +1005,14 @@ class _BoardPointAnnotationOverlayState
 
   void _finishDrag() {
     final finalPoint = _livePoint.value;
-    _livePoint.value = null;
-    widget.live.clearAnnotation(widget.annotation.id);
-
     if (finalPoint != null && finalPoint != widget.annotation.point) {
       widget.viewModel.board.updateAnnotationInImageNode(
         widget.imageNode.id,
         widget.annotation.copyWith(point: finalPoint),
       );
     }
+    _livePoint.value = null;
+    widget.live.clearAnnotation(widget.annotation.id);
   }
 }
 

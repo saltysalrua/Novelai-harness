@@ -76,7 +76,11 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
 
   @override
   void dispose() {
+    final hadFocus = _focusNode.hasFocus;
     _focusNode.removeListener(_handleFocusChange);
+    if (hadFocus) {
+      widget.onFocusChanged?.call(false);
+    }
     _focusNode.dispose();
     _textController.dispose();
     _dragDelta.dispose();
@@ -335,23 +339,22 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
     if (!_isNoteDragging && _dragDelta.value == Offset.zero) return;
     _isNoteDragging = false;
     final delta = _dragDelta.value;
-    _dragDelta.value = Offset.zero;
     if (delta != Offset.zero) {
       widget.controller.updateNoteNode(
         widget.noteNode.id,
         offset: widget.noteNode.offset + delta,
       );
     }
+    _dragDelta.value = Offset.zero;
     widget.live.clearNodeOffset(widget.noteNode.id);
   }
 
   /// 便利贴缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸
   void _commitNoteResize() {
     if (_noteResizeStartSize == null && _liveNoteSize.value == null) return;
+    final finalSize = _liveNoteSize.value;
     _noteResizeStartSize = null;
     _noteResizeAccumDelta = null;
-    final finalSize = _liveNoteSize.value;
-    _liveNoteSize.value = null;
     if (finalSize != null) {
       widget.controller.updateNoteNode(
         widget.noteNode.id,
@@ -359,6 +362,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
         height: finalSize.height,
       );
     }
+    _liveNoteSize.value = null;
     widget.live.clearNodeSize(widget.noteNode.id);
   }
 }

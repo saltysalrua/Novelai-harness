@@ -373,6 +373,11 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
       listenable: viewModel.board,
       builder: (context, _) {
         final boardData = viewModel.board.boardData;
+        if (_focusedNoteIds.isNotEmpty) {
+          _focusedNoteIds.removeWhere(
+            (id) => !boardData.noteNodes.any((n) => n.id == id),
+          );
+        }
         final colors = context.colors;
 
         return LayoutBuilder(
