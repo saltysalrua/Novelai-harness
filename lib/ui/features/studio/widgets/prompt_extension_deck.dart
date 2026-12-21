@@ -838,6 +838,7 @@ class _StylePresetPopoverItem extends StatelessWidget {
                         policy: ResizeImagePolicy.fit,
                       ),
                       fit: BoxFit.cover,
+                      gaplessPlayback: true,
                       errorBuilder: (_, _, _) => Icon(
                         Icons.palette_outlined,
                         size: 16,

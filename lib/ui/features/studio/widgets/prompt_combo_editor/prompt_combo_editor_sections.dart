@@ -84,23 +84,51 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     );
 
     Widget buildFittedImage() {
-      final imgWidget = Image(
-        image: image!,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => emptyStage,
-      );
-      final ratio = _previewAspectRatio;
-      final framed = ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: ratio != null
-            ? AspectRatio(aspectRatio: ratio, child: imgWidget)
-            : imgWidget,
-      );
-      return InteractiveViewer(
-        key: ValueKey(image),
-        minScale: 1,
-        maxScale: 5,
-        child: Center(child: framed),
+      final baseImage = image!;
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final screenSize = MediaQuery.sizeOf(context);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final logicalWidth =
+              constraints.hasBoundedWidth && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : screenSize.width;
+          final logicalHeight =
+              constraints.hasBoundedHeight && constraints.maxHeight > 0
+              ? constraints.maxHeight
+              : screenSize.height;
+          int quantizeDecodePx(double logicalPx) {
+            final target = (logicalPx * dpr * 2).ceil();
+            return (((target + 127) ~/ 128) * 128).clamp(128, 2048);
+          }
+
+          final maxDecodeWidth = quantizeDecodePx(logicalWidth);
+          final maxDecodeHeight = quantizeDecodePx(logicalHeight);
+          final imgWidget = Image(
+            image: ResizeImage(
+              baseImage,
+              width: maxDecodeWidth,
+              height: maxDecodeHeight,
+              policy: ResizeImagePolicy.fit,
+            ),
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => emptyStage,
+          );
+          final ratio = _previewAspectRatio;
+          final framed = ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: ratio != null
+                ? AspectRatio(aspectRatio: ratio, child: imgWidget)
+                : imgWidget,
+          );
+          return InteractiveViewer(
+            transformationController: _previewTransformController,
+            minScale: 1,
+            maxScale: 5,
+            child: Center(child: framed),
+          );
+        },
       );
     }
 
