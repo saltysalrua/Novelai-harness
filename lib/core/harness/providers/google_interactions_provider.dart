@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
+import '../../diagnostics/diagnostic_logger.dart';
 import 'llm_cache_config.dart';
 import '../tools/agent_tool.dart';
 import '../types.dart';

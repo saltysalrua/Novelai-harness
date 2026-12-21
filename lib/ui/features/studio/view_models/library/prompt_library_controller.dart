@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../../core/diagnostics/diagnostic_logger.dart';
 import '../../../../../core/harness/tools/prompt_library_tools.dart'
     show downscalePreviewBytes;
 import '../../../../../data/models/novelai_models.dart';
@@ -175,7 +176,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
       _sortMode = PromptLibrarySortMode.fromId(savedSortId);
       _broadcast();
       scheduleVectorSync();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryController',
+        operation: 'init',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<List<PromptComboEntry>> _reloadEntries() async {
@@ -305,7 +313,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
             characterPrompts: parsedChars,
           );
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryController',
+          operation: 'parseImportedReferenceMetadata',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
 
     // 显式排除固定词缀：PromptInboxItem.fromGenerationParams 只取 params.prompt / negativePrompt / enabledCharacterPrompts
@@ -662,7 +677,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
               enabled: ref.enabled,
             ),
           );
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryController',
+            operation: 'loadPreciseReferenceBytes',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       if (mounted.isNotEmpty) {
         _host.mountPreciseReferences(
@@ -697,7 +719,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
                 );
               }
               if (data.isNotEmpty) rawBytes = data;
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryController',
+                operation: 'loadVibeRawImageBytes',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         Uint8List? thumbBytes;
@@ -715,7 +744,14 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier {
                 );
               }
               if (data.isNotEmpty) thumbBytes = data;
-            } catch (_) {}
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'PromptLibraryController',
+                operation: 'loadVibeThumbnailBytes',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
           }
         }
         if ((rawBytes == null || rawBytes.isEmpty) &&
