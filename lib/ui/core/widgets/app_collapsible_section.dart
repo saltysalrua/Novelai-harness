@@ -100,7 +100,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     super.initState();
     _expanded = widget.isExpanded ?? widget.initiallyExpanded;
     _controller = AnimationController(
-      duration: AppMotionDurations.collapsibleToggle,
+      duration: AppMotionDurations.avatarHover,
       vsync: this,
     );
     _bodyCurved = _controller.drive(

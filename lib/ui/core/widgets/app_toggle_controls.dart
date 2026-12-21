@@ -82,7 +82,7 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
     );
     _stretchController = AnimationController(
       vsync: this,
-      duration: AppMotionDurations.switchStretch,
+      duration: AppMotionDurations.scrollGlide,
     );
     _paintListenable = Listenable.merge([_controller, _stretchController]);
   }

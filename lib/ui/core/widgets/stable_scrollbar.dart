@@ -46,7 +46,7 @@ class StableScrollbarState extends State<StableScrollbar>
   static const double _minThumbExtent = 24.0;
   static const double _defaultThickness = 6.0;
   static const Radius _defaultRadius = Radius.circular(4.0);
-  static const Duration _fadeDuration = AppMotionDurations.scrollbarFade;
+  static const Duration _fadeDuration = AppMotionDurations.scrollGlide;
   static const Duration _fadeDelay = Duration(milliseconds: 900);
 
   late final AnimationController _fadeController;

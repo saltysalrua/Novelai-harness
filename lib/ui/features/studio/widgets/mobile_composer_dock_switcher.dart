@@ -586,7 +586,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                   key: _triggerKey,
                   duration: AppMotion.resolveDuration(
                     context,
-                    AppMotionDurations.mobileDockPressHighlight,
+                    AppMotionDurations.compactState,
                   ),
                   curve: AppMotion.resolveCurve(
                     context,

@@ -148,47 +148,17 @@ abstract final class AppMotionDurations {
   /// 140ms - 轻量状态切换 (图钉徽章、分类筛选胶囊、底栏触发器高亮)
   static const Duration compactState = Duration(milliseconds: 140);
 
-  /// 140ms - 移动端底栏触发器按压高亮反馈
-  static const Duration mobileDockPressHighlight = compactState;
-
-  /// 160ms - 桌面端鼠标滚轮平滑滑行单步时长
+  /// 160ms - 桌面端鼠标滚轮平滑滑行 / 滚动条显现淡出 / 轻量微动反馈
   static const Duration scrollGlide = Duration(milliseconds: 160);
-
-  /// 160ms - 稳定滚动条显现与淡出时长
-  static const Duration scrollbarFade = scrollGlide;
-
-  /// 160ms - 开关拨片按压拉伸反馈时长
-  static const Duration switchStretch = scrollGlide;
-
-  /// 160ms - 画布悬浮操作按钮渐显时长
-  static const Duration compactButtonReveal = scrollGlide;
 
   /// 180ms - 问答卡片选中后自动翻页过渡延迟
   static const Duration questionAutoAdvance = Duration(milliseconds: 180);
 
-  /// 200ms - 对话消息列表自动滚动到底部时长
-  static const Duration chatAutoScroll = staggerExit;
-
   /// 220ms - 滚动条轨道点击翻页跳转时长
   static const Duration scrollbarTrackJump = Duration(milliseconds: 220);
 
-  /// 240ms - 复选框勾选路径绘制时长
+  /// 240ms - 复选框勾选路径绘制 / 轻量图标微动时长
   static const Duration checkboxDraw = Duration(milliseconds: 240);
-
-  /// 240ms - 语义图标微动：右箭头轻推时长
-  static const Duration iconSemanticChevron = checkboxDraw;
-
-  /// 280ms - 语义图标微动：下载下落回弹时长
-  static const Duration iconSemanticDownload = morphVisibility;
-
-  /// 300ms - 设置页同构形变路由关闭时长
-  static const Duration dialogMorphClose = cardResize;
-
-  /// 320ms - 可折叠分组展开/收起时长
-  static const Duration collapsibleToggle = avatarHover;
-
-  /// 340ms - 设置页同构形变路由打开时长
-  static const Duration dialogMorphOpen = segmentGlide;
 
   /// 420ms - 语义图标微动：刷新旋转时长
   static const Duration iconSemanticRefresh = Duration(milliseconds: 420);

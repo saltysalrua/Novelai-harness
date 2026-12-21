@@ -670,9 +670,8 @@ class _AppTactileIconMotionState extends State<AppTactileIconMotion>
 
   Duration _durationFor(AppTactileIconSemantic semantic) => switch (semantic) {
     AppTactileIconSemantic.refresh => AppMotionDurations.iconSemanticRefresh,
-    AppTactileIconSemantic.download => AppMotionDurations.iconSemanticDownload,
-    AppTactileIconSemantic.chevronRight =>
-      AppMotionDurations.iconSemanticChevron,
+    AppTactileIconSemantic.download => AppMotionDurations.morphVisibility,
+    AppTactileIconSemantic.chevronRight => AppMotionDurations.checkboxDraw,
     _ => AppMotionDurations.iconMicro,
   };
 

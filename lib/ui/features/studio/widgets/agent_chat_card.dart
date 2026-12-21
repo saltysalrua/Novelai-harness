@@ -252,7 +252,7 @@ class AgentChatCardState extends State<AgentChatCard> {
               _scrollController,
               pos.maxScrollExtent,
               context: context,
-              duration: AppMotionDurations.chatAutoScroll,
+              duration: AppMotionDurations.staggerExit,
               curve: AppMotionCurves.out,
             ),
           );

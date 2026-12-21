@@ -111,8 +111,8 @@ class SettingsDialog extends StatefulWidget {
 /// 设置页专属同构形变路由：不缩放或淡化顶部标题栏，把动画进度直接交给 [SettingsDialog]
 /// 驱动标题栏下方的画布底幕、左侧导航展开与右侧圆角卡片同步形变。
 class _SettingsMorphPageRoute<T> extends PageRoute<T> {
-  static const Duration _openDuration = AppMotionDurations.dialogMorphOpen;
-  static const Duration _closeDuration = AppMotionDurations.dialogMorphClose;
+  static const Duration _openDuration = AppMotionDurations.segmentGlide;
+  static const Duration _closeDuration = AppMotionDurations.cardResize;
 
   final Widget Function(BuildContext context, Animation<double> animation)
   builder;

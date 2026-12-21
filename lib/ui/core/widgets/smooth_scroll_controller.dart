@@ -67,7 +67,7 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
     if (!physics.shouldAcceptUserOffset(this)) return;
 
     // 尊重系统减少动画设置；拖拽时也不启动新的滑行活动。
-    if (MediaQuery.disableAnimationsOf(context.storageContext) ||
+    if (AppMotion.shouldReduceMotion(context.storageContext) ||
         activity is DragScrollActivity) {
       super.pointerScroll(delta);
       return;
