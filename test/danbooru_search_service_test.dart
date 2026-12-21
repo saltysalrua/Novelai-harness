@@ -32,7 +32,7 @@ const searchResponse = {
       'source': '白色水手服',
       'layer': '中文核心词',
       'wiki': '上衣和裙子均为白色的水手服，不包括领巾和领子。',
-      'artist_top_tags': [],
+      'artist_top_tags': <String>[],
     },
     {
       'tag': 'ayanami_rei_(evangelion)',
@@ -45,7 +45,7 @@ const searchResponse = {
       'source': '蓝色短发角色',
       'layer': '中文核心词',
       'wiki': '',
-      'artist_top_tags': [],
+      'artist_top_tags': <String>[],
     },
   ],
   'keywords': ['白色水手服'],

@@ -121,7 +121,7 @@ mixin _StudioGenerationMixin on _StudioCore {
               );
             }
           },
-          onError: (e) {
+          onError: (Object e) {
             reportError(
               vmL10n.vmGenFailed('$e'),
               source: AppNoticeSource.generation,

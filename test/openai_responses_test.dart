@@ -721,7 +721,7 @@ void main() {
         {'type': 'response.refusal.delta', 'output_index': 0, 'delta': '能回答'},
         {
           'type': 'response.completed',
-          'response': {'output': []},
+          'response': {'output': <Map<String, dynamic>>[]},
         },
       ]);
       final errors = events.whereType<ErrorEvent>().toList();
@@ -995,7 +995,7 @@ void main() {
       expect(responsesBody.containsKey('messages'), isFalse);
       expect(responsesBody.containsKey('max_tokens'), isFalse);
       expect(responsesBody['instructions'], 'rules');
-      expect(responsesBody['input'], isA<List>());
+      expect(responsesBody['input'], isA<List<Object?>>());
       expect(responsesBody['stream'], isTrue);
       expect(responsesBody['reasoning'], {'effort': 'high', 'summary': 'auto'});
       expect(responsesBody['store'], isFalse);
@@ -1015,7 +1015,10 @@ void main() {
       expect(chatBody.containsKey('input'), isFalse);
       expect(chatBody['reasoning_effort'], 'high');
       expect(chatBody.containsKey('reasoning'), isFalse);
-      expect((chatBody['tools'] as List).single['function'], isA<Map>());
+      expect(
+        (chatBody['tools'] as List).single['function'],
+        isA<Map<Object?, Object?>>(),
+      );
     });
 
     test('非流式 JSON 与错误对象都能解析', () async {

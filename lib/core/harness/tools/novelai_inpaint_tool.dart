@@ -738,7 +738,7 @@ class NovelAiInpaintGeometryTool extends AgentTool {
               'description': '历史图片索引 (0 表示最新图，默认 0)',
             },
           },
-          'required': [],
+          'required': <String>[],
         },
       );
 

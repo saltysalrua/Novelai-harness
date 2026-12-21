@@ -342,7 +342,10 @@ abstract class _ConfigServiceCore {
     final wmConfigJson = prefs.getString(_keyWatermarkConfig);
     if (wmConfigJson != null && wmConfigJson.isNotEmpty) {
       try {
-        wmConfig = WatermarkConfig.fromJson(jsonDecode(wmConfigJson));
+        final decoded = jsonDecode(wmConfigJson);
+        if (decoded is Map<String, dynamic>) {
+          wmConfig = WatermarkConfig.fromJson(decoded);
+        }
         if (wmConfig.imagePath != null && wmConfig.imagePath!.isNotEmpty) {
           final f = File(wmConfig.imagePath!);
           if (await f.exists()) {
@@ -363,26 +366,26 @@ abstract class _ConfigServiceCore {
     if (naiKey.isEmpty && _autoImportCredentials) {
       final piConfig = _tryLoadLocalPiNovelAiJson();
       if (piConfig != null) {
-        if (piConfig['apiKey'] is String) {
-          naiKey = piConfig['apiKey'];
+        if (piConfig['apiKey'] case final String v) {
+          naiKey = v;
         }
-        if (piConfig['prefixPrompt'] is String) {
-          prefix = piConfig['prefixPrompt'];
+        if (piConfig['prefixPrompt'] case final String v) {
+          prefix = v;
         }
-        if (piConfig['suffixPrompt'] is String) {
-          suffix = piConfig['suffixPrompt'];
+        if (piConfig['suffixPrompt'] case final String v) {
+          suffix = v;
         }
-        if (piConfig['negativePrompt'] is String) {
-          negative = piConfig['negativePrompt'];
+        if (piConfig['negativePrompt'] case final String v) {
+          negative = v;
         }
-        if (piConfig['defaultModel'] is String) {
-          modelId = piConfig['defaultModel'];
+        if (piConfig['defaultModel'] case final String v) {
+          modelId = v;
         }
-        if (piConfig['defaultSampler'] is String) {
-          samplerId = piConfig['defaultSampler'];
+        if (piConfig['defaultSampler'] case final String v) {
+          samplerId = v;
         }
-        if (piConfig['defaultNoiseSchedule'] is String) {
-          scheduleId = piConfig['defaultNoiseSchedule'];
+        if (piConfig['defaultNoiseSchedule'] case final String v) {
+          scheduleId = v;
         }
         if (piConfig['defaultScale'] is num) {
           scale = (piConfig['defaultScale'] as num).toDouble();
@@ -390,8 +393,8 @@ abstract class _ConfigServiceCore {
         if (piConfig['defaultCfgRescale'] is num) {
           rescale = (piConfig['defaultCfgRescale'] as num).toDouble();
         }
-        if (piConfig['opusFreeMode'] is bool) {
-          opusFree = piConfig['opusFreeMode'];
+        if (piConfig['opusFreeMode'] case final bool v) {
+          opusFree = v;
         }
       }
     }

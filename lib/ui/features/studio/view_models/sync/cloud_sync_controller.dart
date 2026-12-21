@@ -6,6 +6,10 @@ import '../../../../../data/models/cloud_sync_models.dart';
 import '../../../../../data/models/prompt_library_sync_models.dart';
 import '../../../../../data/services/cloud_sync_service.dart';
 import '../../../../../data/services/prompt_library_service.dart';
+import '../../../../../data/services/prompt_library_vector_service.dart';
+import '../../../../../data/services/session_log_service.dart';
+import '../../../../../data/services/skill_package_service.dart';
+import '../../../../../data/services/usage_ledger_service.dart';
 import '../safe_change_notifier_mixin.dart';
 import 'sync_change_bus.dart';
 
@@ -473,16 +477,16 @@ class _GuardedRemoteApplyAdapter implements CloudSyncLocalAdapter {
   }
 
   @override
-  get usageLedger => _inner.usageLedger;
+  UsageLedgerService? get usageLedger => _inner.usageLedger;
 
   @override
-  get sessionLog => _inner.sessionLog;
+  SessionLogService? get sessionLog => _inner.sessionLog;
 
   @override
-  get skillPackageService => _inner.skillPackageService;
+  SkillPackageService? get skillPackageService => _inner.skillPackageService;
 
   @override
-  get vectorService => _inner.vectorService;
+  PromptLibraryVectorService? get vectorService => _inner.vectorService;
 
   @override
   Future<void> onPromptLibraryApplied() async {

@@ -448,7 +448,7 @@ class InpaintParams {
       selectionRect: rect,
       maskBounds: bounds,
       brushStrokes: (json['brushStrokes'] as List? ?? const [])
-          .whereType<Map>()
+          .whereType<Map<Object?, Object?>>()
           .map(
             (m) => InpaintBrushStroke.fromJson(
               m.map((k, v) => MapEntry(k.toString(), v)),

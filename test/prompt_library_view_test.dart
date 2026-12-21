@@ -268,7 +268,7 @@ void main() {
         expect(submitBtn, findsOneWidget);
         await tester.runAsync(() async {
           await tester.tap(submitBtn);
-          await Future.delayed(const Duration(milliseconds: 300));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
         });
         await tester.pump();
 
