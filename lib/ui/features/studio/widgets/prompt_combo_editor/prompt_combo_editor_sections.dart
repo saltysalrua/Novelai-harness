@@ -97,8 +97,13 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
               constraints.hasBoundedHeight && constraints.maxHeight > 0
               ? constraints.maxHeight
               : screenSize.height;
-          final maxDecodeWidth = (logicalWidth * dpr).ceil().clamp(1, 2048);
-          final maxDecodeHeight = (logicalHeight * dpr).ceil().clamp(1, 2048);
+          int quantizeDecodePx(double logicalPx) {
+            final target = (logicalPx * dpr * 2).ceil();
+            return (((target + 127) ~/ 128) * 128).clamp(128, 2048);
+          }
+
+          final maxDecodeWidth = quantizeDecodePx(logicalWidth);
+          final maxDecodeHeight = quantizeDecodePx(logicalHeight);
           final imgWidget = Image(
             image: ResizeImage(
               baseImage,
