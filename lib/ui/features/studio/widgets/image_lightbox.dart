@@ -142,12 +142,18 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   void _handleZoomFrame() {
     if (_zoomTween case final tween?) {
       _transformationController.value = tween.transform(
-        Curves.easeOutCubic.transform(_zoomController.value),
+        AppMotionCurves.decelerate.transform(_zoomController.value),
       );
     }
   }
 
   void _animateTo(Matrix4 target) {
+    if (AppMotion.shouldReduceMotion(context)) {
+      _zoomController.stop();
+      _zoomTween = null;
+      _transformationController.value = target;
+      return;
+    }
     _zoomTween = Matrix4Tween(
       begin: _transformationController.value.clone(),
       end: target,

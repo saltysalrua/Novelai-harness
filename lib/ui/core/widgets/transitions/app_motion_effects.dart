@@ -161,7 +161,7 @@ class _AppStaggerRevealState extends State<AppStaggerReveal>
         // 注：保持动画中与完成态的 Element 树深度一致，避免子组件 State 在完成瞬间被卸载重挂载；
         // Opacity 在 opacity == 1.0 时于 RenderOpacity 自动短路零 saveLayer。
         if (_exiting) {
-          final fade = Curves.easeOut
+          final fade = AppMotionCurves.out
               .transform(_controller.value)
               .clamp(0.0, 1.0);
           return Opacity(opacity: fade, child: child);

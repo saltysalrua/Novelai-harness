@@ -82,7 +82,7 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
     );
     _stretchController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 160),
+      duration: AppMotionDurations.scrollGlide,
     );
     _paintListenable = Listenable.merge([_controller, _stretchController]);
   }
@@ -359,7 +359,7 @@ class _AppCheckboxState extends State<AppCheckbox>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: AppMotionDurations.checkboxDraw,
       reverseDuration: AppMotionDurations.quick,
       value: widget.value ? 1.0 : 0.0,
     );

@@ -173,8 +173,8 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 
     _autoAdvanceTimer?.cancel();
     final delay = AppMotion.shouldReduceMotion(context)
-        ? const Duration(milliseconds: 80)
-        : const Duration(milliseconds: 180);
+        ? AppMotionDurations.micro
+        : AppMotionDurations.questionAutoAdvance;
     _autoAdvanceTimer = Timer(delay, () {
       if (!mounted || _currentPage != qIndex) return;
       _goToPage(nextIndex);
