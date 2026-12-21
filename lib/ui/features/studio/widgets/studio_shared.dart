@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+
+/// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫，非主题语义色)
+Color characterGenderColor(NaiCharacterGender gender) => switch (gender) {
+  NaiCharacterGender.female => const Color(0xFFEC4899),
+  NaiCharacterGender.male => const Color(0xFF3B82F6),
+  NaiCharacterGender.other => const Color(0xFF8B5CF6),
+};
 
 /// 侧边栏页面标题与可选副标题 (参数设置 / 提示词管理页首复用)
 class PageHeader extends StatelessWidget {

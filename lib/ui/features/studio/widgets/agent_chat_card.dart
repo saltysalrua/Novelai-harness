@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
@@ -243,19 +245,31 @@ class AgentChatCardState extends State<AgentChatCard> {
       }
       final pos = _scrollController.position;
       if (pos.pixels < pos.maxScrollExtent) {
-        if (animate) {
-          _scrollController.animateTo(
-            pos.maxScrollExtent,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
+        final shouldAnimate = animate && !AppMotion.shouldReduceMotion(context);
+        if (shouldAnimate) {
+          unawaited(
+            AppMotion.scrollTo(
+              _scrollController,
+              pos.maxScrollExtent,
+              context: context,
+              duration: AppMotionDurations.staggerExit,
+              curve: AppMotionCurves.out,
+            ),
           );
         } else {
-          _scrollController.jumpTo(pos.maxScrollExtent);
+          unawaited(
+            AppMotion.scrollTo(
+              _scrollController,
+              pos.maxScrollExtent,
+              context: context,
+              duration: Duration.zero,
+            ),
+          );
         }
-        // 静默跳转同样链式校验后续帧的估算修正：动画模式只发一次 animateTo
-        // (连续每帧重启动画会反复以 easeOut 最大初速度起步，造成抽搐抖动)，
-        // 后续的尺寸增量由流式跟随逻辑接管
-        if (!animate && remainingFrames > 0) {
+        // 静默跳转（或减弱动态效果下的瞬间跳转）同样链式校验后续帧的估算修正：
+        // 动画模式只发一次 animateTo (连续每帧重启动画会反复以 easeOut 最大初速度起步，
+        // 造成抽搐抖动)，后续的尺寸增量由流式跟随逻辑接管
+        if (!shouldAnimate && remainingFrames > 0) {
           _scrollToBottomAfterFrames(
             animate: false,
             remainingFrames: remainingFrames - 1,

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+
 /// 平滑滚轮滚动控制器：重写 [ScrollPosition.pointerScroll]，
 /// 把 Windows 桌面端鼠标滚轮默认的"逐格瞬移"改为连续平滑滑行。
 ///
@@ -42,7 +44,7 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
   }
 
   /// 单次滚轮滑动的时长与曲线
-  static const Duration _glideDuration = Duration(milliseconds: 160);
+  static const Duration _glideDuration = AppMotionDurations.scrollGlide;
 
   /// 当前由本控制器驱动的滑行活动；外部 animateTo/jumpTo/拖拽顶替时立刻失效
   _SmoothWheelGlideActivity? _glideActivity;
@@ -65,7 +67,7 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
     if (!physics.shouldAcceptUserOffset(this)) return;
 
     // 尊重系统减少动画设置；拖拽时也不启动新的滑行活动。
-    if (MediaQuery.disableAnimationsOf(context.storageContext) ||
+    if (AppMotion.shouldReduceMotion(context.storageContext) ||
         activity is DragScrollActivity) {
       super.pointerScroll(delta);
       return;
@@ -91,7 +93,7 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
         from: pixels,
         to: target,
         duration: _glideDuration,
-        curve: Curves.easeOutCubic,
+        curve: AppMotionCurves.decelerate,
       );
       return;
     }
@@ -101,7 +103,7 @@ class _SmoothWheelScrollPosition extends ScrollPositionWithSingleContext {
       from: pixels,
       to: target,
       duration: _glideDuration,
-      curve: Curves.easeOutCubic,
+      curve: AppMotionCurves.decelerate,
       vsync: context.vsync,
     );
     _glideActivity = nextGlide;

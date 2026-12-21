@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
@@ -35,7 +36,11 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                 onTap: () => onToggleCategory(category),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.compactState,
+                  ),
+                  curve: AppMotion.resolveCurve(context, AppMotionCurves.out),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 5,

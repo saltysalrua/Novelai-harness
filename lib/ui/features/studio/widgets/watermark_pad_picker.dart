@@ -332,6 +332,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 height: 42,
                 fit: BoxFit.contain,
                 cacheWidth: 128,
+                gaplessPlayback: true,
               ),
             ),
             const SizedBox(width: 10),

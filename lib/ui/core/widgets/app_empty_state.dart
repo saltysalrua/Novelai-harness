@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一空状态占位展示组件 (Empty State)
@@ -75,21 +76,12 @@ class AppEmptyState extends StatelessWidget {
     if (actionWidget == null &&
         actionLabel != null &&
         onActionPressed != null) {
-      actionWidget = OutlinedButton.icon(
+      actionWidget = AppActionButton(
+        label: actionLabel!,
+        icon: actionIcon,
+        iconSize: 14,
+        variant: AppActionButtonVariant.outlined,
         onPressed: onActionPressed,
-        icon: actionIcon != null
-            ? Icon(actionIcon, size: 14)
-            : const SizedBox.shrink(),
-        label: Text(actionLabel!),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.textPrimary,
-          side: BorderSide(color: colors.borderDefault),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
       );
     }
 

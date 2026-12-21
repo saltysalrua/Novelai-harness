@@ -574,15 +574,24 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
           onLongPressCancel: _handleLongPressCancel,
           child: AnimatedScale(
             scale: (_isPressed || isHighlighted) ? 0.92 : 1.0,
-            duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOutCubic,
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.mobileDockPressScale,
+            ),
+            curve: AppMotion.resolveCurve(context, AppMotionCurves.decelerate),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 AnimatedContainer(
                   key: _triggerKey,
-                  duration: const Duration(milliseconds: 140),
-                  curve: Curves.easeOutCubic,
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.compactState,
+                  ),
+                  curve: AppMotion.resolveCurve(
+                    context,
+                    AppMotionCurves.decelerate,
+                  ),
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
