@@ -90,7 +90,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
     Widget fallback() {
       final thumb = image.thumbnailBytes;
       return thumb != null && thumb.isNotEmpty
-          ? Image.memory(thumb, fit: BoxFit.contain)
+          ? Image.memory(thumb, fit: BoxFit.contain, gaplessPlayback: true)
           : const Center(child: Icon(Icons.broken_image_outlined));
     }
 
