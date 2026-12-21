@@ -57,8 +57,10 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   // 连线拖拽与实时覆盖层 (ValueNotifier 驱动连线层局部重绘，拖拽过程不重建整棵工作台)
   final ValueNotifier<BoardWireDragState?> _wireDrag =
       ValueNotifier<BoardWireDragState?>(null);
+  final ValueNotifier<bool> _isWireDragging = ValueNotifier<bool>(false);
   final ValueNotifier<BoardLiveOverrides> _liveOverlays =
       ValueNotifier<BoardLiveOverrides>(BoardLiveOverrides.empty);
+  final Set<String> _focusedNoteIds = {};
   late final Listenable _wireRepaintListenable = Listenable.merge([
     _liveOverlays,
     _wireDrag,
@@ -115,6 +117,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _transformController.removeListener(_syncViewport);
     _imageViewport.dispose();
+    _isWireDragging.dispose();
     _wireDrag.dispose();
     _liveOverlays.dispose();
     _transformController.dispose();
@@ -370,6 +373,11 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
       listenable: viewModel.board,
       builder: (context, _) {
         final boardData = viewModel.board.boardData;
+        if (_focusedNoteIds.isNotEmpty) {
+          _focusedNoteIds.removeWhere(
+            (id) => !boardData.noteNodes.any((n) => n.id == id),
+          );
+        }
         final colors = context.colors;
 
         return LayoutBuilder(
@@ -562,7 +570,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                                   toolMode: _toolMode,
                                                   isPanMode: _isPanMode,
                                                   isWireDragging:
-                                                      _wireDrag.value != null,
+                                                      _isWireDragging,
                                                   live: _liveApi,
                                                   onStartWireFromImage:
                                                       (anchor) =>
@@ -574,26 +582,60 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                                                       _updateWireFromGlobal,
                                                   onEndWire: _endWireDrag,
                                                 ),
+
+                                            // 1.2 便利贴节点渲染 (与图片卡共用视口裁剪，拖拽/缩放/聚焦时保活)
+                                            for (final noteNode
+                                                in boardData.noteNodes)
+                                              if (viewport.bounds.overlaps(
+                                                    Rect.fromLTWH(
+                                                      noteNode.offset.dx,
+                                                      noteNode.offset.dy,
+                                                      noteNode.width,
+                                                      noteNode.height,
+                                                    ),
+                                                  ) ||
+                                                  _liveOverlays
+                                                      .value
+                                                      .nodeOffsets
+                                                      .containsKey(
+                                                        noteNode.id,
+                                                      ) ||
+                                                  _liveOverlays.value.nodeSizes
+                                                      .containsKey(
+                                                        noteNode.id,
+                                                      ) ||
+                                                  _focusedNoteIds.contains(
+                                                    noteNode.id,
+                                                  ))
+                                                BoardNoteCard(
+                                                  key: ValueKey(noteNode.id),
+                                                  controller: viewModel.board,
+                                                  noteNode: noteNode,
+                                                  live: _liveApi,
+                                                  onFocusChanged: (hasFocus) {
+                                                    if (hasFocus) {
+                                                      _focusedNoteIds.add(
+                                                        noteNode.id,
+                                                      );
+                                                    } else {
+                                                      _focusedNoteIds.remove(
+                                                        noteNode.id,
+                                                      );
+                                                    }
+                                                  },
+                                                  onStartWireFromNote:
+                                                      (anchor) =>
+                                                          _beginWireDragFromNote(
+                                                            noteNode.id,
+                                                            anchor,
+                                                          ),
+                                                  onUpdateWire:
+                                                      _updateWireFromGlobal,
+                                                  onEndWire: _endWireDrag,
+                                                ),
                                           ],
                                         ),
                                       ),
-
-                                      // 1.2 便利贴节点渲染 (左侧端口拖拽连线)
-                                      for (final noteNode
-                                          in boardData.noteNodes)
-                                        BoardNoteCard(
-                                          key: ValueKey(noteNode.id),
-                                          controller: viewModel.board,
-                                          noteNode: noteNode,
-                                          live: _liveApi,
-                                          onStartWireFromNote: (anchor) =>
-                                              _beginWireDragFromNote(
-                                                noteNode.id,
-                                                anchor,
-                                              ),
-                                          onUpdateWire: _updateWireFromGlobal,
-                                          onEndWire: _endWireDrag,
-                                        ),
 
                                       // 1.3 连线前景层隔离在独立 RepaintBoundary，拖拽时零波及卡片/网格
                                       Positioned.fill(
@@ -827,22 +869,20 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
   /// 从便利贴端口开始拉线 (锚点由便签卡计算传入)
   void _beginWireDragFromNote(String noteId, Offset anchorBoardPos) {
-    setState(() {
-      _wireDrag.value = BoardWireDragState(
-        noteId: noteId,
-        startBoardPos: anchorBoardPos,
-      );
-    });
+    _wireDrag.value = BoardWireDragState(
+      noteId: noteId,
+      startBoardPos: anchorBoardPos,
+    );
+    _isWireDragging.value = true;
   }
 
   /// 从图片卡片顶栏端口开始拉线 (锚点由图片卡计算传入)
   void _beginWireDragFromImage(String imageId, Offset anchorBoardPos) {
-    setState(() {
-      _wireDrag.value = BoardWireDragState(
-        imageId: imageId,
-        startBoardPos: anchorBoardPos,
-      );
-    });
+    _wireDrag.value = BoardWireDragState(
+      imageId: imageId,
+      startBoardPos: anchorBoardPos,
+    );
+    _isWireDragging.value = true;
   }
 
   /// 拖拽连线中：把指针全局坐标转换为画布坐标，仅重绘连线层
@@ -856,7 +896,8 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   void _endWireDrag() {
     final drag = _wireDrag.value;
     if (drag == null) return;
-    setState(() => _wireDrag.value = null);
+    _wireDrag.value = null;
+    _isWireDragging.value = false;
 
     final viewModel = widget.viewModel;
     final hit = _findWireDropAnnotation(drag.currentBoardPos);
