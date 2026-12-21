@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -398,39 +400,38 @@ class _SeedAndSamplerRowState extends State<_SeedAndSamplerRow> {
                         _seedModeShortLabel(l10n, params.seedMode),
                         _seedTimingLabel(l10n, params.seedTiming),
                       ),
-                      child: InkWell(
+                      child: AppTactileSurface(
                         key: _buttonKey,
+                        tier: AppTactileTier.micro,
                         onTap: () => _showSeedSettingsMenu(
                           context,
                           widget.viewModel,
                           _buttonKey,
                         ),
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
                         borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: AnimatedContainer(
-                          duration: AppMotion.resolveDuration(
-                            context,
-                            AppMotionDurations.quick,
-                          ),
-                          curve: AppMotionCurves.smoothOut,
-                          width: 30,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
+                        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                        backgroundColor: params.seedMode == NaiSeedMode.fixed
+                            ? colors.mutedBackground
+                            : colors.primaryTint,
+                        hoverColor: params.seedMode == NaiSeedMode.fixed
+                            ? Color.alphaBlend(
+                                colors.borderSubtle,
+                                colors.mutedBackground,
+                              )
+                            : colors.primaryTint.withValues(alpha: 0.85),
+                        semanticButton: true,
+                        child: AppIconSwap(
+                          swapKey: params.seedMode,
+                          enableBlur: false,
+                          child: Icon(
+                            _modeIcon(params.seedMode),
+                            size: 16,
                             color: params.seedMode == NaiSeedMode.fixed
-                                ? colors.mutedBackground
-                                : colors.primaryTint,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                          ),
-                          child: AppIconSwap(
-                            swapKey: params.seedMode,
-                            enableBlur: false,
-                            child: Icon(
-                              _modeIcon(params.seedMode),
-                              size: 16,
-                              color: params.seedMode == NaiSeedMode.fixed
-                                  ? colors.textSecondary
-                                  : colors.primary,
-                            ),
+                                ? colors.textSecondary
+                                : colors.primary,
                           ),
                         ),
                       ),
@@ -615,30 +616,28 @@ class _SeedSettingsOverlay extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     final colors = context.colors;
-    return InkWell(
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: colors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      semanticButton: true,
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: colors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

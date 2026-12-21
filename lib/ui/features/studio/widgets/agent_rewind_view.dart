@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
@@ -705,7 +707,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 }
 
 /// 单条时间线轮次行：左侧自绘连续轨道节点 + 右侧柔底卡片，直观区分「保留 / 回溯目标 / 将撤回」三态。
-class _RewindTimelineRow extends StatefulWidget {
+class _RewindTimelineRow extends StatelessWidget {
   final ChatCheckpoint checkpoint;
   final bool compact;
   final bool isFirst;
@@ -727,15 +729,8 @@ class _RewindTimelineRow extends StatefulWidget {
     required this.onTap,
   });
 
-  @override
-  State<_RewindTimelineRow> createState() => _RewindTimelineRowState();
-}
-
-class _RewindTimelineRowState extends State<_RewindTimelineRow> {
-  bool _hovered = false;
-
   String _toolSummary(AppLocalizations l10n) {
-    final tools = widget.checkpoint.toolMessages;
+    final tools = checkpoint.toolMessages;
     final uniqueNames = <String>[];
     for (final msg in tools) {
       final name = (msg.toolName ?? '').trim();
@@ -760,9 +755,9 @@ class _RewindTimelineRowState extends State<_RewindTimelineRow> {
       context,
       AppMotionDurations.quick,
     );
-    final isSelected = widget.stage == _CheckpointStage.target;
-    final isDiscarded = widget.stage == _CheckpointStage.discarded;
-    final cp = widget.checkpoint;
+    final isSelected = stage == _CheckpointStage.target;
+    final isDiscarded = stage == _CheckpointStage.discarded;
+    final cp = checkpoint;
     final userText = cp.userMessage.content.trim();
     final imageCount = cp.userMessage.images.length;
     final assistantRaw = cp.assistantMessage?.content ?? '';
@@ -770,15 +765,7 @@ class _RewindTimelineRowState extends State<_RewindTimelineRow> {
         ? ''
         : ReplyMarker.strip(assistantRaw).trim();
 
-    final bgColor = isSelected
-        ? colors.primaryTint.withValues(alpha: 0.45)
-        : (_hovered
-              ? colors.mutedBackground.withValues(alpha: 0.72)
-              : colors.elevatedBackground);
-    final borderColor = isSelected
-        ? colors.primary.withValues(alpha: 0.65)
-        : (_hovered ? colors.borderDefault : colors.borderSubtle);
-    final radius = widget.compact ? AppRadius.lg : AppRadius.md;
+    final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
 
     return Stack(
       children: [
@@ -790,188 +777,180 @@ class _RewindTimelineRowState extends State<_RewindTimelineRow> {
           width: 22,
           child: CustomPaint(
             painter: _TimelineRailPainter(
-              isFirst: widget.isFirst,
-              isLast: widget.isLast,
-              stage: widget.stage,
-              nextIsTarget: widget.nextIsTarget,
+              isFirst: isFirst,
+              isLast: isLast,
+              stage: stage,
+              nextIsTarget: nextIsTarget,
               primaryColor: colors.primary,
               borderColor: colors.borderHover.withValues(alpha: 0.55),
               mutedNodeColor: colors.textMuted.withValues(alpha: 0.55),
               discardColor: colors.error.withValues(alpha: 0.50),
-              nodeCenterY: widget.compact ? 21.0 : 19.0,
+              nodeCenterY: compact ? 21.0 : 19.0,
             ),
           ),
         ),
 
         // 右侧轮次卡片
         Padding(
-          padding: EdgeInsets.only(left: 24, bottom: widget.isLast ? 0 : 8),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: AnimatedOpacity(
-              duration: duration,
-              curve: AppMotionCurves.smoothOut,
-              opacity: isDiscarded ? 0.48 : 1.0,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: widget.onTap,
-                  borderRadius: BorderRadius.circular(radius),
-                  child: AnimatedContainer(
-                    duration: duration,
-                    curve: AppMotionCurves.smoothOut,
-                    padding: EdgeInsets.all(widget.compact ? 12 : 10),
-                    decoration: BoxDecoration(
-                      color: bgColor,
-                      borderRadius: BorderRadius.circular(radius),
-                      border: Border.all(
-                        color: borderColor,
-                        width: isSelected ? 1.2 : 1.0,
+          padding: EdgeInsets.only(left: 24, bottom: isLast ? 0 : 8),
+          child: AnimatedOpacity(
+            duration: duration,
+            curve: AppMotionCurves.smoothOut,
+            opacity: isDiscarded ? 0.48 : 1.0,
+            child: AppTactileSurface(
+              tier: AppTactileTier.card,
+              onTap: onTap,
+              borderRadius: radius,
+              focusBorderRadius: radius,
+              padding: EdgeInsets.all(compact ? 12 : 10),
+              backgroundColor: isSelected
+                  ? colors.primaryTint.withValues(alpha: 0.45)
+                  : colors.elevatedBackground,
+              hoverColor: isSelected
+                  ? colors.primaryTint.withValues(alpha: 0.45)
+                  : colors.mutedBackground.withValues(alpha: 0.72),
+              borderColor: isSelected
+                  ? colors.primary.withValues(alpha: 0.65)
+                  : colors.borderSubtle,
+              hoverBorderColor: isSelected
+                  ? colors.primary.withValues(alpha: 0.65)
+                  : colors.borderDefault,
+              borderWidth: isSelected ? 1.2 : 1.0,
+              semanticButton: true,
+              semanticSelected: isSelected,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 头部：轮次编号 + 最新标记 + 时间
+                  Row(
+                    children: [
+                      AppBadge.pill(
+                        label: '#${cp.index}',
+                        variant: isSelected
+                            ? AppBadgeVariant.primary
+                            : AppBadgeVariant.neutral,
+                        customBackgroundColor: isSelected
+                            ? colors.primary
+                            : colors.cardBackground,
+                        customForegroundColor: isSelected
+                            ? colors.onPrimary
+                            : null,
+                        fontSize: 10.5,
+                      ),
+                      if (isLast) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.rewindLatestBadge,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: colors.success,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      if (formattedTime.isNotEmpty)
+                        Text(
+                          formattedTime,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: colors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  // 用户输入文本（若存在）
+                  if (userText.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Text(
+                      userText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 13 : 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                        height: 1.38,
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 头部：轮次编号 + 最新标记 + 时间
-                        Row(
-                          children: [
-                            AppBadge.pill(
-                              label: '#${cp.index}',
-                              variant: isSelected
-                                  ? AppBadgeVariant.primary
-                                  : AppBadgeVariant.neutral,
-                              customBackgroundColor: isSelected
-                                  ? colors.primary
-                                  : colors.cardBackground,
-                              customForegroundColor: isSelected
-                                  ? colors.onPrimary
-                                  : null,
-                              fontSize: 10.5,
-                            ),
-                            if (widget.isLast) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                l10n.rewindLatestBadge,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.success,
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
-                            if (widget.formattedTime.isNotEmpty)
-                              Text(
-                                widget.formattedTime,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontFamily: 'monospace',
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                          ],
+                  ],
+
+                  // 用户图片附件标记（纯发图轮次不再留空）
+                  if (imageCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.cardBackground,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(color: colors.borderSubtle),
+                      ),
+                      child: AppIconLabel(
+                        leading: Icon(
+                          Icons.image_outlined,
+                          size: 12,
+                          color: colors.primary,
                         ),
-
-                        // 用户输入文本（若存在）
-                        if (userText.isNotEmpty) ...[
-                          const SizedBox(height: 7),
-                          Text(
-                            userText,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 13 : 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
-                              height: 1.38,
-                            ),
-                          ),
-                        ],
-
-                        // 用户图片附件标记（纯发图轮次不再留空）
-                        if (imageCount > 0) ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.cardBackground,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              border: Border.all(color: colors.borderSubtle),
-                            ),
-                            child: AppIconLabel(
-                              leading: Icon(
-                                Icons.image_outlined,
-                                size: 12,
-                                color: colors.primary,
-                              ),
-                              label: l10n.rewindImageAttachments(imageCount),
-                              gap: 4,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-
-                        // 助手回复摘要（已剥离内部 ReplyMarker）
-                        if (assistantText.isNotEmpty) ...[
-                          const SizedBox(height: 7),
-                          Container(
-                            padding: const EdgeInsets.only(left: 8),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                left: BorderSide(
-                                  color: isSelected
-                                      ? colors.primary.withValues(alpha: 0.45)
-                                      : colors.borderHover,
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                            child: Text(
-                              assistantText,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: widget.compact ? 12 : 11.5,
-                                color: colors.textSecondary,
-                                height: 1.38,
-                              ),
-                            ),
-                          ),
-                        ],
-
-                        // 工具调用单行折叠摘要（彻底避免多工具徽章炸裂）
-                        if (cp.toolMessages.isNotEmpty) ...[
-                          const SizedBox(height: 7),
-                          AppIconLabel(
-                            leading: Icon(
-                              Icons.build_outlined,
-                              size: 11.5,
-                              color: colors.textMuted,
-                            ),
-                            label: _toolSummary(l10n),
-                            gap: 4,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ],
+                        label: l10n.rewindImageAttachments(imageCount),
+                        gap: 4,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  ],
+
+                  // 助手回复摘要（已剥离内部 ReplyMarker）
+                  if (assistantText.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.only(left: 8),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(
+                            color: isSelected
+                                ? colors.primary.withValues(alpha: 0.45)
+                                : colors.borderHover,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        assistantText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: compact ? 12 : 11.5,
+                          color: colors.textSecondary,
+                          height: 1.38,
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // 工具调用单行折叠摘要（彻底避免多工具徽章炸裂）
+                  if (cp.toolMessages.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    AppIconLabel(
+                      leading: Icon(
+                        Icons.build_outlined,
+                        size: 11.5,
+                        color: colors.textMuted,
+                      ),
+                      label: _toolSummary(l10n),
+                      gap: 4,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),

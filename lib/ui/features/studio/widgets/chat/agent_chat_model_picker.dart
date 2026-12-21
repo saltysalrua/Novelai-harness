@@ -212,70 +212,66 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
         return Tooltip(
           message: _buildSessionUsageTooltip(l10n),
           child: Builder(
-            builder: (triggerContext) => InkWell(
+            builder: (triggerContext) => AppTactileSurface(
               key: const ValueKey('chat_model_selector'),
+              tier: AppTactileTier.button,
               onTap: () => _openModelThinkingPicker(triggerContext),
               borderRadius: BorderRadius.circular(AppRadius.md),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 28),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+              focusBorderRadius: BorderRadius.circular(AppRadius.md),
+              constraints: const BoxConstraints(minHeight: 28),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              semanticButton: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (presetMaxWidth != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: presetMaxWidth),
+                      child: presetWidget,
+                    )
+                  else
+                    presetWidget,
+                  Text(' · ', style: sepStyle),
+                  Flexible(
+                    child: AppTextSwap(
+                      text: activeModel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      enableBlur: false,
+                      duration: AppMotionDurations.quick,
+                      style: modelStyle,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (presetMaxWidth != null)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: presetMaxWidth),
-                          child: presetWidget,
-                        )
-                      else
-                        presetWidget,
-                      Text(' · ', style: sepStyle),
-                      Flexible(
-                        child: AppTextSwap(
-                          text: activeModel.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          enableBlur: false,
-                          duration: AppMotionDurations.quick,
-                          style: modelStyle,
-                        ),
-                      ),
-                      if (showThinking) ...[
-                        Text(' · ', style: sepStyle),
-                        AppTextSwap(
-                          text: effortLabel,
-                          maxLines: 1,
-                          enableBlur: false,
-                          duration: AppMotionDurations.quick,
-                          style: effortStyle,
-                        ),
-                      ],
-                      const SizedBox(width: 2),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
-                        duration: AppMotion.resolveDuration(
-                          context,
-                          AppMotionDurations.fast,
-                        ),
-                        curve: AppMotionCurves.smoothOut,
-                        builder: (context, scaleY, child) => Transform.scale(
-                          scaleX: 1.0,
-                          scaleY: scaleY,
-                          child: child,
-                        ),
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 15,
-                          color: colors.textMuted,
-                        ),
-                      ),
-                    ],
+                  if (showThinking) ...[
+                    Text(' · ', style: sepStyle),
+                    AppTextSwap(
+                      text: effortLabel,
+                      maxLines: 1,
+                      enableBlur: false,
+                      duration: AppMotionDurations.quick,
+                      style: effortStyle,
+                    ),
+                  ],
+                  const SizedBox(width: 2),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotionDurations.fast,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
+                    builder: (context, scaleY, child) => Transform.scale(
+                      scaleX: 1.0,
+                      scaleY: scaleY,
+                      child: child,
+                    ),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 15,
+                      color: colors.textMuted,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -510,99 +506,97 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                                 final isSelected =
                                     preset.id == currentPreset.id;
                                 final desc = preset.description.trim();
-                                return InkWell(
+                                return AppTactileSurface(
                                   key: ValueKey(
                                     'chat_preset_option_${preset.id}',
                                   ),
+                                  tier: AppTactileTier.row,
                                   onTap: () =>
                                       widget.viewModel.selectPreset(preset),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.md,
                                   ),
-                                  child: AnimatedContainer(
-                                    duration: AppMotion.resolveDuration(
-                                      context,
-                                      AppMotionDurations.quick,
-                                    ),
-                                    curve: AppMotionCurves.smoothOut,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 9,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? colors.primaryTint
-                                          : null,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.tune_rounded,
-                                          size: 15,
-                                          color: isSelected
-                                              ? colors.primary
-                                              : colors.textMuted,
+                                  focusBorderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 9,
+                                  ),
+                                  backgroundColor: isSelected
+                                      ? colors.primaryTint
+                                      : null,
+                                  hoverColor: isSelected
+                                      ? colors.primaryTint
+                                      : colors.mutedBackground.withValues(
+                                          alpha: 0.6,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
+                                  semanticButton: true,
+                                  semanticSelected: isSelected,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.tune_rounded,
+                                        size: 15,
+                                        color: isSelected
+                                            ? colors.primary
+                                            : colors.textMuted,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              preset.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w500,
+                                                color: isSelected
+                                                    ? colors.primary
+                                                    : colors.textPrimary,
+                                              ),
+                                            ),
+                                            if (desc.isNotEmpty) ...[
+                                              const SizedBox(height: 1.5),
                                               Text(
-                                                preset.name,
+                                                desc,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w500,
-                                                  color: isSelected
-                                                      ? colors.primary
-                                                      : colors.textPrimary,
+                                                  fontSize: 11,
+                                                  color: colors.textSecondary,
                                                 ),
                                               ),
-                                              if (desc.isNotEmpty) ...[
-                                                const SizedBox(height: 1.5),
-                                                Text(
-                                                  desc,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: colors.textSecondary,
-                                                  ),
-                                                ),
-                                              ],
                                             ],
-                                          ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 8),
-                                        AppIconSwap(
-                                          swapKey: isSelected,
-                                          enableBlur: false,
-                                          duration: AppMotionDurations.quick,
-                                          child: isSelected
-                                              ? Icon(
-                                                  Icons.check_rounded,
-                                                  key: const ValueKey(true),
-                                                  size: 16,
-                                                  color: colors.primary,
-                                                )
-                                              : const SizedBox(
-                                                  key: ValueKey(false),
-                                                  width: 16,
-                                                  height: 16,
-                                                ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      AppIconSwap(
+                                        swapKey: isSelected,
+                                        enableBlur: false,
+                                        duration: AppMotionDurations.quick,
+                                        child: isSelected
+                                            ? Icon(
+                                                Icons.check_rounded,
+                                                key: const ValueKey(true),
+                                                size: 16,
+                                                color: colors.primary,
+                                              )
+                                            : const SizedBox(
+                                                key: ValueKey(false),
+                                                width: 16,
+                                                height: 16,
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               },
@@ -625,88 +619,87 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                               itemBuilder: (context, index) {
                                 final model = filteredModels[index];
                                 final isSelected = model.id == activeModel.id;
-                                return InkWell(
+                                return AppTactileSurface(
                                   key: ValueKey(
                                     'chat_model_option_${model.id}',
                                   ),
+                                  tier: AppTactileTier.row,
                                   // 选定模型后不立即关闭浮层，便于连续调整思考强度
                                   onTap: () => widget.viewModel
                                       .switchActiveModel(model.id),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.md,
                                   ),
-                                  child: AnimatedContainer(
-                                    duration: AppMotion.resolveDuration(
-                                      context,
-                                      AppMotionDurations.quick,
-                                    ),
-                                    curve: AppMotionCurves.smoothOut,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 9,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? colors.primaryTint
-                                          : null,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            model.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: isSelected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w400,
-                                              color: isSelected
-                                                  ? colors.primary
-                                                  : colors.textPrimary,
-                                            ),
+                                  focusBorderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 9,
+                                  ),
+                                  backgroundColor: isSelected
+                                      ? colors.primaryTint
+                                      : null,
+                                  hoverColor: isSelected
+                                      ? colors.primaryTint
+                                      : colors.mutedBackground.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                  semanticButton: true,
+                                  semanticSelected: isSelected,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          model.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w600
+                                                : FontWeight.w400,
+                                            color: isSelected
+                                                ? colors.primary
+                                                : colors.textPrimary,
                                           ),
                                         ),
-                                        if (model.isMultimodal) ...[
-                                          const SizedBox(width: 6),
-                                          Icon(
-                                            Icons.visibility_outlined,
-                                            size: 13,
-                                            color: colors.success,
-                                          ),
-                                        ],
-                                        if (model.supportsThinking) ...[
-                                          const SizedBox(width: 6),
-                                          Icon(
-                                            Icons.psychology_outlined,
-                                            size: 13,
-                                            color: colors.primary,
-                                          ),
-                                        ],
-                                        const SizedBox(width: 8),
-                                        AppIconSwap(
-                                          swapKey: isSelected,
-                                          enableBlur: false,
-                                          duration: AppMotionDurations.quick,
-                                          child: isSelected
-                                              ? Icon(
-                                                  Icons.check_rounded,
-                                                  key: const ValueKey(true),
-                                                  size: 16,
-                                                  color: colors.primary,
-                                                )
-                                              : const SizedBox(
-                                                  key: ValueKey(false),
-                                                  width: 16,
-                                                  height: 16,
-                                                ),
+                                      ),
+                                      if (model.isMultimodal) ...[
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          Icons.visibility_outlined,
+                                          size: 13,
+                                          color: colors.success,
                                         ),
                                       ],
-                                    ),
+                                      if (model.supportsThinking) ...[
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          Icons.psychology_outlined,
+                                          size: 13,
+                                          color: colors.primary,
+                                        ),
+                                      ],
+                                      const SizedBox(width: 8),
+                                      AppIconSwap(
+                                        swapKey: isSelected,
+                                        enableBlur: false,
+                                        duration: AppMotionDurations.quick,
+                                        child: isSelected
+                                            ? Icon(
+                                                Icons.check_rounded,
+                                                key: const ValueKey(true),
+                                                size: 16,
+                                                color: colors.primary,
+                                              )
+                                            : const SizedBox(
+                                                key: ValueKey(false),
+                                                width: 16,
+                                                height: 16,
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               },
