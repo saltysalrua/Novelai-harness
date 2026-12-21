@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
@@ -42,64 +43,59 @@ class SessionFilterChipsBar extends StatelessWidget {
           final active = activeFilter == opt.filter;
           final isModel = opt.filter.kind == SessionFilterKind.model;
 
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: disabled ? null : () => onSelectFilter(opt.filter),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: active
-                      ? colors.primaryTint.withValues(alpha: 0.72)
-                      : colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  border: Border.all(
-                    color: active
-                        ? colors.primary.withValues(alpha: 0.55)
-                        : colors.borderSubtle,
+          final pillRadius = BorderRadius.circular(AppRadius.pill);
+          return AppTactileSurface(
+            tier: AppTactileTier.button,
+            enabled: !disabled,
+            onTap: disabled ? null : () => onSelectFilter(opt.filter),
+            borderRadius: pillRadius,
+            focusBorderRadius: pillRadius,
+            backgroundColor: active
+                ? colors.primaryTint.withValues(alpha: 0.72)
+                : colors.elevatedBackground,
+            hoverColor: active
+                ? colors.primaryTint.withValues(alpha: 0.85)
+                : colors.mutedBackground.withValues(alpha: 0.8),
+            borderColor: active
+                ? colors.primary.withValues(alpha: 0.55)
+                : colors.borderSubtle,
+            hoverBorderColor: active
+                ? colors.primary.withValues(alpha: 0.7)
+                : colors.borderDefault,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            semanticButton: true,
+            semanticSelected: active,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: isModel ? 132 : 96),
+                  child: Text(
+                    opt.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: isModel ? 11 : 11.5,
+                      fontFamily: isModel ? 'monospace' : null,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: active ? colors.primary : colors.textSecondary,
+                    ),
                   ),
                 ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: isModel ? 132 : 96),
-                      child: Text(
-                        opt.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: isModel ? 11 : 11.5,
-                          fontFamily: isModel ? 'monospace' : null,
-                          fontWeight: active
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: active ? colors.primary : colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${opt.count}',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: active
-                            ? colors.primary.withValues(alpha: 0.85)
-                            : colors.textMuted,
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 4),
+                Text(
+                  '${opt.count}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: active
+                        ? colors.primary.withValues(alpha: 0.85)
+                        : colors.textMuted,
+                  ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -161,24 +157,20 @@ class SessionBatchControlsRow extends StatelessWidget {
             ),
           ),
           if (filtered.isNotEmpty)
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: busy ? null : onInvertSelection,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    l10n.sessionInvertSelection,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
+            AppTactileSurface(
+              tier: AppTactileTier.button,
+              enabled: !busy,
+              onTap: busy ? null : onInvertSelection,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              semanticButton: true,
+              child: Text(
+                l10n.sessionInvertSelection,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textSecondary,
                 ),
               ),
             ),
@@ -200,7 +192,7 @@ class SessionBatchControlsRow extends StatelessWidget {
 }
 
 /// 桌面端搜索行右侧紧凑批量管理开关胶囊
-class SessionManageTogglePill extends StatefulWidget {
+class SessionManageTogglePill extends StatelessWidget {
   final bool selecting;
   final String label;
   final VoidCallback? onTap;
@@ -213,66 +205,50 @@ class SessionManageTogglePill extends StatefulWidget {
   });
 
   @override
-  State<SessionManageTogglePill> createState() =>
-      _SessionManageTogglePillState();
-}
-
-class _SessionManageTogglePillState extends State<SessionManageTogglePill> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final fgColor = widget.selecting
-        ? colors.primary
-        : (_hovered ? colors.textPrimary : colors.textSecondary);
-    final bgColor = widget.selecting
-        ? colors.primaryTint.withValues(alpha: 0.55)
-        : (_hovered
-              ? colors.mutedBackground.withValues(alpha: 0.75)
-              : colors.mutedBackground.withValues(alpha: 0.0));
+    final radius = BorderRadius.circular(AppRadius.lg);
 
-    return MouseRegion(
-      cursor: widget.onTap != null
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      enabled: onTap != null,
+      onTap: onTap,
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      backgroundColor: selecting
+          ? colors.primaryTint.withValues(alpha: 0.55)
+          : colors.mutedBackground.withValues(alpha: 0.0),
+      hoverColor: selecting
+          ? colors.primaryTint.withValues(alpha: 0.55)
+          : colors.mutedBackground.withValues(alpha: 0.75),
+      borderColor: selecting
+          ? colors.primary.withValues(alpha: 0.45)
+          : colors.borderSubtle,
+      hoverBorderColor: selecting
+          ? colors.primary.withValues(alpha: 0.45)
+          : colors.borderDefault,
+      semanticButton: true,
+      semanticSelected: selecting,
+      builder: (context, hovered) {
+        final fgColor = selecting
+            ? colors.primary
+            : (hovered ? colors.textPrimary : colors.textSecondary);
+        return AppIconLabel(
+          leading: selecting
+              ? null
+              : Icon(Icons.checklist_rounded, size: 14, color: fgColor),
+          label: label,
+          gap: 4,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: fgColor,
           ),
-          curve: AppMotionCurves.smoothOut,
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: widget.selecting
-                  ? colors.primary.withValues(alpha: 0.45)
-                  : (_hovered ? colors.borderDefault : colors.borderSubtle),
-            ),
-          ),
-          alignment: Alignment.center,
-          child: AppIconLabel(
-            leading: widget.selecting
-                ? null
-                : Icon(Icons.checklist_rounded, size: 14, color: fgColor),
-            label: widget.label,
-            gap: 4,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: fgColor,
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

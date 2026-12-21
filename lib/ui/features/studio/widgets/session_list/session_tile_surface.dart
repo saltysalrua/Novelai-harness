@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
@@ -236,7 +237,7 @@ class SessionTileCard extends StatelessWidget {
 }
 
 /// 会话卡片外框：沉稳柔底表面 + 克制悬停反馈 + 当前/选中态主色描边（零抖动、零暗色外发光）
-class SessionTileSurface extends StatefulWidget {
+class SessionTileSurface extends StatelessWidget {
   final bool compact;
   final bool isCurrent;
   final bool isBatchSelected;
@@ -257,71 +258,49 @@ class SessionTileSurface extends StatefulWidget {
   });
 
   @override
-  State<SessionTileSurface> createState() => _SessionTileSurfaceState();
-}
-
-class _SessionTileSurfaceState extends State<SessionTileSurface> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final duration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
+    final highlighted = isCurrent || isBatchSelected;
+    final highlightedBg = Color.alphaBlend(
+      colors.primaryTint.withValues(alpha: 0.42),
+      colors.elevatedBackground,
     );
-    final highlighted = widget.isCurrent || widget.isBatchSelected;
-    final bgColor = highlighted
-        ? Color.alphaBlend(
-            colors.primaryTint.withValues(alpha: 0.42),
-            colors.elevatedBackground,
-          )
-        : (_hovered
-              ? Color.alphaBlend(
-                  colors.mutedBackground.withValues(alpha: 0.72),
-                  colors.elevatedBackground,
-                )
-              : colors.elevatedBackground);
-    final borderColor = highlighted
-        ? colors.primary.withValues(alpha: _hovered ? 0.75 : 0.48)
-        : (_hovered ? colors.borderDefault : colors.borderSubtle);
-    final radius = widget.compact ? AppRadius.lg : AppRadius.md;
+    final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
 
-    return MouseRegion(
-      cursor: widget.onTap != null
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: StudioContextMenuRegion(
-        onShow: widget.onContextMenu,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
-            borderRadius: BorderRadius.circular(radius),
-            child: AnimatedContainer(
-              duration: duration,
-              curve: AppMotionCurves.smoothOut,
-              padding: EdgeInsets.fromLTRB(
-                widget.compact ? 13 : 11,
-                widget.compact ? 11 : 10,
-                widget.compact ? 10 : 10,
-                widget.compact ? 11 : 10,
-              ),
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(
-                  color: borderColor,
-                  width: highlighted ? 1.2 : 1.0,
-                ),
-              ),
-              child: widget.child,
-            ),
-          ),
+    return StudioContextMenuRegion(
+      onShow: onContextMenu,
+      child: AppTactileSurface(
+        tier: AppTactileTier.card,
+        enabled: onTap != null || onLongPress != null,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: radius,
+        focusBorderRadius: radius,
+        padding: EdgeInsets.fromLTRB(
+          compact ? 13 : 11,
+          compact ? 11 : 10,
+          compact ? 10 : 10,
+          compact ? 11 : 10,
         ),
+        backgroundColor: highlighted
+            ? highlightedBg
+            : colors.elevatedBackground,
+        hoverColor: highlighted
+            ? highlightedBg
+            : Color.alphaBlend(
+                colors.mutedBackground.withValues(alpha: 0.72),
+                colors.elevatedBackground,
+              ),
+        borderColor: highlighted
+            ? colors.primary.withValues(alpha: 0.48)
+            : colors.borderSubtle,
+        hoverBorderColor: highlighted
+            ? colors.primary.withValues(alpha: 0.75)
+            : colors.borderDefault,
+        borderWidth: highlighted ? 1.2 : 1.0,
+        semanticButton: onTap != null ? true : null,
+        semanticSelected: highlighted,
+        child: child,
       ),
     );
   }

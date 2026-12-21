@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 
@@ -39,8 +41,12 @@ class AnnotationHistoryStrip extends StatelessWidget {
             child: Column(
               children: [
                 // 1. 极简顶栏：History 计数与收起按键 (对齐设计图 History 13 ▶)
-                InkWell(
+                AppTactileSurface(
+                  tier: AppTactileTier.row,
                   onTap: () => viewModel.board.setAnnotatingImage(false),
+                  borderRadius: BorderRadius.zero,
+                  focusBorderRadius: BorderRadius.zero,
+                  semanticButton: true,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -106,7 +112,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             final isSelected = item.id == selectedId;
                             final annCount = item.annotations.length;
 
-                            final thumbnailWidget = AnimatedContainer(
+                            Widget buildThumbnail({
+                              bool hovered = false,
+                            }) => AnimatedContainer(
                               duration: AppMotion.shouldReduceMotion(context)
                                   ? Duration.zero
                                   : AppMotionDurations.quick,
@@ -126,7 +134,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                 border: Border.all(
                                   color: isSelected
                                       ? colors.primary
-                                      : colors.borderDefault,
+                                      : (hovered
+                                            ? colors.borderHover
+                                            : colors.borderDefault),
                                   width: isSelected ? 2.0 : 1.0,
                                 ),
                               ),
@@ -227,9 +237,10 @@ class AnnotationHistoryStrip extends StatelessWidget {
                               ),
                               childWhenDragging: Opacity(
                                 opacity: 0.35,
-                                child: thumbnailWidget,
+                                child: buildThumbnail(),
                               ),
-                              child: GestureDetector(
+                              child: AppTactileSurface(
+                                tier: AppTactileTier.card,
                                 onTap: () {
                                   viewModel.board.addImageNodeToBoard(item);
                                   showCanvasSnackBar(
@@ -237,7 +248,17 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                     l10n.annotHistoryAddedAsReference,
                                   );
                                 },
-                                child: thumbnailWidget,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
+                                focusBorderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
+                                hoverColor: Colors.transparent,
+                                semanticButton: true,
+                                semanticSelected: isSelected,
+                                builder: (context, hovered) =>
+                                    buildThumbnail(hovered: hovered),
                               ),
                             );
                           },
@@ -256,36 +277,36 @@ class AnnotationHistoryStrip extends StatelessWidget {
                     width: double.infinity,
                     child: Tooltip(
                       message: l10n.annotHistoryImportTooltip,
-                      child: InkWell(
+                      child: AppTactileSurface(
+                        tier: AppTactileTier.button,
                         onTap: () =>
                             pickAndImportReferenceImage(context, viewModel),
                         borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          decoration: BoxDecoration(
-                            color: colors.mutedBackground,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            border: Border.all(color: colors.borderDefault),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.add_photo_alternate_outlined,
-                                size: 16,
+                        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        backgroundColor: colors.mutedBackground,
+                        hoverColor: colors.elevatedBackground,
+                        borderColor: colors.borderDefault,
+                        hoverBorderColor: colors.borderHover,
+                        semanticButton: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 16,
+                              color: colors.textSecondary,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.annotHistoryImportImage,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
                                 color: colors.textSecondary,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                l10n.annotHistoryImportImage,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

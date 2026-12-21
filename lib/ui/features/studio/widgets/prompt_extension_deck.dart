@@ -10,6 +10,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -555,39 +557,35 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
                   Tooltip(
                     message: _genderTooltip(l10n, gender),
                     waitDuration: AppMotionDurations.verySlow,
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => Navigator.of(popoverContext).pop(gender),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
+                    child: AppTactileSurface(
+                      tier: AppTactileTier.row,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      semanticButton: true,
+                      onTap: () => Navigator.of(popoverContext).pop(gender),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _genderIcon(gender),
+                            size: 15,
+                            color: _genderColor(gender),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _genderIcon(gender),
-                                size: 15,
-                                color: _genderColor(gender),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _genderLabel(l10n, gender),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: colors.textPrimary,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _genderLabel(l10n, gender),
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -615,58 +613,55 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
       AppMotionDurations.dropdownOpen,
     );
 
-    return Material(
-      color: colors.cardBackground,
-      shape: RoundedRectangleBorder(
+    return Builder(
+      builder: (triggerContext) => AppTactileSurface(
+        tier: AppTactileTier.button,
+        onTap: () => _openMenu(triggerContext),
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         borderRadius: BorderRadius.circular(6),
-        side: BorderSide(color: colors.borderDefault),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Builder(
-        builder: (triggerContext) => InkWell(
-          onTap: () => _openMenu(triggerContext),
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.person_add_alt_1_rounded,
-                  size: 14,
-                  color: colors.textMuted,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.charPromptAddCharacter,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
-                  duration: chevronDuration,
-                  curve: AppMotionCurves.smoothOut,
-                  builder: (context, scaleY, child) {
-                    return Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                      child: child,
-                    );
-                  },
-                  child: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: colors.textMuted,
-                  ),
-                ),
-              ],
+        focusBorderRadius: BorderRadius.circular(6),
+        backgroundColor: colors.cardBackground,
+        hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+        borderColor: colors.borderDefault,
+        hoverBorderColor: colors.borderHover,
+        semanticButton: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.person_add_alt_1_rounded,
+              size: 14,
+              color: colors.textMuted,
             ),
-          ),
+            const SizedBox(width: 4),
+            Text(
+              l10n.charPromptAddCharacter,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 2),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
+              duration: chevronDuration,
+              curve: AppMotionCurves.smoothOut,
+              builder: (context, scaleY, child) {
+                return Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                  child: child,
+                );
+              },
+              child: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: colors.textMuted,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -813,72 +808,68 @@ class _StylePresetPopoverItem extends StatelessWidget {
         !PromptImageProbe.isKnownMissing(rawPath);
     final summary = entry.displayPromptSummary.replaceAll('\n', ' · ');
 
-    return Material(
-      color: Colors.transparent,
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          child: Row(
-            children: [
-              if (hasThumb) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: Image(
-                      image: ResizeImage(
-                        FileImage(File(rawPath)),
-                        width: 64,
-                        height: 64,
-                        policy: ResizeImagePolicy.fit,
-                      ),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Icon(
-                        Icons.palette_outlined,
-                        size: 16,
-                        color: colors.textMuted,
-                      ),
-                    ),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      semanticButton: true,
+      child: Row(
+        children: [
+          if (hasThumb) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: Image(
+                  image: ResizeImage(
+                    FileImage(File(rawPath)),
+                    width: 64,
+                    height: 64,
+                    policy: ResizeImagePolicy.fit,
+                  ),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.palette_outlined,
+                    size: 16,
+                    color: colors.textMuted,
                   ),
                 ),
-                const SizedBox(width: 8),
-              ] else ...[
-                Icon(Icons.palette_outlined, size: 15, color: colors.primary),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      entry.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (summary.isNotEmpty)
-                      Text(
-                        summary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: colors.textMuted),
-                      ),
-                  ],
-                ),
               ),
-            ],
+            ),
+            const SizedBox(width: 8),
+          ] else ...[
+            Icon(Icons.palette_outlined, size: 15, color: colors.primary),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  entry.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                if (summary.isNotEmpty)
+                  Text(
+                    summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

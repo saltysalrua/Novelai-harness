@@ -6,6 +6,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 支持变更通知的设置草稿最小接口。
@@ -534,28 +536,29 @@ class SettingsInlineLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveColor = color ?? context.colors.primary;
-    return InkWell(
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 13, color: effectiveColor),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: effectiveColor,
-              ),
-            ),
+      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: effectiveColor),
+            const SizedBox(width: 4),
           ],
-        ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: effectiveColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -728,7 +731,7 @@ class SettingsResponsiveGrid extends StatelessWidget {
 }
 
 /// 设置页顶部快捷切换胶囊 (供供应商/预设选择条共用)
-class SettingsSelectionPill extends StatefulWidget {
+class SettingsSelectionPill extends StatelessWidget {
   final String label;
   final bool isSelected;
   final Widget? leading;
@@ -745,63 +748,44 @@ class SettingsSelectionPill extends StatefulWidget {
   });
 
   @override
-  State<SettingsSelectionPill> createState() => _SettingsSelectionPillState();
-}
-
-class _SettingsSelectionPillState extends State<SettingsSelectionPill> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final bg = widget.isSelected
-        ? colors.primaryTint
-        : (_hovered
-              ? colors.mutedBackground.withValues(alpha: 0.8)
-              : colors.elevatedBackground);
-    final border = widget.isSelected
-        ? colors.primary.withValues(alpha: 0.5)
-        : colors.borderDefault;
+    final radius = BorderRadius.circular(AppRadius.md);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: border),
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      backgroundColor: isSelected
+          ? colors.primaryTint
+          : colors.elevatedBackground,
+      hoverColor: isSelected
+          ? colors.primaryTint
+          : colors.mutedBackground.withValues(alpha: 0.8),
+      borderColor: isSelected
+          ? colors.primary.withValues(alpha: 0.5)
+          : colors.borderDefault,
+      hoverBorderColor: isSelected
+          ? colors.primary.withValues(alpha: 0.5)
+          : colors.borderHover,
+      semanticButton: true,
+      semanticSelected: isSelected,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 6)],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? colors.primary : colors.textPrimary,
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.leading != null) ...[
-                widget.leading!,
-                const SizedBox(width: 6),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: widget.isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                  color: widget.isSelected
-                      ? colors.primary
-                      : colors.textPrimary,
-                ),
-              ),
-              if (widget.trailing != null) ...[
-                const SizedBox(width: 6),
-                widget.trailing!,
-              ],
-            ],
-          ),
-        ),
+          if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+        ],
       ),
     );
   }

@@ -5,6 +5,8 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tag_suggestion_tile.dart';
 
 /// 自动补全浮动卡片视图 (Notion 极简风格，无多余头部，支持键盘自然平滑可视导航)
@@ -275,8 +277,12 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
               return Container(
                 key: itemKey,
                 child: widget.useTapOnSelect
-                    ? InkWell(
+                    ? AppTactileSurface(
+                        tier: AppTactileTier.row,
                         onTap: () => widget.onSelect(item),
+                        borderRadius: BorderRadius.zero,
+                        focusBorderRadius: BorderRadius.zero,
+                        semanticButton: true,
                         child: tileBody,
                       )
                     : MouseRegion(
@@ -350,7 +356,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
 
 /// 移动端贴合软键盘顶部的横向自动补全候选栏：
 /// - 默认呈单行横向滚动胶囊条，贴在键盘正上方零遮挡输入框；
-/// - 使用标准 `InkWell(onTap)`，滑动浏览候选项绝不误触上屏；
+/// - 使用 `AppTactileSurface(onTap)`，滑动浏览候选项绝不误触上屏；
 /// - 右侧支持一键向上展开完整竖排列表（查看热度/别名）与一键收起（不关闭键盘）。
 class MobileTagAutocompleteBar extends StatelessWidget {
   final List<TagSuggestion> suggestions;
@@ -439,30 +445,37 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                 ),
                 Container(width: 1, height: 22, color: colors.borderSubtle),
                 if (suggestions.length > 1)
-                  InkWell(
+                  AppTactileSurface(
+                    tier: AppTactileTier.micro,
                     onTap: onToggleExpand,
-                    child: SizedBox(
-                      width: 38,
-                      height: barHeight,
-                      child: Icon(
-                        expanded
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        size: 20,
-                        color: expanded ? colors.primary : colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                InkWell(
-                  onTap: onDismiss,
-                  child: SizedBox(
                     width: 38,
                     height: barHeight,
+                    alignment: Alignment.center,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                    semanticButton: true,
+                    semanticExpanded: expanded,
                     child: Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: colors.textMuted,
+                      expanded
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 20,
+                      color: expanded ? colors.primary : colors.textSecondary,
                     ),
+                  ),
+                AppTactileSurface(
+                  tier: AppTactileTier.micro,
+                  onTap: onDismiss,
+                  width: 38,
+                  height: barHeight,
+                  alignment: Alignment.center,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                  semanticButton: true,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: colors.textMuted,
                   ),
                 ),
               ],
@@ -498,66 +511,63 @@ class _MobileTagChip extends StatelessWidget {
         item.translation != null &&
         item.translation!.isNotEmpty;
 
-    return Material(
-      color: colors.elevatedBackground,
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (item.isPromptCombo)
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: Icon(
-                    Icons.collections_bookmark_outlined,
-                    size: 12,
-                    color: colors.primary,
-                  ),
-                )
-              else
-                Container(
-                  width: 6,
-                  height: 6,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    color: categoryColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildCompactHighlightedTag(context, item.tag, query),
-                    if (hasTranslation)
-                      Text(
-                        item.translation!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          height: 1.15,
-                          color: colors.textMuted,
-                        ),
-                      ),
-                  ],
-                ),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      backgroundColor: colors.elevatedBackground,
+      hoverColor: colors.mutedBackground.withValues(alpha: 0.8),
+      borderColor: colors.borderSubtle,
+      hoverBorderColor: colors.borderDefault,
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (item.isPromptCombo)
+            Padding(
+              padding: const EdgeInsets.only(right: 5),
+              child: Icon(
+                Icons.collections_bookmark_outlined,
+                size: 12,
+                color: colors.primary,
               ),
-            ],
+            )
+          else
+            Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.only(right: 6),
+              decoration: BoxDecoration(
+                color: categoryColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildCompactHighlightedTag(context, item.tag, query),
+                if (hasTranslation)
+                  Text(
+                    item.translation!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.15,
+                      color: colors.textMuted,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
