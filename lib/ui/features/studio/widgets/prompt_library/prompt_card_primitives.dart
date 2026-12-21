@@ -15,14 +15,12 @@ class PromptNaturalPreviewImage extends StatefulWidget {
   final String path;
   final int decodeMaxSide;
   final bool loadImage;
-  final ValueChanged<double?>? onAspectRatioResolved;
 
   const PromptNaturalPreviewImage({
     super.key,
     required this.path,
     required this.decodeMaxSide,
     required this.loadImage,
-    this.onAspectRatioResolved,
   });
 
   @override
@@ -67,10 +65,8 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
         if (!mounted || widget.path != targetPath) return;
         if (ratio == null) {
           setState(() => _failed = true);
-          widget.onAspectRatioResolved?.call(null);
         } else if (_aspectRatio != ratio) {
           setState(() => _aspectRatio = ratio);
-          widget.onAspectRatioResolved?.call(ratio);
         }
       }),
     );
@@ -84,11 +80,11 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
     if (!widget.loadImage || _aspectRatio == null) {
       return AspectRatio(
         aspectRatio: ratio,
-        child: AppSkeletonBox(
+        child: const AppSkeletonBox(
           width: double.infinity,
           height: double.infinity,
           radius: 0,
-          animate: widget.loadImage,
+          animate: false,
         ),
       );
     }
@@ -113,6 +109,7 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
             width: double.infinity,
             height: double.infinity,
             radius: 0,
+            animate: false,
           );
         },
         errorBuilder: (_, _, _) => const SizedBox.shrink(),

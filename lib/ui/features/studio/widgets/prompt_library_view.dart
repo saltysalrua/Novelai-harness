@@ -114,8 +114,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   final _MasonryLayoutCache<PromptInboxItem> _inboxLayoutCache =
       _MasonryLayoutCache<PromptInboxItem>();
   double _measuredColumnWidth = -1.0;
-  final Map<String, double> _measuredCardHeights = <String, double>{};
-  int _masonryHeightVersion = 0;
+  final Map<String, _MeasuredCardHeightEntry> _measuredCardHeights =
+      <String, _MeasuredCardHeightEntry>{};
+  final ValueNotifier<int> _masonryHeightVersion = ValueNotifier<int>(0);
+  late final Listenable _virtualizedGridListenable = Listenable.merge([
+    _scrollBucket,
+    _masonryHeightVersion,
+  ]);
   bool _masonryRelayoutScheduled = false;
 
   // 语义+重排防抖异步增强状态（先立即展示本地词法命中，停顿后平滑升级排序）
@@ -192,6 +197,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     _gridScrollController.removeListener(_onGridScrolled);
     _gridScrollController.dispose();
     _scrollBucket.dispose();
+    _masonryHeightVersion.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -214,6 +220,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         for (final e in entries)
           if (e.id.isNotEmpty) e.id: e,
       };
+      _pruneDeletedComboMeasuredHeights();
     }
 
     final sortMode = widget.viewModel.library.sortMode;
@@ -759,9 +766,12 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 
   List<PromptInboxItem> _filterInboxItems(List<PromptInboxItem> items) {
-    if (identical(_cachedInboxSourceRef, items) &&
-        _cachedInboxQuery == _searchQuery) {
+    final sourceChanged = !identical(_cachedInboxSourceRef, items);
+    if (!sourceChanged && _cachedInboxQuery == _searchQuery) {
       return _cachedFilteredInbox;
+    }
+    if (sourceChanged) {
+      _pruneInboxMeasuredHeights(items);
     }
     final q = _searchQuery.toLowerCase();
     final filtered = q.isEmpty

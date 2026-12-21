@@ -30,6 +30,100 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
 
   static String _inboxItemKey(PromptInboxItem item) => 'inbox_${item.id}';
 
+  static int _seriesContentSignature(PromptLibrarySeriesGroup group) =>
+      Object.hash(
+        group.name,
+        group.count,
+        group.previewImagePaths.length,
+        Object.hashAll(group.previewImagePaths.take(4)),
+        Object.hashAll(group.entries.take(5).map((e) => e.title)),
+        Object.hashAll(group.categories.take(3)),
+      );
+
+  static int _comboContentSignature(PromptComboEntry entry, int linkedCount) =>
+      Object.hash(
+        entry.updatedAt.microsecondsSinceEpoch,
+        entry.title,
+        entry.category,
+        entry.series,
+        entry.prompt,
+        entry.negativePrompt,
+        entry.prefixPrompt,
+        entry.suffixPrompt,
+        entry.previewImagePath,
+        entry.characterPrompts.length,
+        linkedCount,
+        entry.preciseReferences.length,
+        entry.vibeReferences.length,
+        entry.tags.length,
+      );
+
+  static int _inboxContentSignature(PromptInboxItem item) => Object.hash(
+    item.updatedAt.microsecondsSinceEpoch,
+    item.prompt,
+    item.negativePrompt,
+    item.imagePath,
+    item.note,
+    item.characterPrompts.length,
+  );
+
+  void _pruneDeletedComboMeasuredHeights() {
+    if (_measuredCardHeights.isEmpty) return;
+    _measuredCardHeights.removeWhere((key, _) {
+      if (!key.startsWith('combo_')) return false;
+      final id = key.substring(6);
+      return !_cachedEntryById.containsKey(id);
+    });
+  }
+
+  void _pruneGalleryMeasuredHeights(
+    List<_GalleryCardItem> galleryItems,
+    Map<String, List<PromptComboEntry>> linkedEntriesById,
+  ) {
+    if (_measuredCardHeights.isEmpty) return;
+    final liveSeriesSignatures = <String, int>{};
+    final liveComboSignatures = <String, int>{};
+    for (final item in galleryItems) {
+      if (item.isSeries) {
+        final group = item.series!;
+        liveSeriesSignatures[_seriesItemKey(group)] = _seriesContentSignature(
+          group,
+        );
+      } else {
+        final entry = item.entry!;
+        final linkedCount = linkedEntriesById[entry.id]?.length ?? 0;
+        liveComboSignatures[_comboItemKey(entry)] = _comboContentSignature(
+          entry,
+          linkedCount,
+        );
+      }
+    }
+    _measuredCardHeights.removeWhere((key, cached) {
+      if (key.startsWith('series_')) {
+        final sig = liveSeriesSignatures[key];
+        return sig == null || sig != cached.contentSignature;
+      }
+      if (key.startsWith('combo_')) {
+        final sig = liveComboSignatures[key];
+        return sig != null && sig != cached.contentSignature;
+      }
+      return false;
+    });
+  }
+
+  void _pruneInboxMeasuredHeights(List<PromptInboxItem> allInboxItems) {
+    if (_measuredCardHeights.isEmpty) return;
+    final liveSignatures = <String, int>{
+      for (final item in allInboxItems)
+        _inboxItemKey(item): _inboxContentSignature(item),
+    };
+    _measuredCardHeights.removeWhere((key, cached) {
+      if (!key.startsWith('inbox_')) return false;
+      final sig = liveSignatures[key];
+      return sig == null || sig != cached.contentSignature;
+    });
+  }
+
   void _ensureGalleryDerivedData(List<PromptComboEntry> entries) {
     final sortMode = widget.viewModel.library.sortMode;
     if (identical(_cachedGalleryFilteredRef, entries) &&
@@ -56,6 +150,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     _cachedGallerySearchQuery = _searchQuery;
     _cachedGalleryItems = galleryItems;
     _cachedLinkedEntriesById = linkedEntriesById;
+    _pruneGalleryMeasuredHeights(galleryItems, linkedEntriesById);
   }
 
   void _syncMeasuredColumnWidth(double columnWidth) {
@@ -66,47 +161,58 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     _measuredColumnWidth = columnWidth;
   }
 
-  double? _resolveMeasuredHeight(String itemKey, double columnWidth) {
+  double? _resolveMeasuredHeight(
+    String itemKey,
+    int contentSignature,
+    double columnWidth,
+  ) {
     if (_measuredColumnWidth >= 0 &&
         (_measuredColumnWidth - columnWidth).abs() < _kColumnWidthTolerance) {
-      return _measuredCardHeights[itemKey];
+      final cached = _measuredCardHeights[itemKey];
+      if (cached != null && cached.contentSignature == contentSignature) {
+        return cached.height;
+      }
     }
     return null;
   }
 
   void _scheduleMasonryRelayout() {
-    if (_masonryRelayoutScheduled || !mounted) return;
+    if (_masonryRelayoutScheduled || !mounted || !_isVirtualizationActive) {
+      return;
+    }
     _masonryRelayoutScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _masonryRelayoutScheduled = false;
-      if (!mounted) return;
-      _mutateState(() {});
+      if (!mounted || !_isVirtualizationActive) return;
+      _masonryHeightVersion.value++;
     });
   }
 
   void _recordMeasuredCardHeight(
     String itemKey,
+    int contentSignature,
     double columnWidth,
-    double height,
-  ) {
+    double height, {
+    required double currentSlotHeight,
+  }) {
+    if (!_isVirtualizationActive) return;
     if (!height.isFinite || height <= 0) return;
     if (_measuredColumnWidth >= 0 &&
         (_measuredColumnWidth - columnWidth).abs() >= _kColumnWidthTolerance) {
       return;
     }
     final previous = _measuredCardHeights[itemKey];
-    if (previous != null &&
-        (previous - height).abs() < _kMeasuredHeightDeltaThreshold) {
+    final baseline =
+        (previous != null && previous.contentSignature == contentSignature)
+        ? previous.height
+        : currentSlotHeight;
+    _measuredCardHeights[itemKey] = _MeasuredCardHeightEntry(
+      height: height,
+      contentSignature: contentSignature,
+    );
+    if ((baseline - height).abs() < _kMeasuredHeightDeltaThreshold) {
       return;
     }
-    _measuredCardHeights[itemKey] = height;
-    _masonryHeightVersion++;
-    _scheduleMasonryRelayout();
-  }
-
-  void _handlePreviewAspectRatioResolved(String itemKey) {
-    _measuredCardHeights.remove(itemKey);
-    _masonryHeightVersion++;
     _scheduleMasonryRelayout();
   }
 
@@ -120,16 +226,42 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     required double Function(T item, double columnWidth, bool compact)
     estimateHeight,
   }) {
-    if (identical(cache.itemsRef, items) &&
+    final currentHeightVersion = _masonryHeightVersion.value;
+    final structureMatches =
+        identical(cache.itemsRef, items) &&
         cache.itemCount == items.length &&
         cache.columnCount == columnCount &&
         (cache.columnWidth - columnWidth).abs() < 0.01 &&
         (cache.spacing - spacing).abs() < 0.01 &&
-        cache.compact == compact &&
-        cache.heightVersion == _masonryHeightVersion) {
+        cache.compact == compact;
+
+    if (structureMatches && cache.heightVersion == currentHeightVersion) {
       return cache.columns;
     }
 
+    // 仅实测高度变化时锁定既有列归属，只重算每列内部纵向 topY/bottomY 偏移，避免卡片跨列跳动
+    if (structureMatches) {
+      final updatedColumns = List.generate(columnCount, (c) {
+        final colItems = cache.columnItems[c];
+        final slots = <_MasonrySlot<T>>[];
+        var y = 0.0;
+        for (final item in colItems) {
+          final h = estimateHeight(item, columnWidth, compact);
+          slots.add(_MasonrySlot<T>(item: item, topY: y, bottomY: y + h));
+          y += h + spacing;
+        }
+        return slots;
+      }, growable: false);
+      cache.heightVersion = currentHeightVersion;
+      cache.columns = updatedColumns;
+      return updatedColumns;
+    }
+
+    final columnItems = List.generate(
+      columnCount,
+      (_) => <T>[],
+      growable: false,
+    );
     final columns = List.generate(
       columnCount,
       (_) => <_MasonrySlot<T>>[],
@@ -146,6 +278,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       }
       final topY = colHeights[targetCol];
       final estHeight = estimateHeight(item, columnWidth, compact);
+      columnItems[targetCol].add(item);
       columns[targetCol].add(
         _MasonrySlot<T>(item: item, topY: topY, bottomY: topY + estHeight),
       );
@@ -158,7 +291,8 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     cache.columnWidth = columnWidth;
     cache.spacing = spacing;
     cache.compact = compact;
-    cache.heightVersion = _masonryHeightVersion;
+    cache.heightVersion = currentHeightVersion;
+    cache.columnItems = columnItems;
     cache.columns = columns;
     return columns;
   }
@@ -168,6 +302,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     required List<T> items,
     required _MasonryLayoutCache<T> layoutCache,
     required String Function(T item) itemKeyOf,
+    required int Function(T item) itemSignatureOf,
     required double Function(T item, double columnWidth, bool compact)
     estimateHeight,
     required Widget Function(T item, bool compact, bool loadImage) itemBuilder,
@@ -194,57 +329,80 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
 
         _syncMeasuredColumnWidth(columnWidth);
 
-        final columns = _layoutMasonrySlots<T>(
-          cache: layoutCache,
-          items: items,
-          columnCount: columnCount,
-          columnWidth: columnWidth,
-          spacing: spacing,
-          compact: isCompactCard,
-          estimateHeight: estimateHeight,
-        );
-
         final viewportH = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : 800.0;
 
+        if (!useVirtualization) {
+          final columns = _layoutMasonrySlots<T>(
+            cache: layoutCache,
+            items: items,
+            columnCount: columnCount,
+            columnWidth: columnWidth,
+            spacing: spacing,
+            compact: isCompactCard,
+            estimateHeight: estimateHeight,
+          );
+          return SingleChildScrollView(
+            controller: _gridScrollController,
+            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var c = 0; c < columnCount; c++) ...[
+                  if (c > 0) SizedBox(width: spacing),
+                  Expanded(
+                    child: columns[c].isEmpty
+                        ? const SizedBox.shrink()
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < columns[c].length; i++) ...[
+                                if (i > 0) SizedBox(height: spacing),
+                                KeyedSubtree(
+                                  key: ValueKey<String>(
+                                    itemKeyOf(columns[c][i].item),
+                                  ),
+                                  child: itemBuilder(
+                                    columns[c][i].item,
+                                    isCompactCard,
+                                    true,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
         Widget wrapMeasuredSlot(_MasonrySlot<T> slot, bool loadImage) {
           final itemKey = itemKeyOf(slot.item);
+          final contentSignature = itemSignatureOf(slot.item);
+          final slotHeight = slot.bottomY - slot.topY;
           return _MeasuredHeightReporter(
             key: ValueKey<String>(itemKey),
             itemKey: itemKey,
-            onHeightChanged: (height) =>
-                _recordMeasuredCardHeight(itemKey, columnWidth, height),
+            contentSignature: contentSignature,
+            onHeightChanged: (height) => _recordMeasuredCardHeight(
+              itemKey,
+              contentSignature,
+              columnWidth,
+              height,
+              currentSlotHeight: slotHeight,
+            ),
             child: itemBuilder(slot.item, isCompactCard, loadImage),
           );
         }
 
-        Widget buildNonVirtualizedGrid() {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var c = 0; c < columnCount; c++) ...[
-                if (c > 0) SizedBox(width: spacing),
-                Expanded(
-                  child: columns[c].isEmpty
-                      ? const SizedBox.shrink()
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < columns[c].length; i++) ...[
-                              if (i > 0) SizedBox(height: spacing),
-                              wrapMeasuredSlot(columns[c][i], true),
-                            ],
-                          ],
-                        ),
-                ),
-              ],
-            ],
-          );
-        }
-
-        Widget buildVirtualizedGrid(int bucket) {
+        Widget buildVirtualizedGrid(
+          List<List<_MasonrySlot<T>>> columns,
+          int bucket,
+        ) {
           final effectiveBucket = _gridScrollController.hasClients
               ? (_gridScrollController.offset / 320.0).floor()
               : bucket;
@@ -306,12 +464,21 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         return SingleChildScrollView(
           controller: _gridScrollController,
           padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
-          child: useVirtualization
-              ? ValueListenableBuilder<int>(
-                  valueListenable: _scrollBucket,
-                  builder: (context, bucket, _) => buildVirtualizedGrid(bucket),
-                )
-              : buildNonVirtualizedGrid(),
+          child: ListenableBuilder(
+            listenable: _virtualizedGridListenable,
+            builder: (context, _) {
+              final columns = _layoutMasonrySlots<T>(
+                cache: layoutCache,
+                items: items,
+                columnCount: columnCount,
+                columnWidth: columnWidth,
+                spacing: spacing,
+                compact: isCompactCard,
+                estimateHeight: estimateHeight,
+              );
+              return buildVirtualizedGrid(columns, _scrollBucket.value);
+            },
+          ),
         );
       },
     );
@@ -328,13 +495,24 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       itemKeyOf: (item) => item.isSeries
           ? _seriesItemKey(item.series!)
           : _comboItemKey(item.entry!),
+      itemSignatureOf: (item) => item.isSeries
+          ? _seriesContentSignature(item.series!)
+          : _comboContentSignature(
+              item.entry!,
+              linkedEntriesById[item.entry!.id]?.length ?? 0,
+            ),
       estimateHeight: (item, columnWidth, compact) => item.isSeries
           ? _estimateSeriesCardHeight(
               item.series!,
               columnWidth,
               compact: compact,
             )
-          : _estimateCardHeight(item.entry!, columnWidth, compact: compact),
+          : _estimateCardHeight(
+              item.entry!,
+              columnWidth,
+              compact: compact,
+              linkedCount: linkedEntriesById[item.entry!.id]?.length ?? 0,
+            ),
       itemBuilder: (item, isCompactCard, loadImage) {
         if (item.isSeries) {
           final group = item.series!;
@@ -353,7 +531,6 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           );
         }
         final entry = item.entry!;
-        final itemKey = _comboItemKey(entry);
         return RepaintBoundary(
           child: PromptComboCard(
             combo: entry,
@@ -371,8 +548,6 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
             onAssignSeries: () => _assignSingleEntryToSeries(entry),
             compact: isCompactCard,
             loadImage: loadImage,
-            onPreviewAspectRatioResolved: (_) =>
-                _handlePreviewAspectRatioResolved(itemKey),
             onApply: (replace, asChar) =>
                 _applyCombo(entry, replace: replace, asCharacter: asChar),
             onApplyStyle: entry.isStyle
@@ -411,7 +586,11 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     double columnWidth, {
     required bool compact,
   }) {
-    final measured = _resolveMeasuredHeight(_seriesItemKey(group), columnWidth);
+    final measured = _resolveMeasuredHeight(
+      _seriesItemKey(group),
+      _seriesContentSignature(group),
+      columnWidth,
+    );
     if (measured != null) return measured;
     final hasPreview = group.previewImagePaths.any(
       (p) => !PromptImageProbe.isKnownMissing(p),
@@ -424,8 +603,13 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     PromptComboEntry entry,
     double columnWidth, {
     required bool compact,
+    required int linkedCount,
   }) {
-    final measured = _resolveMeasuredHeight(_comboItemKey(entry), columnWidth);
+    final measured = _resolveMeasuredHeight(
+      _comboItemKey(entry),
+      _comboContentSignature(entry, linkedCount),
+      columnWidth,
+    );
     if (measured != null) return measured;
     final path = entry.previewImagePath?.trim();
     final refBonus =
@@ -448,17 +632,15 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       items: items,
       layoutCache: _inboxLayoutCache,
       itemKeyOf: _inboxItemKey,
+      itemSignatureOf: _inboxContentSignature,
       estimateHeight: (item, columnWidth, compact) =>
           _estimateInboxCardHeight(item, columnWidth, compact: compact),
       itemBuilder: (item, isCompactCard, loadImage) {
-        final itemKey = _inboxItemKey(item);
         return RepaintBoundary(
           child: PromptInboxCard(
             item: item,
             compact: isCompactCard,
             loadImage: loadImage,
-            onPreviewAspectRatioResolved: (_) =>
-                _handlePreviewAspectRatioResolved(itemKey),
             onInspect: () => _inspectInboxItem(item),
             onOrganizeWithAgent: () => _askAgentToOrganizeInbox(item: item),
             onManualConvert: () => _manualConvertInboxItem(item),
@@ -474,7 +656,11 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     double columnWidth, {
     required bool compact,
   }) {
-    final measured = _resolveMeasuredHeight(_inboxItemKey(item), columnWidth);
+    final measured = _resolveMeasuredHeight(
+      _inboxItemKey(item),
+      _inboxContentSignature(item),
+      columnWidth,
+    );
     if (measured != null) return measured;
     final path = item.imagePath?.trim();
     final charBonus = item.hasCharacters ? 20.0 : 0.0;
@@ -563,6 +749,16 @@ class _MasonrySlot<T> {
   });
 }
 
+class _MeasuredCardHeightEntry {
+  final double height;
+  final int contentSignature;
+
+  const _MeasuredCardHeightEntry({
+    required this.height,
+    required this.contentSignature,
+  });
+}
+
 class _MasonryLayoutCache<T> {
   List<T>? itemsRef;
   int itemCount = -1;
@@ -571,16 +767,19 @@ class _MasonryLayoutCache<T> {
   double spacing = -1.0;
   bool compact = false;
   int heightVersion = -1;
+  List<List<T>> columnItems = const [];
   List<List<_MasonrySlot<T>>> columns = const [];
 }
 
 class _MeasuredHeightReporter extends SingleChildRenderObjectWidget {
   final String itemKey;
+  final int contentSignature;
   final ValueChanged<double> onHeightChanged;
 
   const _MeasuredHeightReporter({
     super.key,
     required this.itemKey,
+    required this.contentSignature,
     required this.onHeightChanged,
     required super.child,
   });
@@ -589,6 +788,7 @@ class _MeasuredHeightReporter extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) {
     return _RenderMeasuredHeightReporter(
       itemKey: itemKey,
+      contentSignature: contentSignature,
       onHeightChanged: onHeightChanged,
     );
   }
@@ -598,8 +798,10 @@ class _MeasuredHeightReporter extends SingleChildRenderObjectWidget {
     BuildContext context,
     covariant _RenderMeasuredHeightReporter renderObject,
   ) {
-    if (renderObject.itemKey != itemKey) {
+    if (renderObject.itemKey != itemKey ||
+        renderObject.contentSignature != contentSignature) {
       renderObject.itemKey = itemKey;
+      renderObject.contentSignature = contentSignature;
       renderObject.resetReportedHeight();
     }
     renderObject.onHeightChanged = onHeightChanged;
@@ -610,11 +812,13 @@ class _RenderMeasuredHeightReporter extends RenderProxyBox {
   static const double _kLocalReportThreshold = 1.5;
 
   String itemKey;
+  int contentSignature;
   ValueChanged<double> onHeightChanged;
   double? _lastReportedHeight;
 
   _RenderMeasuredHeightReporter({
     required this.itemKey,
+    required this.contentSignature,
     required this.onHeightChanged,
   });
 
