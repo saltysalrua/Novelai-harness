@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_action_button.dart';
-import '../../../../core/widgets/app_floating_dock.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 
 /// 局部修复桌面端底部控制栏（缩放坞 + 历史/蒙版显隐坞 + 右下操作坞，纯参数驱动）
 class InpaintBottomControlsBar extends StatelessWidget {

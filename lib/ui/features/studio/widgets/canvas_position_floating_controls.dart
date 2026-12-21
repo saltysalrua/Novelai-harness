@@ -1,11 +1,11 @@
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../view_models/studio_view_model.dart';
-import 'canvas_overlays.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 
 class CharacterWheelCycleListener extends StatefulWidget {
   final StudioViewModel viewModel;

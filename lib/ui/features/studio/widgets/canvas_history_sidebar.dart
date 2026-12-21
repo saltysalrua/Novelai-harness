@@ -1,24 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_skeleton.dart';
-import '../../../core/widgets/app_thumbnail_card.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../view_models/studio_view_model.dart';
-import 'image_canvas_actions.dart';
-import 'image_stream_view.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
 
 /// 右上角悬浮毛玻璃历史速览浮岛：2 列真实比例瀑布流缩略图墙，点击快速定位主画布，右键弹出同款菜单。
 class CanvasHistorySidebar extends StatefulWidget {

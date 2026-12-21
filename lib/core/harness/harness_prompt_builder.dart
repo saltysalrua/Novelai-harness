@@ -1,6 +1,6 @@
-import 'presets/agent_preset.dart';
-import 'skills/skills.dart';
-import 'tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 系统提示词与精简二级工具索引拼装器（纯 Dart）
 abstract final class HarnessPromptBuilder {

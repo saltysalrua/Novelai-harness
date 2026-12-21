@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 
 /// 画板圈选工具类型
 enum AnnotationToolMode {

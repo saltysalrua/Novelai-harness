@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 允许后台整理助手拆分的分类多选胶囊（纯参数驱动，供词库弹窗与默认设置页共用）
 class PromptOrganizerCategorySelector extends StatelessWidget {

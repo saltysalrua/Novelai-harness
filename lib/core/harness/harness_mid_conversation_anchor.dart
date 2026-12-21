@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'tools/agent_tool.dart';
-import 'types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 工具签名快照：用于对比相邻两轮同一工具的定义是否变化
 class HarnessToolSignatureSnapshot {

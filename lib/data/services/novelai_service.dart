@@ -4,12 +4,13 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
-import '../models/novelai_models.dart';
-import 'bounded_decompression.dart';
-import 'img2img_image_service.dart';
-import 'isolated_compute.dart';
-import 'precise_reference_image_service.dart';
-import 'vibe_transfer_service.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/img2img_image_service.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/precise_reference_image_service.dart';
+import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 
 /// 异步并发互斥锁 (保证严格单并发，防止触发官方 429)
 class AsyncLock {
@@ -148,7 +149,7 @@ class NovelAiService {
       throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
     }
 
-    return await _lock.runExclusive(() async {
+    return _lock.runExclusive(() async {
       final preparedRefs = await _preparePreciseReferences(
         params,
         forInpaint: false,
@@ -173,7 +174,7 @@ class NovelAiService {
 
       // 429 智能重试
       if (response.statusCode == 429) {
-        await Future.delayed(retryDelay);
+        await Future<void>.delayed(retryDelay);
         response = await _postWithAuth(_generateEndpoint, apiKey, body);
       }
 
@@ -229,7 +230,7 @@ class NovelAiService {
     );
 
     if (response.statusCode == 429) {
-      await Future.delayed(retryDelay);
+      await Future<void>.delayed(retryDelay);
       response = await _postWithAuth(_encodeVibeEndpoint, apiKey, body);
     }
 
@@ -377,7 +378,7 @@ class NovelAiService {
     // 429 智能重试：先消费/取消废弃响应流，防止泄漏底层 socket 连接
     if (streamedResponse.statusCode == 429) {
       await _discardResponseStream(streamedResponse);
-      await Future.delayed(retryDelay);
+      await Future<void>.delayed(retryDelay);
       streamedResponse = await _httpClient
           .send(createRequest())
           .timeout(requestTimeout);
@@ -454,8 +455,14 @@ class NovelAiService {
               totalSteps: totalSteps,
             );
           }
-        } catch (_) {
+        } catch (error, stackTrace) {
           // 容错忽略单帧解码失败
+          DiagnosticLogger.logError(
+            scope: 'NovelAiService',
+            operation: 'decodeStreamFrame',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
     }
@@ -558,7 +565,7 @@ class NovelAiService {
     );
     final body = jsonEncode(payload);
 
-    return await _lock.runExclusive(() async {
+    return _lock.runExclusive(() async {
       http.Response response = await _postWithAuth(
         _generateEndpoint,
         apiKey,
@@ -566,7 +573,7 @@ class NovelAiService {
       );
 
       if (response.statusCode == 429) {
-        await Future.delayed(retryDelay);
+        await Future<void>.delayed(retryDelay);
         response = await _postWithAuth(_generateEndpoint, apiKey, body);
       }
 
@@ -592,14 +599,14 @@ class NovelAiService {
       throw Exception('未配置 NovelAI API Key。');
     }
 
-    return await _lock.runExclusive(() async {
+    return _lock.runExclusive(() async {
       http.Response response = await _postMultipartUpscale(
         apiKey: apiKey,
         imageBytes: imageBytes,
       );
 
       if (response.statusCode == 429) {
-        await Future.delayed(retryDelay);
+        await Future<void>.delayed(retryDelay);
         response = await _postMultipartUpscale(
           apiKey: apiKey,
           imageBytes: imageBytes,
@@ -660,7 +667,7 @@ class NovelAiService {
       );
 
     final streamed = await _httpClient.send(request).timeout(requestTimeout);
-    return await http.Response.fromStream(streamed).timeout(requestTimeout);
+    return http.Response.fromStream(streamed).timeout(requestTimeout);
   }
 
   /// 查询 Danbooru 标签联想建议
@@ -724,7 +731,7 @@ class NovelAiService {
     String apiKey,
     String body,
   ) async {
-    return await _httpClient
+    return _httpClient
         .post(
           Uri.parse(endpoint),
           headers: {
@@ -798,7 +805,14 @@ class NovelAiService {
           }
         }
         return Uint8List.fromList(base64Decode(str));
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'NovelAiService',
+          operation: 'decodeStreamImageBase64',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return null;
   }

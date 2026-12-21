@@ -10,6 +10,20 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    unnecessary_import: warning
+    unawaited_futures: warning
+    cancel_subscriptions: warning
+    close_sinks: warning
+    always_declare_return_types: warning
+    unnecessary_await_in_return: warning
+    # Keep deprecation notices at info so SDK deltas (e.g. CI 3.47.4 vs local
+    # newer Flutter SDKs) stay visible without breaking builds.
+    deprecated_member_use: info
   exclude:
     - reference/**
     - build/**
@@ -32,9 +46,12 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
+    always_declare_return_types: true
+    always_use_package_imports: true
     cancel_subscriptions: true
     close_sinks: true
     unawaited_futures: true
+    unnecessary_await_in_return: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

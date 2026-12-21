@@ -1,19 +1,19 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_number_slider.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/app_toggle_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../view_models/studio_view_model.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 水印设置面板 (Notion 极简风格：侧栏仅展示水印图像、位置胶囊与属性微调，画板联动 2D 交互定位)
 ///

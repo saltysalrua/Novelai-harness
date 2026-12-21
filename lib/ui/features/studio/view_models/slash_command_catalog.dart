@@ -1,4 +1,4 @@
-import '../../../../l10n/app_localizations.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 
 /// 一条内置斜杠指令的定义 (指令名 / 参数提示 / 简要说明)
 ///

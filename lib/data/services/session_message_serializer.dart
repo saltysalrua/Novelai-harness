@@ -1,4 +1,4 @@
-import '../../core/harness/types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 待在后台 Isolate 落盘的外置图片附件记录
 typedef PendingSessionAttachment = ({

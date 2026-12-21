@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../data/services/config_service.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 
 /// 全局渲染帧率上限控制器。
 ///

@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../context_l10n.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_icon_button.dart';
-import 'app_transitions.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一模态对话框外壳 (Dialog Scaffold)
 ///

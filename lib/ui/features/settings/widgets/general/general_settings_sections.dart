@@ -10,18 +10,17 @@ class _ImageStorageSection extends StatefulWidget {
   State<_ImageStorageSection> createState() => _ImageStorageSectionState();
 }
 
-class _ImageStorageSectionState extends State<_ImageStorageSection> {
+class _ImageStorageSectionState extends State<_ImageStorageSection>
+    with SettingsDraftMutateMixin<_ImageStorageSection> {
   GeneralSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   void initState() {
     super.initState();
     _refreshExportFolderName();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   Future<void> _refreshExportFolderName() async {
@@ -54,7 +53,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
     try {
       final info = await mediaStore.pickExportDirectory();
       if (!mounted || info == null) return;
-      _mutate(() {
+      mutateDraft(() {
         _draft.androidExportTreeUri = info.uri;
         _draft.androidExportFolderName = info.name;
       });
@@ -66,7 +65,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
   }
 
   Future<void> _clearExportFolder() async {
-    _mutate(() {
+    mutateDraft(() {
       _draft.androidExportTreeUri = '';
       _draft.androidExportFolderName = '';
     });
@@ -140,20 +139,20 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsAutoSaveTitle,
           value: _draft.autoSaveImages,
-          onChanged: (val) => _mutate(() => _draft.autoSaveImages = val),
+          onChanged: (val) => mutateDraft(() => _draft.autoSaveImages = val),
         ),
         if (isAndroid)
           AppSettingTile.switchTile(
             title: l10n.settingsGalleryExportTitle,
             value: _draft.androidGalleryExport,
             onChanged: (val) =>
-                _mutate(() => _draft.androidGalleryExport = val),
+                mutateDraft(() => _draft.androidGalleryExport = val),
           ),
         AppSettingTile.switchTile(
           title: l10n.settingsImagePersistenceTitle,
           value: _draft.enableImagePersistence,
           onChanged: (val) =>
-              _mutate(() => _draft.enableImagePersistence = val),
+              mutateDraft(() => _draft.enableImagePersistence = val),
         ),
         AppPanelReveal(
           visible: _draft.enableImagePersistence,
@@ -177,7 +176,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
                 width: SettingsMetrics.dropdownWidth,
                 height: SettingsMetrics.controlHeight,
                 onChanged: (count) =>
-                    _mutate(() => _draft.maxPersistentImages = count),
+                    mutateDraft(() => _draft.maxPersistentImages = count),
               ),
             ),
           ),
@@ -194,7 +193,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection> {
                 AppSegmentedItem(value: 4, label: '4×'),
               ],
               onValueChanged: (scale) =>
-                  _mutate(() => _draft.rtxUpscaleScale = scale),
+                  mutateDraft(() => _draft.rtxUpscaleScale = scale),
             ),
           ),
         ],
@@ -214,21 +213,20 @@ class _TagAutocompleteSection extends StatefulWidget {
       _TagAutocompleteSectionState();
 }
 
-class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
+class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
+    with SettingsDraftMutateMixin<_TagAutocompleteSection> {
   GeneralSettingsDraft get _draft => widget.draft;
   TagDictMeta? _dictMeta;
   bool _dictUpdating = false;
   String _dictStatus = '';
 
   @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
   void initState() {
     super.initState();
     _refreshDictInfo();
-  }
-
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
   }
 
   Future<void> _refreshDictInfo() async {
@@ -286,7 +284,8 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsTagAutocompleteTitle,
           value: _draft.enableTagAutocomplete,
-          onChanged: (val) => _mutate(() => _draft.enableTagAutocomplete = val),
+          onChanged: (val) =>
+              mutateDraft(() => _draft.enableTagAutocomplete = val),
         ),
         AppPanelReveal(
           visible: _draft.enableTagAutocomplete,
@@ -307,7 +306,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
                             : l10n.settingsTagAutocompleteSemanticRouteRemote)
                       : null,
                   value: semanticOn,
-                  onChanged: (val) => _mutate(
+                  onChanged: (val) => mutateDraft(
                     () =>
                         _draft.semanticSearch.enableAutocompleteOnlineSemantic =
                             val,
@@ -320,12 +319,14 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsTagTranslationsTitle,
           value: _draft.showTagTranslations,
-          onChanged: (val) => _mutate(() => _draft.showTagTranslations = val),
+          onChanged: (val) =>
+              mutateDraft(() => _draft.showTagTranslations = val),
         ),
         AppSettingTile.switchTile(
           title: l10n.settingsTagColorsTitle,
           value: _draft.showTagCategoryColors,
-          onChanged: (val) => _mutate(() => _draft.showTagCategoryColors = val),
+          onChanged: (val) =>
+              mutateDraft(() => _draft.showTagCategoryColors = val),
         ),
         AppSettingTile(
           title: l10n.settingsDictUpdateTitle,
@@ -344,7 +345,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection> {
           title: l10n.settingsDictAutoCheckTitle,
           value: _draft.enableTagDictionaryAutoUpdate,
           onChanged: (val) =>
-              _mutate(() => _draft.enableTagDictionaryAutoUpdate = val),
+              mutateDraft(() => _draft.enableTagDictionaryAutoUpdate = val),
         ),
       ],
     );
@@ -361,13 +362,12 @@ class _ComfyUiSection extends StatefulWidget {
   State<_ComfyUiSection> createState() => _ComfyUiSectionState();
 }
 
-class _ComfyUiSectionState extends State<_ComfyUiSection> {
+class _ComfyUiSectionState extends State<_ComfyUiSection>
+    with SettingsDraftMutateMixin<_ComfyUiSection> {
   GeneralSettingsDraft get _draft => widget.draft;
 
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +381,7 @@ class _ComfyUiSectionState extends State<_ComfyUiSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsComfyEnabledTitle,
           value: _draft.comfyUiEnabled,
-          onChanged: (val) => _mutate(() => _draft.comfyUiEnabled = val),
+          onChanged: (val) => mutateDraft(() => _draft.comfyUiEnabled = val),
         ),
         AppPanelReveal(
           visible: _draft.comfyUiEnabled,

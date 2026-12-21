@@ -4,18 +4,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 
-import '../../../../../core/harness/types.dart';
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_transitions.dart';
-import '../../../../core/widgets/stable_edge_selection.dart';
-import '../agent_chat_blocks.dart';
-import '../agent_chat_messages.dart' show summarizeToolArguments;
-import '../chat_image_attachment.dart';
-import '../image_lightbox.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart'
+    show summarizeToolArguments;
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 
 /// Gemini 风格时间线左侧轨道几何常量：图标中心与思考竖线精确共轴 (x = 9.0)，文字统一左起 x = 28.0
 const double kChatTimelineTrackWidth = 18.0;

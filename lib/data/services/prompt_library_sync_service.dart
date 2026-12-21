@@ -5,11 +5,12 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
-import '../models/prompt_library_models.dart';
-import '../models/prompt_library_sync_models.dart';
-import 'cloud_sync/cloud_sync_transport.dart';
-import 'path_confinement.dart';
-import 'prompt_library_service.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
 
 export 'cloud_sync/cloud_sync_transport.dart' show LocalPreviewHashInfo;
 
@@ -912,7 +913,14 @@ class PromptLibrarySyncService {
           sizeBytes: stat.size,
           modifiedMs: stat.modified.millisecondsSinceEpoch,
         );
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibrarySyncService',
+          operation: 'cacheDownloadedPreviewStat',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return savedPath;
   }

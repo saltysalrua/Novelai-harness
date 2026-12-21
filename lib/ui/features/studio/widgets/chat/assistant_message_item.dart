@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/harness/reply_marker.dart';
-import '../../../../../core/harness/types.dart';
-import '../../../../core/context_l10n.dart';
-import '../agent_chat_blocks.dart';
-import '../agent_chat_messages.dart' show AgentMarkdownBody;
-import 'agent_process_timeline.dart';
-import 'chat_message_action_bar.dart';
-import 'tool_call_blocks.dart';
+import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart'
+    show AgentMarkdownBody;
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_process_timeline.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_call_blocks.dart';
 
 /// 助手回复单元 (Gemini 极简过程时间线 + 直出附图 + 舒展正文 + 底部操作栏)
 class AssistantMessageItem extends StatelessWidget {

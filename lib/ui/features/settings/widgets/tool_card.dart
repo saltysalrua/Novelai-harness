@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../../core/harness/tools/agent_tool.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 预设配置中的单个 Tool 小卡片 (复用于 [SettingsSelectableItemCard])
 class ToolCard extends StatelessWidget {

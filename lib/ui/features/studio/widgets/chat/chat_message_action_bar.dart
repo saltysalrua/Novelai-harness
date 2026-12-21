@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/theme/app_motion.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 悬停高亮消息外框 + 固定高度快捷操作栏共享容器：
 /// 鼠标悬停仅更新局部 [ValueNotifier]，不重建正文 Markdown / 工具块 / 气泡内容。

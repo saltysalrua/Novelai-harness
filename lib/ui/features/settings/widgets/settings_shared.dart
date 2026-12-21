@@ -1,12 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+
+/// 支持变更通知的设置草稿最小接口。
+abstract interface class NotifiableSettingsDraft {
+  void notifyChanged();
+}
+
+/// 统一设置页分区 State 的草稿变更封装：`setState(fn)` 后同步通知草稿脏状态。
+mixin SettingsDraftMutateMixin<T extends StatefulWidget> on State<T> {
+  NotifiableSettingsDraft get settingsDraft;
+
+  void mutateDraft(VoidCallback fn) {
+    setState(fn);
+    settingsDraft.notifyChanged();
+  }
+}
 
 /// 设置页统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
 /// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。

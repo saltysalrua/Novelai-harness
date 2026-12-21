@@ -1,24 +1,24 @@
 import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/prompt_token_counter_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_collapsible_section.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_tool_chip.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/overlay_anchor.dart';
-import '../view_models/studio_view_model.dart';
-import 'prompt_editor_card.dart';
-import 'prompt_panel_shared.dart';
-import 'prompt_resize_handle.dart';
-import 'rich_prompt_text_controller.dart';
-import 'studio_shared.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 宽屏收起左侧栏时，从画板左上角快捷悬浮条弹出的精简版提示词面板浮窗。
 ///

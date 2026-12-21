@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../theme/app_tokens.dart';
-import '../theme/theme_context_extensions.dart';
-import 'app_transitions.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一空状态占位展示组件 (Empty State)
 ///

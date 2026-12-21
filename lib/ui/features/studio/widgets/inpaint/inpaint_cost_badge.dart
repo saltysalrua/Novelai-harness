@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../core/context_l10n.dart';
-import '../../../../core/widgets/app_badge.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 
 /// 计算当前局部修复参数是否满足 Opus 免费条件
 bool resolveInpaintIsOpusFree({

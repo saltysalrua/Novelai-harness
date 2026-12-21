@@ -2,19 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/harness/tools/ask_user_tool.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_haptics.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_icon_label.dart';
-import '../../../core/widgets/app_tactile_pressable.dart';
-import '../../../core/widgets/app_toggle_controls.dart';
-import '../../../core/widgets/app_transitions.dart';
+import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 内嵌于 Agent 对话流中的交互提问与点数确认卡片
 ///

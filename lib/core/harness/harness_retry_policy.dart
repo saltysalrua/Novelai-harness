@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'providers/context_overflow.dart';
-import 'types.dart';
+import 'package:novelai_harness/core/harness/providers/context_overflow.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 单轮流式请求结束后的重试/收尾决策
 sealed class HarnessRetryDecision {

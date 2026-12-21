@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 
 /// 会话外置附件垃圾回收与临时文件清理协作者
@@ -34,7 +35,14 @@ abstract final class SessionAttachmentGc {
       for (final entity in attDir.listSync(followLinks: false)) {
         if (entity is File) return true;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionAttachmentGc',
+        operation: 'hasAttachmentFiles',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return false;
   }
 
@@ -82,7 +90,14 @@ abstract final class SessionAttachmentGc {
       try {
         file.deleteSync();
         removed++;
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionAttachmentGc',
+          operation: 'deleteOrphanedAttachment',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return removed;
   }
@@ -111,10 +126,24 @@ abstract final class SessionAttachmentGc {
             }
             await entity.delete();
             removed++;
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'SessionAttachmentGc',
+              operation: 'deleteStaleTempFile',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionAttachmentGc',
+        operation: 'cleanupStaleTempFiles',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return removed;
   }
 
@@ -146,12 +175,33 @@ abstract final class SessionAttachmentGc {
             if (sidecar.existsSync()) {
               try {
                 sidecar.deleteSync();
-              } catch (_) {}
+              } catch (error, stackTrace) {
+                DiagnosticLogger.logError(
+                  scope: 'SessionAttachmentGc',
+                  operation: 'deleteSessionSidecar',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              }
             }
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'SessionAttachmentGc',
+            operation: 'deleteSessionFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionAttachmentGc',
+        operation: 'deleteSessionsInDir',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     return (
       deletedPaths: deletedPaths,
@@ -172,7 +222,14 @@ abstract final class SessionAttachmentGc {
         final header = jsonDecode(line) as Map<String, dynamic>;
         return header['id'] as String?;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionAttachmentGc',
+        operation: 'extractSessionIdFromFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 }

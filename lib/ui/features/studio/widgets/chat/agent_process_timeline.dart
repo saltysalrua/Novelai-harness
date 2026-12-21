@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_transitions.dart';
-import '../agent_chat_blocks.dart';
-import 'tool_call_blocks.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_call_blocks.dart';
 
 /// Gemini 风格整轮可折叠过程时间线：
 /// - 有最终正文时默认折叠为一行清爽摘要 (`<摘要> ›`)；

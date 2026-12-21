@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_icon_label.dart';
-import '../../../../core/widgets/stable_edge_selection.dart';
-import '../agent_chat_blocks.dart';
-import 'chat_message_action_bar.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 
 /// Agent 卡片内嵌的模型调用错误卡片（纯参数驱动，不写入 LLM 协议历史）
 class ChatModelErrorCard extends StatelessWidget {

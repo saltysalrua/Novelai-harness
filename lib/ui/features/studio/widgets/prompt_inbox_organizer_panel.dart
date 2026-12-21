@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_log_item.dart';
 
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../view_models/studio_view_model.dart';
-import 'prompt_organizer_log_item.dart';
-
-export 'prompt_inbox_organizer_settings_dialog.dart';
-export 'prompt_organizer_category_selector.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_category_selector.dart';
 
 /// 待整理区后台整理实时日志面板（监听独立 inboxOrganizerNotifier，不引发全局重建）
 ///

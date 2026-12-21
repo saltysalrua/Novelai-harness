@@ -8,11 +8,11 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
-import '../models/nai_special_tags.dart';
-import '../models/tag_models.dart';
-import 'isolated_compute.dart';
-import 'prompt_library_service.dart';
-import 'tag_dictionary_update_service.dart';
+import 'package:novelai_harness/data/models/nai_special_tags.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 
 part 'tag_dictionary_worker.dart';
 

@@ -3,25 +3,26 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/image_metadata_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_badge.dart';
-import '../../../core/widgets/app_bottom_sheet.dart';
-import '../../../core/widgets/app_drop_target_overlay.dart';
-import '../../../core/widgets/app_empty_state.dart';
-import '../../../core/widgets/app_floating_dock.dart';
-import '../../../core/widgets/app_scale_gesture_region.dart';
-import '../view_models/studio_view_model.dart';
-import 'board_image_card.dart';
-import 'board_note_card.dart';
-import 'board_toolbar.dart';
-import 'board_wire_painter.dart';
-import 'image_canvas_actions.dart';
-import 'metadata_reader_dialog.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
+import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
 
 /// 画布中心基准点 (6000x6000 视口高性能画板)
 const double kBoardCanvasSize = 6000.0;
@@ -148,21 +149,10 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     }
   }
 
-  /// 焦点落在文本输入框 (便利贴编辑等) 时不得吞键，否则空格无法上屏
-  bool _isTypingText() {
-    final currentFocus = FocusManager.instance.primaryFocus;
-    if (currentFocus == null || currentFocus.context == null) return false;
-    final focusedWidget = currentFocus.context!.widget;
-    if (focusedWidget is EditableText) return true;
-    return currentFocus.context!
-            .findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-  }
-
   bool _handleGlobalKey(KeyEvent event) {
     if (!mounted || !widget.viewModel.board.isAnnotatingImage) return false;
     // 空格漫游与 Ctrl+V 粘贴仅在非文本输入状态下接管
-    if (_isTypingText()) return false;
+    if (isEditingTextFocus()) return false;
     if (event.logicalKey == LogicalKeyboardKey.space) {
       final isDown = event is KeyDownEvent || event is KeyRepeatEvent;
       if (_isSpacePressed != isDown) {

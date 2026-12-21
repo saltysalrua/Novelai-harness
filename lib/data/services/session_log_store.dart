@@ -6,10 +6,10 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'isolated_compute.dart';
-import 'session_log_models.dart';
-import 'session_message_serializer.dart';
-import 'session_transfer_helper.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/session_log_models.dart';
+import 'package:novelai_harness/data/services/session_message_serializer.dart';
+import 'package:novelai_harness/data/services/session_transfer_helper.dart';
 
 /// 会话目录元数据缓存与列表扫描协作者
 class SessionDirectoryIndex {

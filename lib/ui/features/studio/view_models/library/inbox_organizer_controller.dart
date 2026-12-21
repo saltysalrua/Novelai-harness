@@ -4,22 +4,22 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../../../core/harness/agent_harness.dart';
-import '../../../../../core/harness/presets/agent_preset.dart';
-import '../../../../../core/harness/providers/llm_provider.dart';
-import '../../../../../core/harness/providers/llm_provider_factory.dart';
-import '../../../../../core/harness/providers/openai_provider.dart';
-import '../../../../../core/harness/tools/agent_tool.dart';
-import '../../../../../core/harness/tools/prompt_library_tools.dart';
-import '../../../../../core/harness/types.dart';
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../../data/models/prompt_library_models.dart';
-import '../../../../../data/repositories/novelai_repository.dart';
-import '../../../../../data/services/anlas_calculator.dart';
-import '../../../../../data/services/config_service.dart';
-import '../../../../../data/services/usage_ledger_service.dart';
-import '../inbox_organizer_models.dart';
-import 'prompt_library_controller.dart';
+import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider_factory.dart';
+import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 
 /// 待整理区后台整理 Agent 控制器的宿主最小接口。
 abstract interface class InboxOrganizerHost {

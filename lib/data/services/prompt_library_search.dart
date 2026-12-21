@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../models/prompt_library_models.dart';
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
 /// 词库标签释义查找器签名 (默认接入离线 Danbooru 词典内存 O(1) 反查表)
 typedef PromptTagTranslator = String? Function(String tag);

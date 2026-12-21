@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import 'types.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 运行中排队等待发送的用户消息条目（供 UI 展示、提前插队或移除）
 class QueuedAgentInput {

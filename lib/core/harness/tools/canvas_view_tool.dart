@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../../data/models/novelai_models.dart';
-import '../../../data/models/overlay_render_result.dart';
-import '../../../data/services/anlas_calculator.dart';
-import '../types.dart';
-import 'agent_tool.dart';
-import 'vision_image_codec.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/overlay_render_result.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 
 export '../../../data/models/overlay_render_result.dart'
     show OverlayRenderResult;

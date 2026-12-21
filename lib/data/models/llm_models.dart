@@ -1,8 +1,8 @@
 /// LLM 供应商与模型配置 (协议、思考强度、模型元数据与出厂目录)。
 library;
 
-import 'llm_cache_config.dart';
-import 'llm_model_pricing.dart';
+import 'package:novelai_harness/data/models/llm_cache_config.dart';
+import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 export 'llm_cache_config.dart';
 export 'llm_model_pricing.dart';
 

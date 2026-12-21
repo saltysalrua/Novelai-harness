@@ -86,7 +86,7 @@ void main() {
       expect(params.requestNegativePrompt, contains('banned'));
       final payload = params.toApiPayload();
       final characters = (payload['parameters']['characterPrompts'] as List)
-          .cast<Map>();
+          .cast<Map<String, dynamic>>();
       expect(characters, hasLength(2));
       expect(characters.first['prompt'], contains('banned'));
     });
@@ -108,7 +108,7 @@ void main() {
       expect(payload['input'], contains('banned'));
       expect(payload['parameters']['negative_prompt'], contains('banned'));
       final characters = (payload['parameters']['characterPrompts'] as List)
-          .cast<Map>();
+          .cast<Map<String, dynamic>>();
       expect(characters, hasLength(2));
       expect(characters.first['prompt'], contains('banned'));
       expect(characters.last['prompt'], 'banned');

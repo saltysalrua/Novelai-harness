@@ -13,7 +13,14 @@ abstract final class _SessionLogCodec {
         final header = jsonDecode(line) as Map<String, dynamic>;
         return header['id'] as String?;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogCodec',
+        operation: 'extractSessionIdFromFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 
@@ -72,7 +79,14 @@ abstract final class _SessionLogCodec {
           continue;
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogCodec',
+        operation: 'readTailMetaOfFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return (
       lastEntryId: lastEntryId,
       provider: provider,
@@ -360,7 +374,14 @@ abstract final class _SessionLogCodec {
             }
             continue;
           }
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'SessionLogCodec',
+            operation: 'readAttachmentBytes',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       results.add(const (attachment: null, fallbackData: ''));
     }
@@ -416,7 +437,14 @@ abstract final class _SessionLogCodec {
           contextState = decoded;
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'loadContextState',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
 
     return (
       path: file.path,
@@ -525,7 +553,14 @@ abstract final class _SessionLogCodec {
         mode: FileMode.append,
         flush: true,
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'renameSessionFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static AgentMessage? _parseMessageEntry(

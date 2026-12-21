@@ -148,7 +148,7 @@ void main() {
         // 2. 越权拒绝
         final denied = await pipeline.execute('call_2', {
           'steps': [
-            {'tool': 'novelai_upscale', 'args': {}},
+            {'tool': 'novelai_upscale', 'args': <String, dynamic>{}},
           ],
         });
         expect(denied.isError, isTrue);
@@ -159,7 +159,7 @@ void main() {
           'steps': [
             {
               'tool': 'run_pipeline',
-              'args': {'steps': []},
+              'args': {'steps': <Map<String, dynamic>>[]},
             },
           ],
         });
@@ -179,7 +179,11 @@ void main() {
 
       final result = await pipeline.execute('img_call', {
         'steps': [
-          {'id': 'view', 'tool': 'view_canvas_image', 'args': {}},
+          {
+            'id': 'view',
+            'tool': 'view_canvas_image',
+            'args': <String, dynamic>{},
+          },
         ],
       });
       expect(result.isError, isFalse);
@@ -210,7 +214,7 @@ void main() {
       });
       final decoded = jsonDecode(pure.content);
       expect(decoded, isA<Map<String, dynamic>>());
-      expect((decoded as Map<String, dynamic>)['tools'], isA<List>());
+      expect((decoded as Map<String, dynamic>)['tools'], isA<List<Object?>>());
     });
   });
 
@@ -470,7 +474,7 @@ void main() {
             final sse =
                 'data: ${jsonEncode({
                   'choices': [
-                    {'delta': {}, 'finish_reason': 'content_filter'},
+                    {'delta': <String, dynamic>{}, 'finish_reason': 'content_filter'},
                   ],
                   'usage': {'prompt_tokens': 50, 'completion_tokens': 0},
                 })}\n\n'
@@ -580,7 +584,7 @@ void main() {
             final sse =
                 'data: ${jsonEncode({
                   'choices': [
-                    {'delta': {}, 'finish_reason': 'SAFETY'},
+                    {'delta': <String, dynamic>{}, 'finish_reason': 'SAFETY'},
                   ],
                 })}\n\n'
                 'data: [DONE]\n\n';
@@ -663,7 +667,7 @@ void main() {
             anthropicCalls++;
             final sse =
                 'event: message_start\n'
-                'data: ${jsonEncode({'type': 'message_start', 'message': {}})}\n\n'
+                'data: ${jsonEncode({'type': 'message_start', 'message': <String, dynamic>{}})}\n\n'
                 'event: message_delta\n'
                 'data: ${jsonEncode({
                   'type': 'message_delta',

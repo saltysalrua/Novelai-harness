@@ -1,7 +1,7 @@
-import 'presets/agent_preset.dart';
-import 'tools/agent_tool.dart';
-import 'tools/danbooru_search_tools.dart';
-import 'types.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 单轮工具调用调度与执行协作者（含截断熔断、串行/并行调度、取消与权限校验）
 abstract final class HarnessToolExecutor {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/services/config_service.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 
 /// 应用主题强调色全局单一事实源 (MD3 自适应取色)。
 ///

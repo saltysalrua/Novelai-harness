@@ -1,15 +1,15 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Rect;
-import '../types.dart';
-import '../../../data/models/novelai_models.dart';
-import '../../../data/repositories/novelai_repository.dart';
-import '../../../data/services/anlas_calculator.dart';
-import '../../../data/services/config_service.dart';
-import '../../../data/services/inpaint_service.dart';
-import 'agent_tool.dart';
-import 'local_image_path_guard.dart';
-import 'novelai_tools.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/inpaint_service.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
+import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 
 /// 归一化两点矩形：钳制 0~1 并自动纠正坐标乱序 (模型给出的
 /// [ymin, xmin, ymax, xmax] 或 left/top/width/h 都不保证有序合法)
@@ -738,7 +738,7 @@ class NovelAiInpaintGeometryTool extends AgentTool {
               'description': '历史图片索引 (0 表示最新图，默认 0)',
             },
           },
-          'required': [],
+          'required': <String>[],
         },
       );
 

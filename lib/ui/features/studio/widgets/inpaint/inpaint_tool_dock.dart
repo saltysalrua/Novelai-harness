@@ -1,16 +1,16 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import '../../../../../data/models/novelai_models.dart';
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_motion.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_floating_dock.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_icon_label.dart';
-import '../../../../core/widgets/app_tool_chip.dart';
-import '../../../../core/widgets/app_transitions.dart';
-import 'inpaint_brush_slider.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_brush_slider.dart';
 
 /// 局部修复顶部工具坞（纯参数驱动，通过 ValueListenable 隔离抓手模式与笔刷预览）
 class InpaintToolDock extends StatelessWidget {

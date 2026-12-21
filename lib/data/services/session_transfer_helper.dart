@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 
-import 'atomic_file_writer.dart';
-import 'session_attachment_gc.dart';
-import 'session_log_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/session_attachment_gc.dart';
+import 'package:novelai_harness/data/services/session_log_models.dart';
 
 /// 会话云同步导入/导出协作者（外置附件内联/哈希替换与安全路径写入）
 abstract final class SessionTransferHelper {
@@ -62,7 +63,14 @@ abstract final class SessionTransferHelper {
     if (ctxFile.existsSync()) {
       try {
         ctxJson = await ctxFile.readAsString();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionLogService',
+          operation: 'readContextJsonForExport',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return (
       fileName: p.basename(file.path),
@@ -121,7 +129,14 @@ abstract final class SessionTransferHelper {
     } else if (ctxFile.existsSync()) {
       try {
         ctxFile.deleteSync();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionTransferHelper',
+          operation: 'deleteStaleContextSidecar',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return target.path;
   }
@@ -204,7 +219,14 @@ abstract final class SessionTransferHelper {
           lines[i] = jsonEncode(decoded);
           changed = true;
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'SessionLogCodec',
+          operation: 'inlineExternalAttachmentsForExport',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return changed ? lines.join('\n') : jsonl;
   }

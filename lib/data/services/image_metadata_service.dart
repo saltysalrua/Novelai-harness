@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-import 'bounded_decompression.dart';
-import 'isolated_compute.dart';
-import 'skia_image_codec.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:pasteboard/pasteboard.dart';
-import '../models/novelai_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 
 part 'image_metadata_png_codec.dart';
 

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../data/services/session_log_service.dart';
-import '../../../../../data/services/usage_ledger_service.dart';
-import '../../../../core/context_l10n.dart';
-import '../../../../core/theme/app_motion.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/theme_context_extensions.dart';
-import '../../../../core/widgets/app_badge.dart';
-import '../../../../core/widgets/app_icon_button.dart';
-import '../../../../core/widgets/app_icon_label.dart';
-import '../../../../core/widgets/app_toggle_controls.dart';
-import '../../../../core/widgets/context_menu.dart';
-import 'session_list_models.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
 typedef SessionContextMenuCallback =
     void Function(BuildContext anchorContext, Offset position);

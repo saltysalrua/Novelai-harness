@@ -4,20 +4,21 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/models/novelai_models.dart';
-import '../../../../data/services/inpaint_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../view_models/studio_view_model.dart';
-import 'image_canvas_actions.dart';
-import 'inpaint/inpaint_bottom_controls_bar.dart';
-import 'inpaint/inpaint_compact_controls.dart';
-import 'inpaint/inpaint_cost_badge.dart';
-import 'inpaint/inpaint_result_review_pill.dart';
-import 'inpaint/inpaint_tool_dock.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/inpaint_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_bottom_controls_bar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_compact_controls.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_cost_badge.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_result_review_pill.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_tool_dock.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///
@@ -398,16 +399,6 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 键盘快捷键 (非文本输入态且修复画板激活时生效)
   // ---------------------------------------------------------------------------
 
-  bool _isTypingText() {
-    final currentFocus = FocusManager.instance.primaryFocus;
-    if (currentFocus == null || currentFocus.context == null) return false;
-    final focusedWidget = currentFocus.context!.widget;
-    if (focusedWidget is EditableText) return true;
-    return currentFocus.context!
-            .findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-  }
-
   bool _isCanvasActiveForKeys() {
     if (!mounted || !_tickerEnabled) return false;
     final vm = widget.viewModel;
@@ -437,7 +428,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         }
         return false;
       }
-      if (_isTypingText()) return false;
+      if (isEditingTextFocus()) return false;
       if (event is KeyDownEvent || event is KeyRepeatEvent) {
         if (!_isSpacePressedNotifier.value) {
           _isSpacePressedNotifier.value = true;
@@ -448,7 +439,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     }
 
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
-    if (_isTypingText()) return false;
+    if (isEditingTextFocus()) return false;
 
     final vm = widget.viewModel;
     final isAiEdit = vm.inpaint.params.mode == InpaintMode.aiEdit;

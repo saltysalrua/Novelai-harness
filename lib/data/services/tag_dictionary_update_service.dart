@@ -7,8 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'atomic_file_writer.dart';
-import 'tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 
 /// 词库主表数据源：ffdkj 每日构建的 Danbooru 标签中英文对照表 (post_count>=10 全收录)
 const String kTagSqliteUrl =
@@ -42,8 +42,14 @@ class TagDictMeta {
   static TagDictMeta? fromJson(Map<String, dynamic> json) {
     final count = json['entryCount'];
     final etag = json['etag'];
-    final installed = DateTime.tryParse(json['installedAt'] ?? '');
-    final lastCheck = DateTime.tryParse(json['lastCheckAt'] ?? '');
+    final installedRaw = json['installedAt'];
+    final lastCheckRaw = json['lastCheckAt'];
+    final installed = installedRaw is String
+        ? DateTime.tryParse(installedRaw)
+        : null;
+    final lastCheck = lastCheckRaw is String
+        ? DateTime.tryParse(lastCheckRaw)
+        : null;
     if (count is! int || etag is! String || installed == null) return null;
     // 兼容旧版本存储的弱校验前缀 (W/")，统一为规范形式
     final normalizedEtag = etag.startsWith('W/') ? etag.substring(2) : etag;

@@ -1,10 +1,10 @@
 import 'dart:math';
 
-import 'harness_retry_policy.dart';
-import 'providers/llm_provider.dart';
-import 'reply_marker.dart';
-import 'tools/agent_tool.dart';
-import 'types.dart';
+import 'package:novelai_harness/core/harness/harness_retry_policy.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 单轮流式请求的聚合输出（供重试策略评估与助手消息落盘使用）
 class HarnessTurnStreamResult {

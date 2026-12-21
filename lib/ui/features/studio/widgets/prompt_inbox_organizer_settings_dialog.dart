@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-import '../../../../core/harness/presets/agent_preset.dart';
-import '../../../../data/models/llm_models.dart';
-import '../../../../data/models/prompt_library_models.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/l10n/model_label_l10n.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_dialog_scaffold.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/app_toggle_controls.dart';
-import '../../settings/widgets/settings_shared.dart';
-import '../view_models/studio_view_model.dart';
-import 'prompt_organizer_category_selector.dart';
+import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_category_selector.dart';
 
 /// 待整理区后台整理配置弹窗（模型选择 + 分离后自动重跑预览图开关）
 class PromptInboxOrganizerSettingsDialog extends StatefulWidget {

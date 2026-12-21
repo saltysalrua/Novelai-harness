@@ -10,7 +10,7 @@
 library;
 
 import 'dart:typed_data';
-import 'nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// 精准参考类型 (UI 可选项)
 enum NaiPreciseRefType {

@@ -3,13 +3,13 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
-import 'banned_word_sanitizer.dart';
-import 'nai_catalog.dart';
-import 'nai_character_prompt.dart';
-import 'nai_img2img_reference.dart';
-import 'nai_precise_reference.dart';
-import 'nai_prompt_presets.dart';
-import 'nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/banned_word_sanitizer.dart';
+import 'package:novelai_harness/data/models/nai_catalog.dart';
+import 'package:novelai_harness/data/models/nai_character_prompt.dart';
+import 'package:novelai_harness/data/models/nai_img2img_reference.dart';
+import 'package:novelai_harness/data/models/nai_precise_reference.dart';
+import 'package:novelai_harness/data/models/nai_prompt_presets.dart';
+import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 
 /// 图像生成请求参数
 class NaiGenerationParams {

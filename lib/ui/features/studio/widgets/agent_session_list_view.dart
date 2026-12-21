@@ -2,17 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import '../../../../data/services/session_log_service.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/widgets/app_confirm_dialog.dart';
-import '../../../core/widgets/app_prompt_dialog.dart';
-import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/context_menu.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import '../view_models/studio_view_model.dart';
-import 'session_list/session_list_chrome.dart';
-import 'session_list/session_list_models.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_chrome.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
 /// Agent 会话管理视图 (桌面端无缝面板 + 移动端 3-Shape 毛玻璃全出血布局)
 ///

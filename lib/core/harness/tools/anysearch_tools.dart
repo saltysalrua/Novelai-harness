@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import '../../../data/models/anysearch_models.dart';
-import '../../../data/services/anysearch_service.dart';
-import '../types.dart';
-import 'agent_tool.dart';
+import 'package:novelai_harness/data/models/anysearch_models.dart';
+import 'package:novelai_harness/data/services/anysearch_service.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 
 /// 工具执行超时兜底 (服务层已设 35s 超时，这里再垫一层)
 Future<T> _withToolTimeout<T>(Future<T> future, Duration timeout) async {

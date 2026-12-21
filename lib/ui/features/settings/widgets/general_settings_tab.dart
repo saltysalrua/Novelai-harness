@@ -2,37 +2,37 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../data/models/nai_generation_params.dart';
-import '../../../../data/services/config_service.dart';
-import '../../../../data/services/image_save_path_service.dart';
-import '../../../../data/services/media_store_service.dart';
-import '../../../../data/services/prompt_library_vector_service.dart';
-import '../../../../data/services/tag_dictionary_service.dart';
-import '../../../../data/services/tag_dictionary_update_service.dart';
-import '../../../../l10n/app_localizations.dart';
-import '../../../core/context_l10n.dart';
-import '../../../core/theme/app_motion.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/md3_accent.dart';
-import '../../../core/theme/theme_context_extensions.dart';
-import '../../../core/widgets/app_action_button.dart';
-import '../../../core/widgets/app_color_picker_dialog.dart';
-import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/app_section_header.dart';
-import '../../../core/widgets/app_segmented_controls.dart';
-import '../../../core/widgets/app_setting_tile.dart';
-import '../../../core/widgets/app_transitions.dart';
-import '../../../core/widgets/smooth_scroll_controller.dart';
-import 'image_save_template_settings.dart';
-import 'mobile_dock_settings_section.dart';
-import 'semantic_search_settings_section.dart';
-import 'settings_shared.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/services/media_store_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/image_save_template_settings.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/semantic_search_settings_section.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 part 'general/general_settings_sections.dart';
 
 /// General 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
-class GeneralSettingsDraft {
+class GeneralSettingsDraft implements NotifiableSettingsDraft {
   GeneralSettingsDraft(AppConfig config, {this.onChanged})
     : naiKeyController = TextEditingController(text: config.novelAiKey),
       anySearchKeyController = TextEditingController(
@@ -104,6 +104,7 @@ class GeneralSettingsDraft {
 
   final VoidCallback? onChanged;
 
+  @override
   void notifyChanged() => onChanged?.call();
 
   List<TextEditingController> get _textControllers => [
@@ -311,13 +312,12 @@ class _AppearanceSection extends StatefulWidget {
   State<_AppearanceSection> createState() => _AppearanceSectionState();
 }
 
-class _AppearanceSectionState extends State<_AppearanceSection> {
+class _AppearanceSectionState extends State<_AppearanceSection>
+    with SettingsDraftMutateMixin<_AppearanceSection> {
   GeneralSettingsDraft get _draft => widget.draft;
 
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +344,8 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 label: l10n.themeModeDark,
               ),
             ],
-            onValueChanged: (mode) => _mutate(() => _draft.themeMode = mode),
+            onValueChanged: (mode) =>
+                mutateDraft(() => _draft.themeMode = mode),
           ),
         ),
         AppSettingTile(
@@ -365,7 +366,8 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 label: l10n.accentModeManual,
               ),
             ],
-            onValueChanged: (mode) => _mutate(() => _draft.accentMode = mode),
+            onValueChanged: (mode) =>
+                mutateDraft(() => _draft.accentMode = mode),
           ),
         ),
         AppPanelReveal(
@@ -391,7 +393,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                               const Color(0xFF0075DE),
                         );
                         if (picked == null) return;
-                        _mutate(() {
+                        mutateDraft(() {
                           _draft.accentSeedColor = seedColorText(
                             picked.toARGB32(),
                           );
@@ -422,7 +424,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                     width: SettingsMetrics.dropdownWidth,
                     height: SettingsMetrics.controlHeight,
                     onChanged: (variant) =>
-                        _mutate(() => _draft.accentVariant = variant),
+                        mutateDraft(() => _draft.accentVariant = variant),
                   ),
                 ),
               ],
@@ -448,7 +450,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
               ),
             ],
             onValueChanged: (mode) =>
-                _mutate(() => _draft.backgroundMode = mode),
+                mutateDraft(() => _draft.backgroundMode = mode),
           ),
         ),
         AppPanelReveal(
@@ -471,7 +473,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                       hasCustomValue: _draft.customLightBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundLightColor,
                       resetTooltip: l10n.settingsBackgroundReset,
-                      onSelectPreset: (color) => _mutate(() {
+                      onSelectPreset: (color) => mutateDraft(() {
                         _draft.customLightBackgroundColor =
                             color.toARGB32() ==
                                 kLightBackgroundPresets.first.toARGB32()
@@ -488,13 +490,13 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                           presets: kLightBackgroundPresets,
                         );
                         if (picked == null) return;
-                        _mutate(() {
+                        mutateDraft(() {
                           _draft.customLightBackgroundColor = seedColorText(
                             picked.toARGB32(),
                           );
                         });
                       },
-                      onReset: () => _mutate(
+                      onReset: () => mutateDraft(
                         () => _draft.customLightBackgroundColor = null,
                       ),
                     ),
@@ -513,7 +515,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                       hasCustomValue: _draft.customDarkBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundDarkColor,
                       resetTooltip: l10n.settingsBackgroundReset,
-                      onSelectPreset: (color) => _mutate(() {
+                      onSelectPreset: (color) => mutateDraft(() {
                         _draft.customDarkBackgroundColor =
                             color.toARGB32() ==
                                 kDarkBackgroundPresets.first.toARGB32()
@@ -530,13 +532,13 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                           presets: kDarkBackgroundPresets,
                         );
                         if (picked == null) return;
-                        _mutate(() {
+                        mutateDraft(() {
                           _draft.customDarkBackgroundColor = seedColorText(
                             picked.toARGB32(),
                           );
                         });
                       },
-                      onReset: () => _mutate(
+                      onReset: () => mutateDraft(
                         () => _draft.customDarkBackgroundColor = null,
                       ),
                     ),
@@ -558,7 +560,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
             onChanged: (locale) =>
-                _mutate(() => _draft.localePreference = locale),
+                mutateDraft(() => _draft.localePreference = locale),
           ),
         ),
         AppSettingTile(
@@ -569,7 +571,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
             labelOf: (zoom) => '${(zoom * 100).round()}%',
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
-            onChanged: (zoom) => _mutate(() => _draft.uiZoom = zoom),
+            onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
           ),
         ),
         AppSettingTile(
@@ -587,7 +589,7 @@ class _AppearanceSectionState extends State<_AppearanceSection> {
                 : l10n.frameRateFpsOption(fps),
             width: SettingsMetrics.dropdownWidth,
             height: SettingsMetrics.controlHeight,
-            onChanged: (fps) => _mutate(() => _draft.maxFrameRate = fps),
+            onChanged: (fps) => mutateDraft(() => _draft.maxFrameRate = fps),
           ),
         ),
       ],
@@ -605,13 +607,12 @@ class _NovelAiSection extends StatefulWidget {
   State<_NovelAiSection> createState() => _NovelAiSectionState();
 }
 
-class _NovelAiSectionState extends State<_NovelAiSection> {
+class _NovelAiSectionState extends State<_NovelAiSection>
+    with SettingsDraftMutateMixin<_NovelAiSection> {
   GeneralSettingsDraft get _draft => widget.draft;
 
-  void _mutate(VoidCallback fn) {
-    setState(fn);
-    _draft.notifyChanged();
-  }
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
 
   @override
   Widget build(BuildContext context) {
@@ -632,14 +633,15 @@ class _NovelAiSectionState extends State<_NovelAiSection> {
         AppSettingTile.switchTile(
           title: l10n.settingsStreamPreviewTitle,
           value: _draft.enableStreamPreview,
-          onChanged: (val) => _mutate(() => _draft.enableStreamPreview = val),
+          onChanged: (val) =>
+              mutateDraft(() => _draft.enableStreamPreview = val),
         ),
         const SizedBox(height: AppSpacing.md),
         AppSectionHeader(title: l10n.settingsSectionProtection),
         AppSettingTile.switchTile(
           title: l10n.settingsOpusTitle,
           value: _draft.opusFreeMode,
-          onChanged: (val) => _mutate(() => _draft.opusFreeMode = val),
+          onChanged: (val) => mutateDraft(() => _draft.opusFreeMode = val),
         ),
       ],
     );

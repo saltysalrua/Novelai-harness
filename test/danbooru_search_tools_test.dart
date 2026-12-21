@@ -117,7 +117,7 @@ void main() {
 
     test('空标签列表返回错误', () async {
       final tool = DanbooruRelatedTagsTool(service: _svc());
-      final r = await tool.execute('t1', {'tags': []});
+      final r = await tool.execute('t1', {'tags': <String>[]});
       expect(r.isError, isTrue);
     });
 
