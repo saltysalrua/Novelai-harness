@@ -718,6 +718,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             width: double.infinity,
             height: double.infinity,
             radius: 0,
+            animate: false,
           ),
           Center(
             child: AppMatrixDotLoader(

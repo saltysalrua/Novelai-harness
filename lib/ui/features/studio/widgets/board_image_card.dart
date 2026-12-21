@@ -129,6 +129,10 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final cardSize = _liveCardSize ?? Size(imgNode.width, imgNode.height);
     final isMain = imgNode.isMain;
     final colors = context.colors;
+    final isDark = context.isDarkMode;
+    final headerForeground = isMain
+        ? colors.onPrimary
+        : (isDark ? colors.textPrimary : Colors.white);
 
     return Positioned(
       left: cardPos.dx,
@@ -159,7 +163,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 decoration: BoxDecoration(
                   color: isMain
                       ? colors.primary
-                      : (context.isDarkMode
+                      : (isDark
                             ? colors.elevatedBackground
                             : _lightReferenceChromeColor),
                   borderRadius: const BorderRadius.vertical(
@@ -192,7 +196,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                     Icon(
                       isMain ? Icons.star_rounded : Icons.image_outlined,
                       size: 13,
-                      color: isMain ? colors.onPrimary : Colors.white,
+                      color: headerForeground,
                     ),
                     const SizedBox(width: 5),
                     Expanded(
@@ -208,7 +212,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isMain ? colors.onPrimary : Colors.white,
+                          color: headerForeground,
                         ),
                       ),
                     ),
@@ -219,7 +223,9 @@ class _BoardImageCardState extends State<BoardImageCard> {
                         size: 24,
                         iconSize: 14,
                         variant: AppIconButtonVariant.ghost,
-                        iconColor: Colors.white70,
+                        iconColor: isDark
+                            ? colors.textSecondary
+                            : Colors.white70,
                         onPressed: () =>
                             viewModel.board.removeImageNode(imgNode.id),
                       ),
