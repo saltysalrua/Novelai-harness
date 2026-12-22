@@ -1,6 +1,7 @@
 import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' as rendering show ScrollCacheExtent;
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -9,8 +10,8 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';

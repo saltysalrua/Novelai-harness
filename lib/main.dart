@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:window_manager/window_manager.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
@@ -20,11 +19,12 @@ import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// 全局 Navigator Key，供 ViewModel 等无 context 环境弹出对话框 (如 AI 提问)
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-void main() async {
+Future<void> main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
   DiagnosticLogger.setSink((
     message, {

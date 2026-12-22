@@ -33,7 +33,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      onPressed: () => vm.inboxOrganizer.abort(),
+                      onPressed: vm.inboxOrganizer.abort,
                     )
                   else
                     AppActionButton(
@@ -47,7 +47,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                         vertical: 6,
                       ),
                       onPressed: inboxCount > 0
-                          ? () => _askAgentToOrganizeInbox()
+                          ? _askAgentToOrganizeInbox
                           : null,
                     ),
                   AppActionButton(

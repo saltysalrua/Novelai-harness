@@ -2,7 +2,9 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 Uint8List _decodeBase64Isolate(String b64) =>
@@ -332,7 +334,14 @@ class AgentMessageImage {
             return raw;
           }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'AgentMessageImage',
+          operation: 'loadBytes',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       // 外置文件缺失或读盘失败时不写入缓存，保持与 AgentMessage.loadImageBytes 一致且可恢复
       return _emptyBytes;
     }
@@ -368,7 +377,14 @@ class AgentMessageImage {
         if (raw.isEmpty) return '';
         return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AgentMessageImage',
+        operation: 'loadBase64',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return '';
   }
 
@@ -405,7 +421,14 @@ class AgentMessageImage {
             return raw;
           }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'AgentMessageImage',
+          operation: 'readBytesSync',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       return _emptyBytes;
     }
     return _emptyBytes;
@@ -773,7 +796,14 @@ class AgentMessage {
             return raw;
           }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'AgentMessage',
+          operation: 'loadImageBytes',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return null;
   }
@@ -810,7 +840,14 @@ class AgentMessage {
           return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AgentMessage',
+        operation: 'loadImageBase64',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return null;
   }
 
@@ -848,7 +885,14 @@ class AgentMessage {
             return raw;
           }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'AgentMessage',
+          operation: 'readImageBytesSync',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return null;
   }

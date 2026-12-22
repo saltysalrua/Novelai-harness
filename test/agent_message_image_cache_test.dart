@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
@@ -245,4 +246,102 @@ void main() {
       });
     },
   );
+
+  group('DiagnosticLogger fallback logging for externalized image errors', () {
+    test(
+      'AgentMessageImage and AgentMessage log all 6 read failure paths and preserve fallbacks',
+      () async {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        const failingPath = '/virtual/unreadable.png';
+
+        await IOOverrides.runZoned(() async {
+          final imgLoadBytes = AgentMessageImage(
+            base64: '',
+            filePath: failingPath,
+          );
+          expect((await imgLoadBytes.loadBytes()).isEmpty, isTrue);
+          expect(imgLoadBytes.cachedBytes, isNull);
+
+          final imgLoadBase64 = AgentMessageImage(
+            base64: '',
+            filePath: failingPath,
+          );
+          expect(await imgLoadBase64.loadBase64(), '');
+
+          final imgSync = AgentMessageImage(base64: '', filePath: failingPath);
+          expect(imgSync.bytes.isEmpty, isTrue);
+          expect(imgSync.cachedBytes, isNull);
+
+          final msgLoadBytes = AgentMessage(
+            id: 'm_load_bytes',
+            role: AgentRole.tool,
+            imageFilePath: failingPath,
+          );
+          expect(await msgLoadBytes.loadImageBytes(), isNull);
+          expect(msgLoadBytes.cachedImageBytes, isNull);
+
+          final msgLoadBase64 = AgentMessage(
+            id: 'm_load_b64',
+            role: AgentRole.tool,
+            imageFilePath: failingPath,
+          );
+          expect(await msgLoadBase64.loadImageBase64(), isNull);
+
+          final msgSync = AgentMessage(
+            id: 'm_sync',
+            role: AgentRole.tool,
+            imageFilePath: failingPath,
+          );
+          expect(msgSync.imageBytes, isNull);
+        }, createFile: _FailingReadFile.new);
+
+        expect(
+          logged,
+          containsAll(<({String scope, String operation})>[
+            (scope: 'AgentMessageImage', operation: 'loadBytes'),
+            (scope: 'AgentMessageImage', operation: 'loadBase64'),
+            (scope: 'AgentMessageImage', operation: 'readBytesSync'),
+            (scope: 'AgentMessage', operation: 'loadImageBytes'),
+            (scope: 'AgentMessage', operation: 'loadImageBase64'),
+            (scope: 'AgentMessage', operation: 'readImageBytesSync'),
+          ]),
+        );
+      },
+    );
+  });
+}
+
+class _FailingReadFile implements File {
+  _FailingReadFile(this.path);
+
+  @override
+  final String path;
+
+  @override
+  Future<bool> exists() async => true;
+
+  @override
+  bool existsSync() => true;
+
+  @override
+  Future<Uint8List> readAsBytes() async =>
+      throw FileSystemException('simulated async read error', path);
+
+  @override
+  Uint8List readAsBytesSync() =>
+      throw FileSystemException('simulated sync read error', path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

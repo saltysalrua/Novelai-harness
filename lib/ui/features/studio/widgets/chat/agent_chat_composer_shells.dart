@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -94,27 +95,25 @@ Future<String?> showCompactChatToolsPopover(BuildContext anchorContext) {
 /// 单行时呈现 L1 药丸胶囊，换行或附加图片/隐式词库时平滑过渡为 xl=16 圆角矩形；
 /// 左 `+` (附件/@词库/指令) + 输入框 + 上下文圆环 + 正圆发送/停止键。
 class AgentChatCompactFloatingComposer extends StatelessWidget {
-  final FocusNode inputFocusNode;
-  final TextEditingController inputController;
-  final Listenable inputListenable;
+  final ValueListenable<bool> hasFocusNotifier;
+  final ValueListenable<bool> hasDraftNotifier;
+  final ValueListenable<bool> compactExpandedNotifier;
   final GlobalKey fieldSubtreeKey;
   final bool hasPendingAttachments;
-  final bool hasExtraRows;
   final Widget contextStatus;
   final Widget implicitAutoLinksPreview;
   final Widget attachmentPreview;
   final Widget Function(bool isExpanded) fieldBuilder;
-  final Widget Function() sendButtonBuilder;
+  final Widget Function(bool hasDraft) sendButtonBuilder;
   final ValueChanged<BuildContext> onOpenToolsPopover;
 
   const AgentChatCompactFloatingComposer({
     super.key,
-    required this.inputFocusNode,
-    required this.inputController,
-    required this.inputListenable,
+    required this.hasFocusNotifier,
+    required this.hasDraftNotifier,
+    required this.compactExpandedNotifier,
     required this.fieldSubtreeKey,
     required this.hasPendingAttachments,
-    required this.hasExtraRows,
     required this.contextStatus,
     required this.implicitAutoLinksPreview,
     required this.attachmentPreview,
@@ -162,73 +161,76 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
       ),
     );
 
-    return ListenableBuilder(
-      listenable: inputListenable,
-      builder: (context, _) {
-        final text = inputController.text;
-        final send = sendButtonBuilder();
-        final isExpanded =
-            hasExtraRows || text.contains('\n') || text.runes.length >= 16;
-        // 统一 radius=25 + left/right/bottom=7 (25 - 7 = 18 = 36px 按钮半径)：
-        // 单行(50px)为全圆药丸，展开时仅顶部向上舒展，底部 + / 上下文 / 发送按钮 0px 位移纹丝不动。
-        const radius = 25.0;
-        final borderColor = inputFocusNode.hasFocus
-            ? colors.primary.withValues(alpha: 0.55)
-            : null;
+    final Widget send = ValueListenableBuilder<bool>(
+      valueListenable: hasDraftNotifier,
+      builder: (context, hasDraft, _) => sendButtonBuilder(hasDraft),
+    );
+
+    // 统一 radius=25 + left/right/bottom=7 (25 - 7 = 18 = 36px 按钮半径)：
+    // 单行(50px)为全圆药丸，展开时仅顶部向上舒展，底部 + / 上下文 / 发送按钮 0px 位移纹丝不动。
+    const radius = 25.0;
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: compactExpandedNotifier,
+      builder: (context, isExpanded, _) {
         final fieldWidget = KeyedSubtree(
           key: fieldSubtreeKey,
           child: fieldBuilder(isExpanded),
         );
+        final dockContent = AnimatedSize(
+          duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
+          curve: AppMotionCurves.smoothOut,
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              implicitAutoLinksPreview,
+              attachmentPreview,
+              if (isExpanded) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
+                  child: fieldWidget,
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    plusButton,
+                    const Spacer(),
+                    SizedBox(height: 36, child: Center(child: contextStatus)),
+                    const SizedBox(width: 4),
+                    send,
+                  ],
+                ),
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    plusButton,
+                    const SizedBox(width: 6),
+                    Expanded(child: fieldWidget),
+                    const SizedBox(width: 2),
+                    SizedBox(height: 36, child: Center(child: contextStatus)),
+                    const SizedBox(width: 4),
+                    send,
+                  ],
+                ),
+            ],
+          ),
+        );
 
-        return AppFloatingDock(
-          key: const ValueKey('mobile_chat_floating_composer'),
-          surface: AppFloatingDockSurface.glassDock,
-          radius: radius,
-          borderColor: borderColor,
-          padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
-          child: AnimatedSize(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.fast,
-            ),
-            curve: AppMotionCurves.smoothOut,
-            alignment: Alignment.bottomCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                implicitAutoLinksPreview,
-                attachmentPreview,
-                if (isExpanded) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
-                    child: fieldWidget,
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      plusButton,
-                      const Spacer(),
-                      SizedBox(height: 36, child: Center(child: contextStatus)),
-                      const SizedBox(width: 4),
-                      send,
-                    ],
-                  ),
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      plusButton,
-                      const SizedBox(width: 6),
-                      Expanded(child: fieldWidget),
-                      const SizedBox(width: 2),
-                      SizedBox(height: 36, child: Center(child: contextStatus)),
-                      const SizedBox(width: 4),
-                      send,
-                    ],
-                  ),
-              ],
-            ),
+        return ValueListenableBuilder<bool>(
+          valueListenable: hasFocusNotifier,
+          child: dockContent,
+          builder: (context, hasFocus, child) => AppFloatingDock(
+            key: const ValueKey('mobile_chat_floating_composer'),
+            surface: AppFloatingDockSurface.glassDock,
+            radius: radius,
+            borderColor: hasFocus
+                ? colors.primary.withValues(alpha: 0.55)
+                : null,
+            padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
+            child: child!,
           ),
         );
       },
@@ -239,8 +241,8 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
 /// 一体化现代聊天输入容器 (桌面端维持 L0 xl=16 圆角矩形 + L2 正圆形发送键):
 /// 图片附件预览 + 多行文本域 + 底部单一聚合工具栏 (附件、合并模型/思考选择器、上下文、发送/停止)。
 class AgentChatDesktopComposer extends StatelessWidget {
-  final FocusNode inputFocusNode;
-  final TextEditingController inputController;
+  final ValueListenable<bool> hasFocusNotifier;
+  final ValueListenable<bool> hasDraftNotifier;
   final bool processingImage;
   final bool libraryPickerOpen;
   final Widget field;
@@ -248,14 +250,14 @@ class AgentChatDesktopComposer extends StatelessWidget {
   final Widget attachmentPreview;
   final Widget modelThinkingTrigger;
   final Widget contextStatus;
-  final Widget Function() sendButtonBuilder;
+  final Widget Function(bool hasDraft) sendButtonBuilder;
   final VoidCallback onPickImageFiles;
   final ValueChanged<BuildContext> onOpenLibraryMentionPicker;
 
   const AgentChatDesktopComposer({
     super.key,
-    required this.inputFocusNode,
-    required this.inputController,
+    required this.hasFocusNotifier,
+    required this.hasDraftNotifier,
     required this.processingImage,
     required this.libraryPickerOpen,
     required this.field,
@@ -295,17 +297,17 @@ class AgentChatDesktopComposer extends StatelessWidget {
         onPressed: () => onOpenLibraryMentionPicker(btnCtx),
       ),
     );
-    final Widget send = ListenableBuilder(
-      listenable: inputController,
-      builder: (context, _) => sendButtonBuilder(),
+    final Widget send = ValueListenableBuilder<bool>(
+      valueListenable: hasDraftNotifier,
+      builder: (context, hasDraft, _) => sendButtonBuilder(hasDraft),
     );
 
-    return ListenableBuilder(
-      listenable: inputFocusNode,
-      builder: (context, child) => AppCard(
+    return ValueListenableBuilder<bool>(
+      valueListenable: hasFocusNotifier,
+      builder: (context, hasFocus, child) => AppCard(
         radius: AppRadius.xl,
         backgroundColor: colors.elevatedBackground,
-        borderColor: inputFocusNode.hasFocus
+        borderColor: hasFocus
             ? colors.primary.withValues(alpha: 0.65)
             : colors.borderDefault,
         child: child!,

@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pasteboard/pasteboard.dart';
 import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -20,6 +21,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_mention_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart';
@@ -27,7 +29,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat_context_status.d
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/slash_command_overlay.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:pasteboard/pasteboard.dart';
 
 part 'chat/agent_chat_input_suggestions.dart';
 part 'chat/agent_chat_model_picker.dart';
@@ -72,7 +74,6 @@ class _PendingAttachment {
 
 class _AgentChatInputBarState extends State<AgentChatInputBar> {
   late final ChatMentionTextController _inputController;
-  late final Listenable _composerInputListenable;
   final ScrollController _inputScrollController = ScrollController();
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
@@ -103,6 +104,21 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   /// 正文隐式自动关联到的词库项（实时透明展示）及本轮手动排除集合
   List<ImplicitLibraryMatch> _implicitMatches = const [];
   final Set<String> _suppressedImplicitKeys = {};
+  Timer? _implicitMatchDebounceTimer;
+
+  /// 窄粒度状态通知器：仅在焦点、草稿非空态或移动端展开态布尔翻转时触发局部重建，
+  /// 避免逐键或光标移动重绘整个输入栏与悬浮坞。
+  final ValueNotifier<bool> _hasFocusNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _hasDraftNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _compactExpandedNotifier = ValueNotifier<bool>(
+    false,
+  );
+
+  /// 模型触发器单行文字宽度测量缓存（仅在标签或字体度量变化时重新分配 TextPainter）
+  _ModelTriggerWidthCache? _modelTriggerWidthCache;
+
+  /// 会话用量 Tooltip 轻量缓存（仅在会话、消息边界、累计用量、缓存亲和度或语言变化时重算）
+  _SessionUsageTooltipCache? _sessionUsageTooltipCache;
 
   /// 按 Esc 后记录当前输入，避免同类补全立即重新弹出
   String _dismissedToken = '';
@@ -127,15 +143,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     super.initState();
     _inputController = ChatMentionTextController(
       entriesProvider: () => widget.viewModel.library.entries,
+      mentionIndexProvider: () => widget.viewModel.library.mentionIndex,
       onChipRemoved: () {
         if (mounted) _inputFocusNode.requestFocus();
       },
       onChipTap: _handleMentionChipTap,
     );
-    _composerInputListenable = Listenable.merge([
-      _inputFocusNode,
-      _inputController,
-    ]);
     final restore = widget.viewModel.chat.composerRestore;
     if (restore != null) {
       _appliedRestoreEpoch = restore.epoch;
@@ -156,11 +169,14 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         }
       }
     }
+    final initialSerialized = _inputController.toSerializedText();
+    _lastSerializedDraft = initialSerialized;
     _inputController.addListener(_handleDraftChanged);
     _inputController.addListener(_updateComposerSuggestions);
     _inputFocusNode.addListener(_handleInputFocusChanged);
     widget.viewModel.promptLibraryNotifier.addListener(_onPromptLibraryChanged);
-    _refreshImplicitMatches(notify: false);
+    _refreshImplicitMatches(notify: false, serializedText: initialSerialized);
+    _syncComposerNotifiers(serialized: initialSerialized);
     // 焦点节点自身拦截 Ctrl+V / Ctrl+C / Ctrl+X：
     // 粘贴支持文本角色解码与图片附件，复制/剪切将行内卡片占位符还原为 @[标题]。
     _inputFocusNode.onKeyEvent = _handleInputNodeKeyEvent;
@@ -244,12 +260,14 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   }
 
   void _applyComposerRestore(ComposerRestore restore) {
+    _cancelImplicitMatchDebounce();
     _inputController.setSerializedText(restore.text);
     setState(() {
       _pendingAttachments
         ..clear()
         ..addAll(_attachmentsFrom(restore.images));
     });
+    _syncComposerNotifiers();
     widget.viewModel.chat.acknowledgeComposerRestore(restore.epoch);
     _scheduleComposerFocus();
     _scheduleRevealCaret();
@@ -273,120 +291,71 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
   @override
   void dispose() {
+    _cancelImplicitMatchDebounce();
     _inputController.removeListener(_handleDraftChanged);
     _inputController.removeListener(_updateComposerSuggestions);
     _inputFocusNode.removeListener(_handleInputFocusChanged);
     widget.viewModel.promptLibraryNotifier.removeListener(
       _onPromptLibraryChanged,
     );
+    _hasFocusNotifier.dispose();
+    _hasDraftNotifier.dispose();
+    _compactExpandedNotifier.dispose();
     _inputController.dispose();
     _inputScrollController.dispose();
     _inputFocusNode.dispose();
     super.dispose();
   }
 
+  static const Duration _implicitMatchDebounce = Duration(milliseconds: 150);
+
   String? _lastSerializedDraft;
+
+  void _cancelImplicitMatchDebounce() {
+    _implicitMatchDebounceTimer?.cancel();
+    _implicitMatchDebounceTimer = null;
+  }
+
+  void _syncComposerNotifiers({String? serialized}) {
+    final draftText =
+        serialized ??
+        _lastSerializedDraft ??
+        _inputController.toSerializedText();
+    final hasDraft =
+        draftText.trim().isNotEmpty || _pendingAttachments.isNotEmpty;
+    if (_hasDraftNotifier.value != hasDraft) {
+      _hasDraftNotifier.value = hasDraft;
+    }
+
+    final rawText = _inputController.text;
+    final hasExtraRows =
+        _pendingAttachments.isNotEmpty ||
+        _processingImage ||
+        _implicitMatches.isNotEmpty;
+    final isExpanded =
+        hasExtraRows || rawText.contains('\n') || rawText.runes.length >= 16;
+    if (_compactExpandedNotifier.value != isExpanded) {
+      _compactExpandedNotifier.value = isExpanded;
+    }
+  }
 
   void _handleDraftChanged() {
     final serialized = _inputController.toSerializedText();
-    // 仅在文本内容真正变化时同步草稿并执行全词库隐式匹配，移动光标零扫描
+    // 仅在文本内容真正变化时同步草稿并调度防抖隐式匹配，移动光标零扫描
     if (serialized == _lastSerializedDraft) return;
     _lastSerializedDraft = serialized;
     widget.viewModel.chat.updateChatDraft(serialized);
-    _refreshImplicitMatches();
-  }
-
-  void _refreshImplicitMatches({bool notify = true}) {
-    final serialized = _inputController.toSerializedText();
-    final next = previewImplicitLibraryMatches(
-      serialized,
-      widget.viewModel.library.entries,
-      suppressedKeys: _suppressedImplicitKeys,
-    );
-    final changed =
-        next.length != _implicitMatches.length ||
-        [
-          for (var i = 0; i < next.length; i++)
-            next[i].key != _implicitMatches[i].key,
-        ].any((diff) => diff);
-    if (!changed) return;
-    if (notify && mounted) {
-      setState(() => _implicitMatches = next);
-    } else {
-      _implicitMatches = next;
-    }
-  }
-
-  Future<void> _handleMentionChipTap(
-    int tokenIndex,
-    String rawToken,
-    BuildContext chipContext,
-  ) async {
-    if (!mounted) return;
-    await showAnchoredPopover<void>(
-      context: chipContext,
-      preferAbove: true,
-      maxWidth: 320,
-      maxHeight: 380,
-      builder: (_) => MentionChipPopoverSheet(
-        rawToken: rawToken,
-        allEntries: widget.viewModel.library.entries,
-        onSwapToken: (nextToken) {
-          _inputController.replaceTokenAt(tokenIndex, nextToken);
-          _inputFocusNode.requestFocus();
-          _scheduleRevealCaret();
-        },
-        onAppendToken: (token) {
-          _inputController.appendMentionAtCursor(token);
-          _inputFocusNode.requestFocus();
-          _scheduleRevealCaret();
-        },
-        onRemove: () {
-          _inputController.removeTokenAt(tokenIndex);
-          _inputFocusNode.requestFocus();
-        },
-      ),
-    );
-  }
-
-  Future<void> _openLibraryMentionPicker(BuildContext anchorContext) async {
-    if (!mounted) return;
-    setState(() => _libraryPickerOpen = true);
-    try {
-      await showAnchoredPopover<void>(
-        context: anchorContext,
-        preferAbove: true,
-        maxWidth: 360,
-        maxHeight: 440,
-        builder: (_) => ListenableBuilder(
-          listenable: widget.viewModel.promptLibraryNotifier,
-          builder: (context, _) => LibraryMentionPickerSheet(
-            entries: widget.viewModel.library.entries,
-            referencedTokensProvider: () =>
-                _inputController.referencedNormalizedTokens(),
-            onToggleToken: (token) {
-              final ref = _inputController.referencedNormalizedTokens();
-              if (ref.contains(token.trim().toLowerCase())) {
-                _inputController.removeMentionByToken(token);
-              } else {
-                _inputController.appendMentionAtCursor(token);
-              }
-            },
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _libraryPickerOpen = false);
-        _inputFocusNode.requestFocus();
-        _scheduleRevealCaret();
-      }
-    }
+    _syncComposerNotifiers(serialized: serialized);
+    _scheduleImplicitMatchRefresh(serialized);
   }
 
   /// 失焦时收起补全面板，重新聚焦时按当前文本重算
   void _handleInputFocusChanged() {
-    if (_inputFocusNode.hasFocus) {
+    final focused = _inputFocusNode.hasFocus;
+    if (_hasFocusNotifier.value != focused) {
+      _hasFocusNotifier.value = focused;
+    }
+    if (focused) {
       _updateComposerSuggestions();
     } else {
       _hideSuggestions();
@@ -460,6 +429,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         steering: steeringOverride ?? false,
       );
       if (!enqueued) return;
+      _cancelImplicitMatchDebounce();
+      _lastSerializedDraft = '';
       _inputController.clearAll();
       widget.viewModel.chat.updateChatDraft('');
       setState(() {
@@ -467,9 +438,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _suppressedImplicitKeys.clear();
         _implicitMatches = const [];
       });
+      _syncComposerNotifiers(serialized: '');
       return;
     }
 
+    _cancelImplicitMatchDebounce();
+    _lastSerializedDraft = '';
     _inputController.clearAll();
     widget.viewModel.chat.updateChatDraft('');
     setState(() {
@@ -477,6 +451,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       _suppressedImplicitKeys.clear();
       _implicitMatches = const [];
     });
+    _syncComposerNotifiers(serialized: '');
     widget.viewModel.chat.sendChatMessage(
       text,
       images: imagesPayload,
@@ -619,11 +594,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
 
     setState(() => _processingImage = true);
+    _syncComposerNotifiers();
     final image = await processImageAttachment(rawBytes);
     if (!mounted) return;
     setState(() => _processingImage = false);
 
     if (image == null) {
+      _syncComposerNotifiers();
       _showNotice(context.l10n.chatImageParseFailedNotice);
       return;
     }
@@ -632,16 +609,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _PendingAttachment(bytes: image.bytes, image: image),
       );
     });
+    _syncComposerNotifiers();
     if (!_isActiveModelMultimodal()) {
       _showNotice(context.l10n.chatModelNoVisionBeforeSendNotice);
     }
   }
 
   void _mutateState(VoidCallback fn) => setState(fn);
-
-  bool get _hasDraftContent =>
-      _inputController.toSerializedText().trim().isNotEmpty ||
-      _pendingAttachments.isNotEmpty;
 
   Widget _buildSendOrStopButton({
     required bool isStreaming,
@@ -670,7 +644,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final contextStatus = ChatContextStatus(
       usage: widget.viewModel.chat.contextUsage,
       modelName: '${activeProvider.name} · ${activeModel.name}',
-      sessionUsage: _buildSessionUsageTooltip(context.l10n),
+      sessionUsageBuilder: _buildSessionUsageTooltip,
       compact: widget.compact,
       preferAbove: widget.compact,
     );
@@ -694,15 +668,11 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           ),
           widget.compact
               ? AgentChatCompactFloatingComposer(
-                  inputFocusNode: _inputFocusNode,
-                  inputController: _inputController,
-                  inputListenable: _composerInputListenable,
+                  hasFocusNotifier: _hasFocusNotifier,
+                  hasDraftNotifier: _hasDraftNotifier,
+                  compactExpandedNotifier: _compactExpandedNotifier,
                   fieldSubtreeKey: _fieldSubtreeKey,
                   hasPendingAttachments: _pendingAttachments.isNotEmpty,
-                  hasExtraRows:
-                      _pendingAttachments.isNotEmpty ||
-                      _processingImage ||
-                      _implicitMatches.isNotEmpty,
                   contextStatus: contextStatus,
                   implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
                   attachmentPreview: _buildAttachmentPreview(),
@@ -710,16 +680,16 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     compactSingleLine: true,
                     compactExpanded: isExpanded,
                   ),
-                  sendButtonBuilder: () => _buildSendOrStopButton(
+                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
                     isStreaming: isStreaming,
-                    hasDraft: _hasDraftContent,
+                    hasDraft: hasDraft,
                     compact: true,
                   ),
                   onOpenToolsPopover: _openCompactToolsPopover,
                 )
               : AgentChatDesktopComposer(
-                  inputFocusNode: _inputFocusNode,
-                  inputController: _inputController,
+                  hasFocusNotifier: _hasFocusNotifier,
+                  hasDraftNotifier: _hasDraftNotifier,
                   processingImage: _processingImage,
                   libraryPickerOpen: _libraryPickerOpen,
                   field: _buildMessageField(),
@@ -730,9 +700,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     currentEffort,
                   ),
                   contextStatus: contextStatus,
-                  sendButtonBuilder: () => _buildSendOrStopButton(
+                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
                     isStreaming: isStreaming,
-                    hasDraft: _hasDraftContent,
+                    hasDraft: hasDraft,
                     compact: false,
                   ),
                   onPickImageFiles: _pickImageFiles,

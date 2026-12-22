@@ -43,27 +43,19 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   }
 
   void reconfigureAutoSync({bool triggerImmediateIfEnabled = false}) {
-    _autoSyncPeriodicTimer?.cancel();
-    _autoSyncPeriodicTimer = null;
-
-    if (!canRunAutoSync) {
-      _autoSyncDebounceTimer?.cancel();
-      _autoSyncDebounceTimer = null;
-      _pendingAutoSync = false;
-      return;
-    }
-
-    final intervalMin = syncConfig.normalizedAutoSyncIntervalMinutes;
-    if (intervalMin > 0) {
-      _autoSyncPeriodicTimer = Timer.periodic(
-        Duration(minutes: intervalMin),
-        (_) => unawaited(_runAutoSync()),
-      );
-    }
-
-    if (triggerImmediateIfEnabled) {
-      unawaited(_runAutoSync());
-    }
+    _autoSyncPeriodicTimer = AutoSyncTimerHelper.reconfigure(
+      currentPeriodicTimer: _autoSyncPeriodicTimer,
+      canRunAutoSync: canRunAutoSync,
+      intervalMinutes: syncConfig.normalizedAutoSyncIntervalMinutes,
+      onDisabled: () {
+        _autoSyncDebounceTimer?.cancel();
+        _autoSyncDebounceTimer = null;
+        _pendingAutoSync = false;
+      },
+      onPeriodicTrigger: _runAutoSync,
+      triggerImmediateIfEnabled: triggerImmediateIfEnabled,
+      onImmediateTrigger: _runAutoSync,
+    );
   }
 
   @override

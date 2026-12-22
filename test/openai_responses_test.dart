@@ -6,33 +6,14 @@ import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
-import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_cache_config.dart';
 
+import 'helpers/fake_agent_harness.dart';
+
 const _png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4';
 
-class _LookupTool extends AgentTool {
-  const _LookupTool()
-    : super(
-        name: 'lookup',
-        label: 'Lookup',
-        description: 'Look up a value.',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'q': {'type': 'string'},
-          },
-          'required': ['q'],
-        },
-      );
-
-  @override
-  Future<ToolResult> execute(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) async => ToolResult(toolCallId: toolCallId, content: '${args['q']}');
-}
+typedef _LookupTool = LookupTestTool;
 
 List<HarnessEvent> _parseSse(List<Map<String, dynamic>> events) {
   final parser = OpenAiResponsesStreamParser();
@@ -1165,7 +1146,7 @@ void main() {
       expect(bodies.single['store'], isFalse);
     });
 
-    test("o3-mini 即使不开思考也不发 temperature", () async {
+    test('o3-mini 即使不开思考也不发 temperature', () async {
       final bodies = <Map<String, dynamic>>[];
       final client = MockClient.streaming((request, body) async {
         bodies.add(

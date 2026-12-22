@@ -2,19 +2,21 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:path/path.dart' as p;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
-import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
 import 'package:novelai_harness/data/services/session_log_store.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';
+import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/models/session_models.dart';
 

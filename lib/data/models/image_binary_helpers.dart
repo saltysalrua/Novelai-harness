@@ -43,18 +43,33 @@ img.Image normalizeNovelAiStealthAlpha(img.Image image) {
   return copy;
 }
 
-/// 根据文件头魔数探测受支持位图的 MIME 类型 (PNG / JPEG / WebP / GIF)。
+/// 根据文件头魔数探测受支持位图的 MIME 类型 (PNG / JPEG / WebP / GIF / 可选 BMP)。
 ///
 /// 无法识别时返回 null。[strict] 为 true 时对 JPEG 要求 3 字节 `FF D8 FF`、
-/// 对 GIF 要求 4 字节 `GIF8`、对 PNG 允许最短 4 字节前缀。
-String? detectSupportedImageMimeType(Uint8List bytes, {bool strict = false}) {
-  final pngMinLength = strict ? 4 : 8;
-  if (bytes.length >= pngMinLength &&
-      bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4E &&
-      bytes[3] == 0x47) {
-    return 'image/png';
+/// 对 GIF 要求 4 字节 `GIF8`、对 PNG 允许最短 4 字节前缀（可用 [minPngLength] 覆盖）。
+/// [strictPngSignature] 为 true 时要求完整 8 字节 PNG 签名；
+/// [strictGifVersion] 为 true 时要求完整 6 字节 `GIF87a` / `GIF89a`；
+/// [allowGif] 为 false 时跳过 GIF 嗅探；[allowBmp] 为 true 时支持 2 字节 `BM`。
+String? detectSupportedImageMimeType(
+  Uint8List bytes, {
+  bool strict = false,
+  bool strictPngSignature = false,
+  bool strictGifVersion = false,
+  bool allowGif = true,
+  bool allowBmp = false,
+  int? minPngLength,
+}) {
+  if (strictPngSignature) {
+    if (isPngBytes(bytes)) return 'image/png';
+  } else {
+    final pngMinLength = minPngLength ?? (strict ? 4 : 8);
+    if (bytes.length >= pngMinLength &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
   }
   if (strict) {
     if (bytes.length >= 3 &&
@@ -79,24 +94,66 @@ String? detectSupportedImageMimeType(Uint8List bytes, {bool strict = false}) {
       bytes[11] == 0x50) {
     return 'image/webp';
   }
-  if (strict) {
-    if (bytes.length >= 4 &&
-        bytes[0] == 0x47 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x38) {
-      return 'image/gif';
+  if (allowGif) {
+    if (strictGifVersion) {
+      if (bytes.length >= 6 &&
+          bytes[0] == 0x47 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x38 &&
+          (bytes[4] == 0x37 || bytes[4] == 0x39) &&
+          bytes[5] == 0x61) {
+        return 'image/gif';
+      }
+    } else if (strict) {
+      if (bytes.length >= 4 &&
+          bytes[0] == 0x47 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x38) {
+        return 'image/gif';
+      }
+    } else {
+      if (bytes.length >= 6 &&
+          bytes[0] == 0x47 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46) {
+        return 'image/gif';
+      }
     }
-  } else {
-    if (bytes.length >= 6 &&
-        bytes[0] == 0x47 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46) {
-      return 'image/gif';
-    }
+  }
+  if (allowBmp && bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+    return 'image/bmp';
   }
   return null;
 }
+
+/// 根据常见光栅图像 MIME 类型映射文件扩展名（不含前导点）。
+String imageExtensionFromMimeType(String mimeType, {String fallback = 'png'}) =>
+    switch (mimeType.trim().toLowerCase()) {
+      'image/jpeg' || 'image/jpg' => 'jpg',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      'image/png' => 'png',
+      _ => fallback,
+    };
+
+/// 根据常见光栅图像扩展名映射 MIME 类型；未匹配时返回 null。
+String? tryImageMimeFromExtension(String ext, {bool includeGif = true}) =>
+    switch (ext.trim().toLowerCase()) {
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'webp' => 'image/webp',
+      'gif' when includeGif => 'image/gif',
+      _ => null,
+    };
+
+/// 根据常见光栅图像扩展名映射 MIME 类型；未匹配时回退 [fallback]。
+String imageMimeFromExtension(
+  String ext, {
+  String fallback = 'image/png',
+  bool includeGif = true,
+}) => tryImageMimeFromExtension(ext, includeGif: includeGif) ?? fallback;
 
 /// 嗅探位图真实 MIME 类型，无法识别时回退 [fallback]（默认 `'image/png'`）。
 String sniffSupportedImageMimeType(

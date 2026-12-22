@@ -1,31 +1,30 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 typedef EnqueueWriteCallback = Future<T> Function<T>(Future<T> Function());
 
 /// 负责配置密钥的读取、旧明文迁移、差分写入与移除清理。
 class ConfigSecretCoordinator {
   ConfigSecretCoordinator({
-    required SecretStore secretStore,
-    required Set<String> unconfirmedPreferenceKeys,
-    required EnqueueWriteCallback enqueueWrite,
-  }) : _secretStore = secretStore,
-       _unconfirmedPreferenceKeys = unconfirmedPreferenceKeys,
-       _enqueueWrite = enqueueWrite;
+    required this._secretStore,
+    required this._unconfirmedPreferenceKeys,
+    required this._enqueueWrite,
+  });
 
   final SecretStore _secretStore;
   final Set<String> _unconfirmedPreferenceKeys;
   final EnqueueWriteCallback _enqueueWrite;
 
   SecretStoreException? warning;
+  Map<String, String>? _confirmedSecrets;
 
   // ignore: deprecated_member_use_from_same_package
   bool get usesSeparateSecretStore =>
@@ -35,19 +34,51 @@ class ConfigSecretCoordinator {
     warning = null;
   }
 
+  /// 尝试一次性 `readAll()` 拉取密钥快照并缓存，失败时记录告警并回退为按 key 单读。
+  Future<Map<String, String>?> preloadSecretsSnapshot() async {
+    try {
+      final snapshot = await _secretStore.readAll();
+      final copy = Map<String, String>.of(snapshot);
+      _confirmedSecrets = copy;
+      return copy;
+    } on SecretStoreException catch (error) {
+      warning ??= error;
+      _confirmedSecrets = null;
+      return null;
+    }
+  }
+
+  Future<({String? value, bool readable})> _readSecretValue(
+    String key, {
+    required Map<String, String>? storedSecrets,
+  }) async {
+    if (storedSecrets != null) {
+      return (value: storedSecrets[key], readable: true);
+    }
+    try {
+      final value = await _secretStore.read(key);
+      return (value: value, readable: true);
+    } on SecretStoreException catch (error) {
+      warning ??= error;
+      return (value: null, readable: false);
+    }
+  }
+
   /// 读取单个密钥；若存在独立安全存储且旧 SharedPreferences 中有明文，则懒迁移并清洗。
   Future<String> readOrMigrateSecret(
     SharedPreferences prefs,
-    String key,
-  ) async {
+    String key, {
+    Map<String, String>? storedSecrets,
+  }) async {
     final legacy = prefs.getString(key);
-    String? stored;
-    try {
-      stored = await _secretStore.read(key);
-    } on SecretStoreException catch (error) {
-      warning ??= error;
+    final secretRead = await _readSecretValue(
+      key,
+      storedSecrets: storedSecrets,
+    );
+    if (!secretRead.readable) {
       return legacy ?? '';
     }
+    final stored = secretRead.value;
     if (!usesSeparateSecretStore) {
       return stored ?? '';
     }
@@ -60,6 +91,7 @@ class ConfigSecretCoordinator {
     if (legacy != null && legacy.isNotEmpty) {
       try {
         await _secretStore.write(key, legacy);
+        storedSecrets?[key] = legacy;
         await _enqueueWrite(() => prefs.remove(key));
       } on SecretStoreException catch (error) {
         warning ??= error;
@@ -75,22 +107,26 @@ class ConfigSecretCoordinator {
   /// 读取或迁移键值映射型密钥（如 MCP Server 的 headers / env）。
   Future<Map<String, String>> readOrMigrateSecretMap(
     String key,
-    Map<String, String> legacyMap,
-  ) async {
-    String? storedRaw;
-    try {
-      storedRaw = await _secretStore.read(key);
-    } on SecretStoreException catch (error) {
-      warning ??= error;
+    Map<String, String> legacyMap, {
+    Map<String, String>? storedSecrets,
+  }) async {
+    final secretRead = await _readSecretValue(
+      key,
+      storedSecrets: storedSecrets,
+    );
+    if (!secretRead.readable) {
       return legacyMap.isEmpty ? const {} : Map<String, String>.from(legacyMap);
     }
+    final storedRaw = secretRead.value;
     final storedMap = parseSecretStringMap(storedRaw);
     if (storedMap.isNotEmpty) {
       return storedMap;
     }
     if (legacyMap.isNotEmpty) {
+      final encoded = jsonEncode(legacyMap);
       try {
-        await _secretStore.write(key, jsonEncode(legacyMap));
+        await _secretStore.write(key, encoded);
+        storedSecrets?[key] = encoded;
       } on SecretStoreException catch (error) {
         warning ??= error;
       }
@@ -101,15 +137,22 @@ class ConfigSecretCoordinator {
 
   /// 差分保存单个密钥；失败项保留在 `_unconfirmedPreferenceKeys` 以防下次跳过。
   Future<void> saveChangedSecret(String key, String value) async {
-    final current = await _secretStore.read(key) ?? '';
+    final String current;
+    if (_confirmedSecrets != null) {
+      current = _confirmedSecrets![key] ?? '';
+    } else {
+      current = (await _secretStore.read(key)) ?? '';
+    }
     if (current == value && !_unconfirmedPreferenceKeys.contains(key)) {
       return;
     }
     _unconfirmedPreferenceKeys.add(key);
     if (value.isEmpty) {
       await _secretStore.delete(key);
+      _confirmedSecrets?.remove(key);
     } else {
       await _secretStore.write(key, value);
+      _confirmedSecrets?[key] = value;
     }
     _unconfirmedPreferenceKeys.remove(key);
   }
@@ -163,11 +206,23 @@ class ConfigSecretCoordinator {
 
     SecretStoreException? secretSaveError;
     final hasAnyNonEmptySecret = secrets.values.any((v) => v.isNotEmpty);
+    var readAllFailed = false;
     try {
+      if (_confirmedSecrets == null) {
+        try {
+          final snapshot = await _secretStore.readAll();
+          _confirmedSecrets = Map<String, String>.of(snapshot);
+        } on SecretStoreException catch (error) {
+          warning ??= error;
+          readAllFailed = true;
+        }
+      }
       for (final entry in secrets.entries) {
         await saveChangedSecret(entry.key, entry.value);
       }
-      warning = null;
+      if (!readAllFailed) {
+        warning = null;
+      }
       if (usesSeparateSecretStore) {
         for (final legacyKey in topLevelSecrets.keys) {
           if (prefs.containsKey(legacyKey)) {
@@ -189,6 +244,7 @@ class ConfigSecretCoordinator {
   Future<List<LlmProviderConfig>> loadLlmProviders(
     SharedPreferences prefs, {
     required bool autoImportCredentials,
+    Map<String, String>? storedSecrets,
   }) async {
     final providers = <LlmProviderConfig>[];
     final providersJson = prefs.getString(ConfigStorageKeys.llmProviders);
@@ -205,6 +261,7 @@ class ConfigSecretCoordinator {
           final parsed = LlmProviderConfig.fromJson(rawMap);
           final resolved = await _resolveProviderApiKey(
             parsed,
+            storedSecrets: storedSecrets,
             onWriteFailure: () => needsProvidersJsonRewrite = false,
           );
           providers.add(parsed.copyWith(apiKey: resolved));
@@ -237,28 +294,34 @@ class ConfigSecretCoordinator {
     return _buildLegacyProviders(
       prefs,
       autoImportCredentials: autoImportCredentials,
+      storedSecrets: storedSecrets,
     );
   }
 
   Future<String> _resolveProviderApiKey(
     LlmProviderConfig parsed, {
+    required Map<String, String>? storedSecrets,
     required void Function() onWriteFailure,
   }) async {
     final secretKey = ConfigStorageKeys.llmProviderApiKeySecretKey(parsed.id);
-    String? storedKey;
-    try {
-      storedKey = await _secretStore.read(secretKey);
-    } on SecretStoreException catch (error) {
-      warning ??= error;
-    }
+    final secretRead = await _readSecretValue(
+      secretKey,
+      storedSecrets: storedSecrets,
+    );
+    final storedKey = secretRead.value;
     if (storedKey != null && storedKey.isNotEmpty) {
       return storedKey;
     }
     if (parsed.apiKey.isNotEmpty) {
-      try {
-        await _secretStore.write(secretKey, parsed.apiKey);
-      } on SecretStoreException catch (error) {
-        warning ??= error;
+      if (secretRead.readable) {
+        try {
+          await _secretStore.write(secretKey, parsed.apiKey);
+          storedSecrets?[secretKey] = parsed.apiKey;
+        } on SecretStoreException catch (error) {
+          warning ??= error;
+          onWriteFailure();
+        }
+      } else {
         onWriteFailure();
       }
       return parsed.apiKey;
@@ -269,6 +332,7 @@ class ConfigSecretCoordinator {
   Future<List<LlmProviderConfig>> _buildLegacyProviders(
     SharedPreferences prefs, {
     required bool autoImportCredentials,
+    required Map<String, String>? storedSecrets,
   }) async {
     final legacyBase =
         prefs.getString(ConfigStorageKeys.llmBaseUrl) ??
@@ -276,12 +340,11 @@ class ConfigSecretCoordinator {
     final deepSeekSecretKey = ConfigStorageKeys.llmProviderApiKeySecretKey(
       'deepseek',
     );
-    String? storedDeepSeekKey;
-    try {
-      storedDeepSeekKey = await _secretStore.read(deepSeekSecretKey);
-    } on SecretStoreException catch (error) {
-      warning ??= error;
-    }
+    final deepSeekRead = await _readSecretValue(
+      deepSeekSecretKey,
+      storedSecrets: storedSecrets,
+    );
+    final storedDeepSeekKey = deepSeekRead.value;
     final legacyPrefsKey = prefs.getString(ConfigStorageKeys.llmApiKey);
     final String legacyKey;
     if (storedDeepSeekKey != null && storedDeepSeekKey.isNotEmpty) {
@@ -291,11 +354,14 @@ class ConfigSecretCoordinator {
       }
     } else if (legacyPrefsKey != null && legacyPrefsKey.isNotEmpty) {
       var migrated = false;
-      try {
-        await _secretStore.write(deepSeekSecretKey, legacyPrefsKey);
-        migrated = true;
-      } on SecretStoreException catch (error) {
-        warning ??= error;
+      if (deepSeekRead.readable) {
+        try {
+          await _secretStore.write(deepSeekSecretKey, legacyPrefsKey);
+          storedSecrets?[deepSeekSecretKey] = legacyPrefsKey;
+          migrated = true;
+        } on SecretStoreException catch (error) {
+          warning ??= error;
+        }
       }
       if (migrated && usesSeparateSecretStore) {
         await _enqueueWrite(() => prefs.remove(ConfigStorageKeys.llmApiKey));
@@ -332,7 +398,10 @@ class ConfigSecretCoordinator {
   }
 
   /// 加载 MCP 服务列表并从 SecretStore 恢复/迁移 headers 与 env。
-  Future<List<McpServerConfig>> loadMcpServers(SharedPreferences prefs) async {
+  Future<List<McpServerConfig>> loadMcpServers(
+    SharedPreferences prefs, {
+    Map<String, String>? storedSecrets,
+  }) async {
     final mcpServers = <McpServerConfig>[];
     final mcpServersJson = prefs.getString(ConfigStorageKeys.mcpServers);
     if (mcpServersJson == null || mcpServersJson.isEmpty) return mcpServers;
@@ -349,10 +418,12 @@ class ConfigSecretCoordinator {
         final resolvedHeaders = await readOrMigrateSecretMap(
           ConfigStorageKeys.mcpServerHeadersSecretKey(parsed.id),
           parsed.headers,
+          storedSecrets: storedSecrets,
         );
         final resolvedEnv = await readOrMigrateSecretMap(
           ConfigStorageKeys.mcpServerEnvSecretKey(parsed.id),
           parsed.env,
+          storedSecrets: storedSecrets,
         );
         mcpServers.add(
           parsed.copyWith(headers: resolvedHeaders, env: resolvedEnv),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 
@@ -829,5 +830,34 @@ void _registerBoundedDecompressionTests() {
       final pngBytes = Uint8List.fromList(img.encodePng(stealthImg));
       expect(ImageMetadataService.extractStealthMetadataText(pngBytes), isNull);
     });
+
+    test(
+      'readClipboardImageAsync logs error via DiagnosticLogger and returns (null, null) on failure',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final result = await ImageMetadataService.readClipboardImageAsync();
+        expect(result.$1, isNull);
+        expect(result.$2, isNull);
+        expect(
+          logged,
+          contains((
+            scope: 'ImageMetadataService',
+            operation: 'readClipboardImageAsync',
+          )),
+        );
+      },
+    );
   });
 }

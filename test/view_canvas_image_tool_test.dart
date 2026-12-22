@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -8,25 +7,10 @@ import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 
-/// 用离屏绘制生成一张纯色测试 PNG
-Future<Uint8List> makeTestPng(int width, int height, int colorValue) async {
-  final recorder = ui.PictureRecorder();
-  final canvas = ui.Canvas(recorder);
-  canvas.drawRect(
-    ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-    ui.Paint()..color = ui.Color(colorValue),
-  );
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(width, height);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  return data!.buffer.asUint8List();
-}
+import 'helpers/test_png_fixtures.dart';
 
 void main() {
-  setUpAll(() {
-    TestWidgetsFlutterBinding.ensureInitialized();
-  });
+  setUpAll(TestWidgetsFlutterBinding.ensureInitialized);
 
   group('renderImageWithCharacterOverlay 覆盖层渲染', () {
     test('V5 自由定位: 输出为合法 PNG 且保留原始尺寸', () async {

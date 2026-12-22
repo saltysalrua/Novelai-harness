@@ -42,17 +42,22 @@ abstract final class ReplyMarker {
   /// 全量剥离标记与残渣
   static String strip(String text) {
     if (text.isEmpty) return text;
-    final first = token.firstMatch(text);
-    if (first == null &&
-        !_leadingDebris.hasMatch(text) &&
-        !_hasUnmatchedCloseBracket(text)) {
+    final first = text.contains('回复') ? token.firstMatch(text) : null;
+    final hasLeading =
+        _hasLeadingDebrisCandidate(text) && _leadingDebris.hasMatch(text);
+    final hasTrailing =
+        _hasTrailingDebrisCandidate(text) && _hasUnmatchedCloseBracket(text);
+    if (first == null && !hasLeading && !hasTrailing) {
       return text;
     }
-    var cleaned = text.replaceAll(token, '');
+    var cleaned = first != null ? text.replaceAll(token, '') : text;
     // 残渣清理：首部孤立右括号直接去掉；尾部只在括号数失衡时才去除，
     // 保证正常成对括号 (参考 [3]、Markdown 链接) 不受影响
-    cleaned = cleaned.replaceFirst(_leadingDebris, '');
-    if (_hasUnmatchedCloseBracket(cleaned)) {
+    if (hasLeading || first != null) {
+      cleaned = cleaned.replaceFirst(_leadingDebris, '');
+    }
+    if (_hasTrailingDebrisCandidate(cleaned) &&
+        _hasUnmatchedCloseBracket(cleaned)) {
       cleaned = cleaned.replaceFirst(_trailingDebris, '');
     }
     cleaned = cleaned
@@ -62,6 +67,41 @@ abstract final class ReplyMarker {
     return first != null && first.start == 0
         ? cleaned.replaceFirst(RegExp(r'^\s+'), '')
         : cleaned;
+  }
+
+  /// O(1) 检查首部是否可能命中 `_leadingDebris`
+  static bool _hasLeadingDebrisCandidate(String text) {
+    final len = text.length;
+    var i = 0;
+    if (len >= 2 && text.codeUnitAt(0) == 0x2A && text.codeUnitAt(1) == 0x2A) {
+      i = 2;
+    }
+    while (i < len) {
+      final cu = text.codeUnitAt(i);
+      if (cu != 0x20 && cu != 0x09 && cu != 0x3000) break;
+      i++;
+    }
+    if (i >= len) return false;
+    final cu = text.codeUnitAt(i);
+    return cu == 0x5D || cu == 0xFF3D;
+  }
+
+  /// O(1) 检查尾部是否可能命中 `_trailingDebris`
+  static bool _hasTrailingDebrisCandidate(String text) {
+    var i = text.length - 1;
+    if (i >= 1 &&
+        text.codeUnitAt(i) == 0x2A &&
+        text.codeUnitAt(i - 1) == 0x2A) {
+      i -= 2;
+    }
+    while (i >= 0) {
+      final cu = text.codeUnitAt(i);
+      if (cu != 0x20 && cu != 0x09 && cu != 0x3000) break;
+      i--;
+    }
+    if (i < 0) return false;
+    final cu = text.codeUnitAt(i);
+    return cu == 0x5D || cu == 0xFF3D;
   }
 
   /// 右括号是否多于左括号 (半角与全角一起统计)

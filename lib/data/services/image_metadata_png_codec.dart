@@ -111,8 +111,9 @@ abstract final class _ImageMetadataPngCodec {
 
   /// RGB PNG 无 alpha 时只删除文本/私有块，无需解码整幅图像。
   static bool pngMayHaveAlpha(Uint8List bytes) {
-    if (!ImageMetadataService.isPngHeader(bytes) || bytes.length < 33)
+    if (!ImageMetadataService.isPngHeader(bytes) || bytes.length < 33) {
       return false;
+    }
     final type = bytes[25];
     if (type == 4 || type == 6) return true;
     return _parsePngChunks(bytes).any((chunk) => chunk.type == 'tRNS');

@@ -5,7 +5,7 @@ import 'package:novelai_harness/core/harness/providers/context_overflow.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
-import 'agent_harness_test.dart' show MockLlmProvider;
+import 'helpers/fake_agent_harness.dart' show MockLlmProvider;
 
 void main() {
   group('context_overflow patterns', () {

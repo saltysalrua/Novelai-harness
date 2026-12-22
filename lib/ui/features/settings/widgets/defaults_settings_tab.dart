@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
-import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -15,8 +15,8 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart';
 
 /// Defaults 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
 class DefaultsSettingsDraft implements NotifiableSettingsDraft {

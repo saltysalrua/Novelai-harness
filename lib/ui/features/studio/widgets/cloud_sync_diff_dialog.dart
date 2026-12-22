@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -18,7 +19,6 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
 
@@ -270,7 +270,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     hintText: l10n.cloudSyncDiffSearchHint,
                     height: 32,
                     fontSize: 12,
-                    debounceDuration: Duration.zero,
                     onChanged: (v) => setState(() => _searchQuery = v.trim()),
                     onClear: () => setState(() => _searchQuery = ''),
                   ),

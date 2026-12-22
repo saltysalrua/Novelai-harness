@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
@@ -50,26 +51,97 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   Timer? _busyVisualTimer;
   final Set<String> _selectedIds = {};
 
+  List<SessionInfo>? _cachedSessions;
+  int _cachedSessionsLength = -1;
+  SessionFilter? _cachedFilterForOptions;
+  DateTime? _cachedTodayStartForOptions;
+  String? _cachedLocaleForOptions;
+  List<SessionFilterOption> _cachedFilterOptions = const [];
+
+  List<SessionInfo>? _cachedSessionsForFiltered;
+  int _cachedSessionsLengthForFiltered = -1;
+  SessionFilter? _cachedFilterForFiltered;
+  String _cachedQueryForFiltered = '';
+  DateTime? _cachedTodayStartForFiltered;
+  List<SessionInfo> _cachedFilteredSessions = const [];
+
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_onSearchChanged);
     widget.controller.refreshSessions();
   }
 
   @override
   void dispose() {
     _busyVisualTimer?.cancel();
-    _searchController.removeListener(_onSearchChanged);
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    final next = _searchController.text.trim().toLowerCase();
+  void _onSearchChanged(String raw) {
+    final next = raw.trim().toLowerCase();
     if (next == _searchQuery) return;
     setState(() => _searchQuery = next);
+  }
+
+  void _onSearchCleared() {
+    _searchController.clear();
+    if (_searchQuery.isEmpty) return;
+    setState(() => _searchQuery = '');
+  }
+
+  List<SessionFilterOption> _getFilterOptions(
+    List<SessionInfo> sessions,
+    AppLocalizations l10n,
+    DateTime todayStart,
+  ) {
+    if (identical(_cachedSessions, sessions) &&
+        _cachedSessionsLength == sessions.length &&
+        _cachedFilterForOptions == _activeFilter &&
+        _cachedTodayStartForOptions == todayStart &&
+        _cachedLocaleForOptions == l10n.localeName) {
+      return _cachedFilterOptions;
+    }
+    final next = buildSessionFilterOptions(
+      sessions,
+      l10n,
+      todayStart,
+      _activeFilter,
+    );
+    _cachedSessions = sessions;
+    _cachedSessionsLength = sessions.length;
+    _cachedFilterForOptions = _activeFilter;
+    _cachedTodayStartForOptions = todayStart;
+    _cachedLocaleForOptions = l10n.localeName;
+    _cachedFilterOptions = next;
+    return next;
+  }
+
+  List<SessionInfo> _getFilteredSessions(
+    List<SessionInfo> sessions,
+    DateTime todayStart,
+  ) {
+    if (identical(_cachedSessionsForFiltered, sessions) &&
+        _cachedSessionsLengthForFiltered == sessions.length &&
+        _cachedFilterForFiltered == _activeFilter &&
+        _cachedQueryForFiltered == _searchQuery &&
+        _cachedTodayStartForFiltered == todayStart) {
+      return _cachedFilteredSessions;
+    }
+    final next = filterSessions(
+      sessions,
+      activeFilter: _activeFilter,
+      searchQuery: _searchQuery,
+      todayStart: todayStart,
+    );
+    _cachedSessionsForFiltered = sessions;
+    _cachedSessionsLengthForFiltered = sessions.length;
+    _cachedFilterForFiltered = _activeFilter;
+    _cachedQueryForFiltered = _searchQuery;
+    _cachedTodayStartForFiltered = todayStart;
+    _cachedFilteredSessions = next;
+    return next;
   }
 
   void _toggleSelected(String id) {
@@ -285,18 +357,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         final now = DateTime.now();
         final todayStart = DateTime(now.year, now.month, now.day);
         final sessions = widget.controller.sessions;
-        final filterOptions = buildSessionFilterOptions(
-          sessions,
-          l10n,
-          todayStart,
-          _activeFilter,
-        );
-        final filtered = filterSessions(
-          sessions,
-          activeFilter: _activeFilter,
-          searchQuery: _searchQuery,
-          todayStart: todayStart,
-        );
+        final filterOptions = _getFilterOptions(sessions, l10n, todayStart);
+        final filtered = _getFilteredSessions(sessions, todayStart);
         final currentId = widget.controller.currentSessionId;
         final hasActiveFilter =
             _searchQuery.isNotEmpty ||
@@ -309,6 +371,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
           child: widget.compact
               ? SessionListCompactLayout(
                   searchController: _searchController,
+                  onSearchChanged: _onSearchChanged,
+                  onSearchClear: _onSearchCleared,
                   scrollController: _scrollController,
                   sessions: sessions,
                   filtered: filtered,
@@ -338,6 +402,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
                 )
               : SessionListDesktopLayout(
                   searchController: _searchController,
+                  onSearchChanged: _onSearchChanged,
+                  onSearchClear: _onSearchCleared,
                   scrollController: _scrollController,
                   sessions: sessions,
                   filtered: filtered,

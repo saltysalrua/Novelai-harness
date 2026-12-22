@@ -755,10 +755,7 @@ void main() {
 
     test('flushes trailing partial tag literal when stream ends', () {
       final splitter = ThinkTagStreamSplitter();
-      final parts = [
-        ...splitter.add('answer <th'),
-        if (splitter.flush() case final seg?) seg,
-      ];
+      final parts = [...splitter.add('answer <th'), ?splitter.flush()];
       expect(parts.where((p) => p.isThought), isEmpty);
       expect(parts.map((p) => p.text).join(), 'answer <th');
     });

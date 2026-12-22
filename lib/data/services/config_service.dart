@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
 import 'package:novelai_harness/data/services/config/config_section_codecs.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
-
-import 'package:novelai_harness/data/models/app_config.dart';
-import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:novelai_harness/data/models/app_config.dart';
 export 'package:novelai_harness/data/models/cloud_sync_models.dart';
@@ -83,20 +83,30 @@ abstract class _ConfigServiceCore {
   }) async {
     _secrets.clearWarning();
     final prefs = await SharedPreferences.getInstance();
+    final storedSecrets = await _secrets.preloadSecretsSnapshot();
 
     final nai = await _loadNovelAiAndDefaults(
       prefs,
       tolerateStorageDirectoryFailure: tolerateStorageDirectoryFailure,
+      storedSecrets: storedSecrets,
     );
     final providers = await _secrets.loadLlmProviders(
       prefs,
       autoImportCredentials: _autoImportCredentials,
+      storedSecrets: storedSecrets,
     );
-    final mcpServers = await _secrets.loadMcpServers(prefs);
-    final cloud = await _loadCloudSyncSection(prefs);
+    final mcpServers = await _secrets.loadMcpServers(
+      prefs,
+      storedSecrets: storedSecrets,
+    );
+    final cloud = await _loadCloudSyncSection(
+      prefs,
+      storedSecrets: storedSecrets,
+    );
     final semanticSearch = await ConfigSectionCodecs.loadSemanticSearchConfig(
       prefs,
       _secrets,
+      storedSecrets: storedSecrets,
     );
 
     final imageEditProviderId =
@@ -287,14 +297,17 @@ abstract class _ConfigServiceCore {
   _loadNovelAiAndDefaults(
     SharedPreferences prefs, {
     required bool tolerateStorageDirectoryFailure,
+    required Map<String, String>? storedSecrets,
   }) async {
     var naiKey = await _secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.novelAiKey,
+      storedSecrets: storedSecrets,
     );
     final anySearchKey = await _secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.anySearchApiKey,
+      storedSecrets: storedSecrets,
     );
     var prefix = prefs.getString(ConfigStorageKeys.prefix) ?? '';
     var suffix = prefs.getString(ConfigStorageKeys.suffix) ?? '';
@@ -385,14 +398,19 @@ abstract class _ConfigServiceCore {
       int dailyRequestBudget,
     })
   >
-  _loadCloudSyncSection(SharedPreferences prefs) async {
+  _loadCloudSyncSection(
+    SharedPreferences prefs, {
+    required Map<String, String>? storedSecrets,
+  }) async {
     final token = await _secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.promptSyncToken,
+      storedSecrets: storedSecrets,
     );
     final e2eePassphrase = await _secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.cloudSyncE2eePassphrase,
+      storedSecrets: storedSecrets,
     );
     final rawCloudScopes = prefs.getString(
       ConfigStorageKeys.cloudSyncEnabledScopes,

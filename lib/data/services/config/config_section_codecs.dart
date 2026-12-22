@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -13,6 +11,8 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 配置领域分区编解码器：按业务域拆分加载与编码，避免 `ConfigService` 单函数膨胀。
 abstract final class ConfigSectionCodecs {
@@ -157,15 +157,18 @@ abstract final class ConfigSectionCodecs {
 
   static Future<SemanticSearchConfig> loadSemanticSearchConfig(
     SharedPreferences prefs,
-    ConfigSecretCoordinator secrets,
-  ) async {
+    ConfigSecretCoordinator secrets, {
+    Map<String, String>? storedSecrets,
+  }) async {
     final semanticEmbeddingKey = await secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.semanticEmbeddingApiKey,
+      storedSecrets: storedSecrets,
     );
     final semanticRerankKey = await secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.semanticRerankApiKey,
+      storedSecrets: storedSecrets,
     );
     Map<String, dynamic>? semanticJson;
     final rawSemanticJson = prefs.getString(

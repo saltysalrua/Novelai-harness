@@ -396,20 +396,8 @@ class PromptLibrarySyncService {
     Map<String, String>? extra,
   }) => CloudSyncTransport.authHeaders(config.token, extra: extra);
 
-  Future<T> _withClient<T>(
-    Future<T> Function(http.Client client) action,
-  ) async {
-    final injected = _injectedClient;
-    if (injected != null) {
-      return action(injected);
-    }
-    final client = http.Client();
-    try {
-      return await action(client);
-    } finally {
-      client.close();
-    }
-  }
+  Future<T> _withClient<T>(Future<T> Function(http.Client client) action) =>
+      CloudSyncTransport.withHttpClient(_injectedClient, action);
 
   Map<String, dynamic> _decodeJsonResponse(http.Response resp) =>
       CloudSyncTransport.decodeJsonResponse(resp);

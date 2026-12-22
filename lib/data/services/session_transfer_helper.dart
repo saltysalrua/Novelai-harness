@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:path/path.dart' as p;
-
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
+import 'package:path/path.dart' as p;
 
 /// 会话云同步导入/导出协作者（外置附件内联/哈希替换与安全路径写入）
 abstract final class SessionTransferHelper {
@@ -155,12 +155,61 @@ abstract final class SessionTransferHelper {
     String omittedImagePrefix = 'cloud_omitted_image://',
     String rawBlobPrefix = 'cloud_blob_raw://',
   }) {
-    if (!jsonl.contains('"attachment"')) return jsonl;
+    return rewriteJsonlMessageImages(
+      jsonl,
+      linePreFilter: '"attachment"',
+      logScope: 'SessionLogCodec',
+      logOperation: 'inlineExternalAttachmentsForExport',
+      onImagePart: (part, effectiveMime) {
+        final att = part['attachment'] as String?;
+        final path = SessionAttachmentGc.resolveAttachmentPath(
+          att,
+          baseDirPath,
+        );
+        if (path == null) return false;
+        if (!includeImages) {
+          part.remove('attachment');
+          part['data'] = '$omittedImagePrefix$effectiveMime';
+          return true;
+        }
+        final bytes = File(path).readAsBytesSync();
+        onAttachmentRead?.call();
+        if (bytes.isEmpty) return false;
+        part.remove('attachment');
+        if (externalAttachmentsOut != null) {
+          final hash = sha256.convert(bytes).toString();
+          final ext = imageExtensionFromMimeType(effectiveMime);
+          externalAttachmentsOut.add((
+            hash: hash,
+            sizeBytes: bytes.length,
+            filePath: path,
+            ext: ext,
+            mimeType: effectiveMime,
+          ));
+          part['data'] = '$rawBlobPrefix$hash/$effectiveMime';
+        } else {
+          part['data'] = base64Encode(bytes);
+        }
+        return true;
+      },
+    );
+  }
+
+  /// 遍历 JSONL 会话消息中的 `type == "image"` 内容块并按回调原位改写。
+  static String rewriteJsonlMessageImages(
+    String jsonl, {
+    required String linePreFilter,
+    required bool Function(Map<String, dynamic> part, String effectiveMime)
+    onImagePart,
+    required String logScope,
+    required String logOperation,
+  }) {
+    if (!jsonl.contains(linePreFilter)) return jsonl;
     final lines = jsonl.split('\n');
     var changed = false;
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      if (!line.contains('"attachment"')) continue;
+      if (!line.contains(linePreFilter)) continue;
       final trimmed = line.trim();
       if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
       try {
@@ -174,46 +223,13 @@ abstract final class SessionTransferHelper {
         for (final part in content) {
           if (part is! Map<String, dynamic>) continue;
           if (part['type'] != 'image') continue;
-          final att = part['attachment'] as String?;
-          final path = SessionAttachmentGc.resolveAttachmentPath(
-            att,
-            baseDirPath,
-          );
-          if (path == null) continue;
           final mime = (part['mimeType'] as String?)?.trim();
           final effectiveMime = (mime != null && mime.isNotEmpty)
               ? mime
               : 'image/png';
-          if (!includeImages) {
-            part.remove('attachment');
-            part['data'] = '$omittedImagePrefix$effectiveMime';
+          if (onImagePart(part, effectiveMime)) {
             lineChanged = true;
-            continue;
           }
-          final bytes = File(path).readAsBytesSync();
-          onAttachmentRead?.call();
-          if (bytes.isEmpty) continue;
-          part.remove('attachment');
-          if (externalAttachmentsOut != null) {
-            final hash = sha256.convert(bytes).toString();
-            final ext = switch (effectiveMime.toLowerCase()) {
-              'image/jpeg' => 'jpg',
-              'image/webp' => 'webp',
-              'image/gif' => 'gif',
-              _ => 'png',
-            };
-            externalAttachmentsOut.add((
-              hash: hash,
-              sizeBytes: bytes.length,
-              filePath: path,
-              ext: ext,
-              mimeType: effectiveMime,
-            ));
-            part['data'] = '$rawBlobPrefix$hash/$effectiveMime';
-          } else {
-            part['data'] = base64Encode(bytes);
-          }
-          lineChanged = true;
         }
         if (lineChanged) {
           lines[i] = jsonEncode(decoded);
@@ -221,8 +237,8 @@ abstract final class SessionTransferHelper {
         }
       } catch (error, stackTrace) {
         DiagnosticLogger.logError(
-          scope: 'SessionLogCodec',
-          operation: 'inlineExternalAttachmentsForExport',
+          scope: logScope,
+          operation: logOperation,
           error: error,
           stackTrace: stackTrace,
         );

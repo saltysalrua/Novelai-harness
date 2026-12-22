@@ -5,7 +5,10 @@
 /// 2. Google Interactions API `/interactions` 端点 URL 规范化。
 library;
 
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 
 /// 从已解码的 JSON 对象中提取错误信息，供不同协议按需配置匹配规则。
 String? extractJsonErrorMessage(
@@ -153,6 +156,54 @@ String normalizeGoogleInteractionsEndpoint(
     return '$endpoint/v1beta/interactions';
   }
   return '$endpoint/interactions';
+}
+
+/// 发送 JSON POST 请求并按状态码映射异常，返回解码后的 JSON 对象。
+Future<Map<String, dynamic>>
+postJsonObjectWithStatusMapping<TException extends Object>({
+  required http.Client client,
+  required Uri uri,
+  required Map<String, String> headers,
+  required Map<String, dynamic> body,
+  required Duration timeout,
+  required String Function(int statusCode) statusPrefixBuilder,
+  required String invalidJsonMessage,
+  required String timeoutMessage,
+  required String failurePrefix,
+  required TException Function(String message, {int? statusCode})
+  exceptionBuilder,
+}) async {
+  try {
+    final resp = await client
+        .post(uri, headers: headers, body: jsonEncode(body))
+        .timeout(timeout);
+    final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
+    if (resp.statusCode != 200) {
+      final detail = extractHttpErrorMessage(
+        text,
+        trimMessage: true,
+        allowEmptyMessage: true,
+        maxFallbackLength: 160,
+        truncationSuffix: '…',
+      );
+      final prefix = statusPrefixBuilder(resp.statusCode);
+      throw exceptionBuilder(
+        detail.isNotEmpty ? '$prefix: $detail' : prefix,
+        statusCode: resp.statusCode,
+      );
+    }
+    final decoded = jsonDecode(text);
+    if (decoded is! Map<String, dynamic>) {
+      throw exceptionBuilder(invalidJsonMessage);
+    }
+    return decoded;
+  } on TException {
+    rethrow;
+  } on TimeoutException {
+    throw exceptionBuilder(timeoutMessage);
+  } catch (e) {
+    throw exceptionBuilder('$failurePrefix: $e');
+  }
 }
 
 /// 格式化单个 JSON 错误字段（字符串或包含 `message` / `status` 的对象）。

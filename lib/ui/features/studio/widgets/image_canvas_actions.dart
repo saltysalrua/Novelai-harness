@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pasteboard/pasteboard.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
@@ -24,6 +22,9 @@ import 'package:novelai_harness/ui/features/studio/widgets/clipboard_image_actio
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/palette_inspector_dialog.dart';
+import 'package:pasteboard/pasteboard.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 export 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 

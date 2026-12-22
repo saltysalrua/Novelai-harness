@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
@@ -23,7 +25,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_apply_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_card.dart';
@@ -35,12 +36,13 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_d
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_series_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
+part 'prompt_library/prompt_library_galleries.dart';
+
 /// 词库全屏沉浸式管理器视图：
 /// 单一开放画布 + 顶部内联分类筛选 + 原始比例瀑布流，彻底消除冗余框与分割线。
 
 part 'prompt_library/prompt_library_toolbar.dart';
 part 'prompt_library/prompt_library_toolbar_controls.dart';
-part 'prompt_library/prompt_library_galleries.dart';
 
 class PromptLibraryView extends StatefulWidget {
   final StudioViewModel viewModel;

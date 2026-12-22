@@ -223,39 +223,42 @@ class _ModelGridSection extends StatefulWidget {
 
 class _ModelGridSectionState extends State<_ModelGridSection> {
   final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   ModelSortMode _sortMode = ModelSortMode.nameAsc;
 
   /// 仅显示绘图模型 (图像输出能力) 过滤开关
   bool _imageOnly = false;
 
   List<LlmModelConfig>? _cachedSourceModels;
+  int _cachedSourceLength = -1;
   String? _cachedQuery;
   ModelSortMode? _cachedSortMode;
   bool? _cachedImageOnly;
   List<LlmModelConfig> _cachedVisible = const [];
 
   @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(_onSearchChanged);
-  }
-
-  @override
   void dispose() {
-    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    if (mounted) setState(() {});
+  void _onSearchChanged(String raw) {
+    final next = raw.trim().toLowerCase();
+    if (next == _searchQuery) return;
+    setState(() => _searchQuery = next);
+  }
+
+  void _onSearchClear() {
+    if (_searchQuery.isEmpty) return;
+    setState(() => _searchQuery = '');
   }
 
   /// 按搜索词过滤 + 绘图过滤 + 按排序模式整理后的可见模型列表 (带缓存避免无关重建重复排序)
   List<LlmModelConfig> get _visibleModels {
     final source = widget.provider.models;
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchQuery;
     if (identical(_cachedSourceModels, source) &&
+        _cachedSourceLength == source.length &&
         _cachedQuery == query &&
         _cachedSortMode == _sortMode &&
         _cachedImageOnly == _imageOnly) {
@@ -272,6 +275,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       filtered = filtered.where((m) => m.imageOutput);
     }
     _cachedSourceModels = source;
+    _cachedSourceLength = source.length;
     _cachedQuery = query;
     _cachedSortMode = _sortMode;
     _cachedImageOnly = _imageOnly;
@@ -315,8 +319,9 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
         hintText: l10n.settingsSearchModelHint,
         height: SettingsMetrics.toolbarHeight,
         fontSize: 12,
-        debounceDuration: Duration.zero,
-        onChanged: (_) {},
+        debounceDuration: const Duration(milliseconds: 150),
+        onChanged: _onSearchChanged,
+        onClear: _onSearchClear,
       ),
     );
     final sortDropdown = AppDropdown<ModelSortMode>(

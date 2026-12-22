@@ -5,6 +5,7 @@ class _LoadedDanbooruIndex {
   final DanbooruVectorIndexInfo info;
   final List<String> tags;
   final Int32List counts;
+  final Float64List popBoosts;
   final Uint8List categories;
   final List<String> zhNames;
   final Float32List? scales;
@@ -16,6 +17,7 @@ class _LoadedDanbooruIndex {
     required this.info,
     required this.tags,
     required this.counts,
+    required this.popBoosts,
     required this.categories,
     required this.zhNames,
     required this.scales,
@@ -31,6 +33,26 @@ class _ScanCandidate {
   final double finalScore;
 
   const _ScanCandidate(this.index, this.rawSim, this.finalScore);
+}
+
+class _WorkerScanHit {
+  final int index;
+  final double rawSim;
+  final double finalScore;
+  final String tag;
+  final String zhName;
+  final int category;
+  final int count;
+
+  const _WorkerScanHit({
+    required this.index,
+    required this.rawSim,
+    required this.finalScore,
+    required this.tag,
+    required this.zhName,
+    required this.category,
+    required this.count,
+  });
 }
 
 /// NHVEC1 量化向量包编解码器（纯 Dart，与 tool/build_danbooru_vector_index.py 字节级一致）
@@ -285,6 +307,7 @@ class NhvecCodec {
     final count = info.count;
     final tags = List<String>.filled(count, '', growable: false);
     final counts = Int32List(count);
+    final popBoosts = Float64List(count);
     final categories = Uint8List(count);
     final zhNames = List<String>.filled(count, '', growable: false);
 
@@ -295,7 +318,9 @@ class NhvecCodec {
     for (var i = 0; i < count; i++) {
       final f = lines[i].split('\t');
       tags[i] = f.isNotEmpty ? f[0] : '';
-      counts[i] = f.length > 1 ? (int.tryParse(f[1]) ?? 0) : 0;
+      final c = f.length > 1 ? (int.tryParse(f[1]) ?? 0) : 0;
+      counts[i] = c;
+      popBoosts[i] = c > 0 ? math.log(c + 1) * 0.008 : 0.0;
       categories[i] = f.length > 2 ? (int.tryParse(f[2]) ?? 0) : 0;
       zhNames[i] = f.length > 3 ? f[3] : '';
     }
@@ -333,6 +358,7 @@ class NhvecCodec {
       info: info,
       tags: tags,
       counts: counts,
+      popBoosts: popBoosts,
       categories: categories,
       zhNames: zhNames,
       scales: scales,
@@ -341,39 +367,4 @@ class NhvecCodec {
       rowBytes: rowBytes,
     );
   }
-}
-
-/// 顶层后台解包函数（供 compute 在独立 Isolate 中执行，避免阻塞 UI 帧）
-_LoadedDanbooruIndex _decodeIndexFromFileIsolate(String filePath) {
-  final file = File(filePath);
-  final raw = file.readAsBytesSync();
-  return NhvecCodec._decode(raw, fileSizeBytes: raw.length);
-}
-
-/// 后台 Isolate 校验、解压并原子落盘 `.nhvec` 索引文件（避免主线程冻结）
-_LoadedDanbooruIndex _installIndexFileIsolate(
-  ({String sourcePath, String targetPath}) args,
-) {
-  final raw = File(args.sourcePath).readAsBytesSync();
-  final plain = NhvecCodec.maybeGunzip(raw);
-  final decoded = NhvecCodec._decode(plain, fileSizeBytes: plain.length);
-
-  final targetDir = Directory(p.dirname(args.targetPath));
-  if (!targetDir.existsSync()) {
-    targetDir.createSync(recursive: true);
-  }
-  final tmpPath =
-      '${args.targetPath}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp';
-  final tmpFile = File(tmpPath);
-  try {
-    tmpFile.writeAsBytesSync(plain, flush: true);
-    // 直接原子重命名覆盖目标文件，不先删旧文件避免崩溃丢库
-    tmpFile.renameSync(args.targetPath);
-  } catch (_) {
-    try {
-      if (tmpFile.existsSync()) tmpFile.deleteSync();
-    } catch (_) {}
-    rethrow;
-  }
-  return decoded;
 }

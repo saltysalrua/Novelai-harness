@@ -58,10 +58,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                             match.isSeries ||
                             (match.entry != null &&
                                 match.entry!.hasSeries &&
-                                resolveSeriesSiblings(
-                                  match.entry!,
-                                  widget.viewModel.library.entries,
-                                ).isNotEmpty),
+                                widget.viewModel.library.mentionIndex
+                                    .hasSeriesSiblings(match.entry!)),
                         tooltip: buildLibraryMentionTooltip(
                           context,
                           entry: match.entry,
@@ -150,6 +148,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                       _mutateState(
                         () => _pendingAttachments.remove(attachment),
                       );
+                      _syncComposerNotifiers();
                     },
                   ),
                 ),
@@ -221,12 +220,14 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
     if (cursor >= 1) {
       final mention = extractActiveCharacterMention(text, cursor);
       if (mention != null) {
-        final entries = widget.viewModel.library.entries;
+        final mentionIndex = widget.viewModel.library.mentionIndex;
+        final entries = mentionIndex.entries;
         final List<MentionSuggestionItem> matched;
         if (_expandedMentionSeries != null) {
           final freshMembers = resolveSeriesEntries(
             _expandedMentionSeries!.name,
             entries,
+            index: mentionIndex,
           );
           if (freshMembers.isEmpty) {
             _expandedMentionSeries = null;
@@ -234,6 +235,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
               mention.query,
               entries,
               categoryFilter: _mentionCategoryFilter,
+              index: mentionIndex,
             );
           } else {
             final freshGroup = PromptLibrarySeriesGroup(
@@ -257,6 +259,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             mention.query,
             entries,
             categoryFilter: _mentionCategoryFilter,
+            index: mentionIndex,
           );
         }
 
@@ -459,14 +462,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
         _mentionCategoryFilter == null) {
       return const SizedBox.shrink();
     }
-    final allEntries = widget.viewModel.library.entries;
-    final categories = <String>[];
-    final seenCats = <String>{};
-    for (final e in allEntries) {
-      final cat = e.category.trim();
-      if (cat.isNotEmpty && seenCats.add(cat)) categories.add(cat);
-    }
-    final hasSeries = groupEntriesBySeries(allEntries).any((g) => g.count >= 2);
+    final mentionIndex = widget.viewModel.library.mentionIndex;
+    final categories = mentionIndex.categories;
+    final hasSeries = mentionIndex.hasMultiEntrySeries;
 
     final Widget panel = _suggestions.isNotEmpty
         ? SlashSuggestionPanel(
@@ -534,5 +532,117 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
         ),
       ),
     );
+  }
+
+  void _scheduleImplicitMatchRefresh(String serialized) {
+    _implicitMatchDebounceTimer?.cancel();
+    if (serialized.trim().isEmpty) {
+      _implicitMatchDebounceTimer = null;
+      _refreshImplicitMatches(serializedText: serialized);
+      return;
+    }
+    _implicitMatchDebounceTimer = Timer(
+      _AgentChatInputBarState._implicitMatchDebounce,
+      () {
+        _implicitMatchDebounceTimer = null;
+        if (!mounted) return;
+        _refreshImplicitMatches(serializedText: serialized);
+      },
+    );
+  }
+
+  void _refreshImplicitMatches({bool notify = true, String? serializedText}) {
+    _cancelImplicitMatchDebounce();
+    final serialized = serializedText ?? _inputController.toSerializedText();
+    final mentionIndex = widget.viewModel.library.mentionIndex;
+    final next = previewImplicitLibraryMatches(
+      serialized,
+      mentionIndex.entries,
+      suppressedKeys: _suppressedImplicitKeys,
+      index: mentionIndex,
+    );
+    var changed = next.length != _implicitMatches.length;
+    if (!changed) {
+      for (var i = 0; i < next.length; i++) {
+        if (next[i].key != _implicitMatches[i].key) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return;
+    if (notify && mounted) {
+      _mutateState(() => _implicitMatches = next);
+    } else {
+      _implicitMatches = next;
+    }
+    _syncComposerNotifiers(serialized: serialized);
+  }
+
+  Future<void> _handleMentionChipTap(
+    int tokenIndex,
+    String rawToken,
+    BuildContext chipContext,
+  ) async {
+    if (!mounted) return;
+    await showAnchoredPopover<void>(
+      context: chipContext,
+      preferAbove: true,
+      maxWidth: 320,
+      maxHeight: 380,
+      builder: (_) => MentionChipPopoverSheet(
+        rawToken: rawToken,
+        allEntries: widget.viewModel.library.entries,
+        onSwapToken: (nextToken) {
+          _inputController.replaceTokenAt(tokenIndex, nextToken);
+          _inputFocusNode.requestFocus();
+          _scheduleRevealCaret();
+        },
+        onAppendToken: (token) {
+          _inputController.appendMentionAtCursor(token);
+          _inputFocusNode.requestFocus();
+          _scheduleRevealCaret();
+        },
+        onRemove: () {
+          _inputController.removeTokenAt(tokenIndex);
+          _inputFocusNode.requestFocus();
+        },
+      ),
+    );
+  }
+
+  Future<void> _openLibraryMentionPicker(BuildContext anchorContext) async {
+    if (!mounted) return;
+    _mutateState(() => _libraryPickerOpen = true);
+    try {
+      await showAnchoredPopover<void>(
+        context: anchorContext,
+        preferAbove: true,
+        maxWidth: 360,
+        maxHeight: 440,
+        builder: (_) => ListenableBuilder(
+          listenable: widget.viewModel.promptLibraryNotifier,
+          builder: (context, _) => LibraryMentionPickerSheet(
+            entries: widget.viewModel.library.entries,
+            referencedTokensProvider: () =>
+                _inputController.referencedNormalizedTokens(),
+            onToggleToken: (token) {
+              final ref = _inputController.referencedNormalizedTokens();
+              if (ref.contains(token.trim().toLowerCase())) {
+                _inputController.removeMentionByToken(token);
+              } else {
+                _inputController.appendMentionAtCursor(token);
+              }
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _mutateState(() => _libraryPickerOpen = false);
+        _inputFocusNode.requestFocus();
+        _scheduleRevealCaret();
+      }
+    }
   }
 }

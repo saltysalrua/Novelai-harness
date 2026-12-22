@@ -1,10 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -14,6 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -21,7 +21,6 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 
 /// 词库画廊中的系列收纳堆叠卡片：
 /// - 展示 1~4 张成员拼贴预览图、系列名、成员数与分类构成
@@ -617,7 +616,6 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                         height: 30,
                         child: AppSearchField(
                           hintText: l10n.librarySearchHint,
-                          debounceDuration: Duration.zero,
                           onChanged: (v) => setState(() => _searchQuery = v),
                         ),
                       );
@@ -850,7 +848,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                       _selectedIds.isEmpty &&
                       _originalIds.isEmpty)
               ? null
-              : () => _submit(),
+              : _submit,
         ),
       ],
     );
