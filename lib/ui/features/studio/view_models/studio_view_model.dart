@@ -151,6 +151,9 @@ class StudioViewModel extends ChangeNotifier
       _sessionLog.saveContextState(_harness.exportContextState());
       chat.notifyMessagesChanged();
     };
+    _harness.onMessagesUpdated = () {
+      chat.notifyMessagesChanged();
+    };
     _harness.onCompactionUsage = (usage, model) {
       final provider = _config.llmProviders
           .where((p) => p.id == _config.compactionProviderId)
@@ -674,9 +677,16 @@ class StudioViewModel extends ChangeNotifier
           );
           if (_disposed) return;
         }
-      } else if (!newConfig.enableImagePersistence &&
-          newConfig.saveDirectory.isNotEmpty) {
-        board.discardLayout();
+      } else {
+        await _repository.trimHistory(
+          maxImages: newConfig.maxPersistentImages,
+          saveDir: newConfig.saveDirectory,
+        );
+        if (_disposed) return;
+        if (!newConfig.enableImagePersistence &&
+            newConfig.saveDirectory.isNotEmpty) {
+          board.discardLayout();
+        }
       }
     }
 

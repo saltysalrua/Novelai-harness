@@ -49,6 +49,7 @@ extension AgentContext on AgentHarness {
     provider?.close();
     compactionProvider?.close();
     onContextChanged = null;
+    onMessagesUpdated = null;
     onCompactionUsage = null;
   }
 

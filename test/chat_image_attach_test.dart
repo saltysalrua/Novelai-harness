@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -50,7 +51,12 @@ class _MockSessionRecorder implements SessionRecorder {
   String? get sessionId => null;
 
   @override
-  void recordMessage(AgentMessage message, {String? provider, String? model}) {
+  void recordMessage(
+    AgentMessage message, {
+    String? provider,
+    String? model,
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
+  }) {
     recorded.add(message);
   }
 
@@ -449,6 +455,35 @@ void main() {
       // 文件头解析成功 → 存在 AspectRatio 预留布局，滚动不跳动
       expect(find.byType(AspectRatio), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+    });
+  });
+
+  group('processImageAttachment fallback decode-time downsampling', () {
+    test(
+      'BMP (unsupported by probeImageHeaderSize) downsamples via decodeResizedImage fallback',
+      () async {
+        final largeBmpImg = img.Image(width: 2048, height: 1024);
+        img.fill(largeBmpImg, color: img.ColorRgb8(90, 160, 210));
+        final bmpBytes = Uint8List.fromList(img.encodeBmp(largeBmpImg));
+
+        // Confirm it takes the fallback branch (probeImageHeaderSize returns null for BMP).
+        expect(probeImageHeaderSize(bmpBytes), isNull);
+
+        final processed = await processImageAttachment(bmpBytes);
+        expect(processed, isNotNull);
+        final outSize = probeImageHeaderSize(processed!.bytes);
+        expect(outSize, isNotNull);
+        expect(outSize!.width, equals(kChatImageMaxSide));
+        expect(outSize.height, equals(512));
+      },
+    );
+
+    test('invalid or empty bytes return null', () async {
+      expect(await processImageAttachment(Uint8List(0)), isNull);
+      expect(
+        await processImageAttachment(Uint8List.fromList([1, 2, 3, 4, 5])),
+        isNull,
+      );
     });
   });
 }
