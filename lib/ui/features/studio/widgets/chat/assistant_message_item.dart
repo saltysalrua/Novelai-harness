@@ -4,7 +4,7 @@ import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart'
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart'
     show AgentMarkdownBody;
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_process_timeline.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';

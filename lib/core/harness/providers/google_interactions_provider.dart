@@ -13,7 +13,7 @@ import 'package:novelai_harness/core/harness/providers/provider_http_transport.d
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 
 part 'google_interactions_parser.dart';
 

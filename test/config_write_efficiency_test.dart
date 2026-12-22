@@ -7,6 +7,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
+import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -644,6 +646,48 @@ void main() {
         isNot(contains('new_unsaved_key')),
       );
     });
+
+    test(
+      'ConfigSecretCoordinator migrates legacy secret, diffs writes, and handles secret maps',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(ConfigStorageKeys.novelAiKey, 'legacy-nai-token');
+        final secretMap = <String, String>{};
+        final unconfirmed = <String>{};
+        final coordinator = ConfigSecretCoordinator(
+          secretStore: _InMemorySecretStore(secretMap),
+          unconfirmedPreferenceKeys: unconfirmed,
+          enqueueWrite: <T>(Future<T> Function() action) => action(),
+        );
+
+        final migrated = await coordinator.readOrMigrateSecret(
+          prefs,
+          ConfigStorageKeys.novelAiKey,
+        );
+        expect(migrated, 'legacy-nai-token');
+        expect(secretMap[ConfigStorageKeys.novelAiKey], 'legacy-nai-token');
+        expect(prefs.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
+
+        final headers = await coordinator.readOrMigrateSecretMap(
+          ConfigStorageKeys.mcpServerHeadersSecretKey('srv1'),
+          const {'Authorization': 'Bearer test'},
+        );
+        expect(headers, const {'Authorization': 'Bearer test'});
+        expect(
+          secretMap[ConfigStorageKeys.mcpServerHeadersSecretKey('srv1')],
+          isNotNull,
+        );
+
+        await coordinator.saveChangedSecret(
+          ConfigStorageKeys.novelAiKey,
+          'legacy-nai-token',
+        );
+        expect(unconfirmed, isEmpty);
+
+        await coordinator.saveChangedSecret(ConfigStorageKeys.novelAiKey, '');
+        expect(secretMap.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
+      },
+    );
   });
 }
 

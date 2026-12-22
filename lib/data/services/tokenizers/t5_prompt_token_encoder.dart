@@ -1,7 +1,7 @@
 import 'package:dart_sentencepiece_tokenizer/dart_sentencepiece_tokenizer.dart';
 import 'package:flutter/services.dart';
 
-import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/tokenizers/prompt_token_encoder.dart';
 
 SentencePieceTokenizer _parseT5Tokenizer(IsolateBytes payload) {

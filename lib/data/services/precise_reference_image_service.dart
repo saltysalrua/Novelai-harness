@@ -19,7 +19,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 /// V5 桶裁切几何结果
 class V5BucketCropPlan {

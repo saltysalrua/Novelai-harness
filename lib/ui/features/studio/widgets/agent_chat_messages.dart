@@ -1,27 +1,22 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderProxyBox, Selectable, SelectionRegistrar;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-// markdown 只作为 flutter_markdown_plus 的传递依赖出现，这里只用它的元素类型。
-// ignore: depend_on_referenced_packages
-import 'package:markdown/markdown.dart' as md;
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_message_rows.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart';
 
 export 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_message_rows.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart';
+export 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart';
 
 part 'chat/agent_chat_streaming_markdown.dart';
 

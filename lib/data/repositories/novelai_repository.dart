@@ -13,7 +13,7 @@ import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
     show MediaGalleryExportFn;
 import 'package:novelai_harness/data/services/skia_image_codec.dart'

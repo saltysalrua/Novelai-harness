@@ -19,7 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 
 /// 词库画廊中的系列收纳堆叠卡片：
 /// - 展示 1~4 张成员拼贴预览图、系列名、成员数与分类构成

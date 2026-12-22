@@ -8,7 +8,7 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/img2img_image_service.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/precise_reference_image_service.dart';
 import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 

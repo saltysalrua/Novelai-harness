@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
-import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 统一文本向量化 (Embedding) 客户端

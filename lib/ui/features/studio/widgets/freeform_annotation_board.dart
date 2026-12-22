@@ -5,23 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
-import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
-import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
-import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
-import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_overlays.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_surface.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
 
 /// 画布中心基准点 (6000x6000 视口高性能画板)
 const double kBoardCanvasSize = 6000.0;
@@ -453,303 +445,80 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                         fit: StackFit.expand,
                         children: [
                           // 1. 无限大画布 InteractiveViewer (支持全向无界漫游与鼠标光标不动点缩放)
-                          Listener(
+                          BoardCanvasSurface(
+                            viewModel: viewModel,
+                            boardData: boardData,
+                            transformController: _transformController,
+                            canvasSize: kBoardCanvasSize,
+                            minScale: kBoardMinScale,
+                            maxScale: kBoardMaxScale,
+                            toolMode: _toolMode,
+                            isPanMode: _isPanMode,
+                            isWireDragging: _isWireDragging,
+                            imageViewport: _imageViewport,
+                            liveOverlays: _liveOverlays,
+                            wireDrag: _wireDrag,
+                            wireRepaintListenable: _wireRepaintListenable,
+                            liveApi: _liveApi,
+                            focusedNoteIds: _focusedNoteIds,
                             onPointerSignal: _handlePointerSignal,
-                            onPointerDown: (e) {
-                              _boardPointers.add(e.pointer);
-                              if (_boardPointers.length > 1) {
-                                // 漫游工具也必须让双指交给 scale，而非叠加两份位移。
-                                _isBoardDragging = false;
-                              } else if (e.buttons == kSecondaryMouseButton ||
-                                  e.buttons == kMiddleMouseButton ||
-                                  _isSpacePressed ||
-                                  _isPanMode) {
-                                _isBoardDragging = true;
-                              }
-                            },
-                            onPointerMove: (e) {
-                              if (_isBoardDragging && _wireDrag.value == null) {
-                                final currentMatrix =
-                                    _transformController.value;
-                                final newMatrix = Matrix4.copy(currentMatrix);
-                                newMatrix.storage[12] += e.localDelta.dx;
-                                newMatrix.storage[13] += e.localDelta.dy;
-                                _transformController.value = newMatrix;
-                              }
-                            },
-                            onPointerUp: (e) {
-                              _boardPointers.remove(e.pointer);
-                              _isBoardDragging = false;
-                            },
-                            onPointerCancel: (e) {
-                              _boardPointers.remove(e.pointer);
-                              _isBoardDragging = false;
-                            },
-                            child: InteractiveViewer(
-                              transformationController: _transformController,
-                              // 关键：不把子树压到视口大小，否则 6000x6000 画布内
-                              // 所有节点的命中测试全部失效 (卡片不可拖/删/圈选)
-                              constrained: false,
-                              boundaryMargin: const EdgeInsets.all(
-                                double.infinity,
-                              ),
-                              minScale: kBoardMinScale,
-                              maxScale: kBoardMaxScale,
-                              panEnabled: false,
-                              scaleEnabled: false,
-                              child: AppScaleGestureRegion(
-                                multitouchOnly: true,
-                                onScaleStart: _handleBoardScaleStart,
-                                onScaleUpdate: _handleBoardScaleUpdate,
-                                onScaleEnd: _handleBoardScaleEnd,
-                                child: Container(
-                                  width: kBoardCanvasSize,
-                                  height: kBoardCanvasSize,
-                                  color: colors.canvasBackground,
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      // 网格点阵放入独立 RepaintBoundary 兄弟层，拖拽/缩放卡片时不再标脏重绘网格
-                                      Positioned.fill(
-                                        child: IgnorePointer(
-                                          child: RepaintBoundary(
-                                            child: CustomPaint(
-                                              isComplex: true,
-                                              painter: BoardGridPainter(
-                                                dotColor: colors.borderHover,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      // 背景保留单指漫游 → 加指捏合的连续手势。
-                                      // 节点上的双指则交给上层 multitouchOnly 入口；
-                                      // 二者通过竞技场互斥，不重复写入矩阵。
-                                      Positioned.fill(
-                                        child: AppScaleGestureRegion(
-                                          onTap: () => viewModel.board
-                                              .selectAnnotationId(null),
-                                          onScaleStart: _handleBoardScaleStart,
-                                          onScaleUpdate:
-                                              _handleBoardScaleUpdate,
-                                          onScaleEnd: _handleBoardScaleEnd,
-                                          child: const SizedBox.expand(),
-                                        ),
-                                      ),
+                            onPointerDown: _handleBoardPointerDown,
+                            onPointerMove: _handleBoardPointerMove,
+                            onPointerUp: _handleBoardPointerUpOrCancel,
+                            onPointerCancel: _handleBoardPointerUpOrCancel,
+                            onScaleStart: _handleBoardScaleStart,
+                            onScaleUpdate: _handleBoardScaleUpdate,
+                            onScaleEnd: _handleBoardScaleEnd,
+                            onStartWireFromImage: _beginWireDragFromImage,
+                            onStartWireFromNote: _beginWireDragFromNote,
+                            onUpdateWire: _updateWireFromGlobal,
+                            onEndWire: _endWireDrag,
+                          ),
 
-                                      ValueListenableBuilder<
-                                        ({Rect bounds, double scale})
-                                      >(
-                                        valueListenable: _imageViewport,
-                                        builder: (context, viewport, _) => Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            for (final imgNode
-                                                in boardData.imageNodes)
-                                              if (viewport.bounds.overlaps(
-                                                    Rect.fromLTWH(
-                                                      imgNode.offset.dx,
-                                                      imgNode.offset.dy,
-                                                      imgNode.width,
-                                                      imgNode.height + 32,
-                                                    ),
-                                                  ) ||
-                                                  _liveOverlays
-                                                      .value
-                                                      .nodeOffsets
-                                                      .containsKey(
-                                                        imgNode.id,
-                                                      ) ||
-                                                  _liveOverlays.value.nodeSizes
-                                                      .containsKey(imgNode.id))
-                                                BoardImageCard(
-                                                  key: ValueKey(imgNode.id),
-                                                  viewModel: viewModel,
-                                                  imageNode: imgNode,
-                                                  decodeScale: viewport.scale,
-                                                  toolMode: _toolMode,
-                                                  isPanMode: _isPanMode,
-                                                  isWireDragging:
-                                                      _isWireDragging,
-                                                  live: _liveApi,
-                                                  onStartWireFromImage:
-                                                      (anchor) =>
-                                                          _beginWireDragFromImage(
-                                                            imgNode.id,
-                                                            anchor,
-                                                          ),
-                                                  onUpdateWire:
-                                                      _updateWireFromGlobal,
-                                                  onEndWire: _endWireDrag,
-                                                ),
-
-                                            // 1.2 便利贴节点渲染 (与图片卡共用视口裁剪，拖拽/缩放/聚焦时保活)
-                                            for (final noteNode
-                                                in boardData.noteNodes)
-                                              if (viewport.bounds.overlaps(
-                                                    Rect.fromLTWH(
-                                                      noteNode.offset.dx,
-                                                      noteNode.offset.dy,
-                                                      noteNode.width,
-                                                      noteNode.height,
-                                                    ),
-                                                  ) ||
-                                                  _liveOverlays
-                                                      .value
-                                                      .nodeOffsets
-                                                      .containsKey(
-                                                        noteNode.id,
-                                                      ) ||
-                                                  _liveOverlays.value.nodeSizes
-                                                      .containsKey(
-                                                        noteNode.id,
-                                                      ) ||
-                                                  _focusedNoteIds.contains(
-                                                    noteNode.id,
-                                                  ))
-                                                BoardNoteCard(
-                                                  key: ValueKey(noteNode.id),
-                                                  controller: viewModel.board,
-                                                  noteNode: noteNode,
-                                                  live: _liveApi,
-                                                  onFocusChanged: (hasFocus) {
-                                                    if (hasFocus) {
-                                                      _focusedNoteIds.add(
-                                                        noteNode.id,
-                                                      );
-                                                    } else {
-                                                      _focusedNoteIds.remove(
-                                                        noteNode.id,
-                                                      );
-                                                    }
-                                                  },
-                                                  onStartWireFromNote:
-                                                      (anchor) =>
-                                                          _beginWireDragFromNote(
-                                                            noteNode.id,
-                                                            anchor,
-                                                          ),
-                                                  onUpdateWire:
-                                                      _updateWireFromGlobal,
-                                                  onEndWire: _endWireDrag,
-                                                ),
-                                          ],
-                                        ),
-                                      ),
-
-                                      // 1.3 连线前景层隔离在独立 RepaintBoundary，拖拽时零波及卡片/网格
-                                      Positioned.fill(
-                                        child: IgnorePointer(
-                                          child: RepaintBoundary(
-                                            child: CustomPaint(
-                                              painter: BoardWirePainter(
-                                                boardData: boardData,
-                                                liveOverlays: _liveOverlays,
-                                                wireDrag: _wireDrag,
-                                                dragColor: colors.primary,
-                                                repaint: _wireRepaintListenable,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                          // 2. 拖入指示器 + 顶部工具坞 + 底部操作坞
+                          BoardFloatingOverlays(
+                            viewModel: viewModel,
+                            isDraggingExternalOver: _isDraggingExternalOver,
+                            isInternalDragOver: isInternalDragOver,
+                            toolMode: _toolMode,
+                            isPanMode: _isPanMode,
+                            onToolModeChanged: (mode) {
+                              setState(() {
+                                _toolMode = mode;
+                                _isPanMode = false;
+                              });
+                            },
+                            onPanModeToggled: () {
+                              setState(() {
+                                _isPanMode = !_isPanMode;
+                              });
+                            },
+                            onResetView: () =>
+                                _centerViewport(constraints.biggest),
+                            onAddNote: () {
+                              final pos = _localToBoard(
+                                Offset(
+                                  constraints.maxWidth / 2 + 100,
+                                  constraints.maxHeight / 2 - 50,
                                 ),
+                              );
+                              viewModel.board.addNoteNode(position: pos);
+                            },
+                            onImportImage: () => pickAndImportReferenceImage(
+                              context,
+                              viewModel,
+                              dropPosition: _localToBoard(
+                                const Offset(400, 300),
                               ),
                             ),
-                          ),
-
-                          // 2. 拖入高亮指示器 (外部文件或内部 History 拖入)
-                          AppDropTargetOverlay(
-                            isDragging:
-                                _isDraggingExternalOver || isInternalDragOver,
-                            title: isInternalDragOver
-                                ? context.l10n.boardDropInternalHint
-                                : context.l10n.boardDropExternalHint,
-                          ),
-
-                          // 3. 顶部居中浮动工具坞
-                          Positioned(
-                            top: 14,
-                            left: 12,
-                            right: 12,
-                            child: Center(
-                              child: BoardAnnotationToolbar(
-                                toolMode: _toolMode,
-                                isPanMode: _isPanMode,
-                                onToolModeChanged: (mode) {
-                                  setState(() {
-                                    _toolMode = mode;
-                                    _isPanMode = false;
-                                  });
-                                },
-                                onPanModeToggled: () {
-                                  setState(() {
-                                    _isPanMode = !_isPanMode;
-                                  });
-                                },
-                                onResetView: () =>
-                                    _centerViewport(constraints.biggest),
-                                onAddNote: () {
-                                  final pos = _localToBoard(
-                                    Offset(
-                                      constraints.maxWidth / 2 + 100,
-                                      constraints.maxHeight / 2 - 50,
-                                    ),
-                                  );
-                                  viewModel.board.addNoteNode(position: pos);
-                                },
-                                onImportImage: () =>
-                                    pickAndImportReferenceImage(
-                                      context,
-                                      viewModel,
-                                      dropPosition: _localToBoard(
-                                        const Offset(400, 300),
-                                      ),
-                                    ),
-                                onPasteImage: _handlePaste,
-                                onPickHistoryReference:
-                                    MediaQuery.sizeOf(context).width < 900
-                                    ? () => _showMobileHistoryReferenceSheet(
-                                        context,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-
-                          // 4. 底部右下角操作浮动坞
-                          Positioned(
-                            bottom: 18,
-                            right: 18,
-                            child: AppFloatingDock(
-                              padding: const EdgeInsets.all(4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AppActionButton(
-                                    icon: Icons.close_rounded,
-                                    label: context.l10n.boardExitAnnotation,
-                                    variant: AppActionButtonVariant.ghost,
-                                    onPressed: () => viewModel.board
-                                        .setAnnotatingImage(false),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  AppActionButton(
-                                    icon: Icons.smart_toy_outlined,
-                                    label: context.l10n.boardSendAllToAi,
-                                    variant: AppActionButtonVariant.primary,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 9,
-                                    ),
-                                    onPressed: () =>
-                                        viewModel.board.sendAnnotationsToChat(),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            onPasteImage: _handlePaste,
+                            onPickHistoryReference:
+                                MediaQuery.sizeOf(context).width < 900
+                                ? () => showMobileBoardHistoryReferenceSheet(
+                                    context,
+                                    viewModel,
+                                  )
+                                : null,
                           ),
                         ],
                       ),
@@ -764,105 +533,32 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     );
   }
 
-  // ------------------------- 窄屏历史参考图选择器 -------------------------
+  void _handleBoardPointerDown(PointerDownEvent e) {
+    _boardPointers.add(e.pointer);
+    if (_boardPointers.length > 1) {
+      // 漫游工具也必须让双指交给 scale，而非叠加两份位移。
+      _isBoardDragging = false;
+    } else if (e.buttons == kSecondaryMouseButton ||
+        e.buttons == kMiddleMouseButton ||
+        _isSpacePressed ||
+        _isPanMode) {
+      _isBoardDragging = true;
+    }
+  }
 
-  Future<void> _showMobileHistoryReferenceSheet(BuildContext context) {
-    final gallery = widget.viewModel.canvas.gallery;
-    final selectedId = widget.viewModel.canvas.selectedImage?.id;
-    final colors = context.colors;
-    final l10n = context.l10n;
+  void _handleBoardPointerMove(PointerMoveEvent e) {
+    if (_isBoardDragging && _wireDrag.value == null) {
+      final currentMatrix = _transformController.value;
+      final newMatrix = Matrix4.copy(currentMatrix);
+      newMatrix.storage[12] += e.localDelta.dx;
+      newMatrix.storage[13] += e.localDelta.dy;
+      _transformController.value = newMatrix;
+    }
+  }
 
-    return showAppBottomSheet<void>(
-      context: context,
-      maxHeightFactor: 0.65,
-      header: Row(
-        children: [
-          Icon(Icons.collections_outlined, size: 16, color: colors.primary),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              l10n.annotHistoryTitle.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          AppBadge.pill(
-            label: '${gallery.length}',
-            variant: AppBadgeVariant.primary,
-            fontSize: 11,
-          ),
-        ],
-      ),
-      builder: (sheetContext) {
-        if (gallery.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: AppEmptyState(
-              icon: Icons.photo_library_outlined,
-              title: l10n.annotHistoryEmpty,
-              isCompact: true,
-            ),
-          );
-        }
-        return GridView.builder(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 0.85,
-          ),
-          itemCount: gallery.length,
-          itemBuilder: (_, index) {
-            final item = gallery[index];
-            final isSelected = item.id == selectedId;
-            final thumb =
-                item.thumbnailBytes ??
-                (item.bytes.isNotEmpty ? item.bytes : null);
-            return InkWell(
-              onTap: () {
-                widget.viewModel.board.addImageNodeToBoard(item);
-                Navigator.of(sheetContext).pop();
-                showCanvasSnackBar(context, l10n.annotHistoryAddedAsReference);
-              },
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Container(
-                padding: const EdgeInsets.all(1.0),
-                decoration: BoxDecoration(
-                  color: colors.mutedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: isSelected ? colors.primary : colors.borderDefault,
-                    width: isSelected ? 2 : 1,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm - 1.0),
-                  child: thumb != null && thumb.isNotEmpty
-                      ? Image.memory(
-                          thumb,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          cacheWidth: 240,
-                        )
-                      : Icon(Icons.image_outlined, color: colors.textMuted),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+  void _handleBoardPointerUpOrCancel(PointerEvent e) {
+    _boardPointers.remove(e.pointer);
+    _isBoardDragging = false;
   }
 
   // ------------------------- 连线拖拽与落点命中 -------------------------
