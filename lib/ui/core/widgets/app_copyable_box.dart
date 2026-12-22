@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一只读内容展示容器 (AppCopyableBox)
@@ -213,9 +215,14 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
               ],
             ),
             if (widget.showCopyButton)
-              InkWell(
+              AppTactileSurface(
+                tier: AppTactileTier.button,
                 onTap: _handleCopy,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
+                hoverColor: _isCopied
+                    ? colors.success.withValues(alpha: 0.18)
+                    : colors.primary.withValues(alpha: 0.16),
+                semanticButton: true,
                 child: AnimatedContainer(
                   duration: AppMotion.resolveDuration(
                     context,

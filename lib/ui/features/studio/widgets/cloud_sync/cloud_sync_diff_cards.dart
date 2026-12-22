@@ -162,113 +162,100 @@ class _DiffItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: hasDetails ? onToggleExpand : null,
-              splashFactory: NoSplash.splashFactory,
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              hoverColor: colors.mutedBackground.withValues(alpha: 0.45),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stackControls = constraints.maxWidth < 520;
-                    final infoBlock = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          AppTactileSurface(
+            tier: AppTactileTier.row,
+            onTap: hasDetails ? onToggleExpand : null,
+            hoverColor: colors.mutedBackground.withValues(alpha: 0.45),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stackControls = constraints.maxWidth < 520;
+                final infoBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            AppBadge(
-                              label: badgeLabel,
-                              icon: badgeIcon,
-                              variant: badgeVariant,
-                              shape: AppBadgeShape.pill,
-                              animate: false,
-                              fontSize: 10.5,
-                            ),
-                            if (item.isSecret) ...[
-                              const SizedBox(width: 5),
-                              Icon(
-                                Icons.lock_outline_rounded,
-                                size: 13,
-                                color: colors.textMuted,
-                              ),
-                            ],
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isSkipped
-                                      ? colors.textMuted
-                                      : colors.textPrimary,
-                                  decoration: isSkipped
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                ),
-                              ),
-                            ),
-                            if (hasDetails)
-                              Icon(
-                                expanded
-                                    ? Icons.expand_less_rounded
-                                    : Icons.expand_more_rounded,
-                                size: 16,
-                                color: colors.textMuted,
-                              ),
-                          ],
+                        AppBadge(
+                          label: badgeLabel,
+                          icon: badgeIcon,
+                          variant: badgeVariant,
+                          shape: AppBadgeShape.pill,
+                          animate: false,
+                          fontSize: 10.5,
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _buildSubtitleLine(l10n),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    );
-
-                    final controls = interactive
-                        ? _buildResolutionControls(context)
-                        : null;
-
-                    if (controls == null) return infoBlock;
-                    if (stackControls) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          infoBlock,
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: controls,
+                        if (item.isSecret) ...[
+                          const SizedBox(width: 5),
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 13,
+                            color: colors.textMuted,
                           ),
                         ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(child: infoBlock),
-                        const SizedBox(width: 10),
-                        controls,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: isSkipped
+                                  ? colors.textMuted
+                                  : colors.textPrimary,
+                              decoration: isSkipped
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (hasDetails)
+                          Icon(
+                            expanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            size: 16,
+                            color: colors.textMuted,
+                          ),
                       ],
-                    );
-                  },
-                ),
-              ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _buildSubtitleLine(l10n),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                );
+
+                final controls = interactive
+                    ? _buildResolutionControls(context)
+                    : null;
+
+                if (controls == null) return infoBlock;
+                if (stackControls) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      infoBlock,
+                      const SizedBox(height: 8),
+                      Align(alignment: Alignment.centerRight, child: controls),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: infoBlock),
+                    const SizedBox(width: 10),
+                    controls,
+                  ],
+                );
+              },
             ),
           ),
           AppPanelReveal(
@@ -573,15 +560,12 @@ class _DiffValueBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (onSelectHeader != null)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onSelectHeader,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: header,
-                ),
+            AppTactilePressable(
+              tier: AppTactileTier.micro,
+              onTap: onSelectHeader,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: header,
               ),
             )
           else

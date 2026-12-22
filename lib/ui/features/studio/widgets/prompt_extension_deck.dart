@@ -617,8 +617,8 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
         onTap: () => _openMenu(triggerContext),
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        borderRadius: BorderRadius.circular(6),
-        focusBorderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
+        focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
         backgroundColor: colors.cardBackground,
         hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
         borderColor: colors.borderDefault,
@@ -679,7 +679,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: colors.mutedBackground,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
         border: Border.all(color: colors.borderDefault),
       ),
       child: Row(
@@ -721,14 +721,11 @@ class _StyleLibraryPickerButton extends StatelessWidget {
       maxWidth: 320,
       maxHeight: 340,
       builder: (popoverContext) {
-        final colors = popoverContext.colors;
         if (styleEntries.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            child: Text(
-              l10n.affixStylePresetsEmpty,
-              style: TextStyle(fontSize: 12, color: colors.textMuted),
-            ),
+          return AppEmptyState(
+            isCompact: true,
+            icon: Icons.palette_outlined,
+            title: l10n.affixStylePresetsEmpty,
           );
         }
         return SingleChildScrollView(

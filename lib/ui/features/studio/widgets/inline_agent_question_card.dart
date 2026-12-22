@@ -474,25 +474,22 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         for (var i = 0; i < total; i++) ...[
           if (i > 0) const SizedBox(width: 4),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            child: AppTactilePressable(
+              tier: AppTactileTier.micro,
               onTap: () => _goToPage(i),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: AnimatedContainer(
-                    duration: duration,
-                    curve: AppMotionCurves.smoothOut,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      color: i == activeIndex
-                          ? colors.primary
-                          : (_isQuestionAnswered(i)
-                                ? colors.primary.withValues(alpha: 0.42)
-                                : colors.borderSubtle),
-                    ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: AppMotionCurves.smoothOut,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    color: i == activeIndex
+                        ? colors.primary
+                        : (_isQuestionAnswered(i)
+                              ? colors.primary.withValues(alpha: 0.42)
+                              : colors.borderSubtle),
                   ),
                 ),
               ),

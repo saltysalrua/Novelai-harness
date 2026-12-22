@@ -345,10 +345,10 @@ BoxDecoration _canvasCardDecoration(
           ]
         : [
             BoxShadow(
-              color: isSelected
+              color: isSelected && !context.isDarkMode
                   ? colors.primary.withValues(alpha: 0.12)
                   : (context.isDarkMode
-                        ? Colors.black.withValues(alpha: 0.3)
+                        ? Colors.black.withValues(alpha: 0.32)
                         : Colors.black.withValues(alpha: 0.05)),
               blurRadius: isSelected ? 20 : 12,
               offset: const Offset(0, 4),

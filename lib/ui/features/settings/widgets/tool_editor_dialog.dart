@@ -9,6 +9,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
@@ -257,58 +259,16 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final idField = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SettingsFieldLabel(label: l10n.toolFieldId),
-                const SizedBox(height: 6),
-                SettingsTextField(
-                  controller: _nameController,
-                  monospace: true,
-                  hintText: l10n.toolFieldIdHint,
-                ),
-              ],
-            );
-            final nameField = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SettingsFieldLabel(label: l10n.toolFieldName),
-                const SizedBox(height: 6),
-                SettingsTextField(
-                  controller: _labelController,
-                  hintText: l10n.toolFieldNameHint,
-                ),
-              ],
-            );
-            if (constraints.maxWidth < 420) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [idField, const SizedBox(height: 10), nameField],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: idField),
-                const SizedBox(width: 12),
-                Expanded(child: nameField),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        SettingsFieldLabel(label: l10n.toolFieldDescription),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _descController,
-          minLines: 2,
-          maxLines: 4,
-          style: const TextStyle(fontSize: 12, height: 1.4),
-          decoration: settingsSoftInputDecoration(
-            context,
-            hintText: l10n.toolFieldDescriptionHint,
-          ),
+        SettingsIdentityFormFields(
+          idController: _nameController,
+          nameController: _labelController,
+          descriptionController: _descController,
+          idLabel: l10n.toolFieldId,
+          idHint: l10n.toolFieldIdHint,
+          nameLabel: l10n.toolFieldName,
+          nameHint: l10n.toolFieldNameHint,
+          descriptionLabel: l10n.toolFieldDescription,
+          descriptionHint: l10n.toolFieldDescriptionHint,
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -377,41 +337,41 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
   Widget _buildCopySchemaAction(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return InkWell(
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
       onTap: _copySchema,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIconSwap(
-              swapKey: _copiedSchema,
-              enableBlur: false,
-              child: _copiedSchema
-                  ? AppSuccessCheck(
-                      key: const ValueKey<bool>(true),
-                      size: 13,
-                      color: colors.success,
-                    )
-                  : Icon(
-                      Icons.copy_rounded,
-                      key: const ValueKey<bool>(false),
-                      size: 13,
-                      color: colors.primary,
-                    ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIconSwap(
+            swapKey: _copiedSchema,
+            enableBlur: false,
+            child: _copiedSchema
+                ? AppSuccessCheck(
+                    key: const ValueKey<bool>(true),
+                    size: 13,
+                    color: colors.success,
+                  )
+                : Icon(
+                    Icons.copy_rounded,
+                    key: const ValueKey<bool>(false),
+                    size: 13,
+                    color: colors.primary,
+                  ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            l10n.toolCopySchema,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: _copiedSchema ? colors.success : colors.primary,
+              fontWeight: FontWeight.w500,
             ),
-            const SizedBox(width: 4),
-            Text(
-              l10n.toolCopySchema,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: _copiedSchema ? colors.success : colors.primary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

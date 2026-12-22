@@ -165,7 +165,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                     rect: imageRect,
                                     child: RepaintBoundary(
                                       child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.smMd,
+                                        ),
                                         child: _buildResolvedImageWidget(
                                           context,
                                           vm,
@@ -188,7 +190,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                       key: const ValueKey('inpaint-result'),
                                       rect: imageRect,
                                       child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.smMd,
+                                        ),
                                         child: Builder(
                                           builder: (context) {
                                             final resW =
@@ -437,7 +441,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                   width: 1.2,
                                                 ),
                                                 borderRadius:
-                                                    BorderRadius.circular(4),
+                                                    BorderRadius.circular(
+                                                      AppRadius.sm,
+                                                    ),
                                               ),
                                               child: Align(
                                                 alignment: Alignment.topLeft,

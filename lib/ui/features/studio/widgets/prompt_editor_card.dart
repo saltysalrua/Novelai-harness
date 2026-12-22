@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
@@ -339,32 +341,30 @@ class _QuickActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       waitDuration: AppMotionDurations.verySlow,
-      child: Material(
-        color: colors.canvasBackground,
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        backgroundColor: colors.canvasBackground,
+        hoverColor: colors.primary.withValues(alpha: 0.1),
+        borderColor: colors.borderSubtle,
+        hoverBorderColor: colors.borderHover,
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          hoverColor: colors.primary.withValues(alpha: 0.1),
-          child: Container(
-            height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border.all(color: colors.borderSubtle),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: icon != null
-                ? Icon(icon, size: 13, color: colors.textSecondary)
-                : Text(
-                    label ?? '',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textSecondary,
-                    ),
+        semanticLabel: tooltip,
+        semanticButton: true,
+        child: Center(
+          widthFactor: 1.0,
+          child: icon != null
+              ? Icon(icon, size: 13, color: colors.textSecondary)
+              : Text(
+                  label ?? '',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
                   ),
-          ),
+                ),
         ),
       ),
     );

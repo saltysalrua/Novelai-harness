@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
 /// 允许后台整理助手拆分的分类多选胶囊（纯参数驱动，供词库弹窗与默认设置页共用）
 class PromptOrganizerCategorySelector extends StatelessWidget {
@@ -31,55 +32,48 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
             builder: (context) {
               final allowed = !excludedCategories.contains(category);
               final label = comboCategoryLabelOf(l10n, category);
-              return InkWell(
+              return AppTactileSurface(
                 key: Key('inbox_organizer_cat_$category'),
+                tier: AppTactileTier.button,
                 onTap: () => onToggleCategory(category),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: AnimatedContainer(
-                  duration: AppMotion.resolveDuration(
-                    context,
-                    AppMotionDurations.compactState,
-                  ),
-                  curve: AppMotion.resolveCurve(context, AppMotionCurves.out),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: allowed
-                        ? colors.primaryTint.withValues(alpha: 0.7)
-                        : colors.elevatedBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(
-                      color: allowed
-                          ? colors.primary.withValues(alpha: 0.55)
-                          : colors.borderSubtle,
+                backgroundColor: allowed
+                    ? colors.primaryTint.withValues(alpha: 0.7)
+                    : colors.elevatedBackground,
+                hoverColor: allowed
+                    ? colors.primaryTint
+                    : colors.mutedBackground.withValues(alpha: 0.7),
+                borderColor: allowed
+                    ? colors.primary.withValues(alpha: 0.55)
+                    : colors.borderSubtle,
+                hoverBorderColor: allowed
+                    ? colors.primary.withValues(alpha: 0.75)
+                    : colors.borderHover,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                semanticLabel: label,
+                semanticToggled: allowed,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      allowed ? Icons.check_rounded : Icons.block_rounded,
+                      size: 13,
+                      color: allowed ? colors.primary : colors.textMuted,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        allowed ? Icons.check_rounded : Icons.block_rounded,
-                        size: 13,
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: allowed ? FontWeight.w600 : FontWeight.w400,
                         color: allowed ? colors.primary : colors.textMuted,
+                        decoration: allowed ? null : TextDecoration.lineThrough,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: allowed
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: allowed ? colors.primary : colors.textMuted,
-                          decoration: allowed
-                              ? null
-                              : TextDecoration.lineThrough,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               );
             },
