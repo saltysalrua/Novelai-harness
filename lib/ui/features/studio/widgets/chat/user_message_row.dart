@@ -97,12 +97,14 @@ class UserMessageRow extends StatelessWidget {
   final AgentMessage message;
   final ValueChanged<String>? onRewind;
   final List<PromptComboEntry> libraryEntries;
+  final PromptLibraryMentionIndex? mentionIndex;
 
   const UserMessageRow({
     super.key,
     required this.message,
     this.onRewind,
     this.libraryEntries = const [],
+    this.mentionIndex,
   });
 
   @override
@@ -215,9 +217,14 @@ class UserMessageRow extends StatelessWidget {
         final seriesGroup = findSeriesGroupByMentionToken(
           rawToken,
           libraryEntries,
+          index: mentionIndex,
         );
         final entry = seriesGroup == null
-            ? findCharacterByMentionToken(rawToken, libraryEntries)
+            ? findCharacterByMentionToken(
+                rawToken,
+                libraryEntries,
+                index: mentionIndex,
+              )
             : null;
         final fallbackSeries = extractSeriesNameFromMentionToken(rawToken);
         final isSeries = seriesGroup != null || fallbackSeries != null;

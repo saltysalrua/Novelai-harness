@@ -48,6 +48,9 @@ class AppEmptyState extends StatelessWidget {
   /// 图标大小覆盖 (默认标准 44px，紧凑 28px)
   final double? iconSize;
 
+  /// 图标颜色覆盖 (默认 `colors.textMuted.withValues(alpha: 0.5)`)
+  final Color? iconColor;
+
   const AppEmptyState({
     super.key,
     required this.icon,
@@ -60,6 +63,7 @@ class AppEmptyState extends StatelessWidget {
     this.isCompact = false,
     this.padding,
     this.iconSize,
+    this.iconColor,
   });
 
   @override
@@ -99,7 +103,7 @@ class AppEmptyState extends StatelessWidget {
               child: Icon(
                 icon,
                 size: effectiveIconSize,
-                color: colors.textMuted.withValues(alpha: 0.5),
+                color: iconColor ?? colors.textMuted.withValues(alpha: 0.5),
               ),
             ),
             SizedBox(height: isCompact ? AppSpacing.sm : AppSpacing.md),

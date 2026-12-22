@@ -11,23 +11,32 @@ class StreamingMessageBubble extends StatelessWidget {
   /// 自动重试提示 (瞬态错误退避等待期间显示，null 则不渲染)
   final String? notice;
 
+  /// 上游是否已剥离回复标记（流式控制器透传时为 true，避免每 40ms 重复扫描全量文本）
+  final bool alreadyStripped;
+
   const StreamingMessageBubble({
     super.key,
     required this.thoughts,
     required this.content,
     this.thinkingExpanded = false,
     this.notice,
+    this.alreadyStripped = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.maybeL10n;
-    // 展示层兜底：流式气泡里的标记与残渣不上 UI
-    final visibleContent = ReplyMarker.strip(content);
+    // 展示层兜底：非预剥离调用方仅在此处剥离一次并透传给子组件
+    final visibleContent = alreadyStripped
+        ? content
+        : ReplyMarker.strip(content);
+    final visibleThoughts = alreadyStripped
+        ? thoughts
+        : ReplyMarker.strip(thoughts);
     final hasNotice = notice != null && notice!.isNotEmpty;
     final isThinkingActive =
-        thoughts.isNotEmpty && visibleContent.isEmpty && !hasNotice;
+        visibleThoughts.isNotEmpty && visibleContent.isEmpty && !hasNotice;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -46,21 +55,22 @@ class StreamingMessageBubble extends StatelessWidget {
                 ),
               ),
             ),
-          if (thoughts.isNotEmpty)
+          if (visibleThoughts.isNotEmpty)
             ThinkingBlock(
-              thoughts: thoughts,
+              thoughts: visibleThoughts,
               forceExpanded: thinkingExpanded,
               isThinking: isThinkingActive,
+              alreadyStripped: true,
             ),
           if (isThinkingActive && !thinkingExpanded)
             SelectionContainer.disabled(
-              child: _ReasoningStreamPreview(
-                thoughts: ReplyMarker.strip(thoughts),
-              ),
+              child: _ReasoningStreamPreview(thoughts: visibleThoughts),
             ),
           if (visibleContent.isNotEmpty)
             Padding(
-              padding: EdgeInsets.only(top: thoughts.isNotEmpty ? 12 : 0),
+              padding: EdgeInsets.only(
+                top: visibleThoughts.isNotEmpty ? 12 : 0,
+              ),
               child: AgentMarkdownBody(data: visibleContent, isStreaming: true),
             ),
           Padding(
@@ -264,12 +274,6 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
   Widget build(BuildContext context) {
     if (!_tail.hasTwoLines) return const SizedBox.shrink();
     final colors = context.colors;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
-    final duration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
-    );
-    final activeKey = ValueKey<int>(_switchEpoch);
     final lineStyle = TextStyle(
       fontSize: 12.5,
       height: 1.55,
@@ -292,58 +296,31 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
           ),
         ),
         child: ClipRect(
-          child: AnimatedSwitcher(
-            duration: duration,
-            reverseDuration: duration,
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              alignment: Alignment.topLeft,
-              children: [...previousChildren, ?currentChild],
-            ),
-            transitionBuilder: (child, animation) {
-              if (reduceMotion) return child;
-              final isIncoming = child.key == activeKey;
-              return AnimatedBuilder(
-                animation: animation,
-                builder: (context, innerChild) {
-                  final t = AppMotionCurves.inOut
-                      .transform(animation.value)
-                      .clamp(0.0, 1.0);
-                  final dy = isIncoming
-                      ? AppMotionDistances.small * (1.0 - t)
-                      : -AppMotionDistances.small * (1.0 - t);
-                  return Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, dy),
-                      child: innerChild,
-                    ),
-                  );
-                },
-                child: child,
-              );
-            },
-            child: KeyedSubtree(
-              key: activeKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (prevClean.isNotEmpty)
-                    Text(
-                      prevClean,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: lineStyle,
-                    ),
-                  if (currClean.isNotEmpty)
-                    Text(
-                      currClean,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: lineStyle,
-                    ),
-                ],
-              ),
+          child: AppTextSwap.custom(
+            swapKey: _switchEpoch,
+            duration: AppMotionDurations.quick,
+            alignment: Alignment.topLeft,
+            distance: AppMotionDistances.small,
+            enableBlur: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (prevClean.isNotEmpty)
+                  Text(
+                    prevClean,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: lineStyle,
+                  ),
+                if (currClean.isNotEmpty)
+                  Text(
+                    currClean,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: lineStyle,
+                  ),
+              ],
             ),
           ),
         ),
@@ -430,7 +407,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     blockquoteDecoration: BoxDecoration(
       color: colors.cardBackground,
       border: Border(left: BorderSide(color: colors.primary, width: 3)),
-      borderRadius: BorderRadius.circular(2),
+      borderRadius: BorderRadius.circular(AppRadius.xxs),
     ),
     blockquotePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     listBullet: TextStyle(fontSize: 14, color: baseColor),

@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/locale/web_document_lang.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
@@ -261,7 +262,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: const Color(0xFF232323),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             border: Border.all(color: const Color(0xFF333333)),
                           ),
                           child: SelectableText(

@@ -27,11 +27,26 @@ abstract final class AppSpacing {
 
 /// 统一圆角标尺
 abstract final class AppRadius {
+  /// 2.0 - 极微圆角 (代码块装饰条、极细进度条)
+  static const double xxs = 2.0;
+
+  /// 3.0 - 超微圆角 (缩放手柄、微型状态条)
+  static const double xs = 3.0;
+
+  /// 3.5 - 半档微圆角 (内联提及胶囊标签)
+  static const double xsHalf = 3.5;
+
   /// 4.0 - 胶囊微圆角 (Badge、微型 Tag)
   static const double sm = 4.0;
 
+  /// 6.0 - 紧凑圆角 (悬浮芯片、画布标记、紧凑按钮)
+  static const double smMd = 6.0;
+
   /// 8.0 - 标准圆角 (输入框、按钮、下拉框、小卡片)
   static const double md = 8.0;
+
+  /// 10.0 - 中大圆角 (悬浮控制条缩放胶囊)
+  static const double mdLg = 10.0;
 
   /// 12.0 - 大圆角 (主面板卡片、弹窗)
   static const double lg = 12.0;

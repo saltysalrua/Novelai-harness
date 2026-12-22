@@ -389,15 +389,17 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                   },
                   onPanEnd: (_) => _finishDrag(),
                   onPanCancel: () => _finishDrag(cancelled: true),
-                  child: CustomPaint(
-                    size: size,
-                    painter: _NotionResolutionPadPainter(
-                      width: _width,
-                      height: _height,
-                      padMax: _padMax,
-                      origin: origin,
-                      side: side,
-                      colors: colors,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      painter: _NotionResolutionPadPainter(
+                        width: _width,
+                        height: _height,
+                        padMax: _padMax,
+                        origin: origin,
+                        side: side,
+                        colors: colors,
+                      ),
                     ),
                   ),
                 );

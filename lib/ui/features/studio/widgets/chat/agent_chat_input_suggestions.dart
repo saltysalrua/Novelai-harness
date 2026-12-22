@@ -58,10 +58,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                             match.isSeries ||
                             (match.entry != null &&
                                 match.entry!.hasSeries &&
-                                resolveSeriesSiblings(
-                                  match.entry!,
-                                  widget.viewModel.library.entries,
-                                ).isNotEmpty),
+                                widget.viewModel.library.mentionIndex
+                                    .hasSeriesSiblings(match.entry!)),
                         tooltip: buildLibraryMentionTooltip(
                           context,
                           entry: match.entry,
@@ -150,6 +148,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                       _mutateState(
                         () => _pendingAttachments.remove(attachment),
                       );
+                      _syncComposerNotifiers();
                     },
                   ),
                 ),
@@ -221,12 +220,14 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
     if (cursor >= 1) {
       final mention = extractActiveCharacterMention(text, cursor);
       if (mention != null) {
-        final entries = widget.viewModel.library.entries;
+        final mentionIndex = widget.viewModel.library.mentionIndex;
+        final entries = mentionIndex.entries;
         final List<MentionSuggestionItem> matched;
         if (_expandedMentionSeries != null) {
           final freshMembers = resolveSeriesEntries(
             _expandedMentionSeries!.name,
             entries,
+            index: mentionIndex,
           );
           if (freshMembers.isEmpty) {
             _expandedMentionSeries = null;
@@ -234,6 +235,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
               mention.query,
               entries,
               categoryFilter: _mentionCategoryFilter,
+              index: mentionIndex,
             );
           } else {
             final freshGroup = PromptLibrarySeriesGroup(
@@ -257,6 +259,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             mention.query,
             entries,
             categoryFilter: _mentionCategoryFilter,
+            index: mentionIndex,
           );
         }
 
@@ -459,14 +462,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
         _mentionCategoryFilter == null) {
       return const SizedBox.shrink();
     }
-    final allEntries = widget.viewModel.library.entries;
-    final categories = <String>[];
-    final seenCats = <String>{};
-    for (final e in allEntries) {
-      final cat = e.category.trim();
-      if (cat.isNotEmpty && seenCats.add(cat)) categories.add(cat);
-    }
-    final hasSeries = groupEntriesBySeries(allEntries).any((g) => g.count >= 2);
+    final mentionIndex = widget.viewModel.library.mentionIndex;
+    final categories = mentionIndex.categories;
+    final hasSeries = mentionIndex.hasMultiEntrySeries;
 
     final Widget panel = _suggestions.isNotEmpty
         ? SlashSuggestionPanel(

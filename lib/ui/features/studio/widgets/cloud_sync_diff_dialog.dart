@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -218,46 +220,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         expandableVisible.isNotEmpty &&
         expandableVisible.every((i) => _expandedIds.contains(i.id));
 
-    final filterItems = <AppSegmentedItem<_DiffFilter>>[
-      AppSegmentedItem(
-        value: _DiffFilter.all,
-        label: l10n.cloudSyncDiffFilterAll(items.length),
-      ),
-      if (conflictCount > 0 || _filter == _DiffFilter.conflict)
-        AppSegmentedItem(
-          value: _DiffFilter.conflict,
-          label: l10n.cloudSyncDiffFilterConflict(conflictCount),
-          icon: Icons.warning_amber_rounded,
-          activeColor: colors.warning,
-        ),
-      if (uploadCount > 0 || _filter == _DiffFilter.upload)
-        AppSegmentedItem(
-          value: _DiffFilter.upload,
-          label: l10n.cloudSyncDiffFilterUpload(uploadCount),
-          icon: Icons.cloud_upload_outlined,
-        ),
-      if (downloadCount > 0 || _filter == _DiffFilter.download)
-        AppSegmentedItem(
-          value: _DiffFilter.download,
-          label: l10n.cloudSyncDiffFilterDownload(downloadCount),
-          icon: Icons.cloud_download_outlined,
-          activeColor: colors.success,
-        ),
-      if (deleteCount > 0 || _filter == _DiffFilter.delete)
-        AppSegmentedItem(
-          value: _DiffFilter.delete,
-          label: l10n.cloudSyncDiffFilterDelete(deleteCount),
-          icon: Icons.delete_outline_rounded,
-          activeColor: colors.error,
-        ),
-      if (effective.skip > 0 || _filter == _DiffFilter.skipped)
-        AppSegmentedItem(
-          value: _DiffFilter.skipped,
-          label: l10n.cloudSyncDiffFilterSkipped(effective.skip),
-          icon: Icons.block_rounded,
-        ),
-    ];
-
     // 「全部」视图下冲突项置顶单独展示，其余按作用域分组，避免冲突被淹没
     final pinnedConflicts = _filter == _DiffFilter.all
         ? [
@@ -297,53 +259,17 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.plan.warnings.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
+                if (widget.plan.warnings.isNotEmpty)
+                  CloudSyncWarningBanner(
+                    warnings: widget.plan.warnings,
                     margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: colors.warning.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: colors.warning.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Icon(
-                            Icons.warning_amber_rounded,
-                            size: 15,
-                            color: colors.warning,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            widget.plan.warnings.join('\n'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.35,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                ],
                 if (items.length >= 6) ...[
                   AppSearchField(
                     controller: _searchController,
                     hintText: l10n.cloudSyncDiffSearchHint,
                     height: 32,
                     fontSize: 12,
-                    debounceDuration: Duration.zero,
                     onChanged: (v) => setState(() => _searchQuery = v.trim()),
                     onClear: () => setState(() => _searchQuery = ''),
                   ),
@@ -355,12 +281,21 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    AppSegmentedPillBar<_DiffFilter>(
-                      scrollable: true,
-                      variant: AppPillVariant.soft,
+                    CloudSyncDiffFilterBar<_DiffFilter>(
                       selectedValue: _filter,
                       onValueChanged: (v) => setState(() => _filter = v),
-                      items: filterItems,
+                      allValue: _DiffFilter.all,
+                      totalCount: items.length,
+                      conflictValue: _DiffFilter.conflict,
+                      conflictCount: conflictCount,
+                      uploadValue: _DiffFilter.upload,
+                      uploadCount: uploadCount,
+                      downloadValue: _DiffFilter.download,
+                      downloadCount: downloadCount,
+                      deleteValue: _DiffFilter.delete,
+                      deleteCount: deleteCount,
+                      skippedValue: _DiffFilter.skipped,
+                      skippedCount: effective.skip,
                     ),
                     Wrap(
                       spacing: 6,

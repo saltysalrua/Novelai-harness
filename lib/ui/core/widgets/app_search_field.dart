@@ -74,14 +74,14 @@ class AppSearchField extends StatefulWidget {
 
 class _AppSearchFieldState extends State<AppSearchField>
     with SingleTickerProviderStateMixin {
-  static const Duration _dissolveTotal = Duration(milliseconds: 700);
-
   late TextEditingController _controller;
   late final AnimationController _clearController;
   Timer? _debounceTimer;
   bool _hasText = false;
   bool _reduceMotion = false;
   String _clearingText = '';
+  String _lastObservedText = '';
+  String _lastEmittedText = '';
 
   bool get _isDissolving => _clearController.isAnimating;
 
@@ -89,15 +89,19 @@ class _AppSearchFieldState extends State<AppSearchField>
   void initState() {
     super.initState();
     _controller = widget.controller ?? TextEditingController();
+    _lastObservedText = _controller.text;
+    _lastEmittedText = _controller.text;
     _hasText = _controller.text.isNotEmpty;
     _controller.addListener(_handleTextChange);
     _clearController =
-        AnimationController(vsync: this, duration: _dissolveTotal)
-          ..addStatusListener((status) {
-            if (status == AnimationStatus.completed && mounted) {
-              setState(() => _clearingText = '');
-            }
-          });
+        AnimationController(
+          vsync: this,
+          duration: AppMotionDurations.searchClearDissolve,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _clearingText = '');
+          }
+        });
   }
 
   @override
@@ -123,6 +127,8 @@ class _AppSearchFieldState extends State<AppSearchField>
       }
 
       _controller = widget.controller ?? TextEditingController();
+      _lastObservedText = _controller.text;
+      _lastEmittedText = _controller.text;
       _hasText = _controller.text.isNotEmpty;
       _controller.addListener(_handleTextChange);
     }
@@ -140,7 +146,12 @@ class _AppSearchFieldState extends State<AppSearchField>
   }
 
   void _handleTextChange() {
-    final nowHasText = _controller.text.isNotEmpty;
+    final currentText = _controller.text;
+    // 仅在文本内容真正变化时响应，光标移动或选区变化零防抖重启、零父级回调
+    if (currentText == _lastObservedText) return;
+    _lastObservedText = currentText;
+
+    final nowHasText = currentText.isNotEmpty;
     if (nowHasText && _clearingText.isNotEmpty) {
       _clearController.stop();
       _clearController.value = 0.0;
@@ -154,12 +165,15 @@ class _AppSearchFieldState extends State<AppSearchField>
 
     if (widget.onChanged != null) {
       if (widget.debounceDuration == Duration.zero) {
-        widget.onChanged!(_controller.text);
+        _lastEmittedText = currentText;
+        widget.onChanged!(currentText);
       } else {
         _debounceTimer?.cancel();
         _debounceTimer = Timer(widget.debounceDuration, () {
           if (mounted) {
-            widget.onChanged!(_controller.text);
+            final latest = _controller.text;
+            _lastEmittedText = latest;
+            widget.onChanged!(latest);
           }
         });
       }
@@ -169,7 +183,12 @@ class _AppSearchFieldState extends State<AppSearchField>
   void _handleClear() {
     final previousText = _controller.text;
     _debounceTimer?.cancel();
+    _lastObservedText = '';
+    _lastEmittedText = '';
     _controller.clear();
+    if (_hasText) {
+      setState(() => _hasText = false);
+    }
     if (!_reduceMotion && previousText.isNotEmpty) {
       setState(() => _clearingText = previousText);
       _clearController.forward(from: 0.0);
@@ -253,6 +272,10 @@ class _AppSearchFieldState extends State<AppSearchField>
       ),
       onSubmitted: (val) {
         _debounceTimer?.cancel();
+        if (widget.onChanged != null && val != _lastEmittedText) {
+          _lastEmittedText = val;
+          widget.onChanged!(val);
+        }
         widget.onSubmitted?.call(val);
       },
     );
@@ -275,7 +298,8 @@ class _AppSearchFieldState extends State<AppSearchField>
                   animation: _clearController,
                   builder: (context, _) {
                     final elapsedMs =
-                        _clearController.value * _dissolveTotal.inMilliseconds;
+                        _clearController.value *
+                        AppMotionDurations.searchClearDissolve.inMilliseconds;
                     final textRaw = (elapsedMs / 400.0).clamp(0.0, 1.0);
                     final easeT = AppMotionCurves.smoothOut
                         .transform(textRaw)

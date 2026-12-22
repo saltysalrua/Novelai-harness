@@ -8,6 +8,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -57,6 +59,10 @@ class PromptEditorCard extends StatelessWidget {
   /// Token 用量 (null 时隐藏 Token 显示；正负分开计数，由调用方传入)
   final PromptTokenUsage? tokenUsage;
 
+  /// 可选的局部 Token 用量监听源与构建回调 (用于高频打字时仅局部刷新底部 Token 条)
+  final Listenable? tokenUsageListenable;
+  final PromptTokenUsage? Function()? tokenUsageBuilder;
+
   /// 是否启用 Danbooru 自动补全 (设置项控制)
   final bool enableAutocomplete;
 
@@ -85,6 +91,8 @@ class PromptEditorCard extends StatelessWidget {
     this.toolbar,
     this.showQuickActions = true,
     this.tokenUsage,
+    this.tokenUsageListenable,
+    this.tokenUsageBuilder,
     this.enableAutocomplete = true,
     this.showTranslation = true,
     this.readOnly = false,
@@ -208,7 +216,17 @@ class PromptEditorCard extends StatelessWidget {
               ],
             ),
           ),
-        if (tokenUsage != null) _TokenFooter(usage: tokenUsage!),
+        if (tokenUsageBuilder != null && tokenUsageListenable != null)
+          ListenableBuilder(
+            listenable: tokenUsageListenable!,
+            builder: (context, _) {
+              final usage = tokenUsageBuilder!();
+              if (usage == null) return const SizedBox.shrink();
+              return _TokenFooter(usage: usage);
+            },
+          )
+        else if (tokenUsage != null)
+          _TokenFooter(usage: tokenUsage!),
       ],
     );
     if (embedded) return content;
@@ -323,32 +341,30 @@ class _QuickActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       waitDuration: AppMotionDurations.verySlow,
-      child: Material(
-        color: colors.canvasBackground,
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        backgroundColor: colors.canvasBackground,
+        hoverColor: colors.primary.withValues(alpha: 0.1),
+        borderColor: colors.borderSubtle,
+        hoverBorderColor: colors.borderHover,
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          hoverColor: colors.primary.withValues(alpha: 0.1),
-          child: Container(
-            height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border.all(color: colors.borderSubtle),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: icon != null
-                ? Icon(icon, size: 13, color: colors.textSecondary)
-                : Text(
-                    label ?? '',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textSecondary,
-                    ),
+        semanticLabel: tooltip,
+        semanticButton: true,
+        child: Center(
+          widthFactor: 1.0,
+          child: icon != null
+              ? Icon(icon, size: 13, color: colors.textSecondary)
+              : Text(
+                  label ?? '',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
                   ),
-          ),
+                ),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.dart';
@@ -399,7 +400,7 @@ void main() {
       find
           .descendant(
             of: find.byType(AgentProcessTimeline),
-            matching: find.byType(InkWell),
+            matching: find.byType(AppTactileSurface),
           )
           .first,
     );
@@ -413,7 +414,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ToolCallBlock),
-        matching: find.byType(InkWell),
+        matching: find.byType(AppTactileSurface),
       ),
     );
     await tester.pump();
@@ -543,7 +544,7 @@ void main() {
       ),
       'pro',
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
 
     expect(
       find.byKey(const ValueKey('chat_model_option_deepseek-flash')),
@@ -737,7 +738,7 @@ void main() {
       find
           .descendant(
             of: find.byType(AgentProcessTimeline),
-            matching: find.byType(InkWell),
+            matching: find.byType(AppTactileSurface),
           )
           .first,
     );
@@ -747,7 +748,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ToolCallBlock).at(1),
-        matching: find.byType(InkWell),
+        matching: find.byType(AppTactileSurface),
       ),
     );
     await tester.pumpAndSettle();

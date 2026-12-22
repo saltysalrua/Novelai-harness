@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 /// 将批注覆盖层 (选区边框、锚点、编号徽章与标签) 离屏绘制到图像字节上。
 Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
@@ -14,14 +15,14 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
   int maxDimension = 1536,
   bool whiteBackground = false,
 }) async {
-  ui.Codec? codec;
   ui.Image? source;
   ui.Picture? picture;
   ui.Image? outImage;
   try {
-    codec = await ui.instantiateImageCodec(imageBytes);
-    final frame = await codec.getNextFrame();
-    source = frame.image;
+    source = await decodeResizedImage(imageBytes, maxSide: maxDimension);
+    if (source == null) {
+      throw StateError('批注覆盖层渲染失败：无法解码底图。');
+    }
 
     final longSide = math.max(source.width, source.height);
     final scale = longSide > maxDimension ? maxDimension / longSide : 1.0;
@@ -167,7 +168,6 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
     outImage?.dispose();
     picture?.dispose();
     source?.dispose();
-    codec?.dispose();
   }
 }
 
@@ -371,14 +371,14 @@ Future<OverlayRenderResult> renderImageWithCharacterOverlay(
   int maxDimension = 1536,
   bool whiteBackground = false,
 }) async {
-  ui.Codec? codec;
   ui.Image? source;
   ui.Picture? picture;
   ui.Image? outImage;
   try {
-    codec = await ui.instantiateImageCodec(imageBytes);
-    final frame = await codec.getNextFrame();
-    source = frame.image;
+    source = await decodeResizedImage(imageBytes, maxSide: maxDimension);
+    if (source == null) {
+      throw StateError('角色覆盖层渲染失败：无法解码底图。');
+    }
 
     final longSide = math.max(source.width, source.height);
     final scale = longSide > maxDimension ? maxDimension / longSide : 1.0;
@@ -520,7 +520,6 @@ Future<OverlayRenderResult> renderImageWithCharacterOverlay(
     outImage?.dispose();
     picture?.dispose();
     source?.dispose();
-    codec?.dispose();
   }
 }
 

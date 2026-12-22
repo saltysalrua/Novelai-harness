@@ -12,6 +12,8 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
@@ -488,16 +490,21 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          AppTactileSurface(
+            tier: AppTactileTier.row,
             onTap: onToggle,
             borderRadius: BorderRadius.circular(AppRadius.sm),
+            semanticLabel: title,
+            semanticToggled: checked,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
-                  child: IgnorePointer(
-                    child: AppCheckbox(value: checked, onChanged: (_) {}),
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: AppCheckbox(value: checked, onChanged: (_) {}),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -558,96 +565,89 @@ class _SelectableAssetTile extends StatelessWidget {
     final path = imagePath?.trim();
     final hasPath = path != null && path.isNotEmpty;
 
-    return Material(
-      color: colors.elevatedBackground,
+    return AppTactileSurface(
+      tier: AppTactileTier.card,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: checked
-                  ? colors.primary.withValues(alpha: 0.45)
-                  : colors.borderSubtle,
+      backgroundColor: colors.elevatedBackground,
+      borderColor: checked
+          ? colors.primary.withValues(alpha: 0.45)
+          : colors.borderSubtle,
+      hoverBorderColor: checked
+          ? colors.primary.withValues(alpha: 0.55)
+          : colors.borderHover,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      semanticLabel: title,
+      semanticToggled: checked,
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: IgnorePointer(
+              child: AppCheckbox(value: checked, onChanged: (_) {}),
             ),
           ),
-          child: Row(
-            children: [
-              IgnorePointer(
-                child: AppCheckbox(value: checked, onChanged: (_) {}),
-              ),
-              const SizedBox(width: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  color: colors.mutedBackground,
-                  child: hasPath
-                      ? Image(
-                          image: ResizeImage(
-                            FileImage(File(path)),
-                            width: 96,
-                            height: 96,
-                            policy: ResizeImagePolicy.fit,
-                          ),
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => Icon(
-                            Icons.image_not_supported_outlined,
-                            size: 16,
-                            color: colors.textMuted,
-                          ),
-                        )
-                      : Icon(
-                          Icons.auto_awesome_motion_outlined,
-                          size: 16,
-                          color: colors.textMuted,
-                        ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
+          const SizedBox(width: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: Container(
+              width: 36,
+              height: 36,
+              color: colors.mutedBackground,
+              child: hasPath
+                  ? Image(
+                      image: ResizeImage(
+                        FileImage(File(path)),
+                        width: 96,
+                        height: 96,
+                        policy: ResizeImagePolicy.fit,
                       ),
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 16,
+                        color: colors.textMuted,
+                      ),
+                    )
+                  : Icon(
+                      Icons.auto_awesome_motion_outlined,
+                      size: 16,
+                      color: colors.textMuted,
                     ),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        for (final b in badges)
-                          AppBadge.pill(
-                            label: b,
-                            variant: AppBadgeVariant.neutral,
-                            fontSize: 10,
-                          ),
-                      ],
-                    ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final b in badges)
+                      AppBadge.pill(
+                        label: b,
+                        variant: AppBadgeVariant.neutral,
+                        fontSize: 10,
+                      ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

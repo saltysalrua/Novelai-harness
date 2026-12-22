@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -10,6 +9,8 @@ import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
@@ -193,7 +194,8 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           Divider(height: 1, color: colors.borderDefault),
       itemBuilder: (context, index) {
         final item = _searchResults[index];
-        return InkWell(
+        return AppTactileSurface(
+          tier: AppTactileTier.row,
           onTap: () => _addTag(
             item.insertText ?? item.tag,
             item.isPromptCombo ? null : item.translation,
@@ -201,47 +203,46 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           ),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           hoverColor: colors.primaryTint.withValues(alpha: 0.5),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-            child: Row(
-              children: [
-                TagCategoryPill(
-                  category: item.category,
-                  customLabel: item.customCategoryLabel,
-                  fontSize: 11,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          semanticLabel: item.tag,
+          child: Row(
+            children: [
+              TagCategoryPill(
+                category: item.category,
+                customLabel: item.customCategoryLabel,
+                fontSize: 11,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.tag,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    if (widget.showTranslation &&
+                        item.translation != null &&
+                        item.translation!.isNotEmpty)
                       Text(
-                        item.tag,
+                        item.translation!,
                         style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
+                          fontSize: 12,
+                          color: colors.textSecondary,
                         ),
                       ),
-                      if (widget.showTranslation &&
-                          item.translation != null &&
-                          item.translation!.isNotEmpty)
-                        Text(
-                          item.translation!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                TagCountText(formattedCount: item.formattedCount, fontSize: 11),
-                const SizedBox(width: 8),
-                Icon(Icons.add_circle_outline, size: 16, color: colors.primary),
-              ],
-            ),
+              ),
+              TagCountText(formattedCount: item.formattedCount, fontSize: 11),
+              const SizedBox(width: 8),
+              Icon(Icons.add_circle_outline, size: 16, color: colors.primary),
+            ],
           ),
         );
       },
@@ -365,51 +366,42 @@ class _TagChipItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Material(
-      color: colors.cardBackground,
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      backgroundColor: colors.cardBackground,
+      hoverColor: colors.primaryTint.withValues(alpha: 0.6),
+      borderColor: colors.borderDefault,
+      hoverBorderColor: colors.borderHover,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        hoverColor: colors.primaryTint.withValues(alpha: 0.6),
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: colors.borderDefault),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      semanticLabel: tag,
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    tag,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  if (zh.isNotEmpty)
-                    Text(
-                      zh,
-                      style: TextStyle(fontSize: 11, color: colors.textMuted),
-                    ),
-                ],
+              Text(
+                tag,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
               ),
-              const SizedBox(width: 6),
-              Icon(Icons.add, size: 14, color: colors.primary),
+              if (zh.isNotEmpty)
+                Text(
+                  zh,
+                  style: TextStyle(fontSize: 11, color: colors.textMuted),
+                ),
             ],
           ),
-        ),
+          const SizedBox(width: 6),
+          Icon(Icons.add, size: 14, color: colors.primary),
+        ],
       ),
     );
   }

@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -606,6 +607,157 @@ class _SemanticAlertBox extends StatelessWidget {
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
+    );
+  }
+}
+
+/// 云同步差异 / 历史弹窗共用的警告提示横幅
+class CloudSyncWarningBanner extends StatelessWidget {
+  final List<String> warnings;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double borderRadius;
+  final double iconSize;
+  final double gap;
+  final double fontSize;
+
+  const CloudSyncWarningBanner({
+    super.key,
+    required this.warnings,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    this.margin,
+    this.borderRadius = AppRadius.md,
+    this.iconSize = 15,
+    this.gap = 8,
+    this.fontSize = 12,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (warnings.isEmpty) return const SizedBox.shrink();
+    final colors = context.colors;
+    return Container(
+      padding: padding,
+      margin: margin,
+      decoration: BoxDecoration(
+        color: colors.warning.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: colors.warning.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.warning_amber_rounded,
+              size: iconSize,
+              color: colors.warning,
+            ),
+          ),
+          SizedBox(width: gap),
+          Expanded(
+            child: Text(
+              warnings.join('\n'),
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 1.35,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 云同步差异 / 历史弹窗共用的动作类型筛选胶囊栏
+class CloudSyncDiffFilterBar<T> extends StatelessWidget {
+  final T selectedValue;
+  final ValueChanged<T> onValueChanged;
+  final T allValue;
+  final int totalCount;
+  final T? conflictValue;
+  final int conflictCount;
+  final T uploadValue;
+  final int uploadCount;
+  final T downloadValue;
+  final int downloadCount;
+  final T deleteValue;
+  final int deleteCount;
+  final T skippedValue;
+  final int skippedCount;
+
+  const CloudSyncDiffFilterBar({
+    super.key,
+    required this.selectedValue,
+    required this.onValueChanged,
+    required this.allValue,
+    required this.totalCount,
+    this.conflictValue,
+    this.conflictCount = 0,
+    required this.uploadValue,
+    required this.uploadCount,
+    required this.downloadValue,
+    required this.downloadCount,
+    required this.deleteValue,
+    required this.deleteCount,
+    required this.skippedValue,
+    required this.skippedCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final items = <AppSegmentedItem<T>>[
+      AppSegmentedItem<T>(
+        value: allValue,
+        label: l10n.cloudSyncDiffFilterAll(totalCount),
+      ),
+      if (conflictValue != null &&
+          (conflictCount > 0 || selectedValue == conflictValue))
+        AppSegmentedItem<T>(
+          value: conflictValue as T,
+          label: l10n.cloudSyncDiffFilterConflict(conflictCount),
+          icon: Icons.warning_amber_rounded,
+          activeColor: colors.warning,
+        ),
+      if (uploadCount > 0 || selectedValue == uploadValue)
+        AppSegmentedItem<T>(
+          value: uploadValue,
+          label: l10n.cloudSyncDiffFilterUpload(uploadCount),
+          icon: Icons.cloud_upload_outlined,
+        ),
+      if (downloadCount > 0 || selectedValue == downloadValue)
+        AppSegmentedItem<T>(
+          value: downloadValue,
+          label: l10n.cloudSyncDiffFilterDownload(downloadCount),
+          icon: Icons.cloud_download_outlined,
+          activeColor: colors.success,
+        ),
+      if (deleteCount > 0 || selectedValue == deleteValue)
+        AppSegmentedItem<T>(
+          value: deleteValue,
+          label: l10n.cloudSyncDiffFilterDelete(deleteCount),
+          icon: Icons.delete_outline_rounded,
+          activeColor: colors.error,
+        ),
+      if (skippedCount > 0 || selectedValue == skippedValue)
+        AppSegmentedItem<T>(
+          value: skippedValue,
+          label: l10n.cloudSyncDiffFilterSkipped(skippedCount),
+          icon: Icons.block_rounded,
+        ),
+    ];
+
+    return AppSegmentedPillBar<T>(
+      scrollable: true,
+      variant: AppPillVariant.soft,
+      selectedValue: selectedValue,
+      onValueChanged: onValueChanged,
+      items: items,
     );
   }
 }

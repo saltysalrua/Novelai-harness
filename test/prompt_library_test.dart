@@ -1334,6 +1334,252 @@ void main() {
       expect(stats.pendingEntries, 0);
     });
 
+    test('文档哈希缓存仅重算变更条目，且词典 revision 变更时自动失效', () async {
+      await TagDictionaryService.instance.replaceWithContent(
+        'long_hair\t4350743\t长发\t\t0\n',
+      );
+      final embedSvc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final inputs = (body['input'] as List<dynamic>).cast<String>();
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  for (var i = 0; i < inputs.length; i++)
+                    {
+                      'index': i,
+                      'embedding': [1.0, 0.2, 0.1],
+                    },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      final rerankSvc = RerankService.forTesting(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      final vectorSvc = PromptLibraryVectorService.forTesting(
+        embeddingService: embedSvc,
+        rerankService: rerankSvc,
+        inMemory: true,
+      );
+      addTearDown(vectorSvc.dispose);
+
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.openaiCompatible,
+        embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+        embeddingApiKey: 'TEST_EMBED_KEY',
+        embeddingModel: 'BAAI/bge-m3',
+      );
+
+      final now = DateTime(2026, 12, 6);
+      final entries = <PromptComboEntry>[
+        for (var i = 0; i < 5; i++)
+          PromptComboEntry(
+            id: 'cache_$i',
+            title: '条目 $i',
+            category: '测试',
+            prompt: i == 0 ? 'long_hair, solo' : 'solo, tag_$i',
+            createdAt: now,
+            updatedAt: now,
+          ),
+      ];
+
+      PromptLibraryVectorService.debugHashComputeCount = 0;
+      await vectorSvc.getIndexStats(entries, cfg);
+      expect(PromptLibraryVectorService.debugHashComputeCount, 5);
+
+      // 无变更重复查询：零哈希重算
+      await vectorSvc.getIndexStats(entries, cfg);
+      expect(PromptLibraryVectorService.debugHashComputeCount, 5);
+
+      // 仅修改 1 条词条：只重算该 1 条
+      final edited = List<PromptComboEntry>.of(entries);
+      edited[2] = edited[2].copyWith(prompt: 'solo, tag_2_edited');
+      await vectorSvc.getIndexStats(edited, cfg);
+      expect(PromptLibraryVectorService.debugHashComputeCount, 6);
+
+      // 先同步全量，然后热更新词典改变 long_hair 释义
+      await vectorSvc.syncEntries(edited, cfg);
+      await TagDictionaryService.instance.replaceWithContent(
+        'long_hair\t4350743\t飘逸长发\t\t0\n',
+      );
+
+      final beforeCount = PromptLibraryVectorService.debugHashComputeCount;
+      final statsAfterDictUpdate = await vectorSvc.getIndexStats(edited, cfg);
+      // revision 变更后全部 5 条重新计算，且含 long_hair 的条目 0 的 content_hash 失效为 pending
+      expect(PromptLibraryVectorService.debugHashComputeCount - beforeCount, 5);
+      expect(statsAfterDictUpdate.pendingEntries, 1);
+      expect(statsAfterDictUpdate.indexedEntries, 4);
+
+      // 验证重新同步后导出的 contentHash 与主线程计算结果完全一致
+      await vectorSvc.syncEntries(edited, cfg);
+      final exported = await vectorSvc.exportModelVectors(
+        cfg.embeddingModelKey,
+      );
+      final rec0 = exported.firstWhere((r) => r['entryId'] == 'cache_0');
+      final expectedHash = PromptLibraryVectorService.computeContentHash(
+        PromptLibraryVectorService.buildSemanticDocument(edited[0]),
+      );
+      expect(rec0['contentHash'], expectedHash);
+    });
+
+    test('磁盘常驻 Worker Isolate 完整覆盖同步、混合检索、导出导入与生命周期释放', () async {
+      final dir = await Directory.systemTemp.createTemp('pl_vec_worker_');
+      addTearDown(() async {
+        try {
+          await dir.delete(recursive: true);
+        } catch (_) {}
+      });
+
+      List<double> fakeEmbed(String text) {
+        final t = text.toLowerCase();
+        return [
+          (t.contains('white') || t.contains('白丝')) ? 1.0 : 0.05,
+          (t.contains('cyber') || t.contains('雨夜')) ? 1.0 : 0.1,
+          0.2,
+        ];
+      }
+
+      final embedSvc = EmbeddingService.forTesting(
+        client: MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final inputs = (body['input'] as List<dynamic>).cast<String>();
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'data': [
+                  for (var i = 0; i < inputs.length; i++)
+                    {'index': i, 'embedding': fakeEmbed(inputs[i])},
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      final rerankSvc = RerankService.forTesting(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+
+      final dbPathA = '${dir.path}/vectors_a.sqlite';
+      final dbPathB = '${dir.path}/vectors_b.sqlite';
+      final svcA = PromptLibraryVectorService.forTesting(
+        embeddingService: embedSvc,
+        rerankService: rerankSvc,
+        dbPath: dbPathA,
+        inMemory: false,
+        idleEvictDelay: const Duration(milliseconds: 60),
+      );
+      final svcB = PromptLibraryVectorService.forTesting(
+        embeddingService: embedSvc,
+        rerankService: rerankSvc,
+        dbPath: dbPathB,
+        inMemory: false,
+      );
+      addTearDown(() async {
+        await svcA.shutdownWorkerForTesting();
+        svcA.dispose();
+        await svcB.shutdownWorkerForTesting();
+        svcB.dispose();
+      });
+
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingProvider: EmbeddingProviderType.openaiCompatible,
+        embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+        embeddingApiKey: 'TEST_EMBED_KEY',
+        embeddingModel: 'BAAI/bge-m3',
+      );
+
+      final now = DateTime(2026, 12, 6);
+      final e1 = PromptComboEntry(
+        id: 'w1',
+        title: '白丝学院',
+        category: '服装',
+        prompt: 'white thighhighs',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final e2 = PromptComboEntry(
+        id: 'w2',
+        title: '赛博雨夜',
+        category: '场景',
+        prompt: 'cyberpunk street, rain',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      // 惰性启动：尚未操作前 worker 未启动
+      expect(svcA.debugIsWorkerRunning, isFalse);
+
+      // 1. 同步并验证 worker 启动
+      final sync1 = await svcA.syncEntries([e1, e2], cfg);
+      expect(svcA.debugIsWorkerRunning, isTrue);
+      expect(sync1.updatedCount, 2);
+      expect(sync1.indexedEntries, 2);
+
+      // 2. 统计与混合检索
+      final stats = await svcA.getIndexStats([e1, e2], cfg);
+      expect(stats.indexedEntries, 2);
+      expect(stats.pendingEntries, 0);
+
+      final search = await svcA.searchHybrid(
+        [e1, e2],
+        query: '雨夜',
+        config: cfg,
+        allowRerank: false,
+      );
+      expect(search.usedVector, isTrue);
+      expect(search.hits.first.entry.id, 'w2');
+
+      // 3. 摘要、单模型导出、全量导出与跨实例导入
+      final summaries = await svcA.listModelVectorSummaries();
+      expect(summaries[cfg.embeddingModelKey]?.count, 2);
+
+      PromptLibraryVectorService.debugExportModelVectorsCallCount = 0;
+      final exported = await svcA.exportModelVectors(cfg.embeddingModelKey);
+      expect(exported.length, 2);
+      expect(PromptLibraryVectorService.debugExportModelVectorsCallCount, 1);
+
+      final exportedAll = await svcA.exportAllModelVectors();
+      expect(exportedAll[cfg.embeddingModelKey]?.length, 2);
+      expect(PromptLibraryVectorService.debugExportModelVectorsCallCount, 2);
+
+      final imported = await svcB.importModelVectors(
+        cfg.embeddingModelKey,
+        exported,
+      );
+      expect(imported, 2);
+      final searchB = await svcB.searchHybrid(
+        [e1, e2],
+        query: '白丝',
+        config: cfg,
+        allowRerank: false,
+      );
+      expect(searchB.usedVector, isTrue);
+      expect(searchB.hits.first.entry.id, 'w1');
+
+      // 4. 空闲释放与手动释放后自动重载
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      svcA.releaseMemoryCache();
+      final searchAfterEvict = await svcA.searchHybrid(
+        [e1, e2],
+        query: '雨夜',
+        config: cfg,
+        allowRerank: false,
+      );
+      expect(searchAfterEvict.usedVector, isTrue);
+      expect(searchAfterEvict.hits.first.entry.id, 'w2');
+
+      await svcA.shutdownWorkerForTesting();
+      expect(svcA.debugIsWorkerRunning, isFalse);
+    });
+
     test('SemanticSearchConfig 密钥仅通过 SecretStore 持久化，不落入公开偏好 JSON', () async {
       final secrets = <String, String>{};
       final memSecretStore = _MemorySecretStore(secrets);
@@ -1611,6 +1857,189 @@ void main() {
       final avgWarmUs = warmSw.elapsedMicroseconds / 5.0;
       expect(avgWarmUs, lessThan(coldSw.elapsedMicroseconds.toDouble()));
     });
+
+    test('PromptLibraryMentionIndex 与无索引路径在查找、系列兄弟、建议与隐式匹配上结果完全一致', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = [
+        PromptComboEntry(
+          id: 'c_miku',
+          title: '初音未来 (Hatsune Miku)',
+          category: '角色',
+          series: 'Vocaloid',
+          prompt: 'hatsune miku, aqua hair',
+          tags: const ['vocaloid', 'singer'],
+          isFavorite: true,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'c_rin',
+          title: '镜音铃',
+          category: '角色',
+          series: 'Vocaloid',
+          prompt: 'kagamine rin, blonde hair',
+          tags: const ['vocaloid'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 's_wc',
+          title: '水彩画风',
+          category: '画风',
+          series: 'Watercolor',
+          prompt: 'watercolor, soft',
+          tags: const ['style'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 's_wc2',
+          title: '水彩画风 · 夜景',
+          category: '画风',
+          series: 'Watercolor',
+          prompt: 'watercolor, night',
+          tags: const ['style', 'night'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'c_dup',
+          title: '水彩画风',
+          category: '角色',
+          prompt: 'character named watercolor',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final index = PromptLibraryMentionIndex(entries);
+
+      // 角色优先于非角色精确匹配
+      expect(
+        findCharacterByMentionToken('水彩画风', entries, index: index)?.id,
+        findCharacterByMentionToken('水彩画风', entries)?.id,
+      );
+      expect(
+        findCharacterByMentionToken(
+          '初音未来 (Hatsune Miku)',
+          entries,
+          index: index,
+        )?.id,
+        findCharacterByMentionToken('初音未来 (Hatsune Miku)', entries)?.id,
+      );
+      expect(
+        findCharacterByMentionToken('hatsune miku', entries, index: index)?.id,
+        findCharacterByMentionToken('hatsune miku', entries)?.id,
+      );
+
+      // 系列分组与兄弟查询
+      expect(
+        findSeriesGroupByMentionToken(
+          'series:Vocaloid',
+          entries,
+          index: index,
+        )?.name,
+        findSeriesGroupByMentionToken('series:Vocaloid', entries)?.name,
+      );
+      expect(
+        resolveSeriesSiblings(
+          entries.first,
+          entries,
+          index: index,
+        ).map((e) => e.id).toList(),
+        resolveSeriesSiblings(entries.first, entries).map((e) => e.id).toList(),
+      );
+
+      // 提及建议筛选（全量 / 分类 / 系列 / 关键词）
+      for (final query in ['', 'miku', 'vocaloid', '水彩']) {
+        for (final filter in [null, '角色', '画风', kMentionFilterSeries]) {
+          final indexed = matchMentionSuggestions(
+            query,
+            entries,
+            categoryFilter: filter,
+            index: index,
+          );
+          final unindexed = matchMentionSuggestions(
+            query,
+            entries,
+            categoryFilter: filter,
+          );
+          expect(
+            indexed.map((s) => '${s.isSeries}:${s.mentionToken}').toList(),
+            unindexed.map((s) => '${s.isSeries}:${s.mentionToken}').toList(),
+          );
+        }
+      }
+
+      // 隐式匹配结果一致
+      const message = '让 Hatsune Miku 在 Vocaloid 舞台上用水彩画风绘制';
+      final indexedImplicit = previewImplicitLibraryMatches(
+        message,
+        entries,
+        index: index,
+      );
+      final unindexedImplicit = previewImplicitLibraryMatches(message, entries);
+      expect(
+        indexedImplicit.map((m) => m.key).toList(),
+        unindexedImplicit.map((m) => m.key).toList(),
+      );
+    });
+
+    test('500 条词库 PromptLibraryMentionIndex 基准：索引查询显著快于线性扫描', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = List<PromptComboEntry>.generate(
+        500,
+        (i) => PromptComboEntry(
+          id: 'idx_$i',
+          title: 'Character Entry $i (Alias$i)',
+          category: i % 3 == 0 ? '角色' : (i % 3 == 1 ? '画风' : '场景'),
+          series: 'Series_${i % 25}',
+          prompt: 'tag_$i, style_${i % 10}',
+          tags: ['t_$i', 'cat_${i % 5}'],
+          isFavorite: i % 17 == 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        growable: false,
+      );
+
+      final index = PromptLibraryMentionIndex(entries);
+      const draft = '请帮我画 Character Entry 420 和 Series_12 风格的插画，附带 Alias150';
+
+      final unindexedSw = Stopwatch()..start();
+      for (var r = 0; r < 10; r++) {
+        final hit = findCharacterByMentionToken(
+          'Character Entry ${100 + r} (Alias${100 + r})',
+          entries,
+        );
+        expect(hit, isNotNull);
+        final implicit = previewImplicitLibraryMatches(draft, entries);
+        expect(implicit, isNotEmpty);
+      }
+      unindexedSw.stop();
+
+      final indexedSw = Stopwatch()..start();
+      for (var r = 0; r < 10; r++) {
+        final hit = findCharacterByMentionToken(
+          'Character Entry ${100 + r} (Alias${100 + r})',
+          entries,
+          index: index,
+        );
+        expect(hit, isNotNull);
+        final implicit = previewImplicitLibraryMatches(
+          draft,
+          entries,
+          index: index,
+        );
+        expect(implicit, isNotEmpty);
+      }
+      indexedSw.stop();
+
+      expect(
+        indexedSw.elapsedMicroseconds,
+        lessThan(unindexedSw.elapsedMicroseconds),
+      );
+    });
   });
 }
 
@@ -1620,6 +2049,9 @@ class _MemorySecretStore implements SecretStore {
 
   @override
   Future<String?> read(String key) async => _map[key];
+
+  @override
+  Future<Map<String, String>> readAll() async => Map<String, String>.of(_map);
 
   @override
   Future<void> write(String key, String value) async => _map[key] = value;

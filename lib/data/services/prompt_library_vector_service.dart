@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
@@ -18,6 +21,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 export 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
+
+part 'prompt_library_vector_worker.dart';
 
 class _StoredInt8Vector {
   final String contentHash;
@@ -38,30 +43,37 @@ class _StoredInt8Vector {
 /// 设计特性：
 /// - 本地独立 SQLite (`prompt_library_vectors.sqlite`)，按 `(entry_id, model_key)` 隔离；
 /// - 采用 Int8 标量量化存储（1,000 条 × 1024 维 ≈ 1 MB），移动端内存极省、扫描 < 1ms；
-/// - 基于内容 SHA-1 增量 diff，仅对新增/修改条目调用 Embedding API，不污染 Cloudflare 云同步；
+/// - 磁盘实例自动将 SQLite 读写、Int8 缓存、文档哈希 diff、向量打分与云同步序列化下沉至常驻 Worker Isolate；
+/// - 基于内容 SHA-1 增量 diff 与词典 revision 感知缓存，仅对新增/修改条目重新哈希与调用 Embedding API；
 /// - 内置空闲内存释放机制，闲置 3 分钟自动释放内存缓存；
 /// - 检索走「本地词法 + 本地 Int8 向量 → RRF 融合 → 可选在线 Rerank 精排」，任一在线环节失败均静默降级。
 class PromptLibraryVectorService {
   static final PromptLibraryVectorService instance =
       PromptLibraryVectorService._();
 
+  /// 是否允许磁盘实例将 SQLite/向量计算路由到常驻后台 Worker Isolate
+  static bool backgroundWorkerEnabled = true;
+
   PromptLibraryVectorService._()
     : _embeddingService = EmbeddingService.instance,
       _rerankService = RerankService.instance,
       _customDbPath = null,
-      _inMemory = false;
+      _inMemory = false,
+      _idleEvictDelay = _defaultIdleEvictDelay;
 
   PromptLibraryVectorService.forTesting({
     required this._embeddingService,
     required this._rerankService,
     String? dbPath,
     this._inMemory = true,
+    this._idleEvictDelay = _defaultIdleEvictDelay,
   }) : _customDbPath = dbPath;
 
   final EmbeddingService _embeddingService;
   final RerankService _rerankService;
   final String? _customDbPath;
   final bool _inMemory;
+  final Duration _idleEvictDelay;
 
   Database? _db;
   String? _loadedModelKey;
@@ -69,10 +81,30 @@ class PromptLibraryVectorService {
   Timer? _idleEvictTimer;
   Future<PromptLibraryVectorSyncResult>? _activeSync;
 
-  static const Duration _idleEvictDelay = Duration(minutes: 3);
+  final Map<String, _CachedSemanticDoc> _docCache =
+      <String, _CachedSemanticDoc>{};
+
+  _PromptLibraryVectorWorker? _worker;
+  Future<_PromptLibraryVectorWorker>? _workerStarting;
+  bool _dictReplaceHookRegistered = false;
+
+  static const Duration _defaultIdleEvictDelay = Duration(minutes: 3);
+
+  /// 预编译静态正则，避免在高频文档构建与分词路径重复编译
+  static final RegExp _tokenSplitRegex = RegExp(r'[,，\n|]+');
+  static final RegExp _weightWrapRegex = RegExp(r'^-?\d+(?:\.\d+)?::|::$');
 
   /// 向量召回最低余弦相似度门槛（过滤完全不相关的弱尾部噪声）
   static const double _minVectorSimilarity = 0.22;
+
+  /// 单测可观测计数：记录主线程 computeContentHash 调用次数（仅 assert 启用时递增）
+  @visibleForTesting
+  static int debugHashComputeCount = 0;
+
+  @visibleForTesting
+  bool get debugIsWorkerRunning => _worker != null && !_worker!.isDisposed;
+
+  bool get _useWorker => !_inMemory && backgroundWorkerEnabled;
 
   /// 构建单条词库的语义索引文本（同时供 Embedding 向量化与 Rerank 精排使用）
   static String buildSemanticDocument(
@@ -81,71 +113,30 @@ class PromptLibraryVectorService {
   }) {
     final translator =
         translateTag ?? TagDictionaryService.instance.translationOf;
-    final parts = <String>[];
-    final title = entry.title.trim();
-    if (title.isNotEmpty) parts.add('标题: $title');
-
-    final cat = entry.category.trim();
-    if (cat.isNotEmpty) parts.add('分类: $cat');
-
-    final series = entry.series.trim();
-    if (series.isNotEmpty) parts.add('系列: $series');
-
-    if (entry.tags.isNotEmpty) {
-      parts.add('标签: ${entry.tags.join(', ')}');
-    }
-
-    final promptSegments = <String>[];
-    if (entry.isStyle) {
-      if (entry.prefixPrompt.trim().isNotEmpty) {
-        promptSegments.add(entry.prefixPrompt.trim());
-      }
-      if (entry.suffixPrompt.trim().isNotEmpty) {
-        promptSegments.add(entry.suffixPrompt.trim());
-      }
-    }
-    if (entry.prompt.trim().isNotEmpty) {
-      promptSegments.add(entry.prompt.trim());
-    }
-    for (final c in entry.characterPrompts) {
-      final cp = c.prompt.trim();
-      if (cp.isEmpty) continue;
-      final cn = c.name.trim();
-      promptSegments.add(cn.isNotEmpty ? '$cn: $cp' : cp);
-    }
-
-    final combinedPrompt = promptSegments.join(', ');
-    if (combinedPrompt.isNotEmpty) {
-      final clippedPrompt = combinedPrompt.length > 600
-          ? combinedPrompt.substring(0, 600)
-          : combinedPrompt;
-      parts.add('提示词: $clippedPrompt');
-
-      // 借助本地离线词典补充高频标签的中文释义，强化跨语言检索与 Rerank 理解
-      final zhHints = <String>[];
-      final seenZh = <String>{};
-      for (final rawToken in combinedPrompt.split(RegExp(r'[,，\n|]+'))) {
-        final cleaned = _cleanTagToken(rawToken);
-        if (cleaned.isEmpty) continue;
-        final zh = translator(cleaned)?.trim();
-        if (zh != null && zh.isNotEmpty && seenZh.add(zh)) {
-          zhHints.add(zh);
-          if (zhHints.length >= 24) break;
-        }
-      }
-      if (zhHints.isNotEmpty) {
-        parts.add('释义: ${zhHints.join('、')}');
-      }
-    }
-
-    return parts.join('\n');
+    final charNames = <String>[for (final c in entry.characterPrompts) c.name];
+    final charPrompts = <String>[
+      for (final c in entry.characterPrompts) c.prompt,
+    ];
+    return _buildSemanticDocumentFromFields(
+      title: entry.title,
+      category: entry.category,
+      series: entry.series,
+      tags: entry.tags,
+      isStyle: entry.isStyle,
+      prefixPrompt: entry.prefixPrompt,
+      suffixPrompt: entry.suffixPrompt,
+      prompt: entry.prompt,
+      charNames: charNames,
+      charPrompts: charPrompts,
+      translator: translator,
+    );
   }
 
   static String _cleanTagToken(String raw) {
     var s = raw.trim();
     if (s.isEmpty) return '';
     // 去掉 NovelAI 权重包装 (如 1.2::tag:: / {tag} / [tag])
-    s = s.replaceAll(RegExp(r'^-?\d+(?:\.\d+)?::|::$'), '').trim();
+    s = s.replaceAll(_weightWrapRegex, '').trim();
     while (s.length >= 2 &&
         ((s.startsWith('{') && s.endsWith('}')) ||
             (s.startsWith('[') && s.endsWith(']')))) {
@@ -155,8 +146,150 @@ class PromptLibraryVectorService {
   }
 
   /// 计算语义文档内容摘要（用于增量跳过未改动词条）
-  static String computeContentHash(String documentText) =>
-      sha1.convert(utf8.encode(documentText)).toString();
+  static String computeContentHash(String documentText) {
+    assert(() {
+      debugHashComputeCount++;
+      return true;
+    }());
+    return sha1.convert(utf8.encode(documentText)).toString();
+  }
+
+  ({String doc, String hash}) _resolveSemanticDoc(
+    PromptComboEntry entry, {
+    PromptTagTranslator? translateTag,
+  }) {
+    if (translateTag != null) {
+      final doc = buildSemanticDocument(entry, translateTag: translateTag);
+      return (doc: doc, hash: computeContentHash(doc));
+    }
+    final revision = TagDictionaryService.instance.revision;
+    final cached = _docCache[entry.id];
+    if (cached != null && cached.matchesEntry(entry, revision)) {
+      return (doc: cached.document, hash: cached.contentHash);
+    }
+    final doc = buildSemanticDocument(entry);
+    final hash = computeContentHash(doc);
+    _docCache[entry.id] = _CachedSemanticDoc(
+      dictRevision: revision,
+      title: entry.title,
+      category: entry.category,
+      series: entry.series,
+      tags: List<String>.unmodifiable(entry.tags),
+      isStyle: entry.isStyle,
+      prefixPrompt: entry.prefixPrompt,
+      suffixPrompt: entry.suffixPrompt,
+      prompt: entry.prompt,
+      charNames: List<String>.unmodifiable([
+        for (final c in entry.characterPrompts) c.name,
+      ]),
+      charPrompts: List<String>.unmodifiable([
+        for (final c in entry.characterPrompts) c.prompt,
+      ]),
+      document: doc,
+      contentHash: hash,
+    );
+    return (doc: doc, hash: hash);
+  }
+
+  Future<String> _resolveDbPath() async =>
+      _customDbPath ?? await _defaultDbPath();
+
+  /// 显式释放后台 Worker 中可能打开的 `danbooru_dict.db` 只读句柄（供词库热替换前调用）
+  Future<void> closeTagDictionaryHandle() async {
+    final worker = _worker;
+    if (worker == null || worker.isDisposed) return;
+    try {
+      await worker.closeTagDict();
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorService',
+        operation: 'closeTagDictionaryHandle',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<_PromptLibraryVectorWorker> _ensureWorker() async {
+    if (!_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = true;
+      TagDictionaryService.instance.addBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
+    final existing = _worker;
+    if (existing != null && !existing.isDisposed) return existing;
+    final starting = _workerStarting;
+    if (starting != null) return starting;
+
+    final future = () async {
+      late final _PromptLibraryVectorWorker spawned;
+      spawned = await _PromptLibraryVectorWorker.spawn(
+        idleEvictDelay: _idleEvictDelay,
+        onUnexpectedExit: () {
+          if (identical(_worker, spawned)) {
+            _worker = null;
+          }
+        },
+      );
+      _worker = spawned;
+      return spawned;
+    }();
+    _workerStarting = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_workerStarting, future)) {
+        _workerStarting = null;
+      }
+    }
+  }
+
+  ({
+    List<_WorkerEntryInput>? entries,
+    List<_PrecomputedEntryDoc>? precomputed,
+    String? dictDbPath,
+    int dictRevision,
+  })
+  _prepareWorkerEntries(
+    List<PromptComboEntry> entries, {
+    PromptTagTranslator? translateTag,
+  }) {
+    final dict = TagDictionaryService.instance;
+    final dictDbPath = dict.activeDbPath;
+    final dictRevision = dict.revision;
+    final needsMainPrecompute =
+        translateTag != null ||
+        (dict.isLoaded && dictDbPath == null && dict.count > 0);
+    if (needsMainPrecompute) {
+      final precomputed = <_PrecomputedEntryDoc>[
+        for (final entry in entries)
+          () {
+            final resolved = _resolveSemanticDoc(
+              entry,
+              translateTag: translateTag,
+            );
+            return _PrecomputedEntryDoc(
+              id: entry.id,
+              hash: resolved.hash,
+              doc: resolved.doc,
+            );
+          }(),
+      ];
+      return (
+        entries: null,
+        precomputed: precomputed,
+        dictDbPath: dictDbPath,
+        dictRevision: dictRevision,
+      );
+    }
+    return (
+      entries: [for (final e in entries) _WorkerEntryInput.fromEntry(e)],
+      precomputed: null,
+      dictDbPath: dictDbPath,
+      dictRevision: dictRevision,
+    );
+  }
 
   Future<Database> _openDb() async {
     if (_db != null) return _db!;
@@ -164,7 +297,7 @@ class PromptLibraryVectorService {
     if (_inMemory) {
       db = sqlite3.openInMemory();
     } else {
-      final path = _customDbPath ?? await _defaultDbPath();
+      final path = await _resolveDbPath();
       final dir = Directory(p.dirname(path));
       if (!await dir.exists()) {
         await dir.create(recursive: true);
@@ -255,13 +388,29 @@ class PromptLibraryVectorService {
     PromptTagTranslator? translateTag,
   }) async {
     final modelKey = config.embeddingModelKey;
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      final prepared = _prepareWorkerEntries(
+        entries,
+        translateTag: translateTag,
+      );
+      return worker.getIndexStats(
+        dbPath: dbPath,
+        modelKey: modelKey,
+        entries: prepared.entries,
+        precomputed: prepared.precomputed,
+        dictDbPath: prepared.dictDbPath,
+        dictRevision: prepared.dictRevision,
+      );
+    }
+
     final stored = await _loadModelVectors(modelKey);
     var indexed = 0;
     for (final entry in entries) {
-      final doc = buildSemanticDocument(entry, translateTag: translateTag);
-      final hash = computeContentHash(doc);
+      final resolved = _resolveSemanticDoc(entry, translateTag: translateTag);
       final existing = stored[entry.id];
-      if (existing != null && existing.contentHash == hash) {
+      if (existing != null && existing.contentHash == resolved.hash) {
         indexed++;
       }
     }
@@ -307,8 +456,66 @@ class PromptLibraryVectorService {
     if (!config.isEmbeddingReady) {
       throw const SemanticSearchException('Embedding 服务未启用或配置不完整');
     }
-    final db = await _openDb();
     final modelKey = config.embeddingModelKey;
+
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      final prepared = _prepareWorkerEntries(
+        entries,
+        translateTag: translateTag,
+      );
+      final diff = await worker.prepareSync(
+        dbPath: dbPath,
+        modelKey: modelKey,
+        forceRebuild: forceRebuild,
+        entries: prepared.entries,
+        precomputed: prepared.precomputed,
+        dictDbPath: prepared.dictDbPath,
+        dictRevision: prepared.dictRevision,
+      );
+
+      if (!forceRebuild &&
+          diff.staleIds.isEmpty &&
+          diff.pendingEntries.isEmpty) {
+        return PromptLibraryVectorSyncResult(
+          totalEntries: entries.length,
+          indexedEntries: entries.length,
+          updatedCount: 0,
+          removedCount: 0,
+        );
+      }
+
+      final newVectors = diff.pendingEntries.isEmpty
+          ? const <Float32List>[]
+          : await _embeddingService.embedTexts(
+              [for (final item in diff.pendingEntries) item.doc],
+              config: config,
+              inputType: EmbeddingInputType.document,
+              onProgress: onProgress,
+            );
+
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final indexedCount = await worker.commitSync(
+        dbPath: dbPath,
+        modelKey: modelKey,
+        forceRebuild: forceRebuild,
+        staleIds: diff.staleIds,
+        pendingIds: [for (final item in diff.pendingEntries) item.id],
+        pendingHashes: [for (final item in diff.pendingEntries) item.hash],
+        embeddings: newVectors,
+        nowMs: nowMs,
+      );
+
+      return PromptLibraryVectorSyncResult(
+        totalEntries: entries.length,
+        indexedEntries: indexedCount,
+        updatedCount: diff.pendingEntries.length,
+        removedCount: diff.staleIds.length,
+      );
+    }
+
+    final db = await _openDb();
     final stored = forceRebuild
         ? <String, _StoredInt8Vector>{}
         : Map<String, _StoredInt8Vector>.of(await _loadModelVectors(modelKey));
@@ -320,11 +527,14 @@ class PromptLibraryVectorService {
 
     final pendingEntries = <({String id, String hash, String doc})>[];
     for (final entry in entries) {
-      final doc = buildSemanticDocument(entry, translateTag: translateTag);
-      final hash = computeContentHash(doc);
+      final resolved = _resolveSemanticDoc(entry, translateTag: translateTag);
       final old = stored[entry.id];
-      if (forceRebuild || old == null || old.contentHash != hash) {
-        pendingEntries.add((id: entry.id, hash: hash, doc: doc));
+      if (forceRebuild || old == null || old.contentHash != resolved.hash) {
+        pendingEntries.add((
+          id: entry.id,
+          hash: resolved.hash,
+          doc: resolved.doc,
+        ));
       }
     }
 
@@ -359,6 +569,7 @@ class PromptLibraryVectorService {
           for (final id in staleIds) {
             delStmt.execute([id, modelKey]);
             stored.remove(id);
+            _docCache.remove(id);
           }
         } finally {
           delStmt.dispose();
@@ -472,37 +683,74 @@ class PromptLibraryVectorService {
     final vectorHits = <PromptLibrarySearchHit>[];
     if (config.isEmbeddingReady) {
       try {
-        final stored = await _loadModelVectors(config.embeddingModelKey);
-        if (stored.isNotEmpty) {
-          final queryVec = await _embeddingService.embedQuery(
-            q,
-            config: config,
+        if (_useWorker) {
+          final dbPath = await _resolveDbPath();
+          final worker = await _ensureWorker();
+          final hasVectors = await worker.hasModelVectors(
+            dbPath: dbPath,
+            modelKey: config.embeddingModelKey,
           );
-          final scored = <({PromptComboEntry entry, double sim})>[];
-          for (final entry in filteredPool) {
-            final vec = stored[entry.id];
-            if (vec == null || vec.dim != queryVec.length) continue;
-            final sim = VectorQuantizer.dotFloat32Int8(
-              queryVec,
-              vec.data,
-              vec.scale,
+          if (hasVectors) {
+            final queryVec = await _embeddingService.embedQuery(
+              q,
+              config: config,
             );
-            if (sim >= _minVectorSimilarity) {
-              scored.add((entry: entry, sim: sim));
+            final scored = await worker.scoreVector(
+              dbPath: dbPath,
+              modelKey: config.embeddingModelKey,
+              queryVec: queryVec,
+              candidateIds: [for (final e in filteredPool) e.id],
+              maxVectorCandidates: maxVectorCandidates,
+              minSimilarity: _minVectorSimilarity,
+            );
+            final entryById = {for (final e in filteredPool) e.id: e};
+            for (final item in scored) {
+              final entry = entryById[item.id];
+              if (entry == null) continue;
+              final pct = (item.sim.clamp(0.0, 1.0) * 100).round();
+              vectorHits.add(
+                PromptLibrarySearchHit(
+                  entry: entry,
+                  score: item.sim,
+                  matchedTerms: ['语义 $pct%'],
+                ),
+              );
             }
+            usedVector = true;
           }
-          scored.sort((a, b) => b.sim.compareTo(a.sim));
-          for (final item in scored.take(maxVectorCandidates)) {
-            final pct = (item.sim.clamp(0.0, 1.0) * 100).round();
-            vectorHits.add(
-              PromptLibrarySearchHit(
-                entry: item.entry,
-                score: item.sim,
-                matchedTerms: ['语义 $pct%'],
-              ),
+        } else {
+          final stored = await _loadModelVectors(config.embeddingModelKey);
+          if (stored.isNotEmpty) {
+            final queryVec = await _embeddingService.embedQuery(
+              q,
+              config: config,
             );
+            final scored = <({PromptComboEntry entry, double sim})>[];
+            for (final entry in filteredPool) {
+              final vec = stored[entry.id];
+              if (vec == null || vec.dim != queryVec.length) continue;
+              final sim = VectorQuantizer.dotFloat32Int8(
+                queryVec,
+                vec.data,
+                vec.scale,
+              );
+              if (sim >= _minVectorSimilarity) {
+                scored.add((entry: entry, sim: sim));
+              }
+            }
+            scored.sort((a, b) => b.sim.compareTo(a.sim));
+            for (final item in scored.take(maxVectorCandidates)) {
+              final pct = (item.sim.clamp(0.0, 1.0) * 100).round();
+              vectorHits.add(
+                PromptLibrarySearchHit(
+                  entry: item.entry,
+                  score: item.sim,
+                  matchedTerms: ['语义 $pct%'],
+                ),
+              );
+            }
+            usedVector = true;
           }
-          usedVector = true;
         }
       } catch (_) {
         // 向量召回失败时静默降级至本地词法
@@ -548,7 +796,7 @@ class PromptLibraryVectorService {
       try {
         final docs = [
           for (final h in head)
-            buildSemanticDocument(h.entry, translateTag: translateTag),
+            _resolveSemanticDoc(h.entry, translateTag: translateTag).doc,
         ];
         final ranked = await _rerankService.rerank(
           query: q,
@@ -609,6 +857,12 @@ class PromptLibraryVectorService {
 
   /// 轻量查询各模型的向量条数、最新更新时间与有序摘要指纹（不读取 vec_int8 BLOB）
   Future<Map<String, VectorModelSummary>> listModelVectorSummaries() async {
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      return worker.listModelVectorSummaries(dbPath: dbPath);
+    }
+
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, model_key, content_hash, dim, scale, length(vec_int8) AS vec_len, updated_at '
@@ -663,6 +917,12 @@ class PromptLibraryVectorService {
       debugExportModelVectorsCallCount++;
       return true;
     }());
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      return worker.exportModelVectors(dbPath: dbPath, modelKey: modelKey);
+    }
+
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, content_hash, dim, scale, vec_int8, updated_at '
@@ -703,6 +963,12 @@ class PromptLibraryVectorService {
       debugExportModelVectorsCallCount++;
       return true;
     }());
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      return worker.exportAllModelVectors(dbPath: dbPath);
+    }
+
     final db = await _openDb();
     final rows = db.select(
       'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '
@@ -744,6 +1010,17 @@ class PromptLibraryVectorService {
     bool replaceModel = false,
   }) async {
     if (modelKey.trim().isEmpty) return 0;
+    if (_useWorker) {
+      final dbPath = await _resolveDbPath();
+      final worker = await _ensureWorker();
+      return worker.importModelVectors(
+        dbPath: dbPath,
+        modelKey: modelKey,
+        records: records,
+        replaceModel: replaceModel,
+      );
+    }
+
     final db = await _openDb();
     final existingMap = <String, ({String hash, int updatedAt})>{};
     if (!replaceModel) {
@@ -818,12 +1095,41 @@ class PromptLibraryVectorService {
     _idleEvictTimer = null;
     _memoryCache = null;
     _loadedModelKey = null;
+    _docCache.clear();
+    _worker?.releaseMemoryCache();
   }
 
-  /// 清空内存缓存并关闭数据库连接（测试清理用）
+  /// 清空内存缓存并关闭数据库连接与后台 Worker（测试清理用）
   void dispose() {
+    if (_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = false;
+      TagDictionaryService.instance.removeBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
     releaseMemoryCache();
+    final worker = _worker;
+    _worker = null;
+    _workerStarting = null;
+    worker?.dispose();
     _db?.dispose();
     _db = null;
+  }
+
+  /// 异步优雅关闭后台 Worker（测试在删除临时目录前等待文件句柄释放）
+  @visibleForTesting
+  Future<void> shutdownWorkerForTesting() async {
+    if (_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = false;
+      TagDictionaryService.instance.removeBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
+    final worker = _worker;
+    _worker = null;
+    _workerStarting = null;
+    if (worker != null) {
+      await worker.shutdown();
+    }
   }
 }

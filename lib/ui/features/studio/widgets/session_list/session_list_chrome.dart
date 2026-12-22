@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
@@ -140,6 +141,8 @@ class SessionListBody extends StatelessWidget {
 /// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
 class SessionListCompactLayout extends StatelessWidget {
   final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onSearchClear;
   final ScrollController scrollController;
   final List<SessionInfo> sessions;
   final List<SessionInfo> filtered;
@@ -167,6 +170,8 @@ class SessionListCompactLayout extends StatelessWidget {
   const SessionListCompactLayout({
     super.key,
     required this.searchController,
+    required this.onSearchChanged,
+    required this.onSearchClear,
     required this.scrollController,
     required this.sessions,
     required this.filtered,
@@ -237,38 +242,13 @@ class SessionListCompactLayout extends StatelessWidget {
             ),
           ),
 
-          // 顶部柔和渐隐遮罩：滚过头部的会话卡片平滑淡出，零硬边界
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topReserve + 8,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.84, 1.0],
-                    colors: [
-                      colors.cardBackground,
-                      colors.cardBackground.withValues(alpha: 0.94),
-                      colors.cardBackground.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 顶部无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
+          // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 8,
+              stops: const [0.0, 0.84, 1.0],
+              midStopAlpha: 0.94,
+              header: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -354,8 +334,8 @@ class SessionListCompactLayout extends StatelessWidget {
                       height: 38,
                       fontSize: 13,
                       radius: AppRadius.pill,
-                      debounceDuration: Duration.zero,
-                      onClear: searchController.clear,
+                      onChanged: onSearchChanged,
+                      onClear: onSearchClear,
                     ),
                   ),
 
@@ -420,6 +400,8 @@ class SessionListCompactLayout extends StatelessWidget {
 /// 桌面端卡片形态：对齐 AgentChatCard 顶部节奏，搜索与管理合一、筛选与批量联动（纯参数驱动）
 class SessionListDesktopLayout extends StatelessWidget {
   final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onSearchClear;
   final ScrollController scrollController;
   final List<SessionInfo> sessions;
   final List<SessionInfo> filtered;
@@ -447,6 +429,8 @@ class SessionListDesktopLayout extends StatelessWidget {
   const SessionListDesktopLayout({
     super.key,
     required this.searchController,
+    required this.onSearchChanged,
+    required this.onSearchClear,
     required this.scrollController,
     required this.sessions,
     required this.filtered,
@@ -561,8 +545,8 @@ class SessionListDesktopLayout extends StatelessWidget {
                     height: 34,
                     fontSize: 12.5,
                     radius: AppRadius.lg,
-                    debounceDuration: Duration.zero,
-                    onClear: searchController.clear,
+                    onChanged: onSearchChanged,
+                    onClear: onSearchClear,
                   ),
                 ),
                 if (sessions.isNotEmpty) ...[

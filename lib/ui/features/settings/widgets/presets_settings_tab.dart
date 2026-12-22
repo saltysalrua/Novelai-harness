@@ -24,6 +24,8 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -67,6 +69,12 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
   late final SmoothWheelScrollController _scrollController;
   final TextEditingController _skillSearchController = TextEditingController();
   final TextEditingController _toolSearchController = TextEditingController();
+  final ValueNotifier<String> _skillSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
+  final ValueNotifier<String> _toolSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
   bool _copiedPrompt = false;
   Timer? _copyPromptTimer;
 
@@ -82,6 +90,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
     _scrollController.dispose();
     _skillSearchController.dispose();
     _toolSearchController.dispose();
+    _skillSearchQueryNotifier.dispose();
+    _toolSearchQueryNotifier.dispose();
     super.dispose();
   }
 
@@ -343,46 +353,46 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                         const SizedBox(height: 12),
                         SettingsFieldLabel(
                           label: l10n.presetSystemPrompt,
-                          trailing: InkWell(
+                          trailing: AppTactileSurface(
+                            tier: AppTactileTier.button,
                             onTap: _copySystemPrompt,
                             borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AppIconSwap(
-                                    swapKey: _copiedPrompt,
-                                    enableBlur: false,
-                                    child: _copiedPrompt
-                                        ? AppSuccessCheck(
-                                            key: const ValueKey<bool>(true),
-                                            size: 13,
-                                            color: colors.success,
-                                          )
-                                        : Icon(
-                                            Icons.copy_rounded,
-                                            key: const ValueKey<bool>(false),
-                                            size: 13,
-                                            color: colors.primary,
-                                          ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            semanticButton: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppIconSwap(
+                                  swapKey: _copiedPrompt,
+                                  enableBlur: false,
+                                  child: _copiedPrompt
+                                      ? AppSuccessCheck(
+                                          key: const ValueKey<bool>(true),
+                                          size: 13,
+                                          color: colors.success,
+                                        )
+                                      : Icon(
+                                          Icons.copy_rounded,
+                                          key: const ValueKey<bool>(false),
+                                          size: 13,
+                                          color: colors.primary,
+                                        ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  l10n.presetCopyPrompt,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: _copiedPrompt
+                                        ? colors.success
+                                        : colors.primary,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    l10n.presetCopyPrompt,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: _copiedPrompt
-                                          ? colors.success
-                                          : colors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -440,6 +450,9 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                   searchHint: l10n.skillSearchHint,
                   showSearch: availableSkills.length > 4,
                   showBulkActions: !currentPreset.isBuiltin,
+                  onSearchChanged: (val) =>
+                      _skillSearchQueryNotifier.value = val,
+                  onSearchClear: () => _skillSearchQueryNotifier.value = '',
                   onEnableAll: () => setState(
                     () => _draft.setAllSkills(
                       availableSkills.map((s) => s.id).toList(),
@@ -455,10 +468,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
                 const SizedBox(height: 10),
               ],
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _skillSearchController,
-                builder: (context, value, _) {
-                  final skillQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _skillSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final skillQuery = rawQuery.trim().toLowerCase();
                   final filteredSkills = skillQuery.isEmpty
                       ? availableSkills
                       : availableSkills
@@ -587,6 +600,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 searchHint: l10n.toolSearchHint,
                 showSearch: availableTools.length > 4,
                 showBulkActions: !currentPreset.isBuiltin,
+                onSearchChanged: (val) => _toolSearchQueryNotifier.value = val,
+                onSearchClear: () => _toolSearchQueryNotifier.value = '',
                 onEnableAll: () => setState(
                   () => _draft.setAllTools(
                     availableTools.map((t) => t.name).toList(),
@@ -601,10 +616,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _toolSearchController,
-                builder: (context, value, _) {
-                  final toolQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _toolSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final toolQuery = rawQuery.trim().toLowerCase();
                   final filteredTools = toolQuery.isEmpty
                       ? availableTools
                       : availableTools

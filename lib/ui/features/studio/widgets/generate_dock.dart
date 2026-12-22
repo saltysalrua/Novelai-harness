@@ -19,7 +19,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 ///
 /// 主操作按钮随侧栏页签切换：修复页签下为「开始修复」(执行局部修复)，
 /// 其余页签为「生成图片」(结合预计点数 / 生成中可点击终止)。
-class GenerateDock extends StatelessWidget {
+class GenerateDock extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
 
@@ -29,31 +29,56 @@ class GenerateDock extends StatelessWidget {
     this.compact = false,
   });
 
+  @override
+  State<GenerateDock> createState() => _GenerateDockState();
+}
+
+class _GenerateDockState extends State<GenerateDock> {
+  late Listenable _dockListenable;
+
+  Listenable _buildDockListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.inpaint,
+    widget.viewModel.comfyUi,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _dockListenable = _buildDockListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant GenerateDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _dockListenable = _buildDockListenable();
+    }
+  }
+
   String _buildButtonLabel(BuildContext context, int cost) =>
       resolveGenerateActionLabel(
         context,
-        isGenerating: viewModel.isGenerating,
-        currentStep: viewModel.liveCurrentStep,
-        totalSteps: viewModel.liveTotalSteps,
+        isGenerating: widget.viewModel.isGenerating,
+        currentStep: widget.viewModel.liveCurrentStep,
+        totalSteps: widget.viewModel.liveTotalSteps,
         estimatedCost: cost,
       );
 
   Color _buildButtonColor(BuildContext context, int cost) =>
       resolveGenerateActionColor(
         context,
-        isGenerating: viewModel.isGenerating,
+        isGenerating: widget.viewModel.isGenerating,
         estimatedCost: cost,
       );
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final compact = widget.compact;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        viewModel,
-        viewModel.workbench,
-        viewModel.inpaint,
-        viewModel.comfyUi,
-      ]),
+      listenable: _dockListenable,
       builder: (context, _) {
         final colors = context.colors;
         final info = viewModel.accountInfo;

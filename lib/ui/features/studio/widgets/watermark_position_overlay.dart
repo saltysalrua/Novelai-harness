@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
@@ -252,20 +253,26 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                     color: colors.primary,
                                     width: 1.5,
                                   ),
-                                  borderRadius: BorderRadius.circular(4),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: colors.primary.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                  boxShadow: context.isDarkMode
+                                      ? context.shadowSubtle
+                                      : [
+                                          BoxShadow(
+                                            color: colors.primary.withValues(
+                                              alpha: 0.2,
+                                            ),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
                                 ),
                                 child: RepaintBoundary(
                                   child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xs,
+                                    ),
                                     child: Opacity(
                                       opacity: config.opacity.clamp(0.1, 1.0),
                                       child:
@@ -429,7 +436,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                         ),
                         decoration: BoxDecoration(
                           color: const Color(0xEE1A1A1A),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadius.smMd),
                           border: Border.all(color: Colors.white24),
                           boxShadow: const [
                             BoxShadow(

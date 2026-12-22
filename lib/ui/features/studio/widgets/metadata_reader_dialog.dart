@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -10,8 +8,12 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copyable_box.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
+import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -42,10 +44,9 @@ class MetadataReaderDialog extends StatefulWidget {
     String? fileName,
     required StudioViewModel viewModel,
   }) {
-    return showAppModalDialog<void>(
+    return AppDialogScaffold.show<void>(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (ctx) => MetadataReaderDialog(
         metadata: metadata,
         imageBytes: imageBytes,
@@ -111,170 +112,101 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final meta = widget.metadata;
     final hasImage = widget.imageBytes != null && widget.imageBytes!.isNotEmpty;
     final screenSize = MediaQuery.sizeOf(context);
-    final mediaPadding = MediaQuery.paddingOf(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-    final hMargin = screenSize.width < 600 ? 24.0 : 32.0;
-    final vMargin = screenSize.height < 600 ? 24.0 : 40.0;
-    final safeBottom = math.max(mediaPadding.bottom, viewInsets.bottom);
-    final availWidth = math.max(
-      240.0,
-      screenSize.width - mediaPadding.horizontal - hMargin,
-    );
-    final availHeight = math.max(
-      200.0,
-      screenSize.height - mediaPadding.top - safeBottom - vMargin,
-    );
     final dialogWidth = hasImage
         ? (screenSize.width * 0.76).clamp(620.0, 1060.0)
         : (screenSize.width * 0.56).clamp(420.0, 680.0);
     final dialogHeight = (screenSize.height * 0.84).clamp(460.0, 740.0);
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event.logicalKey != LogicalKeyboardKey.escape) {
-          return KeyEventResult.ignored;
-        }
-        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        Navigator.of(context).pop();
-        return KeyEventResult.handled;
-      },
-      child: Padding(
-        padding: EdgeInsets.only(bottom: viewInsets.bottom),
-        child: Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: dialogWidth,
-              height: math.min(dialogHeight, availHeight),
-              constraints: BoxConstraints(
-                maxWidth: availWidth,
-                maxHeight: availHeight,
-              ),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.xl),
-                border: Border.all(color: colors.borderDefault),
-                boxShadow: context.shadowDialog,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isNarrow = constraints.maxWidth < 720;
-
-                  if (!hasImage) {
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildTopHeader(context),
-                          Expanded(child: _buildDetailsScroll(context, meta)),
-                          const SizedBox(height: 12),
-                          _buildBottomActionButtons(context, meta),
-                        ],
-                      ),
-                    );
-                  }
-
-                  if (isNarrow) {
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildTopHeader(context),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              controller: _detailsScrollController,
-                              padding: const EdgeInsets.only(
-                                top: 6,
-                                bottom: 12,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxHeight: (constraints.maxHeight * 0.34)
-                                          .clamp(150.0, 240.0),
-                                    ),
-                                    child: _buildPreviewImage(context),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildImageActions(context),
-                                  AppPanelReveal(
-                                    visible: _blindResult != null,
-                                    enableBlur: false,
-                                    child: _buildBlindWatermarkSection(context),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  ..._buildDetailSections(context, meta),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildBottomActionButtons(context, meta),
-                        ],
-                      ),
-                    );
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
-                      Expanded(
-                        flex: 9,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _buildPreviewImage(context)),
-                              const SizedBox(height: 10),
-                              _buildImageActions(context),
-                              AppPanelReveal(
-                                visible: _blindResult != null,
-                                enableBlur: false,
-                                child: _buildBlindWatermarkSection(context),
-                              ),
-                            ],
-                          ),
+    return AppSplitPreviewDialog(
+      width: dialogWidth,
+      height: dialogHeight,
+      unfocusOnEscape: false,
+      horizontalMarginDesktop: 32.0,
+      verticalMarginDesktop: 40.0,
+      hasPreview: hasImage,
+      singlePaneBuilder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildTopHeader(context),
+            Expanded(child: _buildDetailsScroll(context, meta)),
+            const SizedBox(height: 12),
+            _buildBottomActionButtons(context, meta),
+          ],
+        ),
+      ),
+      narrowBuilder: (context, constraints) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildTopHeader(context),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _detailsScrollController,
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: (constraints.maxHeight * 0.34).clamp(
+                          150.0,
+                          240.0,
                         ),
                       ),
-
-                      // 右侧一体式参数详情与选择回填
-                      Expanded(
-                        flex: 11,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildTopHeader(context),
-                              Expanded(
-                                child: _buildDetailsScroll(context, meta),
-                              ),
-                              const SizedBox(height: 10),
-                              _buildBottomActionButtons(context, meta),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                      child: _buildPreviewImage(context),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildImageActions(context),
+                    AppPanelReveal(
+                      visible: _blindResult != null,
+                      enableBlur: false,
+                      child: _buildBlindWatermarkSection(context),
+                    ),
+                    const SizedBox(height: 14),
+                    ..._buildDetailSections(context, meta),
+                  ],
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 8),
+            _buildBottomActionButtons(context, meta),
+          ],
+        ),
+      ),
+      // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
+      previewPane: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasImage) Expanded(child: _buildPreviewImage(context)),
+            const SizedBox(height: 10),
+            _buildImageActions(context),
+            AppPanelReveal(
+              visible: _blindResult != null,
+              enableBlur: false,
+              child: _buildBlindWatermarkSection(context),
+            ),
+          ],
+        ),
+      ),
+      // 右侧一体式参数详情与选择回填
+      detailPane: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildTopHeader(context),
+            Expanded(child: _buildDetailsScroll(context, meta)),
+            const SizedBox(height: 10),
+            _buildBottomActionButtons(context, meta),
+          ],
         ),
       ),
     );
@@ -981,18 +913,21 @@ class _InlineTextLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final colors = context.colors;
+    return AppTactileSurface(
+      tier: AppTactileTier.micro,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w500,
-            color: context.colors.primary,
-          ),
+      hoverColor: colors.primaryTint.withValues(alpha: 0.6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      semanticLabel: label,
+      semanticButton: true,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          color: colors.primary,
         ),
       ),
     );

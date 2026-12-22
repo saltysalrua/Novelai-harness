@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 
 /// 等待一个真实 40ms 批量窗口过期 (真实计时器，普通 test() 环境可用)
@@ -342,6 +344,126 @@ void main() {
       expect(scanner.committedBlocks.length, totalParagraphs - 1);
       // 每行最多被扫描一次，累计扫描字符数 <= 全文长度
       expect(scanner.totalScannedChars, lessThanOrEqualTo(fullText.length));
+      expect(sw.elapsedMilliseconds, lessThan(200));
+    });
+  });
+
+  group(
+    'StreamingTextController stripped snapshots & ReplyMarker fast path',
+    () {
+      test(
+        'strippedThoughts 与 strippedContent 与 ReplyMarker.strip 结果完全一致',
+        () async {
+          final controller = StreamingTextController();
+          addTearDown(controller.dispose);
+
+          // 无标记文本走快速路径
+          controller.appendThoughts('分析构图与光线');
+          controller.appendContent('这是一段普通正文');
+          await _flushWindow();
+          expect(
+            controller.strippedThoughts,
+            ReplyMarker.strip(controller.thoughts),
+          );
+          expect(
+            controller.strippedContent,
+            ReplyMarker.strip(controller.content),
+          );
+
+          // 追加 [回复 #7] 标记与残留括号碎片
+          controller.appendContent(' [回复 #7] 正式回答内容');
+          controller.appendThoughts('\n思考完成 ]');
+          await _flushWindow();
+          expect(
+            controller.strippedThoughts,
+            ReplyMarker.strip(controller.thoughts),
+          );
+          expect(
+            controller.strippedContent,
+            ReplyMarker.strip(controller.content),
+          );
+          expect(controller.strippedContent, '这是一段普通正文正式回答内容');
+
+          // reset 后清空
+          controller.reset();
+          expect(controller.strippedThoughts, isEmpty);
+          expect(controller.strippedContent, isEmpty);
+        },
+      );
+    },
+  );
+
+  group('IncrementalThoughtSanitizer', () {
+    String joinSanitizerBlocks(
+      IncrementalThoughtSanitizer sanitizer,
+      String fullText,
+    ) {
+      final out = StringBuffer();
+      final tail = sanitizer.tailText(fullText);
+      for (var i = 0; i < sanitizer.committedBlocks.length; i++) {
+        final b = sanitizer.committedBlocks[i];
+        out.write(b.text);
+        final hasMore =
+            i < sanitizer.committedBlocks.length - 1 || tail.isNotEmpty;
+        if (hasMore) {
+          out.write(b.hasBlankGapAfter ? '\n\n' : '\n');
+        }
+      }
+      if (tail.isNotEmpty) {
+        out.write(tail);
+      }
+      return out.toString();
+    }
+
+    test('逐 token 流式推进与 sanitizeThoughtParagraphs 全量清理结果等价', () {
+      const fullThought =
+          '### **Step 1**: Analyze scene\n'
+          '- Check *lighting* and `color`\n'
+          '> Keep **composition** balanced\n\n'
+          '1. Line one\n'
+          '2. Line two\n'
+          '3. Line three\n'
+          '4. Line four\n'
+          '5. Line five\n'
+          '6. Line six\n'
+          '7. Line seven\n'
+          '8. Line eight\n'
+          '9. Line nine\n\n'
+          'Final summary with __bold__ text.';
+
+      final sanitizer = IncrementalThoughtSanitizer();
+      for (var end = 1; end <= fullThought.length; end += 7) {
+        final prefix = fullThought.substring(
+          0,
+          end > fullThought.length ? fullThought.length : end,
+        );
+        sanitizer.advance(prefix);
+      }
+      sanitizer.advance(fullThought);
+
+      expect(
+        joinSanitizerBlocks(sanitizer, fullThought),
+        sanitizeThoughtParagraphs(fullThought),
+      );
+      expect(sanitizer.firstCleanLine(fullThought), 'Step 1: Analyze scene');
+    });
+
+    test('500 行流式思考基准：累计扫描字符数严格线性 O(L)', () {
+      final sanitizer = IncrementalThoughtSanitizer();
+      final buf = StringBuffer();
+      final sw = Stopwatch()..start();
+      for (var i = 0; i < 500; i++) {
+        buf.writeln('**Thought $i**: evaluating *prompt* `tag_$i` details');
+        if (i % 10 == 9) {
+          buf.writeln();
+        }
+        sanitizer.advance(buf.toString());
+      }
+      sw.stop();
+
+      final fullText = buf.toString();
+      expect(sanitizer.committedBlocks, isNotEmpty);
+      expect(sanitizer.totalScannedChars, lessThanOrEqualTo(fullText.length));
       expect(sw.elapsedMilliseconds, lessThan(200));
     });
   });

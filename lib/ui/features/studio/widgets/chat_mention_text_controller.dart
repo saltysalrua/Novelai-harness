@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
 IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
@@ -69,7 +70,7 @@ class CharacterMentionChip extends StatelessWidget {
     Widget leading;
     if (hasValidPreview) {
       leading = ClipRRect(
-        borderRadius: BorderRadius.circular(3.5),
+        borderRadius: BorderRadius.circular(AppRadius.xsHalf),
         child: SizedBox(
           width: 15,
           height: 15,
@@ -152,20 +153,19 @@ class CharacterMentionChip extends StatelessWidget {
         ],
         if (hasRemove) ...[
           const SizedBox(width: 2.5),
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onRemove,
-              child: Tooltip(
-                message: removeTooltip ?? '',
-                child: Padding(
-                  padding: const EdgeInsets.all(0.5),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 12,
-                    color: fgColor.withValues(alpha: 0.72),
-                  ),
+          AppTactilePressable(
+            tier: AppTactileTier.micro,
+            onTap: onRemove,
+            semanticLabel: removeTooltip,
+            semanticButton: true,
+            child: Tooltip(
+              message: removeTooltip ?? '',
+              child: Padding(
+                padding: const EdgeInsets.all(0.5),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 12,
+                  color: fgColor.withValues(alpha: 0.72),
                 ),
               ),
             ),
@@ -190,13 +190,12 @@ class CharacterMentionChip extends StatelessWidget {
     );
 
     if (onTap != null) {
-      chip = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: chip,
-        ),
+      chip = AppTactilePressable(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        semanticLabel: title,
+        semanticButton: true,
+        child: chip,
       );
     }
 
@@ -249,6 +248,9 @@ class ChatMentionTextController extends TextEditingController {
 
   final List<PromptComboEntry> Function() entriesProvider;
 
+  /// 可选预构建词库提及索引提供者（存在时所有查找走 O(1) 索引，避免每次 buildTextSpan 线性扫描）
+  final PromptLibraryMentionIndex Function()? mentionIndexProvider;
+
   /// 点击行内卡片移除按钮后的可选回调（用于保持焦点等）
   final VoidCallback? onChipRemoved;
 
@@ -265,6 +267,7 @@ class ChatMentionTextController extends TextEditingController {
 
   ChatMentionTextController({
     required this.entriesProvider,
+    this.mentionIndexProvider,
     this.onChipRemoved,
     this.onChipTap,
     String? initialSerializedText,
@@ -337,13 +340,22 @@ class ChatMentionTextController extends TextEditingController {
   /// 解析一个 `@[...]` 括号内的令牌是否命中已知系列或词库条目，返回规范令牌
   String? _resolveCanonicalToken(
     String rawToken,
-    List<PromptComboEntry> entries,
-  ) {
-    final seriesGroup = findSeriesGroupByMentionToken(rawToken, entries);
+    List<PromptComboEntry> entries, {
+    PromptLibraryMentionIndex? mentionIndex,
+  }) {
+    final seriesGroup = findSeriesGroupByMentionToken(
+      rawToken,
+      entries,
+      index: mentionIndex,
+    );
     if (seriesGroup != null) {
       return formatSeriesMentionToken(seriesGroup.name);
     }
-    final matched = findCharacterByMentionToken(rawToken, entries);
+    final matched = findCharacterByMentionToken(
+      rawToken,
+      entries,
+      index: mentionIndex,
+    );
     if (matched != null) {
       return matched.title;
     }
@@ -353,12 +365,17 @@ class ChatMentionTextController extends TextEditingController {
   /// 将文本中的已知词库条目 `@[标题]` 与系列 `@[系列:名称]` 编码为单字符内联占位符
   String encodeSerializedText(String serialized) {
     if (serialized.isEmpty || !serialized.contains('@[')) return serialized;
-    final entries = entriesProvider();
+    final mentionIndex = mentionIndexProvider?.call();
+    final entries = mentionIndex?.entries ?? entriesProvider();
     if (entries.isEmpty) return serialized;
     return serialized.replaceAllMapped(bracketMentionRegex, (match) {
       final rawToken = match.group(1);
       if (rawToken == null) return match.group(0)!;
-      final canonical = _resolveCanonicalToken(rawToken, entries);
+      final canonical = _resolveCanonicalToken(
+        rawToken,
+        entries,
+        mentionIndex: mentionIndex,
+      );
       if (canonical == null) return match.group(0)!;
       return _allocateToken(canonical);
     });
@@ -509,7 +526,8 @@ class ChatMentionTextController extends TextEditingController {
     final raw = text;
     if (raw.isEmpty || !raw.contains('@[')) return;
     if (value.composing.isValid && !value.composing.isCollapsed) return;
-    final entries = entriesProvider();
+    final mentionIndex = mentionIndexProvider?.call();
+    final entries = mentionIndex?.entries ?? entriesProvider();
     if (entries.isEmpty) return;
 
     final matches = bracketMentionRegex.allMatches(raw).toList(growable: false);
@@ -527,7 +545,11 @@ class ChatMentionTextController extends TextEditingController {
       final tokenText = match.group(1);
       final canonical = tokenText == null
           ? null
-          : _resolveCanonicalToken(tokenText, entries);
+          : _resolveCanonicalToken(
+              tokenText,
+              entries,
+              mentionIndex: mentionIndex,
+            );
       if (canonical == null) continue;
 
       if (match.start > lastEnd) {
@@ -582,7 +604,8 @@ class ChatMentionTextController extends TextEditingController {
     }
 
     final raw = text;
-    final entries = entriesProvider();
+    final mentionIndex = mentionIndexProvider?.call();
+    final entries = mentionIndex?.entries ?? entriesProvider();
     final removeTooltip = context.maybeL10n?.chatLibraryMentionRemoveTooltip;
     final composing = withComposing && value.isComposingRangeValid
         ? value.composing
@@ -627,9 +650,13 @@ class ChatMentionTextController extends TextEditingController {
       appendPlainSegment(segmentStart, i);
 
       final tokenIndex = i;
-      final seriesGroup = findSeriesGroupByMentionToken(token, entries);
+      final seriesGroup = findSeriesGroupByMentionToken(
+        token,
+        entries,
+        index: mentionIndex,
+      );
       final matched = seriesGroup == null
-          ? findCharacterByMentionToken(token, entries)
+          ? findCharacterByMentionToken(token, entries, index: mentionIndex)
           : null;
       final seriesNameFallback = extractSeriesNameFromMentionToken(token);
       final isSeries = seriesGroup != null || seriesNameFallback != null;
@@ -637,7 +664,9 @@ class ChatMentionTextController extends TextEditingController {
           isSeries ||
           (matched != null &&
               matched.hasSeries &&
-              resolveSeriesSiblings(matched, entries).isNotEmpty);
+              (mentionIndex != null
+                  ? mentionIndex.hasSeriesSiblings(matched)
+                  : resolveSeriesSiblings(matched, entries).isNotEmpty));
 
       final chipTitle =
           seriesGroup?.name ?? seriesNameFallback ?? matched?.title ?? token;

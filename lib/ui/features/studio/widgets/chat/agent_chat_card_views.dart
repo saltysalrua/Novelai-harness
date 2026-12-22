@@ -32,38 +32,13 @@ extension _AgentChatCardViews on AgentChatCardState {
             ),
           ),
 
-          // 顶部柔和渐隐遮罩：让无底色预设/模型标题在消息滚过下方时依然清晰可读，零硬边界
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topReserve + 8,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.72, 1.0],
-                    colors: [
-                      colors.cardBackground,
-                      colors.cardBackground.withValues(alpha: 0.90),
-                      colors.cardBackground.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 顶部无背景悬浮控制栏 (会话菜单圆钮 + 无底色预设/模型/上下文 + 回溯/新建胶囊)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: _buildCompactFloatingHeaderBar(),
+          // 顶部柔和渐隐遮罩 + 无背景悬浮控制栏
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 8,
+              stops: const [0.0, 0.72, 1.0],
+              midStopAlpha: 0.90,
+              header: _buildCompactFloatingHeaderBar(),
             ),
           ),
 
@@ -128,8 +103,9 @@ extension _AgentChatCardViews on AgentChatCardState {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Builder(
-                builder: (triggerContext) => InkWell(
+                builder: (triggerContext) => AppTactileSurface(
                   key: const ValueKey('chat_model_selector'),
+                  tier: AppTactileTier.button,
                   onTap: () => showChatModelThinkingPicker(
                     triggerContext,
                     widget.viewModel,
@@ -137,83 +113,81 @@ extension _AgentChatCardViews on AgentChatCardState {
                     showPresets: true,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                currentPreset.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.2,
-                                  color: colors.textPrimary,
-                                ),
+                  hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  semanticLabel: '${currentPreset.name} ${activeModel.name}',
+                  semanticButton: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              currentPreset.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.2,
+                                color: colors.textPrimary,
                               ),
                             ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: colors.textMuted,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1.5),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              activeModel.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.2,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (showThinking) ...[
+                            Text(
+                              ' · ',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.2,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            Text(
+                              localizedThinkingEffortLabel(l10n, currentEffort),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.2,
+                                color: colors.primary,
+                              ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 1.5),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                activeModel.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.2,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                            if (showThinking) ...[
-                              Text(
-                                ' · ',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  height: 1.2,
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                              Text(
-                                localizedThinkingEffortLabel(
-                                  l10n,
-                                  currentEffort,
-                                ),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.2,
-                                  color: colors.primary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -682,12 +656,14 @@ extension _AgentChatCardViews on AgentChatCardState {
                 return frozenBubble;
               }
               _autoScrollOnStream();
+              final streaming = widget.viewModel.chat.streamingText;
               final bubble = ZoomSafeSelectableItem(
                 child: StreamingMessageBubble(
-                  thoughts: widget.viewModel.chat.streamingText.thoughts,
-                  content: widget.viewModel.chat.streamingText.content,
+                  thoughts: streaming.strippedThoughts,
+                  content: streaming.strippedContent,
                   thinkingExpanded: thinkingExpanded,
-                  notice: widget.viewModel.chat.streamingText.notice,
+                  notice: streaming.notice,
+                  alreadyStripped: true,
                 ),
               );
               _frozenStreamingBubble = bubble;
@@ -722,6 +698,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             const <AgentProcessStep>[];
         final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
+        final mentionIndex = widget.viewModel.library.mentionIndex;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
@@ -731,7 +708,8 @@ extension _AgentChatCardViews on AgentChatCardState {
             cached.isActiveTool == isActiveTurn &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
-                identical(cached.libraryEntries, libraryEntries)) &&
+                (identical(cached.libraryEntries, libraryEntries) &&
+                    identical(cached.mentionIndex, mentionIndex))) &&
             _sameProcessSteps(cached.processSteps, processSteps)) {
           return cached;
         }
@@ -746,6 +724,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           animateEntry: newMessageIds.contains(message.id),
           isActiveTool: isActiveTurn,
           libraryEntries: libraryEntries,
+          mentionIndex: mentionIndex,
           onRewind: _handleRewindMessage,
         );
         if (_messageWidgetCache.length >= _maxCachedMessages &&

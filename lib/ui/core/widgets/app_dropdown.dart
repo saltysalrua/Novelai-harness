@@ -413,7 +413,6 @@ class _AppDropdownPopoverSheetState<T>
               child: AppSearchField(
                 hintText:
                     context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
-                debounceDuration: Duration.zero,
                 onChanged: (q) =>
                     setState(() => _query = q.trim().toLowerCase()),
               ),

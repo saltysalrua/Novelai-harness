@@ -241,9 +241,10 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                           _hoveredIndex.value = null;
                         }
                       },
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      child: AppTactilePressable(
+                        tier: AppTactileTier.row,
                         onTap: () => _selectRecord(idx),
+                        semanticSelected: idx == selectedIndex,
                         child: _HistoryRecordRowContent(
                           record: history[idx],
                           modeLabel: cloudSyncModeLabel(l10n, history[idx]),
@@ -278,27 +279,25 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
         final isSel = idx == selectedIndex;
         return SizedBox(
           width: 172,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _selectRecord(idx),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isSel ? colors.primaryTint : colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(
-                    color: isSel
-                        ? colors.primary.withValues(alpha: 0.35)
-                        : colors.borderSubtle,
-                  ),
-                ),
-                child: _HistoryRecordRowContent(
-                  record: history[idx],
-                  modeLabel: cloudSyncModeLabel(l10n, history[idx]),
-                  isSelected: isSel,
-                ),
-              ),
+          child: AppTactileSurface(
+            tier: AppTactileTier.card,
+            onTap: () => _selectRecord(idx),
+            backgroundColor: isSel ? colors.primaryTint : colors.cardBackground,
+            hoverColor: isSel
+                ? colors.primaryTint
+                : colors.mutedBackground.withValues(alpha: 0.6),
+            borderColor: isSel
+                ? colors.primary.withValues(alpha: 0.35)
+                : colors.borderSubtle,
+            hoverBorderColor: isSel
+                ? colors.primary.withValues(alpha: 0.45)
+                : colors.borderHover,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            semanticSelected: isSel,
+            child: _HistoryRecordRowContent(
+              record: history[idx],
+              modeLabel: cloudSyncModeLabel(l10n, history[idx]),
+              isSelected: isSel,
             ),
           ),
         );
@@ -451,42 +450,16 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                     ),
                     if (selected.warnings.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Container(
+                      CloudSyncWarningBanner(
+                        warnings: selected.warnings,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
                           vertical: 6,
                         ),
-                        decoration: BoxDecoration(
-                          color: colors.warning.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border: Border.all(
-                            color: colors.warning.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 1),
-                              child: Icon(
-                                Icons.warning_amber_rounded,
-                                size: 14,
-                                color: colors.warning,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                selected.warnings.join('\n'),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  height: 1.35,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        borderRadius: AppRadius.sm,
+                        iconSize: 14,
+                        gap: 6,
+                        fontSize: 11.5,
                       ),
                     ],
                   ],
@@ -500,48 +473,19 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    AppSegmentedPillBar<_DiffFilter>(
-                      scrollable: true,
-                      variant: AppPillVariant.soft,
+                    CloudSyncDiffFilterBar<_DiffFilter>(
                       selectedValue: _filter,
                       onValueChanged: (v) => setState(() => _filter = v),
-                      items: [
-                        AppSegmentedItem(
-                          value: _DiffFilter.all,
-                          label: l10n.cloudSyncDiffFilterAll(items.length),
-                        ),
-                        if (uploadCount > 0 || _filter == _DiffFilter.upload)
-                          AppSegmentedItem(
-                            value: _DiffFilter.upload,
-                            label: l10n.cloudSyncDiffFilterUpload(uploadCount),
-                            icon: Icons.cloud_upload_outlined,
-                          ),
-                        if (downloadCount > 0 ||
-                            _filter == _DiffFilter.download)
-                          AppSegmentedItem(
-                            value: _DiffFilter.download,
-                            label: l10n.cloudSyncDiffFilterDownload(
-                              downloadCount,
-                            ),
-                            icon: Icons.cloud_download_outlined,
-                            activeColor: colors.success,
-                          ),
-                        if (deleteCount > 0 || _filter == _DiffFilter.delete)
-                          AppSegmentedItem(
-                            value: _DiffFilter.delete,
-                            label: l10n.cloudSyncDiffFilterDelete(deleteCount),
-                            icon: Icons.delete_outline_rounded,
-                            activeColor: colors.error,
-                          ),
-                        if (skippedCount > 0 || _filter == _DiffFilter.skipped)
-                          AppSegmentedItem(
-                            value: _DiffFilter.skipped,
-                            label: l10n.cloudSyncDiffFilterSkipped(
-                              skippedCount,
-                            ),
-                            icon: Icons.block_rounded,
-                          ),
-                      ],
+                      allValue: _DiffFilter.all,
+                      totalCount: items.length,
+                      uploadValue: _DiffFilter.upload,
+                      uploadCount: uploadCount,
+                      downloadValue: _DiffFilter.download,
+                      downloadCount: downloadCount,
+                      deleteValue: _DiffFilter.delete,
+                      deleteCount: deleteCount,
+                      skippedValue: _DiffFilter.skipped,
+                      skippedCount: skippedCount,
                     ),
                     if (expandableFiltered.isNotEmpty)
                       AppActionButton(

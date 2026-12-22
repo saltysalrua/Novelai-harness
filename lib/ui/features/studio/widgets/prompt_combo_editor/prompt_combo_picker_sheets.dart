@@ -57,7 +57,6 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
           if (widget.groups.length >= 6) ...[
             AppSearchField(
               hintText: l10n.chatLibraryPickerSearchHint,
-              debounceDuration: Duration.zero,
               onChanged: (v) => setState(() => _query = v),
             ),
             const SizedBox(height: 8),
@@ -83,64 +82,64 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                       final group = filtered[index];
                       final isSelected =
                           group.name.toLowerCase() == currentLower;
-                      return InkWell(
+                      return AppTactileSurface(
+                        tier: AppTactileTier.row,
                         borderRadius: BorderRadius.circular(AppRadius.md),
+                        backgroundColor: isSelected ? colors.primaryTint : null,
+                        hoverColor: isSelected
+                            ? colors.primaryTint
+                            : colors.mutedBackground.withValues(alpha: 0.6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        semanticSelected: isSelected,
                         onTap: () => Navigator.of(
                           context,
                         ).pop(isSelected ? '' : group.name),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected ? colors.primaryTint : null,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.layers_outlined,
-                                size: 15,
-                                color: isSelected
-                                    ? colors.primary
-                                    : colors.textMuted,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  group.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    color: isSelected
-                                        ? colors.primary
-                                        : colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                l10n.librarySeriesCountBadge(group.count),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.layers_outlined,
+                              size: 15,
+                              color: isSelected
+                                  ? colors.primary
+                                  : colors.textMuted,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                group.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  color: colors.textMuted,
+                                  fontSize: 13,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: isSelected
+                                      ? colors.primary
+                                      : colors.textPrimary,
                                 ),
                               ),
-                              if (isSelected) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.check_rounded,
-                                  size: 16,
-                                  color: colors.primary,
-                                ),
-                              ],
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              l10n.librarySeriesCountBadge(group.count),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            if (isSelected) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: colors.primary,
+                              ),
                             ],
-                          ),
+                          ],
                         ),
                       );
                     },
@@ -210,7 +209,6 @@ class _LinkedEntriesMultiPickerSheetState
               Expanded(
                 child: AppSearchField(
                   hintText: l10n.chatLibraryPickerSearchHint,
-                  debounceDuration: Duration.zero,
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),
@@ -279,101 +277,101 @@ class _LinkedEntriesMultiPickerSheetState
                           path != null &&
                           path.isNotEmpty &&
                           !PromptImageProbe.isKnownMissing(path);
-                      return InkWell(
+                      return AppTactileSurface(
+                        tier: AppTactileTier.row,
                         borderRadius: BorderRadius.circular(AppRadius.md),
+                        backgroundColor: selected ? colors.primaryTint : null,
+                        hoverColor: selected
+                            ? colors.primaryTint
+                            : colors.mutedBackground.withValues(alpha: 0.6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        semanticSelected: selected,
                         onTap: () {
                           widget.onToggle(entry.id);
                           setState(() {});
                         },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected ? colors.primaryTint : null,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Row(
-                            children: [
-                              if (hasPreview)
-                                ClipRRect(
+                        child: Row(
+                          children: [
+                            if (hasPreview)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm + 1,
+                                ),
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Image(
+                                    image: ResizeImage(
+                                      FileImage(File(path)),
+                                      width: 64,
+                                      height: 64,
+                                      policy: ResizeImagePolicy.fit,
+                                    ),
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.topCenter,
+                                    gaplessPlayback: true,
+                                  ),
+                                ),
+                              )
+                            else
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: entry.isCharacter
+                                      ? colors.errorSurface
+                                      : colors.primaryTint,
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.sm + 1,
                                   ),
-                                  child: SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: Image(
-                                      image: ResizeImage(
-                                        FileImage(File(path)),
-                                        width: 64,
-                                        height: 64,
-                                        policy: ResizeImagePolicy.fit,
-                                      ),
-                                      fit: BoxFit.cover,
-                                      alignment: Alignment.topCenter,
-                                      gaplessPlayback: true,
-                                    ),
-                                  ),
-                                )
-                              else
-                                Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: entry.isCharacter
-                                        ? colors.errorSurface
-                                        : colors.primaryTint,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.sm + 1,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    libraryCategoryIcon(entry.category),
-                                    size: 13.5,
-                                    color: entry.isCharacter
-                                        ? colors.error
-                                        : colors.primary,
-                                  ),
                                 ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  entry.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: selected
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    color: selected
-                                        ? colors.primary
-                                        : colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                comboCategoryLabelOf(l10n, entry.category),
-                                style: TextStyle(
-                                  fontSize: 11,
+                                child: Icon(
+                                  libraryCategoryIcon(entry.category),
+                                  size: 13.5,
                                   color: entry.isCharacter
                                       ? colors.error
-                                      : colors.textMuted,
+                                      : colors.primary,
                                 ),
                               ),
-                              if (selected) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.check_rounded,
-                                  size: 16,
-                                  color: colors.primary,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                entry.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: selected
+                                      ? colors.primary
+                                      : colors.textPrimary,
                                 ),
-                              ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              comboCategoryLabelOf(l10n, entry.category),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: entry.isCharacter
+                                    ? colors.error
+                                    : colors.textMuted,
+                              ),
+                            ),
+                            if (selected) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: colors.primary,
+                              ),
                             ],
-                          ),
+                          ],
                         ),
                       );
                     },
