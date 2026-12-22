@@ -8,6 +8,8 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 词库/待整理区共用的自然比例预览图：零留白、零裁切，缺失时静默收起。
@@ -119,7 +121,7 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
 }
 
 /// 词库/待整理区共用的无边框柔和动作胶囊 (支持图文模式与纯图标方形模式)
-class PromptSoftActionPill extends StatefulWidget {
+class PromptSoftActionPill extends StatelessWidget {
   final IconData icon;
   final String? label;
   final String? tooltip;
@@ -140,82 +142,55 @@ class PromptSoftActionPill extends StatefulWidget {
   });
 
   @override
-  State<PromptSoftActionPill> createState() => _PromptSoftActionPillState();
-}
-
-class _PromptSoftActionPillState extends State<PromptSoftActionPill> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseBg = Color.alphaBlend(
-      widget.backgroundColor,
-      colors.cardBackground,
-    );
+    final baseBg = Color.alphaBlend(backgroundColor, colors.cardBackground);
     final hoverBg = Color.alphaBlend(
-      widget.foregroundColor.withValues(alpha: isDark ? 0.12 : 0.08),
+      foregroundColor.withValues(alpha: isDark ? 0.12 : 0.08),
       baseBg,
     );
-    final bg = _hovered ? hoverBg : baseBg;
-    final isIconOnly = widget.label == null || widget.label!.isEmpty;
+    final isIconOnly = label == null || label!.isEmpty;
 
-    Widget pill = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          width: isIconOnly ? 26 : null,
-          height: 26,
-          alignment: isIconOnly ? Alignment.center : null,
-          padding: isIconOnly
-              ? null
-              : EdgeInsets.symmetric(horizontal: widget.compact ? 6 : 7),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: isIconOnly
-              ? Icon(widget.icon, size: 13.5, color: widget.foregroundColor)
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      widget.icon,
-                      size: widget.compact ? 11.5 : 12.5,
-                      color: widget.foregroundColor,
+    Widget pill = AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      width: isIconOnly ? 26 : null,
+      height: 26,
+      alignment: isIconOnly ? Alignment.center : null,
+      padding: isIconOnly
+          ? null
+          : EdgeInsets.symmetric(horizontal: compact ? 6 : 7),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      backgroundColor: baseBg,
+      hoverColor: hoverBg,
+      semanticButton: true,
+      child: isIconOnly
+          ? Icon(icon, size: 13.5, color: foregroundColor)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: compact ? 11.5 : 12.5, color: foregroundColor),
+                SizedBox(width: compact ? 2.5 : 3.5),
+                Flexible(
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 10.5 : 11,
+                      fontWeight: FontWeight.w600,
+                      color: foregroundColor,
                     ),
-                    SizedBox(width: widget.compact ? 2.5 : 3.5),
-                    Flexible(
-                      child: Text(
-                        widget.label!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: widget.compact ? 10.5 : 11,
-                          fontWeight: FontWeight.w600,
-                          color: widget.foregroundColor,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-        ),
-      ),
+              ],
+            ),
     );
 
-    if (widget.tooltip != null) {
+    if (tooltip != null) {
       pill = Tooltip(
-        message: widget.tooltip!,
+        message: tooltip!,
         waitDuration: AppMotionDurations.verySlow,
         child: pill,
       );
@@ -300,7 +275,6 @@ class PromptCopyIconButton extends StatefulWidget {
 
 class _PromptCopyIconButtonState extends State<PromptCopyIconButton> {
   bool _copied = false;
-  bool _hovered = false;
   Timer? _resetTimer;
 
   @override
@@ -328,43 +302,26 @@ class _PromptCopyIconButtonState extends State<PromptCopyIconButton> {
     return Tooltip(
       message: widget.tooltip,
       waitDuration: AppMotionDurations.verySlow,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: _handleTap,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedContainer(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.quick,
-            ),
-            curve: AppMotionCurves.smoothOut,
-            width: widget.size,
-            height: widget.size,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _copied
-                  ? copiedBg
-                  : (_hovered ? colors.mutedBackground : null),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: AppIconSwap(
-              swapKey: _copied,
-              enableBlur: false,
-              child: _copied
-                  ? AppSuccessCheck(
-                      size: widget.iconSize,
-                      color: colors.success,
-                    )
-                  : Icon(
-                      Icons.copy_outlined,
-                      size: widget.iconSize,
-                      color: colors.textSecondary,
-                    ),
-            ),
-          ),
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: _handleTap,
+        width: widget.size,
+        height: widget.size,
+        alignment: Alignment.center,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        backgroundColor: _copied ? copiedBg : null,
+        hoverColor: _copied ? copiedBg : colors.mutedBackground,
+        semanticButton: true,
+        child: AppIconSwap(
+          swapKey: _copied,
+          enableBlur: false,
+          child: _copied
+              ? AppSuccessCheck(size: widget.iconSize, color: colors.success)
+              : Icon(
+                  Icons.copy_outlined,
+                  size: widget.iconSize,
+                  color: colors.textSecondary,
+                ),
         ),
       ),
     );

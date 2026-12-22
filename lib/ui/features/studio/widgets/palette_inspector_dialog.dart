@@ -14,7 +14,9 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
@@ -121,11 +123,11 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
       title: l10n.paletteDialogTitle,
       width: 560,
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(_error!, style: context.typography.bodySmall),
-              ),
+          ? AppEmptyState(
+              isCompact: true,
+              icon: Icons.error_outline_rounded,
+              iconColor: context.colors.error,
+              title: _error!,
             )
           : AppSkeletonReveal(
               isLoaded: !_loading && _palette != null,
@@ -304,68 +306,73 @@ class _PaletteSwatchTileState extends State<_PaletteSwatchTile> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: widget.onTap,
         onSecondaryTap: widget.onSecondaryTap,
-        onLongPress: widget.onSecondaryTap,
-        child: AppHoverLift(
-          lift: -2.0,
-          hoverScale: 1.0,
-          duration: AppMotionDurations.quick,
-          child: AnimatedContainer(
-            duration: reduceMotion ? Duration.zero : AppMotionDurations.quick,
-            curve: AppMotionCurves.smoothOut,
-            width: widget.width,
-            padding: const EdgeInsets.all(1.0),
-            decoration: BoxDecoration(
-              color: colors.mutedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: widget.isSelected
-                    ? colors.primary
-                    : _hovered
-                    ? colors.primary.withValues(alpha: 0.55)
-                    : colors.borderDefault,
-                width: widget.isSelected ? 1.6 : 1.0,
+        child: AppTactilePressable(
+          tier: AppTactileTier.card,
+          onTap: widget.onTap,
+          onLongPress: widget.onSecondaryTap,
+          child: AppHoverLift(
+            lift: -2.0,
+            hoverScale: 1.0,
+            duration: AppMotionDurations.quick,
+            child: AnimatedContainer(
+              duration: reduceMotion ? Duration.zero : AppMotionDurations.quick,
+              curve: AppMotionCurves.smoothOut,
+              width: widget.width,
+              padding: const EdgeInsets.all(1.0),
+              decoration: BoxDecoration(
+                color: colors.mutedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 44,
-                    decoration: BoxDecoration(color: Color(widget.color.argb)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: widget.isSelected
+                      ? colors.primary
+                      : _hovered
+                      ? colors.primary.withValues(alpha: 0.55)
+                      : colors.borderDefault,
+                  width: widget.isSelected ? 1.6 : 1.0,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Color(widget.color.argb),
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          seedColorText(widget.color.argb) ?? '',
-                          style: context.typography.bodySmall?.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w500,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            seedColorText(widget.color.argb) ?? '',
+                            style: context.typography.bodySmall?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${(widget.color.share * 100).toStringAsFixed(1)}%',
-                          style: context.typography.bodySmall?.copyWith(
-                            color: colors.textMuted,
-                            fontSize: 10,
+                          Text(
+                            '${(widget.color.share * 100).toStringAsFixed(1)}%',
+                            style: context.typography.bodySmall?.copyWith(
+                              color: colors.textMuted,
+                              fontSize: 10,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

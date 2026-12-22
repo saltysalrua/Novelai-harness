@@ -1109,30 +1109,32 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           required String title,
           required String value,
         }) {
-          return InkWell(
+          return AppTactileSurface(
             key: key,
+            tier: AppTactileTier.row,
             borderRadius: BorderRadius.circular(AppRadius.md),
+            hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            semanticLabel: title,
+            semanticButton: true,
             onTap: () => Navigator.of(popCtx).pop(value),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              child: Row(
-                children: [
-                  Icon(icon, size: 17, color: colors.primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textPrimary,
-                      ),
+            child: Row(
+              children: [
+                Icon(icon, size: 17, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         }

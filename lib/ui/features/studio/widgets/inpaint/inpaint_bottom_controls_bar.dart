@@ -2,11 +2,14 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 局部修复桌面端底部控制栏（缩放坞 + 历史/蒙版显隐坞 + 右下操作坞，纯参数驱动）
@@ -207,9 +210,12 @@ class InpaintBottomControlsBar extends StatelessWidget {
                   ),
                   Tooltip(
                     message: l10n.inpaintZoomReset,
-                    child: InkWell(
+                    child: AppTactileSurface(
                       key: const Key('inpaint_zoom_reset_text'),
-                      borderRadius: BorderRadius.circular(10),
+                      tier: AppTactileTier.button,
+                      borderRadius: BorderRadius.circular(AppRadius.mdLg),
+                      focusBorderRadius: BorderRadius.circular(AppRadius.mdLg),
+                      semanticButton: true,
                       onTap: isDefaultView ? null : onResetViewport,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

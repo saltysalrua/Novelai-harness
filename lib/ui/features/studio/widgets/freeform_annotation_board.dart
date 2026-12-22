@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
@@ -826,7 +828,8 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
             final thumb =
                 item.thumbnailBytes ??
                 (item.bytes.isNotEmpty ? item.bytes : null);
-            return InkWell(
+            return AppTactileSurface(
+              tier: AppTactileTier.card,
               onTap: () {
                 widget.viewModel.board.addImageNodeToBoard(item);
                 Navigator.of(sheetContext).pop();

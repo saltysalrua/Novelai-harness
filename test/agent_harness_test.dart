@@ -56,7 +56,12 @@ class MockSessionRecorder implements SessionRecorder {
   String? get sessionId => fixedSessionId;
 
   @override
-  void recordMessage(AgentMessage message, {String? provider, String? model}) {
+  void recordMessage(
+    AgentMessage message, {
+    String? provider,
+    String? model,
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
+  }) {
     recorded.add(message);
   }
 

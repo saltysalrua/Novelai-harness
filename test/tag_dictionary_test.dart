@@ -473,5 +473,103 @@ quote_test\t100\t引号测试\t"quoted"\t0
         db.dispose();
       }
     });
+
+    test('short-gram EXPLAIN QUERY PLAN 使用 tag_short_grams 主键且不回退全表扫描', () {
+      const sampleTsv = '''
+white_hair\t1500000\t白发\t\t0
+long_hair\t4350743\t长发\t/lh,longhair\t0
+blue_eyes\t1762765\t蓝瞳\tlight_blue_eyes\t0
+white_dress\t420000\t白裙\t\t0
+''';
+      final db = sqlite3.openInMemory();
+      try {
+        buildTagDatabaseFromTsvForTest(db, sampleTsv);
+
+        // 验证 schema_version 元数据已写入
+        final verRows = db.select(
+          "SELECT value FROM meta WHERE key = 'schema_version'",
+        );
+        expect(verRows, isNotEmpty);
+        expect(verRows.first['value'], '2');
+
+        String explainPlan(String sql, List<Object?> args) {
+          final rows = db.select('EXPLAIN QUERY PLAN $sql', args);
+          return rows.map((r) => r['detail'] as String).join(' | ');
+        }
+
+        final qSingle1 = buildTagShortGramQuery('白', candidateLimit: 60);
+        final planSingle1 = explainPlan(qSingle1.sql, qSingle1.args);
+        expect(planSingle1, contains('SEARCH g USING PRIMARY KEY'));
+        expect(planSingle1, contains('SEARCH t USING INTEGER PRIMARY KEY'));
+        expect(planSingle1, isNot(contains('SCAN t')));
+
+        final qSingle2 = buildTagShortGramQuery('白发', candidateLimit: 60);
+        final planSingle2 = explainPlan(qSingle2.sql, qSingle2.args);
+        expect(planSingle2, contains('SEARCH g USING PRIMARY KEY'));
+        expect(planSingle2, contains('SEARCH t USING INTEGER PRIMARY KEY'));
+        expect(planSingle2, isNot(contains('SCAN t')));
+
+        final qMulti = buildTagMultiTokenShortGramQuery(const [
+          '白',
+          '发',
+        ], candidateLimit: 60);
+        expect(qMulti, isNotNull);
+        final planMulti = explainPlan(qMulti!.sql, qMulti.args);
+        expect(planMulti, contains('SEARCH g USING PRIMARY KEY'));
+        expect(planMulti, contains('SEARCH t USING INTEGER PRIMARY KEY'));
+        expect(planMulti, isNot(contains('SCAN t')));
+
+        // 召回正确性：单字、双字、多短词均命中预期词条
+        final hit1 = queryTagDatabaseForTest(db, '白', limit: 5);
+        expect(hit1.any((r) => r.tag == 'white hair'), isTrue);
+        expect(hit1.any((r) => r.tag == 'white dress'), isTrue);
+
+        final hit2 = queryTagDatabaseForTest(db, '白发', limit: 5);
+        expect(hit2, isNotEmpty);
+        expect(hit2.first.tag, 'white hair');
+
+        final hitMulti = queryTagDatabaseForTest(db, '白 发', limit: 5);
+        expect(hitMulti, isNotEmpty);
+        expect(hitMulti.first.tag, 'white hair');
+      } finally {
+        db.dispose();
+      }
+    });
+
+    test('Danbooru 全量词库 1–2 字 CJK 短词查询走 short-gram 索引且中位延迟 < 10ms', () {
+      final gzFile = File('assets/danbooru.tsv.gz');
+      if (!gzFile.existsSync()) return;
+
+      final raw = utf8.decode(gzip.decode(gzFile.readAsBytesSync()));
+      final db = sqlite3.openInMemory();
+      try {
+        final inserted = buildTagDatabaseFromTsvForTest(db, raw);
+        expect(inserted, greaterThan(100000));
+
+        final queries = ['白发', '白', '长发', '蓝瞳'];
+        final timingsUs = <int>[];
+        for (var round = 0; round < 3; round++) {
+          for (final q in queries) {
+            final sw = Stopwatch()..start();
+            final res = queryTagDatabaseForTest(db, q, limit: 8);
+            sw.stop();
+            timingsUs.add(sw.elapsedMicroseconds);
+            expect(res, isNotEmpty, reason: 'Query "$q" should return results');
+            if (q == '白发') {
+              expect(res.any((r) => r.tag == 'white hair'), isTrue);
+            } else if (q == '长发') {
+              expect(res.any((r) => r.tag == 'long hair'), isTrue);
+            } else if (q == '蓝瞳') {
+              expect(res.any((r) => r.tag == 'blue eyes'), isTrue);
+            }
+          }
+        }
+        timingsUs.sort();
+        final medianMs = timingsUs[timingsUs.length ~/ 2] / 1000.0;
+        expect(medianMs, lessThan(10.0));
+      } finally {
+        db.dispose();
+      }
+    });
   });
 }

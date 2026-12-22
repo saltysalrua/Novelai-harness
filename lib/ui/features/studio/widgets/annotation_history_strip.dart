@@ -207,7 +207,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                               data: item,
                               feedback: Material(
                                 elevation: 8,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                                 clipBehavior: Clip.antiAlias,
                                 child: SizedBox(
                                   width: 100,

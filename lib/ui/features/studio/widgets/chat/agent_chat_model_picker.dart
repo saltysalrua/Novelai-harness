@@ -570,6 +570,24 @@ enum _ChatPickerSection { models, presets }
 class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   String _query = '';
   _ChatPickerSection _section = _ChatPickerSection.models;
+  late Listenable _pickerListenable;
+
+  Listenable _buildPickerListenable() =>
+      Listenable.merge([widget.viewModel, widget.viewModel.chat]);
+
+  @override
+  void initState() {
+    super.initState();
+    _pickerListenable = _buildPickerListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ModelThinkingPickerSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _pickerListenable = _buildPickerListenable();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -577,7 +595,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
     final l10n = context.l10n;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.viewModel, widget.viewModel.chat]),
+      listenable: _pickerListenable,
       builder: (context, _) {
         final activeProvider = widget.viewModel.config.activeLlmProvider;
         final activeModel = activeProvider.activeModel;
