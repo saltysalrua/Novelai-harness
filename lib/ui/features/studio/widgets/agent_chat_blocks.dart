@@ -298,11 +298,15 @@ class ThinkingBlock extends StatefulWidget {
   final bool forceExpanded;
   final bool isThinking;
 
+  /// 上游是否已执行过 `ReplyMarker.strip`（避免流式刷新重复全量剥离）
+  final bool alreadyStripped;
+
   const ThinkingBlock({
     super.key,
     required this.thoughts,
     this.forceExpanded = false,
     this.isThinking = false,
+    this.alreadyStripped = false,
   });
 
   @override
@@ -310,8 +314,22 @@ class ThinkingBlock extends StatefulWidget {
 }
 
 class _ThinkingBlockState extends State<ThinkingBlock> {
+  final IncrementalThoughtSanitizer _sanitizer = IncrementalThoughtSanitizer();
+  final List<Widget> _cachedBlockWidgets = <Widget>[];
+  Color? _cachedTextColor;
   bool _expanded = false;
   bool _animateNext = true;
+  late String _resolvedThoughts;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvedThoughts = _resolveThoughts(
+      widget.thoughts,
+      widget.alreadyStripped,
+    );
+    _sanitizer.advance(_resolvedThoughts);
+  }
 
   @override
   void didUpdateWidget(covariant ThinkingBlock oldWidget) {
@@ -320,14 +338,93 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
     if (oldWidget.forceExpanded != widget.forceExpanded) {
       _animateNext = false;
     }
+    if (oldWidget.thoughts != widget.thoughts ||
+        oldWidget.alreadyStripped != widget.alreadyStripped) {
+      _resolvedThoughts = _resolveThoughts(
+        widget.thoughts,
+        widget.alreadyStripped,
+      );
+      if (_sanitizer.advance(_resolvedThoughts)) {
+        _cachedBlockWidgets.clear();
+      }
+    }
+  }
+
+  static String _resolveThoughts(String raw, bool alreadyStripped) =>
+      alreadyStripped ? raw : ReplyMarker.strip(raw);
+
+  Widget _buildExpandedBody(BuildContext context) {
+    final colors = context.colors;
+    final textColor = colors.textSecondary;
+    final textStyle = TextStyle(fontSize: 13, color: textColor, height: 1.6);
+
+    if (_cachedTextColor != textColor) {
+      _cachedTextColor = textColor;
+      _cachedBlockWidgets.clear();
+    }
+
+    final committed = _sanitizer.committedBlocks;
+    while (_cachedBlockWidgets.length < committed.length) {
+      final index = _cachedBlockWidgets.length;
+      final blockText = committed[index].text;
+      _cachedBlockWidgets.add(
+        RepaintBoundary(
+          key: ValueKey('thought_block_$index'),
+          child: Text(blockText, style: textStyle),
+        ),
+      );
+    }
+
+    final tailText = _sanitizer.tailText(_resolvedThoughts);
+    const double blankLineHeight = 13.0 * 1.6;
+
+    final children = <Widget>[];
+    for (var i = 0; i < committed.length; i++) {
+      children.add(_cachedBlockWidgets[i]);
+      final hasMore = i < committed.length - 1 || tailText.isNotEmpty;
+      if (hasMore && committed[i].hasBlankGapAfter) {
+        children.add(const SizedBox(height: blankLineHeight));
+      }
+    }
+    if (tailText.isNotEmpty) {
+      children.add(
+        Text(
+          tailText,
+          key: ValueKey('thought_tail_${committed.length}'),
+          style: textStyle,
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(left: 8.5),
+      padding: const EdgeInsets.only(left: 17.5),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(
+            color: colors.borderDefault.withValues(alpha: 0.85),
+            width: 1.0,
+          ),
+        ),
+      ),
+      child: SelectionArea(
+        child: children.length == 1
+            ? children.first
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: children,
+              ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final expanded = _expanded || widget.forceExpanded;
-    final thoughts = ReplyMarker.strip(widget.thoughts);
-    final preview = firstCleanProcessLine(thoughts);
+    final preview = _sanitizer.firstCleanLine(_resolvedThoughts);
     final headerText = preview.isNotEmpty
         ? preview
         : (context.maybeL10n?.chatThinkingProcess ?? '思考过程');
@@ -372,28 +469,151 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
                 ),
               ),
       ),
-      bodyBuilder: (context) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(left: 8.5),
-        padding: const EdgeInsets.only(left: 17.5),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-              color: colors.borderDefault.withValues(alpha: 0.85),
-              width: 1.0,
-            ),
-          ),
-        ),
-        child: SelectableText(
-          sanitizeThoughtParagraphs(thoughts),
-          style: TextStyle(
-            fontSize: 13,
-            color: colors.textSecondary,
-            height: 1.6,
-          ),
-        ),
-      ),
+      bodyBuilder: _buildExpandedBody,
     );
+  }
+}
+
+/// 纯 Dart 流式思考段落增量清洗器：
+/// - 每行仅在到达完整换行时清洗一次，保证单调流式增长严格线性 O(L)；
+/// - 遇空行或段落超过 8 行时提交已完成块，供 `ThinkingBlock` 缓存为 `RepaintBoundary`。
+class IncrementalThoughtSanitizer {
+  static const int _maxLinesPerBlock = 8;
+
+  final List<({String text, bool hasBlankGapAfter})> _committedBlocks = [];
+  final List<String> _pendingLines = <String>[];
+  String _committedPrefix = '';
+  int _scanOffset = 0;
+  String _lastScannedSource = '';
+  String _firstCleanLine = '';
+  int _totalScannedChars = 0;
+
+  List<({String text, bool hasBlankGapAfter})> get committedBlocks =>
+      _committedBlocks;
+
+  /// 累计扫描字符数（供单测验证增量清洗严格线性 O(L)）
+  @visibleForTesting
+  int get totalScannedChars => _totalScannedChars;
+
+  void reset() {
+    _committedBlocks.clear();
+    _pendingLines.clear();
+    _committedPrefix = '';
+    _scanOffset = 0;
+    _lastScannedSource = '';
+    _firstCleanLine = '';
+  }
+
+  /// 增量扫描新增完整行；若因非追加改写清空了已提交块则返回 true。
+  bool advance(String source) {
+    var didReset = false;
+    if (_committedPrefix.isNotEmpty && !source.startsWith(_committedPrefix)) {
+      reset();
+      didReset = true;
+    } else if (_lastScannedSource.isNotEmpty &&
+        !source.startsWith(_lastScannedSource)) {
+      _scanOffset = _committedPrefix.length;
+      _pendingLines.clear();
+      if (_committedBlocks.isEmpty) {
+        _firstCleanLine = '';
+      }
+    }
+
+    final len = source.length;
+    while (_scanOffset < len) {
+      final nl = source.indexOf('\n', _scanOffset);
+      if (nl < 0) break;
+      final lineStart = _scanOffset;
+      final nextLineStart = nl + 1;
+      final rawLine = source.substring(lineStart, nl);
+      _totalScannedChars += nextLineStart - lineStart;
+      _scanOffset = nextLineStart;
+
+      if (_firstCleanLine.isEmpty) {
+        final preview = sanitizeProcessLine(rawLine, alreadyStripped: true);
+        if (preview.isNotEmpty) {
+          _firstCleanLine = preview;
+        }
+      }
+
+      final cleanedLine = _sanitizeThoughtLine(rawLine);
+      if (cleanedLine.isEmpty) {
+        if (_pendingLines.isNotEmpty) {
+          _committedBlocks.add((
+            text: _pendingLines.join('\n'),
+            hasBlankGapAfter: true,
+          ));
+          _pendingLines.clear();
+          _committedPrefix = source.substring(0, _scanOffset);
+        } else if (_committedBlocks.isNotEmpty) {
+          final last = _committedBlocks.last;
+          if (!last.hasBlankGapAfter) {
+            _committedBlocks[_committedBlocks.length - 1] = (
+              text: last.text,
+              hasBlankGapAfter: true,
+            );
+          }
+          _committedPrefix = source.substring(0, _scanOffset);
+        }
+      } else {
+        _pendingLines.add(cleanedLine);
+        if (_pendingLines.length >= _maxLinesPerBlock) {
+          _committedBlocks.add((
+            text: _pendingLines.join('\n'),
+            hasBlankGapAfter: false,
+          ));
+          _pendingLines.clear();
+          _committedPrefix = source.substring(0, _scanOffset);
+        }
+      }
+    }
+    _lastScannedSource = source;
+    return didReset;
+  }
+
+  /// 当前未提交的尾段清洗文本
+  String tailText(String source) {
+    final incomplete = _scanOffset < source.length
+        ? _sanitizeThoughtLine(source.substring(_scanOffset))
+        : '';
+    if (_pendingLines.isEmpty) return incomplete;
+    if (incomplete.isEmpty) return _pendingLines.join('\n');
+    return '${_pendingLines.join('\n')}\n$incomplete';
+  }
+
+  /// 首条有效清洗摘要行（已命中时直接复用缓存，不再重扫）
+  String firstCleanLine(String source) {
+    if (_firstCleanLine.isNotEmpty) return _firstCleanLine;
+    if (_scanOffset < source.length) {
+      return sanitizeProcessLine(
+        source.substring(_scanOffset),
+        alreadyStripped: true,
+      );
+    }
+    return '';
+  }
+
+  /// 拼接全部已提交块与尾段文本（供单测核对与 [sanitizeThoughtParagraphs] 等价）
+  @visibleForTesting
+  String joinAll(String source) {
+    final tail = tailText(source);
+    final buffer = StringBuffer();
+    for (var i = 0; i < _committedBlocks.length; i++) {
+      final block = _committedBlocks[i];
+      if (buffer.isNotEmpty) {
+        final prevGap = _committedBlocks[i - 1].hasBlankGapAfter;
+        buffer.write(prevGap ? '\n\n' : '\n');
+      }
+      buffer.write(block.text);
+    }
+    if (tail.isNotEmpty) {
+      if (buffer.isNotEmpty) {
+        final prevGap = _committedBlocks.last.hasBlankGapAfter;
+        buffer.write(prevGap ? '\n\n' : '\n');
+      }
+      buffer.write(tail);
+    }
+    return buffer.toString();
   }
 }
 
@@ -406,9 +626,19 @@ final RegExp _inlineCodeTick = RegExp(r'`([^`]+)`');
 final RegExp _trailingPunctNoise = RegExp(r'[:：;；\s]+$');
 final RegExp _multiSpace = RegExp(r'\s{2,}');
 
+String _sanitizeThoughtLine(String rawLine) {
+  final trimmed = rawLine.trim();
+  if (trimmed.isEmpty) return '';
+  var line = trimmed.replaceFirst(_leadingMarkdownNoise, '');
+  line = line.replaceAllMapped(_boldDoubleAsterisk, (m) => m.group(1) ?? '');
+  line = line.replaceAllMapped(_boldDoubleUnderscore, (m) => m.group(1) ?? '');
+  line = line.replaceAll('**', '');
+  return line.trim();
+}
+
 /// 清洗过程摘要/标题单行文本：去除 Markdown 星号/井号、列表符与末尾多余冒号。
-String sanitizeProcessLine(String raw) {
-  var text = ReplyMarker.strip(raw).trim();
+String sanitizeProcessLine(String raw, {bool alreadyStripped = false}) {
+  var text = (alreadyStripped ? raw : ReplyMarker.strip(raw)).trim();
   if (text.isEmpty) return '';
   text = text.replaceFirst(_leadingMarkdownNoise, '');
   text = text.replaceAllMapped(_boldDoubleAsterisk, (m) => m.group(1) ?? '');
@@ -421,27 +651,20 @@ String sanitizeProcessLine(String raw) {
 }
 
 /// 清洗多段思考正文：剥离显眼 Markdown 粗体/标题符号，保留干净自然段排版。
-String sanitizeThoughtParagraphs(String raw) {
-  final stripped = ReplyMarker.strip(raw).trim();
+String sanitizeThoughtParagraphs(String raw, {bool alreadyStripped = false}) {
+  final stripped = (alreadyStripped ? raw : ReplyMarker.strip(raw)).trim();
   if (stripped.isEmpty) return '';
   final lines = stripped.split('\n');
   final cleaned = <String>[];
   for (final rawLine in lines) {
-    final trimmed = rawLine.trim();
-    if (trimmed.isEmpty) {
+    final line = _sanitizeThoughtLine(rawLine);
+    if (line.isEmpty) {
       if (cleaned.isNotEmpty && cleaned.last.isNotEmpty) {
         cleaned.add('');
       }
       continue;
     }
-    var line = trimmed.replaceFirst(_leadingMarkdownNoise, '');
-    line = line.replaceAllMapped(_boldDoubleAsterisk, (m) => m.group(1) ?? '');
-    line = line.replaceAllMapped(
-      _boldDoubleUnderscore,
-      (m) => m.group(1) ?? '',
-    );
-    line = line.replaceAll('**', '');
-    cleaned.add(line.trim());
+    cleaned.add(line);
   }
   while (cleaned.isNotEmpty && cleaned.last.isEmpty) {
     cleaned.removeLast();

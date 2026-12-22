@@ -270,7 +270,6 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     hintText: l10n.cloudSyncDiffSearchHint,
                     height: 32,
                     fontSize: 12,
-                    debounceDuration: Duration.zero,
                     onChanged: (v) => setState(() => _searchQuery = v.trim()),
                     onClear: () => setState(() => _searchQuery = ''),
                   ),

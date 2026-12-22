@@ -68,6 +68,12 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
   late final SmoothWheelScrollController _scrollController;
   final TextEditingController _skillSearchController = TextEditingController();
   final TextEditingController _toolSearchController = TextEditingController();
+  final ValueNotifier<String> _skillSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
+  final ValueNotifier<String> _toolSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
   bool _copiedPrompt = false;
   Timer? _copyPromptTimer;
 
@@ -83,6 +89,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
     _scrollController.dispose();
     _skillSearchController.dispose();
     _toolSearchController.dispose();
+    _skillSearchQueryNotifier.dispose();
+    _toolSearchQueryNotifier.dispose();
     super.dispose();
   }
 
@@ -441,6 +449,9 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                   searchHint: l10n.skillSearchHint,
                   showSearch: availableSkills.length > 4,
                   showBulkActions: !currentPreset.isBuiltin,
+                  onSearchChanged: (val) =>
+                      _skillSearchQueryNotifier.value = val,
+                  onSearchClear: () => _skillSearchQueryNotifier.value = '',
                   onEnableAll: () => setState(
                     () => _draft.setAllSkills(
                       availableSkills.map((s) => s.id).toList(),
@@ -456,10 +467,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
                 const SizedBox(height: 10),
               ],
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _skillSearchController,
-                builder: (context, value, _) {
-                  final skillQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _skillSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final skillQuery = rawQuery.trim().toLowerCase();
                   final filteredSkills = skillQuery.isEmpty
                       ? availableSkills
                       : availableSkills
@@ -588,6 +599,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 searchHint: l10n.toolSearchHint,
                 showSearch: availableTools.length > 4,
                 showBulkActions: !currentPreset.isBuiltin,
+                onSearchChanged: (val) => _toolSearchQueryNotifier.value = val,
+                onSearchClear: () => _toolSearchQueryNotifier.value = '',
                 onEnableAll: () => setState(
                   () => _draft.setAllTools(
                     availableTools.map((t) => t.name).toList(),
@@ -602,10 +615,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _toolSearchController,
-                builder: (context, value, _) {
-                  final toolQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _toolSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final toolQuery = rawQuery.trim().toLowerCase();
                   final filteredTools = toolQuery.isEmpty
                       ? availableTools
                       : availableTools

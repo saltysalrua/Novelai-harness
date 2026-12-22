@@ -62,6 +62,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
   late final SmoothWheelScrollController _skillsScrollController;
   late final SmoothWheelScrollController _mcpScrollController;
   final TextEditingController _skillSearchController = TextEditingController();
+  final ValueNotifier<String> _skillSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
   final ValueNotifier<bool> _isDraggingFileNotifier = ValueNotifier<bool>(
     false,
   );
@@ -84,6 +87,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     _skillsScrollController.dispose();
     _mcpScrollController.dispose();
     _skillSearchController.dispose();
+    _skillSearchQueryNotifier.dispose();
     _isDraggingFileNotifier.dispose();
     super.dispose();
   }
@@ -603,8 +607,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                 hintText: l10n.skillSearchHint,
                 height: SettingsMetrics.toolbarHeight,
                 fontSize: 12,
-                debounceDuration: Duration.zero,
-                onChanged: (_) {},
+                onChanged: (val) => _skillSearchQueryNotifier.value = val,
+                onClear: () => _skillSearchQueryNotifier.value = '',
               ),
             );
             if (constraints.maxWidth >= 560) {
@@ -623,10 +627,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
           },
         ),
         const SizedBox(height: 12),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _skillSearchController,
-          builder: (context, value, _) {
-            final query = value.text.trim().toLowerCase();
+        ValueListenableBuilder<String>(
+          valueListenable: _skillSearchQueryNotifier,
+          builder: (context, rawQuery, _) {
+            final query = rawQuery.trim().toLowerCase();
             final filtered = allSkills.where((s) {
               final passFilter = switch (_skillFilter) {
                 _SkillFilterMode.all => true,
