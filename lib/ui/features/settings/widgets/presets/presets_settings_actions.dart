@@ -323,6 +323,8 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
     required String searchHint,
     required bool showSearch,
     required bool showBulkActions,
+    required ValueChanged<String> onSearchChanged,
+    VoidCallback? onSearchClear,
     required VoidCallback onEnableAll,
     required VoidCallback onDisableAll,
   }) {
@@ -336,7 +338,8 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
             hintText: searchHint,
             height: SettingsMetrics.toolbarHeight,
             fontSize: 12,
-            onChanged: (_) {},
+            onChanged: onSearchChanged,
+            onClear: onSearchClear,
           ),
         );
         final bulkActions = Row(

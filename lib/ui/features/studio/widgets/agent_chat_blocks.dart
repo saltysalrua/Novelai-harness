@@ -370,7 +370,7 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
       _cachedBlockWidgets.add(
         RepaintBoundary(
           key: ValueKey('thought_block_$index'),
-          child: SelectableText(blockText, style: textStyle),
+          child: Text(blockText, style: textStyle),
         ),
       );
     }
@@ -388,7 +388,7 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
     }
     if (tailText.isNotEmpty) {
       children.add(
-        SelectableText(
+        Text(
           tailText,
           key: ValueKey('thought_tail_${committed.length}'),
           style: textStyle,
@@ -408,13 +408,15 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
           ),
         ),
       ),
-      child: children.length == 1
-          ? children.first
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: children,
-            ),
+      child: SelectionArea(
+        child: children.length == 1
+            ? children.first
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: children,
+              ),
+      ),
     );
   }
 

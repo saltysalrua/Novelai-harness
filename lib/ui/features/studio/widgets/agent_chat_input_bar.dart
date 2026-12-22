@@ -120,6 +120,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   /// 模型触发器单行文字宽度测量缓存（仅在标签或字体度量变化时重新分配 TextPainter）
   _ModelTriggerWidthCache? _modelTriggerWidthCache;
 
+  /// 会话用量 Tooltip 轻量缓存（仅在会话、消息边界、累计用量、缓存亲和度或语言变化时重算）
+  _SessionUsageTooltipCache? _sessionUsageTooltipCache;
+
   /// 按 Esc 后记录当前输入，避免同类补全立即重新弹出
   String _dismissedToken = '';
 

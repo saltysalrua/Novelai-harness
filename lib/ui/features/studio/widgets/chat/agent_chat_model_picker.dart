@@ -166,38 +166,67 @@ class _ModelTriggerWidthCache {
       this.effectiveEffortStyle == effectiveEffortStyle;
 }
 
-/// 延迟悬停提示：仅在指针移入时计算会话用量与缓存健康度文案，避免每次输入栏重建都全量扫描消息列表。
-class _LazySessionUsageTooltip extends StatefulWidget {
-  final String Function() messageBuilder;
-  final Widget child;
+/// 会话用量 Tooltip 轻量缓存：仅当会话、消息边界、累计用量、缓存亲和度或语言变更时重算，
+/// 既避免输入栏高频重建重复扫描全量消息列表，又保证首次悬停、触屏长按与无障碍屏幕阅读器立即可见。
+class _SessionUsageTooltipCache {
+  final String? sessionId;
+  final int messageCount;
+  final String? lastMessageId;
+  final int usageEntryCount;
+  final int usageSignature;
+  final String providerBaseUrl;
+  final LlmCacheAffinity cacheAffinity;
+  final String localeName;
+  final String message;
 
-  const _LazySessionUsageTooltip({
-    required this.messageBuilder,
-    required this.child,
+  const _SessionUsageTooltipCache({
+    required this.sessionId,
+    required this.messageCount,
+    required this.lastMessageId,
+    required this.usageEntryCount,
+    required this.usageSignature,
+    required this.providerBaseUrl,
+    required this.cacheAffinity,
+    required this.localeName,
+    required this.message,
   });
 
-  @override
-  State<_LazySessionUsageTooltip> createState() =>
-      _LazySessionUsageTooltipState();
-}
-
-class _LazySessionUsageTooltipState extends State<_LazySessionUsageTooltip> {
-  String _message = '';
-
-  void _refreshMessage() {
-    final next = widget.messageBuilder();
-    if (next != _message && mounted) {
-      setState(() => _message = next);
+  static int computeUsageSignature(Map<String, TokenUsage> usage) {
+    if (usage.isEmpty) return 0;
+    var hash = usage.length;
+    for (final entry in usage.entries) {
+      final u = entry.value;
+      hash = Object.hash(
+        hash,
+        entry.key,
+        u.input,
+        u.output,
+        u.cacheRead,
+        u.cacheWrite,
+        u.cacheReadReported,
+      );
     }
+    return hash;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => _refreshMessage(),
-      child: Tooltip(message: _message, child: widget.child),
-    );
-  }
+  bool matches({
+    required String? sessionId,
+    required int messageCount,
+    required String? lastMessageId,
+    required int usageEntryCount,
+    required int usageSignature,
+    required String providerBaseUrl,
+    required LlmCacheAffinity cacheAffinity,
+    required String localeName,
+  }) =>
+      this.sessionId == sessionId &&
+      this.messageCount == messageCount &&
+      this.lastMessageId == lastMessageId &&
+      this.usageEntryCount == usageEntryCount &&
+      this.usageSignature == usageSignature &&
+      this.providerBaseUrl == providerBaseUrl &&
+      this.cacheAffinity == cacheAffinity &&
+      this.localeName == localeName;
 }
 
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
@@ -385,8 +414,8 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
           style: presetStyle,
         );
 
-        return _LazySessionUsageTooltip(
-          messageBuilder: () => _buildSessionUsageTooltip(context.l10n),
+        return Tooltip(
+          message: _buildSessionUsageTooltip(context.l10n),
           child: Builder(
             builder: (triggerContext) => AppTactileSurface(
               key: const ValueKey('chat_model_selector'),
@@ -473,9 +502,52 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     }
   }
 
-  /// 悬停模型选择器时展示的当前会话用量摘要
-  String _buildSessionUsageTooltip(AppLocalizations l10n) =>
-      buildChatSessionUsageTooltip(widget.viewModel, l10n);
+  /// 悬停模型选择器时展示的当前会话用量摘要（带轻量键缓存）
+  String _buildSessionUsageTooltip(AppLocalizations l10n) {
+    final chat = widget.viewModel.chat;
+    final usage = chat.sessionModelUsage;
+    final messages = chat.messages;
+    final activeProvider = widget.viewModel.config.activeLlmProvider;
+    final sessionId = chat.currentSessionId;
+    final messageCount = messages.length;
+    final lastMessageId = messages.isEmpty ? null : messages.last.id;
+    final usageEntryCount = usage.length;
+    final usageSignature = _SessionUsageTooltipCache.computeUsageSignature(
+      usage,
+    );
+    final providerBaseUrl = activeProvider.baseUrl;
+    final cacheAffinity = activeProvider.activeModel.cacheConfig.affinity;
+    final localeName = l10n.localeName;
+
+    final cached = _sessionUsageTooltipCache;
+    if (cached != null &&
+        cached.matches(
+          sessionId: sessionId,
+          messageCount: messageCount,
+          lastMessageId: lastMessageId,
+          usageEntryCount: usageEntryCount,
+          usageSignature: usageSignature,
+          providerBaseUrl: providerBaseUrl,
+          cacheAffinity: cacheAffinity,
+          localeName: localeName,
+        )) {
+      return cached.message;
+    }
+
+    final message = buildChatSessionUsageTooltip(widget.viewModel, l10n);
+    _sessionUsageTooltipCache = _SessionUsageTooltipCache(
+      sessionId: sessionId,
+      messageCount: messageCount,
+      lastMessageId: lastMessageId,
+      usageEntryCount: usageEntryCount,
+      usageSignature: usageSignature,
+      providerBaseUrl: providerBaseUrl,
+      cacheAffinity: cacheAffinity,
+      localeName: localeName,
+      message: message,
+    );
+    return message;
+  }
 }
 
 /// 合并的预设、模型与思考档位选择弹窗：含实时搜索框、可选预设条、思考强度分段控制与模型列表
