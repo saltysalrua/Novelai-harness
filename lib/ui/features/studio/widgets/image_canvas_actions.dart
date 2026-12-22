@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -842,7 +844,9 @@ Future<void> showMobileImageActionSheet(
                   child: Divider(height: 1, color: colors.borderSubtle),
                 )
               else if (action is ContextMenuItem)
-                InkWell(
+                AppTactileSurface(
+                  tier: AppTactileTier.row,
+                  enabled: action.onTap != null,
                   onTap: action.onTap == null
                       ? null
                       : () {

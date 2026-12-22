@@ -408,15 +408,11 @@ mixin _StudioCore on ChangeNotifier {
       tone: tone,
       autoDismiss: autoDismiss,
     );
-    if (notify) {
-      notifyListeners();
-    }
   }
 
   void markAllNotificationsRead() {
     if (_notificationLog.markAllRead()) {
       _notifyNotificationChanged();
-      notifyListeners();
     }
   }
 
@@ -424,7 +420,6 @@ mixin _StudioCore on ChangeNotifier {
     if (_notificationLog.remove(id)) {
       bannerController.dismiss(id);
       _notifyNotificationChanged();
-      notifyListeners();
     }
   }
 
@@ -436,9 +431,6 @@ mixin _StudioCore on ChangeNotifier {
     }
     if (hadBanner) bannerController.clear();
     if (_errorMessage != null) _errorMessage = null;
-    if (hadBanner || clearedLog) {
-      notifyListeners();
-    }
   }
 
   void clearError() {

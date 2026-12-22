@@ -62,6 +62,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   final bool _ownsCanvasMode;
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
+  final ValueNotifier<int> _promptTextNotifier = ValueNotifier<int>(0);
   Timer? _paramSaveDebounceTimer;
   Future<void> _lastParameterSave = Future<void>.value();
   bool _paramsDirty = false;
@@ -77,6 +78,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   final Set<String> _encodingVibeIds = <String>{};
 
   NaiGenerationParams get params => _params;
+  Listenable get promptTextNotifier => _promptTextNotifier;
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
   int get referenceSubTab => _referenceSubTab;
@@ -124,11 +126,60 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
       p.effectiveVibeReferences().isNotEmpty ||
       p.hasEffectiveImg2Img;
 
+  void _notifyPromptTextChanged() {
+    if (!isAlive) return;
+    _promptTextNotifier.value++;
+  }
+
+  bool _hasStructuralParamDiff(
+    NaiGenerationParams prev,
+    NaiGenerationParams next,
+  ) =>
+      prev.model != next.model ||
+      prev.effort != next.effort ||
+      prev.width != next.width ||
+      prev.height != next.height ||
+      prev.steps != next.steps ||
+      prev.scale != next.scale ||
+      prev.cfgRescale != next.cfgRescale ||
+      prev.sampler != next.sampler ||
+      prev.noiseSchedule != next.noiseSchedule ||
+      prev.seed != next.seed ||
+      prev.seedMode != next.seedMode ||
+      prev.seedTiming != next.seedTiming ||
+      prev.nSamples != next.nSamples ||
+      prev.qualityToggle != next.qualityToggle ||
+      prev.qualityPreset != next.qualityPreset ||
+      prev.ucPresetKey != next.ucPresetKey ||
+      prev.transparentBg != next.transparentBg ||
+      prev.prefixPrompt != next.prefixPrompt ||
+      prev.suffixPrompt != next.suffixPrompt ||
+      prev.applyFixedPrompts != next.applyFixedPrompts ||
+      prev.stripBannedWords != next.stripBannedWords ||
+      prev.bannedWords != next.bannedWords ||
+      !identical(prev.characterPrompts, next.characterPrompts) ||
+      prev.characterAiPosition != next.characterAiPosition ||
+      !identical(prev.preciseReferences, next.preciseReferences) ||
+      !identical(prev.vibeReferences, next.vibeReferences) ||
+      prev.normalizeVibeStrength != next.normalizeVibeStrength ||
+      !identical(prev.img2imgReference, next.img2imgReference);
+
   void _notifyForParamTransition(
     NaiGenerationParams prev,
     NaiGenerationParams next, {
     required bool editingChanged,
   }) {
+    final promptTextChanged =
+        prev.prompt != next.prompt ||
+        prev.negativePrompt != next.negativePrompt;
+    final structuralChanged =
+        editingChanged || _hasStructuralParamDiff(prev, next);
+    if (promptTextChanged) {
+      _notifyPromptTextChanged();
+      if (!structuralChanged) {
+        return;
+      }
+    }
     final shellImpact =
         editingChanged ||
         isEditingCharacterPositions ||
@@ -145,6 +196,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   /// 启动恢复持久化工作台参数（不触发二次写盘）。
   void restoreParams(NaiGenerationParams restored) {
     _params = restored;
+    _notifyPromptTextChanged();
     notifyListeners();
   }
 
@@ -1023,6 +1075,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
     }
+    _promptTextNotifier.dispose();
     super.dispose();
   }
 }

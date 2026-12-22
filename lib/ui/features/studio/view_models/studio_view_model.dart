@@ -608,6 +608,9 @@ class StudioViewModel extends ChangeNotifier
       } else {
         comfyUi.resetDisconnectedState();
       }
+    } else if (newConfig.comfyUiSampler != oldConfig.comfyUiSampler ||
+        newConfig.comfyUiScheduler != oldConfig.comfyUiScheduler) {
+      comfyUi.notifyConfigChanged();
     }
     if (newConfig.semanticSearch != oldConfig.semanticSearch) {
       DanbooruSearchService.instance.applyConfig(newConfig.semanticSearch);
@@ -643,6 +646,11 @@ class StudioViewModel extends ChangeNotifier
     if (llmChanged) {
       _currentThinkingEffort = newActive.activeModel.defaultThinkingEffort;
       needsPostSaveNotify = true;
+    }
+    if (llmChanged ||
+        oldActive.name != newActive.name ||
+        oldActive.activeModel.name != newActive.activeModel.name) {
+      chat.notifyMessagesChanged();
     }
     if (_harnessConfigChanged(oldConfig, newConfig)) {
       _setupHarnessAndTools();

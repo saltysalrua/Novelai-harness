@@ -81,7 +81,11 @@ class ComfyUiController extends ChangeNotifier {
   void resetDisconnectedState() {
     _status = ComfyUiConnectionStatus.disconnected;
     _bridgeState = null;
+    _broadcastShell();
   }
+
+  /// ComfyUI 相关配置字段（如采样器/调度器/地址）变更时通知局部面板刷新。
+  void notifyConfigChanged() => _broadcastShell();
 
   ({String promptNodeId, String? resolutionNodeId, String? paramsNodeId})
   _resolveNodeTargets(ComfyUiBridgeState state) {

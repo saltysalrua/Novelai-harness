@@ -168,20 +168,14 @@ class AgentChatCardState extends State<AgentChatCard> {
   @override
   void initState() {
     super.initState();
-    _chatListenable = Listenable.merge([
-      widget.viewModel,
-      widget.viewModel.chat,
-    ]);
+    _chatListenable = widget.viewModel.chat;
   }
 
   @override
   void didUpdateWidget(covariant AgentChatCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
-      _chatListenable = Listenable.merge([
-        widget.viewModel,
-        widget.viewModel.chat,
-      ]);
+      _chatListenable = widget.viewModel.chat;
     }
   }
 
