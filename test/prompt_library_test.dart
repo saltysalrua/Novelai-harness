@@ -1748,6 +1748,189 @@ void main() {
       final avgWarmUs = warmSw.elapsedMicroseconds / 5.0;
       expect(avgWarmUs, lessThan(coldSw.elapsedMicroseconds.toDouble()));
     });
+
+    test('PromptLibraryMentionIndex 与无索引路径在查找、系列兄弟、建议与隐式匹配上结果完全一致', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = [
+        PromptComboEntry(
+          id: 'c_miku',
+          title: '初音未来 (Hatsune Miku)',
+          category: '角色',
+          series: 'Vocaloid',
+          prompt: 'hatsune miku, aqua hair',
+          tags: const ['vocaloid', 'singer'],
+          isFavorite: true,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'c_rin',
+          title: '镜音铃',
+          category: '角色',
+          series: 'Vocaloid',
+          prompt: 'kagamine rin, blonde hair',
+          tags: const ['vocaloid'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 's_wc',
+          title: '水彩画风',
+          category: '画风',
+          series: 'Watercolor',
+          prompt: 'watercolor, soft',
+          tags: const ['style'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 's_wc2',
+          title: '水彩画风 · 夜景',
+          category: '画风',
+          series: 'Watercolor',
+          prompt: 'watercolor, night',
+          tags: const ['style', 'night'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 'c_dup',
+          title: '水彩画风',
+          category: '角色',
+          prompt: 'character named watercolor',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final index = PromptLibraryMentionIndex(entries);
+
+      // 角色优先于非角色精确匹配
+      expect(
+        findCharacterByMentionToken('水彩画风', entries, index: index)?.id,
+        findCharacterByMentionToken('水彩画风', entries)?.id,
+      );
+      expect(
+        findCharacterByMentionToken(
+          '初音未来 (Hatsune Miku)',
+          entries,
+          index: index,
+        )?.id,
+        findCharacterByMentionToken('初音未来 (Hatsune Miku)', entries)?.id,
+      );
+      expect(
+        findCharacterByMentionToken('hatsune miku', entries, index: index)?.id,
+        findCharacterByMentionToken('hatsune miku', entries)?.id,
+      );
+
+      // 系列分组与兄弟查询
+      expect(
+        findSeriesGroupByMentionToken(
+          'series:Vocaloid',
+          entries,
+          index: index,
+        )?.name,
+        findSeriesGroupByMentionToken('series:Vocaloid', entries)?.name,
+      );
+      expect(
+        resolveSeriesSiblings(
+          entries.first,
+          entries,
+          index: index,
+        ).map((e) => e.id).toList(),
+        resolveSeriesSiblings(entries.first, entries).map((e) => e.id).toList(),
+      );
+
+      // 提及建议筛选（全量 / 分类 / 系列 / 关键词）
+      for (final query in ['', 'miku', 'vocaloid', '水彩']) {
+        for (final filter in [null, '角色', '画风', kMentionFilterSeries]) {
+          final indexed = matchMentionSuggestions(
+            query,
+            entries,
+            categoryFilter: filter,
+            index: index,
+          );
+          final unindexed = matchMentionSuggestions(
+            query,
+            entries,
+            categoryFilter: filter,
+          );
+          expect(
+            indexed.map((s) => '${s.isSeries}:${s.mentionToken}').toList(),
+            unindexed.map((s) => '${s.isSeries}:${s.mentionToken}').toList(),
+          );
+        }
+      }
+
+      // 隐式匹配结果一致
+      const message = '让 Hatsune Miku 在 Vocaloid 舞台上用水彩画风绘制';
+      final indexedImplicit = previewImplicitLibraryMatches(
+        message,
+        entries,
+        index: index,
+      );
+      final unindexedImplicit = previewImplicitLibraryMatches(message, entries);
+      expect(
+        indexedImplicit.map((m) => m.key).toList(),
+        unindexedImplicit.map((m) => m.key).toList(),
+      );
+    });
+
+    test('500 条词库 PromptLibraryMentionIndex 基准：索引查询显著快于线性扫描', () {
+      final now = DateTime(2026, 1, 1);
+      final entries = List<PromptComboEntry>.generate(
+        500,
+        (i) => PromptComboEntry(
+          id: 'idx_$i',
+          title: 'Character Entry $i (Alias$i)',
+          category: i % 3 == 0 ? '角色' : (i % 3 == 1 ? '画风' : '场景'),
+          series: 'Series_${i % 25}',
+          prompt: 'tag_$i, style_${i % 10}',
+          tags: ['t_$i', 'cat_${i % 5}'],
+          isFavorite: i % 17 == 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        growable: false,
+      );
+
+      final index = PromptLibraryMentionIndex(entries);
+      const draft = '请帮我画 Character Entry 420 和 Series_12 风格的插画，附带 Alias150';
+
+      final unindexedSw = Stopwatch()..start();
+      for (var r = 0; r < 10; r++) {
+        final hit = findCharacterByMentionToken(
+          'Character Entry ${100 + r} (Alias${100 + r})',
+          entries,
+        );
+        expect(hit, isNotNull);
+        final implicit = previewImplicitLibraryMatches(draft, entries);
+        expect(implicit, isNotEmpty);
+      }
+      unindexedSw.stop();
+
+      final indexedSw = Stopwatch()..start();
+      for (var r = 0; r < 10; r++) {
+        final hit = findCharacterByMentionToken(
+          'Character Entry ${100 + r} (Alias${100 + r})',
+          entries,
+          index: index,
+        );
+        expect(hit, isNotNull);
+        final implicit = previewImplicitLibraryMatches(
+          draft,
+          entries,
+          index: index,
+        );
+        expect(implicit, isNotEmpty);
+      }
+      indexedSw.stop();
+
+      expect(
+        indexedSw.elapsedMicroseconds,
+        lessThan(unindexedSw.elapsedMicroseconds),
+      );
+    });
   });
 }
 

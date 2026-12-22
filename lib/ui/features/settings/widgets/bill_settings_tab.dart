@@ -19,6 +19,92 @@ import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets
 
 enum _BillSection { models, images }
 
+class _ModelBillViewCache {
+  final BillSummary summary;
+  final int modelCount;
+  final String selectedProvider;
+  final String query;
+  final List<String> providers;
+  final String effectiveProvider;
+  final List<BillModelUsage> filtered;
+  final int filteredReqs;
+  final TokenUsage filteredUsage;
+  final double filteredCost;
+  final int pricedCount;
+  final int unpricedCount;
+  final bool hasFilters;
+
+  const _ModelBillViewCache({
+    required this.summary,
+    required this.modelCount,
+    required this.selectedProvider,
+    required this.query,
+    required this.providers,
+    required this.effectiveProvider,
+    required this.filtered,
+    required this.filteredReqs,
+    required this.filteredUsage,
+    required this.filteredCost,
+    required this.pricedCount,
+    required this.unpricedCount,
+    required this.hasFilters,
+  });
+
+  bool matches(BillSummary nextSummary, String nextProvider, String nextQuery) {
+    return identical(summary, nextSummary) &&
+        modelCount == nextSummary.models.length &&
+        selectedProvider == nextProvider &&
+        query == nextQuery;
+  }
+}
+
+class _ImageBillViewCache {
+  final BillImageSummary summary;
+  final int rowCount;
+  final String selectedSource;
+  final String query;
+  final String localeName;
+  final List<String> observedSources;
+  final String effectiveSource;
+  final List<BillImageUsageRow> filtered;
+  final int filteredTotal;
+  final int filteredOpusFree;
+  final int filteredPaid;
+  final String topSourceValue;
+  final String? topSourceFootnote;
+  final bool hasFilters;
+
+  const _ImageBillViewCache({
+    required this.summary,
+    required this.rowCount,
+    required this.selectedSource,
+    required this.query,
+    required this.localeName,
+    required this.observedSources,
+    required this.effectiveSource,
+    required this.filtered,
+    required this.filteredTotal,
+    required this.filteredOpusFree,
+    required this.filteredPaid,
+    required this.topSourceValue,
+    required this.topSourceFootnote,
+    required this.hasFilters,
+  });
+
+  bool matches(
+    BillImageSummary nextSummary,
+    String nextSource,
+    String nextQuery,
+    String nextLocaleName,
+  ) {
+    return identical(summary, nextSummary) &&
+        rowCount == nextSummary.rows.length &&
+        selectedSource == nextSource &&
+        query == nextQuery &&
+        localeName == nextLocaleName;
+  }
+}
+
 /// Bill 页：按周期与维度统计 LLM Token 费用账单及独立生图统计 (只读)
 class BillSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -55,6 +141,8 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
   late BillSummary _cachedSummary;
   late BillImageSummary _cachedImageSummary;
+  _ModelBillViewCache? _modelViewCache;
+  _ImageBillViewCache? _imageViewCache;
 
   @override
   void initState() {
@@ -234,13 +322,12 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
     );
   }
 
-  Widget _buildModelUsagePage(
-    BuildContext context, {
-    required double hPad,
-    required bool isCompact,
-  }) {
-    final l10n = context.l10n;
-    final summary = _cachedSummary;
+  _ModelBillViewCache _resolveModelBillView(BillSummary summary) {
+    final existing = _modelViewCache;
+    if (existing != null &&
+        existing.matches(summary, _selectedProvider, _modelQuery)) {
+      return existing;
+    }
 
     final providers = <String>{
       for (final m in summary.models)
@@ -252,17 +339,20 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
         : '';
     final normalizedQuery = _modelQuery.trim().toLowerCase();
 
-    final filtered = summary.models.where((row) {
-      if (effectiveProvider.isNotEmpty && row.provider != effectiveProvider) {
-        return false;
-      }
-      if (normalizedQuery.isNotEmpty &&
-          !row.name.toLowerCase().contains(normalizedQuery) &&
-          !row.modelId.toLowerCase().contains(normalizedQuery)) {
-        return false;
-      }
-      return true;
-    }).toList();
+    final filtered = summary.models
+        .where((row) {
+          if (effectiveProvider.isNotEmpty &&
+              row.provider != effectiveProvider) {
+            return false;
+          }
+          if (normalizedQuery.isNotEmpty &&
+              !row.name.toLowerCase().contains(normalizedQuery) &&
+              !row.modelId.toLowerCase().contains(normalizedQuery)) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
 
     var filteredReqs = 0;
     var filteredUsage = const TokenUsage();
@@ -280,8 +370,131 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
       }
     }
 
-    final hasFilters =
-        effectiveProvider.isNotEmpty || normalizedQuery.isNotEmpty;
+    final cache = _ModelBillViewCache(
+      summary: summary,
+      modelCount: summary.models.length,
+      selectedProvider: _selectedProvider,
+      query: _modelQuery,
+      providers: providers,
+      effectiveProvider: effectiveProvider,
+      filtered: filtered,
+      filteredReqs: filteredReqs,
+      filteredUsage: filteredUsage,
+      filteredCost: filteredCost,
+      pricedCount: pricedCount,
+      unpricedCount: unpricedCount,
+      hasFilters: effectiveProvider.isNotEmpty || normalizedQuery.isNotEmpty,
+    );
+    _modelViewCache = cache;
+    return cache;
+  }
+
+  _ImageBillViewCache _resolveImageBillView(
+    BillImageSummary summary,
+    AppLocalizations l10n,
+  ) {
+    final existing = _imageViewCache;
+    if (existing != null &&
+        existing.matches(
+          summary,
+          _selectedImageSource,
+          _imageModelQuery,
+          l10n.localeName,
+        )) {
+      return existing;
+    }
+
+    final observedSources = summary.bySource.keys.toList()
+      ..sort((a, b) {
+        final ia = ImageGenSource.knownOrder.indexOf(a);
+        final ib = ImageGenSource.knownOrder.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return a.compareTo(b);
+      });
+
+    final effectiveSource = observedSources.contains(_selectedImageSource)
+        ? _selectedImageSource
+        : '';
+    final normalizedQuery = _imageModelQuery.trim().toLowerCase();
+
+    final filtered = summary.rows
+        .where((row) {
+          if (effectiveSource.isNotEmpty && row.source != effectiveSource) {
+            return false;
+          }
+          if (normalizedQuery.isNotEmpty &&
+              !row.model.toLowerCase().contains(normalizedQuery) &&
+              !_imageSourceLabel(
+                l10n,
+                row.source,
+              ).toLowerCase().contains(normalizedQuery)) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
+
+    var filteredTotal = 0;
+    var filteredOpusFree = 0;
+    var filteredPaid = 0;
+    final filteredBySource = <String, int>{};
+    for (final row in filtered) {
+      filteredTotal += row.count;
+      filteredOpusFree += row.opusFreeCount;
+      filteredPaid += row.paidCount;
+      filteredBySource[row.source] =
+          (filteredBySource[row.source] ?? 0) + row.count;
+    }
+
+    String topSourceValue = '-';
+    String? topSourceFootnote;
+    if (filteredBySource.isNotEmpty) {
+      final topEntry = filteredBySource.entries.reduce(
+        (a, b) => a.value >= b.value ? a : b,
+      );
+      topSourceValue = _imageSourceLabel(l10n, topEntry.key);
+      topSourceFootnote = l10n.billImageCountUnit(topEntry.value);
+    }
+
+    final cache = _ImageBillViewCache(
+      summary: summary,
+      rowCount: summary.rows.length,
+      selectedSource: _selectedImageSource,
+      query: _imageModelQuery,
+      localeName: l10n.localeName,
+      observedSources: observedSources,
+      effectiveSource: effectiveSource,
+      filtered: filtered,
+      filteredTotal: filteredTotal,
+      filteredOpusFree: filteredOpusFree,
+      filteredPaid: filteredPaid,
+      topSourceValue: topSourceValue,
+      topSourceFootnote: topSourceFootnote,
+      hasFilters: effectiveSource.isNotEmpty || normalizedQuery.isNotEmpty,
+    );
+    _imageViewCache = cache;
+    return cache;
+  }
+
+  Widget _buildModelUsagePage(
+    BuildContext context, {
+    required double hPad,
+    required bool isCompact,
+  }) {
+    final l10n = context.l10n;
+    final summary = _cachedSummary;
+    final view = _resolveModelBillView(summary);
+    final providers = view.providers;
+    final effectiveProvider = view.effectiveProvider;
+    final filtered = view.filtered;
+    final filteredReqs = view.filteredReqs;
+    final filteredUsage = view.filteredUsage;
+    final filteredCost = view.filteredCost;
+    final pricedCount = view.pricedCount;
+    final unpricedCount = view.unpricedCount;
+    final hasFilters = view.hasFilters;
 
     return SingleChildScrollView(
       controller: _modelScrollController,
@@ -310,7 +523,6 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                 controller: _modelSearchController,
                 hintText: l10n.billFilterSearchHint,
                 height: 34,
-                debounceDuration: Duration.zero,
                 onChanged: (v) => setState(() => _modelQuery = v),
                 onClear: () => setState(() => _modelQuery = ''),
               ),
@@ -389,60 +601,16 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
   }) {
     final l10n = context.l10n;
     final summary = _cachedImageSummary;
-
-    final observedSources = summary.bySource.keys.toList()
-      ..sort((a, b) {
-        final ia = ImageGenSource.knownOrder.indexOf(a);
-        final ib = ImageGenSource.knownOrder.indexOf(b);
-        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
-        if (ia >= 0) return -1;
-        if (ib >= 0) return 1;
-        return a.compareTo(b);
-      });
-
-    final effectiveSource = observedSources.contains(_selectedImageSource)
-        ? _selectedImageSource
-        : '';
-    final normalizedQuery = _imageModelQuery.trim().toLowerCase();
-
-    final filtered = summary.rows.where((row) {
-      if (effectiveSource.isNotEmpty && row.source != effectiveSource) {
-        return false;
-      }
-      if (normalizedQuery.isNotEmpty &&
-          !row.model.toLowerCase().contains(normalizedQuery) &&
-          !_imageSourceLabel(
-            l10n,
-            row.source,
-          ).toLowerCase().contains(normalizedQuery)) {
-        return false;
-      }
-      return true;
-    }).toList();
-
-    var filteredTotal = 0;
-    var filteredOpusFree = 0;
-    var filteredPaid = 0;
-    final filteredBySource = <String, int>{};
-    for (final row in filtered) {
-      filteredTotal += row.count;
-      filteredOpusFree += row.opusFreeCount;
-      filteredPaid += row.paidCount;
-      filteredBySource[row.source] =
-          (filteredBySource[row.source] ?? 0) + row.count;
-    }
-
-    String topSourceValue = '-';
-    String? topSourceFootnote;
-    if (filteredBySource.isNotEmpty) {
-      final topEntry = filteredBySource.entries.reduce(
-        (a, b) => a.value >= b.value ? a : b,
-      );
-      topSourceValue = _imageSourceLabel(l10n, topEntry.key);
-      topSourceFootnote = l10n.billImageCountUnit(topEntry.value);
-    }
-
-    final hasFilters = effectiveSource.isNotEmpty || normalizedQuery.isNotEmpty;
+    final view = _resolveImageBillView(summary, l10n);
+    final observedSources = view.observedSources;
+    final effectiveSource = view.effectiveSource;
+    final filtered = view.filtered;
+    final filteredTotal = view.filteredTotal;
+    final filteredOpusFree = view.filteredOpusFree;
+    final filteredPaid = view.filteredPaid;
+    final topSourceValue = view.topSourceValue;
+    final topSourceFootnote = view.topSourceFootnote;
+    final hasFilters = view.hasFilters;
 
     return SingleChildScrollView(
       controller: _imageScrollController,
@@ -471,7 +639,6 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
                 controller: _imageSearchController,
                 hintText: l10n.billFilterSearchHint,
                 height: 34,
-                debounceDuration: Duration.zero,
                 onChanged: (v) => setState(() => _imageModelQuery = v),
                 onClear: () => setState(() => _imageModelQuery = ''),
               ),

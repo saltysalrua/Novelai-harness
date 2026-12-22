@@ -108,22 +108,197 @@ String buildChatSessionUsageTooltip(
   return buffer.toString();
 }
 
+/// 模型选择器单行标签实测宽度缓存（避免重复 LayoutBuilder 分配 TextPainter）
+class _ModelTriggerWidthCache {
+  final String presetName;
+  final String modelName;
+  final String effortLabel;
+  final bool showThinking;
+  final TextDirection textDirection;
+  final TextScaler textScaler;
+  final TextStyle effectivePresetStyle;
+  final TextStyle effectiveModelStyle;
+  final TextStyle effectiveSepStyle;
+  final TextStyle effectiveEffortStyle;
+  final double presetW;
+  final double modelW;
+  final double sepW;
+  final double effortW;
+
+  const _ModelTriggerWidthCache({
+    required this.presetName,
+    required this.modelName,
+    required this.effortLabel,
+    required this.showThinking,
+    required this.textDirection,
+    required this.textScaler,
+    required this.effectivePresetStyle,
+    required this.effectiveModelStyle,
+    required this.effectiveSepStyle,
+    required this.effectiveEffortStyle,
+    required this.presetW,
+    required this.modelW,
+    required this.sepW,
+    required this.effortW,
+  });
+
+  bool matches({
+    required String presetName,
+    required String modelName,
+    required String effortLabel,
+    required bool showThinking,
+    required TextDirection textDirection,
+    required TextScaler textScaler,
+    required TextStyle effectivePresetStyle,
+    required TextStyle effectiveModelStyle,
+    required TextStyle effectiveSepStyle,
+    required TextStyle effectiveEffortStyle,
+  }) =>
+      this.presetName == presetName &&
+      this.modelName == modelName &&
+      this.effortLabel == effortLabel &&
+      this.showThinking == showThinking &&
+      this.textDirection == textDirection &&
+      this.textScaler == textScaler &&
+      this.effectivePresetStyle == effectivePresetStyle &&
+      this.effectiveModelStyle == effectiveModelStyle &&
+      this.effectiveSepStyle == effectiveSepStyle &&
+      this.effectiveEffortStyle == effectiveEffortStyle;
+}
+
+/// 延迟悬停提示：仅在指针移入时计算会话用量与缓存健康度文案，避免每次输入栏重建都全量扫描消息列表。
+class _LazySessionUsageTooltip extends StatefulWidget {
+  final String Function() messageBuilder;
+  final Widget child;
+
+  const _LazySessionUsageTooltip({
+    required this.messageBuilder,
+    required this.child,
+  });
+
+  @override
+  State<_LazySessionUsageTooltip> createState() =>
+      _LazySessionUsageTooltipState();
+}
+
+class _LazySessionUsageTooltipState extends State<_LazySessionUsageTooltip> {
+  String _message = '';
+
+  void _refreshMessage() {
+    final next = widget.messageBuilder();
+    if (next != _message && mounted) {
+      setState(() => _message = next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => _refreshMessage(),
+      child: Tooltip(message: _message, child: widget.child),
+    );
+  }
+}
+
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
   double _measureSingleLineTextWidth(
-    BuildContext context,
     String text,
-    TextStyle style,
+    TextStyle effectiveStyle,
+    TextDirection textDirection,
+    TextScaler textScaler,
   ) {
-    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
     final painter = TextPainter(
       text: TextSpan(text: text, style: effectiveStyle),
       maxLines: 1,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: textDirection,
+      textScaler: textScaler,
     )..layout();
     final width = painter.width;
     painter.dispose();
     return width;
+  }
+
+  _ModelTriggerWidthCache _resolveModelTriggerWidths(
+    BuildContext context, {
+    required String presetName,
+    required String modelName,
+    required String effortLabel,
+    required bool showThinking,
+    required TextStyle presetStyle,
+    required TextStyle modelStyle,
+    required TextStyle sepStyle,
+    required TextStyle effortStyle,
+  }) {
+    final defaultStyle = DefaultTextStyle.of(context).style;
+    final effectivePresetStyle = defaultStyle.merge(presetStyle);
+    final effectiveModelStyle = defaultStyle.merge(modelStyle);
+    final effectiveSepStyle = defaultStyle.merge(sepStyle);
+    final effectiveEffortStyle = defaultStyle.merge(effortStyle);
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+
+    final cached = _modelTriggerWidthCache;
+    if (cached != null &&
+        cached.matches(
+          presetName: presetName,
+          modelName: modelName,
+          effortLabel: effortLabel,
+          showThinking: showThinking,
+          textDirection: textDirection,
+          textScaler: textScaler,
+          effectivePresetStyle: effectivePresetStyle,
+          effectiveModelStyle: effectiveModelStyle,
+          effectiveSepStyle: effectiveSepStyle,
+          effectiveEffortStyle: effectiveEffortStyle,
+        )) {
+      return cached;
+    }
+
+    final presetW = _measureSingleLineTextWidth(
+      presetName,
+      effectivePresetStyle,
+      textDirection,
+      textScaler,
+    );
+    final modelW = _measureSingleLineTextWidth(
+      modelName,
+      effectiveModelStyle,
+      textDirection,
+      textScaler,
+    );
+    final sepW = _measureSingleLineTextWidth(
+      ' · ',
+      effectiveSepStyle,
+      textDirection,
+      textScaler,
+    );
+    final effortW = showThinking
+        ? _measureSingleLineTextWidth(
+            effortLabel,
+            effectiveEffortStyle,
+            textDirection,
+            textScaler,
+          )
+        : 0.0;
+
+    final next = _ModelTriggerWidthCache(
+      presetName: presetName,
+      modelName: modelName,
+      effortLabel: effortLabel,
+      showThinking: showThinking,
+      textDirection: textDirection,
+      textScaler: textScaler,
+      effectivePresetStyle: effectivePresetStyle,
+      effectiveModelStyle: effectiveModelStyle,
+      effectiveSepStyle: effectiveSepStyle,
+      effectiveEffortStyle: effectiveEffortStyle,
+      presetW: presetW,
+      modelW: modelW,
+      sepW: sepW,
+      effortW: effortW,
+    );
+    _modelTriggerWidthCache = next;
+    return next;
   }
 
   /// 桌面端底栏一体化单行触发器：预设 · 模型 · 思考档位，点击一站式切换
@@ -161,20 +336,21 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
       builder: (context, constraints) {
         double? presetMaxWidth;
         if (constraints.hasBoundedWidth) {
-          final presetW = _measureSingleLineTextWidth(
+          final widths = _resolveModelTriggerWidths(
             context,
-            currentPreset.name,
-            presetStyle,
+            presetName: currentPreset.name,
+            modelName: activeModel.name,
+            effortLabel: effortLabel,
+            showThinking: showThinking,
+            presetStyle: presetStyle,
+            modelStyle: modelStyle,
+            sepStyle: sepStyle,
+            effortStyle: effortStyle,
           );
-          final modelW = _measureSingleLineTextWidth(
-            context,
-            activeModel.name,
-            modelStyle,
-          );
-          final sepW = _measureSingleLineTextWidth(context, ' · ', sepStyle);
-          final effortW = showThinking
-              ? _measureSingleLineTextWidth(context, effortLabel, effortStyle)
-              : 0.0;
+          final presetW = widths.presetW;
+          final modelW = widths.modelW;
+          final sepW = widths.sepW;
+          final effortW = widths.effortW;
           // 扣除左右内边距(16) + 分隔符 + 思考标签 + 间距(2) + 下拉箭头(15) + 浮点舍入余量(2)
           final fixedW =
               16.0 + sepW + (showThinking ? sepW + effortW : 0.0) + 19.0;
@@ -209,8 +385,8 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
           style: presetStyle,
         );
 
-        return Tooltip(
-          message: _buildSessionUsageTooltip(l10n),
+        return _LazySessionUsageTooltip(
+          messageBuilder: () => _buildSessionUsageTooltip(context.l10n),
           child: Builder(
             builder: (triggerContext) => AppTactileSurface(
               key: const ValueKey('chat_model_selector'),
@@ -419,7 +595,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                       hintText: isPresetsSection
                           ? l10n.settingsTabPresets
                           : l10n.settingsSearchModelHint,
-                      debounceDuration: Duration.zero,
+                      debounceDuration: const Duration(milliseconds: 150),
                       onChanged: (q) =>
                           setState(() => _query = q.trim().toLowerCase()),
                     ),

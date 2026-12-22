@@ -15,7 +15,8 @@ import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 class ChatContextStatus extends StatelessWidget {
   final ContextUsage usage;
   final String modelName;
-  final String sessionUsage;
+  final String? sessionUsage;
+  final String Function(AppLocalizations l10n)? sessionUsageBuilder;
   final bool compact;
   final bool preferAbove;
 
@@ -23,10 +24,14 @@ class ChatContextStatus extends StatelessWidget {
     super.key,
     required this.usage,
     required this.modelName,
-    required this.sessionUsage,
+    this.sessionUsage,
+    this.sessionUsageBuilder,
     this.compact = false,
     this.preferAbove = false,
-  });
+  }) : assert(
+         sessionUsage != null || sessionUsageBuilder != null,
+         'Either sessionUsage or sessionUsageBuilder must be provided.',
+       );
 
   String _status(AppLocalizations l10n) =>
       '${(usage.fraction * 100).toStringAsFixed(0)}% · ${l10n.chatContextNotes(usage.noteCount)}'
@@ -102,7 +107,9 @@ class ChatContextStatus extends StatelessWidget {
               child: Divider(),
             ),
             SelectableText(
-              sessionUsage,
+              sessionUsageBuilder?.call(popoverContext.l10n) ??
+                  sessionUsage ??
+                  '',
               style: const TextStyle(fontSize: 13, height: 1.6),
             ),
           ],

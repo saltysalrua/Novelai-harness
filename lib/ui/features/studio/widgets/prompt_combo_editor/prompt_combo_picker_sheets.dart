@@ -57,7 +57,6 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
           if (widget.groups.length >= 6) ...[
             AppSearchField(
               hintText: l10n.chatLibraryPickerSearchHint,
-              debounceDuration: Duration.zero,
               onChanged: (v) => setState(() => _query = v),
             ),
             const SizedBox(height: 8),
@@ -210,7 +209,6 @@ class _LinkedEntriesMultiPickerSheetState
               Expanded(
                 child: AppSearchField(
                   hintText: l10n.chatLibraryPickerSearchHint,
-                  debounceDuration: Duration.zero,
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),

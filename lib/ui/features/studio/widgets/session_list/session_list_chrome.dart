@@ -140,6 +140,8 @@ class SessionListBody extends StatelessWidget {
 /// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
 class SessionListCompactLayout extends StatelessWidget {
   final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onSearchClear;
   final ScrollController scrollController;
   final List<SessionInfo> sessions;
   final List<SessionInfo> filtered;
@@ -167,6 +169,8 @@ class SessionListCompactLayout extends StatelessWidget {
   const SessionListCompactLayout({
     super.key,
     required this.searchController,
+    required this.onSearchChanged,
+    required this.onSearchClear,
     required this.scrollController,
     required this.sessions,
     required this.filtered,
@@ -354,8 +358,8 @@ class SessionListCompactLayout extends StatelessWidget {
                       height: 38,
                       fontSize: 13,
                       radius: AppRadius.pill,
-                      debounceDuration: Duration.zero,
-                      onClear: searchController.clear,
+                      onChanged: onSearchChanged,
+                      onClear: onSearchClear,
                     ),
                   ),
 
@@ -420,6 +424,8 @@ class SessionListCompactLayout extends StatelessWidget {
 /// 桌面端卡片形态：对齐 AgentChatCard 顶部节奏，搜索与管理合一、筛选与批量联动（纯参数驱动）
 class SessionListDesktopLayout extends StatelessWidget {
   final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onSearchClear;
   final ScrollController scrollController;
   final List<SessionInfo> sessions;
   final List<SessionInfo> filtered;
@@ -447,6 +453,8 @@ class SessionListDesktopLayout extends StatelessWidget {
   const SessionListDesktopLayout({
     super.key,
     required this.searchController,
+    required this.onSearchChanged,
+    required this.onSearchClear,
     required this.scrollController,
     required this.sessions,
     required this.filtered,
@@ -561,8 +569,8 @@ class SessionListDesktopLayout extends StatelessWidget {
                     height: 34,
                     fontSize: 12.5,
                     radius: AppRadius.lg,
-                    debounceDuration: Duration.zero,
-                    onClear: searchController.clear,
+                    onChanged: onSearchChanged,
+                    onClear: onSearchClear,
                   ),
                 ),
                 if (sessions.isNotEmpty) ...[

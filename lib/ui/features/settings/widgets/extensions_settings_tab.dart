@@ -603,7 +603,6 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                 hintText: l10n.skillSearchHint,
                 height: SettingsMetrics.toolbarHeight,
                 fontSize: 12,
-                debounceDuration: Duration.zero,
                 onChanged: (_) {},
               ),
             );

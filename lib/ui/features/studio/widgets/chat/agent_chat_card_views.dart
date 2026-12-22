@@ -682,12 +682,14 @@ extension _AgentChatCardViews on AgentChatCardState {
                 return frozenBubble;
               }
               _autoScrollOnStream();
+              final streaming = widget.viewModel.chat.streamingText;
               final bubble = ZoomSafeSelectableItem(
                 child: StreamingMessageBubble(
-                  thoughts: widget.viewModel.chat.streamingText.thoughts,
-                  content: widget.viewModel.chat.streamingText.content,
+                  thoughts: streaming.strippedThoughts,
+                  content: streaming.strippedContent,
                   thinkingExpanded: thinkingExpanded,
-                  notice: widget.viewModel.chat.streamingText.notice,
+                  notice: streaming.notice,
+                  alreadyStripped: true,
                 ),
               );
               _frozenStreamingBubble = bubble;
@@ -722,6 +724,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             const <AgentProcessStep>[];
         final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
+        final mentionIndex = widget.viewModel.library.mentionIndex;
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
@@ -731,7 +734,8 @@ extension _AgentChatCardViews on AgentChatCardState {
             cached.isActiveTool == isActiveTurn &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
-                identical(cached.libraryEntries, libraryEntries)) &&
+                (identical(cached.libraryEntries, libraryEntries) &&
+                    identical(cached.mentionIndex, mentionIndex))) &&
             _sameProcessSteps(cached.processSteps, processSteps)) {
           return cached;
         }
@@ -746,6 +750,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           animateEntry: newMessageIds.contains(message.id),
           isActiveTool: isActiveTurn,
           libraryEntries: libraryEntries,
+          mentionIndex: mentionIndex,
           onRewind: _handleRewindMessage,
         );
         if (_messageWidgetCache.length >= _maxCachedMessages &&

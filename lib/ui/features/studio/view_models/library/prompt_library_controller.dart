@@ -8,6 +8,7 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart'
     show downscalePreviewBytes;
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
@@ -76,6 +77,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   final bool delegateAutoSyncToHost;
 
   List<PromptComboEntry> _entries = const [];
+  PromptLibraryMentionIndex _mentionIndex = PromptLibraryMentionIndex.empty;
   PromptLibrarySortMode _sortMode = PromptLibrarySortMode.newest;
   List<PromptInboxItem> _inboxItems = const [];
 
@@ -113,6 +115,9 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
 
   /// 当前词组合条目列表 (返回已冻结快照，避免每次读取分配新列表)
   List<PromptComboEntry> get entries => _entries;
+
+  /// 当前词库 `@` 提及与隐式匹配只读索引快照（仅在词库条目快照变更时重建）
+  PromptLibraryMentionIndex get mentionIndex => _mentionIndex;
 
   /// 当前词库待整理区条目列表 (返回已冻结快照)
   List<PromptInboxItem> get inboxItems => _inboxItems;
@@ -188,6 +193,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
       final syncState = results[2] as PromptLibrarySyncState;
       final savedSortId = results[3] as String;
       _entries = List.unmodifiable(entries);
+      _mentionIndex = PromptLibraryMentionIndex(_entries);
       _inboxItems = List.unmodifiable(inboxItems);
       _lastSyncAt = syncState.lastSyncAt;
       _sortMode = PromptLibrarySortMode.fromId(savedSortId);
@@ -207,6 +213,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     final entries = await _libraryService.loadEntries();
     if (!isAlive) return _entries;
     _entries = List.unmodifiable(entries);
+    _mentionIndex = PromptLibraryMentionIndex(_entries);
     // 词组合会注入标签自动补全建议，清掉查询缓存避免陈旧条目残留
     TagDictionaryService.instance.clearQueryCache();
     notifyListeners();

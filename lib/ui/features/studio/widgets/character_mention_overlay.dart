@@ -177,7 +177,6 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
                 child: AppSearchField(
                   key: const ValueKey('chat_library_picker_search'),
                   hintText: l10n.chatLibraryPickerSearchHint,
-                  debounceDuration: Duration.zero,
                   onChanged: (v) => setState(() {
                     _query = v;
                     _hoveredIndex = -1;

@@ -336,7 +336,6 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
             hintText: searchHint,
             height: SettingsMetrics.toolbarHeight,
             fontSize: 12,
-            debounceDuration: Duration.zero,
             onChanged: (_) {},
           ),
         );

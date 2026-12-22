@@ -637,7 +637,6 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                         height: 30,
                         child: AppSearchField(
                           hintText: l10n.librarySearchHint,
-                          debounceDuration: Duration.zero,
                           onChanged: (v) => setState(() => _searchQuery = v),
                         ),
                       );

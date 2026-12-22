@@ -136,10 +136,595 @@ String? extractSeriesNameFromMentionToken(String token) {
   return null;
 }
 
+/// 预编译的隐式别名匹配器（避免每次击键重复构造 RegExp 或反复小写化）
+class _CompiledImplicitAlias {
+  final String lowerAlias;
+  final RegExp? asciiRegex;
+  final int length;
+
+  const _CompiledImplicitAlias({
+    required this.lowerAlias,
+    required this.asciiRegex,
+    required this.length,
+  });
+
+  static _CompiledImplicitAlias? tryCompile(String alias) {
+    final trimmed = alias.trim();
+    if (trimmed.isEmpty) return null;
+    final ascii = _isAsciiOnly(trimmed);
+    if (ascii && trimmed.length < 3) return null;
+    if (!ascii && trimmed.length < 2) return null;
+    final lowerAlias = trimmed.toLowerCase();
+    return _CompiledImplicitAlias(
+      lowerAlias: lowerAlias,
+      asciiRegex: ascii
+          ? RegExp(
+              '(?<![a-z0-9_])${RegExp.escape(lowerAlias)}(?![a-z0-9_])',
+              caseSensitive: false,
+            )
+          : null,
+      length: trimmed.length,
+    );
+  }
+
+  bool matches(String lowerText) {
+    final re = asciiRegex;
+    return re != null ? re.hasMatch(lowerText) : lowerText.contains(lowerAlias);
+  }
+}
+
+class _IndexedSeriesMatcher {
+  final PromptLibrarySeriesGroup group;
+  final String lowerKey;
+  final _CompiledImplicitAlias? matcher;
+
+  const _IndexedSeriesMatcher({
+    required this.group,
+    required this.lowerKey,
+    required this.matcher,
+  });
+}
+
+class _IndexedCharacterAlias {
+  final PromptComboEntry entry;
+  final _CompiledImplicitAlias matcher;
+
+  const _IndexedCharacterAlias({required this.entry, required this.matcher});
+}
+
+class _SearchableEntry {
+  final PromptComboEntry entry;
+  final String titleLower;
+  final String seriesLower;
+  final String promptLower;
+  final String categoryLower;
+  final String categoryTrimmed;
+  final List<String> tagsLower;
+
+  _SearchableEntry(this.entry)
+    : titleLower = entry.title.toLowerCase(),
+      seriesLower = entry.series.trim().toLowerCase(),
+      promptLower = entry.prompt.toLowerCase(),
+      categoryLower = entry.category.toLowerCase(),
+      categoryTrimmed = entry.category.trim(),
+      tagsLower = List<String>.unmodifiable(
+        entry.tags.map((t) => t.toLowerCase()),
+      );
+}
+
+class _SearchableSeriesGroup {
+  final PromptLibrarySeriesGroup group;
+  final String nameLower;
+  final List<_SearchableEntry> entries;
+
+  const _SearchableSeriesGroup({
+    required this.group,
+    required this.nameLower,
+    required this.entries,
+  });
+}
+
+/// 词库 `@` 提及与隐式匹配的不可变只读索引快照。
+///
+/// 由 `PromptLibraryController` 在词库加载或变更时一次性构建，将输入框击键、
+/// 光标移动、行内卡片渲染、补全打分与消息气泡渲染中的线性全库扫描与正则编译
+/// 降为 O(1) 哈希查表与预编译正则匹配。
+class PromptLibraryMentionIndex {
+  static final PromptLibraryMentionIndex empty = PromptLibraryMentionIndex(
+    const [],
+  );
+
+  final List<PromptComboEntry> entries;
+  final List<PromptLibrarySeriesGroup> seriesGroups;
+  final List<PromptLibrarySeriesGroup> multiEntrySeries;
+  final List<String> categories;
+  final bool hasMultiEntrySeries;
+
+  final Map<String, PromptComboEntry> _charByExactTitle;
+  final Map<String, PromptComboEntry> _charByLowerTitle;
+  final Map<String, PromptComboEntry> _charByNormTitle;
+  final Map<String, PromptComboEntry> _anyByExactTitle;
+  final Map<String, PromptComboEntry> _anyByLowerTitle;
+  final Map<String, PromptComboEntry> _anyByNormTitle;
+
+  final Map<String, List<PromptComboEntry>> _seriesEntriesByLowerKey;
+  final Map<String, List<PromptComboEntry>> _seriesEntriesByNormKey;
+  final Map<String, PromptLibrarySeriesGroup> _seriesGroupByNormKey;
+
+  final List<_SearchableEntry> _searchableEntries;
+  final Map<String, List<_SearchableEntry>> _searchableEntriesByCategory;
+  final List<_SearchableSeriesGroup> _searchableSeries;
+
+  final List<_IndexedSeriesMatcher> _multiEntrySeriesMatchers;
+  final List<_IndexedCharacterAlias> _characterAliases;
+
+  factory PromptLibraryMentionIndex(List<PromptComboEntry> entries) {
+    final frozenEntries = List<PromptComboEntry>.unmodifiable(entries);
+
+    final charByExact = <String, PromptComboEntry>{};
+    final charByLower = <String, PromptComboEntry>{};
+    final charByNorm = <String, PromptComboEntry>{};
+    final anyByExact = <String, PromptComboEntry>{};
+    final anyByLower = <String, PromptComboEntry>{};
+    final anyByNorm = <String, PromptComboEntry>{};
+
+    final categories = <String>[];
+    final seenCategories = <String>{};
+
+    final seriesDisplayNames = <String, String>{};
+    final seriesBucketsByLower = <String, List<PromptComboEntry>>{};
+    final seriesSearchableBuckets = <String, List<_SearchableEntry>>{};
+    final seriesBucketsByNorm = <String, List<PromptComboEntry>>{};
+
+    final searchableEntries = <_SearchableEntry>[];
+    final searchableByCategory = <String, List<_SearchableEntry>>{};
+    final characterAliases = <_IndexedCharacterAlias>[];
+
+    for (final e in frozenEntries) {
+      final trimmedTitle = e.title.trim();
+      if (trimmedTitle.isNotEmpty) {
+        final lowerTitle = trimmedTitle.toLowerCase();
+        final normTitle = _normalizedMentionKey(trimmedTitle);
+        if (e.isCharacter) {
+          charByExact.putIfAbsent(trimmedTitle, () => e);
+          charByLower.putIfAbsent(lowerTitle, () => e);
+          charByNorm.putIfAbsent(normTitle, () => e);
+        }
+        anyByExact.putIfAbsent(trimmedTitle, () => e);
+        anyByLower.putIfAbsent(lowerTitle, () => e);
+        anyByNorm.putIfAbsent(normTitle, () => e);
+      }
+
+      final searchable = _SearchableEntry(e);
+      searchableEntries.add(searchable);
+
+      if (searchable.categoryTrimmed.isNotEmpty) {
+        if (seenCategories.add(searchable.categoryTrimmed)) {
+          categories.add(searchable.categoryTrimmed);
+        }
+        searchableByCategory
+            .putIfAbsent(searchable.categoryTrimmed, () => <_SearchableEntry>[])
+            .add(searchable);
+      }
+
+      final rawSeries = e.series.trim();
+      if (rawSeries.isNotEmpty) {
+        final lowerSeriesKey = rawSeries.toLowerCase();
+        seriesDisplayNames.putIfAbsent(lowerSeriesKey, () => rawSeries);
+        seriesBucketsByLower
+            .putIfAbsent(lowerSeriesKey, () => <PromptComboEntry>[])
+            .add(e);
+        seriesSearchableBuckets
+            .putIfAbsent(lowerSeriesKey, () => <_SearchableEntry>[])
+            .add(searchable);
+
+        final normSeriesKey = _normalizedMentionKey(rawSeries);
+        if (normSeriesKey.isNotEmpty) {
+          seriesBucketsByNorm
+              .putIfAbsent(normSeriesKey, () => <PromptComboEntry>[])
+              .add(e);
+        }
+      }
+
+      if (e.isCharacter) {
+        for (final alias in _candidateAliasesForTitle(e.title)) {
+          final compiled = _CompiledImplicitAlias.tryCompile(alias);
+          if (compiled != null) {
+            characterAliases.add(
+              _IndexedCharacterAlias(entry: e, matcher: compiled),
+            );
+          }
+        }
+      }
+    }
+
+    final seriesGroups = <PromptLibrarySeriesGroup>[
+      for (final kv in seriesBucketsByLower.entries)
+        PromptLibrarySeriesGroup(
+          name: seriesDisplayNames[kv.key]!,
+          entries: List<PromptComboEntry>.unmodifiable(kv.value),
+        ),
+    ];
+    seriesGroups.sort((a, b) {
+      if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+      final countCmp = b.count.compareTo(a.count);
+      if (countCmp != 0) return countCmp;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    final frozenSeriesGroups = List<PromptLibrarySeriesGroup>.unmodifiable(
+      seriesGroups,
+    );
+
+    final searchableSeries = List<_SearchableSeriesGroup>.unmodifiable([
+      for (final group in frozenSeriesGroups)
+        _SearchableSeriesGroup(
+          group: group,
+          nameLower: group.name.toLowerCase(),
+          entries: List<_SearchableEntry>.unmodifiable(
+            seriesSearchableBuckets[group.name.toLowerCase()] ?? const [],
+          ),
+        ),
+    ]);
+
+    final frozenSeriesEntriesByLower =
+        Map<String, List<PromptComboEntry>>.unmodifiable({
+          for (final kv in seriesBucketsByLower.entries)
+            kv.key: List<PromptComboEntry>.unmodifiable(kv.value),
+        });
+
+    final frozenSeriesEntriesByNorm = <String, List<PromptComboEntry>>{};
+    final frozenSeriesGroupByNorm = <String, PromptLibrarySeriesGroup>{};
+    for (final kv in seriesBucketsByNorm.entries) {
+      final members = List<PromptComboEntry>.unmodifiable(kv.value);
+      frozenSeriesEntriesByNorm[kv.key] = members;
+      frozenSeriesGroupByNorm[kv.key] = PromptLibrarySeriesGroup(
+        name: members.first.series.trim(),
+        entries: members,
+      );
+    }
+
+    final multiEntrySeries =
+        frozenSeriesGroups.where((g) => g.count >= 2).toList()
+          ..sort((a, b) => b.name.length.compareTo(a.name.length));
+    final frozenMultiEntrySeries = List<PromptLibrarySeriesGroup>.unmodifiable(
+      multiEntrySeries,
+    );
+    final multiEntryMatchers = List<_IndexedSeriesMatcher>.unmodifiable([
+      for (final group in frozenMultiEntrySeries)
+        _IndexedSeriesMatcher(
+          group: group,
+          lowerKey: group.name.toLowerCase(),
+          matcher: _CompiledImplicitAlias.tryCompile(group.name),
+        ),
+    ]);
+
+    characterAliases.sort(
+      (a, b) => b.matcher.length.compareTo(a.matcher.length),
+    );
+
+    return PromptLibraryMentionIndex._(
+      entries: frozenEntries,
+      seriesGroups: frozenSeriesGroups,
+      multiEntrySeries: frozenMultiEntrySeries,
+      categories: List<String>.unmodifiable(categories),
+      hasMultiEntrySeries: frozenMultiEntrySeries.isNotEmpty,
+      charByExactTitle: Map<String, PromptComboEntry>.unmodifiable(charByExact),
+      charByLowerTitle: Map<String, PromptComboEntry>.unmodifiable(charByLower),
+      charByNormTitle: Map<String, PromptComboEntry>.unmodifiable(charByNorm),
+      anyByExactTitle: Map<String, PromptComboEntry>.unmodifiable(anyByExact),
+      anyByLowerTitle: Map<String, PromptComboEntry>.unmodifiable(anyByLower),
+      anyByNormTitle: Map<String, PromptComboEntry>.unmodifiable(anyByNorm),
+      seriesEntriesByLowerKey: frozenSeriesEntriesByLower,
+      seriesEntriesByNormKey: Map<String, List<PromptComboEntry>>.unmodifiable(
+        frozenSeriesEntriesByNorm,
+      ),
+      seriesGroupByNormKey: Map<String, PromptLibrarySeriesGroup>.unmodifiable(
+        frozenSeriesGroupByNorm,
+      ),
+      searchableEntries: List<_SearchableEntry>.unmodifiable(searchableEntries),
+      searchableEntriesByCategory:
+          Map<String, List<_SearchableEntry>>.unmodifiable({
+            for (final kv in searchableByCategory.entries)
+              kv.key: List<_SearchableEntry>.unmodifiable(kv.value),
+          }),
+      searchableSeries: searchableSeries,
+      multiEntrySeriesMatchers: multiEntryMatchers,
+      characterAliases: List<_IndexedCharacterAlias>.unmodifiable(
+        characterAliases,
+      ),
+    );
+  }
+
+  const PromptLibraryMentionIndex._({
+    required this.entries,
+    required this.seriesGroups,
+    required this.multiEntrySeries,
+    required this.categories,
+    required this.hasMultiEntrySeries,
+    required Map<String, PromptComboEntry> charByExactTitle,
+    required Map<String, PromptComboEntry> charByLowerTitle,
+    required Map<String, PromptComboEntry> charByNormTitle,
+    required Map<String, PromptComboEntry> anyByExactTitle,
+    required Map<String, PromptComboEntry> anyByLowerTitle,
+    required Map<String, PromptComboEntry> anyByNormTitle,
+    required Map<String, List<PromptComboEntry>> seriesEntriesByLowerKey,
+    required Map<String, List<PromptComboEntry>> seriesEntriesByNormKey,
+    required Map<String, PromptLibrarySeriesGroup> seriesGroupByNormKey,
+    required List<_SearchableEntry> searchableEntries,
+    required Map<String, List<_SearchableEntry>> searchableEntriesByCategory,
+    required List<_SearchableSeriesGroup> searchableSeries,
+    required List<_IndexedSeriesMatcher> multiEntrySeriesMatchers,
+    required List<_IndexedCharacterAlias> characterAliases,
+  }) : _charByExactTitle = charByExactTitle,
+       _charByLowerTitle = charByLowerTitle,
+       _charByNormTitle = charByNormTitle,
+       _anyByExactTitle = anyByExactTitle,
+       _anyByLowerTitle = anyByLowerTitle,
+       _anyByNormTitle = anyByNormTitle,
+       _seriesEntriesByLowerKey = seriesEntriesByLowerKey,
+       _seriesEntriesByNormKey = seriesEntriesByNormKey,
+       _seriesGroupByNormKey = seriesGroupByNormKey,
+       _searchableEntries = searchableEntries,
+       _searchableEntriesByCategory = searchableEntriesByCategory,
+       _searchableSeries = searchableSeries,
+       _multiEntrySeriesMatchers = multiEntrySeriesMatchers,
+       _characterAliases = characterAliases;
+
+  bool get isEmpty => entries.isEmpty;
+
+  /// O(1) 角色优先查表（与 [findCharacterByMentionToken] 语义完全一致）
+  PromptComboEntry? findEntryByMentionToken(String token) {
+    if (entries.isEmpty) return null;
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) return null;
+    final lower = trimmed.toLowerCase();
+    final norm = _normalizedMentionKey(trimmed);
+    return _charByExactTitle[trimmed] ??
+        _charByLowerTitle[lower] ??
+        _charByNormTitle[norm] ??
+        _anyByExactTitle[trimmed] ??
+        _anyByLowerTitle[lower] ??
+        _anyByNormTitle[norm];
+  }
+
+  /// O(1) 按系列名查全量成员
+  List<PromptComboEntry> resolveSeriesEntries(String seriesName) {
+    final targetKey = _normalizedMentionKey(seriesName);
+    if (targetKey.isEmpty || entries.isEmpty) return const [];
+    return _seriesEntriesByNormKey[targetKey] ?? const [];
+  }
+
+  /// O(1) 按 `@[系列:名称]` 令牌查系列分组
+  PromptLibrarySeriesGroup? findSeriesGroupByMentionToken(String token) {
+    final seriesName = extractSeriesNameFromMentionToken(token);
+    if (seriesName == null || entries.isEmpty) return null;
+    final targetKey = _normalizedMentionKey(seriesName);
+    if (targetKey.isEmpty) return null;
+    return _seriesGroupByNormKey[targetKey];
+  }
+
+  /// O(1) 判断目标条目是否存在同系列其他形态/成员
+  bool hasSeriesSiblings(PromptComboEntry target) {
+    final raw = target.series.trim();
+    if (raw.isEmpty || entries.isEmpty) return false;
+    final members = _seriesEntriesByLowerKey[raw.toLowerCase()];
+    if (members == null || members.isEmpty) return false;
+    if (members.length > 1) return true;
+    return members.first.id != target.id;
+  }
+
+  /// 查找与 [target] 同系列的其他条目（排除自身）
+  List<PromptComboEntry> resolveSeriesSiblings(PromptComboEntry target) {
+    final raw = target.series.trim();
+    if (raw.isEmpty || entries.isEmpty) return const [];
+    final members = _seriesEntriesByLowerKey[raw.toLowerCase()];
+    if (members == null || members.isEmpty) return const [];
+    return members.where((e) => e.id != target.id).toList(growable: false);
+  }
+
+  /// 使用预小写化字段与预分组系列执行 `@` 补全候选打分
+  List<MentionSuggestionItem> matchMentionSuggestions(
+    String query, {
+    int limit = 20,
+    String? categoryFilter,
+  }) {
+    if (entries.isEmpty) return const [];
+
+    final rawQuery = query.trim();
+    final seriesPrefixQuery = extractSeriesNameFromMentionToken(rawQuery);
+    final forceSeriesOnly =
+        categoryFilter == kMentionFilterSeries || seriesPrefixQuery != null;
+    final effectiveQuery = (seriesPrefixQuery ?? rawQuery).trim().toLowerCase();
+
+    final filterCat =
+        (categoryFilter != null &&
+            categoryFilter.isNotEmpty &&
+            categoryFilter != '全部' &&
+            categoryFilter != kMentionFilterSeries)
+        ? categoryFilter
+        : null;
+
+    final scored = <(MentionSuggestionItem item, int score, int order)>[];
+    var orderCounter = 0;
+
+    if (filterCat == null) {
+      for (final s in _searchableSeries) {
+        final group = s.group;
+        if (!forceSeriesOnly && effectiveQuery.isEmpty && group.count < 2) {
+          continue;
+        }
+        var score = 0;
+        if (effectiveQuery.isEmpty) {
+          score = group.isFavorite ? 920 : 880;
+        } else if (s.nameLower == effectiveQuery) {
+          score = 1150;
+        } else if (s.nameLower.startsWith(effectiveQuery)) {
+          score = 940;
+        } else if (s.nameLower.contains(effectiveQuery)) {
+          score = 640;
+        } else if (s.entries.any(
+          (e) =>
+              e.titleLower.contains(effectiveQuery) ||
+              e.tagsLower.any((t) => t.contains(effectiveQuery)),
+        )) {
+          score = 480;
+        }
+        if (score > 0) {
+          scored.add((
+            MentionSuggestionItem.series(group),
+            score,
+            orderCounter++,
+          ));
+        }
+      }
+    }
+
+    if (!forceSeriesOnly) {
+      final pool = filterCat == null
+          ? _searchableEntries
+          : (_searchableEntriesByCategory[filterCat] ?? const []);
+
+      for (final s in pool) {
+        final e = s.entry;
+        var score = 0;
+        if (effectiveQuery.isEmpty) {
+          score = (e.isFavorite ? 820 : 740) + (e.isCharacter ? 40 : 0);
+        } else if (s.titleLower == effectiveQuery) {
+          score = 1100;
+        } else if (s.titleLower.startsWith(effectiveQuery)) {
+          score = 860;
+        } else if (s.seriesLower.isNotEmpty &&
+            s.seriesLower == effectiveQuery) {
+          score = 820;
+        } else if (s.seriesLower.isNotEmpty &&
+            s.seriesLower.startsWith(effectiveQuery)) {
+          score = 760;
+        } else if (s.tagsLower.any((t) => t == effectiveQuery)) {
+          score = 720;
+        } else if (s.tagsLower.any((t) => t.startsWith(effectiveQuery))) {
+          score = 620;
+        } else if (s.titleLower.contains(effectiveQuery)) {
+          score = 540;
+        } else if (s.seriesLower.isNotEmpty &&
+            s.seriesLower.contains(effectiveQuery)) {
+          score = 490;
+        } else if (s.tagsLower.any((t) => t.contains(effectiveQuery))) {
+          score = 420;
+        } else if (s.categoryLower.contains(effectiveQuery)) {
+          score = 320;
+        } else if (s.promptLower.contains(effectiveQuery)) {
+          score = 220;
+        }
+        if (score > 0) {
+          scored.add((MentionSuggestionItem.entry(e), score, orderCounter++));
+        }
+      }
+    }
+
+    scored.sort((a, b) {
+      final scoreCmp = b.$2.compareTo(a.$2);
+      if (scoreCmp != 0) return scoreCmp;
+      return a.$3.compareTo(b.$3);
+    });
+
+    final result = scored.map((e) => e.$1).toList(growable: false);
+    return result.length > limit ? result.sublist(0, limit) : result;
+  }
+
+  /// 使用预编译正则与预排序系列/别名表执行隐式词库关联预览（零击键正则编译）
+  List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
+    String text, {
+    Set<String> suppressedKeys = const {},
+  }) {
+    final trimmedText = text.trim();
+    if (trimmedText.isEmpty || entries.isEmpty) return const [];
+
+    final explicitEntryIds = <String>{};
+    final explicitSeriesKeys = <String>{};
+
+    void collectExplicitToken(String token) {
+      final seriesGroup = findSeriesGroupByMentionToken(token);
+      if (seriesGroup != null) {
+        explicitSeriesKeys.add(seriesGroup.name.toLowerCase());
+        for (final member in seriesGroup.entries) {
+          explicitEntryIds.add(member.id);
+        }
+        return;
+      }
+      final found = findEntryByMentionToken(token);
+      if (found != null) {
+        explicitEntryIds.add(found.id);
+        if (found.hasSeries) {
+          explicitSeriesKeys.add(found.series.trim().toLowerCase());
+        }
+      }
+    }
+
+    for (final match in bracketMentionRegex.allMatches(trimmedText)) {
+      final token = match.group(1);
+      if (token != null) collectExplicitToken(token);
+    }
+    for (final match in _bareMentionRegex.allMatches(trimmedText)) {
+      final token = match.group(1);
+      if (token != null) collectExplicitToken(token);
+    }
+
+    final proseOnly = trimmedText
+        .replaceAll(bracketMentionRegex, ' ')
+        .toLowerCase();
+    if (proseOnly.trim().isEmpty) return const [];
+
+    final results = <ImplicitLibraryMatch>[];
+    final coveredIds = Set<String>.from(explicitEntryIds);
+    final coveredSeriesKeys = Set<String>.from(explicitSeriesKeys);
+
+    for (final item in _multiEntrySeriesMatchers) {
+      if (results.length >= 5) break;
+      final sKey = item.lowerKey;
+      if (coveredSeriesKeys.contains(sKey)) continue;
+      final group = item.group;
+      final matchKey = 'series:$sKey';
+      if (suppressedKeys.contains(matchKey)) {
+        coveredSeriesKeys.add(sKey);
+        for (final m in group.entries) {
+          coveredIds.add(m.id);
+        }
+        continue;
+      }
+      final matcher = item.matcher;
+      if (matcher != null && matcher.matches(proseOnly)) {
+        coveredSeriesKeys.add(sKey);
+        for (final m in group.entries) {
+          coveredIds.add(m.id);
+        }
+        results.add(ImplicitLibraryMatch.series(group));
+      }
+    }
+
+    for (final pair in _characterAliases) {
+      if (results.length >= 5) break;
+      if (coveredIds.contains(pair.entry.id)) continue;
+      final matchKey = 'entry:${pair.entry.id}';
+      if (suppressedKeys.contains(matchKey)) {
+        coveredIds.add(pair.entry.id);
+        continue;
+      }
+      if (pair.matcher.matches(proseOnly)) {
+        coveredIds.add(pair.entry.id);
+        results.add(ImplicitLibraryMatch.entry(pair.entry));
+      }
+    }
+
+    return results;
+  }
+}
+
 /// 按系列归类词库中的有系列条目（大小写不敏感合并，保留首次出现的规范展示名）
 List<PromptLibrarySeriesGroup> groupEntriesBySeries(
-  List<PromptComboEntry> entries,
-) {
+  List<PromptComboEntry> entries, {
+  PromptLibraryMentionIndex? index,
+}) {
+  if (index != null) return index.seriesGroups;
   if (entries.isEmpty) return const [];
   final displayNames = <String, String>{};
   final buckets = <String, List<PromptComboEntry>>{};
@@ -176,8 +761,10 @@ List<String> listLibrarySeriesNames(List<PromptComboEntry> entries) =>
 /// 按系列名查找该系列全部条目
 List<PromptComboEntry> resolveSeriesEntries(
   String seriesName,
-  List<PromptComboEntry> allEntries,
-) {
+  List<PromptComboEntry> allEntries, {
+  PromptLibraryMentionIndex? index,
+}) {
+  if (index != null) return index.resolveSeriesEntries(seriesName);
   final targetKey = _normalizedMentionKey(seriesName);
   if (targetKey.isEmpty || allEntries.isEmpty) return const [];
   return allEntries
@@ -192,8 +779,10 @@ List<PromptComboEntry> resolveSeriesEntries(
 /// 查找与 [target] 属于同一系列的其他条目（同系列形态/关联成员，排除自身）
 List<PromptComboEntry> resolveSeriesSiblings(
   PromptComboEntry target,
-  List<PromptComboEntry> allEntries,
-) {
+  List<PromptComboEntry> allEntries, {
+  PromptLibraryMentionIndex? index,
+}) {
+  if (index != null) return index.resolveSeriesSiblings(target);
   final raw = target.series.trim();
   if (raw.isEmpty || allEntries.isEmpty) return const [];
   final key = raw.toLowerCase();
@@ -205,8 +794,10 @@ List<PromptComboEntry> resolveSeriesSiblings(
 /// 根据 `@[系列:名称]` 令牌解析对应的系列分组
 PromptLibrarySeriesGroup? findSeriesGroupByMentionToken(
   String token,
-  List<PromptComboEntry> entries,
-) {
+  List<PromptComboEntry> entries, {
+  PromptLibraryMentionIndex? index,
+}) {
+  if (index != null) return index.findSeriesGroupByMentionToken(token);
   final seriesName = extractSeriesNameFromMentionToken(token);
   if (seriesName == null) return null;
   final members = resolveSeriesEntries(seriesName, entries);
@@ -384,7 +975,15 @@ List<MentionSuggestionItem> matchMentionSuggestions(
   List<PromptComboEntry> entries, {
   int limit = 20,
   String? categoryFilter,
+  PromptLibraryMentionIndex? index,
 }) {
+  if (index != null) {
+    return index.matchMentionSuggestions(
+      query,
+      limit: limit,
+      categoryFilter: categoryFilter,
+    );
+  }
   if (entries.isEmpty) return const [];
 
   final rawQuery = query.trim();
@@ -527,8 +1126,10 @@ final RegExp _bareMentionRegex = RegExp(
 /// 根据提及标题在词库条目中查找对应条目（优先角色分类，其次全部分类）
 PromptComboEntry? findCharacterByMentionToken(
   String token,
-  List<PromptComboEntry> entries,
-) {
+  List<PromptComboEntry> entries, {
+  PromptLibraryMentionIndex? index,
+}) {
+  if (index != null) return index.findEntryByMentionToken(token);
   if (entries.isEmpty) return null;
   final characters = entries
       .where((e) => e.isCharacter)
@@ -620,7 +1221,14 @@ List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
   String text,
   List<PromptComboEntry> entries, {
   Set<String> suppressedKeys = const {},
+  PromptLibraryMentionIndex? index,
 }) {
+  if (index != null) {
+    return index.previewImplicitLibraryMatches(
+      text,
+      suppressedKeys: suppressedKeys,
+    );
+  }
   final trimmedText = text.trim();
   if (trimmedText.isEmpty || entries.isEmpty) return const [];
 
@@ -727,6 +1335,7 @@ String? resolveLibraryCharactersForMessage(
   List<PromptComboEntry> entries, {
   String Function(String)? sanitizeText,
   Set<String> suppressedImplicitKeys = const {},
+  PromptLibraryMentionIndex? index,
 }) {
   final trimmedText = text.trim();
   if (trimmedText.isEmpty || entries.isEmpty) return null;
@@ -735,7 +1344,11 @@ String? resolveLibraryCharactersForMessage(
   final seenIds = <String>{};
 
   void addExplicitToken(String token) {
-    final seriesGroup = findSeriesGroupByMentionToken(token, entries);
+    final seriesGroup = findSeriesGroupByMentionToken(
+      token,
+      entries,
+      index: index,
+    );
     if (seriesGroup != null) {
       for (final member in seriesGroup.entries) {
         if (seenIds.add(member.id)) {
@@ -744,7 +1357,7 @@ String? resolveLibraryCharactersForMessage(
       }
       return;
     }
-    final found = findCharacterByMentionToken(token, entries);
+    final found = findCharacterByMentionToken(token, entries, index: index);
     if (found != null && seenIds.add(found.id)) {
       matched.add((entry: found, via: '@引用'));
     }
@@ -767,6 +1380,7 @@ String? resolveLibraryCharactersForMessage(
     trimmedText,
     entries,
     suppressedKeys: suppressedImplicitKeys,
+    index: index,
   );
   for (final item in implicitMatches) {
     if (item.isSeries) {
@@ -833,6 +1447,7 @@ String? resolveLibraryCharactersForMessage(
       final siblings = resolveSeriesSiblings(
         e,
         entries,
+        index: index,
       ).where((s) => !seenIds.contains(s.id)).toList(growable: false);
       if (siblings.isNotEmpty) {
         final sibSummary = siblings

@@ -544,7 +544,7 @@ void main() {
       ),
       'pro',
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
 
     expect(
       find.byKey(const ValueKey('chat_model_option_deepseek-flash')),
