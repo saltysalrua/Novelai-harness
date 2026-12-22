@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 
 // ==================== 水印 2D 位置与自由缩放画板交互层 ====================

@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:image/image.dart' as img;
-import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:pasteboard/pasteboard.dart';
-import 'package:novelai_harness/data/models/novelai_models.dart';
 
 part 'image_metadata_png_codec.dart';
 
@@ -54,7 +56,14 @@ class ImageMetadataService {
       if (imgBytes != null && imgBytes.isNotEmpty) {
         return (imgBytes, '剪贴板图片.png');
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ImageMetadataService',
+        operation: 'readClipboardImageAsync',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return (null, null);
   }
 

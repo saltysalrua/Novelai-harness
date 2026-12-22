@@ -8,10 +8,9 @@ import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 /// 词库同步状态、全域云同步状态、墓碑与同步历史持久化存储。
 class PromptLibrarySyncMetadataStore {
   PromptLibrarySyncMetadataStore({
-    required Future<File> Function(String fileName) resolveDataFile,
-    required Future<void> Function(File file, String content) atomicWriteString,
-  }) : _resolveDataFile = resolveDataFile,
-       _atomicWriteString = atomicWriteString;
+    required this._resolveDataFile,
+    required this._atomicWriteString,
+  });
 
   final Future<File> Function(String fileName) _resolveDataFile;
   final Future<void> Function(File file, String content) _atomicWriteString;

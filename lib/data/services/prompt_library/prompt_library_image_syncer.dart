@@ -4,23 +4,22 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:path/path.dart' as p;
 
 /// 词库云同步图片哈希校验、增量上传与按需下载协作者。
 class PromptLibraryImageSyncer {
   PromptLibraryImageSyncer({
     required PromptLibraryService libraryService,
-    Duration requestTimeout = const Duration(seconds: 30),
-    int maxImageBytes = 8 * 1024 * 1024,
-  }) : _library = libraryService,
-       _requestTimeout = requestTimeout,
-       _maxImageBytes = maxImageBytes;
+    this._requestTimeout = const Duration(seconds: 30),
+    this._maxImageBytes = 8 * 1024 * 1024,
+  }) : _library = libraryService;
 
   final PromptLibraryService _library;
   final Duration _requestTimeout;
@@ -138,12 +137,7 @@ class PromptLibraryImageSyncer {
       }
 
       final uri = config.resolveApiUri('/api/images/$hash')!;
-      final mime = switch (source.ext) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'webp' => 'image/webp',
-        'gif' => 'image/gif',
-        _ => 'image/png',
-      };
+      final mime = imageMimeFromExtension(source.ext);
       final resp = await client
           .put(
             uri,

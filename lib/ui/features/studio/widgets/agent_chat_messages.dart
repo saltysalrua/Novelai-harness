@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -52,6 +53,9 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 本地词库条目快照（用于用户消息气泡渲染 `@[标题]` / `@[系列:名称]` 的缩略图、分类与悬停摘要）
   final List<PromptComboEntry> libraryEntries;
 
+  /// 预构建词库提及只读索引快照（透传给用户消息气泡做 O(1) 查找）
+  final PromptLibraryMentionIndex? mentionIndex;
+
   const AgentChatMessageItem({
     super.key,
     required this.message,
@@ -64,6 +68,7 @@ class AgentChatMessageItem extends StatefulWidget {
     this.animateEntry = false,
     this.isActiveTool = false,
     this.libraryEntries = const [],
+    this.mentionIndex,
   });
 
   @override
@@ -150,6 +155,7 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
           message: message,
           onRewind: widget.onRewind,
           libraryEntries: widget.libraryEntries,
+          mentionIndex: widget.mentionIndex,
         );
       case AgentRole.tool:
         if (widget.isMergedToolResult) return const SizedBox.shrink();

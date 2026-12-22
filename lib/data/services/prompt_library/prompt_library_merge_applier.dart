@@ -1,7 +1,6 @@
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
-import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart'
-    show LocalPreviewHashInfo;
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 
 /// 双向合并计划 (纯数据结构，供单元测试直接断言)
 class PromptLibraryMergePlan {
@@ -224,23 +223,24 @@ class PromptLibraryMergeApplier {
 
       final repaired = repairById[local.id];
       if (repaired != null) {
-        mergedEntries.add(_applyRepair(local, repaired, hashToLocalPath));
+        mergedEntries.add(
+          CloudSyncTransport.hydrateRepairedPromptComboEntry(
+            local: local,
+            repaired: repaired,
+            hashToLocalPath: hashToLocalPath,
+          ),
+        );
         continue;
       }
 
       mergedEntries.add(local);
     }
 
-    final newFromRemote =
-        plan.pulledActive
-            .where((r) => !existingIds.contains(r.id))
-            .toList(growable: false)
-          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-
-    final prepended = <PromptComboEntry>[
-      for (final remote in newFromRemote)
-        _materializeRemote(remote, hashToLocalPath),
-    ];
+    final prepended = CloudSyncTransport.buildPrependedRemotePromptComboEntries(
+      pulledActive: plan.pulledActive,
+      existingIds: existingIds,
+      hashToLocalPath: hashToLocalPath,
+    );
 
     return [...prepended, ...mergedEntries];
   }
@@ -265,36 +265,6 @@ class PromptLibraryMergeApplier {
     return remote.toLocalEntry(
       previewImagePath: previewPath,
       resolveImagePath: (hash) => hashToLocalPath[hash],
-    );
-  }
-
-  PromptComboEntry _applyRepair(
-    PromptComboEntry local,
-    RemotePromptEntryRecord repaired,
-    Map<String, String> hashToLocalPath,
-  ) {
-    final previewPath = repaired.previewHash != null
-        ? (hashToLocalPath[repaired.previewHash!] ?? local.previewImagePath)
-        : local.previewImagePath;
-    final hydrated = repaired.toLocalEntry(
-      previewImagePath: previewPath,
-      resolveImagePath: (hash) => hashToLocalPath[hash],
-    );
-    return local.copyWith(
-      series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
-      previewImagePath: previewPath,
-      characterPrompts: hydrated.characterPrompts.isNotEmpty
-          ? hydrated.characterPrompts
-          : local.characterPrompts,
-      linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
-          ? hydrated.linkedEntryIds
-          : local.linkedEntryIds,
-      preciseReferences: hydrated.preciseReferences.isNotEmpty
-          ? hydrated.preciseReferences
-          : local.preciseReferences,
-      vibeReferences: hydrated.vibeReferences.isNotEmpty
-          ? hydrated.vibeReferences
-          : local.vibeReferences,
     );
   }
 }

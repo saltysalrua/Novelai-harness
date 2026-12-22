@@ -356,10 +356,7 @@ class StdioMcpClient implements McpClient {
     _stdoutSub = process.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen(
-          _handleStdoutLine,
-          onError: (Object error) => _failAllPending(error),
-        );
+        .listen(_handleStdoutLine, onError: _failAllPending);
 
     _stderrSub = process.stderr
         .transform(utf8.decoder)

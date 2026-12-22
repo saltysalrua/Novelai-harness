@@ -63,9 +63,7 @@ class PromptTokenCounterService {
       return;
     }
     _idleReleaseTimer?.cancel();
-    _idleReleaseTimer = Timer(defaultIdleThreshold, () {
-      releaseIdleEncoders();
-    });
+    _idleReleaseTimer = Timer(defaultIdleThreshold, releaseIdleEncoders);
   }
 
   /// 若超过 [idleThreshold] 未使用分词器，释放内存中的 T5 / Qwen 实例 (保留小容量计数缓存)。

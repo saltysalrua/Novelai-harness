@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
+import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -30,7 +31,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
@@ -38,9 +38,10 @@ import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
-part 'presets/presets_settings_draft.dart';
 part 'presets/presets_settings_actions.dart';
+part 'presets/presets_settings_draft.dart';
 
 /// Presets 页：预设选择、系统提示词、技能库与工具权限管理
 class PresetsSettingsTab extends StatefulWidget {
@@ -68,6 +69,12 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
   late final SmoothWheelScrollController _scrollController;
   final TextEditingController _skillSearchController = TextEditingController();
   final TextEditingController _toolSearchController = TextEditingController();
+  final ValueNotifier<String> _skillSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
+  final ValueNotifier<String> _toolSearchQueryNotifier = ValueNotifier<String>(
+    '',
+  );
   bool _copiedPrompt = false;
   Timer? _copyPromptTimer;
 
@@ -83,6 +90,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
     _scrollController.dispose();
     _skillSearchController.dispose();
     _toolSearchController.dispose();
+    _skillSearchQueryNotifier.dispose();
+    _toolSearchQueryNotifier.dispose();
     super.dispose();
   }
 
@@ -441,6 +450,9 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                   searchHint: l10n.skillSearchHint,
                   showSearch: availableSkills.length > 4,
                   showBulkActions: !currentPreset.isBuiltin,
+                  onSearchChanged: (val) =>
+                      _skillSearchQueryNotifier.value = val,
+                  onSearchClear: () => _skillSearchQueryNotifier.value = '',
                   onEnableAll: () => setState(
                     () => _draft.setAllSkills(
                       availableSkills.map((s) => s.id).toList(),
@@ -456,10 +468,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
                 const SizedBox(height: 10),
               ],
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _skillSearchController,
-                builder: (context, value, _) {
-                  final skillQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _skillSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final skillQuery = rawQuery.trim().toLowerCase();
                   final filteredSkills = skillQuery.isEmpty
                       ? availableSkills
                       : availableSkills
@@ -588,6 +600,8 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 searchHint: l10n.toolSearchHint,
                 showSearch: availableTools.length > 4,
                 showBulkActions: !currentPreset.isBuiltin,
+                onSearchChanged: (val) => _toolSearchQueryNotifier.value = val,
+                onSearchClear: () => _toolSearchQueryNotifier.value = '',
                 onEnableAll: () => setState(
                   () => _draft.setAllTools(
                     availableTools.map((t) => t.name).toList(),
@@ -602,10 +616,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _toolSearchController,
-                builder: (context, value, _) {
-                  final toolQuery = value.text.trim().toLowerCase();
+              ValueListenableBuilder<String>(
+                valueListenable: _toolSearchQueryNotifier,
+                builder: (context, rawQuery, _) {
+                  final toolQuery = rawQuery.trim().toLowerCase();
                   final filteredTools = toolQuery.isEmpty
                       ? availableTools
                       : availableTools

@@ -2,10 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
-import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/models/overlay_render_result.dart';
-import 'package:novelai_harness/data/services/anlas_calculator.dart';
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart'
     show
@@ -16,6 +12,10 @@ import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart'
         unavailableCanvasImageResult;
 import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/overlay_render_result.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
 
 export 'package:novelai_harness/data/models/overlay_render_result.dart'
     show AnnotationOverlayRenderResult;
@@ -357,21 +357,7 @@ List<ImageAnnotation> _findAnnotations(
 ({List<Map<String, dynamic>> specs, String? error}) _resolveAnnotationSpecs(
   Map<String, dynamic> args, {
   String key = 'annotations',
-}) {
-  final raw = args[key];
-  if (raw == null) return (specs: [args], error: null);
-  if (raw is! List || raw.isEmpty) {
-    return (specs: const [], error: '$key 必须是非空对象数组。');
-  }
-  final specs = <Map<String, dynamic>>[];
-  for (final item in raw) {
-    if (item is! Map) {
-      return (specs: const [], error: '$key 必须是非空对象数组。');
-    }
-    specs.add(item.cast<String, dynamic>());
-  }
-  return (specs: specs, error: null);
-}
+}) => resolveToolBatchSpecs(args, key: key);
 
 /// 由规格构建单条批注；返回 error 时调用方应整体拒绝本次写入
 ({ImageAnnotation? annotation, String? error}) _buildAnnotationFromSpec(

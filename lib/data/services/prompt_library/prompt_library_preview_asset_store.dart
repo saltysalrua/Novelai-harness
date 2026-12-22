@@ -3,19 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:path/path.dart' as p;
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
 import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:path/path.dart' as p;
 
 /// 词库托管预览图、参考图与孤儿文件清理存储。
 class PromptLibraryPreviewAssetStore {
   PromptLibraryPreviewAssetStore({
-    required Future<String?> Function() resolveBaseDirectoryPath,
-    required Future<Directory> Function() resolvePreviewDirectory,
-  }) : _resolveBaseDirectoryPath = resolveBaseDirectoryPath,
-       _resolvePreviewDirectory = resolvePreviewDirectory;
+    required this._resolveBaseDirectoryPath,
+    required this._resolvePreviewDirectory,
+  });
 
   final Future<String?> Function() _resolveBaseDirectoryPath;
   final Future<Directory> Function() _resolvePreviewDirectory;

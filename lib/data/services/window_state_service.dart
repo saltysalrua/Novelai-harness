@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:ui' show Rect;
+
 import 'package:flutter/foundation.dart';
-import 'package:window_manager/window_manager.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// 桌面端窗口尺寸、坐标与最大化状态监听与防抖持久化服务
 class WindowStateService with WindowListener {
@@ -68,9 +69,7 @@ class WindowStateService with WindowListener {
   /// 调度防抖保存 (500ms 节流)
   void _scheduleSave() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 500), () {
-      saveCurrentState();
-    });
+    _saveTimer = Timer(const Duration(milliseconds: 500), saveCurrentState);
   }
 
   /// 立即冲刷保存 (测试与关闭时调用)

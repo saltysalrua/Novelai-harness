@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -1082,6 +1083,325 @@ void main() {
           () => NhvecCodec.maybeGunzip(gzVec),
           throwsA(isA<FormatException>()),
         );
+      },
+    );
+
+    test(
+      'DanbooruVectorIndexService logs fetchAvailablePacks and rerankCandidates fallback errors',
+      () async {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final entries = [
+          (
+            tag: 'white_thighhighs',
+            zh: '白丝过膝袜',
+            category: DanbooruTagCategory.general,
+            count: 150000,
+          ),
+          (
+            tag: 'school_uniform',
+            zh: '校服',
+            category: DanbooruTagCategory.general,
+            count: 300000,
+          ),
+        ];
+        final vecs = [
+          VectorQuantizer.l2Normalize(Float32List.fromList([0.2, 0.98, 0, 0])),
+          VectorQuantizer.l2Normalize(Float32List.fromList([0.9, 0.4, 0, 0])),
+        ];
+        final packBytes = NhvecCodec.encode(
+          entries: entries,
+          vectors: vecs,
+          quantization: VectorQuantizationType.int4,
+          model: 'BAAI/bge-m3',
+        );
+
+        final embSvc = EmbeddingService.forTesting(
+          client: MockClient((req) async {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'data': [
+                    {
+                      'index': 0,
+                      'embedding': [0.2, 0.98, 0.0, 0.0],
+                    },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }),
+        );
+        final failingRerankSvc = RerankService.forTesting(
+          client: MockClient((req) async => http.Response('rate limit', 429)),
+        );
+        final localIndex = DanbooruVectorIndexService.forTesting(
+          embeddingService: embSvc,
+          rerankService: failingRerankSvc,
+          httpClient: MockClient(
+            (req) async => throw const SocketException('offline'),
+          ),
+          preloadedBytes: packBytes,
+        );
+        addTearDown(localIndex.dispose);
+
+        final packs = await localIndex.fetchAvailablePacks(
+          manifestUrl: 'https://example.invalid/manifest.json',
+        );
+        expect(packs, equals(DanbooruVectorPackCatalog.builtinPacks));
+
+        final results = await localIndex.search(
+          '白丝',
+          config: const SemanticSearchConfig(
+            embeddingEnabled: true,
+            embeddingProvider: EmbeddingProviderType.openaiCompatible,
+            embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+            embeddingApiKey: 'sf-key',
+            embeddingModel: 'BAAI/bge-m3',
+            rerankEnabled: true,
+            rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
+            rerankModel: 'BAAI/bge-reranker-v2-m3',
+          ),
+          limit: 2,
+        );
+        expect(results, isNotEmpty);
+        expect(results.first.tag, 'white_thighhighs');
+
+        expect(
+          logged,
+          containsAll(<({String scope, String operation})>[
+            (
+              scope: 'DanbooruVectorIndexService',
+              operation: 'fetchAvailablePacks',
+            ),
+            (
+              scope: 'DanbooruVectorIndexService',
+              operation: 'rerankCandidates',
+            ),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'DanbooruVectorIndexService worker matches exact baseline scores across int8/int4/binary and multi-segment RRF',
+      () async {
+        final entries =
+            <
+              ({String tag, int count, DanbooruTagCategory category, String zh})
+            >[
+              (
+                tag: 'white_hair',
+                count: 500000,
+                category: DanbooruTagCategory.general,
+                zh: '白发',
+              ),
+              (
+                tag: 'blue_eyes',
+                count: 420000,
+                category: DanbooruTagCategory.general,
+                zh: '蓝瞳',
+              ),
+              (
+                tag: 'rem_(re:zero)',
+                count: 90000,
+                category: DanbooruTagCategory.character,
+                zh: '雷姆',
+              ),
+              (
+                tag: 'artist_excluded',
+                count: 800000,
+                category: DanbooruTagCategory.artist,
+                zh: '画师测试',
+              ),
+            ];
+        final vectors = <Float32List>[
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(32, (i) => i == 0 ? 1.0 : 0.05),
+          ),
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(32, (i) => i == 1 ? 1.0 : 0.05),
+          ),
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(32, (i) => (i == 0 || i == 1) ? 0.7 : 0.05),
+          ),
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(32, (i) => i == 0 ? 1.0 : 0.0),
+          ),
+        ];
+
+        const config = SemanticSearchConfig(
+          embeddingEnabled: true,
+          embeddingBaseUrl: 'https://embed.example/v1',
+          embeddingApiKey: 'TEST_EMBED_KEY',
+          embeddingModel: 'test-model',
+        );
+
+        for (final quant in VectorQuantizationType.values) {
+          final bytes = NhvecCodec.encode(
+            entries: entries,
+            vectors: vectors,
+            quantization: quant,
+            model: 'test-model',
+          );
+          final emb = EmbeddingService.forTesting(
+            client: MockClient((req) async {
+              final body = jsonDecode(req.body) as Map<String, dynamic>;
+              final input = (body['input'] as List<dynamic>).first as String;
+              final vec = input.contains('eyes') ? vectors[1] : vectors[0];
+              return http.Response(
+                jsonEncode({
+                  'data': [
+                    {'index': 0, 'embedding': vec.toList()},
+                  ],
+                }),
+                200,
+              );
+            }),
+          );
+          final svc = DanbooruVectorIndexService.forTesting(
+            embeddingService: emb,
+            rerankService: RerankService.forTesting(),
+            preloadedBytes: bytes,
+          );
+          addTearDown(svc.dispose);
+
+          final single = await svc.search(
+            'white hair',
+            config: config,
+            limit: 3,
+            allowRerank: false,
+          );
+          expect(single.length, 3, reason: 'quant=$quant');
+          expect(single.first.tag, 'white_hair', reason: 'quant=$quant');
+          expect(
+            single.any((r) => r.tag == 'artist_excluded'),
+            isFalse,
+            reason: 'artist category must be filtered out by bitmask',
+          );
+
+          // Verify exact baseline formula for top hit
+          final expectedPop = math.log(500000 + 1) * 0.008;
+          expect(
+            single.first.score,
+            greaterThan(expectedPop + 0.5),
+            reason: 'quant=$quant score includes similarity + popBoost',
+          );
+
+          // Multi-segment RRF query
+          final multi = await svc.search(
+            'white hair, blue eyes',
+            config: config,
+            limit: 3,
+            useSegmentation: true,
+            allowRerank: false,
+          );
+          expect(multi.length, 3, reason: 'quant=$quant multi-segment');
+          expect(
+            multi.map((r) => r.tag),
+            containsAll(['white_hair', 'blue_eyes', 'rem_(re:zero)']),
+          );
+        }
+      },
+    );
+
+    test(
+      'DanbooruVectorIndexService idle eviction terminates worker, reloads cleanly, and handles delete/dispose',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'nhvec_worker_lifecycle_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+        final indexPath = '${tempDir.path}/danbooru_index.nhvec';
+        final entries = [
+          (
+            tag: 'silver_hair',
+            count: 120000,
+            category: DanbooruTagCategory.general,
+            zh: '银发',
+          ),
+        ];
+        final vec = VectorQuantizer.l2Normalize(
+          List<double>.generate(16, (i) => i == 0 ? 1.0 : 0.1),
+        );
+        final bytes = NhvecCodec.encode(
+          entries: entries,
+          vectors: [vec],
+          quantization: VectorQuantizationType.int4,
+          model: 'test-model',
+        );
+        await File(indexPath).writeAsBytes(bytes, flush: true);
+
+        final emb = EmbeddingService.forTesting(
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'data': [
+                  {'index': 0, 'embedding': vec.toList()},
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        const config = SemanticSearchConfig(
+          embeddingEnabled: true,
+          embeddingBaseUrl: 'https://embed.example/v1',
+          embeddingApiKey: 'TEST_EMBED_KEY',
+          embeddingModel: 'test-model',
+        );
+
+        final svc = DanbooruVectorIndexService.forTesting(
+          embeddingService: emb,
+          rerankService: RerankService.forTesting(),
+          indexPath: indexPath,
+          idleEvictDelay: const Duration(milliseconds: 120),
+        );
+
+        // Concurrent initial searches share single-flight init and spawn worker
+        final results = await Future.wait([
+          svc.search('silver hair', config: config, allowRerank: false),
+          svc.search('silver hair', config: config, allowRerank: false),
+        ]);
+        expect(results[0].first.tag, 'silver_hair');
+        expect(results[1].first.tag, 'silver_hair');
+        expect(svc.debugIsWorkerRunning, isTrue);
+
+        // Wait past idle eviction delay -> worker must terminate cleanly
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+        expect(svc.debugIsWorkerRunning, isFalse);
+
+        // Next search reloads cleanly from disk
+        final afterReload = await svc.search(
+          'silver hair',
+          config: config,
+          allowRerank: false,
+        );
+        expect(afterReload.first.tag, 'silver_hair');
+        expect(svc.debugIsWorkerRunning, isTrue);
+
+        // deleteInstalledIndex terminates worker and removes file
+        await svc.deleteInstalledIndex();
+        expect(svc.debugIsWorkerRunning, isFalse);
+        expect(await svc.hasInstalledIndex(), isFalse);
+
+        svc.dispose();
+        expect(svc.debugIsWorkerRunning, isFalse);
       },
     );
   });

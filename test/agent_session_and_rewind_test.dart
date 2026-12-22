@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/services.dart';
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -16,7 +17,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget buildTestApp(Widget child) {

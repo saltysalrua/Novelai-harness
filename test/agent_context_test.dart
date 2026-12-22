@@ -12,7 +12,7 @@ import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
-import 'agent_harness_test.dart' show MockLlmProvider, TestEchoTool;
+import 'helpers/fake_agent_harness.dart' show MockLlmProvider, TestEchoTool;
 
 class _SummaryProvider extends LlmProvider {
   final started = Completer<void>();

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show Locale;
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
@@ -13,11 +13,6 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion;
-import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
-import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
-import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
-import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -31,11 +26,11 @@ import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
-import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
 import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
+import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
@@ -44,7 +39,12 @@ import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
+import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
+import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
+import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
+import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
+import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
@@ -60,6 +60,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/streaming_control
 import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
+import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 export 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
@@ -74,11 +75,11 @@ export 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_c
 export 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 export 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
 
+part 'studio_vm_core.dart';
 part 'studio_vm_generation.dart';
 part 'studio_vm_harness.dart';
 part 'studio_vm_hosts.dart';
 part 'studio_vm_slash.dart';
-part 'studio_vm_core.dart';
 
 /// Studio 状态管理中枢 (MVVM)。
 class StudioViewModel extends ChangeNotifier

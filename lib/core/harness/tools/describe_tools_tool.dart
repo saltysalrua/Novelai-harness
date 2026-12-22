@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'package:novelai_harness/core/harness/types.dart';
+
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 按需懒加载工具参数 Schema，减少首轮及每轮请求的工具定义 Token 占用。
 ///

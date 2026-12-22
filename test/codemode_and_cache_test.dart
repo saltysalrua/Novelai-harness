@@ -19,7 +19,7 @@ import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
-import 'agent_harness_test.dart' show MockLlmProvider;
+import 'helpers/fake_agent_harness.dart' show MockLlmProvider;
 
 class _DummyTagSearchTool extends AgentTool {
   _DummyTagSearchTool()

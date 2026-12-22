@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:path/path.dart' as p;
 
 /// 本地图片哈希信息
 typedef LocalPreviewHashInfo = ({String hash, String ext});
@@ -133,30 +133,81 @@ abstract final class CloudSyncTransport {
     return decoded;
   }
 
+  static Future<T> withHttpClient<T>(
+    http.Client? injectedClient,
+    Future<T> Function(http.Client client) action,
+  ) async {
+    if (injectedClient != null) {
+      return action(injectedClient);
+    }
+    final client = http.Client();
+    try {
+      return await action(client);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// 将远端修复记录的水合结果合并回本地 [PromptComboEntry]（保留非空字段）。
+  static PromptComboEntry hydrateRepairedPromptComboEntry({
+    required PromptComboEntry local,
+    required RemotePromptEntryRecord repaired,
+    required Map<String, String> hashToLocalPath,
+  }) {
+    final previewPath = repaired.previewHash != null
+        ? (hashToLocalPath[repaired.previewHash!] ?? local.previewImagePath)
+        : local.previewImagePath;
+    final hydrated = repaired.toLocalEntry(
+      previewImagePath: previewPath,
+      resolveImagePath: (h) => hashToLocalPath[h],
+    );
+    return local.copyWith(
+      series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
+      previewImagePath: previewPath,
+      characterPrompts: hydrated.characterPrompts.isNotEmpty
+          ? hydrated.characterPrompts
+          : local.characterPrompts,
+      linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
+          ? hydrated.linkedEntryIds
+          : local.linkedEntryIds,
+      preciseReferences: hydrated.preciseReferences.isNotEmpty
+          ? hydrated.preciseReferences
+          : local.preciseReferences,
+      vibeReferences: hydrated.vibeReferences.isNotEmpty
+          ? hydrated.vibeReferences
+          : local.vibeReferences,
+    );
+  }
+
+  /// 将远端新增词组合按 `updatedAt` 降序转换为本地条目列表（供前置合并）。
+  static List<PromptComboEntry> buildPrependedRemotePromptComboEntries({
+    required Iterable<RemotePromptEntryRecord> pulledActive,
+    required Set<String> existingIds,
+    required Map<String, String> hashToLocalPath,
+  }) {
+    final newFromRemote =
+        pulledActive.where((r) => !existingIds.contains(r.id)).toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return [
+      for (final r in newFromRemote)
+        r.toLocalEntry(
+          previewImagePath: r.previewHash != null
+              ? hashToLocalPath[r.previewHash!]
+              : null,
+          resolveImagePath: (h) => hashToLocalPath[h],
+        ),
+    ];
+  }
+
   static String detectExt(Uint8List bytes, String? hint) {
-    if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return 'png';
-    }
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8 &&
-        bytes[2] == 0xFF) {
-      return 'jpg';
-    }
-    if (bytes.length >= 12 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'webp';
+    final detectedMime = detectSupportedImageMimeType(
+      bytes,
+      strict: true,
+      allowGif: false,
+      minPngLength: 8,
+    );
+    if (detectedMime != null) {
+      return imageExtensionFromMimeType(detectedMime);
     }
     if (bytes.length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B) {
       return 'gz';
@@ -172,16 +223,16 @@ abstract final class CloudSyncTransport {
     return 'png';
   }
 
-  static String mimeFromExt(String ext) => switch (ext.toLowerCase()) {
-    'png' => 'image/png',
-    'jpg' || 'jpeg' => 'image/jpeg',
-    'webp' => 'image/webp',
-    'gif' => 'image/gif',
-    'gz' => 'application/gzip',
-    'json' => 'application/json',
-    'md' || 'txt' || 'yaml' || 'yml' => 'text/plain; charset=utf-8',
-    _ => 'application/octet-stream',
-  };
+  static String mimeFromExt(String ext) {
+    final imageMime = tryImageMimeFromExtension(ext);
+    if (imageMime != null) return imageMime;
+    return switch (ext.toLowerCase()) {
+      'gz' => 'application/gzip',
+      'json' => 'application/json',
+      'md' || 'txt' || 'yaml' || 'yml' => 'text/plain; charset=utf-8',
+      _ => 'application/octet-stream',
+    };
+  }
 
   static Future<Map<String, LocalPreviewHashInfo>> collectLocalPathHashes(
     Set<String> uniquePaths,

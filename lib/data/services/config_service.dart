@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
 import 'package:novelai_harness/data/services/config/config_section_codecs.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
-
-import 'package:novelai_harness/data/models/app_config.dart';
-import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:novelai_harness/data/models/app_config.dart';
 export 'package:novelai_harness/data/models/cloud_sync_models.dart';
@@ -84,20 +84,35 @@ abstract class _ConfigServiceCore {
     _secrets.clearWarning();
     final prefs = await SharedPreferences.getInstance();
 
-    final nai = await _loadNovelAiAndDefaults(
-      prefs,
-      tolerateStorageDirectoryFailure: tolerateStorageDirectoryFailure,
-    );
-    final providers = await _secrets.loadLlmProviders(
-      prefs,
-      autoImportCredentials: _autoImportCredentials,
-    );
-    final mcpServers = await _secrets.loadMcpServers(prefs);
-    final cloud = await _loadCloudSyncSection(prefs);
-    final semanticSearch = await ConfigSectionCodecs.loadSemanticSearchConfig(
-      prefs,
-      _secrets,
-    );
+    final (
+      :nai,
+      :providers,
+      :mcpServers,
+      :cloud,
+      :semanticSearch,
+    ) = await _secrets.runWithLoadSnapshot(() async {
+      final nai = await _loadNovelAiAndDefaults(
+        prefs,
+        tolerateStorageDirectoryFailure: tolerateStorageDirectoryFailure,
+      );
+      final providers = await _secrets.loadLlmProviders(
+        prefs,
+        autoImportCredentials: _autoImportCredentials,
+      );
+      final mcpServers = await _secrets.loadMcpServers(prefs);
+      final cloud = await _loadCloudSyncSection(prefs);
+      final semanticSearch = await ConfigSectionCodecs.loadSemanticSearchConfig(
+        prefs,
+        _secrets,
+      );
+      return (
+        nai: nai,
+        providers: providers,
+        mcpServers: mcpServers,
+        cloud: cloud,
+        semanticSearch: semanticSearch,
+      );
+    });
 
     final imageEditProviderId =
         prefs.getString(ConfigStorageKeys.imageEditProviderId) ?? '';

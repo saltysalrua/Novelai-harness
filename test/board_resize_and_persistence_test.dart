@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,81 +8,12 @@ import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 
-/// 1x1 纯净有效 PNG 字节
-final kResizeTestPngBytes = Uint8List.fromList([
-  0x89,
-  0x50,
-  0x4E,
-  0x47,
-  0x0D,
-  0x0A,
-  0x1A,
-  0x0A,
-  0x00,
-  0x00,
-  0x00,
-  0x0D,
-  0x49,
-  0x48,
-  0x44,
-  0x52,
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x00,
-  0x00,
-  0x00,
-  0x01,
-  0x08,
-  0x06,
-  0x00,
-  0x00,
-  0x00,
-  0x1F,
-  0x15,
-  0xC4,
-  0x89,
-  0x00,
-  0x00,
-  0x00,
-  0x0A,
-  0x49,
-  0x44,
-  0x41,
-  0x54,
-  0x78,
-  0x9C,
-  0x63,
-  0x00,
-  0x01,
-  0x00,
-  0x00,
-  0x05,
-  0x00,
-  0x01,
-  0x0D,
-  0x0A,
-  0x2D,
-  0xB4,
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-  0x49,
-  0x45,
-  0x4E,
-  0x44,
-  0xAE,
-  0x42,
-  0x60,
-  0x82,
-]);
+import 'helpers/test_png_fixtures.dart';
 
 NaiGeneratedImage _makeImage(String id) {
   return NaiGeneratedImage(
     id: id,
-    bytes: kResizeTestPngBytes,
+    bytes: kTestPngBytes,
     params: const NaiGenerationParams(
       prompt: 'masterpiece',
       width: 832,
@@ -301,7 +231,7 @@ void main() {
     test('不在历史里的参考图按 board_refs 文件重建，孤立文件被清理', () async {
       final repo = NovelAiRepository();
       final refPath = repo.writeBoardReferenceImage(
-        kResizeTestPngBytes,
+        kTestPngBytes,
         saveDir: tempDir.path,
         imageId: 'ref-abc-123',
         ext: '.png',
@@ -311,7 +241,7 @@ void main() {
 
       final refImage = NaiGeneratedImage(
         id: 'ref-abc-123',
-        bytes: kResizeTestPngBytes,
+        bytes: kTestPngBytes,
         localFilePath: refPath,
         params: const NaiGenerationParams(
           prompt: '外部参考图.png',
@@ -361,7 +291,7 @@ void main() {
     test('enabled=false 保存会删除布局文件与 board_refs 目录', () async {
       final repo = NovelAiRepository();
       final refPath = repo.writeBoardReferenceImage(
-        kResizeTestPngBytes,
+        kTestPngBytes,
         saveDir: tempDir.path,
         imageId: 'ref-x',
       );

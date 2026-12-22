@@ -12,16 +12,12 @@ import 'package:novelai_harness/data/services/prompt_library/prompt_library_sync
 /// 词库待整理区 (Inbox) 条目持久化与清理存储。
 class PromptLibraryInboxStore {
   PromptLibraryInboxStore({
-    required Future<File> Function(String fileName) resolveDataFile,
-    required Future<void> Function(File file, String content) atomicWriteString,
-    required Future<List<PromptComboEntry>> Function() loadEntries,
-    required PromptLibrarySyncMetadataStore syncMetadata,
-    required PromptLibraryPreviewAssetStore previewAssets,
-  }) : _resolveDataFile = resolveDataFile,
-       _atomicWriteString = atomicWriteString,
-       _loadEntries = loadEntries,
-       _syncMetadata = syncMetadata,
-       _previewAssets = previewAssets;
+    required this._resolveDataFile,
+    required this._atomicWriteString,
+    required this._loadEntries,
+    required this._syncMetadata,
+    required this._previewAssets,
+  });
 
   final Future<File> Function(String fileName) _resolveDataFile;
   final Future<void> Function(File file, String content) _atomicWriteString;

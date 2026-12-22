@@ -17,7 +17,7 @@ import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 
-import 'view_canvas_image_tool_test.dart' show makeTestPng;
+import 'helpers/test_png_fixtures.dart' show makeTestPng;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

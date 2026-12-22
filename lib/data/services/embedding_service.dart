@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-
-import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 统一文本向量化 (Embedding) 客户端
@@ -336,44 +334,22 @@ class EmbeddingService {
     Uri uri,
     Map<String, String> headers,
     Map<String, dynamic> body,
-  ) async {
-    try {
-      final resp = await _client
-          .post(uri, headers: headers, body: jsonEncode(body))
-          .timeout(_timeout);
-      final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
-      if (resp.statusCode != 200) {
-        final detail = _extractErrorMessage(text);
-        final prefix = switch (resp.statusCode) {
-          401 || 403 => '鉴权失败 (${resp.statusCode})',
-          429 => '触发频率或额度限制 (429)',
-          _ => '服务返回 HTTP ${resp.statusCode}',
-        };
-        throw SemanticSearchException(
-          detail.isNotEmpty ? '$prefix: $detail' : prefix,
-          statusCode: resp.statusCode,
-        );
-      }
-      final decoded = jsonDecode(text);
-      if (decoded is! Map<String, dynamic>) {
-        throw const SemanticSearchException('响应格式不是有效的 JSON 对象');
-      }
-      return decoded;
-    } on SemanticSearchException {
-      rethrow;
-    } on TimeoutException {
-      throw const SemanticSearchException('Embedding 请求超时，请检查网络或端点');
-    } catch (e) {
-      throw SemanticSearchException('Embedding 请求失败: $e');
-    }
-  }
-
-  static String _extractErrorMessage(String body) => extractHttpErrorMessage(
-    body,
-    trimMessage: true,
-    allowEmptyMessage: true,
-    maxFallbackLength: 160,
-    truncationSuffix: '…',
+  ) => postJsonObjectWithStatusMapping<SemanticSearchException>(
+    client: _client,
+    uri: uri,
+    headers: headers,
+    body: body,
+    timeout: _timeout,
+    statusPrefixBuilder: (statusCode) => switch (statusCode) {
+      401 || 403 => '鉴权失败 ($statusCode)',
+      429 => '触发频率或额度限制 (429)',
+      _ => '服务返回 HTTP $statusCode',
+    },
+    invalidJsonMessage: '响应格式不是有效的 JSON 对象',
+    timeoutMessage: 'Embedding 请求超时，请检查网络或端点',
+    failurePrefix: 'Embedding 请求失败',
+    exceptionBuilder: (message, {statusCode}) =>
+        SemanticSearchException(message, statusCode: statusCode),
   );
 
   void dispose() => _client.close();
