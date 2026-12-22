@@ -1,9 +1,101 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/session_recorder.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:path/path.dart' as p;
+
+class _ToolTriggerProvider extends LlmProvider {
+  bool _calledTool = false;
+  final bool triggerTool;
+
+  _ToolTriggerProvider({this.triggerTool = false});
+
+  @override
+  String get modelId => 'mock-vision-model';
+
+  @override
+  Stream<HarnessEvent> streamChat({
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
+    double temperature = 0.7,
+    String? promptCacheKey,
+  }) async* {
+    if (triggerTool && !_calledTool) {
+      _calledTool = true;
+      yield ToolCallEvent(
+        const ToolCall(
+          id: 'tc_img_1',
+          name: 'mcp_mock_img_tool',
+          arguments: {},
+        ),
+      );
+      return;
+    }
+    yield ContentDeltaEvent('done');
+  }
+}
+
+class _ImageReturningTool extends AgentTool {
+  final String base64Payload;
+
+  _ImageReturningTool({required this.base64Payload})
+    : super(
+        name: 'mcp_mock_img_tool',
+        label: 'Mock Image Tool',
+        description: 'Returns a large image for testing.',
+        parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
+      );
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(
+    toolCallId: toolCallId,
+    content: 'captured image',
+    imageBase64: base64Payload,
+    imageMimeType: 'image/png',
+  );
+}
+
+class _DeferredExternalizationRecorder implements SessionRecorder {
+  final List<void Function(ExternalizedMessageAttachments)> pendingCallbacks =
+      [];
+
+  @override
+  String? get sessionId => 'deferred-session';
+
+  @override
+  void recordMessage(
+    AgentMessage message, {
+    String? provider,
+    String? model,
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
+  }) {
+    if (onAttachmentsExternalized != null) {
+      pendingCallbacks.add(onAttachmentsExternalized);
+    }
+  }
+
+  @override
+  void recordModelChange(String provider, String modelId) {}
+
+  @override
+  void recordThinkingLevelChange(String level) {}
+
+  @override
+  void startNewSession() {}
+
+  @override
+  void rewindToMessageCount(int keepCount) {}
+}
 
 void main() {
   late Directory tempDir;
@@ -905,4 +997,198 @@ void main() {
       );
     },
   );
+
+  group('Live chat image externalization & bounded decoded byte LRU cache', () {
+    setUp(resetDecodedImageByteCacheForTesting);
+    tearDown(resetDecodedImageByteCacheForTesting);
+
+    test(
+      '40 user JPEGs and 10 tool PNGs release inline base64 after flush and keep decoded byte cache bounded',
+      () async {
+        // Configure a tight 256 KB byte cap to verify LRU eviction deterministically.
+        setDecodedImageByteCacheMaxBytesForTesting(256 * 1024);
+        var contextChanges = 0;
+
+        final toolPngBytes = Uint8List.fromList(
+          List<int>.generate(16 * 1024, (i) => (i * 17 + 3) & 0xFF),
+        );
+        final toolRegistry = ToolRegistry()
+          ..register(
+            _ImageReturningTool(base64Payload: base64Encode(toolPngBytes)),
+          );
+
+        final harness = AgentHarness(tools: toolRegistry, recorder: service)
+          ..onContextChanged = () => contextChanges++;
+
+        // 40 user messages with >8 KB JPEGs
+        for (var i = 0; i < 40; i++) {
+          harness.provider = _ToolTriggerProvider(triggerTool: false);
+          final jpegBytes = Uint8List.fromList(
+            List<int>.generate(12 * 1024, (j) => ((j + i * 13) * 7) & 0xFF),
+          );
+          final img = AgentMessageImage.fromBytes(
+            bytes: jpegBytes,
+            mimeType: 'image/jpeg',
+          );
+          await harness.send('user img $i', images: [img]).drain<void>();
+        }
+
+        // 10 tool turns returning >8 KB PNGs
+        for (var i = 0; i < 10; i++) {
+          harness.provider = _ToolTriggerProvider(triggerTool: true);
+          await harness.send('inspect canvas $i').drain<void>();
+        }
+
+        await service.flushWrites();
+
+        final userImageMessages = harness.messages
+            .where((m) => m.role == AgentRole.user && m.images.isNotEmpty)
+            .toList();
+        final toolImageMessages = harness.messages
+            .where((m) => m.role == AgentRole.tool && m.hasToolImage)
+            .toList();
+
+        expect(userImageMessages, hasLength(40));
+        expect(toolImageMessages, hasLength(10));
+
+        for (final msg in userImageMessages) {
+          expect(msg.images.single.hasInlineBase64, isFalse);
+          expect(msg.images.single.filePath, isNotNull);
+          expect(File(msg.images.single.filePath!).existsSync(), isTrue);
+        }
+        for (final msg in toolImageMessages) {
+          expect(msg.hasInlineImageBase64, isFalse);
+          expect(msg.imageFilePath, isNotNull);
+          expect(File(msg.imageFilePath!).existsSync(), isTrue);
+        }
+
+        expect(contextChanges, greaterThan(0));
+        expect(
+          debugDecodedImageByteCacheTotalBytes,
+          lessThanOrEqualTo(debugDecodedImageByteCacheMaxBytes),
+        );
+      },
+    );
+
+    test(
+      'reading 50 disk-backed images through loadBytes/bytes/loadImageBytes/imageBytes evicts old entries and reloads cleanly',
+      () async {
+        const capBytes = 64 * 1024;
+        setDecodedImageByteCacheMaxBytesForTesting(capBytes);
+
+        final userImages = <AgentMessageImage>[];
+        final toolMessages = <AgentMessage>[];
+        final expectedPayloads = <Uint8List>[];
+
+        for (var i = 0; i < 50; i++) {
+          final raw = Uint8List.fromList(
+            List<int>.generate(10 * 1024, (j) => (i + j) & 0xFF),
+          );
+          expectedPayloads.add(raw);
+          final file = File(p.join(tempDir.path, 'disk_img_$i.png'));
+          await file.writeAsBytes(raw);
+          if (i < 25) {
+            userImages.add(AgentMessageImage(base64: '', filePath: file.path));
+          } else {
+            toolMessages.add(
+              AgentMessage(
+                id: 'tool_disk_$i',
+                role: AgentRole.tool,
+                imageFilePath: file.path,
+              ),
+            );
+          }
+        }
+
+        // Read all 50 images via sync & async accessors
+        for (var i = 0; i < 25; i++) {
+          final loaded = i.isEven
+              ? await userImages[i].loadBytes()
+              : userImages[i].bytes;
+          expect(loaded, equals(expectedPayloads[i]));
+          expect(
+            debugDecodedImageByteCacheTotalBytes,
+            lessThanOrEqualTo(capBytes),
+          );
+        }
+        for (var i = 0; i < 25; i++) {
+          final loaded = i.isEven
+              ? await toolMessages[i].loadImageBytes()
+              : toolMessages[i].imageBytes;
+          expect(loaded, equals(expectedPayloads[25 + i]));
+          expect(
+            debugDecodedImageByteCacheTotalBytes,
+            lessThanOrEqualTo(capBytes),
+          );
+        }
+
+        // Oldest entries must have been evicted, and re-reading reloads cleanly from disk.
+        expect(userImages.first.cachedBytes, isNull);
+        final reloadedUser = await userImages.first.loadBytes();
+        expect(reloadedUser, equals(expectedPayloads.first));
+        expect(
+          debugDecodedImageByteCacheTotalBytes,
+          lessThanOrEqualTo(capBytes),
+        );
+
+        expect(toolMessages.first.cachedImageBytes, isNull);
+        final reloadedTool = await toolMessages.first.loadImageBytes();
+        expect(reloadedTool, equals(expectedPayloads[25]));
+        expect(
+          debugDecodedImageByteCacheTotalBytes,
+          lessThanOrEqualTo(capBytes),
+        );
+      },
+    );
+
+    test(
+      'stale externalization callbacks after /clear or rewind do not mutate _messages',
+      () async {
+        final deferredRecorder = _DeferredExternalizationRecorder();
+        final harness = AgentHarness(
+          tools: ToolRegistry(),
+          provider: _ToolTriggerProvider(triggerTool: false),
+          recorder: deferredRecorder,
+        );
+
+        final largeImg = AgentMessageImage.fromBytes(
+          bytes: Uint8List.fromList(List<int>.filled(12 * 1024, 42)),
+          mimeType: 'image/png',
+        );
+
+        await harness.send('first', images: [largeImg]).drain<void>();
+        expect(deferredRecorder.pendingCallbacks, hasLength(1));
+        final firstCallback = deferredRecorder.pendingCallbacks.removeAt(0);
+
+        // /clear before callback fires
+        harness.clearMessages();
+        firstCallback(
+          const ExternalizedMessageAttachments(
+            userImagePaths: {0: '/tmp/stale_after_clear.png'},
+          ),
+        );
+        expect(harness.messages, isEmpty);
+
+        // Send two turns, then rewind before the second turn's callback fires
+        await harness.send('turn 1', images: [largeImg]).drain<void>();
+        final turn1Id = harness.messages.first.id;
+        await harness.send('turn 2', images: [largeImg]).drain<void>();
+        expect(deferredRecorder.pendingCallbacks, hasLength(2));
+        final turn2Callback = deferredRecorder.pendingCallbacks.last;
+
+        expect(harness.rewindToMessage(turn1Id), isTrue);
+        expect(harness.messages, hasLength(1));
+
+        // Firing stale callback after rewind must not throw or mutate _messages
+        turn2Callback(
+          const ExternalizedMessageAttachments(
+            userImagePaths: {0: '/tmp/stale_after_rewind.png'},
+          ),
+        );
+        expect(harness.messages, hasLength(1));
+        expect(harness.messages.single.id, equals(turn1Id));
+        expect(harness.messages.single.images.single.filePath, isNull);
+      },
+    );
+  });
 }

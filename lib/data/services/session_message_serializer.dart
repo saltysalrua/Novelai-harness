@@ -1,11 +1,15 @@
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 待在后台 Isolate 落盘的外置图片附件记录
+///
+/// [userImageIndex] 非空时表示用户消息 `images[userImageIndex]`；
+/// 为 null 时表示工具结果消息的 `imageFilePath`。
 typedef PendingSessionAttachment = ({
   Map<String, dynamic> part,
   String? base64,
   String? filePath,
   String mimeType,
+  int? userImageIndex,
 });
 
 /// 将 [AgentMessage] 编码为 Pi v3 JSONL `message` 条目载荷的纯序列化器
@@ -37,7 +41,8 @@ abstract final class SessionMessageSerializer {
         final userParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
         ];
-        for (final img in message.images) {
+        for (var i = 0; i < message.images.length; i++) {
+          final img = message.images[i];
           userParts.add(
             _prepareImagePart(
               img.hasInlineBase64 ? img.base64 : null,
@@ -45,6 +50,7 @@ abstract final class SessionMessageSerializer {
               img.mimeType,
               hasBaseDir: hasBaseDir,
               pendingAttachments: pendingAttachments,
+              userImageIndex: i,
             ),
           );
         }
@@ -136,6 +142,7 @@ abstract final class SessionMessageSerializer {
     String mimeType, {
     required bool hasBaseDir,
     required List<PendingSessionAttachment> pendingAttachments,
+    int? userImageIndex,
   }) {
     if (inlineBase64 != null && inlineBase64.isNotEmpty) {
       if (hasBaseDir &&
@@ -146,6 +153,7 @@ abstract final class SessionMessageSerializer {
           base64: inlineBase64,
           filePath: null,
           mimeType: mimeType,
+          userImageIndex: userImageIndex,
         ));
         return part;
       }
@@ -158,6 +166,7 @@ abstract final class SessionMessageSerializer {
         base64: null,
         filePath: filePath,
         mimeType: mimeType,
+        userImageIndex: userImageIndex,
       ));
       return part;
     }

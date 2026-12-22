@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -194,10 +195,8 @@ abstract class _NovelAiRepositoryCore {
   }
 
   NaiGeneratedImage _historySnapshot(NaiGeneratedImage image) {
-    final path = image.displayFilePath;
     final lightParams = _stripHeavyReferences(image.params);
-    final clearBytes =
-        path != null && path.isNotEmpty && image.bytes.isNotEmpty;
+    final clearBytes = image.bytes.isNotEmpty;
     if (!clearBytes && identical(lightParams, image.params)) {
       return image;
     }
@@ -280,39 +279,120 @@ abstract class _NovelAiRepositoryCore {
     return task.whenComplete(() => _thumbnailTasks.remove(task));
   }
 
+  static const int _thumbnailLoadConcurrency = 4;
+
   Future<void> _loadHistoryThumbnails(
     String saveDir,
     VoidCallback? onUpdated,
   ) async {
     final epoch = _cacheEpoch;
-    var changes = 0;
-    for (final image in List.of(_history)) {
-      if (epoch != _cacheEpoch) return;
-      if (image.thumbnailBytes != null) continue;
-      final path = image.displayFilePath;
-      if (path == null) continue;
-      final thumb = await ImageThumbnailService.load(
-        sourcePath: path,
-        cacheDirectory: NovelAiRepository.thumbnailDirOf(saveDir),
-      );
-      if (epoch != _cacheEpoch) return;
-      final index = _history.indexWhere((entry) => entry.id == image.id);
-      if (thumb == null || index < 0) continue;
-      _history[index] = _history[index].copyWith(thumbnailBytes: thumb);
-      if (++changes % 4 == 0) onUpdated?.call();
+    final pending = <({String id, String path})>[
+      for (final image in _history)
+        if (image.thumbnailBytes == null && image.displayFilePath != null)
+          (id: image.id, path: image.displayFilePath!),
+    ];
+    if (pending.isEmpty) return;
+
+    final thumbDir = NovelAiRepository.thumbnailDirOf(saveDir);
+    Map<String, int> buildIndex() => {
+      for (var i = 0; i < _history.length; i++) _history[i].id: i,
+    };
+    var idToIndex = buildIndex();
+    int resolveIndex(String id) {
+      final cached = idToIndex[id];
+      if (cached != null &&
+          cached < _history.length &&
+          _history[cached].id == id) {
+        return cached;
+      }
+      idToIndex = buildIndex();
+      return idToIndex[id] ?? -1;
     }
-    if (changes % 4 != 0) onUpdated?.call();
+
+    var nextItem = 0;
+    var changes = 0;
+    final workerCount = math.min(_thumbnailLoadConcurrency, pending.length);
+
+    Future<void> worker() async {
+      while (true) {
+        if (epoch != _cacheEpoch || _disposed) return;
+        final workIdx = nextItem++;
+        if (workIdx >= pending.length) return;
+        final item = pending[workIdx];
+        final thumb = await ImageThumbnailService.load(
+          sourcePath: item.path,
+          cacheDirectory: thumbDir,
+        );
+        if (epoch != _cacheEpoch || _disposed) return;
+        if (thumb == null) continue;
+        final index = resolveIndex(item.id);
+        if (index < 0) continue;
+        _history[index] = _history[index].copyWith(thumbnailBytes: thumb);
+        if (++changes % 4 == 0) onUpdated?.call();
+      }
+    }
+
+    await Future.wait(List.generate(workerCount, (_) => worker()));
+    if (epoch == _cacheEpoch && !_disposed && changes % 4 != 0) {
+      onUpdated?.call();
+    }
   }
 
   final AsyncLock _historyPersistLock = AsyncLock();
 
+  Future<void> _trimHistoryLocked({
+    required int maxImages,
+    required String saveDir,
+  }) async {
+    final effectiveMax = maxImages < 0 ? 0 : maxImages;
+    if (_history.length <= effectiveMax) return;
+    final removed = _history.sublist(effectiveMax);
+    _history.removeRange(effectiveMax, _history.length);
+    // 淘汰工作台原图缓存，但保留正式导出文件。
+    var evictedFromLru = false;
+    for (final image in removed) {
+      if (_lruImageCache.remove(image.id) != null) {
+        evictedFromLru = true;
+      }
+      if (saveDir.isNotEmpty) {
+        await _deleteImageCache(image, saveDir);
+      }
+    }
+    if (evictedFromLru) {
+      _publishImageCache();
+    }
+  }
+
+  /// 独立于磁盘持久化的内存历史裁剪（在 [_historyPersistLock] 下串行执行，不写入 image_history.json）。
+  Future<void> trimHistory({int maxImages = 50, String saveDir = ''}) =>
+      _historyPersistLock.runExclusive(
+        () => _trimHistoryLocked(maxImages: maxImages, saveDir: saveDir),
+      );
+
+  /// 每次插入历史后统一收尾：启用持久化且有保存目录时裁剪并写盘，否则仅裁剪内存历史与淘汰缓存。
+  Future<void> _finalizeHistoryUpdate({
+    required String saveDir,
+    required bool enablePersistence,
+    required int maxImages,
+  }) {
+    if (enablePersistence && saveDir.isNotEmpty) {
+      return savePersistedHistory(
+        saveDir: saveDir,
+        maxImages: maxImages,
+        enabled: true,
+      );
+    }
+    return trimHistory(maxImages: maxImages, saveDir: saveDir);
+  }
+
   /// 将当前历史记录保存至本地存储目录 (自动裁剪至 maxImages)。
-  /// [enabled] 为 false 时删除持久化文件 (设置页关闭持久化时调用)。
+  /// [enabled] 为 false 时删除持久化文件 (设置页关闭持久化时调用)，同时仍执行内存裁剪。
   Future<void> savePersistedHistory({
     required String saveDir,
     int maxImages = 50,
     bool enabled = true,
   }) => _historyPersistLock.runExclusive(() async {
+    await _trimHistoryLocked(maxImages: maxImages, saveDir: saveDir);
     if (saveDir.isEmpty) return;
     final historyFile = File(p.join(saveDir, 'image_history.json'));
     if (!enabled) {
@@ -322,22 +402,6 @@ abstract class _NovelAiRepositoryCore {
         } catch (_) {}
       }
       return;
-    }
-
-    if (_history.length > maxImages) {
-      final removed = _history.sublist(maxImages);
-      _history.removeRange(maxImages, _history.length);
-      // 淘汰工作台原图缓存，但保留正式导出文件。
-      var evictedFromLru = false;
-      for (final image in removed) {
-        if (_lruImageCache.remove(image.id) != null) {
-          evictedFromLru = true;
-        }
-        await _deleteImageCache(image, saveDir);
-      }
-      if (evictedFromLru) {
-        _publishImageCache();
-      }
     }
 
     try {
@@ -561,9 +625,11 @@ abstract class _NovelAiRepositoryCore {
       originalFilePath: files.originalFilePath,
       isUnsaved: files.isUnsaved,
     );
-    if (enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-    }
+    await _finalizeHistoryUpdate(
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+    );
     return image;
   }
 
@@ -703,9 +769,11 @@ abstract class _NovelAiRepositoryCore {
           seed: effectiveSeed,
           isUnsaved: files.isUnsaved,
         );
-        if (enablePersistence && saveDir.isNotEmpty) {
-          await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-        }
+        await _finalizeHistoryUpdate(
+          saveDir: saveDir,
+          enablePersistence: enablePersistence,
+          maxImages: maxImages,
+        );
         yield NaiStreamProgress.finalResult(
           finalImage: rawFinal,
           generatedImage: generatedImage,
@@ -785,9 +853,11 @@ abstract class _NovelAiRepositoryCore {
       );
     }
 
-    if (enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-    }
+    await _finalizeHistoryUpdate(
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+    );
 
     return results;
   }

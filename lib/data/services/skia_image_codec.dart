@@ -55,6 +55,47 @@ Future<RawRgbaImage?> decodeToRawRgba(Uint8List bytes) async {
   }
 }
 
+ui.TargetImageSize _computeTargetImageSize(int width, int height, int maxSide) {
+  final longest = width > height ? width : height;
+  if (longest <= maxSide) {
+    return ui.TargetImageSize(width: width, height: height);
+  }
+  final scale = maxSide / longest;
+  return ui.TargetImageSize(
+    width: (width * scale).round().clamp(1, maxSide),
+    height: (height * scale).round().clamp(1, maxSide),
+  );
+}
+
+/// 解码图片并在解码阶段将最长边降采样到不超过 [maxSide]，返回 [ui.Image]。
+///
+/// 在 Impeller/Skia 下通过 `ui.instantiateImageCodecWithSize` 直接按目标尺寸解码，
+/// 避免先将 2K/4K 原图上传成超大 GPU 纹理再缩绘。调用方负责 `dispose()` 返回的图像。
+/// 输入为空、[maxSide] 非法或解码失败返回 null。
+Future<ui.Image?> decodeResizedImage(
+  Uint8List bytes, {
+  required int maxSide,
+}) async {
+  if (bytes.isEmpty || maxSide <= 0) return null;
+  ui.Codec? codec;
+  try {
+    // instantiateImageCodecWithSize 内部通过 ImageDescriptor.encoded 接管并释放 buffer，
+    // 不可重复调用 buffer.dispose()。
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (width, height) =>
+          _computeTargetImageSize(width, height, maxSide),
+    );
+    final frame = await codec.getNextFrame();
+    return frame.image;
+  } catch (_) {
+    return null;
+  } finally {
+    codec?.dispose();
+  }
+}
+
 /// 解码图片并一步缩放到最长边不超过 [maxSide] 的裸 RGBA。
 ///
 /// 在 Impeller 下通过 `ui.instantiateImageCodecWithSize` 先在解码阶段降采样，
@@ -63,43 +104,20 @@ Future<RawRgbaImage?> decodeToRawRgbaResized(
   Uint8List bytes, {
   required int maxSide,
 }) async {
-  if (bytes.isEmpty || maxSide <= 0) return null;
-  ui.Codec? codec;
+  final image = await decodeResizedImage(bytes, maxSide: maxSide);
+  if (image == null) return null;
   try {
-    // instantiateImageCodecWithSize 内部通过 ImageDescriptor.encoded 接管并释放 buffer
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    codec = await ui.instantiateImageCodecWithSize(
-      buffer,
-      getTargetSize: (width, height) {
-        final longest = width > height ? width : height;
-        if (longest <= maxSide) {
-          return ui.TargetImageSize(width: width, height: height);
-        }
-        final scale = maxSide / longest;
-        return ui.TargetImageSize(
-          width: (width * scale).round().clamp(1, maxSide),
-          height: (height * scale).round().clamp(1, maxSide),
-        );
-      },
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (data == null || data.lengthInBytes == 0) return null;
+    return RawRgbaImage(
+      rgba: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      width: image.width,
+      height: image.height,
     );
-    final frame = await codec.getNextFrame();
-    try {
-      final data = await frame.image.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      );
-      if (data == null || data.lengthInBytes == 0) return null;
-      return RawRgbaImage(
-        rgba: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        width: frame.image.width,
-        height: frame.image.height,
-      );
-    } finally {
-      frame.image.dispose();
-    }
   } catch (_) {
     return null;
   } finally {
-    codec?.dispose();
+    image.dispose();
   }
 }
 

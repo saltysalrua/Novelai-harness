@@ -1,4 +1,4 @@
-﻿part of 'novelai_repository.dart';
+part of 'novelai_repository.dart';
 
 /// AI 整图编辑批次结果 (支持图层拆分多 PNG 入史、SVG 旁路落盘与多轮会话 ID)
 class AiImageEditOutcome {
@@ -264,8 +264,12 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       outputModel: outputModel,
     );
 
-    if (persistHistoryNow && enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
+    if (persistHistoryNow) {
+      await _finalizeHistoryUpdate(
+        saveDir: saveDir,
+        enablePersistence: enablePersistence,
+        maxImages: maxImages,
+      );
     }
     return generatedImage;
   }
@@ -497,8 +501,12 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     final savedImages = persisted.whereType<NaiGeneratedImage>().toList(
       growable: false,
     );
-    if (savedImages.isNotEmpty && enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
+    if (savedImages.isNotEmpty) {
+      await _finalizeHistoryUpdate(
+        saveDir: saveDir,
+        enablePersistence: enablePersistence,
+        maxImages: maxImages,
+      );
     }
 
     // 分层 SVG 旁路导出到保存目录 (保留完整可编辑 <text>/<g> 矢量源码)

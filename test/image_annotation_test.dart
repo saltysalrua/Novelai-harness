@@ -2,8 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -276,6 +279,84 @@ void main() {
         expect(repo2.history.length, 1);
         expect(repo2.history.first.isImportedReference, isTrue);
         expect(repo2.history.first.params.prompt, '导入参考图');
+      },
+    );
+  });
+
+  group('Decode-time downsampling in codec & overlay renderers (Part 3)', () {
+    Uint8List makeSolidPng(int width, int height) {
+      final image = img.Image(width: width, height: height);
+      img.fill(image, color: img.ColorRgb8(80, 140, 200));
+      return Uint8List.fromList(img.encodePng(image, level: 1));
+    }
+
+    test(
+      'decodeResizedImage decodes 4096x6144 PNG directly at <= 1536px (<= 6.3 MB RGBA vs 106.9 MB native)',
+      () async {
+        final png4k = makeSolidPng(4096, 6144);
+        final decoded = await decodeResizedImage(png4k, maxSide: 1536);
+        expect(decoded, isNotNull);
+        try {
+          expect(decoded!.width, equals(1024));
+          expect(decoded.height, equals(1536));
+          final rgbaBytes = decoded.width * decoded.height * 4;
+          expect(rgbaBytes, equals(1024 * 1536 * 4));
+        } finally {
+          decoded?.dispose();
+        }
+
+        // Guard empty bytes, invalid maxSide, and corrupt data
+        expect(await decodeResizedImage(Uint8List(0), maxSide: 512), isNull);
+        expect(await decodeResizedImage(png4k, maxSide: 0), isNull);
+        expect(
+          await decodeResizedImage(
+            Uint8List.fromList([1, 2, 3, 4]),
+            maxSide: 512,
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'renderImageWithAnnotationOverlay and renderImageWithCharacterOverlay downsample 2K images and throw StateError on invalid bytes',
+      () async {
+        final png2k = makeSolidPng(2048, 3072);
+        final annResult = await renderImageWithAnnotationOverlay(png2k, [
+          ImageAnnotation.rect(
+            id: 'r1',
+            normalizedRect: const Rect.fromLTWH(0.1, 0.1, 0.4, 0.4),
+            note: 'test box',
+            colorIndex: 0,
+          ),
+        ], maxDimension: 1536);
+        expect(annResult.width, equals(1024));
+        expect(annResult.height, equals(1536));
+        expect(annResult.bytes, isNotEmpty);
+
+        final charResult = await renderImageWithCharacterOverlay(
+          png2k,
+          const NaiGenerationParams(prompt: '1girl'),
+          maxDimension: 1536,
+        );
+        expect(charResult.width, equals(1024));
+        expect(charResult.height, equals(1536));
+        expect(charResult.bytes, isNotEmpty);
+
+        await expectLater(
+          renderImageWithAnnotationOverlay(
+            Uint8List.fromList([0, 1, 2]),
+            const [],
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          renderImageWithCharacterOverlay(
+            Uint8List.fromList([0, 1, 2]),
+            const NaiGenerationParams(prompt: ''),
+          ),
+          throwsStateError,
+        );
       },
     );
   });

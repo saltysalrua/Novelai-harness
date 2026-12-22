@@ -674,9 +674,16 @@ class StudioViewModel extends ChangeNotifier
           );
           if (_disposed) return;
         }
-      } else if (!newConfig.enableImagePersistence &&
-          newConfig.saveDirectory.isNotEmpty) {
-        board.discardLayout();
+      } else {
+        await _repository.trimHistory(
+          maxImages: newConfig.maxPersistentImages,
+          saveDir: newConfig.saveDirectory,
+        );
+        if (_disposed) return;
+        if (!newConfig.enableImagePersistence &&
+            newConfig.saveDirectory.isNotEmpty) {
+          board.discardLayout();
+        }
       }
     }
 

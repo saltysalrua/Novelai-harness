@@ -84,6 +84,7 @@ class AgentHarness {
   final List<AgentMessage> _messages = [];
   late final List<AgentMessage> _messagesView = UnmodifiableListView(_messages);
   int _sendEpoch = 0;
+  int _messageListEpoch = 0;
   _HarnessRun? _activeRun;
 
   /// 中断等待中的模型流、退避和工具结果；已发出的外部副作用不能撤回。
@@ -275,6 +276,93 @@ class AgentHarness {
     );
   }
 
+  void _recordMessage(AgentMessage msg, {String? provider, String? model}) {
+    final rec = recorder;
+    if (rec == null) return;
+    final hasInlineImages =
+        (msg.role == AgentRole.user &&
+            msg.images.any((i) => i.hasInlineBase64)) ||
+        (msg.role == AgentRole.tool && msg.hasInlineImageBase64);
+    if (!hasInlineImages) {
+      rec.recordMessage(msg, provider: provider, model: model);
+      return;
+    }
+    final epoch = _messageListEpoch;
+    rec.recordMessage(
+      msg,
+      provider: provider,
+      model: model,
+      onAttachmentsExternalized: (externalized) {
+        _applyExternalizedAttachments(
+          expectedEpoch: epoch,
+          messageId: msg.id,
+          externalized: externalized,
+        );
+      },
+    );
+  }
+
+  void _applyExternalizedAttachments({
+    required int expectedEpoch,
+    required String messageId,
+    required ExternalizedMessageAttachments externalized,
+  }) {
+    if (expectedEpoch != _messageListEpoch || externalized.isEmpty) return;
+    var idx = -1;
+    for (var i = _messages.length - 1; i >= 0; i--) {
+      if (_messages[i].id == messageId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) return;
+
+    final existing = _messages[idx];
+    var replaced = false;
+
+    if (existing.role == AgentRole.user &&
+        externalized.userImagePaths.isNotEmpty &&
+        existing.images.isNotEmpty) {
+      final updatedImages = List<AgentMessageImage>.of(existing.images);
+      for (final entry in externalized.userImagePaths.entries) {
+        final imgIdx = entry.key;
+        final path = entry.value;
+        if (imgIdx < 0 || imgIdx >= updatedImages.length || path.isEmpty) {
+          continue;
+        }
+        final current = updatedImages[imgIdx];
+        if (!current.hasInlineBase64 && current.filePath == path) continue;
+        current.evictCachedBytes();
+        updatedImages[imgIdx] = AgentMessageImage(
+          base64: '',
+          mimeType: current.mimeType,
+          filePath: path,
+        );
+        replaced = true;
+      }
+      if (replaced) {
+        _messages[idx] = existing.copyWith(images: updatedImages);
+      }
+    } else if (existing.role == AgentRole.tool) {
+      final toolPath = externalized.toolImagePath;
+      if (toolPath != null &&
+          toolPath.isNotEmpty &&
+          (existing.hasInlineImageBase64 ||
+              existing.imageFilePath != toolPath)) {
+        existing.evictCachedImageBytes();
+        _messages[idx] = existing.copyWith(
+          clearImageBase64: true,
+          imageFilePath: toolPath,
+        );
+        replaced = true;
+      }
+    }
+
+    if (replaced) {
+      onContextChanged?.call();
+    }
+  }
+
   String _appendUserMessage(
     String text, {
     List<AgentMessageImage>? images,
@@ -294,7 +382,7 @@ class AgentHarness {
       imageEpoch: _sendEpoch,
     );
     _messages.add(msg);
-    recorder?.recordMessage(msg);
+    _recordMessage(msg);
     return msgId;
   }
 
@@ -433,7 +521,7 @@ class AgentHarness {
             waitCancellable: run.wait,
             onToolMessage: (toolMsg) {
               _messages.add(toolMsg);
-              recorder?.recordMessage(toolMsg);
+              _recordMessage(toolMsg);
             },
           );
           if (run.isCancelled) return;
@@ -522,12 +610,14 @@ class AgentHarness {
   }
 
   void restoreMessages(List<AgentMessage> messages) {
+    _messageListEpoch++;
     _messages.addAll(messages);
     _resetCompaction();
     _restoreReplyNumbers();
   }
 
   void setMessages(List<AgentMessage> messages) {
+    _messageListEpoch++;
     _messages.clear();
     _messages.addAll(messages);
     _resetCompaction();
@@ -550,6 +640,7 @@ class AgentHarness {
   }
 
   void _truncateKeeping(int keepCount) {
+    _messageListEpoch++;
     _invalidateCompaction();
     final sequence = _replySequence;
     if (keepCount < _messages.length) {
@@ -569,6 +660,7 @@ class AgentHarness {
   }
 
   void clearMessages() {
+    _messageListEpoch++;
     _messages.clear();
     _resetCompaction();
     recorder?.startNewSession();

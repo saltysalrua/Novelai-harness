@@ -246,7 +246,10 @@ class CanvasImageCard extends StatelessWidget {
                                       ? thumb
                                       : null);
 
+                            final canLoadFromDisk =
+                                diskPath != null && diskPath.isNotEmpty;
                             if (isSelected &&
+                                canLoadFromDisk &&
                                 (fullBytes == null || fullBytes.isEmpty)) {
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 viewModel.canvas.ensureImageLoaded(item);
@@ -254,6 +257,19 @@ class CanvasImageCard extends StatelessWidget {
                             }
 
                             final hasImage = displayBytes != null;
+                            if (!hasImage && !canLoadFromDisk) {
+                              return ColoredBox(
+                                color: context.colors.cardBackground,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 28,
+                                    color: context.colors.textSecondary
+                                        .withValues(alpha: 0.4),
+                                  ),
+                                ),
+                              );
+                            }
                             return AppSkeletonReveal(
                               isLoaded: hasImage,
                               enableBlur: false,
