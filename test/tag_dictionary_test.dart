@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:path/path.dart' as p;
@@ -473,5 +474,45 @@ quote_test\t100\t引号测试\t"quoted"\t0
         db.dispose();
       }
     });
+
+    test(
+      'tryOpenExistingDiskDbForTest logs readMetaFromInstalled when meta table is missing',
+      () async {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final tempDir = await Directory.systemTemp.createTemp('tagdict_meta_');
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        final dbPath = p.join(tempDir.path, 'legacy_no_meta.db');
+        final db = sqlite3.open(dbPath);
+        try {
+          buildTagDatabaseFromTsvForTest(db, '1girl\t100\t1个女孩\t\t0\n');
+          db.execute('DROP TABLE IF EXISTS meta');
+        } finally {
+          db.dispose();
+        }
+
+        final opened = TagDictionaryService.instance
+            .tryOpenExistingDiskDbForTest(dbPath);
+        expect(opened, isTrue);
+        expect(TagDictionaryService.instance.loadedFromInstalled, isFalse);
+        expect(
+          logged,
+          contains((
+            scope: 'TagDictionaryService',
+            operation: 'readMetaFromInstalled',
+          )),
+        );
+      },
+    );
   });
 }

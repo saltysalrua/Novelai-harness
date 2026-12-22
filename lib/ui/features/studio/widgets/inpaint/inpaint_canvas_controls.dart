@@ -84,7 +84,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       onSelectNext: ctrl.selectNextResult,
       onSelectCompareMode: ctrl.setCompareViewMode,
       onEditMask: () => ctrl.setReviewingResult(false),
-      onAdoptAsSource: () => ctrl.adoptActiveResultAsSource(),
+      onAdoptAsSource: ctrl.adoptActiveResultAsSource,
     );
   }
 

@@ -69,9 +69,9 @@ jobs:
         working-directory: cloudflare/prompt-library-sync
         run: npm ci
 
-      - name: Format check
+      - name: Lint & format check
         working-directory: cloudflare/prompt-library-sync
-        run: npm run format:check
+        run: npm run check
 
       - name: Run Worker tests
         working-directory: cloudflare/prompt-library-sync

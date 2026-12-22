@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
+import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -28,7 +29,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
@@ -36,9 +36,10 @@ import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
-part 'presets/presets_settings_draft.dart';
 part 'presets/presets_settings_actions.dart';
+part 'presets/presets_settings_draft.dart';
 
 /// Presets 页：预设选择、系统提示词、技能库与工具权限管理
 class PresetsSettingsTab extends StatefulWidget {

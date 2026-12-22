@@ -564,7 +564,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 label: l10n.libraryInboxStopOrganizing,
                 variant: AppActionButtonVariant.danger,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                onPressed: () => vm.inboxOrganizer.abort(),
+                onPressed: vm.inboxOrganizer.abort,
               ),
             ],
           ),

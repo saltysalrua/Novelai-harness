@@ -5,10 +5,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
-
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
@@ -17,6 +13,9 @@ import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 export 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 

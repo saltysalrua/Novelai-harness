@@ -7,8 +7,8 @@ import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
-import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:path/path.dart' as p;
 
 Uint8List _solidPng(int red, int green, int blue) {

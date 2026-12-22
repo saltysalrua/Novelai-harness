@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
 /// 全域云同步独立领域控制器 (Cloudflare Workers + D1, Protocol v2)
@@ -370,27 +371,19 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   /// 重新配置自动同步定时器（仅当自动同步启用且凭证/模块有效时启动）
   void reconfigureAutoSync({bool triggerImmediateIfEnabled = false}) {
-    _autoSyncPeriodicTimer?.cancel();
-    _autoSyncPeriodicTimer = null;
-
-    if (!canRunAutoSync) {
-      _autoSyncDebounceTimer?.cancel();
-      _autoSyncDebounceTimer = null;
-      _pendingAutoSync = false;
-      return;
-    }
-
-    final intervalMin = syncConfig.normalizedAutoSyncIntervalMinutes;
-    if (intervalMin > 0) {
-      _autoSyncPeriodicTimer = Timer.periodic(
-        Duration(minutes: intervalMin),
-        (_) => unawaited(_runAutoSync()),
-      );
-    }
-
-    if (triggerImmediateIfEnabled) {
-      unawaited(_runAutoSync(ignoreCooldown: true));
-    }
+    _autoSyncPeriodicTimer = AutoSyncTimerHelper.reconfigure(
+      currentPeriodicTimer: _autoSyncPeriodicTimer,
+      canRunAutoSync: canRunAutoSync,
+      intervalMinutes: syncConfig.normalizedAutoSyncIntervalMinutes,
+      onDisabled: () {
+        _autoSyncDebounceTimer?.cancel();
+        _autoSyncDebounceTimer = null;
+        _pendingAutoSync = false;
+      },
+      onPeriodicTrigger: _runAutoSync,
+      triggerImmediateIfEnabled: triggerImmediateIfEnabled,
+      onImmediateTrigger: () => _runAutoSync(ignoreCooldown: true),
+    );
   }
 
   /// 本地数据变更时调度一次防抖自动同步（严守防抖、冷却与退避保护）

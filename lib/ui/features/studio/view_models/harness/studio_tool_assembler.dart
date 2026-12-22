@@ -240,7 +240,7 @@ class StudioToolAssembler {
         repository: host.repository,
         configService: host.configService,
         onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
-        onGenerated: (image) => handleAgentGenerated(image),
+        onGenerated: handleAgentGenerated,
       ),
     );
     registry.register(

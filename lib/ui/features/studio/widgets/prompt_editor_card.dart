@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -7,7 +8,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
-import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';

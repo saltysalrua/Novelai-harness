@@ -1,13 +1,13 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
-import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 
 /// 待整理区后台整理时间线单条日志项（无状态、纯参数驱动）

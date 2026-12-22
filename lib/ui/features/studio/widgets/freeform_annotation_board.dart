@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -21,7 +23,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
 
 /// 画布中心基准点 (6000x6000 视口高性能画板)
 const double kBoardCanvasSize = 6000.0;

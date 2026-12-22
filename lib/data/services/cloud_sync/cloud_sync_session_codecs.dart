@@ -67,20 +67,16 @@ abstract final class _CloudSyncSessionCodecs {
     }
     try {
       final bytes = Uint8List.fromList(base64Decode(b64));
-      if (bytes.isEmpty)
+      if (bytes.isEmpty) {
         return '${CloudSyncCodecs.sessionOmittedImagePrefix}$mime';
+      }
       final hash = CloudSyncCodecs.sha256Bytes(bytes);
       metasByHash.putIfAbsent(
         hash,
         () => (hash: hash, sizeBytes: bytes.length),
       );
       if (collectBlobs) {
-        final ext = switch (mime.toLowerCase()) {
-          'image/jpeg' => 'jpg',
-          'image/webp' => 'webp',
-          'image/gif' => 'gif',
-          _ => 'png',
-        };
+        final ext = imageExtensionFromMimeType(mime);
         blobsByHash.putIfAbsent(
           hash,
           () => CloudPendingBlob(
@@ -105,69 +101,34 @@ abstract final class _CloudSyncSessionCodecs {
   }) {
     final blobsByHash = <String, CloudPendingBlob>{};
     final metasByHash = <String, SessionBlobMeta>{};
-    String stage1 = jsonl;
 
     // 1) 处理 Pi JSONL 中的结构化裸 Base64 图片块: {"type":"image","mimeType":"image/png","data":"<raw b64>"}
-    if (jsonl.contains('"image"')) {
-      final lines = jsonl.split('\n');
-      var changedAnyLine = false;
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (!line.contains('"image"')) continue;
-        final trimmed = line.trim();
-        if (trimmed.isEmpty || !trimmed.startsWith('{')) continue;
-        try {
-          final decoded = jsonDecode(trimmed);
-          if (decoded is! Map<String, dynamic>) continue;
-          final msg = decoded['message'];
-          if (msg is! Map<String, dynamic>) continue;
-          final content = msg['content'];
-          if (content is! List) continue;
-          var lineModified = false;
-          for (final part in content) {
-            if (part is! Map<String, dynamic>) continue;
-            if (part['type'] != 'image') continue;
-            final data = part['data'];
-            if (data is! String || data.isEmpty) continue;
-            if (data.startsWith(CloudSyncCodecs.sessionBlobPrefix) ||
-                data.startsWith(CloudSyncCodecs.sessionRawBlobPrefix) ||
-                data.startsWith(CloudSyncCodecs.sessionOmittedImagePrefix) ||
-                data.startsWith('data:')) {
-              continue;
-            }
-            final mime = (part['mimeType'] as String?)?.trim();
-            final effectiveMime = (mime != null && mime.isNotEmpty)
-                ? mime
-                : 'image/png';
-            part['data'] = _extractOrOmitBase64Image(
-              mime: effectiveMime,
-              b64: data,
-              includeImages: includeImages,
-              collectBlobs: collectBlobs,
-              blobPrefix: CloudSyncCodecs.sessionRawBlobPrefix,
-              blobsByHash: blobsByHash,
-              metasByHash: metasByHash,
-            );
-            lineModified = true;
-          }
-          if (lineModified) {
-            lines[i] = jsonEncode(decoded);
-            changedAnyLine = true;
-          }
-        } catch (error, stackTrace) {
-          // 非法 JSON 行保持原样，继续后续处理
-          DiagnosticLogger.logError(
-            scope: 'CloudSyncSessionCodecs',
-            operation: 'extractSessionImagesLine',
-            error: error,
-            stackTrace: stackTrace,
-          );
+    final stage1 = SessionTransferHelper.rewriteJsonlMessageImages(
+      jsonl,
+      linePreFilter: '"image"',
+      logScope: 'CloudSyncSessionCodecs',
+      logOperation: 'extractSessionImagesLine',
+      onImagePart: (part, effectiveMime) {
+        final data = part['data'];
+        if (data is! String || data.isEmpty) return false;
+        if (data.startsWith(CloudSyncCodecs.sessionBlobPrefix) ||
+            data.startsWith(CloudSyncCodecs.sessionRawBlobPrefix) ||
+            data.startsWith(CloudSyncCodecs.sessionOmittedImagePrefix) ||
+            data.startsWith('data:')) {
+          return false;
         }
-      }
-      if (changedAnyLine) {
-        stage1 = lines.join('\n');
-      }
-    }
+        part['data'] = _extractOrOmitBase64Image(
+          mime: effectiveMime,
+          b64: data,
+          includeImages: includeImages,
+          collectBlobs: collectBlobs,
+          blobPrefix: CloudSyncCodecs.sessionRawBlobPrefix,
+          blobsByHash: blobsByHash,
+          metasByHash: metasByHash,
+        );
+        return true;
+      },
+    );
 
     // 2) 兼容处理文本/JSON 中可能出现的 data:image/...;base64,... URI
     final processed = stage1.replaceAllMapped(

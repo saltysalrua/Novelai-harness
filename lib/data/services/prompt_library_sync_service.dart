@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart'
     show LocalPreviewHashInfo;
@@ -407,29 +409,11 @@ class PromptLibrarySyncService {
 
       final repaired = repairById[local.id];
       if (repaired != null) {
-        final previewPath = repaired.previewHash != null
-            ? (hashToLocalPath[repaired.previewHash!] ?? local.previewImagePath)
-            : local.previewImagePath;
-        final hydrated = repaired.toLocalEntry(
-          previewImagePath: previewPath,
-          resolveImagePath: (h) => hashToLocalPath[h],
-        );
         mergedEntries.add(
-          local.copyWith(
-            series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
-            previewImagePath: previewPath,
-            characterPrompts: hydrated.characterPrompts.isNotEmpty
-                ? hydrated.characterPrompts
-                : local.characterPrompts,
-            linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
-                ? hydrated.linkedEntryIds
-                : local.linkedEntryIds,
-            preciseReferences: hydrated.preciseReferences.isNotEmpty
-                ? hydrated.preciseReferences
-                : local.preciseReferences,
-            vibeReferences: hydrated.vibeReferences.isNotEmpty
-                ? hydrated.vibeReferences
-                : local.vibeReferences,
+          CloudSyncTransport.hydrateRepairedPromptComboEntry(
+            local: local,
+            repaired: repaired,
+            hashToLocalPath: hashToLocalPath,
           ),
         );
         continue;
@@ -438,24 +422,11 @@ class PromptLibrarySyncService {
       mergedEntries.add(local);
     }
 
-    final newFromRemote =
-        plan.pulledActive
-            .where((r) => !existingIds.contains(r.id))
-            .toList(growable: false)
-          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-
-    final prepended = <PromptComboEntry>[];
-    for (final remote in newFromRemote) {
-      final previewPath = remote.previewHash != null
-          ? hashToLocalPath[remote.previewHash!]
-          : null;
-      prepended.add(
-        remote.toLocalEntry(
-          previewImagePath: previewPath,
-          resolveImagePath: (h) => hashToLocalPath[h],
-        ),
-      );
-    }
+    final prepended = CloudSyncTransport.buildPrependedRemotePromptComboEntries(
+      pulledActive: plan.pulledActive,
+      existingIds: existingIds,
+      hashToLocalPath: hashToLocalPath,
+    );
 
     final finalEntries = [...prepended, ...mergedEntries];
     final syncedAt = DateTime.now().toUtc();
@@ -727,20 +698,8 @@ class PromptLibrarySyncService {
     Map<String, String>? extra,
   }) => CloudSyncTransport.authHeaders(config.token, extra: extra);
 
-  Future<T> _withClient<T>(
-    Future<T> Function(http.Client client) action,
-  ) async {
-    final injected = _injectedClient;
-    if (injected != null) {
-      return action(injected);
-    }
-    final client = http.Client();
-    try {
-      return await action(client);
-    } finally {
-      client.close();
-    }
-  }
+  Future<T> _withClient<T>(Future<T> Function(http.Client client) action) =>
+      CloudSyncTransport.withHttpClient(_injectedClient, action);
 
   Map<String, dynamic> _decodeJsonResponse(http.Response resp) =>
       CloudSyncTransport.decodeJsonResponse(resp);
@@ -846,12 +805,7 @@ class PromptLibrarySyncService {
         }
 
         final uri = config.resolveApiUri('/api/images/$hash')!;
-        final mime = switch (source.ext) {
-          'jpg' || 'jpeg' => 'image/jpeg',
-          'webp' => 'image/webp',
-          'gif' => 'image/gif',
-          _ => 'image/png',
-        };
+        final mime = imageMimeFromExtension(source.ext);
         final resp = await client
             .put(
               uri,

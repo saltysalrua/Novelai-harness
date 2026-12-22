@@ -5,8 +5,8 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/load_skill_tool.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
+import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
@@ -232,7 +232,7 @@ void main() {
 
     test('LoadSkillTool loads built-in skill successfully', () async {
       final tool = LoadSkillTool(
-        skillResolver: (name) => BuiltinSkills.findById(name),
+        skillResolver: BuiltinSkills.findById,
         availableSkillIds: () => BuiltinSkills.all.map((s) => s.id).toList(),
       );
       final result = await tool.execute('call_1', {
@@ -274,7 +274,7 @@ void main() {
 
     test('LoadSkillTool returns error for unknown skill', () async {
       final tool = LoadSkillTool(
-        skillResolver: (name) => BuiltinSkills.findById(name),
+        skillResolver: BuiltinSkills.findById,
         availableSkillIds: () => BuiltinSkills.all.map((s) => s.id).toList(),
       );
       final result = await tool.execute('call_2', {
@@ -294,7 +294,7 @@ void main() {
           if (skill == null || !enabled.contains(skill.id)) return null;
           return skill;
         },
-        availableSkillIds: () => enabled.toList(),
+        availableSkillIds: enabled.toList,
       );
       final result = await tool.execute('call_3', {
         'skill_name': 'v5-architect',
@@ -306,7 +306,7 @@ void main() {
 
     test('LoadSkillTool loads multiple skills in one call', () async {
       final tool = LoadSkillTool(
-        skillResolver: (name) => BuiltinSkills.findById(name),
+        skillResolver: BuiltinSkills.findById,
         availableSkillIds: () => BuiltinSkills.all.map((s) => s.id).toList(),
       );
 
@@ -329,7 +329,7 @@ void main() {
       'LoadSkillTool reports error when no requested skill exists',
       () async {
         final tool = LoadSkillTool(
-          skillResolver: (name) => BuiltinSkills.findById(name),
+          skillResolver: BuiltinSkills.findById,
           availableSkillIds: () => BuiltinSkills.all.map((s) => s.id).toList(),
         );
 

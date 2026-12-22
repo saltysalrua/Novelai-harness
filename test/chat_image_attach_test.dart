@@ -1,18 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
-import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
-import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+
+import 'helpers/fake_agent_harness.dart';
+import 'helpers/test_png_fixtures.dart';
 
 Widget _buildTestApp(Widget child) => MaterialApp(
   locale: const Locale('zh'),
@@ -21,51 +23,8 @@ Widget _buildTestApp(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 
-/// 1x1 透明 PNG
-const String _tinyPngBase64 =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-
-class _MockLlmProvider extends LlmProvider {
-  List<AgentMessage>? lastMessages;
-
-  @override
-  String get modelId => 'mock-model';
-
-  @override
-  Stream<HarnessEvent> streamChat({
-    required List<AgentMessage> messages,
-    required List<AgentTool> tools,
-    double temperature = 0.7,
-    String? promptCacheKey,
-  }) async* {
-    lastMessages = messages;
-    yield ContentDeltaEvent('收到图片');
-  }
-}
-
-class _MockSessionRecorder implements SessionRecorder {
-  final List<AgentMessage> recorded = [];
-
-  @override
-  String? get sessionId => null;
-
-  @override
-  void recordMessage(AgentMessage message, {String? provider, String? model}) {
-    recorded.add(message);
-  }
-
-  @override
-  void recordModelChange(String provider, String modelId) {}
-
-  @override
-  void recordThinkingLevelChange(String level) {}
-
-  @override
-  void startNewSession() {}
-
-  @override
-  void rewindToMessageCount(int keepCount) {}
-}
+MockLlmProvider _createMockProvider() =>
+    MockLlmProvider((_, _) => [ContentDeltaEvent('收到图片')]);
 
 void main() {
   group('AgentMessage 用户图片多模态序列化', () {
@@ -75,7 +34,7 @@ void main() {
         role: AgentRole.user,
         content: '看这张图',
         images: [
-          const AgentMessageImage(base64: _tinyPngBase64),
+          const AgentMessageImage(base64: kTinyPngBase64),
           const AgentMessageImage(base64: 'AAAA', mimeType: 'image/jpeg'),
         ],
       );
@@ -88,7 +47,7 @@ void main() {
       expect(blocks[0], {'type': 'text', 'text': '看这张图'});
       expect(blocks[1], {
         'type': 'image_url',
-        'image_url': {'url': 'data:image/png;base64,$_tinyPngBase64'},
+        'image_url': {'url': 'data:image/png;base64,$kTinyPngBase64'},
       });
       expect(blocks[2], {
         'type': 'image_url',
@@ -101,7 +60,7 @@ void main() {
         id: 'u2',
         role: AgentRole.user,
         content: '',
-        images: [const AgentMessageImage(base64: _tinyPngBase64)],
+        images: [const AgentMessageImage(base64: kTinyPngBase64)],
       );
 
       final blocks = msg.toOpenAiJson()['content'] as List<dynamic>;
@@ -129,8 +88,8 @@ void main() {
 
   group('AgentHarness 图片附件发送', () {
     test('send 携带图片进入用户消息并透传给 Provider', () async {
-      final provider = _MockLlmProvider();
-      final recorder = _MockSessionRecorder();
+      final provider = _createMockProvider();
+      final recorder = MockSessionRecorder();
       final harness = AgentHarness(
         tools: ToolRegistry(),
         provider: provider,
@@ -146,7 +105,7 @@ void main() {
       final events = await harness
           .send(
             '看这张图',
-            images: [const AgentMessageImage(base64: _tinyPngBase64)],
+            images: [const AgentMessageImage(base64: kTinyPngBase64)],
           )
           .toList();
 
@@ -168,8 +127,8 @@ void main() {
     });
 
     test('纯图片空文本消息允许发送', () async {
-      final provider = _MockLlmProvider();
-      final recorder = _MockSessionRecorder();
+      final provider = _createMockProvider();
+      final recorder = MockSessionRecorder();
       final harness = AgentHarness(
         tools: ToolRegistry(),
         provider: provider,
@@ -183,7 +142,7 @@ void main() {
       );
 
       await harness
-          .send('', images: [const AgentMessageImage(base64: _tinyPngBase64)])
+          .send('', images: [const AgentMessageImage(base64: kTinyPngBase64)])
           .toList();
 
       final userMsg = recorder.recorded.firstWhere(
@@ -194,7 +153,7 @@ void main() {
     });
 
     test('空文本且无图片时不发送', () async {
-      final provider = _MockLlmProvider();
+      final provider = _createMockProvider();
       final harness = AgentHarness(
         tools: ToolRegistry(),
         provider: provider,
@@ -236,7 +195,7 @@ void main() {
           role: AgentRole.user,
           content: '按这张图画',
           images: [
-            const AgentMessageImage(base64: _tinyPngBase64),
+            const AgentMessageImage(base64: kTinyPngBase64),
             const AgentMessageImage(base64: 'AAAA', mimeType: 'image/jpeg'),
           ],
         ),
@@ -255,7 +214,7 @@ void main() {
       expect(restoredUser.role, AgentRole.user);
       expect(restoredUser.content, '按这张图画');
       expect(restoredUser.images.length, 2);
-      expect(restoredUser.images.first.base64, _tinyPngBase64);
+      expect(restoredUser.images.first.base64, kTinyPngBase64);
       expect(restoredUser.images.first.mimeType, 'image/png');
       expect(restoredUser.images[1].mimeType, 'image/jpeg');
 
@@ -268,7 +227,7 @@ void main() {
       final content = (userLine['message'] as Map)['content'] as List<dynamic>;
       expect(content.first['type'], 'text');
       expect(content[1]['type'], 'image');
-      expect(content[1]['data'], _tinyPngBase64);
+      expect(content[1]['data'], kTinyPngBase64);
     });
 
     test('无图片用户消息落盘格式不变', () async {
@@ -300,7 +259,7 @@ void main() {
           content: '画板截图已返回',
           toolCallId: 'c1',
           toolName: 'view_canvas_image',
-          imageBase64: _tinyPngBase64,
+          imageBase64: kTinyPngBase64,
         ),
       );
       await service.flush();
@@ -311,7 +270,7 @@ void main() {
         (m) => m.role == AgentRole.tool,
       );
       expect(restoredTool.content, '画板截图已返回');
-      expect(restoredTool.imageBase64, _tinyPngBase64);
+      expect(restoredTool.imageBase64, kTinyPngBase64);
       expect(restoredTool.imageMimeType, 'image/png');
 
       // 落盘行确实是 text + image 内容块形态
@@ -325,7 +284,7 @@ void main() {
       final content = (toolLine['message'] as Map)['content'] as List<dynamic>;
       expect(content.first['type'], 'text');
       expect(content[1]['type'], 'image');
-      expect(content[1]['data'], _tinyPngBase64);
+      expect(content[1]['data'], kTinyPngBase64);
     });
   });
 
@@ -338,7 +297,7 @@ void main() {
               id: 'u1',
               role: AgentRole.user,
               content: '看这张图',
-              images: const [AgentMessageImage(base64: _tinyPngBase64)],
+              images: const [AgentMessageImage(base64: kTinyPngBase64)],
             ),
           ),
         ),
@@ -367,7 +326,7 @@ void main() {
     });
 
     test('真实 base64 PNG (1x1 透明图) 解析', () {
-      final size = probeImageHeaderSize(base64Decode(_tinyPngBase64));
+      final size = probeImageHeaderSize(base64Decode(kTinyPngBase64));
       expect(size, isNotNull);
       expect(size!.width, 1);
       expect(size.height, 1);
@@ -438,7 +397,7 @@ void main() {
                 role: AgentRole.tool,
                 toolName: 'view_canvas_image',
                 content: '已查看画板图片',
-                imageBase64: _tinyPngBase64,
+                imageBase64: kTinyPngBase64,
               ),
             ),
           ),

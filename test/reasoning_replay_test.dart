@@ -15,27 +15,9 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 
-class _LookupTool extends AgentTool {
-  const _LookupTool()
-    : super(
-        name: 'lookup',
-        label: 'Lookup',
-        description: 'Look up a value.',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'q': {'type': 'string'},
-          },
-          'required': ['q'],
-        },
-      );
+import 'helpers/fake_agent_harness.dart';
 
-  @override
-  Future<ToolResult> execute(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) async => ToolResult(toolCallId: toolCallId, content: '${args['q']}');
-}
+typedef _LookupTool = LookupTestTool;
 
 class _EchoTool extends AgentTool {
   _EchoTool()

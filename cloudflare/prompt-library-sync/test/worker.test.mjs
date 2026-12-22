@@ -1,8 +1,8 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
 import worker, { handleRequest } from '../src/worker.js';
 
 const schemaSql = fs.readFileSync(
@@ -1124,7 +1124,7 @@ function createInstrumentedD1(baseDb) {
     },
     batch(statements) {
       stats.batchSizes.push(statements.length);
-      const rawStatements = statements.map((s) => (s && s._raw ? s._raw : s));
+      const rawStatements = statements.map((s) => s?._raw ?? s);
       return track('batch', () => baseDb.batch(rawStatements));
     },
   };

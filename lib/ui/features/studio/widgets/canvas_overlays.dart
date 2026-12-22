@@ -905,8 +905,8 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
               tier: iconOnly ? AppTactileTier.micro : AppTactileTier.button,
               hapticTier: AppHapticTier.medium,
               onTap: isGenerating
-                  ? () => viewModel.abortGeneration()
-                  : () => viewModel.generateImage(),
+                  ? viewModel.abortGeneration
+                  : viewModel.generateImage,
               child: AnimatedContainer(
                 duration: AppMotion.resolveDuration(
                   context,

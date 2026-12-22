@@ -172,7 +172,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
                     ? _draft.maxPersistentImages
                     : 50,
                 items: const [20, 50, 100, 200, 500],
-                labelOf: (count) => l10n.settingsImageCount(count),
+                labelOf: l10n.settingsImageCount,
                 width: SettingsMetrics.dropdownWidth,
                 height: SettingsMetrics.controlHeight,
                 onChanged: (count) =>

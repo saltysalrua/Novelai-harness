@@ -3,16 +3,18 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 part 'tag_dictionary_worker.dart';
 
@@ -58,6 +60,11 @@ class TagDictionaryService {
   /// 主线程零全表滞留：始终为 0
   @visibleForTesting
   int get retainedMainEntryCount => 0;
+
+  /// 测试入口：直接验证磁盘 SQLite 词库打开与 meta 读取降级路径
+  @visibleForTesting
+  bool tryOpenExistingDiskDbForTest(String dbPath) =>
+      _tryOpenExistingDiskDb(dbPath);
 
   /// 是否已直接加载磁盘中已安装的在线更新词库
   bool get loadedFromInstalled => _loadedFromInstalled;
@@ -175,7 +182,14 @@ class TagDictionaryService {
         if (metaRows.isNotEmpty) {
           fromInstalled = metaRows.first['value'] == '1';
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryService',
+          operation: 'readMetaFromInstalled',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
 
       _swapDb(db, total, fromInstalled: fromInstalled);
       return true;

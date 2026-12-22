@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -7,10 +6,10 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 
 /// 用户通过 `/sys` 注入的中段系统指令卡片
 class SystemInstructionRow extends StatelessWidget {

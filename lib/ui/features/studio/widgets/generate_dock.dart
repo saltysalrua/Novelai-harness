@@ -123,8 +123,8 @@ class GenerateDock extends StatelessWidget {
                             ? null
                             : () => viewModel.inpaint.executeInpaint())
                       : (viewModel.isGenerating
-                            ? () => viewModel.abortGeneration()
-                            : () => viewModel.generateImage());
+                            ? viewModel.abortGeneration
+                            : viewModel.generateImage);
                   final isEnabled = onTap != null;
                   final effectiveBg = isEnabled
                       ? buttonBg

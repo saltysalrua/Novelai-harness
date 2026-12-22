@@ -407,12 +407,11 @@ extension _ImageEditMediaResolverExt on ImageEditService {
       final rawFormat = (item['output_format'] as String? ?? '')
           .trim()
           .toLowerCase();
-      final mime = switch (rawFormat) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'webp' => 'image/webp',
-        'png' => 'image/png',
-        _ => (item['mime_type'] as String?) ?? 'image/png',
-      };
+      final mime = imageMimeFromExtension(
+        rawFormat,
+        includeGif: false,
+        fallback: (item['mime_type'] as String?) ?? 'image/png',
+      );
 
       final url = (item['url'] as String?)?.trim() ?? '';
       final b64 = (item['b64_json'] as String?)?.trim() ?? '';

@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 
 /// 多协议 HTTP 传输、缓存降级与 SSE/JSON 共用执行辅助工具。
 class ProviderHttpTransport {

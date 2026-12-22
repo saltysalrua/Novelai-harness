@@ -211,7 +211,10 @@ abstract final class SessionAttachmentGc {
   }
 
   /// 从会话文件名或首行 session 头提取 sessionId
-  static String? extractSessionIdFromFile(File file) {
+  static String? extractSessionIdFromFile(
+    File file, {
+    String logScope = 'SessionAttachmentGc',
+  }) {
     final base = p.basenameWithoutExtension(file.path);
     if (base.contains('_')) {
       return base.substring(base.indexOf('_') + 1);
@@ -224,7 +227,7 @@ abstract final class SessionAttachmentGc {
       }
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
-        scope: 'SessionAttachmentGc',
+        scope: logScope,
         operation: 'extractSessionIdFromFile',
         error: error,
         stackTrace: stackTrace,

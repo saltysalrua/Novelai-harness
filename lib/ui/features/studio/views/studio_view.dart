@@ -4,11 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pasteboard/pasteboard.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -16,9 +16,9 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_keep_alive_page.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
-import 'package:novelai_harness/ui/core/widgets/app_keep_alive_page.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -38,10 +38,10 @@ import 'package:novelai_harness/ui/features/studio/widgets/notification_center_p
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
-import 'package:novelai_harness/ui/core/focus_utils.dart';
+import 'package:pasteboard/pasteboard.dart';
 
-part 'studio_view_shortcuts.dart';
 part 'studio_view_mobile_chrome.dart';
+part 'studio_view_shortcuts.dart';
 
 class StudioView extends StatefulWidget {
   const StudioView({super.key, this.initialConfig});
@@ -532,8 +532,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
                           child: ImageCanvasCard(
                             compact: true,
                             viewModel: _viewModel,
-                            onSentToInpaint: () =>
-                                _openMobileInpaintFromStage(),
+                            onSentToInpaint: _openMobileInpaintFromStage,
                             activeComposerTab: _mobileComposerTab,
                             onOpenComposer: (tab) =>
                                 _openMobileComposer(tab: tab),

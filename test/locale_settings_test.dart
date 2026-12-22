@@ -70,9 +70,7 @@ void main() {
   });
 
   group('AppLocaleController', () {
-    setUp(() {
-      AppLocaleController.instance.resetForTest();
-    });
+    setUp(AppLocaleController.instance.resetForTest);
 
     test('偏好枚举映射到 Locale (system → null 跟随系统)', () {
       expect(

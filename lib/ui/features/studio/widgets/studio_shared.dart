@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/context_l10n.dart';
 
 /// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫，非主题语义色)
 Color characterGenderColor(NaiCharacterGender gender) => switch (gender) {

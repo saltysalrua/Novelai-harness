@@ -3,13 +3,12 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// 会话目录元数据缓存与列表扫描协作者
 class SessionDirectoryIndex {
