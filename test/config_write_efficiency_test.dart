@@ -760,6 +760,26 @@ void main() {
         expect(rawSecrets['novelai_key'], 'TEST_KEY_NEW');
       },
     );
+
+    test('readAll() 抛异常时降级逐 key 读取，单条损坏不波及其他凭证且保留告警', () async {
+      final rawSecrets = <String, String>{
+        'novelai_key': 'TEST_NAI_KEY_INTACT',
+        'novelai_cloud_sync_e2ee_passphrase': 'TEST_E2EE_INTACT',
+        'novelai_anysearch_api_key': 'CORRUPTED',
+      };
+      final secretStore = _InMemorySecretStore(rawSecrets)
+        ..failReadAll = true
+        ..failingReadKeys.add('novelai_anysearch_api_key');
+      final service = ConfigService(secretStore: secretStore);
+
+      final loaded = await service.loadConfig();
+      expect(secretStore.readAllCount, 1);
+      expect(secretStore.readCount, greaterThan(0));
+      expect(service.secretStoreWarning, isNotNull);
+      expect(loaded.novelAiKey, 'TEST_NAI_KEY_INTACT');
+      expect(loaded.cloudSyncE2eePassphrase, 'TEST_E2EE_INTACT');
+      expect(loaded.anySearchApiKey, isEmpty);
+    });
   });
 }
 
@@ -772,6 +792,8 @@ class _InMemorySecretStore implements SecretStore {
   int writeCount = 0;
   int deleteCount = 0;
   bool failNextWrite = false;
+  bool failReadAll = false;
+  final Set<String> failingReadKeys = <String>{};
 
   void resetCounts() {
     readCount = 0;
@@ -783,12 +805,18 @@ class _InMemorySecretStore implements SecretStore {
   @override
   Future<String?> read(String key) async {
     readCount++;
+    if (failingReadKeys.contains(key)) {
+      throw SecretStoreException('simulated corrupted key: $key');
+    }
     return _store[key];
   }
 
   @override
   Future<Map<String, String>> readAll() async {
     readAllCount++;
+    if (failReadAll) {
+      throw const SecretStoreException('simulated readAll corruption');
+    }
     return Map<String, String>.of(_store);
   }
 

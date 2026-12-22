@@ -329,15 +329,27 @@ class _TagDictionarySearchWorker {
     final errorPort = ReceivePort();
     final readyCompleter = Completer<SendPort>();
 
-    final isolate = await Isolate.spawn<SendPort>(
-      _tagDictWorkerMain,
-      receivePort.sendPort,
-      onExit: exitPort.sendPort,
-      onError: errorPort.sendPort,
-      debugName: 'TagDictionarySearchWorker',
-    );
-
     _TagDictionarySearchWorker? worker;
+    var terminatedEarly = false;
+    Object? earlyError;
+
+    void handleTermination([Object? err]) {
+      final error = err ?? StateError('TagDictionarySearchWorker exited');
+      if (!readyCompleter.isCompleted) {
+        readyCompleter.completeError(error);
+      }
+      final active = worker;
+      if (active == null) {
+        terminatedEarly = true;
+        earlyError ??= error;
+        return;
+      }
+      if (!active._closed) {
+        active._closeInternal(error: error);
+        onUnexpectedExit?.call();
+      }
+    }
+
     receivePort.listen((message) {
       if (!readyCompleter.isCompleted && message is SendPort) {
         readyCompleter.complete(message);
@@ -359,27 +371,38 @@ class _TagDictionarySearchWorker {
         }
       }
     });
-
-    final sendPort = await readyCompleter.future;
-    worker = _TagDictionarySearchWorker._(
-      isolate,
-      sendPort,
-      receivePort,
-      exitPort,
-      errorPort,
-    );
-
-    void handleTermination([Object? err]) {
-      if (worker!._closed) return;
-      worker._closeInternal(
-        error: err ?? StateError('TagDictionarySearchWorker exited'),
-      );
-      onUnexpectedExit?.call();
-    }
-
     exitPort.listen((_) => handleTermination());
     errorPort.listen((err) => handleTermination(err));
-    return worker;
+
+    Isolate? isolate;
+    try {
+      isolate = await Isolate.spawn<SendPort>(
+        _tagDictWorkerMain,
+        receivePort.sendPort,
+        onExit: exitPort.sendPort,
+        onError: errorPort.sendPort,
+        debugName: 'TagDictionarySearchWorker',
+      );
+      final sendPort = await readyCompleter.future;
+      if (terminatedEarly) {
+        throw earlyError ??
+            StateError('TagDictionarySearchWorker exited during startup');
+      }
+      worker = _TagDictionarySearchWorker._(
+        isolate,
+        sendPort,
+        receivePort,
+        exitPort,
+        errorPort,
+      );
+      return worker;
+    } catch (_) {
+      receivePort.close();
+      exitPort.close();
+      errorPort.close();
+      isolate?.kill(priority: Isolate.immediate);
+      rethrow;
+    }
   }
 
   Future<Object?> _send(Map<String, Object?> request) {

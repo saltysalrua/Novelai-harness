@@ -238,18 +238,31 @@ class _WorkerTagTranslator {
 
   void sync({required String? dbPath, required int revision}) {
     if (_openedPath == dbPath && _openedRevision == revision) return;
-    dispose();
+    closeHandle();
+    _lru.clear();
     _openedPath = dbPath;
     _openedRevision = revision;
-    if (dbPath != null && dbPath.isNotEmpty && File(dbPath).existsSync()) {
-      try {
-        final db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-        db.execute('PRAGMA cache_size = -1024;');
-        _stmt = db.prepare('SELECT zh FROM tags WHERE tag_spaced = ? LIMIT 1');
-        _db = db;
-      } catch (_) {
-        dispose();
-      }
+  }
+
+  void _ensureOpen() {
+    if (_stmt != null) return;
+    final dbPath = _openedPath;
+    if (dbPath == null || dbPath.isEmpty || !File(dbPath).existsSync()) {
+      return;
+    }
+    try {
+      final db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
+      db.execute('PRAGMA cache_size = -1024;');
+      _stmt = db.prepare('SELECT zh FROM tags WHERE tag_spaced = ? LIMIT 1');
+      _db = db;
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'open tag dictionary database',
+        error: e,
+        stackTrace: st,
+      );
+      closeHandle();
     }
   }
 
@@ -263,6 +276,7 @@ class _WorkerTagTranslator {
       if (cached != null) return cached;
       return naiYearTagTranslation(key);
     }
+    _ensureOpen();
     final stmt = _stmt;
     String? zh;
     if (stmt != null) {
@@ -291,8 +305,9 @@ class _WorkerTagTranslator {
     return naiYearTagTranslation(key);
   }
 
-  void dispose() {
-    _lru.clear();
+  /// 仅释放底层 SQLite 句柄与预编译语句，保留同一 revision 下的 LRU 缓存
+  /// 避免在 Windows 下持久锁住 `danbooru_dict.db` 阻塞词库热替换
+  void closeHandle() {
     try {
       _stmt?.dispose();
     } catch (e, st) {
@@ -315,6 +330,11 @@ class _WorkerTagTranslator {
       );
     }
     _db = null;
+  }
+
+  void dispose() {
+    _lru.clear();
+    closeHandle();
     _openedPath = null;
     _openedRevision = -1;
   }
@@ -331,21 +351,11 @@ class _PromptLibraryVectorWorker {
     required this._responsePort,
     required this._errorPort,
     required this._exitPort,
+    required this._errorSub,
+    required this._exitSub,
     required this._onUnexpectedExit,
   }) {
     _responseSub = _responsePort.listen(_handleResponse);
-    _errorSub = _errorPort.listen((Object? err) {
-      _failAllPending(StateError('PromptLibraryVector worker error: $err'));
-      _handleUnexpectedExit();
-    });
-    _exitSub = _exitPort.listen((Object? _) {
-      if (!_disposed) {
-        _failAllPending(
-          StateError('PromptLibraryVector worker exited unexpectedly'),
-        );
-        _handleUnexpectedExit();
-      }
-    });
   }
 
   final Isolate _isolate;
@@ -356,8 +366,8 @@ class _PromptLibraryVectorWorker {
   final void Function() _onUnexpectedExit;
 
   late final StreamSubscription<Object?> _responseSub;
-  late final StreamSubscription<Object?> _errorSub;
-  late final StreamSubscription<Object?> _exitSub;
+  final StreamSubscription<Object?> _errorSub;
+  final StreamSubscription<Object?> _exitSub;
 
   final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
   int _nextId = 1;
@@ -373,8 +383,45 @@ class _PromptLibraryVectorWorker {
     final responsePort = ReceivePort();
     final errorPort = ReceivePort();
     final exitPort = ReceivePort();
+    final readyCompleter = Completer<SendPort>();
+
+    _PromptLibraryVectorWorker? worker;
+    var terminatedEarly = false;
+    Object? earlyError;
+
+    void handleTermination(Object error) {
+      if (!readyCompleter.isCompleted) {
+        readyCompleter.completeError(error);
+      }
+      final active = worker;
+      if (active == null) {
+        terminatedEarly = true;
+        earlyError ??= error;
+        return;
+      }
+      if (!active._disposed) {
+        active._failAllPending(error);
+        active._handleUnexpectedExit();
+      }
+    }
+
+    final initSub = initPort.listen((Object? message) {
+      if (!readyCompleter.isCompleted && message is SendPort) {
+        readyCompleter.complete(message);
+      }
+    });
+    final errorSub = errorPort.listen((Object? err) {
+      handleTermination(StateError('PromptLibraryVector worker error: $err'));
+    });
+    final exitSub = exitPort.listen((Object? _) {
+      handleTermination(
+        StateError('PromptLibraryVector worker exited unexpectedly'),
+      );
+    });
+
+    Isolate? isolate;
     try {
-      final isolate = await Isolate.spawn(
+      isolate = await Isolate.spawn(
         _promptLibraryVectorWorkerMain,
         (
           initPort: initPort.sendPort,
@@ -385,21 +432,33 @@ class _PromptLibraryVectorWorker {
         onExit: exitPort.sendPort,
         debugName: 'PromptLibraryVectorWorker',
       );
-      final commandPort = (await initPort.first) as SendPort;
+      final commandPort = await readyCompleter.future;
+      await initSub.cancel();
       initPort.close();
-      return _PromptLibraryVectorWorker._(
+      if (terminatedEarly) {
+        throw earlyError ??
+            StateError('PromptLibraryVector worker exited during startup');
+      }
+      worker = _PromptLibraryVectorWorker._(
         isolate: isolate,
         commandPort: commandPort,
         responsePort: responsePort,
         errorPort: errorPort,
         exitPort: exitPort,
+        errorSub: errorSub,
+        exitSub: exitSub,
         onUnexpectedExit: onUnexpectedExit,
       );
+      return worker;
     } catch (_) {
+      unawaited(initSub.cancel());
+      unawaited(errorSub.cancel());
+      unawaited(exitSub.cancel());
       initPort.close();
       responsePort.close();
       errorPort.close();
       exitPort.close();
+      isolate?.kill(priority: Isolate.immediate);
       rethrow;
     }
   }
@@ -635,6 +694,11 @@ class _PromptLibraryVectorWorker {
       'records': records,
       'replaceModel': replaceModel,
     });
+  }
+
+  Future<void> closeTagDict() async {
+    if (_disposed) return;
+    await _call<bool>(const <String, Object?>{'op': 'closeTagDict'});
   }
 
   void releaseMemoryCache() {
@@ -885,6 +949,10 @@ void _promptLibraryVectorWorkerMain(
     try {
       Object? result;
       switch (op) {
+        case 'closeTagDict':
+          dictTranslator.closeHandle();
+          result = true;
+
         case 'getIndexStats':
           final dbPath = rawMsg['dbPath'] as String;
           final modelKey = rawMsg['modelKey'] as String;
@@ -906,15 +974,19 @@ void _promptLibraryVectorWorkerMain(
             final dictDbPath = rawMsg['dictDbPath'] as String?;
             final dictRevision = rawMsg['dictRevision'] as int;
             dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
-            final list = entries ?? const <_WorkerEntryInput>[];
-            total = list.length;
-            for (final input in list) {
-              final resolved = resolveWorkerDoc(input, dictRevision);
-              final existing = stored[input.id];
-              if (existing != null &&
-                  existing.contentHash == resolved.contentHash) {
-                indexed++;
+            try {
+              final list = entries ?? const <_WorkerEntryInput>[];
+              total = list.length;
+              for (final input in list) {
+                final resolved = resolveWorkerDoc(input, dictRevision);
+                final existing = stored[input.id];
+                if (existing != null &&
+                    existing.contentHash == resolved.contentHash) {
+                  indexed++;
+                }
               }
+            } finally {
+              dictTranslator.closeHandle();
             }
           }
           result = <String, Object?>{
@@ -950,22 +1022,26 @@ void _promptLibraryVectorWorkerMain(
             final dictDbPath = rawMsg['dictDbPath'] as String?;
             final dictRevision = rawMsg['dictRevision'] as int;
             dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
-            final list = entries ?? const <_WorkerEntryInput>[];
-            for (final input in list) {
-              currentIds.add(input.id);
-              final resolved = resolveWorkerDoc(input, dictRevision);
-              final old = stored[input.id];
-              if (forceRebuild ||
-                  old == null ||
-                  old.contentHash != resolved.contentHash) {
-                pending.add(
-                  _PrecomputedEntryDoc(
-                    id: input.id,
-                    hash: resolved.contentHash,
-                    doc: resolved.document,
-                  ),
-                );
+            try {
+              final list = entries ?? const <_WorkerEntryInput>[];
+              for (final input in list) {
+                currentIds.add(input.id);
+                final resolved = resolveWorkerDoc(input, dictRevision);
+                final old = stored[input.id];
+                if (forceRebuild ||
+                    old == null ||
+                    old.contentHash != resolved.contentHash) {
+                  pending.add(
+                    _PrecomputedEntryDoc(
+                      id: input.id,
+                      hash: resolved.contentHash,
+                      doc: resolved.document,
+                    ),
+                  );
+                }
               }
+            } finally {
+              dictTranslator.closeHandle();
             }
           }
 

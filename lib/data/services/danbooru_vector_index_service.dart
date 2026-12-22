@@ -77,6 +77,8 @@ class DanbooruVectorIndexService {
 
   Uint8List? _preloadedBytes;
   _DanbooruVectorWorker? _worker;
+  Future<_DanbooruVectorWorker>? _workerStarting;
+  int _workerGeneration = 0;
   DanbooruVectorIndexInfo? _workerLoadedInfo;
   DanbooruVectorIndexInfo? _headerCache;
   Future<DanbooruVectorIndexInfo?>? _loadingFuture;
@@ -132,11 +134,29 @@ class DanbooruVectorIndexService {
   }
 
   Future<void> _terminateWorker() async {
+    _workerGeneration++;
+    final starting = _workerStarting;
+    _workerStarting = null;
     final worker = _worker;
     _worker = null;
     _workerLoadedInfo = null;
     if (worker != null) {
       await worker.shutdown();
+    }
+    if (starting != null) {
+      try {
+        final spawned = await starting;
+        await spawned.shutdown();
+      } on StateError {
+        // Expected when startup detects generation change and self-terminates.
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'DanbooruVectorIndexService',
+          operation: 'terminate in-flight worker startup',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
   }
 
@@ -145,17 +165,35 @@ class DanbooruVectorIndexService {
     if (existing != null && !existing.isClosed) {
       return existing;
     }
-    late final _DanbooruVectorWorker worker;
-    worker = await _DanbooruVectorWorker.spawn(
-      onUnexpectedExit: () {
-        if (identical(_worker, worker)) {
-          _worker = null;
-          _workerLoadedInfo = null;
-        }
-      },
-    );
-    _worker = worker;
-    return worker;
+    final starting = _workerStarting;
+    if (starting != null) return starting;
+
+    final generation = _workerGeneration;
+    final task = () async {
+      late final _DanbooruVectorWorker worker;
+      worker = await _DanbooruVectorWorker.spawn(
+        onUnexpectedExit: () {
+          if (identical(_worker, worker)) {
+            _worker = null;
+            _workerLoadedInfo = null;
+          }
+        },
+      );
+      if (_workerGeneration != generation) {
+        await worker.shutdown();
+        throw StateError('DanbooruVectorWorker was terminated during startup');
+      }
+      _worker = worker;
+      return worker;
+    }();
+    _workerStarting = task;
+    try {
+      return await task;
+    } finally {
+      if (identical(_workerStarting, task)) {
+        _workerStarting = null;
+      }
+    }
   }
 
   /// 是否有已安装的本地底包（同步快速判断：已读过头缓存或文件存在）
@@ -700,15 +738,28 @@ class _DanbooruVectorWorker {
     final errorPort = ReceivePort();
     final readyCompleter = Completer<SendPort>();
 
-    final isolate = await Isolate.spawn<SendPort>(
-      _danbooruVectorWorkerMain,
-      receivePort.sendPort,
-      onExit: exitPort.sendPort,
-      onError: errorPort.sendPort,
-      debugName: 'DanbooruVectorWorker',
-    );
-
     _DanbooruVectorWorker? worker;
+    var terminatedEarly = false;
+    Object? earlyError;
+
+    void handleTermination([Object? err]) {
+      final error =
+          err ?? StateError('DanbooruVectorWorker exited unexpectedly');
+      if (!readyCompleter.isCompleted) {
+        readyCompleter.completeError(error);
+      }
+      final active = worker;
+      if (active == null) {
+        terminatedEarly = true;
+        earlyError ??= error;
+        return;
+      }
+      if (!active._closed) {
+        active._closeInternal(error: error);
+        onUnexpectedExit?.call();
+      }
+    }
+
     receivePort.listen((message) {
       if (!readyCompleter.isCompleted && message is SendPort) {
         readyCompleter.complete(message);
@@ -730,28 +781,38 @@ class _DanbooruVectorWorker {
         }
       }
     });
-
-    final sendPort = await readyCompleter.future;
-    worker = _DanbooruVectorWorker._(
-      isolate,
-      sendPort,
-      receivePort,
-      exitPort,
-      errorPort,
-    );
-
-    void handleTermination([Object? err]) {
-      if (worker!._closed) return;
-      worker._closeInternal(
-        error: err ?? StateError('DanbooruVectorWorker exited unexpectedly'),
-      );
-      onUnexpectedExit?.call();
-    }
-
     exitPort.listen((_) => handleTermination());
     errorPort.listen((err) => handleTermination(err));
 
-    return worker;
+    Isolate? isolate;
+    try {
+      isolate = await Isolate.spawn<SendPort>(
+        _danbooruVectorWorkerMain,
+        receivePort.sendPort,
+        onExit: exitPort.sendPort,
+        onError: errorPort.sendPort,
+        debugName: 'DanbooruVectorWorker',
+      );
+      final sendPort = await readyCompleter.future;
+      if (terminatedEarly) {
+        throw earlyError ??
+            StateError('DanbooruVectorWorker exited during startup');
+      }
+      worker = _DanbooruVectorWorker._(
+        isolate,
+        sendPort,
+        receivePort,
+        exitPort,
+        errorPort,
+      );
+      return worker;
+    } catch (_) {
+      receivePort.close();
+      exitPort.close();
+      errorPort.close();
+      isolate?.kill(priority: Isolate.immediate);
+      rethrow;
+    }
   }
 
   Future<Object?> _send(Map<String, Object?> request) {

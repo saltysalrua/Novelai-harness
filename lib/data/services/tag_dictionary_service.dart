@@ -58,6 +58,20 @@ class TagDictionaryService {
   Future<void>? _loadingFuture;
   _TagDictionarySearchWorker? _searchWorker;
   Future<_TagDictionarySearchWorker>? _searchWorkerStarting;
+  final List<Future<void> Function()> _beforeDbReplaceHooks =
+      <Future<void> Function()>[];
+
+  /// 注册词库 SQLite 热替换前的句柄释放钩子（供其他只读打开 `danbooru_dict.db` 的后台 Worker 使用）
+  void addBeforeDbReplaceHook(Future<void> Function() hook) {
+    if (!_beforeDbReplaceHooks.contains(hook)) {
+      _beforeDbReplaceHooks.add(hook);
+    }
+  }
+
+  /// 移除词库 SQLite 热替换前的句柄释放钩子
+  void removeBeforeDbReplaceHook(Future<void> Function() hook) {
+    _beforeDbReplaceHooks.remove(hook);
+  }
 
   /// 主线程零全表滞留：始终为 0
   @visibleForTesting
@@ -333,6 +347,23 @@ class TagDictionaryService {
     return fallbackPath;
   }
 
+  Future<void> _runBeforeDbReplaceHooks() async {
+    if (_beforeDbReplaceHooks.isEmpty) return;
+    final hooks = List<Future<void> Function()>.of(_beforeDbReplaceHooks);
+    for (final hook in hooks) {
+      try {
+        await hook();
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryService',
+          operation: 'beforeDbReplaceHook',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+  }
+
   Future<void> _atomicReplaceAndOpen(
     String tmpPath,
     String dbPath,
@@ -341,6 +372,7 @@ class TagDictionaryService {
   }) async {
     await _waitForActiveSearches();
     await _closeSearchWorkerDb();
+    await _runBeforeDbReplaceHooks();
     _closeDb();
     final activePath = await replaceDbFileSafely(tmpPath, dbPath);
     _dbPath = activePath;

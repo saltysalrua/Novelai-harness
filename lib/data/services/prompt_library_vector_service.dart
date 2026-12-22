@@ -87,6 +87,7 @@ class PromptLibraryVectorService {
 
   _PromptLibraryVectorWorker? _worker;
   Future<_PromptLibraryVectorWorker>? _workerStarting;
+  bool _dictReplaceHookRegistered = false;
 
   static const Duration _defaultIdleEvictDelay = Duration(minutes: 3);
 
@@ -194,7 +195,29 @@ class PromptLibraryVectorService {
   Future<String> _resolveDbPath() async =>
       _customDbPath ?? await _defaultDbPath();
 
+  /// 显式释放后台 Worker 中可能打开的 `danbooru_dict.db` 只读句柄（供词库热替换前调用）
+  Future<void> closeTagDictionaryHandle() async {
+    final worker = _worker;
+    if (worker == null || worker.isDisposed) return;
+    try {
+      await worker.closeTagDict();
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorService',
+        operation: 'closeTagDictionaryHandle',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
   Future<_PromptLibraryVectorWorker> _ensureWorker() async {
+    if (!_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = true;
+      TagDictionaryService.instance.addBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
     final existing = _worker;
     if (existing != null && !existing.isDisposed) return existing;
     final starting = _workerStarting;
@@ -1079,6 +1102,12 @@ class PromptLibraryVectorService {
 
   /// 清空内存缓存并关闭数据库连接与后台 Worker（测试清理用）
   void dispose() {
+    if (_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = false;
+      TagDictionaryService.instance.removeBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
     releaseMemoryCache();
     final worker = _worker;
     _worker = null;
@@ -1091,6 +1120,12 @@ class PromptLibraryVectorService {
   /// 异步优雅关闭后台 Worker（测试在删除临时目录前等待文件句柄释放）
   @visibleForTesting
   Future<void> shutdownWorkerForTesting() async {
+    if (_dictReplaceHookRegistered) {
+      _dictReplaceHookRegistered = false;
+      TagDictionaryService.instance.removeBeforeDbReplaceHook(
+        closeTagDictionaryHandle,
+      );
+    }
     final worker = _worker;
     _worker = null;
     _workerStarting = null;

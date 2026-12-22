@@ -1643,3 +1643,91 @@ test('batches cross-scope D1 round-trips for handleV2Push, handleV2Pull, and han
     `expected replace push to use <= 4 D1 round-trips, got ${stats.totalRoundTrips}`,
   );
 });
+
+test('multi-row upsert byte estimation uses UTF-8 bytes for Chinese payloads', async () => {
+  const { prepareUpsertDocumentsMultiRow, prepareUpsertEntriesMultiRow } =
+    await import('../src/db.js');
+  const db = createD1Mock();
+
+  // Each CJK char is 1 UTF-16 code unit but 3 UTF-8 bytes.
+  // 100,000 CJK chars = 100,000 UTF-16 length (< 512 KiB / 2), but 300,000 UTF-8 bytes (> 512 KiB / 2).
+  // Two such docs total 600,000 UTF-8 bytes (> 512 KiB MAX_DOC_PAYLOAD_BYTES), so they must split into 2 statements.
+  const cjkPayload = JSON.stringify({ text: '中'.repeat(100_000) });
+  const docs = [
+    {
+      docKey: 'doc-1',
+      payloadJson: cjkPayload,
+      blobHashesJson: '[]',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+      deletedAt: null,
+    },
+    {
+      docKey: 'doc-2',
+      payloadJson: cjkPayload,
+      blobHashesJson: '[]',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+      deletedAt: null,
+    },
+  ];
+  const docResult = prepareUpsertDocumentsMultiRow(
+    db,
+    'ns',
+    'sessions',
+    docs,
+    1,
+  );
+  assert.equal(docResult.statements.length, 2);
+  assert.ok(docResult.byteSizes[0] > 300_000);
+
+  // Entry with CJK category/series/prompt exceeding MAX_DOC_PAYLOAD_BYTES across 2 rows
+  const cjkField = '词'.repeat(50_000); // 150,000 UTF-8 bytes each
+  const entries = [
+    {
+      id: 'e1',
+      title: '标题',
+      category: cjkField,
+      series: cjkField,
+      prompt: '',
+      negativePrompt: '',
+      prefixPrompt: '',
+      suffixPrompt: '',
+      tagsJson: '[]',
+      isFavorite: 0,
+      isBuiltin: 0,
+      previewHash: 'a'.repeat(64),
+      previewExt: '.webp',
+      charactersJson: '[]',
+      linkedIdsJson: '[]',
+      referencesJson: '[]',
+      vibesJson: '[]',
+      createdAt: '2026-12-12T10:00:00.000Z',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+      deletedAt: null,
+    },
+    {
+      id: 'e2',
+      title: '标题2',
+      category: cjkField,
+      series: cjkField,
+      prompt: '',
+      negativePrompt: '',
+      prefixPrompt: '',
+      suffixPrompt: '',
+      tagsJson: '[]',
+      isFavorite: 0,
+      isBuiltin: 0,
+      previewHash: 'b'.repeat(64),
+      previewExt: '.webp',
+      charactersJson: '[]',
+      linkedIdsJson: '[]',
+      referencesJson: '[]',
+      vibesJson: '[]',
+      createdAt: '2026-12-12T10:00:00.000Z',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+      deletedAt: null,
+    },
+  ];
+  const entryResult = prepareUpsertEntriesMultiRow(db, 'ns', entries, 1);
+  assert.equal(entryResult.statements.length, 2);
+  assert.ok(entryResult.byteSizes[0] > 300_000);
+});

@@ -263,19 +263,31 @@ const ENTRY_UPSERT_CONFLICT = `ON CONFLICT(namespace, id) DO UPDATE SET
          deleted_at = excluded.deleted_at,
          revision = excluded.revision`;
 
+const utf8Encoder = new TextEncoder();
+
+function utf8ByteLength(str) {
+  return typeof str === 'string' && str.length > 0
+    ? utf8Encoder.encode(str).byteLength
+    : 0;
+}
+
 function estimateEntryBytes(e) {
   return (
-    (e.id?.length ?? 0) +
-    (e.title?.length ?? 0) +
-    (e.prompt?.length ?? 0) +
-    (e.negativePrompt?.length ?? 0) +
-    (e.prefixPrompt?.length ?? 0) +
-    (e.suffixPrompt?.length ?? 0) +
-    (e.tagsJson?.length ?? 0) +
-    (e.charactersJson?.length ?? 0) +
-    (e.linkedIdsJson?.length ?? 0) +
-    (e.referencesJson?.length ?? 0) +
-    (e.vibesJson?.length ?? 0) +
+    utf8ByteLength(e.id) +
+    utf8ByteLength(e.title) +
+    utf8ByteLength(e.category) +
+    utf8ByteLength(e.series) +
+    utf8ByteLength(e.prompt) +
+    utf8ByteLength(e.negativePrompt) +
+    utf8ByteLength(e.prefixPrompt) +
+    utf8ByteLength(e.suffixPrompt) +
+    utf8ByteLength(e.tagsJson) +
+    utf8ByteLength(e.previewHash) +
+    utf8ByteLength(e.previewExt) +
+    utf8ByteLength(e.charactersJson) +
+    utf8ByteLength(e.linkedIdsJson) +
+    utf8ByteLength(e.referencesJson) +
+    utf8ByteLength(e.vibesJson) +
     128
   );
 }
@@ -388,9 +400,9 @@ const DOC_UPSERT_CONFLICT = `ON CONFLICT(namespace, scope, doc_key) DO UPDATE SE
 
 function estimateDocBytes(doc) {
   return (
-    (doc.docKey?.length ?? 0) +
-    (doc.payloadJson?.length ?? 0) +
-    (doc.blobHashesJson?.length ?? 0) +
+    utf8ByteLength(doc.docKey) +
+    utf8ByteLength(doc.payloadJson) +
+    utf8ByteLength(doc.blobHashesJson) +
     96
   );
 }
