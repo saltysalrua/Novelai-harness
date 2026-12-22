@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/isolated_compute.dart';
@@ -186,7 +187,14 @@ class TagDictionaryService {
           schemaOk =
               schemaRows.first['value'] == '$_kTagDictionarySchemaVersion';
         }
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryService',
+          operation: 'read schema_version',
+          error: e,
+          stackTrace: st,
+        );
+      }
       if (!schemaOk) {
         db.dispose();
         return false;

@@ -274,7 +274,14 @@ class _WorkerTagTranslator {
             zh = raw;
           }
         }
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorWorker',
+          operation: 'lookup tag translation',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     if (_lru.length >= _lruCapacity) {
       _lru.remove(_lru.keys.first);
@@ -288,11 +295,25 @@ class _WorkerTagTranslator {
     _lru.clear();
     try {
       _stmt?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'dispose tag statement',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _stmt = null;
     try {
       _db?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'dispose tag database',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _db = null;
     _openedPath = null;
     _openedRevision = -1;
@@ -627,7 +648,14 @@ class _PromptLibraryVectorWorker {
       await _call<bool>(const {
         'op': 'shutdown',
       }).timeout(const Duration(seconds: 2), onTimeout: () => true);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'graceful shutdown',
+        error: e,
+        stackTrace: st,
+      );
+    }
     dispose();
   }
 
@@ -636,7 +664,14 @@ class _PromptLibraryVectorWorker {
     _disposed = true;
     try {
       _commandPort.send(const <String, Object?>{'op': 'shutdown'});
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'send shutdown signal',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _failAllPending(StateError('PromptLibraryVectorWorker disposed'));
     _responseSub.cancel();
     _errorSub.cancel();
@@ -684,7 +719,14 @@ void _promptLibraryVectorWorkerMain(
     if (db != null && openedDbPath == dbPath) return db!;
     try {
       db?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'dispose previous vector db',
+        error: e,
+        stackTrace: st,
+      );
+    }
     db = null;
     memoryCache = null;
     loadedModelKey = null;
@@ -696,7 +738,14 @@ void _promptLibraryVectorWorkerMain(
     final opened = sqlite3.open(dbPath);
     try {
       opened.execute('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'configure vector db pragmas',
+        error: e,
+        stackTrace: st,
+      );
+    }
     opened.execute('''
       CREATE TABLE IF NOT EXISTS entry_vectors (
         entry_id TEXT NOT NULL,
@@ -803,7 +852,14 @@ void _promptLibraryVectorWorkerMain(
     dictTranslator.dispose();
     try {
       db?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'dispose vector db on shutdown',
+        error: e,
+        stackTrace: st,
+      );
+    }
     db = null;
     openedDbPath = null;
   }

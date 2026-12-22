@@ -423,7 +423,14 @@ class _TagDictionarySearchWorker {
         -1,
         <String, Object?>{'op': 'shutdown'},
       ]);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryWorker',
+        operation: 'send shutdown',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _closeInternal(error: StateError('TagDictionarySearchWorker shut down'));
     _isolate.kill(priority: Isolate.immediate);
   }
@@ -456,12 +463,26 @@ void _tagDictWorkerMain(SendPort mainSendPort) {
     for (final stmt in stmtCache.values) {
       try {
         stmt.dispose();
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryWorker',
+          operation: 'dispose cached statement',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     stmtCache.clear();
     try {
       db?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryWorker',
+        operation: 'dispose search database',
+        error: e,
+        stackTrace: st,
+      );
+    }
     db = null;
     openedPath = null;
   }
@@ -741,7 +762,14 @@ List<TagSuggestion> _queryDatabase(
         for (final s in stmtCache.values) {
           try {
             s.dispose();
-          } catch (_) {}
+          } catch (e, st) {
+            DiagnosticLogger.logError(
+              scope: 'TagDictionaryWorker',
+              operation: 'evict cached statement',
+              error: e,
+              stackTrace: st,
+            );
+          }
         }
         stmtCache.clear();
       }
@@ -840,7 +868,14 @@ List<TagSuggestion> _queryDatabase(
         try {
           collectRows(runSelect(multiTokenShort.sql, multiTokenShort.args));
           multiTokenHandled = true;
-        } catch (_) {}
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: 'TagDictionaryWorker',
+            operation: 'multi-token short-gram query',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
     }
     if (!multiTokenHandled) {
@@ -888,7 +923,14 @@ List<TagSuggestion> _queryDatabase(
         if (_isIndexedShortGram(normalizedQ)) {
           shortGramExhaustive = true;
         }
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryWorker',
+          operation: 'short-gram query',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     if (!shortGramExhaustive && candidates.length < limit) {
       final escapedRaw = _escapeLike(normalizedQ);

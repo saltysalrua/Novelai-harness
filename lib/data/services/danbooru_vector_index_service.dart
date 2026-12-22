@@ -817,7 +817,14 @@ class _DanbooruVectorWorker {
         -1,
         <String, Object?>{'op': 'shutdown'},
       ]);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'DanbooruVectorWorker',
+        operation: 'send shutdown',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _closeInternal(error: StateError('DanbooruVectorWorker shut down'));
     _isolate.kill(priority: Isolate.immediate);
   }
@@ -890,7 +897,14 @@ void _danbooruVectorWorkerMain(SendPort mainSendPort) {
           } catch (_) {
             try {
               if (tmpFile.existsSync()) tmpFile.deleteSync();
-            } catch (_) {}
+            } catch (cleanupError, cleanupStack) {
+              DiagnosticLogger.logError(
+                scope: 'DanbooruVectorWorker',
+                operation: 'cleanup temp index file',
+                error: cleanupError,
+                stackTrace: cleanupStack,
+              );
+            }
             rethrow;
           }
           loaded = decoded;
