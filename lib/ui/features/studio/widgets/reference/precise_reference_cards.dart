@@ -615,9 +615,10 @@ class _ThumbnailButton extends StatelessWidget {
     );
 
     if (!hasImage) return box;
-    return GestureDetector(
+    return AppTactilePressable(
+      tier: AppTactileTier.card,
       onTap: () => _showPreview(context, data),
-      child: MouseRegion(cursor: SystemMouseCursors.click, child: box),
+      child: box,
     );
   }
 }

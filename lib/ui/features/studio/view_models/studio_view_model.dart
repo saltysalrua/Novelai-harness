@@ -151,6 +151,9 @@ class StudioViewModel extends ChangeNotifier
       _sessionLog.saveContextState(_harness.exportContextState());
       chat.notifyMessagesChanged();
     };
+    _harness.onMessagesUpdated = () {
+      chat.notifyMessagesChanged();
+    };
     _harness.onCompactionUsage = (usage, model) {
       final provider = _config.llmProviders
           .where((p) => p.id == _config.compactionProviderId)
@@ -608,6 +611,9 @@ class StudioViewModel extends ChangeNotifier
       } else {
         comfyUi.resetDisconnectedState();
       }
+    } else if (newConfig.comfyUiSampler != oldConfig.comfyUiSampler ||
+        newConfig.comfyUiScheduler != oldConfig.comfyUiScheduler) {
+      comfyUi.notifyConfigChanged();
     }
     if (newConfig.semanticSearch != oldConfig.semanticSearch) {
       DanbooruSearchService.instance.applyConfig(newConfig.semanticSearch);
@@ -643,10 +649,22 @@ class StudioViewModel extends ChangeNotifier
     if (llmChanged) {
       _currentThinkingEffort = newActive.activeModel.defaultThinkingEffort;
       needsPostSaveNotify = true;
+    } else {
+      final normalizedEffort = newActive.activeModel.normalizeThinkingEffort(
+        _currentThinkingEffort,
+      );
+      if (normalizedEffort != _currentThinkingEffort) {
+        _currentThinkingEffort = normalizedEffort;
+        needsPostSaveNotify = true;
+      }
     }
-    if (_harnessConfigChanged(oldConfig, newConfig)) {
+    final harnessChanged = _harnessConfigChanged(oldConfig, newConfig);
+    if (harnessChanged) {
       _setupHarnessAndTools();
       needsPostSaveNotify = true;
+    }
+    if (llmChanged || harnessChanged) {
+      chat.notifyMessagesChanged();
     }
     if (_mcpServersChanged(oldConfig, newConfig)) {
       unawaited(_mcpManager.syncConfigs(_config.mcpServers));
@@ -674,9 +692,16 @@ class StudioViewModel extends ChangeNotifier
           );
           if (_disposed) return;
         }
-      } else if (!newConfig.enableImagePersistence &&
-          newConfig.saveDirectory.isNotEmpty) {
-        board.discardLayout();
+      } else {
+        await _repository.trimHistory(
+          maxImages: newConfig.maxPersistentImages,
+          saveDir: newConfig.saveDirectory,
+        );
+        if (_disposed) return;
+        if (!newConfig.enableImagePersistence &&
+            newConfig.saveDirectory.isNotEmpty) {
+          board.discardLayout();
+        }
       }
     }
 

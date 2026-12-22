@@ -1,6 +1,8 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 Uint8List _decodeBase64Isolate(String b64) =>
@@ -8,6 +10,101 @@ Uint8List _decodeBase64Isolate(String b64) =>
 
 String _encodeBase64Isolate(IsolateBytes payload) =>
     base64Encode(payload.materialize());
+
+/// 共享的按字节上限淘汰的对话图片解码字节 LRU 缓存。
+///
+/// 统一治理 [AgentMessageImage] 与 [AgentMessage]（工具结果图片）的已解码原始字节，
+/// 避免长会话或历史恢复滚动时将所有大图永久钉死在 Dart 堆内存。
+class _DecodedImageByteLruCache {
+  static const int defaultMaxBytes = 32 * 1024 * 1024;
+
+  int _maxBytes = defaultMaxBytes;
+  int _totalBytes = 0;
+  final LinkedHashMap<Object, Uint8List> _entries =
+      LinkedHashMap<Object, Uint8List>();
+
+  int get maxBytes => _maxBytes;
+  int get totalBytes => _totalBytes;
+  int get length => _entries.length;
+
+  Uint8List? peek(Object key) => _entries[key];
+
+  Uint8List? get(Object key) {
+    final value = _entries.remove(key);
+    if (value != null) {
+      _entries[key] = value;
+    }
+    return value;
+  }
+
+  void put(Object key, Uint8List bytes) {
+    if (bytes.isEmpty) return;
+    final existing = _entries.remove(key);
+    if (existing != null) {
+      _totalBytes -= existing.lengthInBytes;
+    }
+    if (bytes.lengthInBytes > _maxBytes) {
+      return;
+    }
+    _entries[key] = bytes;
+    _totalBytes += bytes.lengthInBytes;
+    _evictIfNeeded();
+  }
+
+  void remove(Object key) {
+    final removed = _entries.remove(key);
+    if (removed != null) {
+      _totalBytes -= removed.lengthInBytes;
+    }
+  }
+
+  void setMaxBytes(int maxBytes) {
+    _maxBytes = maxBytes < 0 ? 0 : maxBytes;
+    _evictIfNeeded();
+  }
+
+  void clear() {
+    _entries.clear();
+    _totalBytes = 0;
+  }
+
+  void _evictIfNeeded() {
+    while (_totalBytes > _maxBytes && _entries.isNotEmpty) {
+      final oldestKey = _entries.keys.first;
+      final removed = _entries.remove(oldestKey);
+      if (removed != null) {
+        _totalBytes -= removed.lengthInBytes;
+      }
+    }
+  }
+}
+
+final _DecodedImageByteLruCache _decodedImageByteCache =
+    _DecodedImageByteLruCache();
+
+@visibleForTesting
+int get debugDecodedImageByteCacheTotalBytes =>
+    _decodedImageByteCache.totalBytes;
+
+@visibleForTesting
+int get debugDecodedImageByteCacheLength => _decodedImageByteCache.length;
+
+@visibleForTesting
+int get debugDecodedImageByteCacheMaxBytes => _decodedImageByteCache.maxBytes;
+
+@visibleForTesting
+bool debugDecodedImageByteCacheContainsKey(Object key) =>
+    _decodedImageByteCache.peek(key) != null;
+
+@visibleForTesting
+void setDecodedImageByteCacheMaxBytesForTesting(int maxBytes) =>
+    _decodedImageByteCache.setMaxBytes(maxBytes);
+
+@visibleForTesting
+void resetDecodedImageByteCacheForTesting() {
+  _decodedImageByteCache.clear();
+  _decodedImageByteCache.setMaxBytes(_DecodedImageByteLruCache.defaultMaxBytes);
+}
 
 /// Pi 用量口径：input 仅含未缓存输入，缓存读写独立计数。
 class TokenUsage {
@@ -157,8 +254,9 @@ class AgentMessageImage {
   /// 外置内容寻址附件路径（由 SessionLogService 恢复时注入，UI 直接走 Image.file 零 RAM 驻留）
   final String? filePath;
 
-  static final Expando<Uint8List> _bytesCache = Expando<Uint8List>(
-    'agent_message_image_bytes',
+  static final Uint8List _emptyBytes = Uint8List(0);
+  static final Expando<Object> _inlineCacheTokens = Expando<Object>(
+    'agent_message_image_inline_cache_token',
   );
   static final Expando<Future<Uint8List>> _inflightBytes =
       Expando<Future<Uint8List>>('agent_message_image_inflight_bytes');
@@ -171,15 +269,41 @@ class AgentMessageImage {
     this.filePath,
   });
 
+  Object get _cacheKey {
+    final path = filePath;
+    if (path != null && path.isNotEmpty) return 'img_file:$path';
+    return _inlineCacheTokens[this] ??= Object();
+  }
+
   /// 是否已在内存持有内联 base64
   bool get hasInlineBase64 => _base64.isNotEmpty;
 
   /// 已缓存的解码字节（不触发磁盘读或解码）
-  Uint8List? get cachedBytes => _bytesCache[this];
+  Uint8List? get cachedBytes {
+    final path = filePath;
+    if (path != null && path.isNotEmpty) {
+      return _decodedImageByteCache.peek('img_file:$path');
+    }
+    final token = _inlineCacheTokens[this];
+    return token == null ? null : _decodedImageByteCache.peek(token);
+  }
+
+  /// 从共享 LRU 缓存中移除本图片条目（外置替换或消息丢弃时立即释放内存）
+  void evictCachedBytes() {
+    final token = _inlineCacheTokens[this];
+    if (token != null) {
+      _decodedImageByteCache.remove(token);
+      _inlineCacheTokens[this] = null;
+    }
+    final path = filePath;
+    if (path != null && path.isNotEmpty) {
+      _decodedImageByteCache.remove('img_file:$path');
+    }
+  }
 
   /// 异步读取并缓存二进制字节，合并并发调用，避免在 UI 线程同步读盘或解码
   Future<Uint8List> loadBytes() {
-    final cached = _bytesCache[this];
+    final cached = _decodedImageByteCache.get(_cacheKey);
     if (cached != null) return Future<Uint8List>.value(cached);
     final inflight = _inflightBytes[this];
     if (inflight != null) return inflight;
@@ -194,7 +318,7 @@ class AgentMessageImage {
   Future<Uint8List> _loadBytesInternal() async {
     if (_base64.isNotEmpty) {
       final decoded = await runIsolated(_decodeBase64Isolate, _base64);
-      _bytesCache[this] = decoded;
+      _decodedImageByteCache.put(_cacheKey, decoded);
       return decoded;
     }
     final path = filePath;
@@ -204,17 +328,15 @@ class AgentMessageImage {
         if (await file.exists()) {
           final raw = await file.readAsBytes();
           if (raw.isNotEmpty) {
-            _bytesCache[this] = raw;
+            _decodedImageByteCache.put(_cacheKey, raw);
             return raw;
           }
         }
       } catch (_) {}
       // 外置文件缺失或读盘失败时不写入缓存，保持与 AgentMessage.loadImageBytes 一致且可恢复
-      return Uint8List(0);
+      return _emptyBytes;
     }
-    final empty = Uint8List(0);
-    _bytesCache[this] = empty;
-    return empty;
+    return _emptyBytes;
   }
 
   /// 异步获取 Base64（外置附件异步读盘并在后台 isolate 编码，不常驻 RAM，且合并并发请求）
@@ -231,7 +353,7 @@ class AgentMessageImage {
   }
 
   Future<String> _loadBase64Internal() async {
-    final cached = _bytesCache[this];
+    final cached = _decodedImageByteCache.get(_cacheKey);
     if (cached != null) {
       return cached.isEmpty
           ? ''
@@ -263,13 +385,13 @@ class AgentMessageImage {
   bool get hasImage =>
       _base64.isNotEmpty || (filePath != null && filePath!.isNotEmpty);
 
-  /// 解码后的二进制字节（惰性只读缓存；外置附件按需从磁盘读取）
+  /// 解码后的二进制字节（共享字节预算 LRU 缓存；外置附件按需从磁盘读取）
   Uint8List get bytes {
-    final cached = _bytesCache[this];
+    final cached = _decodedImageByteCache.get(_cacheKey);
     if (cached != null) return cached;
     if (_base64.isNotEmpty) {
       final decoded = Uint8List.fromList(base64Decode(_base64));
-      _bytesCache[this] = decoded;
+      _decodedImageByteCache.put(_cacheKey, decoded);
       return decoded;
     }
     final path = filePath;
@@ -279,24 +401,22 @@ class AgentMessageImage {
         if (file.existsSync()) {
           final raw = file.readAsBytesSync();
           if (raw.isNotEmpty) {
-            _bytesCache[this] = raw;
+            _decodedImageByteCache.put(_cacheKey, raw);
             return raw;
           }
         }
       } catch (_) {}
-      return Uint8List(0);
+      return _emptyBytes;
     }
-    final empty = Uint8List(0);
-    _bytesCache[this] = empty;
-    return empty;
+    return _emptyBytes;
   }
 
-  /// 预注入解码缓存（如由原始 Uint8List 编码构建时）
+  /// 预注入解码缓存（写入共享字节预算 LRU 缓存）
   void attachBytes(Uint8List bytes) {
-    _bytesCache[this] = bytes;
+    _decodedImageByteCache.put(_cacheKey, bytes);
   }
 
-  /// 从原始字节构建并预热解码缓存
+  /// 从原始字节构建并将原始字节写入共享字节预算 LRU 缓存
   factory AgentMessageImage.fromBytes({
     required Uint8List bytes,
     String mimeType = 'image/png',
@@ -307,7 +427,7 @@ class AgentMessageImage {
       mimeType: mimeType,
       filePath: filePath,
     );
-    _bytesCache[image] = bytes;
+    image.attachBytes(bytes);
     return image;
   }
 
@@ -595,21 +715,37 @@ class AgentMessage {
   final bool isStreaming;
   final DateTime createdAt;
 
-  /// 工具结果附带图片的解码二进制字节缓存
-  Uint8List? _imageBytes;
   Future<Uint8List?>? _inflightImageBytes;
   Future<String?>? _inflightImageBase64;
+  final Object _inlineImageCacheToken;
+
+  Object get _imageCacheKey {
+    final path = imageFilePath;
+    if (path != null && path.isNotEmpty) return 'tool_file:$path';
+    return _inlineImageCacheToken;
+  }
 
   /// 是否已在内存持有内联工具图片 base64
   bool get hasInlineImageBase64 =>
       _imageBase64 != null && _imageBase64.isNotEmpty;
 
   /// 已缓存的工具图片字节（不触发磁盘读）
-  Uint8List? get cachedImageBytes => _imageBytes;
+  Uint8List? get cachedImageBytes =>
+      _decodedImageByteCache.peek(_imageCacheKey);
+
+  /// 从共享 LRU 缓存中移除本消息的工具图片条目（外置替换时立即释放内存）
+  void evictCachedImageBytes() {
+    _decodedImageByteCache.remove(_inlineImageCacheToken);
+    final path = imageFilePath;
+    if (path != null && path.isNotEmpty) {
+      _decodedImageByteCache.remove('tool_file:$path');
+    }
+  }
 
   /// 异步加载并缓存工具结果附带图片字节，合并并发请求
   Future<Uint8List?> loadImageBytes() {
-    if (_imageBytes != null) return Future<Uint8List?>.value(_imageBytes);
+    final cached = _decodedImageByteCache.get(_imageCacheKey);
+    if (cached != null) return Future<Uint8List?>.value(cached);
     final inflight = _inflightImageBytes;
     if (inflight != null) return inflight;
 
@@ -622,10 +758,9 @@ class AgentMessage {
 
   Future<Uint8List?> _loadImageBytesInternal() async {
     if (_imageBase64 != null && _imageBase64.isNotEmpty) {
-      return _imageBytes = await runIsolated(
-        _decodeBase64Isolate,
-        _imageBase64,
-      );
+      final decoded = await runIsolated(_decodeBase64Isolate, _imageBase64);
+      _decodedImageByteCache.put(_imageCacheKey, decoded);
+      return decoded;
     }
     final path = imageFilePath;
     if (path != null && path.isNotEmpty) {
@@ -633,7 +768,10 @@ class AgentMessage {
         final file = File(path);
         if (await file.exists()) {
           final raw = await file.readAsBytes();
-          if (raw.isNotEmpty) return _imageBytes = raw;
+          if (raw.isNotEmpty) {
+            _decodedImageByteCache.put(_imageCacheKey, raw);
+            return raw;
+          }
         }
       } catch (_) {}
     }
@@ -656,7 +794,7 @@ class AgentMessage {
   }
 
   Future<String?> _loadImageBase64Internal() async {
-    final cached = _imageBytes;
+    final cached = _decodedImageByteCache.get(_imageCacheKey);
     if (cached != null) {
       return cached.isEmpty
           ? null
@@ -690,11 +828,14 @@ class AgentMessage {
       (_imageBase64 != null && _imageBase64.isNotEmpty) ||
       (imageFilePath != null && imageFilePath!.isNotEmpty);
 
-  /// 工具结果附带图片的解码二进制字节（惰性只读缓存；外置附件按需读取）
+  /// 工具结果附带图片的解码二进制字节（共享字节预算 LRU 缓存；外置附件按需读取）
   Uint8List? get imageBytes {
-    if (_imageBytes != null) return _imageBytes;
+    final cached = _decodedImageByteCache.get(_imageCacheKey);
+    if (cached != null) return cached;
     if (_imageBase64 != null && _imageBase64.isNotEmpty) {
-      return _imageBytes = Uint8List.fromList(base64Decode(_imageBase64));
+      final decoded = Uint8List.fromList(base64Decode(_imageBase64));
+      _decodedImageByteCache.put(_imageCacheKey, decoded);
+      return decoded;
     }
     final path = imageFilePath;
     if (path != null && path.isNotEmpty) {
@@ -702,7 +843,10 @@ class AgentMessage {
         final file = File(path);
         if (file.existsSync()) {
           final raw = file.readAsBytesSync();
-          if (raw.isNotEmpty) return _imageBytes = raw;
+          if (raw.isNotEmpty) {
+            _decodedImageByteCache.put(_imageCacheKey, raw);
+            return raw;
+          }
         }
       } catch (_) {}
     }
@@ -748,7 +892,9 @@ class AgentMessage {
     this.imageEpoch = 0,
     this.isStreaming = false,
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+    Object? inlineImageCacheToken,
+  }) : createdAt = createdAt ?? DateTime.now(),
+       _inlineImageCacheToken = inlineImageCacheToken ?? Object();
 
   AgentMessage copyWith({
     String? id,
@@ -770,15 +916,20 @@ class AgentMessage {
     bool? isStreaming,
     DateTime? createdAt,
     String? imageBase64,
+    bool clearImageBase64 = false,
     String? imageFilePath,
     String? imageMimeType,
     List<AgentMessageImage>? images,
     String? llmContext,
     int? imageEpoch,
   }) {
-    final nextImageBase64 = imageBase64 ?? _imageBase64;
+    final nextImageBase64 = clearImageBase64
+        ? null
+        : (imageBase64 ?? _imageBase64);
     final nextImageFilePath = imageFilePath ?? this.imageFilePath;
-    final copy = AgentMessage(
+    final reuseInlineToken =
+        !clearImageBase64 && imageBase64 == null && imageFilePath == null;
+    return AgentMessage(
       id: id ?? this.id,
       role: role ?? this.role,
       content: content ?? this.content,
@@ -803,12 +954,8 @@ class AgentMessage {
       imageEpoch: imageEpoch ?? this.imageEpoch,
       isStreaming: isStreaming ?? this.isStreaming,
       createdAt: createdAt ?? this.createdAt,
+      inlineImageCacheToken: reuseInlineToken ? _inlineImageCacheToken : null,
     );
-    if (nextImageBase64 == _imageBase64 &&
-        nextImageFilePath == this.imageFilePath) {
-      copy._imageBytes = _imageBytes;
-    }
-    return copy;
   }
 
   /// 是否携带供视觉模型查看的图片数据 (用户附件或工具结果附带)
@@ -853,7 +1000,7 @@ class AgentMessage {
           (tc) => ToolCall(id: tc.id, name: tc.name, arguments: tc.arguments),
         )
         .toList();
-    final copy = AgentMessage(
+    return AgentMessage(
       id: id,
       role: role,
       content: content,
@@ -879,8 +1026,6 @@ class AgentMessage {
       isStreaming: isStreaming,
       createdAt: createdAt,
     );
-    copy._imageBytes = _imageBytes;
-    return copy;
   }
 
   Map<String, dynamic> toOpenAiJson({Map<Object, String>? preloadedBase64}) {

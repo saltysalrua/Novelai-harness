@@ -75,7 +75,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     blockquoteDecoration: BoxDecoration(
       color: colors.cardBackground,
       border: Border(left: BorderSide(color: colors.primary, width: 3)),
-      borderRadius: BorderRadius.circular(2),
+      borderRadius: BorderRadius.circular(AppRadius.xxs),
     ),
     blockquotePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     listBullet: TextStyle(fontSize: 14, color: baseColor),

@@ -601,7 +601,7 @@ class SettingsSelectableItemCard extends StatelessWidget {
                   width: 15,
                   height: 15,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                     border: Border.all(
                       color: isSelected ? colors.primary : colors.borderDefault,
                       width: 1.5,

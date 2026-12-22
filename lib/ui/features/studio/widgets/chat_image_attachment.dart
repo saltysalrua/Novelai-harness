@@ -41,7 +41,26 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
   ui.Picture? picture;
   ui.Image? target;
   try {
-    codec = await ui.instantiateImageCodec(rawBytes);
+    final buffer = await ui.ImmutableBuffer.fromUint8List(rawBytes);
+    codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (intrinsicWidth, intrinsicHeight) {
+        final longest = intrinsicWidth > intrinsicHeight
+            ? intrinsicWidth
+            : intrinsicHeight;
+        if (longest <= kChatImageMaxSide || longest <= 0) {
+          return ui.TargetImageSize(
+            width: intrinsicWidth,
+            height: intrinsicHeight,
+          );
+        }
+        final scale = kChatImageMaxSide / longest;
+        return ui.TargetImageSize(
+          width: (intrinsicWidth * scale).round().clamp(1, kChatImageMaxSide),
+          height: (intrinsicHeight * scale).round().clamp(1, kChatImageMaxSide),
+        );
+      },
+    );
     final frame = await codec.getNextFrame();
     source = frame.image;
 
@@ -66,7 +85,10 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
     }
 
     final data = await target.toByteData(format: ui.ImageByteFormat.png);
-    final pngBytes = data?.buffer.asUint8List();
+    final pngBytes = data?.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
     if (pngBytes == null || pngBytes.isEmpty) return null;
     final compressed = await compressVisionImage(
       pngBytes,

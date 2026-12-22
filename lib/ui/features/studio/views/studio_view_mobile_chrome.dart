@@ -5,7 +5,6 @@ part of 'studio_view.dart';
 /// 右：合并式工具胶囊 (词库 | 历史(多图时) · 通知 · 云同步 · 设置)，与桌面端顶条同源。
 class _MobileStageATopBar extends StatelessWidget {
   final StudioViewModel viewModel;
-  final int unreadNotificationCount;
   final VoidCallback onOpenLibrary;
   final ValueChanged<BuildContext> onOpenNotifications;
   final VoidCallback onOpenCloudSync;
@@ -13,7 +12,6 @@ class _MobileStageATopBar extends StatelessWidget {
 
   const _MobileStageATopBar({
     required this.viewModel,
-    required this.unreadNotificationCount,
     required this.onOpenLibrary,
     required this.onOpenNotifications,
     required this.onOpenCloudSync,
@@ -68,11 +66,12 @@ class _MobileStageATopBar extends StatelessWidget {
                 ),
 
                 // 通知铃铛
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Builder(
-                      builder: (buttonContext) => AppIconButton(
+                ListenableBuilder(
+                  listenable: viewModel.notificationNotifier,
+                  builder: (buttonContext, _) => Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AppIconButton(
                         key: const Key('mobile_nav_notifications'),
                         icon: Icons.notifications_none_rounded,
                         variant: AppIconButtonVariant.ghost,
@@ -82,27 +81,27 @@ class _MobileStageATopBar extends StatelessWidget {
                         tooltip: l10n.notificationsTooltip,
                         onPressed: () => onOpenNotifications(buttonContext),
                       ),
-                    ),
-                    if (unreadNotificationCount > 0)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: colors.error,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: colors.cardBackground,
-                                width: 1,
+                      if (viewModel.unreadNotificationCount > 0)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: colors.error,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colors.cardBackground,
+                                  width: 1,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 2),
 
@@ -501,35 +500,39 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
         alignment: Alignment.center,
         children: [
           IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _animationListenable,
-              builder: (context, _) {
-                final rawPage =
-                    (controller.hasClients && controller.positions.length == 1)
-                    ? (controller.page ?? pageIndexListenable.value.toDouble())
-                    : pageIndexListenable.value.toDouble();
-                final effectivePage = reduceMotion
-                    ? rawPage.round().toDouble()
-                    : rawPage;
-                return CustomPaint(
-                  size: const Size(_canvasWidth, _hitHeight),
-                  painter: _StageIndicatorPainter(
-                    page: effectivePage,
-                    dotSize: _dotSize,
-                    activeWidth: _activeWidth,
-                    trackWidth: _trackWidth,
-                    activeColor: colors.primary,
-                    leftDotColor: widget.isGenerating
-                        ? activityColor
-                        : inactiveColor,
-                    rightDotColor: widget.hasPendingAgentPrompt
-                        ? colors.warning
-                        : (widget.isChatStreaming
-                              ? activityColor
-                              : inactiveColor),
-                  ),
-                );
-              },
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _animationListenable,
+                builder: (context, _) {
+                  final rawPage =
+                      (controller.hasClients &&
+                          controller.positions.length == 1)
+                      ? (controller.page ??
+                            pageIndexListenable.value.toDouble())
+                      : pageIndexListenable.value.toDouble();
+                  final effectivePage = reduceMotion
+                      ? rawPage.round().toDouble()
+                      : rawPage;
+                  return CustomPaint(
+                    size: const Size(_canvasWidth, _hitHeight),
+                    painter: _StageIndicatorPainter(
+                      page: effectivePage,
+                      dotSize: _dotSize,
+                      activeWidth: _activeWidth,
+                      trackWidth: _trackWidth,
+                      activeColor: colors.primary,
+                      leftDotColor: widget.isGenerating
+                          ? activityColor
+                          : inactiveColor,
+                      rightDotColor: widget.hasPendingAgentPrompt
+                          ? colors.warning
+                          : (widget.isChatStreaming
+                                ? activityColor
+                                : inactiveColor),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
           Row(

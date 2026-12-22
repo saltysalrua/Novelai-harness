@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一两端对齐键值参数行 (AppKeyValueRow)
@@ -190,7 +192,8 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
     final isInteractive = widget.copyable || widget.onTap != null;
 
     if (isInteractive) {
-      row = InkWell(
+      row = AppTactileSurface(
+        tier: AppTactileTier.row,
         onTap: () {
           widget.onTap?.call();
           if (widget.copyable) {

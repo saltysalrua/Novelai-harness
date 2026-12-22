@@ -494,8 +494,11 @@ class _AccentSeedSwatch extends StatelessWidget {
       child: AppHoverLift(
         lift: -1.5,
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(
+        child: AppTactilePressable(
+          tier: AppTactileTier.micro,
           onTap: onTap,
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
+          semanticButton: true,
           child: AnimatedContainer(
             duration: AppMotion.resolveDuration(
               context,
@@ -566,29 +569,30 @@ class _BackgroundColorRow extends StatelessWidget {
       alignment: WrapAlignment.end,
       children: [
         for (final preset in presets)
-          GestureDetector(
+          AppTactilePressable(
+            tier: AppTactileTier.micro,
             onTap: () => onSelectPreset(preset),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: preset,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: currentColor.toARGB32() == preset.toARGB32()
-                        ? colors.primary
-                        : colors.borderDefault,
-                    width: currentColor.toARGB32() == preset.toARGB32()
-                        ? 2.0
-                        : 1.0,
-                  ),
+            focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+            semanticButton: true,
+            semanticSelected: currentColor.toARGB32() == preset.toARGB32(),
+            child: AnimatedContainer(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.quick,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: preset,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(
+                  color: currentColor.toARGB32() == preset.toARGB32()
+                      ? colors.primary
+                      : colors.borderDefault,
+                  width: currentColor.toARGB32() == preset.toARGB32()
+                      ? 2.0
+                      : 1.0,
                 ),
               ),
             ),

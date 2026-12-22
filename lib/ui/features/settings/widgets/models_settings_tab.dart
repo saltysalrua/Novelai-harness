@@ -19,6 +19,8 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -524,7 +526,8 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                               ),
                             ),
                             if (hasUrl)
-                              InkWell(
+                              AppTactileSurface(
+                                tier: AppTactileTier.micro,
                                 onTap: () {
                                   Clipboard.setData(
                                     ClipboardData(text: fullEndpoint),
@@ -541,13 +544,12 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.sm,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    Icons.copy_rounded,
-                                    size: 13,
-                                    color: colors.textMuted,
-                                  ),
+                                padding: const EdgeInsets.all(4),
+                                semanticButton: true,
+                                child: Icon(
+                                  Icons.copy_rounded,
+                                  size: 13,
+                                  color: colors.textMuted,
                                 ),
                               ),
                           ],

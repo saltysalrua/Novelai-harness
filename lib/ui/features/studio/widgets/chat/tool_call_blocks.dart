@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
@@ -577,7 +578,9 @@ class ToolOutputImagePreview extends StatelessWidget {
                   gaplessPlayback: true,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 );
-          final image = GestureDetector(
+          final image = AppTactilePressable(
+            tier: AppTactileTier.card,
+            cursor: SystemMouseCursors.zoomIn,
             onTap: () {
               if (memBytes != null && memBytes.isNotEmpty) {
                 showImageLightboxBytes(context, memBytes);
@@ -585,12 +588,9 @@ class ToolOutputImagePreview extends StatelessWidget {
                 showImageLightboxLoader(context, loader: loadBytes);
               }
             },
-            child: MouseRegion(
-              cursor: SystemMouseCursors.zoomIn,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: imageWidget,
-              ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: imageWidget,
             ),
           );
           final probed = memBytes != null

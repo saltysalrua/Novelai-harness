@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
@@ -413,9 +415,12 @@ class _PositionPill extends StatelessWidget {
     final l10n = context.l10n;
     return Tooltip(
       message: l10n.charPromptEnterCanvasEditTooltip,
-      child: InkWell(
+      child: AppTactileSurface(
+        tier: AppTactileTier.button,
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+        semanticButton: true,
         child: AnimatedContainer(
           duration: AppMotion.resolveDuration(
             context,

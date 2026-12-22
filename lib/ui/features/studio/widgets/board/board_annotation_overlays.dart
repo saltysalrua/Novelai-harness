@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
@@ -120,7 +122,7 @@ class _BoardRectAnnotationOverlayState
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: isActive ? 0.25 : 0.12),
                   border: Border.all(color: color, width: isActive ? 2.5 : 1.8),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
               ),
             ),
@@ -463,7 +465,8 @@ class _PinPortBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: context.l10n.boardAnnotationSelectTooltip,
-      child: GestureDetector(
+      child: AppTactilePressable(
+        tier: AppTactileTier.micro,
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.resolveDuration(
@@ -514,7 +517,8 @@ class _AnnotationDeleteChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: GestureDetector(
+      child: AppTactilePressable(
+        tier: AppTactileTier.micro,
         onTap: onDelete,
         child: Container(
           width: 18,

@@ -162,6 +162,9 @@ abstract final class AppMotionDurations {
 
   /// 420ms - 语义图标微动：刷新旋转时长
   static const Duration iconSemanticRefresh = Duration(milliseconds: 420);
+
+  /// 700ms - 搜索框一键清空文本消散动画总时长
+  static const Duration searchClearDissolve = Duration(milliseconds: 700);
 }
 
 /// 全局动效缓动曲线令牌 (Motion Curve Tokens)

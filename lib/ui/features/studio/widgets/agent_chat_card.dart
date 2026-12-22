@@ -19,6 +19,9 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
@@ -168,20 +171,14 @@ class AgentChatCardState extends State<AgentChatCard> {
   @override
   void initState() {
     super.initState();
-    _chatListenable = Listenable.merge([
-      widget.viewModel,
-      widget.viewModel.chat,
-    ]);
+    _chatListenable = widget.viewModel.chat;
   }
 
   @override
   void didUpdateWidget(covariant AgentChatCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
-      _chatListenable = Listenable.merge([
-        widget.viewModel,
-        widget.viewModel.chat,
-      ]);
+      _chatListenable = widget.viewModel.chat;
     }
   }
 

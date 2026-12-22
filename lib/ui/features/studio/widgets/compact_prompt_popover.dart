@@ -51,11 +51,20 @@ class CompactPromptPopover extends StatefulWidget {
 class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  late Listenable _popoverListenable;
   int _activeTab = 0; // 0: 正向提示词, 1: 负向提示词
+
+  Listenable _buildPopoverListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.workbench.promptTextNotifier,
+    widget.viewModel.workbench.promptTokenCounterReadyRevision,
+  ]);
 
   @override
   void initState() {
     super.initState();
+    _popoverListenable = _buildPopoverListenable();
     final params = widget.viewModel.params;
     _promptController = RichPromptTextController(text: params.prompt);
     _negativeController = RichPromptTextController(text: params.negativePrompt);
@@ -64,6 +73,9 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   @override
   void didUpdateWidget(covariant CompactPromptPopover oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _popoverListenable = _buildPopoverListenable();
+    }
     _syncFromViewModel();
   }
 
@@ -102,11 +114,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     return KeyedSubtree(
       key: const Key('compact_prompt_popover'),
       child: ListenableBuilder(
-        listenable: Listenable.merge([
-          viewModel,
-          viewModel.workbench,
-          viewModel.workbench.promptTokenCounterReadyRevision,
-        ]),
+        listenable: _popoverListenable,
         builder: (context, _) {
           _syncFromViewModel();
           final colors = context.colors;

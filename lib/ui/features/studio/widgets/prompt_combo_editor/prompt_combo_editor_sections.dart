@@ -45,37 +45,36 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     Widget emptyStage = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 260, maxHeight: 200),
-        child: Material(
-          color: _isDraggingOver
+        child: AppTactileSurface(
+          tier: AppTactileTier.card,
+          onTap: _pickLocalImage,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          backgroundColor: _isDraggingOver
               ? colors.primaryTint.withValues(alpha: 0.65)
               : colors.elevatedBackground,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: InkWell(
-            onTap: _pickLocalImage,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.add_photo_alternate_outlined,
-                      size: 32,
-                      color: colors.textMuted.withValues(alpha: 0.7),
+          semanticButton: true,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 32,
+                    color: colors.textMuted.withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.libraryEditPosterTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.libraryEditPosterTitle,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -849,13 +848,14 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                         ),
                       ),
                       const SizedBox(width: 5),
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                      AppMinHitTarget(
+                        child: AppTactileSurface(
+                          tier: AppTactileTier.micro,
                           onTap: () => _mutateState(
                             () => _linkedEntryIds.remove(entry.id),
                           ),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          semanticButton: true,
                           child: Icon(
                             Icons.close_rounded,
                             size: 13.5,

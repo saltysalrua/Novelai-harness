@@ -170,9 +170,12 @@ class _InlineSwitchItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return GestureDetector(
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
       onTap: () => onChanged(!value),
-      behavior: HitTestBehavior.opaque,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      semanticLabel: label,
+      semanticToggled: value,
       child: Row(
         children: [
           Expanded(
@@ -183,7 +186,14 @@ class _InlineSwitchItem extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          AppSwitch(value: value, onChanged: onChanged),
+          ExcludeSemantics(
+            child: AppSwitch(
+              value: value,
+              onChanged: onChanged,
+              semanticLabel: label,
+              canRequestFocus: false,
+            ),
+          ),
         ],
       ),
     );

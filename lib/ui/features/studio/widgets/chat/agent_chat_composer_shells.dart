@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 
@@ -27,30 +29,32 @@ Future<String?> showCompactChatToolsPopover(BuildContext anchorContext) {
         required String title,
         required String value,
       }) {
-        return InkWell(
+        return AppTactileSurface(
           key: key,
+          tier: AppTactileTier.row,
           borderRadius: BorderRadius.circular(AppRadius.md),
+          hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          semanticLabel: title,
+          semanticButton: true,
           onTap: () => Navigator.of(popCtx).pop(value),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              children: [
-                Icon(icon, size: 17, color: colors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textPrimary,
-                    ),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: colors.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       }
@@ -92,6 +96,7 @@ Future<String?> showCompactChatToolsPopover(BuildContext anchorContext) {
 class AgentChatCompactFloatingComposer extends StatelessWidget {
   final FocusNode inputFocusNode;
   final TextEditingController inputController;
+  final Listenable inputListenable;
   final GlobalKey fieldSubtreeKey;
   final bool hasPendingAttachments;
   final bool hasExtraRows;
@@ -106,6 +111,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
     super.key,
     required this.inputFocusNode,
     required this.inputController,
+    required this.inputListenable,
     required this.fieldSubtreeKey,
     required this.hasPendingAttachments,
     required this.hasExtraRows,
@@ -157,7 +163,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
     );
 
     return ListenableBuilder(
-      listenable: Listenable.merge([inputFocusNode, inputController]),
+      listenable: inputListenable,
       builder: (context, _) {
         final text = inputController.text;
         final send = sendButtonBuilder();

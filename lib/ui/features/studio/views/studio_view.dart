@@ -108,7 +108,6 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   Object _computeShellSig() {
     return (
-      _viewModel.unreadNotificationCount,
       _viewModel.layout.activeSidebarTab,
       _viewModel.layout.isLeftSidebarCollapsed,
       _viewModel.board.isAnnotatingImage,
@@ -355,7 +354,6 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       isChatTextSelected: _isChatTextSelected,
       stageATopBar: _MobileStageATopBar(
         viewModel: _viewModel,
-        unreadNotificationCount: _viewModel.unreadNotificationCount,
         onOpenLibrary: _openMobileLibrary,
         onOpenNotifications: (anchorContext) => NotificationCenterPopover.show(
           anchorContext,

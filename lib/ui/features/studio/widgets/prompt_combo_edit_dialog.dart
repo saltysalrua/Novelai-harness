@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +14,15 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -66,10 +69,9 @@ class PromptComboEditDialog extends StatefulWidget {
     List<PromptLibraryVibeRef>? initialVibeReferences,
     Uint8List? initialPreviewBytes,
   }) {
-    return showAppModalDialog<void>(
+    return AppDialogScaffold.show<void>(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (ctx) => PromptComboEditDialog(
         viewModel: viewModel,
         initialEntry: initialEntry,
@@ -642,162 +644,82 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final screenSize = MediaQuery.sizeOf(context);
-    final mediaPadding = MediaQuery.paddingOf(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-    final hMargin = screenSize.width < 600 ? 24.0 : 48.0;
-    final vMargin = screenSize.height < 600 ? 24.0 : 48.0;
-    final safeBottom = math.max(mediaPadding.bottom, viewInsets.bottom);
-    final availWidth = math.max(
-      240.0,
-      screenSize.width - mediaPadding.horizontal - hMargin,
-    );
-    final availHeight = math.max(
-      200.0,
-      screenSize.height - mediaPadding.top - safeBottom - vMargin,
-    );
     final dialogWidth = (screenSize.width * 0.74).clamp(620.0, 1020.0);
     final dialogHeight = (screenSize.height * 0.80).clamp(480.0, 720.0);
 
-    return PopScope(
-      canPop: !_isSaving,
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: (node, event) {
-          if (event.logicalKey != LogicalKeyboardKey.escape) {
-            return KeyEventResult.ignored;
-          }
-          if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-            return KeyEventResult.ignored;
-          }
-          final primary = FocusManager.instance.primaryFocus;
-          final editingText =
-              primary?.context?.findAncestorStateOfType<EditableTextState>() !=
-              null;
-          if (editingText) {
-            node.requestFocus();
-            return KeyEventResult.handled;
-          }
-          if (!_isSaving) {
-            Navigator.of(context).pop();
-          }
-          return KeyEventResult.handled;
-        },
-        child: Padding(
-          padding: EdgeInsets.only(bottom: viewInsets.bottom),
-          child: Center(
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                width: dialogWidth,
-                height: math.min(dialogHeight, availHeight),
-                constraints: BoxConstraints(
-                  maxWidth: availWidth,
-                  maxHeight: availHeight,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(color: colors.borderDefault),
-                  boxShadow: context.shadowDialog,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isNarrow = constraints.maxWidth < 720;
-                    if (isNarrow) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 10, 0),
-                            child: _buildDialogTopRow(context),
-                          ),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              controller: _formScrollController,
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxHeight: (constraints.maxHeight * 0.34)
-                                          .clamp(140.0, 240.0),
-                                    ),
-                                    child: _buildPreviewStage(context),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  _buildPreviewActions(context),
-                                  const SizedBox(height: 14),
-                                  ..._buildFormFields(context),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-                            child: _buildFooterButtons(context),
-                          ),
-                        ],
-                      );
-                    }
-
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 左侧纯净完整图片展示区 (无空底框、无垂直分隔线)
-                        Expanded(
-                          flex: 9,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(child: _buildPreviewStage(context)),
-                                const SizedBox(height: 10),
-                                _buildPreviewActions(context),
-                              ],
-                            ),
-                          ),
-                        ),
-                        // 右侧一体化 Notion 表单
-                        Expanded(
-                          flex: 11,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildDialogTopRow(context),
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    controller: _formScrollController,
-                                    padding: const EdgeInsets.only(
-                                      top: 4,
-                                      bottom: 12,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: _buildFormFields(context),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                _buildFooterButtons(context),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+    return AppSplitPreviewDialog(
+      width: dialogWidth,
+      height: dialogHeight,
+      barrierDismissible: !_isSaving,
+      unfocusOnEscape: true,
+      narrowBuilder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 10, 0),
+            child: _buildDialogTopRow(context),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _formScrollController,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: (constraints.maxHeight * 0.34).clamp(
+                        140.0,
+                        240.0,
+                      ),
+                    ),
+                    child: _buildPreviewStage(context),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildPreviewActions(context),
+                  const SizedBox(height: 14),
+                  ..._buildFormFields(context),
+                ],
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+            child: _buildFooterButtons(context),
+          ),
+        ],
+      ),
+      previewPane: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _buildPreviewStage(context)),
+            const SizedBox(height: 10),
+            _buildPreviewActions(context),
+          ],
+        ),
+      ),
+      detailPane: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildDialogTopRow(context),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _formScrollController,
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _buildFormFields(context),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildFooterButtons(context),
+          ],
         ),
       ),
     );

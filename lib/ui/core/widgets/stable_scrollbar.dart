@@ -165,11 +165,16 @@ class StableScrollbarState extends State<StableScrollbar>
     _schedulePostFrameSync();
   }
 
+  bool _postFrameSyncNeeded = false;
+
   void _schedulePostFrameSync() {
+    _postFrameSyncNeeded = true;
     if (_postFrameSyncScheduled) return;
     _postFrameSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _postFrameSyncScheduled = false;
+      if (!_postFrameSyncNeeded) return;
+      _postFrameSyncNeeded = false;
       if (!mounted) return;
       _syncMetrics(fromScrollUpdate: false);
     });
@@ -245,6 +250,7 @@ class StableScrollbarState extends State<StableScrollbar>
   }
 
   void _syncMetrics({required bool fromScrollUpdate}) {
+    _postFrameSyncNeeded = false;
     if (!mounted || !widget.controller.hasClients) {
       _clearGeometry();
       return;
