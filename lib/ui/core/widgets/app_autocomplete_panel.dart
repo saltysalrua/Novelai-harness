@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
 
 /// 统一浮动自动补全面板容器 (AppAutocompletePanel)
 ///
@@ -71,20 +72,17 @@ class AppAutocompletePanel<T> extends StatefulWidget {
 }
 
 class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AppAutocompleteHoverMixin {
   final ScrollController _scrollController = ScrollController();
-  final List<GlobalKey> _itemKeys = [];
   late final AnimationController _entryController;
   late final Animation<double> _entryCurved;
-  Offset? _lastPointerPos;
-  DateTime? _lastKeyboardNavTime;
   bool _reduceMotion = false;
   bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
-    _updateKeys();
+    syncAutocompleteItemKeys(widget.items.length);
     _entryController = AnimationController(
       vsync: this,
       duration: AppMotionDurations.quick,
@@ -116,7 +114,7 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
   void didUpdateWidget(covariant AppAutocompletePanel<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.items.length != widget.items.length) {
-      _updateKeys();
+      syncAutocompleteItemKeys(widget.items.length);
     }
     if (oldWidget.items.isEmpty && widget.items.isNotEmpty) {
       if (_reduceMotion) {
@@ -128,55 +126,8 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
     // 仅在键盘导航状态下选中下标变更时平滑滚动入视野，防止鼠标滑动冲突
     if (oldWidget.selectedIndex != widget.selectedIndex &&
         widget.isKeyboardNavigated) {
-      _lastKeyboardNavTime = DateTime.now();
-      _scrollToIndex(widget.selectedIndex);
+      handleAutocompleteKeyboardNav(widget.selectedIndex);
     }
-  }
-
-  void _updateKeys() {
-    _itemKeys.clear();
-    for (int i = 0; i < widget.items.length; i++) {
-      _itemKeys.add(GlobalKey());
-    }
-  }
-
-  void _scrollToIndex(int index) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (index >= 0 && index < _itemKeys.length) {
-        final keyContext = _itemKeys[index].currentContext;
-        if (keyContext != null) {
-          Scrollable.ensureVisible(
-            keyContext,
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.micro,
-            ),
-            curve: AppMotionCurves.out,
-          );
-        }
-      }
-    });
-  }
-
-  void _handlePointerHover(PointerHoverEvent event, int index) {
-    // 1. 若最近 250ms 内刚发生过键盘方向键导航，忽略列表滚动引起的被动 hover
-    if (_lastKeyboardNavTime != null &&
-        DateTime.now().difference(_lastKeyboardNavTime!).inMilliseconds < 250) {
-      _lastPointerPos = event.position;
-      return;
-    }
-
-    // 2. 检查鼠标是否真的在屏幕上有物理位移 (防止列表被动滚动时静止光标产生伪 Hover)
-    if (_lastPointerPos != null) {
-      final delta = (event.position - _lastPointerPos!).distance;
-      if (delta < 2.5) {
-        return;
-      }
-    }
-
-    _lastPointerPos = event.position;
-    widget.onHover?.call(index);
   }
 
   @override
@@ -207,9 +158,12 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
         final isSelected = index == widget.selectedIndex;
 
         return _AutocompleteItemTile(
-          key: index < _itemKeys.length ? _itemKeys[index] : null,
+          key: index < autocompleteItemKeys.length
+              ? autocompleteItemKeys[index]
+              : null,
           isSelected: isSelected,
-          onHover: (event) => _handlePointerHover(event, index),
+          onHover: (event) =>
+              handleAutocompletePointerHover(event, index, widget.onHover),
           onSelect: () => widget.onSelect(item),
           child: widget.itemBuilder(ctx, item, index, isSelected),
         );

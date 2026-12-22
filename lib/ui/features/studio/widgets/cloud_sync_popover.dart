@@ -10,6 +10,8 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
@@ -367,7 +369,7 @@ class _ScopeSummaryChip extends StatelessWidget {
   }
 }
 
-class _RecentRecordRow extends StatefulWidget {
+class _RecentRecordRow extends StatelessWidget {
   final CloudSyncHistoryRecord record;
   final String modeLabel;
   final bool enabled;
@@ -381,100 +383,75 @@ class _RecentRecordRow extends StatefulWidget {
   });
 
   @override
-  State<_RecentRecordRow> createState() => _RecentRecordRowState();
-}
-
-class _RecentRecordRowState extends State<_RecentRecordRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final record = widget.record;
     final deleted = record.deletedLocalCount + record.deletedRemoteCount;
     final timeStr = DateFormat('MM-dd HH:mm').format(record.syncedAt.toLocal());
 
-    return MouseRegion(
-      cursor: widget.enabled
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.enabled ? widget.onTap : null,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: (widget.enabled && _hovered)
-                ? colors.mutedBackground.withValues(alpha: 0.7)
-                : colors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        timeStr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textPrimary,
-                        ),
-                      ),
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: enabled ? onTap : null,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      backgroundColor: colors.cardBackground,
+      hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
+      borderColor: colors.borderSubtle,
+      hoverBorderColor: colors.borderHover,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      semanticLabel: '$timeStr $modeLabel',
+      semanticButton: true,
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    timeStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
                     ),
-                    const SizedBox(width: 6),
-                    AppBadge(
-                      label: widget.modeLabel,
-                      variant: record.isAuto
-                          ? AppBadgeVariant.neutral
-                          : AppBadgeVariant.primary,
-                      shape: AppBadgeShape.pill,
-                      animate: false,
-                      fontSize: 9.5,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (record.hasChanges) ...[
-                CloudSyncDeltaSummary(
-                  pushed: record.pushedCount,
-                  pulled: record.pulledCount,
-                  deleted: deleted,
+                  ),
                 ),
                 const SizedBox(width: 6),
-              ] else ...[
-                Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 13,
-                  color: colors.success,
+                AppBadge(
+                  label: modeLabel,
+                  variant: record.isAuto
+                      ? AppBadgeVariant.neutral
+                      : AppBadgeVariant.primary,
+                  shape: AppBadgeShape.pill,
+                  animate: false,
+                  fontSize: 9.5,
                 ),
-                const SizedBox(width: 6),
               ],
-              if (record.warnings.isNotEmpty) ...[
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 13,
-                  color: colors.warning,
-                ),
-                const SizedBox(width: 4),
-              ],
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 15,
-                color: colors.textMuted,
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          if (record.hasChanges) ...[
+            CloudSyncDeltaSummary(
+              pushed: record.pushedCount,
+              pulled: record.pulledCount,
+              deleted: deleted,
+            ),
+            const SizedBox(width: 6),
+          ] else ...[
+            Icon(
+              Icons.check_circle_outline_rounded,
+              size: 13,
+              color: colors.success,
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (record.warnings.isNotEmpty) ...[
+            Icon(Icons.warning_amber_rounded, size: 13, color: colors.warning),
+            const SizedBox(width: 4),
+          ],
+          Icon(Icons.chevron_right_rounded, size: 15, color: colors.textMuted),
+        ],
       ),
     );
   }

@@ -7,16 +7,18 @@ import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -326,7 +328,7 @@ class _SeriesCollageHeader extends StatelessWidget {
   }
 }
 
-class _SeriesActionPill extends StatefulWidget {
+class _SeriesActionPill extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool compact;
@@ -340,13 +342,6 @@ class _SeriesActionPill extends StatefulWidget {
   });
 
   @override
-  State<_SeriesActionPill> createState() => _SeriesActionPillState();
-}
-
-class _SeriesActionPillState extends State<_SeriesActionPill> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -356,49 +351,34 @@ class _SeriesActionPillState extends State<_SeriesActionPill> {
       baseBg,
     );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          height: 26,
-          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 6 : 8),
-          decoration: BoxDecoration(
-            color: _hovered ? hoverBg : baseBg,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                widget.icon,
-                size: widget.compact ? 11.5 : 12.5,
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      height: 26,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8),
+      backgroundColor: baseBg,
+      hoverColor: hoverBg,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      semanticLabel: label,
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: compact ? 11.5 : 12.5, color: colors.primary),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10.5 : 11,
+                fontWeight: FontWeight.w600,
                 color: colors.primary,
               ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: widget.compact ? 10.5 : 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -695,18 +675,10 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                         border: Border.all(color: colors.borderSubtle),
                       ),
                       child: filtered.isEmpty
-                          ? Center(
-                              heightFactor: 1.0,
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Text(
-                                  l10n.chatLibraryPickerEmpty,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: colors.textMuted,
-                                  ),
-                                ),
-                              ),
+                          ? AppEmptyState(
+                              isCompact: true,
+                              icon: Icons.search_off_rounded,
+                              title: l10n.chatLibraryPickerEmpty,
                             )
                           : ListView.builder(
                               padding: const EdgeInsets.all(4),
@@ -724,10 +696,25 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                     !PromptImageProbe.isKnownMissing(
                                       previewPath,
                                     );
-                                return InkWell(
+                                return AppTactileSurface(
+                                  tier: AppTactileTier.row,
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.sm,
                                   ),
+                                  backgroundColor: selected
+                                      ? colors.primaryTint
+                                      : null,
+                                  hoverColor: selected
+                                      ? colors.primaryTint
+                                      : colors.mutedBackground.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 6,
+                                  ),
+                                  semanticLabel: entry.title,
+                                  semanticToggled: selected,
                                   onTap: () {
                                     setState(() {
                                       if (selected) {
@@ -737,114 +724,99 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                       }
                                     });
                                   },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? colors.primaryTint
-                                          : null,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.sm,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        selected
+                                            ? Icons.check_box_rounded
+                                            : Icons
+                                                  .check_box_outline_blank_rounded,
+                                        size: 17,
+                                        color: selected
+                                            ? colors.primary
+                                            : colors.textMuted,
                                       ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          selected
-                                              ? Icons.check_box_rounded
-                                              : Icons
-                                                    .check_box_outline_blank_rounded,
-                                          size: 17,
-                                          color: selected
-                                              ? colors.primary
-                                              : colors.textMuted,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        if (hasPreview)
-                                          ClipRRect(
+                                      const SizedBox(width: 8),
+                                      if (hasPreview)
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.sm,
+                                          ),
+                                          child: SizedBox(
+                                            width: 26,
+                                            height: 26,
+                                            child: Image(
+                                              image: ResizeImage(
+                                                FileImage(File(previewPath)),
+                                                width: 64,
+                                                height: 64,
+                                                policy: ResizeImagePolicy.fit,
+                                              ),
+                                              fit: BoxFit.cover,
+                                              gaplessPlayback: true,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          width: 26,
+                                          height: 26,
+                                          decoration: BoxDecoration(
+                                            color: colors.mutedBackground,
                                             borderRadius: BorderRadius.circular(
                                               AppRadius.sm,
                                             ),
-                                            child: SizedBox(
-                                              width: 26,
-                                              height: 26,
-                                              child: Image(
-                                                image: ResizeImage(
-                                                  FileImage(File(previewPath)),
-                                                  width: 64,
-                                                  height: 64,
-                                                  policy: ResizeImagePolicy.fit,
-                                                ),
-                                                fit: BoxFit.cover,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
-                                          )
-                                        else
-                                          Container(
-                                            width: 26,
-                                            height: 26,
-                                            decoration: BoxDecoration(
-                                              color: colors.mutedBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadius.sm,
-                                                  ),
-                                            ),
-                                            child: Icon(
-                                              entry.isCharacter
-                                                  ? Icons.person_outline_rounded
-                                                  : Icons.bookmark_outline,
-                                              size: 14,
-                                              color: colors.textMuted,
-                                            ),
                                           ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            entry.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: selected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                              color: colors.textPrimary,
-                                            ),
+                                          child: Icon(
+                                            entry.isCharacter
+                                                ? Icons.person_outline_rounded
+                                                : Icons.bookmark_outline,
+                                            size: 14,
+                                            color: colors.textMuted,
                                           ),
                                         ),
-                                        const SizedBox(width: 6),
-                                        if (entry.hasSeries) ...[
-                                          ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 104,
-                                            ),
-                                            child: AppBadge.pill(
-                                              label: entry.series.trim(),
-                                              variant: AppBadgeVariant.neutral,
-                                              fontSize: 9.5,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                        ],
-                                        Text(
-                                          comboCategoryLabelOf(
-                                            l10n,
-                                            entry.category,
-                                          ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          entry.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: entry.isCharacter
-                                                ? colors.error
-                                                : colors.textMuted,
+                                            fontSize: 12.5,
+                                            fontWeight: selected
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: colors.textPrimary,
                                           ),
                                         ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      if (entry.hasSeries) ...[
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 104,
+                                          ),
+                                          child: AppBadge.pill(
+                                            label: entry.series.trim(),
+                                            variant: AppBadgeVariant.neutral,
+                                            fontSize: 9.5,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
                                       ],
-                                    ),
+                                      Text(
+                                        comboCategoryLabelOf(
+                                          l10n,
+                                          entry.category,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: entry.isCharacter
+                                              ? colors.error
+                                              : colors.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               },

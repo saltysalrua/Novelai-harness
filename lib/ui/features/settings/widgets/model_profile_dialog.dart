@@ -8,6 +8,8 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -642,9 +644,12 @@ class _SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return GestureDetector(
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
       onTap: () => onChanged(!value),
-      behavior: HitTestBehavior.opaque,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      semanticLabel: label,
+      semanticToggled: value,
       child: Row(
         children: [
           Expanded(
@@ -654,7 +659,14 @@ class _SwitchRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          AppSwitch(value: value, onChanged: onChanged),
+          ExcludeSemantics(
+            child: AppSwitch(
+              value: value,
+              onChanged: onChanged,
+              semanticLabel: label,
+              canRequestFocus: false,
+            ),
+          ),
         ],
       ),
     );

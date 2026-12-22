@@ -15,6 +15,8 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -370,55 +372,56 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                                 widget.previewFiles != null ||
                                 widget.onReadResource != null;
                             final isSelected = _selectedResourcePath == path;
-                            return InkWell(
+                            return AppTactileSurface(
+                              tier: AppTactileTier.row,
+                              enabled: canPreview,
                               onTap: canPreview
                                   ? () => _selectResourcePath(path)
                                   : null,
                               borderRadius: BorderRadius.circular(AppRadius.sm),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? colors.primaryTint
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
+                              backgroundColor: isSelected
+                                  ? colors.primaryTint
+                                  : Colors.transparent,
+                              hoverColor: isSelected
+                                  ? colors.primaryTint
+                                  : colors.mutedBackground.withValues(
+                                      alpha: 0.6,
+                                    ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              semanticSelected: isSelected,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    isSelected
+                                        ? Icons.description_rounded
+                                        : Icons.insert_drive_file_outlined,
+                                    size: 12,
+                                    color: isSelected
+                                        ? colors.primary
+                                        : colors.textMuted,
                                   ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isSelected
-                                          ? Icons.description_rounded
-                                          : Icons.insert_drive_file_outlined,
-                                      size: 12,
-                                      color: isSelected
-                                          ? colors.primary
-                                          : colors.textMuted,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        path,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontFamily: 'monospace',
-                                          color: isSelected
-                                              ? colors.primary
-                                              : colors.textSecondary,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      path,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontFamily: 'monospace',
+                                        color: isSelected
+                                            ? colors.primary
+                                            : colors.textSecondary,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             );
                           }).toList(),
@@ -548,60 +551,17 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final idField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.skillFieldId),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _idController,
-                    enabled: !isBuiltin,
-                    readOnly: isBuiltin,
-                    monospace: true,
-                    hintText: l10n.skillFieldIdHint,
-                  ),
-                ],
-              );
-              final nameField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.skillFieldName),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _nameController,
-                    hintText: l10n.skillFieldNameHint,
-                  ),
-                ],
-              );
-              if (constraints.maxWidth < 420) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [idField, const SizedBox(height: 10), nameField],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: idField),
-                  const SizedBox(width: 12),
-                  Expanded(child: nameField),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          SettingsFieldLabel(label: l10n.skillFieldDescription),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _descController,
-            minLines: 2,
-            maxLines: 4,
-            style: const TextStyle(fontSize: 12, height: 1.4),
-            decoration: settingsSoftInputDecoration(
-              context,
-              hintText: l10n.skillFieldDescriptionHint,
-            ),
+          SettingsIdentityFormFields(
+            idController: _idController,
+            nameController: _nameController,
+            descriptionController: _descController,
+            idLabel: l10n.skillFieldId,
+            idHint: l10n.skillFieldIdHint,
+            nameLabel: l10n.skillFieldName,
+            nameHint: l10n.skillFieldNameHint,
+            descriptionLabel: l10n.skillFieldDescription,
+            descriptionHint: l10n.skillFieldDescriptionHint,
+            readOnlyId: isBuiltin,
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -620,34 +580,39 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                     color: colors.textSecondary,
                   ),
                 ),
-                InkWell(
+                AppTactileSurface(
+                  tier: AppTactileTier.row,
                   onTap: () =>
                       setState(() => _disableInvocation = !_disableInvocation),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppCheckbox(
-                          value: _disableInvocation,
-                          size: 15,
-                          onChanged: (v) =>
-                              setState(() => _disableInvocation = v),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          l10n.skillFieldDisableInvocation,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colors.textSecondary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  semanticLabel: l10n.skillFieldDisableInvocation,
+                  semanticToggled: _disableInvocation,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ExcludeSemantics(
+                        child: IgnorePointer(
+                          child: AppCheckbox(
+                            value: _disableInvocation,
+                            size: 15,
+                            onChanged: (v) =>
+                                setState(() => _disableInvocation = v),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.skillFieldDisableInvocation,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

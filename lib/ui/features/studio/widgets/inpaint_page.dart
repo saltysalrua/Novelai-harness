@@ -11,6 +11,8 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -787,24 +789,31 @@ class _InpaintPageState extends State<InpaintPage> {
     required ValueChanged<bool> onChanged,
   }) {
     final colors = context.colors;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(!value),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 12, color: colors.textPrimary),
-              ),
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+      semanticLabel: label,
+      semanticToggled: value,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, color: colors.textPrimary),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            AppSwitch(value: value, onChanged: onChanged),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          ExcludeSemantics(
+            child: AppSwitch(
+              value: value,
+              onChanged: onChanged,
+              canRequestFocus: false,
+            ),
+          ),
+        ],
       ),
     );
   }

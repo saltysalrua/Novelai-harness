@@ -10,6 +10,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -325,7 +327,7 @@ class WatermarkPadPicker extends StatelessWidget {
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: Image.memory(
                 config.imageBytes!,
                 width: 42,
@@ -375,9 +377,12 @@ class WatermarkPadPicker extends StatelessWidget {
       );
     }
 
-    return InkWell(
+    return AppTactileSurface(
+      tier: AppTactileTier.card,
       onTap: () => _pickImage(context),
       borderRadius: BorderRadius.circular(AppRadius.md),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      semanticButton: true,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         decoration: BoxDecoration(
@@ -436,9 +441,12 @@ class _WatermarkPositionPill extends StatelessWidget {
     final colors = context.colors;
     return Tooltip(
       message: context.l10n.watermarkPositionPillTooltip,
-      child: InkWell(
+      child: AppTactileSurface(
+        tier: AppTactileTier.button,
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+        semanticButton: true,
         child: AnimatedContainer(
           duration: AppMotion.resolveDuration(
             context,
