@@ -337,7 +337,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: Colors.white24),
           ),
           child: Text(
@@ -480,13 +480,15 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary.withValues(alpha: 0.12),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: context.isDarkMode
+              ? context.shadowElevated
+              : [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.12),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -515,7 +517,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: colors.elevatedBackground,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppRadius.smMd),
                       border: Border.all(color: colors.borderSubtle),
                     ),
                     child: Text(

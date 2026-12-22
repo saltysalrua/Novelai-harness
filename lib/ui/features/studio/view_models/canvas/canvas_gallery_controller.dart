@@ -500,6 +500,7 @@ class CanvasGalleryController extends ChangeNotifier {
         keepOriginalImage: _host.config.keepOriginalImage,
         watermarkConfig: _host.config.watermarkConfig,
         watermarkBytes: _host.config.watermarkConfig.imageBytes,
+        fallbackBytes: image.bytes.isNotEmpty ? image.bytes : null,
       );
       if (saved == null) {
         _host.reportError(

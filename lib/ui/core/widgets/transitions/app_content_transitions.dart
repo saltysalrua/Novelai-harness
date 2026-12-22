@@ -92,8 +92,14 @@ class AppIconSwap extends StatelessWidget {
 /// 动画特征：150ms `easeInOut`，旧文本向上退场 (-4px)，新文本从下方滑入 (+4px)，
 /// 搭配透明度过渡与可选 2px 轻模糊。
 class AppTextSwap extends StatelessWidget {
-  /// 当前展示的文本内容
-  final String text;
+  /// 当前展示的文本内容 (使用 [AppTextSwap.custom] 时为空)
+  final String? text;
+
+  /// 自定义切换标识；非空时优先于 [text] 作为切换键
+  final Object? swapKey;
+
+  /// 自定义内容组件 (用于多行/富文本切换场景)
+  final Widget? child;
 
   /// 文本样式
   final TextStyle? style;
@@ -127,7 +133,8 @@ class AppTextSwap extends StatelessWidget {
 
   const AppTextSwap({
     super.key,
-    required this.text,
+    required String this.text,
+    this.swapKey,
     this.style,
     this.textAlign,
     this.maxLines,
@@ -138,13 +145,43 @@ class AppTextSwap extends StatelessWidget {
     this.blurSigma = AppMotionBlurs.small,
     this.enableBlur = true,
     this.alignment = Alignment.centerLeft,
-  });
+  }) : child = null;
+
+  /// 自定义子树垂直滑移淡入淡出切换 (仅限单行/双行状态文本或流式摘要等紧凑内联替换)
+  ///
+  /// 内部基于 [AnimatedSwitcher] 实现；多视图或整页切换禁止使用本组件，
+  /// 请遵循 `AGENTS.md` 使用 [AppPageStack] 单向入场以避免文字叠影残留。
+  const AppTextSwap.custom({
+    super.key,
+    required Object this.swapKey,
+    required Widget this.child,
+    this.duration = AppMotionDurations.quick,
+    this.curve = AppMotionCurves.inOut,
+    this.distance = AppMotionDistances.micro,
+    this.blurSigma = AppMotionBlurs.small,
+    this.enableBlur = true,
+    this.alignment = Alignment.centerLeft,
+  }) : text = null,
+       style = null,
+       textAlign = null,
+       maxLines = null,
+       overflow = null;
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final effectiveDuration = reduceMotion ? Duration.zero : duration;
-    final activeKey = ValueKey<String>(text);
+    final activeKey = ValueKey<Object?>(swapKey ?? text);
+    final Widget switcherChild = child != null
+        ? KeyedSubtree(key: activeKey, child: child!)
+        : Text(
+            text!,
+            key: activeKey,
+            style: style,
+            textAlign: textAlign,
+            maxLines: maxLines,
+            overflow: overflow,
+          );
 
     return AnimatedSwitcher(
       duration: effectiveDuration,
@@ -181,14 +218,7 @@ class AppTextSwap extends StatelessWidget {
           child: targetChild,
         );
       },
-      child: Text(
-        text,
-        key: activeKey,
-        style: style,
-        textAlign: textAlign,
-        maxLines: maxLines,
-        overflow: overflow,
-      ),
+      child: switcherChild,
     );
   }
 }

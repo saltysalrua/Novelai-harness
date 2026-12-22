@@ -74,8 +74,6 @@ class AppSearchField extends StatefulWidget {
 
 class _AppSearchFieldState extends State<AppSearchField>
     with SingleTickerProviderStateMixin {
-  static const Duration _dissolveTotal = Duration(milliseconds: 700);
-
   late TextEditingController _controller;
   late final AnimationController _clearController;
   Timer? _debounceTimer;
@@ -96,12 +94,14 @@ class _AppSearchFieldState extends State<AppSearchField>
     _hasText = _controller.text.isNotEmpty;
     _controller.addListener(_handleTextChange);
     _clearController =
-        AnimationController(vsync: this, duration: _dissolveTotal)
-          ..addStatusListener((status) {
-            if (status == AnimationStatus.completed && mounted) {
-              setState(() => _clearingText = '');
-            }
-          });
+        AnimationController(
+          vsync: this,
+          duration: AppMotionDurations.searchClearDissolve,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _clearingText = '');
+          }
+        });
   }
 
   @override
@@ -298,7 +298,8 @@ class _AppSearchFieldState extends State<AppSearchField>
                   animation: _clearController,
                   builder: (context, _) {
                     final elapsedMs =
-                        _clearController.value * _dissolveTotal.inMilliseconds;
+                        _clearController.value *
+                        AppMotionDurations.searchClearDissolve.inMilliseconds;
                     final textRaw = (elapsedMs / 400.0).clamp(0.0, 1.0);
                     final easeT = AppMotionCurves.smoothOut
                         .transform(textRaw)

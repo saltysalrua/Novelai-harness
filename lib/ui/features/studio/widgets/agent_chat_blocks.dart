@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 一轮 Agent 响应内的统一过程步骤模型（跨多条中间助手/工具消息聚合）
@@ -200,28 +202,26 @@ class _CollapsibleTileState extends State<CollapsibleTile>
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
+        AppTactileSurface(
+          tier: AppTactileTier.row,
           onTap: hasBody ? _handleToggle : null,
           borderRadius: BorderRadius.circular(widget.borderRadius),
           hoverColor: colors.textPrimary.withValues(alpha: 0.04),
-          splashColor: colors.textPrimary.withValues(alpha: 0.06),
-          child: Padding(
-            padding: widget.headerPadding,
-            child: Row(
-              mainAxisSize: widget.inlineChevron
-                  ? MainAxisSize.min
-                  : MainAxisSize.max,
-              children: [
-                if (widget.inlineChevron)
-                  Flexible(child: widget.header)
-                else
-                  Expanded(child: widget.header),
-                if (hasBody && widget.showChevron) ...[
-                  SizedBox(width: widget.inlineChevron ? 4 : 6),
-                  _buildChevron(colors.textMuted),
-                ],
+          padding: widget.headerPadding,
+          child: Row(
+            mainAxisSize: widget.inlineChevron
+                ? MainAxisSize.min
+                : MainAxisSize.max,
+            children: [
+              if (widget.inlineChevron)
+                Flexible(child: widget.header)
+              else
+                Expanded(child: widget.header),
+              if (hasBody && widget.showChevron) ...[
+                SizedBox(width: widget.inlineChevron ? 4 : 6),
+                _buildChevron(colors.textMuted),
               ],
-            ),
+            ],
           ),
         ),
         if (hasBody)

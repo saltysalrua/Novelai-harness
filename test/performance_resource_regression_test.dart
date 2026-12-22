@@ -8,9 +8,23 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SyntheticNovelAiService extends NovelAiService {
+  final Uint8List payload;
+
+  _SyntheticNovelAiService(this.payload);
+
+  @override
+  Future<List<Uint8List>> generateImage({
+    required String apiKey,
+    required NaiGenerationParams params,
+  }) async => [payload];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -156,22 +170,26 @@ void main() {
       await vm.init();
 
       var globalCalls = 0;
+      var promptTextCalls = 0;
       var workbenchCalls = 0;
       var inpaintCalls = 0;
       var libraryCalls = 0;
       var chatCalls = 0;
       var canvasCalls = 0;
       vm.addListener(() => globalCalls++);
+      vm.workbench.promptTextNotifier.addListener(() => promptTextCalls++);
       vm.workbench.addListener(() => workbenchCalls++);
       vm.inpaint.addListener(() => inpaintCalls++);
       vm.library.addListener(() => libraryCalls++);
       vm.chat.addListener(() => chatCalls++);
       vm.canvas.addListener(() => canvasCalls++);
 
-      // 1. 提示词与常规生图参数变更仅通知 workbench
+      // 1. 纯提示词编辑仅通知 promptTextNotifier；结构性生图参数变更通知 workbench
       vm.updatePrompt('1girl, solo, silver hair');
+      expect(promptTextCalls, 1);
+      expect(workbenchCalls, 0);
       vm.updateParams(vm.params.copyWith(steps: 24, scale: 6.5));
-      expect(workbenchCalls, 2);
+      expect(workbenchCalls, 1);
       expect(globalCalls, 0);
 
       // 2. 修复参数/工具/描边变更仅通知 inpaint
@@ -199,5 +217,272 @@ void main() {
 
       vm.dispose();
     });
+  });
+
+  group('In-memory history bounds & LRU-only byte retention (Part 2)', () {
+    test(
+      '30 synthetic 4 MB PNGs with persistence disabled and empty saveDir stay bounded in count and preserve diskless bytes beyond LRU',
+      () async {
+        final syntheticBytes = Uint8List(4 * 1024 * 1024);
+        final repo = NovelAiRepository(
+          service: _SyntheticNovelAiService(syntheticBytes),
+        );
+        addTearDown(repo.dispose);
+
+        const maxImages = 10;
+        for (var i = 0; i < 30; i++) {
+          await repo.generate(
+            apiKey: 'CANARY_NAI_KEY',
+            params: const NaiGenerationParams(prompt: '1girl', seed: 1),
+            saveDir: '',
+            enablePersistence: false,
+            maxImages: maxImages,
+            autoSave: false,
+          );
+          expect(repo.history.length, lessThanOrEqualTo(maxImages));
+          expect(
+            repo.cachedImageByteCount,
+            lessThanOrEqualTo(NovelAiRepository.maxLruCacheBytes),
+          );
+        }
+
+        expect(repo.history, hasLength(maxImages));
+        // Diskless entries have no file backing, so retained history entries
+        // preserve their bytes so images beyond the 5-image LRU remain recoverable.
+        expect(repo.history.every((img) => img.bytes.isNotEmpty), isTrue);
+        expect(
+          repo.lruImageCache.length,
+          lessThanOrEqualTo(NovelAiRepository.maxLruCacheSize),
+        );
+        expect(
+          repo.cachedImageByteCount,
+          lessThanOrEqualTo(NovelAiRepository.maxLruCacheBytes),
+        );
+      },
+    );
+
+    test(
+      'persistence disabled with saveDir trims history and deletes cache files without writing image_history.json',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('nai_no_persist_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final sampleImg = img.Image(width: 16, height: 16);
+        img.fill(sampleImg, color: img.ColorRgb8(120, 180, 220));
+        final pngBytes = Uint8List.fromList(img.encodePng(sampleImg));
+
+        final repo = NovelAiRepository(
+          service: _SyntheticNovelAiService(pngBytes),
+        );
+        addTearDown(repo.dispose);
+
+        for (var i = 0; i < 6; i++) {
+          await repo.generate(
+            apiKey: 'CANARY_NAI_KEY',
+            params: NaiGenerationParams(prompt: 'test $i', seed: i + 1),
+            saveDir: dir.path,
+            enablePersistence: false,
+            maxImages: 3,
+            autoSave: false,
+          );
+        }
+
+        expect(repo.history, hasLength(3));
+        expect(repo.history.every((e) => e.bytes.isEmpty), isTrue);
+        expect(
+          File(p.join(dir.path, 'image_history.json')).existsSync(),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'concurrent generate and trimHistory calls serialize cleanly under _historyPersistLock',
+      () async {
+        final syntheticBytes = Uint8List(64 * 1024);
+        final repo = NovelAiRepository(
+          service: _SyntheticNovelAiService(syntheticBytes),
+        );
+        addTearDown(repo.dispose);
+
+        await Future.wait([
+          for (var i = 0; i < 12; i++)
+            repo.generate(
+              apiKey: 'CANARY_NAI_KEY',
+              params: NaiGenerationParams(prompt: 'p$i', seed: i + 1),
+              saveDir: '',
+              enablePersistence: false,
+              maxImages: 5,
+              autoSave: false,
+            ),
+          for (var i = 0; i < 6; i++) repo.trimHistory(maxImages: 4),
+        ]);
+
+        expect(repo.history.length, lessThanOrEqualTo(5));
+        expect(repo.history.every((e) => e.bytes.isNotEmpty), isTrue);
+        final historyIds = repo.history.map((e) => e.id).toSet();
+        expect(repo.lruImageCache.keys.every(historyIds.contains), isTrue);
+      },
+    );
+
+    test(
+      'StudioViewModel.updateConfig trims in-memory history when persistence is disabled and maxPersistentImages shrinks',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final repo = NovelAiRepository();
+        for (var i = 0; i < 8; i++) {
+          repo.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'diskless_$i',
+              bytes: Uint8List(1024),
+              params: const NaiGenerationParams(prompt: 'test'),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+        final vm = StudioViewModel(
+          repository: repo,
+          initialConfig: const AppConfig(
+            enableImagePersistence: false,
+            maxPersistentImages: 10,
+            saveDirectory: '',
+          ),
+        );
+        await vm.init();
+        addTearDown(vm.dispose);
+
+        expect(repo.history, hasLength(8));
+        await vm.updateConfig(vm.config.copyWith(maxPersistentImages: 3));
+        expect(repo.history, hasLength(3));
+        expect(repo.history.every((e) => e.bytes.isNotEmpty), isTrue);
+      },
+    );
+  });
+
+  group('Indexed thumbnail cache & bounded concurrent loading (Part 4)', () {
+    setUp(ImageThumbnailService.clearIndexForTesting);
+    tearDown(ImageThumbnailService.clearIndexForTesting);
+
+    test(
+      'loading N distinct images into empty cache directory lists directory at most once and leaves no .tmp files',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('nai_thumb_index_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final cacheDir = p.join(dir.path, 'thumbs');
+        final sample = img.Image(width: 64, height: 64);
+        img.fill(sample, color: img.ColorRgb8(60, 140, 220));
+        final pngBytes = Uint8List.fromList(img.encodePng(sample));
+
+        const count = 20;
+        final paths = <String>[];
+        for (var i = 0; i < count; i++) {
+          final file = File(p.join(dir.path, 'img_$i.png'));
+          await file.writeAsBytes(pngBytes);
+          paths.add(file.path);
+        }
+
+        for (final path in paths) {
+          final thumb = await ImageThumbnailService.load(
+            sourcePath: path,
+            cacheDirectory: cacheDir,
+          );
+          expect(thumb, isNotNull);
+        }
+
+        // Empty cacheDir didn't exist initially -> 0 listings, or at most 1 if pre-created.
+        expect(
+          ImageThumbnailService.debugDirectoryListCount,
+          lessThanOrEqualTo(1),
+        );
+
+        final entries = await Directory(cacheDir).list().toList();
+        expect(entries, hasLength(count));
+        expect(entries.any((e) => e.path.endsWith('.tmp')), isFalse);
+
+        // Removing via index requires zero additional directory listings.
+        final listsBeforeRemove = ImageThumbnailService.debugDirectoryListCount;
+        await ImageThumbnailService.remove(paths.first, cacheDir);
+        expect(
+          ImageThumbnailService.debugDirectoryListCount,
+          equals(listsBeforeRemove),
+        );
+        expect(await Directory(cacheDir).list().toList(), hasLength(count - 1));
+      },
+    );
+
+    test(
+      'loadHistoryThumbnails loads concurrently, emits progressive onUpdated, and respects _cacheEpoch cancellation',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('nai_thumb_pool_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final sample = img.Image(width: 64, height: 64);
+        img.fill(sample, color: img.ColorRgb8(200, 90, 110));
+        final pngBytes = Uint8List.fromList(img.encodePng(sample));
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+
+        for (var i = 0; i < 10; i++) {
+          final file = File(p.join(dir.path, 'hist_$i.png'));
+          await file.writeAsBytes(pngBytes);
+          repo.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'hist_$i',
+              bytes: Uint8List(0),
+              localFilePath: file.path,
+              params: const NaiGenerationParams(prompt: ''),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+
+        var updateCallbacks = 0;
+        await repo.loadHistoryThumbnails(
+          saveDir: dir.path,
+          onUpdated: () => updateCallbacks++,
+        );
+
+        expect(repo.history.every((e) => e.thumbnailBytes != null), isTrue);
+        // 10 items -> batch at 4, 8, and trailing remainder 2 => 3 callbacks
+        expect(updateCallbacks, equals(3));
+
+        // Cancellation via cancelPendingImageLoads stops in-flight work cleanly.
+        final repo2 = NovelAiRepository();
+        addTearDown(repo2.dispose);
+        for (var i = 0; i < 10; i++) {
+          repo2.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'cancel_$i',
+              bytes: Uint8List(0),
+              localFilePath: p.join(dir.path, 'hist_$i.png'),
+              params: const NaiGenerationParams(prompt: ''),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+        var cancelledUpdates = 0;
+        final loadFuture = repo2.loadHistoryThumbnails(
+          saveDir: dir.path,
+          onUpdated: () => cancelledUpdates++,
+        );
+        repo2.cancelPendingImageLoads();
+        await loadFuture;
+        expect(cancelledUpdates, equals(0));
+      },
+    );
   });
 }

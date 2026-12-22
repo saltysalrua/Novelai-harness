@@ -269,8 +269,9 @@ class _StudioSidebarState extends State<StudioSidebar>
 
         // 底部全局工具纯图标入口 (通知 / 云同步 / 设置)
         Center(
-          child: Builder(
-            builder: (buttonContext) => _buildUtilityIcon(
+          child: ListenableBuilder(
+            listenable: widget.viewModel.notificationNotifier,
+            builder: (buttonContext, _) => _buildUtilityIcon(
               key: const Key('sidebar_notifications_button'),
               icon: Icons.notifications_none_rounded,
               tooltip: l10n.notificationsTooltip,

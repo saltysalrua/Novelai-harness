@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
@@ -15,6 +16,13 @@ Future<T?> showAppBottomSheet<T>({
   bool useRootNavigator = false,
 }) {
   final colors = context.colors;
+  final sheetAnimationStyle = AppMotion.shouldReduceMotion(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: AppMotionDurations.panelOpen,
+          reverseDuration: AppMotionDurations.panelClose,
+          curve: AppMotionCurves.smoothOut,
+        );
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: useRootNavigator,
@@ -22,6 +30,7 @@ Future<T?> showAppBottomSheet<T>({
     barrierColor: Colors.black.withValues(alpha: 0.5),
     isScrollControlled: true,
     clipBehavior: Clip.antiAlias,
+    sheetAnimationStyle: sheetAnimationStyle,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
     ),

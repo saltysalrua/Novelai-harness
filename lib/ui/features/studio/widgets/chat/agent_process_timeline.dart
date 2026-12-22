@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_call_blocks.dart';
@@ -294,21 +296,20 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
           if (needsTruncate)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: InkWell(
+              child: AppTactileSurface(
+                tier: AppTactileTier.micro,
                 onTap: () => setState(() => _showAll = true),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    isZh ? '展开全部思考' : 'Show full reasoning',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textMuted,
-                    ),
+                hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                semanticLabel: isZh ? '展开全部思考' : 'Show full reasoning',
+                semanticButton: true,
+                child: Text(
+                  isZh ? '展开全部思考' : 'Show full reasoning',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textMuted,
                   ),
                 ),
               ),

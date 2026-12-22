@@ -7,13 +7,15 @@ import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
 const String _kAllFilterSentinel = '__all__';
@@ -315,7 +317,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final l10n = context.l10n;
     final showFilterRow =
         widget.expandedSeries != null ||
         (widget.onFilterChanged != null &&
@@ -334,16 +336,10 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
         ],
         Flexible(
           child: widget.items.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    heightFactor: 1.0,
-                    child: Icon(
-                      Icons.search_off_rounded,
-                      size: 22,
-                      color: colors.textMuted,
-                    ),
-                  ),
+              ? AppEmptyState(
+                  isCompact: true,
+                  icon: Icons.search_off_rounded,
+                  title: l10n.chatLibraryPickerEmpty,
                 )
               : ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: widget.maxListHeight),
@@ -382,33 +378,32 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
     final l10n = context.l10n;
     return Row(
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => widget.onExpandSeries?.call(null),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.arrow_back_rounded,
-                    size: 15,
-                    color: colors.textSecondary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    l10n.chatLibraryMentionBackToAll,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
+        AppTactileSurface(
+          tier: AppTactileTier.micro,
+          onTap: () => widget.onExpandSeries?.call(null),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          semanticLabel: l10n.chatLibraryMentionBackToAll,
+          semanticButton: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.arrow_back_rounded,
+                size: 15,
+                color: colors.textSecondary,
               ),
-            ),
+              const SizedBox(width: 4),
+              Text(
+                l10n.chatLibraryMentionBackToAll,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(width: 8),
@@ -525,68 +520,61 @@ class _LibraryMentionRow extends StatelessWidget {
         !PromptImageProbe.isKnownMissing(previewPath);
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
       onEnter: (_) => onHover(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: AppTactileSurface(
+        tier: AppTactileTier.row,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          height: CharacterMentionPanel.rowHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: isHighlighted
-                ? colors.primaryTint
-                : (isChecked
-                      ? colors.primaryTint.withValues(alpha: 0.55)
-                      : null),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Row(
-            children: [
-              _MentionAvatar(
-                previewPath: hasValidPreview ? previewPath : null,
-                category: category,
-                isSeries: item.isSeries,
-                size: 24,
+        height: CharacterMentionPanel.rowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        backgroundColor: isHighlighted
+            ? colors.primaryTint
+            : (isChecked ? colors.primaryTint.withValues(alpha: 0.55) : null),
+        hoverColor: isHighlighted
+            ? colors.primaryTint
+            : colors.mutedBackground.withValues(alpha: 0.6),
+        semanticLabel: title,
+        semanticSelected: isChecked,
+        child: Row(
+          children: [
+            _MentionAvatar(
+              previewPath: hasValidPreview ? previewPath : null,
+              category: category,
+              isSeries: item.isSeries,
+              size: 24,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? colors.primary : colors.textPrimary,
+                ),
               ),
+            ),
+            if (trailingMeta.isNotEmpty) ...[
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                    color: active ? colors.primary : colors.textPrimary,
-                  ),
-                ),
+              Text(
+                trailingMeta,
+                style: TextStyle(fontSize: 11, color: metaColor),
               ),
-              if (trailingMeta.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Text(
-                  trailingMeta,
-                  style: TextStyle(fontSize: 11, color: metaColor),
-                ),
-              ],
-              if (isSeriesFolder) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: active ? colors.primary : colors.textMuted,
-                ),
-              ] else if (isChecked) ...[
-                const SizedBox(width: 8),
-                Icon(Icons.check_rounded, size: 16, color: colors.primary),
-              ],
             ],
-          ),
+            if (isSeriesFolder) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: active ? colors.primary : colors.textMuted,
+              ),
+            ] else if (isChecked) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.check_rounded, size: 16, color: colors.primary),
+            ],
+          ],
         ),
       ),
     );

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tag_suggestion_tile.dart';
@@ -47,76 +47,27 @@ class TagAutocompleteCard extends StatefulWidget {
   State<TagAutocompleteCard> createState() => _TagAutocompleteCardState();
 }
 
-class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
+class _TagAutocompleteCardState extends State<TagAutocompleteCard>
+    with AppAutocompleteHoverMixin<TagAutocompleteCard> {
   final ScrollController _scrollController = ScrollController();
-  final List<GlobalKey> _itemKeys = [];
-  Offset? _lastPointerPos;
-  DateTime? _lastKeyboardNavTime;
 
   @override
   void initState() {
     super.initState();
-    _updateKeys();
+    syncAutocompleteItemKeys(widget.suggestions.length);
   }
 
   @override
   void didUpdateWidget(covariant TagAutocompleteCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.suggestions.length != widget.suggestions.length) {
-      _updateKeys();
+      syncAutocompleteItemKeys(widget.suggestions.length);
     }
     // 仅在键盘上下键导航时才检查滚动入视野，鼠标 hover 绝不触发滚动
     if (oldWidget.selectedIndex != widget.selectedIndex &&
         widget.isKeyboardNavigated) {
-      _lastKeyboardNavTime = DateTime.now();
-      _scrollToIndex(widget.selectedIndex);
+      handleAutocompleteKeyboardNav(widget.selectedIndex);
     }
-  }
-
-  void _handlePointerHover(PointerHoverEvent event, int index) {
-    // 1. 若最近 250ms 内刚发生过键盘导航，忽略滚动引起的被动 hover
-    if (_lastKeyboardNavTime != null &&
-        DateTime.now().difference(_lastKeyboardNavTime!).inMilliseconds < 250) {
-      _lastPointerPos = event.position;
-      return;
-    }
-
-    // 2. 检查鼠标是否真的在屏幕上有物理位移 (防止列表滚动时静止鼠标被动触发)
-    if (_lastPointerPos != null) {
-      final delta = (event.position - _lastPointerPos!).distance;
-      if (delta < 2.5) {
-        return;
-      }
-    }
-
-    _lastPointerPos = event.position;
-    widget.onHover(index);
-  }
-
-  void _updateKeys() {
-    _itemKeys.clear();
-    for (int i = 0; i < widget.suggestions.length; i++) {
-      _itemKeys.add(GlobalKey());
-    }
-  }
-
-  void _scrollToIndex(int index) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (index >= 0 && index < _itemKeys.length) {
-        final keyContext = _itemKeys[index].currentContext;
-        if (keyContext != null) {
-          Scrollable.ensureVisible(
-            keyContext,
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.micro,
-            ),
-            curve: AppMotionCurves.out,
-          );
-        }
-      }
-    });
   }
 
   @override
@@ -136,13 +87,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(color: colors.borderDefault),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: context.shadowElevated,
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
@@ -157,8 +102,8 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
             itemBuilder: (context, index) {
               final item = widget.suggestions[index];
               final isSelected = index == widget.selectedIndex;
-              final itemKey = index < _itemKeys.length
-                  ? _itemKeys[index]
+              final itemKey = index < autocompleteItemKeys.length
+                  ? autocompleteItemKeys[index]
                   : null;
 
               final tileBody = AnimatedContainer(
@@ -231,7 +176,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
                             ),
                             decoration: BoxDecoration(
                               color: colors.mutedBackground,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(
                                 color: colors.textSecondary.withValues(
                                   alpha: 0.3,
@@ -286,7 +231,11 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard> {
                         child: tileBody,
                       )
                     : MouseRegion(
-                        onHover: (e) => _handlePointerHover(e, index),
+                        onHover: (e) => handleAutocompletePointerHover(
+                          e,
+                          index,
+                          widget.onHover,
+                        ),
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -420,7 +369,9 @@ class MobileTagAutocompleteBar extends StatelessWidget {
               border: Border(top: BorderSide(color: colors.borderDefault)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(
+                    alpha: context.isDarkMode ? 0.28 : 0.08,
+                  ),
                   blurRadius: 10,
                   offset: const Offset(0, -2),
                 ),
