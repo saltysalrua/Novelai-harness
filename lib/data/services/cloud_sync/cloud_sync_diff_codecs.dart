@@ -43,8 +43,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[key];
       final rv = remote?[key];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         return;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -79,8 +80,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[key];
       final rv = remote?[key];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         return;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -110,8 +112,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[key];
       final rv = remote?[key];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         return;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: label,
@@ -154,8 +157,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[pair.$2];
       final rv = remote?[pair.$2];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         continue;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: pair.$1,
@@ -185,8 +189,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[pair.$2];
       final rv = remote?[pair.$2];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         continue;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: pair.$1,
@@ -252,8 +257,9 @@ abstract final class _CloudSyncDiffCodecs {
       final lv = local?[k];
       final rv = remote?[k];
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         continue;
+      }
       String fmt(Object? v) {
         if (v == null) return '(空)';
         if (v is String) return _clipText(v);
@@ -303,8 +309,9 @@ abstract final class _CloudSyncDiffCodecs {
       String Function(Object?)? fmt,
     ]) {
       if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv))
+          CloudSyncCodecs.stableJsonDigest(rv)) {
         return;
+      }
       diffs.add(
         CloudSyncFieldDiff(
           field: label,

@@ -4,33 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
-import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _LookupTool extends AgentTool {
-  const _LookupTool()
-    : super(
-        name: 'lookup',
-        label: 'Lookup',
-        description: 'Look up a value.',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'q': {'type': 'string'},
-          },
-        },
-      );
+import 'helpers/fake_agent_harness.dart';
 
-  @override
-  Future<ToolResult> execute(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) async => ToolResult(toolCallId: toolCallId, content: 'ok');
-}
+const _lookupTool = LookupTestTool(requireQuery: false, fixedContent: 'ok');
 
 http.StreamedResponse _json(Object body, {int status = 200}) {
   return http.StreamedResponse(
@@ -144,7 +126,7 @@ void main() {
             messages: [
               AgentMessage(id: 'u', role: AgentRole.user, content: 'hi'),
             ],
-            tools: const [_LookupTool()],
+            tools: const [_lookupTool],
           )
           .toList();
 
@@ -182,7 +164,7 @@ void main() {
           ),
         );
         return provider
-            .streamChat(messages: const [], tools: const [_LookupTool()])
+            .streamChat(messages: const [], tools: const [_lookupTool])
             .toList();
       }
 
@@ -272,7 +254,7 @@ void main() {
             messages: [
               AgentMessage(id: 'u', role: AgentRole.user, content: 'go'),
             ],
-            tools: const [_LookupTool()],
+            tools: const [_lookupTool],
           )
           .toList();
 
@@ -365,7 +347,7 @@ void main() {
             messages: [
               AgentMessage(id: 'u', role: AgentRole.user, content: 'go'),
             ],
-            tools: const [_LookupTool()],
+            tools: const [_lookupTool],
           )
           .toList();
 
@@ -484,7 +466,7 @@ void main() {
             messages: [
               AgentMessage(id: 'u', role: AgentRole.user, content: 'go'),
             ],
-            tools: const [_LookupTool()],
+            tools: const [_lookupTool],
           )
           .toList();
 

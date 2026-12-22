@@ -1,6 +1,6 @@
-import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// 回调类型：获取当前角色提示词列表
 typedef CharacterPromptsGetter = List<NaiCharacterPrompt> Function();
@@ -65,21 +65,7 @@ ToolResult _toolError(String toolCallId, String message) =>
 ({List<Map<String, dynamic>> specs, String? error}) _resolveSpecs(
   Map<String, dynamic> args,
   String key,
-) {
-  final raw = args[key];
-  if (raw == null) return (specs: [args], error: null);
-  if (raw is! List || raw.isEmpty) {
-    return (specs: const [], error: '$key 必须是非空对象数组。');
-  }
-  final specs = <Map<String, dynamic>>[];
-  for (final item in raw) {
-    if (item is! Map) {
-      return (specs: const [], error: '$key 必须是非空对象数组。');
-    }
-    specs.add(item.cast<String, dynamic>());
-  }
-  return (specs: specs, error: null);
-}
+) => resolveToolBatchSpecs(args, key: key);
 
 /// 角色提示词列表查询工具
 class NovelAiListCharacterPromptsTool extends AgentTool {

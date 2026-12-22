@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,10 +15,10 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dar
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/test_png_fixtures.dart';
+
 /// 1x1 PNG，供回溯后的附件缩略图在测试里解码。
-final Uint8List _png = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-);
+final Uint8List _png = kTestPngBytes;
 
 Widget _wrap(Widget child) {
   return MaterialApp(

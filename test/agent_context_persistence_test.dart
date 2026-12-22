@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
@@ -9,7 +10,8 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'agent_harness_test.dart' show MockLlmProvider;
+
+import 'helpers/fake_agent_harness.dart' show MockLlmProvider;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

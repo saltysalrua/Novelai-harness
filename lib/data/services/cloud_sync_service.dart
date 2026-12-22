@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -17,6 +16,7 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
 import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
@@ -26,15 +26,16 @@ import 'package:novelai_harness/data/services/prompt_library_vector_service.dart
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
-import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
-part 'cloud_sync_plan_helpers.dart';
 part 'cloud_sync/cloud_sync_apply_plan.dart';
-part 'cloud_sync/cloud_sync_apply_scopes.dart';
 part 'cloud_sync/cloud_sync_apply_providers_sessions.dart';
+part 'cloud_sync/cloud_sync_apply_scopes.dart';
 part 'cloud_sync/cloud_sync_prepare_content.dart';
 part 'cloud_sync/cloud_sync_prepare_docs.dart';
 part 'cloud_sync/cloud_sync_prepare_providers.dart';
+part 'cloud_sync_plan_helpers.dart';
 
 /// 全域云同步本地数据宿主适配器（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
 abstract interface class CloudSyncLocalAdapter {
@@ -668,18 +669,10 @@ class CloudSyncService {
 
   Future<T> _withClient<T>(
     Future<T> Function(_CountingHttpClient client) action,
-  ) async {
-    final injected = _injectedClient;
-    if (injected != null) {
-      return action(_CountingHttpClient(injected));
-    }
-    final client = http.Client();
-    try {
-      return await action(_CountingHttpClient(client));
-    } finally {
-      client.close();
-    }
-  }
+  ) => CloudSyncTransport.withHttpClient(
+    _injectedClient,
+    (client) => action(_CountingHttpClient(client)),
+  );
 
   Map<String, dynamic> _decodeJsonResponse(http.Response resp) =>
       CloudSyncTransport.decodeJsonResponse(resp);

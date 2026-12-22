@@ -372,7 +372,7 @@ class _TagDictionarySearchWorker {
       }
     });
     exitPort.listen((_) => handleTermination());
-    errorPort.listen((err) => handleTermination(err));
+    errorPort.listen(handleTermination);
 
     Isolate? isolate;
     try {
@@ -961,9 +961,9 @@ List<TagSuggestion> _queryDatabase(
       final escapedUnder = _escapeLike(qUnder);
       collectRows(
         runSelect(
-          "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
+          'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
           "FROM tags t WHERE (t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.tag_spaced LIKE ? ESCAPE '\\')$catFilter "
-          "ORDER BY t.count DESC LIMIT ?",
+          'ORDER BY t.count DESC LIMIT ?',
           [
             '%$escapedRaw%',
             '%$escapedRaw%',

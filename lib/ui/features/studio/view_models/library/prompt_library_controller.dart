@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart' as p;
-
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart'
     show downscalePreviewBytes;
@@ -11,17 +9,19 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
+import 'package:path/path.dart' as p;
 
 part 'prompt_library_sync_vectors.dart';
 

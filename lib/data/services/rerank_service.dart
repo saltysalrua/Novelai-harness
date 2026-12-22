@@ -79,60 +79,49 @@ class RerankService {
       'return_documents': false,
     };
 
-    try {
-      final resp = await _client
-          .post(uri, headers: headers, body: jsonEncode(body))
-          .timeout(_timeout);
-      final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
-      if (resp.statusCode != 200) {
-        final detail = _extractErrorMessage(text);
-        final prefix = switch (resp.statusCode) {
-          401 || 403 => 'Rerank 鉴权失败 (${resp.statusCode})',
-          429 => 'Rerank 触发频率或额度限制 (429)',
-          _ => 'Rerank 返回 HTTP ${resp.statusCode}',
-        };
-        throw SemanticSearchException(
-          detail.isNotEmpty ? '$prefix: $detail' : prefix,
-          statusCode: resp.statusCode,
+    final decoded =
+        await postJsonObjectWithStatusMapping<SemanticSearchException>(
+          client: _client,
+          uri: uri,
+          headers: headers,
+          body: body,
+          timeout: _timeout,
+          statusPrefixBuilder: (statusCode) => switch (statusCode) {
+            401 || 403 => 'Rerank 鉴权失败 ($statusCode)',
+            429 => 'Rerank 触发频率或额度限制 (429)',
+            _ => 'Rerank 返回 HTTP $statusCode',
+          },
+          invalidJsonMessage: 'Rerank 响应格式异常',
+          timeoutMessage: 'Rerank 请求超时',
+          failurePrefix: 'Rerank 请求失败',
+          exceptionBuilder: (message, {statusCode}) =>
+              SemanticSearchException(message, statusCode: statusCode),
         );
-      }
-
-      final decoded = jsonDecode(text);
-      if (decoded is! Map<String, dynamic>) {
-        throw const SemanticSearchException('Rerank 响应格式异常');
-      }
-      final results = decoded['results'];
-      if (results is! List) {
-        throw const SemanticSearchException('Rerank 响应缺少 results 数组');
-      }
-
-      final parsed = <RerankResultItem>[];
-      final seenIdx = <int>{};
-      for (final raw in results) {
-        if (raw is! Map<String, dynamic>) continue;
-        final idx = (raw['index'] as num?)?.toInt();
-        if (idx == null || idx < 0 || idx >= documents.length) continue;
-        if (!seenIdx.add(idx)) continue;
-        final score =
-            (raw['relevance_score'] as num?)?.toDouble() ??
-            (raw['score'] as num?)?.toDouble() ??
-            0.0;
-        parsed.add(RerankResultItem(index: idx, relevanceScore: score));
-      }
-      parsed.sort((a, b) => b.relevanceScore.compareTo(a.relevanceScore));
-
-      _cache[cacheKey] = parsed;
-      if (_cache.length > _cacheCapacity) {
-        _cache.remove(_cache.keys.first);
-      }
-      return parsed;
-    } on SemanticSearchException {
-      rethrow;
-    } on TimeoutException {
-      throw const SemanticSearchException('Rerank 请求超时');
-    } catch (e) {
-      throw SemanticSearchException('Rerank 请求失败: $e');
+    final results = decoded['results'];
+    if (results is! List) {
+      throw const SemanticSearchException('Rerank 响应缺少 results 数组');
     }
+
+    final parsed = <RerankResultItem>[];
+    final seenIdx = <int>{};
+    for (final raw in results) {
+      if (raw is! Map<String, dynamic>) continue;
+      final idx = (raw['index'] as num?)?.toInt();
+      if (idx == null || idx < 0 || idx >= documents.length) continue;
+      if (!seenIdx.add(idx)) continue;
+      final score =
+          (raw['relevance_score'] as num?)?.toDouble() ??
+          (raw['score'] as num?)?.toDouble() ??
+          0.0;
+      parsed.add(RerankResultItem(index: idx, relevanceScore: score));
+    }
+    parsed.sort((a, b) => b.relevanceScore.compareTo(a.relevanceScore));
+
+    _cache[cacheKey] = parsed;
+    if (_cache.length > _cacheCapacity) {
+      _cache.remove(_cache.keys.first);
+    }
+    return parsed;
   }
 
   /// 探测 Rerank 连通性并返回最高分候选得分
@@ -155,14 +144,6 @@ class RerankService {
     }
     return res.first.relevanceScore;
   }
-
-  static String _extractErrorMessage(String body) => extractHttpErrorMessage(
-    body,
-    trimMessage: true,
-    allowEmptyMessage: true,
-    maxFallbackLength: 160,
-    truncationSuffix: '…',
-  );
 
   void dispose() => _client.close();
 }

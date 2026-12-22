@@ -5,8 +5,6 @@ import 'package:flutter/rendering.dart'
     show RenderProxyBox, Selectable, SelectionRegistrar;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-// markdown 只作为 flutter_markdown_plus 的传递依赖出现，这里只用它的元素类型。
-// ignore: depend_on_referenced_packages
 import 'package:markdown/markdown.dart' as md;
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';

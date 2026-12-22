@@ -13,9 +13,9 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 enum _BillSection { models, images }
 

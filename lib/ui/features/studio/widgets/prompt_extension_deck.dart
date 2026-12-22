@@ -4,6 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderEditable;
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -16,11 +21,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
-import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
-import 'package:novelai_harness/data/models/prompt_image_probe.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/fixed_affixes_panel.dart';
@@ -137,7 +137,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       gestures: <Type, GestureRecognizerFactory>{
         _DeckSwipeRecognizer:
             GestureRecognizerFactoryWithHandlers<_DeckSwipeRecognizer>(
-              () => _DeckSwipeRecognizer(),
+              _DeckSwipeRecognizer.new,
               (recognizer) {
                 recognizer
                   ..canAcceptPointer = isNarrow

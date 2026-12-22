@@ -8,7 +8,7 @@
 //
 // 用法：
 //   dart run tool/gates.dart            # 全量门禁：format + dart analyze + flutter test + cloudflare
-//   dart run tool/gates.dart format     # 仅格式检查 (dart format + cloudflare worker format:check)
+//   dart run tool/gates.dart format     # 仅格式与 lint 检查 (dart format + cloudflare worker check)
 //   dart run tool/gates.dart analyze    # 仅静态检查
 //   dart run tool/gates.dart test       # 仅全量测试
 //   dart run tool/gates.dart test test/app_card_test.dart ...  # 指定测试文件
@@ -31,13 +31,11 @@ const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 const Map<String, int> kEmptyCatchBaseline = {
   'lib/core/harness/mcp/mcp_client.dart': 2,
   'lib/core/harness/mcp/mcp_manager.dart': 3,
-  'lib/core/harness/providers/google_interactions_provider.dart': 1,
   'lib/core/harness/providers/provider_http_transport.dart': 1,
   'lib/core/harness/tools/danbooru_search_tools.dart': 1,
   'lib/core/harness/tools/novelai_inpaint_tool.dart': 1,
   'lib/core/harness/tools/novelai_tools.dart': 2,
   'lib/core/harness/tools/pipeline_tool.dart': 1,
-  'lib/core/harness/types.dart': 6,
   'lib/data/repositories/board_layout_store.dart': 2,
   'lib/data/repositories/novelai_repository.dart': 1,
   'lib/data/repositories/novelai_repository_upscale.dart': 2,
@@ -47,21 +45,15 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/cloud_sync_service.dart': 2,
   'lib/data/services/comfyui_service.dart': 2,
   'lib/data/services/danbooru_search_service.dart': 1,
-  'lib/data/services/danbooru_vector_codec.dart': 1,
-  'lib/data/services/danbooru_vector_index_service.dart': 5,
-  'lib/data/services/embedding_service.dart': 1,
-  'lib/data/services/image_edit_service.dart': 1,
+  'lib/data/services/danbooru_vector_index_service.dart': 3,
   'lib/data/services/image_metadata_png_codec.dart': 1,
-  'lib/data/services/image_metadata_service.dart': 4,
+  'lib/data/services/image_metadata_service.dart': 3,
   'lib/data/services/novelai_service.dart': 2,
   'lib/data/services/prompt_library_service.dart': 7,
   'lib/data/services/prompt_library_vector_service.dart': 3,
-  'lib/data/services/rerank_service.dart': 1,
   'lib/data/services/rtx_upscale_service.dart': 1,
-  'lib/data/services/session_log_codec.dart': 1,
-  'lib/data/services/session_log_service.dart': 7,
   'lib/data/services/skill_package_service.dart': 1,
-  'lib/data/services/tag_dictionary_service.dart': 7,
+  'lib/data/services/tag_dictionary_service.dart': 6,
   'lib/data/services/tag_dictionary_update_service.dart': 6,
   'lib/data/services/tag_dictionary_worker.dart': 2,
   'lib/data/services/vibe_transfer_service.dart': 2,
@@ -80,7 +72,6 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/ui/features/studio/widgets/image_canvas_actions.dart': 3,
   'lib/ui/features/studio/widgets/mobile_composer_dock_switcher.dart': 1,
   'lib/ui/features/studio/widgets/precise_reference_page.dart': 1,
-  'lib/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart': 1,
   'lib/ui/features/studio/widgets/prompt_library_view.dart': 1,
 };
 
@@ -241,8 +232,8 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
 
   final cfTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}b/$total · cloudflare worker format',
-    _ => '门禁 2/2 · cloudflare worker format',
+      '门禁 ${idx}b/$total · cloudflare worker check',
+    _ => '门禁 2/2 · cloudflare worker check',
   };
   final biomeBin = File(_cloudflareBiomeBinPath);
   if (!biomeBin.existsSync()) {
@@ -256,7 +247,7 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
   }
   return _runGate(cfTitle, 'npm', const [
     'run',
-    'format:check',
+    'check',
   ], workingDirectory: kCloudflareDir);
 }
 
@@ -265,10 +256,7 @@ Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
     _ => '门禁 1/4 · dart analyze',
   };
-  final okAnalyze = await _runGate(analyzeTitle, 'dart', [
-    'analyze',
-    '--fatal-warnings',
-  ]);
+  final okAnalyze = await _runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
@@ -584,6 +572,7 @@ bool _runEmptyCatchGate(String title) {
         ..sort((a, b) => a.path.compareTo(b.path));
 
   final violations = <String>[];
+  final actualCounts = <String, int>{};
   var scannedFiles = 0;
   var totalEmptyCatches = 0;
 
@@ -596,6 +585,7 @@ bool _runEmptyCatchGate(String title) {
     final matches = _emptyCatchPattern.allMatches(content).toList();
     if (matches.isEmpty) continue;
 
+    actualCounts[relPath] = matches.length;
     totalEmptyCatches += matches.length;
     final allowed = kEmptyCatchBaseline[relPath] ?? 0;
     if (matches.length > allowed) {
@@ -609,25 +599,131 @@ bool _runEmptyCatchGate(String title) {
     }
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-  if (violations.isNotEmpty) {
-    stderr.writeln(
-      '[gates] 检测到超出基线的空 catch 块（请改用 DiagnosticLogger.logError 记录诊断信息）：',
-    );
-    for (final v in violations) {
-      stderr.writeln('  - $v');
+  final ratchetViolations = <String>[];
+  for (final entry in kEmptyCatchBaseline.entries) {
+    final actual = actualCounts[entry.key] ?? 0;
+    if (actual < entry.value) {
+      ratchetViolations.add(
+        '${entry.key} (found $actual, baseline allows ${entry.value} — tighten or remove stale baseline entry)',
+      );
     }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
+  }
+
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+  if (violations.isNotEmpty || ratchetViolations.isNotEmpty) {
+    if (violations.isNotEmpty) {
+      stderr.writeln(
+        '[gates] 检测到超出基线的空 catch 块（请改用 DiagnosticLogger.logError 记录诊断信息）：',
+      );
+      for (final v in violations) {
+        stderr.writeln('  - $v');
+      }
+    }
+    if (ratchetViolations.isNotEmpty) {
+      stderr.writeln('[gates] 检测到陈旧或过宽的空 catch 基线条目（棘轮要求同步收紧或删除）：');
+      for (final v in ratchetViolations) {
+        stderr.writeln('  - $v');
+      }
+    }
+    final totalFailures = violations.length + ratchetViolations.length;
+    stdout.writeln('❌ FAIL · $title · ${seconds}s · $totalFailures 处违规');
     return false;
   }
 
   stdout.writeln(
-    '[gates] 已扫描 $scannedFiles 个非生成文件，共 $totalEmptyCatches 处基线内空 catch，0 处新增违规。',
+    '[gates] 已扫描 $scannedFiles 个非生成文件，共 $totalEmptyCatches 处基线内空 catch，0 处新增违规，0 处陈旧基线。',
   );
   stdout.writeln(
     '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
   );
   return true;
+}
+
+/// 运行 `dart analyze --format=machine`，阻断所有 ERROR / WARNING 以及除
+/// `deprecated_member_use` 外的全部 INFO 诊断。
+Future<bool> _runDartAnalyzeGate(String title) async {
+  final elapsed = Stopwatch()..start();
+  stdout.writeln('');
+  stdout.writeln('━━━ $title ━━━');
+
+  final process = await Process.start('dart', const [
+    'analyze',
+    '--format=machine',
+  ], runInShell: true);
+  _activeProcess = process;
+  final blockingDiagnostics = <String>[];
+  var ignoredDeprecations = 0;
+  final cwdPrefix = '${Directory.current.path.replaceAll('\\', '/')}/';
+
+  try {
+    const decoder = Utf8Codec(allowMalformed: true);
+    await Future.wait<void>([
+      process.stdout
+          .transform(decoder.decoder)
+          .transform(const LineSplitter())
+          .forEach((line) {
+            final trimmed = line.trim();
+            if (trimmed.isEmpty) return;
+            final parts = trimmed.split('|');
+            if (parts.length < 8) {
+              stdout.writeln(line);
+              return;
+            }
+            final severity = parts[0].toUpperCase();
+            final errorCode = parts[2].toUpperCase();
+            if (severity == 'INFO' && errorCode == 'DEPRECATED_MEMBER_USE') {
+              ignoredDeprecations++;
+              return;
+            }
+            final rawFile = parts[3].replaceAll('\\', '/');
+            final relFile = rawFile.startsWith(cwdPrefix)
+                ? rawFile.substring(cwdPrefix.length)
+                : rawFile;
+            final lineNo = parts[4];
+            final colNo = parts[5];
+            final message = parts.sublist(7).join('|');
+            blockingDiagnostics.add(
+              '${severity.toLowerCase()} • $message • $relFile:$lineNo:$colNo • ${errorCode.toLowerCase()}',
+            );
+          }),
+      process.stderr
+          .transform(decoder.decoder)
+          .transform(const LineSplitter())
+          .forEach(stderr.writeln),
+    ]);
+    final code = await process.exitCode;
+    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+
+    if (ignoredDeprecations > 0) {
+      stdout.writeln(
+        '[gates] 已忽略 $ignoredDeprecations 条 deprecated_member_use (info) 兼容提示。',
+      );
+    }
+
+    if (blockingDiagnostics.isNotEmpty) {
+      for (final diag in blockingDiagnostics) {
+        stderr.writeln('  $diag');
+      }
+      stdout.writeln(
+        '❌ FAIL · $title · ${seconds}s · ${blockingDiagnostics.length} 处阻断诊断',
+      );
+      return false;
+    }
+
+    if (code != 0) {
+      stdout.writeln('❌ FAIL · $title · ${seconds}s · 退出码 $code');
+      return false;
+    }
+
+    stdout.writeln(
+      '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+    );
+    return true;
+  } finally {
+    if (identical(_activeProcess, process)) {
+      _activeProcess = null;
+    }
+  }
 }
 
 Future<bool> _runCloudflareGate(String title) {

@@ -8,9 +8,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
 import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
@@ -19,7 +17,8 @@ import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
-import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 export 'package:novelai_harness/data/models/danbooru_vector_models.dart';
 
@@ -270,7 +269,14 @@ class DanbooruVectorIndexService {
         );
         if (parsed.isNotEmpty) return parsed;
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'DanbooruVectorIndexService',
+        operation: 'fetchAvailablePacks',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return DanbooruVectorPackCatalog.builtinPacks;
   }
 
@@ -547,8 +553,14 @@ class DanbooruVectorIndexService {
               _hitToSearchResult(head[item.index], item.relevanceScore),
           ];
         }
-      } catch (_) {
-        // Rerank 限流或超时时静默降级回向量排序
+      } catch (error, stackTrace) {
+        // Rerank 限流或超时时降级回向量排序并记录诊断日志
+        DiagnosticLogger.logError(
+          scope: 'DanbooruVectorIndexService',
+          operation: 'rerankCandidates',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
 
@@ -782,7 +794,7 @@ class _DanbooruVectorWorker {
       }
     });
     exitPort.listen((_) => handleTermination());
-    errorPort.listen((err) => handleTermination(err));
+    errorPort.listen(handleTermination);
 
     Isolate? isolate;
     try {

@@ -1,14 +1,15 @@
-import 'package:novelai_harness/core/harness/skills/skill_format_exception.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+
 import 'package:archive/archive.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:novelai_harness/core/harness/skills/skill_format_exception.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// 标准技能包的唯一文件边界：安全解包、托管存储、资源读取和无损导出。
 /// 从不执行脚本，也不把文档中的 allowed-tools 当作权限。
@@ -366,7 +367,7 @@ class SkillPackageService {
       final selected = <String, Uint8List>{};
       for (final item in files.entries) {
         if (!item.key.startsWith(prefix)) continue;
-        if (nestedChildPrefixes.any((child) => item.key.startsWith(child))) {
+        if (nestedChildPrefixes.any(item.key.startsWith)) {
           continue;
         }
         final rel = item.key.substring(prefix.length);

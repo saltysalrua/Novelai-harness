@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -8,7 +7,6 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
-import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
@@ -16,15 +14,11 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeNovelAiService extends NovelAiService {
-  @override
-  Future<List<Uint8List>> generateImage({
-    required String apiKey,
-    required NaiGenerationParams params,
-  }) async => [
-    Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2))),
-  ];
-}
+import 'helpers/fake_novelai_service.dart';
+
+FakeNovelAiService _fakeAndroidNovelAiService() => FakeNovelAiService(
+  responseBytes: img.encodePng(img.Image(width: 2, height: 2)),
+);
 
 /// 配置与文件仍走真实链路，仅禁用账号网络查询和词库在线更新。
 class _OfflineConfigService extends ConfigService {
@@ -184,7 +178,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('novelai_save_dir', 'content://storage/tree/old');
       final config = await _OfflineConfigService(directories).loadConfig();
-      final repo = NovelAiRepository(service: _FakeNovelAiService());
+      final repo = NovelAiRepository(service: _fakeAndroidNovelAiService());
       final generated = (await repo.generate(
         apiKey: 'mock-only',
         params: const NaiGenerationParams(prompt: 'test', seed: 42),
@@ -203,7 +197,7 @@ void main() {
       // 丢掉旧仓储/内存缓存：新 ViewModel 启动必须读配置和磁盘索引自行恢复。
       final vm = StudioViewModel(
         configService: _OfflineConfigService(directories),
-        repository: NovelAiRepository(service: _FakeNovelAiService()),
+        repository: NovelAiRepository(service: _fakeAndroidNovelAiService()),
         sessionLogBaseDir: p.join(temp.path, 'sessions'),
       );
       try {

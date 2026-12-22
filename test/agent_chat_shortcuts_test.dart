@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
-import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
@@ -352,9 +352,7 @@ void main() {
         );
       });
 
-      tearDown(() {
-        AppLocaleController.instance.resetForTest();
-      });
+      tearDown(AppLocaleController.instance.resetForTest);
 
       testWidgets('double ESC opens rewind from root focus (fresh start)', (
         WidgetTester tester,

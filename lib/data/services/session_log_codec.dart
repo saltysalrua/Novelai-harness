@@ -2,27 +2,11 @@ part of 'session_log_service.dart';
 
 /// Pi JSONL 会话文件解析、元信息扫描与外置图片附件编解码分部
 abstract final class _SessionLogCodec {
-  static String? _extractSessionIdFromFile(File file) {
-    final base = p.basenameWithoutExtension(file.path);
-    if (base.contains('_')) {
-      return base.substring(base.indexOf('_') + 1);
-    }
-    try {
-      final line = file.readAsLinesSync().firstOrNull;
-      if (line != null) {
-        final header = jsonDecode(line) as Map<String, dynamic>;
-        return header['id'] as String?;
-      }
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'SessionLogCodec',
-        operation: 'extractSessionIdFromFile',
-        error: error,
-        stackTrace: stackTrace,
+  static String? _extractSessionIdFromFile(File file) =>
+      SessionAttachmentGc.extractSessionIdFromFile(
+        file,
+        logScope: 'SessionLogCodec',
       );
-    }
-    return null;
-  }
 
   static ({
     String path,
@@ -297,12 +281,7 @@ abstract final class _SessionLogCodec {
     try {
       if (bytes.isEmpty) return null;
       final hash = sha256.convert(bytes).toString();
-      final ext = switch (mimeType.toLowerCase()) {
-        'image/jpeg' => 'jpg',
-        'image/webp' => 'webp',
-        'image/gif' => 'gif',
-        _ => 'png',
-      };
+      final ext = imageExtensionFromMimeType(mimeType);
       final fileName = '$hash.$ext';
       final file = File(
         p.join(baseDirPath, SessionLogService.kAttachmentsDirName, fileName),

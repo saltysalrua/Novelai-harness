@@ -137,3 +137,23 @@ class ToolRegistry {
     return _tools.values.map((t) => t.toOpenAiFunction()).toList();
   }
 }
+
+/// 解析工具的单条 / 批量规格参数：未传数组时退化为当前顶层参数即单条规格。
+({List<Map<String, dynamic>> specs, String? error}) resolveToolBatchSpecs(
+  Map<String, dynamic> args, {
+  required String key,
+}) {
+  final raw = args[key];
+  if (raw == null) return (specs: [args], error: null);
+  if (raw is! List || raw.isEmpty) {
+    return (specs: const [], error: '$key 必须是非空对象数组。');
+  }
+  final specs = <Map<String, dynamic>>[];
+  for (final item in raw) {
+    if (item is! Map) {
+      return (specs: const [], error: '$key 必须是非空对象数组。');
+    }
+    specs.add(item.cast<String, dynamic>());
+  }
+  return (specs: specs, error: null);
+}

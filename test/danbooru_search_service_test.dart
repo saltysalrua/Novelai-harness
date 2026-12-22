@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -1081,6 +1082,114 @@ void main() {
         expect(
           () => NhvecCodec.maybeGunzip(gzVec),
           throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test(
+      'DanbooruVectorIndexService logs fetchAvailablePacks and rerankCandidates fallback errors',
+      () async {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final entries = [
+          (
+            tag: 'white_thighhighs',
+            zh: '白丝过膝袜',
+            category: DanbooruTagCategory.general,
+            count: 150000,
+          ),
+          (
+            tag: 'school_uniform',
+            zh: '校服',
+            category: DanbooruTagCategory.general,
+            count: 300000,
+          ),
+        ];
+        final vecs = [
+          VectorQuantizer.l2Normalize(Float32List.fromList([0.2, 0.98, 0, 0])),
+          VectorQuantizer.l2Normalize(Float32List.fromList([0.9, 0.4, 0, 0])),
+        ];
+        final packBytes = NhvecCodec.encode(
+          entries: entries,
+          vectors: vecs,
+          quantization: VectorQuantizationType.int4,
+          model: 'BAAI/bge-m3',
+        );
+
+        final embSvc = EmbeddingService.forTesting(
+          client: MockClient((req) async {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'data': [
+                    {
+                      'index': 0,
+                      'embedding': [0.2, 0.98, 0.0, 0.0],
+                    },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }),
+        );
+        final failingRerankSvc = RerankService.forTesting(
+          client: MockClient((req) async => http.Response('rate limit', 429)),
+        );
+        final localIndex = DanbooruVectorIndexService.forTesting(
+          embeddingService: embSvc,
+          rerankService: failingRerankSvc,
+          httpClient: MockClient(
+            (req) async => throw const SocketException('offline'),
+          ),
+          preloadedBytes: packBytes,
+        );
+        addTearDown(localIndex.dispose);
+
+        final packs = await localIndex.fetchAvailablePacks(
+          manifestUrl: 'https://example.invalid/manifest.json',
+        );
+        expect(packs, equals(DanbooruVectorPackCatalog.builtinPacks));
+
+        final results = await localIndex.search(
+          '白丝',
+          config: const SemanticSearchConfig(
+            embeddingEnabled: true,
+            embeddingProvider: EmbeddingProviderType.openaiCompatible,
+            embeddingBaseUrl: 'https://api.siliconflow.cn/v1',
+            embeddingApiKey: 'sf-key',
+            embeddingModel: 'BAAI/bge-m3',
+            rerankEnabled: true,
+            rerankBaseUrl: 'https://api.siliconflow.cn/v1/rerank',
+            rerankModel: 'BAAI/bge-reranker-v2-m3',
+          ),
+          limit: 2,
+        );
+        expect(results, isNotEmpty);
+        expect(results.first.tag, 'white_thighhighs');
+
+        expect(
+          logged,
+          containsAll(<({String scope, String operation})>[
+            (
+              scope: 'DanbooruVectorIndexService',
+              operation: 'fetchAvailablePacks',
+            ),
+            (
+              scope: 'DanbooruVectorIndexService',
+              operation: 'rerankCandidates',
+            ),
+          ]),
         );
       },
     );

@@ -204,31 +204,11 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             }
             final repaired = repairById[local.id];
             if (repaired != null) {
-              final previewPath = repaired.previewHash != null
-                  ? (pathMap[repaired.previewHash!] ?? local.previewImagePath)
-                  : local.previewImagePath;
-              final hydrated = repaired.toLocalEntry(
-                previewImagePath: previewPath,
-                resolveImagePath: (h) => pathMap[h],
-              );
               merged.add(
-                local.copyWith(
-                  series: hydrated.series.isNotEmpty
-                      ? hydrated.series
-                      : local.series,
-                  previewImagePath: previewPath,
-                  characterPrompts: hydrated.characterPrompts.isNotEmpty
-                      ? hydrated.characterPrompts
-                      : local.characterPrompts,
-                  linkedEntryIds: hydrated.linkedEntryIds.isNotEmpty
-                      ? hydrated.linkedEntryIds
-                      : local.linkedEntryIds,
-                  preciseReferences: hydrated.preciseReferences.isNotEmpty
-                      ? hydrated.preciseReferences
-                      : local.preciseReferences,
-                  vibeReferences: hydrated.vibeReferences.isNotEmpty
-                      ? hydrated.vibeReferences
-                      : local.vibeReferences,
+                CloudSyncTransport.hydrateRepairedPromptComboEntry(
+                  local: local,
+                  repaired: repaired,
+                  hashToLocalPath: pathMap,
                 ),
               );
               continue;
@@ -236,18 +216,12 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             merged.add(local);
           }
 
-          final newFromRemote =
-              pulledActive.where((r) => !existingIds.contains(r.id)).toList()
-                ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          final prepended = [
-            for (final r in newFromRemote)
-              r.toLocalEntry(
-                previewImagePath: r.previewHash != null
-                    ? pathMap[r.previewHash!]
-                    : null,
-                resolveImagePath: (h) => pathMap[h],
-              ),
-          ];
+          final prepended =
+              CloudSyncTransport.buildPrependedRemotePromptComboEntries(
+                pulledActive: pulledActive,
+                existingIds: existingIds,
+                hashToLocalPath: pathMap,
+              );
           final finalEntries = [...prepended, ...merged];
           final finalPathHashes = await service._collectLocalPathHashes(
             finalEntries.expand((e) => e.managedImagePaths).toSet(),

@@ -346,7 +346,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
             hapticTier: AppHapticTier.light,
             onTap: isComfy
                 ? viewModel.comfyUi.refreshStatus
-                : () => viewModel.refreshAccountInfo(),
+                : viewModel.refreshAccountInfo,
             child: AppFloatingDock(
               key: const Key('mobile_status_pill'),
               surface: AppFloatingDockSurface.glassPill,

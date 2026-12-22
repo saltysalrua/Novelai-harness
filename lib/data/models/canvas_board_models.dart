@@ -308,13 +308,13 @@ class CanvasBoardData {
 
     final noteNodes = rawNotes
         .whereType<Map<String, dynamic>>()
-        .map((raw) => CanvasNoteNode.fromJson(raw))
+        .map(CanvasNoteNode.fromJson)
         .toList();
 
     final rawLinks = json['imageLinks'] as List<dynamic>? ?? [];
     final imageLinks = rawLinks
         .whereType<Map<String, dynamic>>()
-        .map((raw) => CanvasImageLink.fromJson(raw))
+        .map(CanvasImageLink.fromJson)
         .where(
           (l) =>
               l.sourceImageId.isNotEmpty &&

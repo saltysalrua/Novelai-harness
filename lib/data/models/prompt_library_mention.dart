@@ -403,72 +403,56 @@ class PromptLibraryMentionIndex {
     );
 
     return PromptLibraryMentionIndex._(
+      Map<String, PromptComboEntry>.unmodifiable(charByExact),
+      Map<String, PromptComboEntry>.unmodifiable(charByLower),
+      Map<String, PromptComboEntry>.unmodifiable(charByNorm),
+      Map<String, PromptComboEntry>.unmodifiable(anyByExact),
+      Map<String, PromptComboEntry>.unmodifiable(anyByLower),
+      Map<String, PromptComboEntry>.unmodifiable(anyByNorm),
+      frozenSeriesEntriesByLower,
+      Map<String, List<PromptComboEntry>>.unmodifiable(
+        frozenSeriesEntriesByNorm,
+      ),
+      Map<String, PromptLibrarySeriesGroup>.unmodifiable(
+        frozenSeriesGroupByNorm,
+      ),
+      List<_SearchableEntry>.unmodifiable(searchableEntries),
+      Map<String, List<_SearchableEntry>>.unmodifiable({
+        for (final kv in searchableByCategory.entries)
+          kv.key: List<_SearchableEntry>.unmodifiable(kv.value),
+      }),
+      searchableSeries,
+      multiEntryMatchers,
+      List<_IndexedCharacterAlias>.unmodifiable(characterAliases),
       entries: frozenEntries,
       seriesGroups: frozenSeriesGroups,
       multiEntrySeries: frozenMultiEntrySeries,
       categories: List<String>.unmodifiable(categories),
       hasMultiEntrySeries: frozenMultiEntrySeries.isNotEmpty,
-      charByExactTitle: Map<String, PromptComboEntry>.unmodifiable(charByExact),
-      charByLowerTitle: Map<String, PromptComboEntry>.unmodifiable(charByLower),
-      charByNormTitle: Map<String, PromptComboEntry>.unmodifiable(charByNorm),
-      anyByExactTitle: Map<String, PromptComboEntry>.unmodifiable(anyByExact),
-      anyByLowerTitle: Map<String, PromptComboEntry>.unmodifiable(anyByLower),
-      anyByNormTitle: Map<String, PromptComboEntry>.unmodifiable(anyByNorm),
-      seriesEntriesByLowerKey: frozenSeriesEntriesByLower,
-      seriesEntriesByNormKey: Map<String, List<PromptComboEntry>>.unmodifiable(
-        frozenSeriesEntriesByNorm,
-      ),
-      seriesGroupByNormKey: Map<String, PromptLibrarySeriesGroup>.unmodifiable(
-        frozenSeriesGroupByNorm,
-      ),
-      searchableEntries: List<_SearchableEntry>.unmodifiable(searchableEntries),
-      searchableEntriesByCategory:
-          Map<String, List<_SearchableEntry>>.unmodifiable({
-            for (final kv in searchableByCategory.entries)
-              kv.key: List<_SearchableEntry>.unmodifiable(kv.value),
-          }),
-      searchableSeries: searchableSeries,
-      multiEntrySeriesMatchers: multiEntryMatchers,
-      characterAliases: List<_IndexedCharacterAlias>.unmodifiable(
-        characterAliases,
-      ),
     );
   }
 
-  const PromptLibraryMentionIndex._({
+  const PromptLibraryMentionIndex._(
+    this._charByExactTitle,
+    this._charByLowerTitle,
+    this._charByNormTitle,
+    this._anyByExactTitle,
+    this._anyByLowerTitle,
+    this._anyByNormTitle,
+    this._seriesEntriesByLowerKey,
+    this._seriesEntriesByNormKey,
+    this._seriesGroupByNormKey,
+    this._searchableEntries,
+    this._searchableEntriesByCategory,
+    this._searchableSeries,
+    this._multiEntrySeriesMatchers,
+    this._characterAliases, {
     required this.entries,
     required this.seriesGroups,
     required this.multiEntrySeries,
     required this.categories,
     required this.hasMultiEntrySeries,
-    required Map<String, PromptComboEntry> charByExactTitle,
-    required Map<String, PromptComboEntry> charByLowerTitle,
-    required Map<String, PromptComboEntry> charByNormTitle,
-    required Map<String, PromptComboEntry> anyByExactTitle,
-    required Map<String, PromptComboEntry> anyByLowerTitle,
-    required Map<String, PromptComboEntry> anyByNormTitle,
-    required Map<String, List<PromptComboEntry>> seriesEntriesByLowerKey,
-    required Map<String, List<PromptComboEntry>> seriesEntriesByNormKey,
-    required Map<String, PromptLibrarySeriesGroup> seriesGroupByNormKey,
-    required List<_SearchableEntry> searchableEntries,
-    required Map<String, List<_SearchableEntry>> searchableEntriesByCategory,
-    required List<_SearchableSeriesGroup> searchableSeries,
-    required List<_IndexedSeriesMatcher> multiEntrySeriesMatchers,
-    required List<_IndexedCharacterAlias> characterAliases,
-  }) : _charByExactTitle = charByExactTitle,
-       _charByLowerTitle = charByLowerTitle,
-       _charByNormTitle = charByNormTitle,
-       _anyByExactTitle = anyByExactTitle,
-       _anyByLowerTitle = anyByLowerTitle,
-       _anyByNormTitle = anyByNormTitle,
-       _seriesEntriesByLowerKey = seriesEntriesByLowerKey,
-       _seriesEntriesByNormKey = seriesEntriesByNormKey,
-       _seriesGroupByNormKey = seriesGroupByNormKey,
-       _searchableEntries = searchableEntries,
-       _searchableEntriesByCategory = searchableEntriesByCategory,
-       _searchableSeries = searchableSeries,
-       _multiEntrySeriesMatchers = multiEntrySeriesMatchers,
-       _characterAliases = characterAliases;
+  });
 
   bool get isEmpty => entries.isEmpty;
 

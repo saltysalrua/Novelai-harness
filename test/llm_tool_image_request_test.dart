@@ -9,8 +9,9 @@ import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
-const _image =
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4f8AAAAASUVORK5CYII=';
+import 'helpers/test_png_fixtures.dart';
+
+const _image = kTinyPngBase64;
 
 class _ImageTool extends AgentTool {
   _ImageTool()
