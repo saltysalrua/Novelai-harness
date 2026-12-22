@@ -196,7 +196,9 @@ abstract class _NovelAiRepositoryCore {
 
   NaiGeneratedImage _historySnapshot(NaiGeneratedImage image) {
     final lightParams = _stripHeavyReferences(image.params);
-    final clearBytes = image.bytes.isNotEmpty;
+    final hasDiskBacking =
+        image.displayFilePath != null && image.displayFilePath!.isNotEmpty;
+    final clearBytes = hasDiskBacking && image.bytes.isNotEmpty;
     if (!clearBytes && identical(lightParams, image.params)) {
       return image;
     }

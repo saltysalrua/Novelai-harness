@@ -217,7 +217,7 @@ void main() {
 
   group('In-memory history bounds & LRU-only byte retention (Part 2)', () {
     test(
-      '30 synthetic 4 MB PNGs with persistence disabled and empty saveDir stay bounded in count and <= 64 MB',
+      '30 synthetic 4 MB PNGs with persistence disabled and empty saveDir stay bounded in count and preserve diskless bytes beyond LRU',
       () async {
         final syntheticBytes = Uint8List(4 * 1024 * 1024);
         final repo = NovelAiRepository(
@@ -243,7 +243,9 @@ void main() {
         }
 
         expect(repo.history, hasLength(maxImages));
-        expect(repo.history.every((img) => img.bytes.isEmpty), isTrue);
+        // Diskless entries have no file backing, so retained history entries
+        // preserve their bytes so images beyond the 5-image LRU remain recoverable.
+        expect(repo.history.every((img) => img.bytes.isNotEmpty), isTrue);
         expect(
           repo.lruImageCache.length,
           lessThanOrEqualTo(NovelAiRepository.maxLruCacheSize),
@@ -315,7 +317,7 @@ void main() {
         ]);
 
         expect(repo.history.length, lessThanOrEqualTo(5));
-        expect(repo.history.every((e) => e.bytes.isEmpty), isTrue);
+        expect(repo.history.every((e) => e.bytes.isNotEmpty), isTrue);
         final historyIds = repo.history.map((e) => e.id).toSet();
         expect(repo.lruImageCache.keys.every(historyIds.contains), isTrue);
       },
@@ -352,7 +354,7 @@ void main() {
         expect(repo.history, hasLength(8));
         await vm.updateConfig(vm.config.copyWith(maxPersistentImages: 3));
         expect(repo.history, hasLength(3));
-        expect(repo.history.every((e) => e.bytes.isEmpty), isTrue);
+        expect(repo.history.every((e) => e.bytes.isNotEmpty), isTrue);
       },
     );
   });

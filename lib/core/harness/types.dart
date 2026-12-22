@@ -94,6 +94,10 @@ int get debugDecodedImageByteCacheLength => _decodedImageByteCache.length;
 int get debugDecodedImageByteCacheMaxBytes => _decodedImageByteCache.maxBytes;
 
 @visibleForTesting
+bool debugDecodedImageByteCacheContainsKey(Object key) =>
+    _decodedImageByteCache.peek(key) != null;
+
+@visibleForTesting
 void setDecodedImageByteCacheMaxBytesForTesting(int maxBytes) =>
     _decodedImageByteCache.setMaxBytes(maxBytes);
 
@@ -333,6 +337,9 @@ class AgentMessageImage {
   final String? filePath;
 
   static final Uint8List _emptyBytes = Uint8List(0);
+  static final Expando<Object> _inlineCacheTokens = Expando<Object>(
+    'agent_message_image_inline_cache_token',
+  );
   static final Expando<Future<Uint8List>> _inflightBytes =
       Expando<Future<Uint8List>>('agent_message_image_inflight_bytes');
   static final Expando<Future<String>> _inflightBase64 =
@@ -347,18 +354,29 @@ class AgentMessageImage {
   Object get _cacheKey {
     final path = filePath;
     if (path != null && path.isNotEmpty) return 'img_file:$path';
-    return this;
+    return _inlineCacheTokens[this] ??= Object();
   }
 
   /// 是否已在内存持有内联 base64
   bool get hasInlineBase64 => _base64.isNotEmpty;
 
   /// 已缓存的解码字节（不触发磁盘读或解码）
-  Uint8List? get cachedBytes => _decodedImageByteCache.peek(_cacheKey);
+  Uint8List? get cachedBytes {
+    final path = filePath;
+    if (path != null && path.isNotEmpty) {
+      return _decodedImageByteCache.peek('img_file:$path');
+    }
+    final token = _inlineCacheTokens[this];
+    return token == null ? null : _decodedImageByteCache.peek(token);
+  }
 
-  /// 从共享 LRU 缓存中移除本图片条目（外置替换时立即释放内存）
+  /// 从共享 LRU 缓存中移除本图片条目（外置替换或消息丢弃时立即释放内存）
   void evictCachedBytes() {
-    _decodedImageByteCache.remove(this);
+    final token = _inlineCacheTokens[this];
+    if (token != null) {
+      _decodedImageByteCache.remove(token);
+      _inlineCacheTokens[this] = null;
+    }
     final path = filePath;
     if (path != null && path.isNotEmpty) {
       _decodedImageByteCache.remove('img_file:$path');

@@ -151,6 +151,9 @@ class StudioViewModel extends ChangeNotifier
       _sessionLog.saveContextState(_harness.exportContextState());
       chat.notifyMessagesChanged();
     };
+    _harness.onMessagesUpdated = () {
+      chat.notifyMessagesChanged();
+    };
     _harness.onCompactionUsage = (usage, model) {
       final provider = _config.llmProviders
           .where((p) => p.id == _config.compactionProviderId)

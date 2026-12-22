@@ -1008,6 +1008,7 @@ void main() {
         // Configure a tight 256 KB byte cap to verify LRU eviction deterministically.
         setDecodedImageByteCacheMaxBytesForTesting(256 * 1024);
         var contextChanges = 0;
+        var messageUpdates = 0;
 
         final toolPngBytes = Uint8List.fromList(
           List<int>.generate(16 * 1024, (i) => (i * 17 + 3) & 0xFF),
@@ -1018,7 +1019,12 @@ void main() {
           );
 
         final harness = AgentHarness(tools: toolRegistry, recorder: service)
-          ..onContextChanged = () => contextChanges++;
+          ..onContextChanged = () {
+            contextChanges++;
+          }
+          ..onMessagesUpdated = () {
+            messageUpdates++;
+          };
 
         // 40 user messages with >8 KB JPEGs
         for (var i = 0; i < 40; i++) {
@@ -1039,7 +1045,12 @@ void main() {
           await harness.send('inspect canvas $i').drain<void>();
         }
 
+        final contextChangesBeforeFlush = contextChanges;
         await service.flushWrites();
+        // Attachment externalization notifies UI via onMessagesUpdated without
+        // firing onContextChanged (avoiding redundant saveContextState writes).
+        expect(contextChanges, equals(contextChangesBeforeFlush));
+        expect(messageUpdates, equals(50));
 
         final userImageMessages = harness.messages
             .where((m) => m.role == AgentRole.user && m.images.isNotEmpty)
@@ -1188,6 +1199,75 @@ void main() {
         expect(harness.messages, hasLength(1));
         expect(harness.messages.single.id, equals(turn1Id));
         expect(harness.messages.single.images.single.filePath, isNull);
+      },
+    );
+
+    test(
+      'inline AgentMessageImage uses lightweight cache token (not this) and AgentHarness evicts caches on clear/set/rewind',
+      () {
+        final imgA = AgentMessageImage.fromBytes(
+          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 1)),
+          mimeType: 'image/png',
+        );
+        final imgB = AgentMessageImage.fromBytes(
+          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 2)),
+          mimeType: 'image/png',
+        );
+        expect(imgA.cachedBytes, isNotNull);
+        expect(debugDecodedImageByteCacheContainsKey(imgA), isFalse);
+
+        final toolMsg = AgentMessage(
+          id: 'tool_inline',
+          role: AgentRole.tool,
+          imageBase64: base64Encode(List<int>.filled(4 * 1024, 3)),
+        );
+        expect(toolMsg.imageBytes, isNotNull);
+        expect(toolMsg.cachedImageBytes, isNotNull);
+
+        final msg1 = AgentMessage(
+          id: 'u1',
+          role: AgentRole.user,
+          content: 'first',
+          images: [imgA],
+        );
+        final msg2 = AgentMessage(
+          id: 'u2',
+          role: AgentRole.user,
+          content: 'second',
+          images: [imgB],
+        );
+
+        final harness = AgentHarness(tools: ToolRegistry());
+        harness.setMessages([msg1, msg2, toolMsg]);
+        expect(imgA.cachedBytes, isNotNull);
+        expect(imgB.cachedBytes, isNotNull);
+        expect(toolMsg.cachedImageBytes, isNotNull);
+
+        // Rewind keeping only msg1 evicts msg2 and toolMsg but preserves msg1
+        expect(harness.rewindToMessage('u1'), isTrue);
+        expect(imgA.cachedBytes, isNotNull);
+        expect(imgB.cachedBytes, isNull);
+        expect(toolMsg.cachedImageBytes, isNull);
+
+        // setMessages replacing msg1 with a new message evicts msg1
+        final imgC = AgentMessageImage.fromBytes(
+          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 4)),
+          mimeType: 'image/png',
+        );
+        final msg3 = AgentMessage(
+          id: 'u3',
+          role: AgentRole.user,
+          content: 'third',
+          images: [imgC],
+        );
+        harness.setMessages([msg3]);
+        expect(imgA.cachedBytes, isNull);
+        expect(imgC.cachedBytes, isNotNull);
+
+        // clearMessages evicts remaining cached entries
+        harness.clearMessages();
+        expect(imgC.cachedBytes, isNull);
+        expect(debugDecodedImageByteCacheLength, 0);
       },
     );
   });

@@ -58,6 +58,7 @@ class AgentHarness {
   Duration compactionTimeout = const Duration(minutes: 2);
   final ContextMemory memory = ContextMemory();
   void Function()? onContextChanged;
+  void Function()? onMessagesUpdated;
   void Function(TokenUsage usage, String model)? onCompactionUsage;
   Future<CompactionEvent?>? _pendingCompaction;
   _HarnessRun? _compactionRun;
@@ -359,7 +360,7 @@ class AgentHarness {
     }
 
     if (replaced) {
-      onContextChanged?.call();
+      onMessagesUpdated?.call();
     }
   }
 
@@ -616,8 +617,45 @@ class AgentHarness {
     _restoreReplyNumbers();
   }
 
+  void _evictMessageImageCaches(
+    Iterable<AgentMessage> removed, {
+    Iterable<AgentMessage> retained = const [],
+  }) {
+    final retainedMessages = Set<AgentMessage>.identity()..addAll(retained);
+    final retainedImages = Set<AgentMessageImage>.identity();
+    final retainedFilePaths = <String>{};
+    for (final msg in retained) {
+      final toolPath = msg.imageFilePath;
+      if (toolPath != null && toolPath.isNotEmpty) {
+        retainedFilePaths.add(toolPath);
+      }
+      for (final img in msg.images) {
+        retainedImages.add(img);
+        final path = img.filePath;
+        if (path != null && path.isNotEmpty) {
+          retainedFilePaths.add(path);
+        }
+      }
+    }
+    for (final msg in removed) {
+      if (!retainedMessages.contains(msg)) {
+        final toolPath = msg.imageFilePath;
+        if (toolPath == null || !retainedFilePaths.contains(toolPath)) {
+          msg.evictCachedImageBytes();
+        }
+      }
+      for (final img in msg.images) {
+        if (retainedImages.contains(img)) continue;
+        final path = img.filePath;
+        if (path != null && retainedFilePaths.contains(path)) continue;
+        img.evictCachedBytes();
+      }
+    }
+  }
+
   void setMessages(List<AgentMessage> messages) {
     _messageListEpoch++;
+    _evictMessageImageCaches(_messages, retained: messages);
     _messages.clear();
     _messages.addAll(messages);
     _resetCompaction();
@@ -644,7 +682,9 @@ class AgentHarness {
     _invalidateCompaction();
     final sequence = _replySequence;
     if (keepCount < _messages.length) {
+      final removed = _messages.sublist(keepCount);
       _messages.removeRange(keepCount, _messages.length);
+      _evictMessageImageCaches(removed, retained: _messages);
     }
     recorder?.rewindToMessageCount(keepCount);
     final keptIds = {for (final m in _messages) m.id};
@@ -661,6 +701,7 @@ class AgentHarness {
 
   void clearMessages() {
     _messageListEpoch++;
+    _evictMessageImageCaches(_messages);
     _messages.clear();
     _resetCompaction();
     recorder?.startNewSession();
