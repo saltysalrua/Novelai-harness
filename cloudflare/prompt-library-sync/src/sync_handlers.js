@@ -2,20 +2,24 @@ import {
   ALL_SCOPES,
   DOCUMENT_SCOPES,
   PROTOCOL_VERSION,
+  SQL_IN_BATCH_SIZE,
   WORKER_CAPABILITIES,
   WORKER_VERSION,
 } from './constants.js';
 import {
   allocateNamespaceRevision,
-  allocateScopeRevision,
   ensureSchema,
   executeBatches,
-  fetchExistingDocumentTimestamps,
   fetchExistingTimestamps,
   mapRowToDocument,
   mapRowToEntry,
-  prepareUpsertDocument,
-  prepareUpsertEntry,
+  parseTimestampMapFromBatchResults,
+  prepareAllocateNamespaceRevision,
+  prepareAllocateScopeRevision,
+  prepareFetchExistingDocumentTimestampsStatements,
+  prepareFetchExistingTimestampsStatements,
+  prepareUpsertDocumentsMultiRow,
+  prepareUpsertEntriesMultiRow,
 } from './db.js';
 import {
   errorResponse,
@@ -36,33 +40,27 @@ export async function handleHealth(url, env) {
 
   await ensureSchema(env.DB);
 
-  const [metaRow, entryStats, imageStats, scopeMetaRows, docStatsRows] =
-    await Promise.all([
+  const [metaRes, entryStatsRes, imageStatsRes, scopeMetaRows, docStatsRows] =
+    await env.DB.batch([
       env.DB.prepare(
         'SELECT revision, updated_at FROM sync_meta WHERE namespace = ?',
-      )
-        .bind(namespace)
-        .first(),
+      ).bind(namespace),
       env.DB.prepare(
         `SELECT
          SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS active_count,
          SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS tombstone_count
        FROM sync_entries
        WHERE namespace = ?`,
-      )
-        .bind(namespace)
-        .first(),
+      ).bind(namespace),
       env.DB.prepare(
         `SELECT
          COUNT(*) AS image_count,
          COALESCE(SUM(size_bytes), 0) AS image_bytes
        FROM sync_images`,
-      ).first(),
+      ).bind(),
       env.DB.prepare(
         'SELECT scope, revision, updated_at FROM sync_scope_meta WHERE namespace = ?',
-      )
-        .bind(namespace)
-        .all(),
+      ).bind(namespace),
       env.DB.prepare(
         `SELECT
          scope,
@@ -71,10 +69,12 @@ export async function handleHealth(url, env) {
        FROM sync_documents
        WHERE namespace = ?
        GROUP BY scope`,
-      )
-        .bind(namespace)
-        .all(),
+      ).bind(namespace),
     ]);
+
+  const metaRow = metaRes?.results?.[0] ?? null;
+  const entryStats = entryStatsRes?.results?.[0] ?? null;
+  const imageStats = imageStatsRes?.results?.[0] ?? null;
 
   const promptRev = Number(metaRow?.revision ?? 0);
   const activeEntries = Number(entryStats?.active_count ?? 0);
@@ -182,6 +182,60 @@ export async function handleGetSync(url, env) {
   });
 }
 
+function buildPromptEntryTombstoneStatements(
+  db,
+  namespace,
+  tombstoneIds,
+  serverNow,
+  nextRevision,
+) {
+  const statements = [];
+  const byteSizes = [];
+  for (let i = 0; i < tombstoneIds.length; i += SQL_IN_BATCH_SIZE) {
+    const chunk = tombstoneIds.slice(i, i + SQL_IN_BATCH_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    statements.push(
+      db
+        .prepare(
+          `UPDATE sync_entries
+           SET deleted_at = ?, updated_at = ?, series = '', preview_hash = NULL, preview_ext = NULL,
+               characters_json = '[]', linked_ids_json = '[]', references_json = '[]', vibes_json = '[]', revision = ?
+           WHERE namespace = ? AND id IN (${placeholders})`,
+        )
+        .bind(serverNow, serverNow, nextRevision, namespace, ...chunk),
+    );
+    byteSizes.push(chunk.length * 48 + 128);
+  }
+  return { statements, byteSizes };
+}
+
+function buildDocumentTombstoneStatements(
+  db,
+  namespace,
+  scope,
+  tombstoneKeys,
+  serverNow,
+  nextRevision,
+) {
+  const statements = [];
+  const byteSizes = [];
+  for (let i = 0; i < tombstoneKeys.length; i += SQL_IN_BATCH_SIZE) {
+    const chunk = tombstoneKeys.slice(i, i + SQL_IN_BATCH_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    statements.push(
+      db
+        .prepare(
+          `UPDATE sync_documents
+           SET deleted_at = ?, updated_at = ?, payload_json = '{}', blob_hashes_json = '[]', revision = ?
+           WHERE namespace = ? AND scope = ? AND doc_key IN (${placeholders})`,
+        )
+        .bind(serverNow, serverNow, nextRevision, namespace, scope, ...chunk),
+    );
+    byteSizes.push(chunk.length * 48 + 128);
+  }
+  return { statements, byteSizes };
+}
+
 async function applyNormalizedPromptEntriesPush(
   db,
   namespace,
@@ -195,6 +249,7 @@ async function applyNormalizedPromptEntriesPush(
     serverNow,
   );
   const statements = [];
+  const byteSizes = [];
   let appliedCount = 0;
 
   if (mode === 'replace') {
@@ -209,26 +264,32 @@ async function applyNormalizedPromptEntriesPush(
       normalized.filter((e) => e.deletedAt === null).map((e) => e.id),
     );
 
+    const tombstoneIds = [];
     for (const row of existingRows || []) {
       if (!incomingActiveIds.has(row.id)) {
-        statements.push(
-          db
-            .prepare(
-              `UPDATE sync_entries
-               SET deleted_at = ?, updated_at = ?, series = '', preview_hash = NULL, preview_ext = NULL,
-                   characters_json = '[]', linked_ids_json = '[]', references_json = '[]', vibes_json = '[]', revision = ?
-               WHERE namespace = ? AND id = ?`,
-            )
-            .bind(serverNow, serverNow, nextRevision, namespace, row.id),
-        );
-        appliedCount++;
+        tombstoneIds.push(row.id);
       }
     }
+    const tombstones = buildPromptEntryTombstoneStatements(
+      db,
+      namespace,
+      tombstoneIds,
+      serverNow,
+      nextRevision,
+    );
+    statements.push(...tombstones.statements);
+    byteSizes.push(...tombstones.byteSizes);
+    appliedCount += tombstoneIds.length;
 
-    for (const e of normalized) {
-      statements.push(prepareUpsertEntry(db, namespace, e, nextRevision));
-      appliedCount++;
-    }
+    const upserts = prepareUpsertEntriesMultiRow(
+      db,
+      namespace,
+      normalized,
+      nextRevision,
+    );
+    statements.push(...upserts.statements);
+    byteSizes.push(...upserts.byteSizes);
+    appliedCount += normalized.length;
   } else {
     const existingTs = await fetchExistingTimestamps(
       db,
@@ -236,18 +297,27 @@ async function applyNormalizedPromptEntriesPush(
       normalized.map((e) => e.id),
     );
 
+    const winningEntries = [];
     for (const e of normalized) {
       const incomingMs = parseTimestampMs(e.deletedAt || e.updatedAt) ?? 0;
       const existingMs = existingTs.get(e.id);
       if (existingMs !== undefined && incomingMs < existingMs) {
         continue;
       }
-      statements.push(prepareUpsertEntry(db, namespace, e, nextRevision));
-      appliedCount++;
+      winningEntries.push(e);
     }
+    const upserts = prepareUpsertEntriesMultiRow(
+      db,
+      namespace,
+      winningEntries,
+      nextRevision,
+    );
+    statements.push(...upserts.statements);
+    byteSizes.push(...upserts.byteSizes);
+    appliedCount += winningEntries.length;
   }
 
-  await executeBatches(db, statements);
+  await executeBatches(db, statements, byteSizes);
   return { revision: nextRevision, appliedCount };
 }
 
@@ -269,88 +339,6 @@ async function applyPromptEntriesPush(
     checked.entries,
     serverNow,
   );
-}
-
-async function applyNormalizedDocumentsPush(
-  db,
-  namespace,
-  scope,
-  mode,
-  normalized,
-  serverNow,
-) {
-  const nextRevision = await allocateScopeRevision(
-    db,
-    namespace,
-    scope,
-    serverNow,
-  );
-  const statements = [];
-  let appliedCount = 0;
-
-  if (mode === 'replace') {
-    const { results: existingRows } = await db
-      .prepare(
-        'SELECT doc_key FROM sync_documents WHERE namespace = ? AND scope = ? AND deleted_at IS NULL',
-      )
-      .bind(namespace, scope)
-      .all();
-
-    const incomingActiveKeys = new Set(
-      normalized.filter((d) => d.deletedAt === null).map((d) => d.docKey),
-    );
-
-    for (const row of existingRows || []) {
-      if (!incomingActiveKeys.has(row.doc_key)) {
-        statements.push(
-          db
-            .prepare(
-              `UPDATE sync_documents
-               SET deleted_at = ?, updated_at = ?, payload_json = '{}', blob_hashes_json = '[]', revision = ?
-               WHERE namespace = ? AND scope = ? AND doc_key = ?`,
-            )
-            .bind(
-              serverNow,
-              serverNow,
-              nextRevision,
-              namespace,
-              scope,
-              row.doc_key,
-            ),
-        );
-        appliedCount++;
-      }
-    }
-
-    for (const doc of normalized) {
-      statements.push(
-        prepareUpsertDocument(db, namespace, scope, doc, nextRevision),
-      );
-      appliedCount++;
-    }
-  } else {
-    const existingTs = await fetchExistingDocumentTimestamps(
-      db,
-      namespace,
-      scope,
-      normalized.map((d) => d.docKey),
-    );
-
-    for (const doc of normalized) {
-      const incomingMs = parseTimestampMs(doc.deletedAt || doc.updatedAt) ?? 0;
-      const existingMs = existingTs.get(doc.docKey);
-      if (existingMs !== undefined && incomingMs < existingMs) {
-        continue;
-      }
-      statements.push(
-        prepareUpsertDocument(db, namespace, scope, doc, nextRevision),
-      );
-      appliedCount++;
-    }
-  }
-
-  await executeBatches(db, statements);
-  return { revision: nextRevision, appliedCount };
 }
 
 export async function handlePushSync(request, env) {
@@ -437,24 +425,39 @@ export async function handleV2Pull(request, env) {
       : [],
   );
 
-  // 第一步：仅用最多 2 条轻量元数据查询获取全部作用域版本号，零读跳过未变动模块
+  // 第一步：将最多 2 条轻量元数据查询合并进 1 次 D1 batch，零读跳过未变动模块
   const needPromptMeta = seen.has('prompt_library');
   const needDocMeta = requestedScopes.some((s) => DOCUMENT_SCOPES.has(s));
 
-  const [promptMetaRow, scopeMetaRows] = await Promise.all([
-    needPromptMeta
-      ? env.DB.prepare('SELECT revision FROM sync_meta WHERE namespace = ?')
-          .bind(namespace)
-          .first()
-      : Promise.resolve(null),
-    needDocMeta
-      ? env.DB.prepare(
-          'SELECT scope, revision FROM sync_scope_meta WHERE namespace = ?',
-        )
-          .bind(namespace)
-          .all()
-      : Promise.resolve({ results: [] }),
-  ]);
+  const metaStmts = [];
+  let promptMetaIdx = -1;
+  let docMetaIdx = -1;
+  if (needPromptMeta) {
+    promptMetaIdx = metaStmts.length;
+    metaStmts.push(
+      env.DB.prepare('SELECT revision FROM sync_meta WHERE namespace = ?').bind(
+        namespace,
+      ),
+    );
+  }
+  if (needDocMeta) {
+    docMetaIdx = metaStmts.length;
+    metaStmts.push(
+      env.DB.prepare(
+        'SELECT scope, revision FROM sync_scope_meta WHERE namespace = ?',
+      ).bind(namespace),
+    );
+  }
+
+  const metaResults = metaStmts.length > 0 ? await env.DB.batch(metaStmts) : [];
+  const promptMetaRow =
+    promptMetaIdx >= 0
+      ? (metaResults[promptMetaIdx]?.results?.[0] ?? null)
+      : null;
+  const scopeMetaRows =
+    docMetaIdx >= 0
+      ? (metaResults[docMetaIdx] ?? { results: [] })
+      : { results: [] };
 
   const docRevMap = new Map();
   for (const row of scopeMetaRows?.results || []) {
@@ -462,7 +465,8 @@ export async function handleV2Pull(request, env) {
   }
 
   const responseScopes = {};
-  const fetchTasks = [];
+  const dataStmts = [];
+  const dataMeta = [];
 
   for (const scope of requestedScopes) {
     const currentRev =
@@ -492,47 +496,50 @@ export async function handleV2Pull(request, env) {
     }
 
     if (scope === 'prompt_library') {
-      fetchTasks.push(
-        (async () => {
-          const stmt =
-            parsedCursor !== null && parsedCursor >= 0
-              ? env.DB.prepare(
-                  'SELECT * FROM sync_entries WHERE namespace = ? AND revision > ? ORDER BY revision ASC, id ASC',
-                ).bind(namespace, parsedCursor)
-              : env.DB.prepare(
-                  'SELECT * FROM sync_entries WHERE namespace = ? ORDER BY revision ASC, id ASC',
-                ).bind(namespace);
-          const { results } = await stmt.all();
-          responseScopes[scope] = {
-            revision: currentRev,
-            unchanged: false,
-            entries: (results || []).map(mapRowToEntry),
-          };
-        })(),
-      );
+      const stmt =
+        parsedCursor !== null && parsedCursor >= 0
+          ? env.DB.prepare(
+              'SELECT * FROM sync_entries WHERE namespace = ? AND revision > ? ORDER BY revision ASC, id ASC',
+            ).bind(namespace, parsedCursor)
+          : env.DB.prepare(
+              'SELECT * FROM sync_entries WHERE namespace = ? ORDER BY revision ASC, id ASC',
+            ).bind(namespace);
+      dataStmts.push(stmt);
+      dataMeta.push({ scope, currentRev, isPromptLibrary: true });
     } else {
-      fetchTasks.push(
-        (async () => {
-          const stmt =
-            parsedCursor !== null && parsedCursor >= 0
-              ? env.DB.prepare(
-                  'SELECT * FROM sync_documents WHERE namespace = ? AND scope = ? AND revision > ? ORDER BY revision ASC, doc_key ASC',
-                ).bind(namespace, scope, parsedCursor)
-              : env.DB.prepare(
-                  'SELECT * FROM sync_documents WHERE namespace = ? AND scope = ? ORDER BY revision ASC, doc_key ASC',
-                ).bind(namespace, scope);
-          const { results } = await stmt.all();
-          responseScopes[scope] = {
-            revision: currentRev,
-            unchanged: false,
-            documents: (results || []).map(mapRowToDocument),
-          };
-        })(),
-      );
+      const stmt =
+        parsedCursor !== null && parsedCursor >= 0
+          ? env.DB.prepare(
+              'SELECT * FROM sync_documents WHERE namespace = ? AND scope = ? AND revision > ? ORDER BY revision ASC, doc_key ASC',
+            ).bind(namespace, scope, parsedCursor)
+          : env.DB.prepare(
+              'SELECT * FROM sync_documents WHERE namespace = ? AND scope = ? ORDER BY revision ASC, doc_key ASC',
+            ).bind(namespace, scope);
+      dataStmts.push(stmt);
+      dataMeta.push({ scope, currentRev, isPromptLibrary: false });
     }
   }
 
-  await Promise.all(fetchTasks);
+  if (dataStmts.length > 0) {
+    const dataResults = await executeBatches(env.DB, dataStmts);
+    for (let i = 0; i < dataMeta.length; i++) {
+      const meta = dataMeta[i];
+      const rows = dataResults[i]?.results || [];
+      if (meta.isPromptLibrary) {
+        responseScopes[meta.scope] = {
+          revision: meta.currentRev,
+          unchanged: false,
+          entries: rows.map(mapRowToEntry),
+        };
+      } else {
+        responseScopes[meta.scope] = {
+          revision: meta.currentRev,
+          unchanged: false,
+          documents: rows.map(mapRowToDocument),
+        };
+      }
+    }
+  }
 
   return jsonResponse({
     ok: true,
@@ -616,36 +623,219 @@ export async function handleV2Push(request, env) {
 
   await ensureSchema(env.DB);
 
-  const pushTasks = [];
+  // 阶段 1：跨作用域合并分配 revision + 预读时间戳/现存键
+  const stage1Statements = [];
+  let promptPlan = null;
   if (validatedPromptEntries !== null) {
-    pushTasks.push(
-      (async () => {
-        scopeResults.prompt_library = await applyNormalizedPromptEntriesPush(
+    const revIdx = stage1Statements.length;
+    stage1Statements.push(
+      prepareAllocateNamespaceRevision(env.DB, namespace, serverNow),
+    );
+    const readStart = stage1Statements.length;
+    if (mode === 'replace') {
+      stage1Statements.push(
+        env.DB.prepare(
+          'SELECT id FROM sync_entries WHERE namespace = ? AND deleted_at IS NULL',
+        ).bind(namespace),
+      );
+    } else {
+      stage1Statements.push(
+        ...prepareFetchExistingTimestampsStatements(
           env.DB,
           namespace,
-          mode,
-          validatedPromptEntries,
-          serverNow,
-        );
-      })(),
-    );
+          validatedPromptEntries.map((e) => e.id),
+        ),
+      );
+    }
+    promptPlan = {
+      entries: validatedPromptEntries,
+      revIdx,
+      readStart,
+      readEnd: stage1Statements.length,
+    };
   }
+
+  const docPlans = [];
   for (const { scope, docs } of validatedDocScopes) {
-    pushTasks.push(
-      (async () => {
-        scopeResults[scope] = await applyNormalizedDocumentsPush(
+    const revIdx = stage1Statements.length;
+    stage1Statements.push(
+      prepareAllocateScopeRevision(env.DB, namespace, scope, serverNow),
+    );
+    const readStart = stage1Statements.length;
+    if (mode === 'replace') {
+      stage1Statements.push(
+        env.DB.prepare(
+          'SELECT doc_key FROM sync_documents WHERE namespace = ? AND scope = ? AND deleted_at IS NULL',
+        ).bind(namespace, scope),
+      );
+    } else {
+      stage1Statements.push(
+        ...prepareFetchExistingDocumentTimestampsStatements(
           env.DB,
           namespace,
           scope,
-          mode,
-          docs,
-          serverNow,
-        );
-      })(),
-    );
+          docs.map((d) => d.docKey),
+        ),
+      );
+    }
+    docPlans.push({
+      scope,
+      docs,
+      revIdx,
+      readStart,
+      readEnd: stage1Statements.length,
+    });
   }
 
-  await Promise.all(pushTasks);
+  const stage1Results =
+    stage1Statements.length > 0
+      ? await executeBatches(env.DB, stage1Statements)
+      : [];
+
+  // 阶段 2：内存中冲突裁决 + 跨作用域打包多行 upsert 与 tombstone 写入语句
+  const writeStatements = [];
+  const writeByteSizes = [];
+
+  if (promptPlan !== null) {
+    const nextRevision = Number(
+      stage1Results[promptPlan.revIdx]?.results?.[0]?.revision ?? 1,
+    );
+    const readSlice = stage1Results.slice(
+      promptPlan.readStart,
+      promptPlan.readEnd,
+    );
+    let appliedCount = 0;
+
+    if (mode === 'replace') {
+      const existingRows = readSlice[0]?.results || [];
+      const incomingActiveIds = new Set(
+        promptPlan.entries.filter((e) => e.deletedAt === null).map((e) => e.id),
+      );
+      const tombstoneIds = [];
+      for (const row of existingRows) {
+        if (!incomingActiveIds.has(row.id)) {
+          tombstoneIds.push(row.id);
+        }
+      }
+      const tombstones = buildPromptEntryTombstoneStatements(
+        env.DB,
+        namespace,
+        tombstoneIds,
+        serverNow,
+        nextRevision,
+      );
+      writeStatements.push(...tombstones.statements);
+      writeByteSizes.push(...tombstones.byteSizes);
+      appliedCount += tombstoneIds.length;
+
+      const upserts = prepareUpsertEntriesMultiRow(
+        env.DB,
+        namespace,
+        promptPlan.entries,
+        nextRevision,
+      );
+      writeStatements.push(...upserts.statements);
+      writeByteSizes.push(...upserts.byteSizes);
+      appliedCount += promptPlan.entries.length;
+    } else {
+      const existingTs = parseTimestampMapFromBatchResults(readSlice, 'id');
+      const winningEntries = [];
+      for (const e of promptPlan.entries) {
+        const incomingMs = parseTimestampMs(e.deletedAt || e.updatedAt) ?? 0;
+        const existingMs = existingTs.get(e.id);
+        if (existingMs !== undefined && incomingMs < existingMs) {
+          continue;
+        }
+        winningEntries.push(e);
+      }
+      const upserts = prepareUpsertEntriesMultiRow(
+        env.DB,
+        namespace,
+        winningEntries,
+        nextRevision,
+      );
+      writeStatements.push(...upserts.statements);
+      writeByteSizes.push(...upserts.byteSizes);
+      appliedCount += winningEntries.length;
+    }
+
+    scopeResults.prompt_library = { revision: nextRevision, appliedCount };
+  }
+
+  for (const plan of docPlans) {
+    const nextRevision = Number(
+      stage1Results[plan.revIdx]?.results?.[0]?.revision ?? 1,
+    );
+    const readSlice = stage1Results.slice(plan.readStart, plan.readEnd);
+    let appliedCount = 0;
+
+    if (mode === 'replace') {
+      const existingRows = readSlice[0]?.results || [];
+      const incomingActiveKeys = new Set(
+        plan.docs.filter((d) => d.deletedAt === null).map((d) => d.docKey),
+      );
+      const tombstoneKeys = [];
+      for (const row of existingRows) {
+        if (!incomingActiveKeys.has(row.doc_key)) {
+          tombstoneKeys.push(row.doc_key);
+        }
+      }
+      const tombstones = buildDocumentTombstoneStatements(
+        env.DB,
+        namespace,
+        plan.scope,
+        tombstoneKeys,
+        serverNow,
+        nextRevision,
+      );
+      writeStatements.push(...tombstones.statements);
+      writeByteSizes.push(...tombstones.byteSizes);
+      appliedCount += tombstoneKeys.length;
+
+      const upserts = prepareUpsertDocumentsMultiRow(
+        env.DB,
+        namespace,
+        plan.scope,
+        plan.docs,
+        nextRevision,
+      );
+      writeStatements.push(...upserts.statements);
+      writeByteSizes.push(...upserts.byteSizes);
+      appliedCount += plan.docs.length;
+    } else {
+      const existingTs = parseTimestampMapFromBatchResults(
+        readSlice,
+        'doc_key',
+      );
+      const winningDocs = [];
+      for (const doc of plan.docs) {
+        const incomingMs =
+          parseTimestampMs(doc.deletedAt || doc.updatedAt) ?? 0;
+        const existingMs = existingTs.get(doc.docKey);
+        if (existingMs !== undefined && incomingMs < existingMs) {
+          continue;
+        }
+        winningDocs.push(doc);
+      }
+      const upserts = prepareUpsertDocumentsMultiRow(
+        env.DB,
+        namespace,
+        plan.scope,
+        winningDocs,
+        nextRevision,
+      );
+      writeStatements.push(...upserts.statements);
+      writeByteSizes.push(...upserts.byteSizes);
+      appliedCount += winningDocs.length;
+    }
+
+    scopeResults[plan.scope] = { revision: nextRevision, appliedCount };
+  }
+
+  // 阶段 3：跨作用域统一提交所有写入批次
+  if (writeStatements.length > 0) {
+    await executeBatches(env.DB, writeStatements, writeByteSizes);
+  }
 
   return jsonResponse({
     ok: true,

@@ -61,6 +61,74 @@ final List<_DictEntry> _naiSpecialEntries = [
 
 const double _kNaiSpecialBoost = 92.0;
 const int _kOldestYearTag = 1900;
+const int _kTagDictionarySchemaVersion = 2;
+
+@visibleForTesting
+const int tagDictionarySchemaVersionForTest = _kTagDictionarySchemaVersion;
+
+bool _isCjkPunctuation(int cu) {
+  return cu == 0x3000 || //
+      cu == 0x3001 || // 、
+      cu == 0x3002 || // 。
+      cu == 0xFF0C || // ，
+      cu == 0xFF1B || // ；
+      cu == 0xFF1A || // ：
+      cu == 0xFF08 || // （
+      cu == 0xFF09 || // ）
+      cu == 0x3010 || // 【
+      cu == 0x3011 || // 】
+      cu == 0x300A || // 《
+      cu == 0x300B || // 》
+      cu == 0x00B7; // ·
+}
+
+bool _isNonAsciiGramChar(int cu) =>
+    cu > 0x7F && (cu < 0xD800 || cu > 0xDFFF) && !_isCjkPunctuation(cu);
+
+bool _isIndexedShortGram(String s) {
+  if (s.isEmpty || s.length > 2) return false;
+  for (var i = 0; i < s.length; i++) {
+    if (!_isNonAsciiGramChar(s.codeUnitAt(i))) return false;
+  }
+  return true;
+}
+
+void _collectShortGramsForText(String text, Set<String> out) {
+  final len = text.length;
+  for (var i = 0; i < len; i++) {
+    final c0 = text.codeUnitAt(i);
+    if (!_isNonAsciiGramChar(c0)) continue;
+    out.add(text.substring(i, i + 1));
+    if (i + 1 < len && _isNonAsciiGramChar(text.codeUnitAt(i + 1))) {
+      out.add(text.substring(i, i + 2));
+    }
+  }
+}
+
+void _collectShortGrams(String zhFull, String aliasesRaw, Set<String> out) {
+  out.clear();
+  if (zhFull.isNotEmpty) {
+    _collectShortGramsForText(zhFull, out);
+  }
+  if (aliasesRaw.isNotEmpty) {
+    final aliasesLower = aliasesRaw.toLowerCase();
+    _collectShortGramsForText(aliasesLower, out);
+    var start = 0;
+    final len = aliasesLower.length;
+    while (start <= len) {
+      var comma = aliasesLower.indexOf(',', start);
+      if (comma < 0) comma = len;
+      final token = aliasesLower.substring(start, comma).trim();
+      if (token.isNotEmpty && token.length <= 2) {
+        out.add(token);
+        if (token.contains('_')) {
+          out.add(token.replaceAll('_', ' '));
+        }
+      }
+      start = comma + 1;
+    }
+  }
+}
 
 // ==================== SQLite 流式建库与检索 ====================
 
@@ -100,7 +168,8 @@ int _buildSqliteDatabaseFromTsv(
 }) {
   db.execute('PRAGMA journal_mode = OFF;');
   db.execute('PRAGMA synchronous = OFF;');
-  db.execute('PRAGMA cache_size = -1024;');
+  db.execute('PRAGMA cache_size = -8192;');
+  db.execute('PRAGMA temp_store = MEMORY;');
 
   db.execute('''
     CREATE TABLE meta (
@@ -117,6 +186,12 @@ int _buildSqliteDatabaseFromTsv(
       cat INTEGER NOT NULL,
       count INTEGER NOT NULL
     );
+    CREATE TABLE tag_short_grams (
+      gram TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      tag_id INTEGER NOT NULL,
+      PRIMARY KEY (gram, count DESC, tag_id)
+    ) WITHOUT ROWID;
   ''');
 
   db.execute('BEGIN IMMEDIATE;');
@@ -124,8 +199,13 @@ int _buildSqliteDatabaseFromTsv(
     'INSERT OR REPLACE INTO tags (tag, tag_spaced, zh, zh_full, aliases, cat, count) '
     'VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
+  final insertGramStmt = db.prepare(
+    'INSERT OR IGNORE INTO tag_short_grams (gram, count, tag_id) '
+    'VALUES (?, ?, ?)',
+  );
 
   var inserted = 0;
+  final shortGrams = <String>{};
   final len = raw.length;
   var lineStart = 0;
 
@@ -176,6 +256,11 @@ int _buildSqliteDatabaseFromTsv(
             cat.code,
             count,
           ]);
+          final tagId = db.lastInsertRowId;
+          _collectShortGrams(zhFull, aliasesRaw, shortGrams);
+          for (final gram in shortGrams) {
+            insertGramStmt.execute([gram, count, tagId]);
+          }
           inserted++;
         }
       }
@@ -183,10 +268,15 @@ int _buildSqliteDatabaseFromTsv(
     lineStart = lineEnd + 1;
   }
 
+  insertGramStmt.dispose();
   insertStmt.dispose();
   db.execute('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [
     'from_installed',
     fromInstalled ? '1' : '0',
+  ]);
+  db.execute('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [
+    'schema_version',
+    '$_kTagDictionarySchemaVersion',
   ]);
   db.execute('CREATE UNIQUE INDEX idx_tags_spaced ON tags(tag_spaced);');
   db.execute('CREATE INDEX idx_tags_tag_prefix ON tags(tag COLLATE NOCASE);');
@@ -206,25 +296,233 @@ int _buildSqliteDatabaseFromTsv(
   // 词库构建完成后仅以只读模式查询；切回 DELETE 避免 Windows 下遗留 -wal/-shm 文件锁导致热替换 rename errno=5
   db.execute('PRAGMA journal_mode = DELETE;');
   db.execute('PRAGMA synchronous = NORMAL;');
+  db.execute('PRAGMA cache_size = -1024;');
   return inserted;
 }
 
-List<TagSuggestion> _searchDiskDbTask(
-  ({String dbPath, String query, DanbooruTagCategory? category, int limit})
-  task,
-) {
-  final db = sqlite3.open(task.dbPath, mode: OpenMode.readOnly);
-  try {
-    db.execute('PRAGMA cache_size = -1024;');
-    return _queryDatabase(
-      db,
-      task.query,
-      category: task.category,
-      limit: task.limit,
+/// 常驻离线词库只读 SQLite 检索 Worker（复用单一连接、4 MiB 页缓存与预编译语句）
+class _TagDictionarySearchWorker {
+  _TagDictionarySearchWorker._(
+    this._isolate,
+    this._sendPort,
+    this._receivePort,
+    this._exitPort,
+    this._errorPort,
+  );
+
+  final Isolate _isolate;
+  final SendPort _sendPort;
+  final ReceivePort _receivePort;
+  final ReceivePort _exitPort;
+  final ReceivePort _errorPort;
+  final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
+  int _nextId = 1;
+  bool _closed = false;
+
+  bool get isClosed => _closed;
+
+  static Future<_TagDictionarySearchWorker> spawn({
+    void Function()? onUnexpectedExit,
+  }) async {
+    final receivePort = ReceivePort();
+    final exitPort = ReceivePort();
+    final errorPort = ReceivePort();
+    final readyCompleter = Completer<SendPort>();
+
+    final isolate = await Isolate.spawn<SendPort>(
+      _tagDictWorkerMain,
+      receivePort.sendPort,
+      onExit: exitPort.sendPort,
+      onError: errorPort.sendPort,
+      debugName: 'TagDictionarySearchWorker',
     );
-  } finally {
-    db.dispose();
+
+    _TagDictionarySearchWorker? worker;
+    receivePort.listen((message) {
+      if (!readyCompleter.isCompleted && message is SendPort) {
+        readyCompleter.complete(message);
+        return;
+      }
+      if (worker != null && message is List && message.length == 3) {
+        final id = message[0] as int;
+        final ok = message[1] as bool;
+        final payload = message[2];
+        final completer = worker._pending.remove(id);
+        if (completer != null && !completer.isCompleted) {
+          if (ok) {
+            completer.complete(payload);
+          } else {
+            completer.completeError(
+              payload is Object ? payload : StateError('Tag worker error'),
+            );
+          }
+        }
+      }
+    });
+
+    final sendPort = await readyCompleter.future;
+    worker = _TagDictionarySearchWorker._(
+      isolate,
+      sendPort,
+      receivePort,
+      exitPort,
+      errorPort,
+    );
+
+    void handleTermination([Object? err]) {
+      if (worker!._closed) return;
+      worker._closeInternal(
+        error: err ?? StateError('TagDictionarySearchWorker exited'),
+      );
+      onUnexpectedExit?.call();
+    }
+
+    exitPort.listen((_) => handleTermination());
+    errorPort.listen((err) => handleTermination(err));
+    return worker;
   }
+
+  Future<Object?> _send(Map<String, Object?> request) {
+    if (_closed) {
+      return Future<Object?>.error(
+        StateError('TagDictionarySearchWorker is closed'),
+      );
+    }
+    final id = _nextId++;
+    final completer = Completer<Object?>();
+    _pending[id] = completer;
+    _sendPort.send(<Object?>[id, request]);
+    return completer.future;
+  }
+
+  Future<List<TagSuggestion>> search({
+    required String dbPath,
+    required String query,
+    DanbooruTagCategory? category,
+    required int limit,
+  }) async {
+    final res = await _send(<String, Object?>{
+      'op': 'search',
+      'dbPath': dbPath,
+      'query': query,
+      'categoryCode': category?.code,
+      'limit': limit,
+    });
+    return (res as List<Object?>).cast<TagSuggestion>();
+  }
+
+  Future<void> closeDb() async {
+    if (_closed) return;
+    await _send(const <String, Object?>{'op': 'closeDb'});
+  }
+
+  Future<void> shutdown() async {
+    if (_closed) return;
+    try {
+      _sendPort.send(const <Object?>[
+        -1,
+        <String, Object?>{'op': 'shutdown'},
+      ]);
+    } catch (_) {}
+    _closeInternal(error: StateError('TagDictionarySearchWorker shut down'));
+    _isolate.kill(priority: Isolate.immediate);
+  }
+
+  void _closeInternal({required Object error}) {
+    if (_closed) return;
+    _closed = true;
+    _receivePort.close();
+    _exitPort.close();
+    _errorPort.close();
+    final pending = List<Completer<Object?>>.of(_pending.values);
+    _pending.clear();
+    for (final c in pending) {
+      if (!c.isCompleted) {
+        c.completeError(error);
+      }
+    }
+  }
+}
+
+void _tagDictWorkerMain(SendPort mainSendPort) {
+  final receivePort = ReceivePort();
+  mainSendPort.send(receivePort.sendPort);
+
+  Database? db;
+  String? openedPath;
+  final stmtCache = <String, PreparedStatement>{};
+
+  void closeCurrentDb() {
+    for (final stmt in stmtCache.values) {
+      try {
+        stmt.dispose();
+      } catch (_) {}
+    }
+    stmtCache.clear();
+    try {
+      db?.dispose();
+    } catch (_) {}
+    db = null;
+    openedPath = null;
+  }
+
+  Database ensureOpen(String dbPath) {
+    if (db != null && openedPath == dbPath) {
+      return db!;
+    }
+    closeCurrentDb();
+    final opened = sqlite3.open(dbPath, mode: OpenMode.readOnly);
+    opened.execute('PRAGMA cache_size = -4096;');
+    db = opened;
+    openedPath = dbPath;
+    return opened;
+  }
+
+  receivePort.listen((message) {
+    if (message is! List || message.length != 2) return;
+    final id = message[0] as int;
+    final req = message[1] as Map<Object?, Object?>;
+    final op = req['op'] as String?;
+
+    if (op == 'shutdown') {
+      closeCurrentDb();
+      receivePort.close();
+      return;
+    }
+
+    try {
+      switch (op) {
+        case 'closeDb':
+          closeCurrentDb();
+          mainSendPort.send(<Object?>[id, true, true]);
+        case 'search':
+          final dbPath = req['dbPath'] as String;
+          final query = req['query'] as String;
+          final catCode = req['categoryCode'] as int?;
+          final limit = req['limit'] as int;
+          final category = catCode == null
+              ? null
+              : DanbooruTagCategory.fromCode('$catCode');
+          final activeDb = ensureOpen(dbPath);
+          final results = _queryDatabase(
+            activeDb,
+            query,
+            category: category,
+            limit: limit,
+            stmtCache: stmtCache,
+          );
+          mainSendPort.send(<Object?>[id, true, results]);
+        default:
+          mainSendPort.send(<Object?>[
+            id,
+            false,
+            ArgumentError('Unknown op: $op'),
+          ]);
+      }
+    } catch (e) {
+      mainSendPort.send(<Object?>[id, false, e]);
+    }
+  });
 }
 
 /// 计算 UTF-16/Unicode 前缀范围扫描的开区间上界 (`col >= prefix AND col < upperBound`)。
@@ -341,6 +639,68 @@ String _quoteFtsTerm(String term) => '"${term.replaceAll('"', '""')}"';
   );
 }
 
+/// 构造 1~2 字短词的 `tag_short_grams` 主键预排序查询，供 Query 4 与 EXPLAIN QUERY PLAN 单测共用
+@visibleForTesting
+({String sql, List<Object?> args}) buildTagShortGramQuery(
+  String gram, {
+  DanbooruTagCategory? category,
+  required int candidateLimit,
+}) {
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+  return (
+    sql:
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tag_short_grams g JOIN tags t ON t.id = g.tag_id '
+        'WHERE g.gram = ?$catFilter '
+        'ORDER BY g.count DESC LIMIT ?',
+    args: [gram, candidateLimit],
+  );
+}
+
+/// 构造全短词多 token 查询（使用首个索引化的 1~2 字短词走 `tag_short_grams` 预过滤）
+@visibleForTesting
+({String sql, List<Object?> args})? buildTagMultiTokenShortGramQuery(
+  List<String> queryTokens, {
+  DanbooruTagCategory? category,
+  required int candidateLimit,
+}) {
+  String? anchor;
+  var anchorIdx = -1;
+  for (var i = 0; i < queryTokens.length; i++) {
+    final token = queryTokens[i];
+    if (!_isIndexedShortGram(token)) continue;
+    if (anchor == null || token.length > anchor.length) {
+      anchor = token;
+      anchorIdx = i;
+      if (anchor.length == 2) break;
+    }
+  }
+  if (anchor == null) return null;
+
+  final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+  final whereParts = <String>['g.gram = ?'];
+  final args = <Object?>[anchor];
+  for (var i = 0; i < queryTokens.length; i++) {
+    if (i == anchorIdx) continue;
+    final token = queryTokens[i];
+    final esc = _escapeLike(token);
+    final escUnder = _escapeLike(token.replaceAll(' ', '_'));
+    whereParts.add(
+      "(t.tag_spaced LIKE ? ESCAPE '\\' OR t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\')",
+    );
+    args.addAll(['%$esc%', '%$esc%', '%$esc%', '%$escUnder%']);
+  }
+  args.add(candidateLimit);
+  return (
+    sql:
+        'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
+        'FROM tag_short_grams g JOIN tags t ON t.id = g.tag_id '
+        'WHERE ${whereParts.join(' AND ')}$catFilter '
+        'ORDER BY g.count DESC LIMIT ?',
+    args: args,
+  );
+}
+
 /// 从 SQLite 召回候选词条后走统一精确打分
 @visibleForTesting
 List<TagSuggestion> queryTagDatabaseForTest(
@@ -361,6 +721,7 @@ List<TagSuggestion> _queryDatabase(
   String rawQ, {
   DanbooruTagCategory? category,
   int limit = 10,
+  Map<String, PreparedStatement>? stmtCache,
 }) {
   if (limit <= 0) return const [];
   final normalizedQ = rawQ.trim().toLowerCase();
@@ -369,6 +730,26 @@ List<TagSuggestion> _queryDatabase(
   final qUnder = normalizedQ.replaceAll(' ', '_');
   final candidateLimit = math.max(limit * 6, 60);
   final catFilter = category != null ? ' AND t.cat = ${category.code}' : '';
+
+  ResultSet runSelect(String sql, List<Object?> args) {
+    if (stmtCache == null) {
+      return db.select(sql, args);
+    }
+    var stmt = stmtCache[sql];
+    if (stmt == null) {
+      if (stmtCache.length >= 64) {
+        for (final s in stmtCache.values) {
+          try {
+            s.dispose();
+          } catch (_) {}
+        }
+        stmtCache.clear();
+      }
+      stmt = db.prepare(sql);
+      stmtCache[sql] = stmt;
+    }
+    return stmt.select(args);
+  }
 
   final seenIds = <int>{};
   final candidates = <_DictEntry>[];
@@ -413,7 +794,7 @@ List<TagSuggestion> _queryDatabase(
     category: category,
     candidateLimit: candidateLimit,
   );
-  collectRows(db.select(prefixQuery.sql, prefixQuery.args));
+  collectRows(runSelect(prefixQuery.sql, prefixQuery.args));
 
   // 2. FTS5 trigram 全文召回 (3+ 字符支持英文子串、中文多字与下划线/空格别名)
   var ftsSucceeded = false;
@@ -426,12 +807,12 @@ List<TagSuggestion> _queryDatabase(
       candidateLimit: candidateLimit,
     );
     try {
-      collectRows(db.select(ftsQuery.sql, ftsQuery.args));
+      collectRows(runSelect(ftsQuery.sql, ftsQuery.args));
       ftsSucceeded = true;
     } catch (_) {}
   }
 
-  // 3. 多词乱序 / 中英混合召回：优先用 >=3 字符 token 走 tags_fts 预过滤，仅对短 token 追加 LIKE
+  // 3. 多词乱序 / 中英混合召回：优先用 >=3 字符 token 走 tags_fts，全短词走 tag_short_grams 预过滤
   final queryTokens = qSpace
       .split(RegExp(r'\s+'))
       .where((t) => t.isNotEmpty)
@@ -445,9 +826,22 @@ List<TagSuggestion> _queryDatabase(
     );
     if (multiTokenFts != null) {
       try {
-        collectRows(db.select(multiTokenFts.sql, multiTokenFts.args));
+        collectRows(runSelect(multiTokenFts.sql, multiTokenFts.args));
         multiTokenHandled = true;
       } catch (_) {}
+    }
+    if (!multiTokenHandled) {
+      final multiTokenShort = buildTagMultiTokenShortGramQuery(
+        queryTokens,
+        category: category,
+        candidateLimit: candidateLimit,
+      );
+      if (multiTokenShort != null) {
+        try {
+          collectRows(runSelect(multiTokenShort.sql, multiTokenShort.args));
+          multiTokenHandled = true;
+        } catch (_) {}
+      }
     }
     if (!multiTokenHandled) {
       final whereParts = <String>[];
@@ -462,7 +856,7 @@ List<TagSuggestion> _queryDatabase(
       }
       args.add(candidateLimit);
       collectRows(
-        db.select(
+        runSelect(
           'SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count '
           'FROM tags t WHERE ${whereParts.join(' AND ')}$catFilter '
           'ORDER BY t.count DESC LIMIT ?',
@@ -472,25 +866,49 @@ List<TagSuggestion> _queryDatabase(
     }
   }
 
-  // 4. 1~2 字超短中文/别名或 FTS5 失败时，走受限扫描补齐
+  // 4. 1~2 字超短中文/日韩文/短别名优先走 tag_short_grams 预排序主键查表，零全表扫描
   if (candidates.length < limit && (normalizedQ.length < 3 || !ftsSucceeded)) {
-    final escapedRaw = _escapeLike(normalizedQ);
-    final escapedSpace = _escapeLike(qSpace);
-    final escapedUnder = _escapeLike(qUnder);
-    collectRows(
-      db.select(
-        "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
-        "FROM tags t WHERE (t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.tag_spaced LIKE ? ESCAPE '\\')$catFilter "
-        "ORDER BY t.count DESC LIMIT ?",
-        [
-          '%$escapedRaw%',
-          '%$escapedRaw%',
-          '%$escapedUnder%',
-          '%$escapedSpace%',
-          candidateLimit,
-        ],
-      ),
-    );
+    var shortGramExhaustive = false;
+    if (normalizedQ.length < 3) {
+      final gramQuery = buildTagShortGramQuery(
+        normalizedQ,
+        category: category,
+        candidateLimit: candidateLimit,
+      );
+      try {
+        collectRows(runSelect(gramQuery.sql, gramQuery.args));
+        if (qUnder != normalizedQ) {
+          final underQuery = buildTagShortGramQuery(
+            qUnder,
+            category: category,
+            candidateLimit: candidateLimit,
+          );
+          collectRows(runSelect(underQuery.sql, underQuery.args));
+        }
+        if (_isIndexedShortGram(normalizedQ)) {
+          shortGramExhaustive = true;
+        }
+      } catch (_) {}
+    }
+    if (!shortGramExhaustive && candidates.length < limit) {
+      final escapedRaw = _escapeLike(normalizedQ);
+      final escapedSpace = _escapeLike(qSpace);
+      final escapedUnder = _escapeLike(qUnder);
+      collectRows(
+        runSelect(
+          "SELECT t.id, t.tag, t.tag_spaced, t.zh, t.zh_full, t.aliases, t.cat, t.count "
+          "FROM tags t WHERE (t.zh_full LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.aliases LIKE ? ESCAPE '\\' OR t.tag_spaced LIKE ? ESCAPE '\\')$catFilter "
+          "ORDER BY t.count DESC LIMIT ?",
+          [
+            '%$escapedRaw%',
+            '%$escapedRaw%',
+            '%$escapedUnder%',
+            '%$escapedSpace%',
+            candidateLimit,
+          ],
+        ),
+      );
+    }
   }
 
   return _scanEntries(

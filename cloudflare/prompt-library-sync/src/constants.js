@@ -5,6 +5,9 @@ export const MAX_DOC_PAYLOAD_BYTES = 512 * 1024; // 512 KiB (< 1 MB D1 行限制
 export const BLOB_CHUNK_BYTES = 256 * 1024; // 256 KiB -> Base64 ~342 KiB (< 1 MB D1 限制)
 export const SQL_IN_BATCH_SIZE = 50; // D1 单条 SQL 绑定参数上限 100，保守按 50 分片
 export const D1_BATCH_STATEMENTS = 50;
+export const MULTI_ROW_ENTRY_BATCH_SIZE = 4; // 4 × 22 = 88 绑定参数 (<= 100)
+export const MULTI_ROW_DOC_BATCH_SIZE = 12; // 12 × 8 = 96 绑定参数 (<= 100)
+export const D1_BATCH_MAX_BYTES = 1024 * 1024; // 单次 db.batch 保守载荷上限 1 MiB
 
 export const SAFE_INLINE_IMAGE_MIME_TYPES = new Set([
   'image/png',
