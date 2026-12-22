@@ -20,7 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 
 /// 图片调色盘弹窗：MD3 官方算法提取主色 + 一键设为主题强调色
 ///

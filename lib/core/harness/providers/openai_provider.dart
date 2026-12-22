@@ -6,12 +6,14 @@ import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
-import 'package:novelai_harness/core/harness/providers/llm_provider_factory.dart';
-import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
+import 'package:novelai_harness/core/harness/providers/openai_chat_completions_executor.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/protocol_stream_executors.dart';
+import 'package:novelai_harness/core/harness/providers/provider_endpoint_helpers.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
+import 'package:novelai_harness/core/harness/providers/think_tag_stream_splitter.dart';
+import 'package:novelai_harness/core/harness/providers/tool_call_delta_accumulator.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -87,7 +89,7 @@ class OpenAiCompatibleProvider
   @override
   bool get supportsMidConversationSystemInput =>
       !promptToolUse &&
-      LlmProviderFactory.isInteractionsEndpoint(baseUrl) &&
+      isInteractionsEndpoint(baseUrl) &&
       GoogleInteractionsProvider.supportsMidConversationSystemInputForModel(
         model,
       );
@@ -121,18 +123,8 @@ class OpenAiCompatibleProvider
         RegExp(r'(^|[/:\[\]\s_-])gemini-').hasMatch(lower);
   }
 
-  static bool _isSafetyFinishReason(String? reason) {
-    final lower = reason?.trim().toLowerCase();
-    if (lower == null || lower.isEmpty) return false;
-    return const {
-      'content_filter',
-      'safety',
-      'prohibited_content',
-      'recitation',
-      'blocklist',
-      'spii',
-    }.contains(lower);
-  }
+  static bool _isSafetyFinishReason(String? reason) =>
+      OpenAiChatCompletionsExecutor.isSafetyFinishReason(reason);
 
   bool get _isGoogleHost =>
       Uri.tryParse(baseUrl.trim())?.host == 'generativelanguage.googleapis.com';
@@ -376,34 +368,12 @@ class OpenAiCompatibleProvider
     }
   }
 
-  static String? _extractToolCallThoughtSignature(dynamic tc) {
-    if (tc is! Map) return null;
-    final direct = tc['thought_signature'];
-    if (direct is String && direct.isNotEmpty) return direct;
-    final extra = tc['extra_content'];
-    if (extra is Map) {
-      final google = extra['google'];
-      if (google is Map) {
-        final sig = google['thought_signature'];
-        if (sig is String && sig.isNotEmpty) return sig;
-      }
-    }
-    return null;
-  }
+  static String? _extractToolCallThoughtSignature(dynamic tc) =>
+      ToolCallDeltaAccumulator.extractThoughtSignature(tc);
 
   /// 内嵌思考标签 (QwQ / Qwen3 等模型把思考过程直接写进 content 流)
-  static const String _openThinkTag = '<think>';
-  static const String _closeThinkTag = '</think>';
-
-  /// 返回 [s] 尾部与 [tag] 前缀重叠的最长长度 (0 .. tag.length-1)，
-  /// 用于把被流式拆分的标签片段缓冲到下一个 chunk 再判定
-  static int _tailTagOverlap(String s, String tag) {
-    final maxLen = s.length < tag.length ? s.length : tag.length - 1;
-    for (var len = maxLen; len > 0; len--) {
-      if (s.endsWith(tag.substring(0, len))) return len;
-    }
-    return 0;
-  }
+  static const String _openThinkTag = ThinkTagStreamSplitter.openTag;
+  static const String _closeThinkTag = ThinkTagStreamSplitter.closeTag;
 
   @override
   Stream<HarnessEvent> streamChat({
@@ -427,7 +397,7 @@ class OpenAiCompatibleProvider
     bool disableToolCalling = false,
   }) async* {
     String endpoint = baseUrl.trim();
-    if (LlmProviderFactory.isInteractionsEndpoint(endpoint)) {
+    if (isInteractionsEndpoint(endpoint)) {
       final interactionsProvider = GoogleInteractionsProvider(
         apiKey: apiKey,
         baseUrl: endpoint,
@@ -532,448 +502,31 @@ class OpenAiCompatibleProvider
       );
       return;
     }
-    final transformedMessages = transformMessagesForTarget(
-      normalizedMessages,
-      targetProvider: targetProvider,
-      targetModel: model,
-      supportsVision: supportsVision,
-      allowImagesInErrorToolResult: true,
-    );
-    final preloadedBase64 = await preloadMessageImagesBase64(
-      transformedMessages,
-    );
-    final replayDeepSeekReasoning =
-        effectiveTools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
-    final requestBody = <String, dynamic>{
-      'model': _isGoogleHost
-          ? GoogleInteractionsProvider.normalizeModelId(model)
-          : model.trim(),
-      'messages': promptToolUse
-          ? PromptToolCodec.serialize(
-              transformedMessages,
-              effectiveTools,
-              preloadedBase64: preloadedBase64,
-            )
-          : _serializeMessages(
-              transformedMessages,
-              replayDeepSeekReasoning: replayDeepSeekReasoning,
-              preloadedBase64: preloadedBase64,
-            ),
-      'stream': streaming,
-      'temperature': temperature,
-    };
-    if (_shouldOmitTemperature(endpoint)) {
-      requestBody.remove('temperature');
-    }
-
-    // 思考参数按供应商兼容矩阵写入 (格式不匹配时思考会被上游静默丢弃)
-    _applyThinkingParams(requestBody);
-
-    if (effectiveTools.isNotEmpty && !promptToolUse) {
-      requestBody['tools'] = effectiveTools
-          .map((t) => t.toOpenAiFunction())
-          .toList();
-      // DeepSeek 带工具时默认 auto；省略可兼容不同版本的思考模式。
-      if (resolvedThinkingFormat != 'deepseek') {
-        requestBody['tool_choice'] = 'auto';
-      }
-    }
-
-    final cachePolicy = PromptCachePolicy(
-      config: cacheConfig,
-      endpoint: Uri.parse(endpoint),
+    yield* OpenAiChatCompletionsExecutor(
+      apiKey: apiKey,
       model: model,
+      resolvedThinkingFormat: resolvedThinkingFormat,
+      cacheConfig: cacheConfig,
+      promptToolUse: promptToolUse,
+      streaming: streaming,
+      client: _client,
+      capabilityCache: _capabilityCache,
+      isGoogleHost: _isGoogleHost,
+      targetProvider: targetProvider,
+      supportsVision: supportsVision,
+      shouldOmitTemperature: _shouldOmitTemperature,
+      applyThinkingParams: _applyThinkingParams,
+      serializeMessages: _serializeMessages,
+      emitNonStreamingChat: _emitNonStreamingChat,
+      requestStartupTimeout: requestStartupTimeout,
+      streamIdleTimeout: streamIdleTimeout,
+    ).execute(
+      endpoint: endpoint,
+      normalizedMessages: normalizedMessages,
+      effectiveTools: effectiveTools,
+      temperature: temperature,
+      promptParser: promptParser,
+      promptCacheKey: promptCacheKey,
     );
-    final cacheHeaders = <String, String>{};
-    if (endpoint.endsWith('/chat/completions')) {
-      if (streaming) {
-        requestBody['stream_options'] = {'include_usage': true};
-      }
-      cachePolicy.apply(requestBody, promptCacheKey);
-      cacheHeaders.addAll(cachePolicy.headers(promptCacheKey));
-      for (final field in const [
-        'prompt_cache_key',
-        'prompt_cache_retention',
-      ]) {
-        if (_capabilityCache.isCacheFieldUnsupported(endpoint, model, field)) {
-          requestBody.remove(field);
-        }
-      }
-    }
-
-    final abortTrigger = Completer<void>();
-    http.StreamedResponse streamedResponse;
-    String? badRequestBody;
-    try {
-      final initialResponse = await ProviderHttpTransport.sendJsonPost(
-        client: _client,
-        endpoint: endpoint,
-        apiKey: apiKey,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      final (
-        response,
-        errBody,
-      ) = await ProviderHttpTransport.drainRejectedCacheFields(
-        initialResponse: initialResponse,
-        client: _client,
-        apiKey: apiKey,
-        model: model,
-        endpoint: endpoint,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        capabilityCache: _capabilityCache,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      streamedResponse = response;
-      badRequestBody = errBody;
-    } catch (e) {
-      // 连接失败 / 超时 / TLS 握手中断等网络层异常均为瞬态
-      yield ErrorEvent('网络请求异常: $e', transient: true);
-      return;
-    }
-    if (badRequestBody != null) {
-      yield ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody');
-      return;
-    }
-
-    if (streamedResponse.statusCode != 200) {
-      yield await ProviderHttpTransport.readHttpErrorEvent(
-        streamedResponse,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      return;
-    }
-
-    if (!streaming) {
-      final String raw;
-      try {
-        raw = await ProviderHttpTransport.readResponseText(
-          streamedResponse,
-          timeout: requestStartupTimeout,
-          abortTrigger: abortTrigger,
-        );
-      } catch (e) {
-        yield ErrorEvent('网络请求异常: $e', transient: true);
-        return;
-      }
-      yield* _emitNonStreamingChat(
-        raw,
-        promptParser: promptParser,
-        messages: normalizedMessages,
-      );
-      return;
-    }
-
-    // 累加工具调用片段
-    final Map<int, Map<String, dynamic>> toolCallsAccumulator = {};
-    bool inThinkTag = false;
-    String pendingTagBuffer = '';
-    bool streamCompleted = false;
-    String? finishReason;
-    bool emittedContent = false;
-    bool emittedThoughts = false;
-    final StringBuffer refusalBuffer = StringBuffer();
-    FormatException? promptParseError;
-
-    // 格式错误后仍消费 SSE 尾部，以保留真实 usage；任何调用都不提交。
-    List<ContentDeltaEvent> contentEvents(String text) {
-      if (promptParseError != null) return const [];
-      try {
-        final events = promptParser?.add(text) ?? [ContentDeltaEvent(text)];
-        if (events.isNotEmpty) emittedContent = true;
-        return events;
-      } on FormatException catch (error) {
-        promptParseError = error;
-        return const [];
-      }
-    }
-
-    // 流式 usage 快照: 部分 newapi 系网关会在每个 SSE chunk 都回传全量累计
-    // usage，若逐 chunk 上报会让账本按 chunk 数重复记账 (input 虚增数倍)。
-    // 对齐 pi 的 parseChunkUsage 覆盖语义: 逐 chunk 覆盖 (last-wins)，
-    // 整条流结束后只发一次 UsageEvent。
-    TokenUsage? latestUsage;
-
-    try {
-      final lineStream = streamedResponse.stream
-          .timeout(streamIdleTimeout)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter());
-
-      await for (final line in lineStream) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty || trimmed.startsWith(':')) continue;
-        if (!trimmed.startsWith('data:')) continue;
-
-        final data = trimmed.substring(5).trim();
-        if (data == '[DONE]') {
-          streamCompleted = true;
-          break;
-        }
-
-        Map<String, dynamic> json;
-        try {
-          json = jsonDecode(data) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
-        }
-
-        final choices = json['choices'] as List<dynamic>?;
-
-        // usage chunk (include_usage 时最后一个 chunk 的 choices 为空)
-        final firstChoice = choices != null && choices.isNotEmpty
-            ? choices.first
-            : null;
-        if (firstChoice is Map && firstChoice['finish_reason'] is String) {
-          finishReason = firstChoice['finish_reason'] as String;
-          streamCompleted = true;
-        }
-        final usageJson = json['usage'] is Map
-            ? json['usage']
-            : firstChoice is Map
-            ? firstChoice['usage']
-            : null;
-        if (usageJson is Map<String, dynamic>) {
-          final usage = TokenUsage.fromOpenAiJson(usageJson);
-          if (usage.total > 0) {
-            latestUsage = usage;
-          }
-        }
-
-        if (choices == null || choices.isEmpty) continue;
-
-        final delta = choices[0]['delta'] as Map<String, dynamic>?;
-        if (delta == null) continue;
-
-        final deltaSig = _extractToolCallThoughtSignature(delta);
-        if (deltaSig != null) {
-          yield ThoughtSignatureEvent(deltaSig);
-        }
-
-        // 1. 原生思考流字段 (优先级短路，对齐 pi 的 openai-completions 实现):
-        //    reasoning_content (llama.cpp / DeepSeek-R1 / Qwen) -> reasoning
-        //    (OpenRouter 及多数兼容网关) -> reasoning_text。
-        //    只取第一个非空字段，避免个别网关双字段回传同样内容导致思考重复。
-        for (final key in const [
-          'reasoning_content',
-          'reasoning',
-          'reasoning_text',
-        ]) {
-          final raw = delta[key];
-          if (raw is String && raw.isNotEmpty) {
-            emittedThoughts = true;
-            yield ThoughtDeltaEvent(raw);
-            break;
-          }
-        }
-
-        // 2. 处理标准 content (内嵌思考标签容错: 标签可能被流式拆分到多个 chunk)
-        final deltaRefusal = delta['refusal'];
-        if (deltaRefusal is String && deltaRefusal.isNotEmpty) {
-          refusalBuffer.write(deltaRefusal);
-        }
-        if (delta.containsKey('content') && delta['content'] != null) {
-          final contentDelta = delta['content'] as String;
-          if (contentDelta.isNotEmpty) {
-            String rest = pendingTagBuffer + contentDelta;
-            pendingTagBuffer = '';
-            while (rest.isNotEmpty) {
-              final tag = inThinkTag ? _closeThinkTag : _openThinkTag;
-              final idx = rest.indexOf(tag);
-              if (idx < 0) {
-                // 尾部可能是被拆分标签的前缀: 先缓冲，等下一个 chunk 拼齐再判定
-                final overlap = _tailTagOverlap(rest, tag);
-                final emitLen = rest.length - overlap;
-                if (emitLen > 0) {
-                  final emit = rest.substring(0, emitLen);
-                  if (inThinkTag) {
-                    emittedThoughts = true;
-                    yield ThoughtDeltaEvent(emit);
-                  } else {
-                    for (final evt in contentEvents(emit)) {
-                      yield evt;
-                    }
-                  }
-                }
-                if (overlap > 0) {
-                  pendingTagBuffer = rest.substring(emitLen);
-                }
-                break;
-              }
-              if (idx > 0) {
-                final emit = rest.substring(0, idx);
-                if (inThinkTag) {
-                  emittedThoughts = true;
-                  yield ThoughtDeltaEvent(emit);
-                } else {
-                  for (final evt in contentEvents(emit)) {
-                    yield evt;
-                  }
-                }
-              }
-              rest = rest.substring(idx + tag.length);
-              inThinkTag = !inThinkTag;
-            }
-          }
-        }
-
-        // 3. 处理 tool_calls 流式组装
-        if (!promptToolUse && delta['tool_calls'] is List) {
-          final deltaToolCalls = delta['tool_calls'] as List<dynamic>;
-          for (var position = 0; position < deltaToolCalls.length; position++) {
-            final tc = deltaToolCalls[position];
-            final index = tc['index'] as int? ?? position;
-            if (!toolCallsAccumulator.containsKey(index)) {
-              toolCallsAccumulator[index] = {
-                'id':
-                    tc['id'] ??
-                    'call_${DateTime.now().millisecondsSinceEpoch}_$index',
-                'name': StringBuffer(),
-                'arguments': StringBuffer(),
-                'thoughtSignature': null,
-              };
-            }
-
-            final current = toolCallsAccumulator[index]!;
-            if (tc['id'] != null) {
-              current['id'] = tc['id'];
-            }
-            final tcSig = _extractToolCallThoughtSignature(tc);
-            if (tcSig != null) {
-              current['thoughtSignature'] = tcSig;
-              yield ThoughtSignatureEvent(tcSig);
-            }
-            final func = tc['function'] as Map<String, dynamic>?;
-            if (func != null) {
-              final namePart = func['name'];
-              final nameBuf = current['name'] as StringBuffer;
-              if (namePart is String &&
-                  namePart.isNotEmpty &&
-                  namePart != nameBuf.toString()) {
-                nameBuf.write(namePart);
-              }
-              final argPart = func['arguments'];
-              if (argPart is String && argPart.isNotEmpty) {
-                (current['arguments'] as StringBuffer).write(argPart);
-              }
-            }
-          }
-        }
-      }
-
-      // 流结束: 冲刷残缺标签缓冲 (没等到完整标签出现，按当前状态原文输出)
-      if (pendingTagBuffer.isNotEmpty) {
-        if (inThinkTag) {
-          emittedThoughts = true;
-          yield ThoughtDeltaEvent(pendingTagBuffer);
-        } else {
-          for (final evt in contentEvents(pendingTagBuffer)) {
-            yield evt;
-          }
-        }
-        pendingTagBuffer = '';
-      }
-
-      if (promptParser != null) {
-        if (promptParseError != null) throw promptParseError!;
-        if (!streamCompleted) {
-          throw StateError('提示词工具调用响应流提前结束，未执行。');
-        }
-        if (finishReason == 'length' || _isSafetyFinishReason(finishReason)) {
-          throw FormatException('提示词工具调用响应未完整生成 ($finishReason)，未执行。');
-        }
-        for (final evt in promptParser.finish()) {
-          yield evt;
-        }
-      }
-
-      // 整条流成功后一次性提交调用，按 index 排序并统一保证与历史 ID 不冲突。
-      final truncatedByLength = finishReason == 'length';
-      if (truncatedByLength) {
-        yield const ResponseTruncatedEvent('length');
-      }
-      final completedCalls = <ToolCall>[...?promptParser?.calls];
-      final sortedIndices = toolCallsAccumulator.keys.toList()..sort();
-      for (final index in sortedIndices) {
-        final raw = toolCallsAccumulator[index]!;
-        final name = (raw['name'] as StringBuffer).toString();
-        final id = raw['id'] as String? ?? '';
-        final argsStr = (raw['arguments'] as StringBuffer).toString().trim();
-        final sig = raw['thoughtSignature'] as String?;
-
-        if (name.isEmpty) continue;
-        Map<String, dynamic> args = {};
-        if (argsStr.isNotEmpty) {
-          try {
-            final decoded = jsonDecode(argsStr);
-            if (decoded is! Map) {
-              if (!truncatedByLength) {
-                throw FormatException('工具 "$name" 参数不是合法 JSON 对象');
-              }
-            } else {
-              args = Map<String, dynamic>.from(decoded);
-            }
-          } on FormatException {
-            if (!truncatedByLength) rethrow;
-          }
-        }
-
-        completedCalls.add(
-          ToolCall(id: id, name: name, arguments: args, thoughtSignature: sig),
-        );
-      }
-      final refusal = refusalBuffer.toString().trim();
-      if (refusal.isNotEmpty && completedCalls.isEmpty && !emittedContent) {
-        yield ErrorEvent(
-          '模型拒绝回答: $refusal',
-          code: HarnessErrorCode.modelRequestFailed,
-        );
-        if (latestUsage != null) {
-          yield UsageEvent(latestUsage);
-        }
-        return;
-      }
-      if (_isSafetyFinishReason(finishReason) &&
-          completedCalls.isEmpty &&
-          !emittedContent &&
-          !emittedThoughts) {
-        yield ErrorEvent(
-          '模型响应被安全策略拦截 ($finishReason)。建议将敏感提示词或细节描述放入工具参数（如 update_studio_parameters / run_pipeline）执行，正文中只保留中性回复。',
-          code: HarnessErrorCode.modelRequestFailed,
-        );
-        if (latestUsage != null) {
-          yield UsageEvent(latestUsage);
-        }
-        return;
-      }
-      if (completedCalls.isNotEmpty) {
-        for (final call in ProviderHttpTransport.normalizePendingToolCalls(
-          normalizedMessages,
-          completedCalls,
-        )) {
-          yield ToolCallEvent(call);
-        }
-      }
-    } on FormatException catch (e) {
-      yield ErrorEvent('工具调用格式错误: ${e.message}');
-    } catch (e) {
-      if (e is TimeoutException && !abortTrigger.isCompleted) {
-        abortTrigger.complete();
-      }
-      // 流中断 / 解码失败多为服务端提前断连，按瞬态处理交给上层退避重试
-      yield ErrorEvent('解析流式数据异常: $e', transient: true);
-    }
-
-    // 整条流只发一次 usage (含异常中断路径: 已消耗的 token 仍应入账)
-    final finalUsage = latestUsage;
-    if (finalUsage != null) {
-      yield UsageEvent(finalUsage);
-    }
   }
 }

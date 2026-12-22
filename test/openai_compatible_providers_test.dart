@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
+import 'package:novelai_harness/core/harness/providers/think_tag_stream_splitter.dart';
+import 'package:novelai_harness/core/harness/providers/tool_call_delta_accumulator.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
@@ -725,4 +727,86 @@ void main() {
       );
     },
   );
+
+  group('ThinkTagStreamSplitter & ToolCallDeltaAccumulator', () {
+    test('splits <think> blocks across arbitrary chunk boundaries', () {
+      final splitter = ThinkTagStreamSplitter();
+      final thinking = StringBuffer();
+      final visible = StringBuffer();
+      void collect(Iterable<ThinkTagSegment> segments) {
+        for (final seg in segments) {
+          if (seg.isThought) {
+            thinking.write(seg.text);
+          } else {
+            visible.write(seg.text);
+          }
+        }
+      }
+
+      collect(splitter.add('Hello <thi'));
+      collect(splitter.add('nk>plan step 1</th'));
+      collect(splitter.add('ink> world <think>step 2'));
+      final tail = splitter.flush();
+      if (tail != null) collect([tail]);
+
+      expect(visible.toString(), 'Hello  world ');
+      expect(thinking.toString(), 'plan step 1step 2');
+    });
+
+    test('flushes trailing partial tag literal when stream ends', () {
+      final splitter = ThinkTagStreamSplitter();
+      final parts = [...splitter.add('answer <th'), ?splitter.flush()];
+      expect(parts.where((p) => p.isThought), isEmpty);
+      expect(parts.map((p) => p.text).join(), 'answer <th');
+    });
+
+    test('accumulates chunked tool call deltas in index order', () {
+      final acc = ToolCallDeltaAccumulator();
+      final sigs = acc.addDeltas([
+        {
+          'index': 1,
+          'id': 'call_b',
+          'thought_signature': 'sig_b',
+          'function': {'name': 'tool_b', 'arguments': '{"x":'},
+        },
+        {
+          'index': 0,
+          'id': 'call_a',
+          'function': {'name': 'tool_a', 'arguments': '{"k":"v"}'},
+        },
+      ]);
+      acc.addDeltas([
+        {
+          'index': 1,
+          'function': {'arguments': '42}'},
+        },
+      ]);
+
+      expect(sigs, ['sig_b']);
+      final calls = acc.buildToolCalls(truncatedByLength: false);
+      expect(calls.length, 2);
+      expect(calls[0].id, 'call_a');
+      expect(calls[0].name, 'tool_a');
+      expect(calls[0].arguments, {'k': 'v'});
+      expect(calls[1].id, 'call_b');
+      expect(calls[1].name, 'tool_b');
+      expect(calls[1].arguments, {'x': 42});
+      expect(calls[1].thoughtSignature, 'sig_b');
+
+      final truncated = ToolCallDeltaAccumulator()
+        ..addDeltas([
+          {
+            'index': 0,
+            'id': 'call_trunc',
+            'function': {'name': 'tool_bad', 'arguments': '{not-json'},
+          },
+        ]);
+      expect(
+        () => truncated.buildToolCalls(truncatedByLength: false),
+        throwsFormatException,
+      );
+      final recovered = truncated.buildToolCalls(truncatedByLength: true);
+      expect(recovered.single.arguments, isEmpty);
+    });
+  });
 }

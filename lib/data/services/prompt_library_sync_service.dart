@@ -1,195 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
-import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_image_syncer.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_merge_applier.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart'
     show LocalPreviewHashInfo;
-
-/// 双向合并计划 (纯数据结构，供单元测试直接断言)
-class PromptLibraryMergePlan {
-  final List<RemotePromptEntryRecord> toPush;
-  final List<RemotePromptEntryRecord> pulledActive;
-  final List<RemotePromptEntryRecord> repairPreview;
-  final Set<String> deletedLocalIds;
-  final int deletedRemoteCount;
-  final Map<String, DateTime> nextTombstones;
-
-  const PromptLibraryMergePlan({
-    required this.toPush,
-    required this.pulledActive,
-    required this.repairPreview,
-    required this.deletedLocalIds,
-    required this.deletedRemoteCount,
-    required this.nextTombstones,
-  });
-}
-
-/// 纯函数：计算本地与远端的双向增量合并计划
-PromptLibraryMergePlan planPromptLibraryMerge({
-  required List<PromptComboEntry> localEntries,
-  required Map<String, LocalPreviewHashInfo> localImageHashes,
-  Map<String, LocalPreviewHashInfo> localPathHashes = const {},
-  required Map<String, DateTime> localTombstones,
-  required List<RemotePromptEntryRecord> remoteRecords,
-}) {
-  final localMap = <String, PromptComboEntry>{
-    for (final e in localEntries)
-      if (e.id.trim().isNotEmpty) e.id: e,
-  };
-  final remoteMap = <String, RemotePromptEntryRecord>{
-    for (final r in remoteRecords)
-      if (r.id.trim().isNotEmpty) r.id: r,
-  };
-
-  final allIds = <String>{
-    ...localMap.keys,
-    ...localTombstones.keys,
-    ...remoteMap.keys,
-  };
-
-  final toPush = <RemotePromptEntryRecord>[];
-  final pulledActive = <RemotePromptEntryRecord>[];
-  final repairPreview = <RemotePromptEntryRecord>[];
-  final deletedLocalIds = <String>{};
-  var deletedRemoteCount = 0;
-  final nextTombstones = <String, DateTime>{};
-
-  for (final id in allIds) {
-    final local = localMap[id];
-    final localTomb = local == null ? localTombstones[id] : null;
-    final remote = remoteMap[id];
-
-    // 1. 仅本地存在
-    if (remote == null) {
-      if (local != null) {
-        final img = localImageHashes[id];
-        toPush.add(
-          RemotePromptEntryRecord.fromLocalEntry(
-            local,
-            previewHash: img?.hash,
-            previewExt: img?.ext,
-            pathHashes: localPathHashes,
-          ),
-        );
-      } else if (localTomb != null) {
-        nextTombstones[id] = localTomb;
-      }
-      continue;
-    }
-
-    // 2. 仅远端存在
-    if (local == null && localTomb == null) {
-      if (remote.isDeleted) {
-        nextTombstones[id] = remote.deletedAt!;
-      } else {
-        pulledActive.add(remote);
-      }
-      continue;
-    }
-
-    // 3. 两端均存在，按 UTC 时间戳比较
-    final localMs = (local?.updatedAt ?? localTomb!)
-        .toUtc()
-        .millisecondsSinceEpoch;
-    final remoteMs = remote.effectiveTimestamp.millisecondsSinceEpoch;
-
-    if (localMs > remoteMs) {
-      if (local != null) {
-        final img = localImageHashes[id];
-        toPush.add(
-          RemotePromptEntryRecord.fromLocalEntry(
-            local,
-            previewHash: img?.hash,
-            previewExt: img?.ext,
-            pathHashes: localPathHashes,
-          ),
-        );
-      } else if (localTomb != null) {
-        if (!remote.isDeleted) {
-          toPush.add(
-            RemotePromptEntryRecord.tombstone(id: id, deletedAt: localTomb),
-          );
-          deletedRemoteCount++;
-        }
-        nextTombstones[id] = localTomb;
-      }
-    } else if (remoteMs > localMs) {
-      if (remote.isDeleted) {
-        if (local != null) {
-          deletedLocalIds.add(id);
-        }
-        nextTombstones[id] = remote.deletedAt!;
-      } else {
-        pulledActive.add(remote);
-      }
-    } else {
-      // 同毫秒平局处理
-      if (local != null && remote.isDeleted) {
-        deletedLocalIds.add(id);
-        nextTombstones[id] = remote.deletedAt!;
-      } else if (local == null && localTomb != null) {
-        if (!remote.isDeleted) {
-          toPush.add(
-            RemotePromptEntryRecord.tombstone(id: id, deletedAt: localTomb),
-          );
-          deletedRemoteCount++;
-        }
-        nextTombstones[id] = localTomb;
-      } else if (local != null && !remote.isDeleted) {
-        final img = localImageHashes[id];
-        final missingPreview = img == null && remote.previewHash != null;
-        final missingRefs =
-            remote.preciseReferences.isNotEmpty &&
-            local.preciseReferences.length != remote.preciseReferences.length;
-        final missingVibes =
-            remote.vibeReferences.isNotEmpty &&
-            local.vibeReferences.length != remote.vibeReferences.length;
-        final missingRefFiles = local.preciseReferences.any(
-          (r) => !localPathHashes.containsKey(r.imagePath.trim()),
-        );
-        final seriesDiff =
-            remote.series.trim().isNotEmpty &&
-            local.series.trim() != remote.series.trim();
-        final linkedDiff =
-            remote.linkedEntryIds.isNotEmpty &&
-            local.linkedEntryIds.length != remote.linkedEntryIds.length;
-        final charDiff =
-            remote.characterPrompts.isNotEmpty &&
-            local.characterPrompts.length != remote.characterPrompts.length;
-        if (missingPreview ||
-            missingRefs ||
-            missingVibes ||
-            missingRefFiles ||
-            seriesDiff ||
-            linkedDiff ||
-            charDiff) {
-          repairPreview.add(remote);
-        }
-      }
-    }
-  }
-
-  return PromptLibraryMergePlan(
-    toPush: toPush,
-    pulledActive: pulledActive,
-    repairPreview: repairPreview,
-    deletedLocalIds: deletedLocalIds,
-    deletedRemoteCount: deletedRemoteCount,
-    nextTombstones: nextTombstones,
-  );
-}
+export 'package:novelai_harness/data/services/prompt_library/prompt_library_merge_applier.dart'
+    show PromptLibraryMergePlan, planPromptLibraryMerge;
 
 /// 词库 Cloudflare 云同步服务 (Workers + D1)
 ///
@@ -203,16 +26,25 @@ class PromptLibrarySyncService {
     PromptLibraryService? libraryService,
     http.Client? httpClient,
   }) : _library = libraryService ?? PromptLibraryService.instance,
-       _injectedClient = httpClient;
+       _injectedClient = httpClient {
+    _imageSyncer = PromptLibraryImageSyncer(
+      libraryService: _library,
+      requestTimeout: _requestTimeout,
+      maxImageBytes: _maxImageBytes,
+    );
+  }
 
   static final PromptLibrarySyncService instance = PromptLibrarySyncService();
 
   static const Duration _requestTimeout = Duration(seconds: 30);
   static const int _maxImageBytes = 8 * 1024 * 1024;
   static const int _pushBatchSize = 100;
+  static const PromptLibraryMergeApplier _mergeApplier =
+      PromptLibraryMergeApplier();
 
   final PromptLibraryService _library;
   final http.Client? _injectedClient;
+  late final PromptLibraryImageSyncer _imageSyncer;
 
   Future<PromptLibrarySyncResult>? _inFlightSync;
 
@@ -284,15 +116,15 @@ class PromptLibrarySyncService {
     final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
       syncState.previewHashCache,
     );
-    final localPathHashes = await _collectLocalPathHashes(
+    final localPathHashes = await _imageSyncer.collectLocalPathHashes(
       localEntries,
       hashCache,
     );
-    final localImageHashes = _extractPreviewHashesById(
+    final localImageHashes = _imageSyncer.extractPreviewHashesById(
       localEntries,
       localPathHashes,
     );
-    final hashToLocalPath = await _buildExistingHashToPathMap(
+    final hashToLocalPath = _imageSyncer.buildExistingHashToPathMap(
       localPathHashes,
       hashCache,
     );
@@ -308,7 +140,6 @@ class PromptLibrarySyncService {
       remoteRecords: remoteSnap.entries,
     );
 
-    // 1. 增量上传缺失图片（预览图 + 精准参考图 + Vibe 图）+ 推送变更词条
     var uploadedImages = 0;
     final pushHashes = plan.toPush
         .where((e) => !e.isDeleted)
@@ -317,9 +148,13 @@ class PromptLibrarySyncService {
         .toList();
     if (pushHashes.isNotEmpty) {
       status('正在校验图片哈希...');
-      final missing = await _checkMissingImages(client, config, pushHashes);
+      final missing = await _imageSyncer.checkMissingImages(
+        client,
+        config,
+        pushHashes,
+      );
       if (missing.isNotEmpty) {
-        uploadedImages = await _uploadMissingImages(
+        uploadedImages = await _imageSyncer.uploadMissingImages(
           client,
           config,
           missing: missing,
@@ -340,102 +175,30 @@ class PromptLibrarySyncService {
       );
     }
 
-    // 2. 下载缺失的远端图片，并合并生成最终本地条目
-    var downloadedImages = 0;
-    final pulledById = <String, RemotePromptEntryRecord>{
-      for (final r in plan.pulledActive) r.id: r,
-    };
-    final repairById = <String, RemotePromptEntryRecord>{
-      for (final r in plan.repairPreview) r.id: r,
-    };
-
-    final entriesNeedingImage = <RemotePromptEntryRecord>[
-      ...plan.pulledActive,
-      ...plan.repairPreview,
-    ];
-    final neededHashes = entriesNeedingImage
-        .expand((r) => r.allReferencedImageHashes)
-        .where((h) => !hashToLocalPath.containsKey(h))
-        .toSet()
-        .toList();
-
-    if (neededHashes.isNotEmpty) {
-      var completed = 0;
-      status('正在下载图片 (0/${neededHashes.length})...');
-      await CloudSyncTransport.runBounded<String, void>(neededHashes, (
-        hash,
-        _,
-      ) async {
-        final savedPath = await _downloadAndSaveImage(
-          client,
-          config,
-          hash: hash,
-          extHint: entriesNeedingImage
-              .map((r) => r.extHintForHash(hash))
-              .whereType<String>()
-              .firstOrNull,
-          hashCache: hashCache,
-        );
-        if (savedPath != null) {
-          hashToLocalPath[hash] = savedPath;
-          downloadedImages++;
-        }
-        completed++;
-        status('正在下载图片 ($completed/${neededHashes.length})...');
-      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
-    }
-
-    // 3. 组装最终本地列表 (保留现有顺序 + 头部插入远端新增)
-    final mergedEntries = <PromptComboEntry>[];
-    final existingIds = <String>{};
-
-    for (final local in localEntries) {
-      if (plan.deletedLocalIds.contains(local.id)) continue;
-      existingIds.add(local.id);
-
-      final pulled = pulledById[local.id];
-      if (pulled != null) {
-        final previewPath = pulled.previewHash != null
-            ? hashToLocalPath[pulled.previewHash!]
-            : null;
-        mergedEntries.add(
-          pulled.toLocalEntry(
-            previewImagePath: previewPath,
-            resolveImagePath: (h) => hashToLocalPath[h],
-          ),
-        );
-        continue;
-      }
-
-      final repaired = repairById[local.id];
-      if (repaired != null) {
-        mergedEntries.add(
-          CloudSyncTransport.hydrateRepairedPromptComboEntry(
-            local: local,
-            repaired: repaired,
-            hashToLocalPath: hashToLocalPath,
-          ),
-        );
-        continue;
-      }
-
-      mergedEntries.add(local);
-    }
-
-    final prepended = CloudSyncTransport.buildPrependedRemotePromptComboEntries(
-      pulledActive: plan.pulledActive,
-      existingIds: existingIds,
+    final downloadedImages = await _imageSyncer.downloadNeededImages(
+      client,
+      config,
+      entriesNeedingImage: [...plan.pulledActive, ...plan.repairPreview],
       hashToLocalPath: hashToLocalPath,
+      hashCache: hashCache,
+      status: status,
     );
 
-    final finalEntries = [...prepended, ...mergedEntries];
+    final finalEntries = _mergeApplier.applyMergePlan(
+      localEntries: localEntries,
+      plan: plan,
+      hashToLocalPath: hashToLocalPath,
+    );
     final syncedAt = DateTime.now().toUtc();
 
     final nextState = PromptLibrarySyncState(
       lastSyncAt: syncedAt,
       lastRevision: nextRevision,
       tombstones: plan.nextTombstones,
-      previewHashCache: _pruneStaleHashCache(hashCache, finalEntries),
+      previewHashCache: _imageSyncer.pruneStaleHashCache(
+        hashCache,
+        finalEntries,
+      ),
     );
 
     status('正在保存本地词库...');
@@ -469,11 +232,11 @@ class PromptLibrarySyncService {
     final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
       syncState.previewHashCache,
     );
-    final localPathHashes = await _collectLocalPathHashes(
+    final localPathHashes = await _imageSyncer.collectLocalPathHashes(
       localEntries,
       hashCache,
     );
-    final localImageHashes = _extractPreviewHashesById(
+    final localImageHashes = _imageSyncer.extractPreviewHashesById(
       localEntries,
       localPathHashes,
     );
@@ -497,9 +260,13 @@ class PromptLibrarySyncService {
         .toList();
     if (hashes.isNotEmpty) {
       status('正在检查云端图片...');
-      final missing = await _checkMissingImages(client, config, hashes);
+      final missing = await _imageSyncer.checkMissingImages(
+        client,
+        config,
+        hashes,
+      );
       if (missing.isNotEmpty) {
-        uploadedImages = await _uploadMissingImages(
+        uploadedImages = await _imageSyncer.uploadMissingImages(
           client,
           config,
           missing: missing,
@@ -522,7 +289,10 @@ class PromptLibrarySyncService {
       lastSyncAt: syncedAt,
       lastRevision: nextRevision,
       tombstones: const {},
-      previewHashCache: _pruneStaleHashCache(hashCache, localEntries),
+      previewHashCache: _imageSyncer.pruneStaleHashCache(
+        hashCache,
+        localEntries,
+      ),
     );
     await _library.saveSyncState(nextState);
 
@@ -550,11 +320,11 @@ class PromptLibrarySyncService {
     final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
       syncState.previewHashCache,
     );
-    final localPathHashes = await _collectLocalPathHashes(
+    final localPathHashes = await _imageSyncer.collectLocalPathHashes(
       localEntries,
       hashCache,
     );
-    final hashToLocalPath = await _buildExistingHashToPathMap(
+    final hashToLocalPath = _imageSyncer.buildExistingHashToPathMap(
       localPathHashes,
       hashCache,
     );
@@ -568,56 +338,29 @@ class PromptLibrarySyncService {
         if (r.isDeleted) r.id: r.deletedAt!,
     };
 
-    final neededHashes = activeRemote
-        .expand((r) => r.allReferencedImageHashes)
-        .where((h) => !hashToLocalPath.containsKey(h))
-        .toSet()
-        .toList();
+    final downloadedImages = await _imageSyncer.downloadNeededImages(
+      client,
+      config,
+      entriesNeedingImage: activeRemote,
+      hashToLocalPath: hashToLocalPath,
+      hashCache: hashCache,
+      status: status,
+    );
 
-    var downloadedImages = 0;
-    if (neededHashes.isNotEmpty) {
-      var completed = 0;
-      status('正在下载图片 (0/${neededHashes.length})...');
-      await CloudSyncTransport.runBounded<String, void>(neededHashes, (
-        hash,
-        _,
-      ) async {
-        final savedPath = await _downloadAndSaveImage(
-          client,
-          config,
-          hash: hash,
-          extHint: activeRemote
-              .map((r) => r.extHintForHash(hash))
-              .whereType<String>()
-              .firstOrNull,
-          hashCache: hashCache,
-        );
-        if (savedPath != null) {
-          hashToLocalPath[hash] = savedPath;
-          downloadedImages++;
-        }
-        completed++;
-        status('正在下载图片 ($completed/${neededHashes.length})...');
-      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
-    }
-
-    final finalEntries = activeRemote
-        .map(
-          (r) => r.toLocalEntry(
-            previewImagePath: r.previewHash != null
-                ? hashToLocalPath[r.previewHash!]
-                : null,
-            resolveImagePath: (h) => hashToLocalPath[h],
-          ),
-        )
-        .toList(growable: false);
+    final finalEntries = _mergeApplier.applyForcePull(
+      activeRemote: activeRemote,
+      hashToLocalPath: hashToLocalPath,
+    );
 
     final syncedAt = DateTime.now().toUtc();
     final nextState = PromptLibrarySyncState(
       lastSyncAt: syncedAt,
       lastRevision: remoteSnap.revision,
       tombstones: remoteTombstones,
-      previewHashCache: _pruneStaleHashCache(hashCache, finalEntries),
+      previewHashCache: _imageSyncer.pruneStaleHashCache(
+        hashCache,
+        finalEntries,
+      ),
     );
 
     status('正在覆盖本地词库...');
@@ -638,50 +381,6 @@ class PromptLibrarySyncService {
       syncedAt: syncedAt,
     );
   }
-
-  // ------------------------- 本地文件哈希与缓存 -------------------------
-
-  Future<Map<String, LocalPreviewHashInfo>> _collectLocalPathHashes(
-    List<PromptComboEntry> entries,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) async {
-    final previewDir = await _library.getPreviewDirectory();
-    return CloudSyncTransport.collectLocalPathHashes(
-      entries.expand((e) => e.managedImagePaths).toSet(),
-      hashCache,
-      allowedRoots: [previewDir.path],
-    );
-  }
-
-  Map<String, LocalPreviewHashInfo> _extractPreviewHashesById(
-    List<PromptComboEntry> entries,
-    Map<String, LocalPreviewHashInfo> pathHashes,
-  ) {
-    final byId = <String, LocalPreviewHashInfo>{};
-    for (final entry in entries) {
-      final path = entry.previewImagePath?.trim();
-      if (path == null || path.isEmpty) continue;
-      final info = pathHashes[path];
-      if (info != null) {
-        byId[entry.id] = info;
-      }
-    }
-    return byId;
-  }
-
-  Future<Map<String, String>> _buildExistingHashToPathMap(
-    Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) async =>
-      CloudSyncTransport.buildHashToLocalPath(localPathHashes, hashCache);
-
-  Map<String, PromptPreviewHashCacheEntry> _pruneStaleHashCache(
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-    List<PromptComboEntry> activeEntries,
-  ) => CloudSyncTransport.prunePreviewHashCache(hashCache, activeEntries);
-
-  String _detectImageExt(Uint8List bytes, String? path) =>
-      CloudSyncTransport.detectExt(bytes, path);
 
   // ------------------------- HTTP 通信 -------------------------
 
@@ -727,157 +426,6 @@ class PromptLibrarySyncService {
       }
     }
     return (revision: revision, entries: entries);
-  }
-
-  Future<List<String>> _checkMissingImages(
-    http.Client client,
-    PromptLibrarySyncConfig config,
-    List<String> hashes,
-  ) async {
-    final uri = config.resolveApiUri('/api/images/check')!;
-    final resp = await client
-        .post(
-          uri,
-          headers: _authHeaders(
-            config,
-            extra: const {'Content-Type': 'application/json'},
-          ),
-          body: jsonEncode({'hashes': hashes}),
-        )
-        .timeout(_requestTimeout);
-    final data = _decodeJsonResponse(resp);
-    final rawMissing = data['missing'];
-    if (rawMissing is! List) return const [];
-    return rawMissing.map((e) => e.toString()).toList(growable: false);
-  }
-
-  Future<int> _uploadMissingImages(
-    http.Client client,
-    PromptLibrarySyncConfig config, {
-    required List<String> missing,
-    required Map<String, LocalPreviewHashInfo> localPathHashes,
-    required void Function(String) status,
-  }) async {
-    final hashToSource = <String, ({String path, String ext})>{};
-    for (final entry in localPathHashes.entries) {
-      hashToSource.putIfAbsent(
-        entry.value.hash,
-        () => (path: entry.key, ext: entry.value.ext),
-      );
-    }
-
-    final previewDir = await _library.getPreviewDirectory();
-    final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
-      previewDir.path,
-    ]);
-
-    var uploaded = 0;
-    if (missing.isNotEmpty) {
-      var completed = 0;
-      status('正在上传图片 (0/${missing.length})...');
-      await CloudSyncTransport.runBounded<String, void>(missing, (
-        hash,
-        _,
-      ) async {
-        final source = hashToSource[hash];
-        if (source == null) {
-          completed++;
-          return;
-        }
-        final file = PathConfinement.resolveConfinedFile(
-          source.path,
-          canonicalRoots,
-        );
-        if (file == null) {
-          completed++;
-          return;
-        }
-
-        final bytes = await file.readAsBytes();
-        if (bytes.isEmpty) {
-          completed++;
-          return;
-        }
-        if (bytes.length > _maxImageBytes) {
-          throw PromptLibrarySyncException(
-            '图片超过 8 MiB 上传限制 (${p.basename(source.path)})',
-          );
-        }
-
-        final uri = config.resolveApiUri('/api/images/$hash')!;
-        final mime = imageMimeFromExtension(source.ext);
-        final resp = await client
-            .put(
-              uri,
-              headers: _authHeaders(
-                config,
-                extra: {'Content-Type': mime, 'X-Image-Ext': source.ext},
-              ),
-              body: bytes,
-            )
-            .timeout(const Duration(seconds: 60));
-        _decodeJsonResponse(resp);
-        uploaded++;
-        completed++;
-        status('正在上传图片 ($completed/${missing.length})...');
-      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
-    }
-    return uploaded;
-  }
-
-  Future<String?> _downloadAndSaveImage(
-    http.Client client,
-    PromptLibrarySyncConfig config, {
-    required String hash,
-    String? extHint,
-    required Map<String, PromptPreviewHashCacheEntry> hashCache,
-  }) async {
-    final uri = config.resolveApiUri('/api/images/$hash')!;
-    final resp = await client
-        .get(uri, headers: _authHeaders(config))
-        .timeout(const Duration(seconds: 60));
-    if (resp.statusCode == 404) {
-      debugPrint('[PromptSync] 云端缺失预览图: $hash');
-      return null;
-    }
-    if (resp.statusCode >= 400) {
-      throw PromptLibrarySyncException(
-        '下载预览图失败 (HTTP ${resp.statusCode})',
-        statusCode: resp.statusCode,
-      );
-    }
-
-    final bytes = resp.bodyBytes;
-    if (bytes.isEmpty) return null;
-    final actualHash = sha256.convert(bytes).toString();
-    if (actualHash != hash) {
-      throw const PromptLibrarySyncException('下载的预览图 SHA-256 校验失败');
-    }
-
-    final ext = _detectImageExt(bytes, extHint != null ? 'x.$extHint' : null);
-    final savedPath = await _library.savePreviewImageBytes(
-      bytes,
-      extension: ext,
-    );
-    if (savedPath != null) {
-      try {
-        final stat = await File(savedPath).stat();
-        hashCache[savedPath] = PromptPreviewHashCacheEntry(
-          sha256: hash,
-          ext: ext,
-          sizeBytes: stat.size,
-          modifiedMs: stat.modified.millisecondsSinceEpoch,
-        );
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'PromptLibrarySyncService',
-          operation: 'cacheDownloadedPreviewStat',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-    return savedPath;
   }
 
   Never _rethrowPushError(

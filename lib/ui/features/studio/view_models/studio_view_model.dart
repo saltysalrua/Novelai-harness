@@ -40,11 +40,11 @@ import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
+import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
-import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';

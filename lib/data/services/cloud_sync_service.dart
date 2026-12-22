@@ -16,6 +16,7 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_preview_planner.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
 import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
@@ -35,6 +36,7 @@ part 'cloud_sync/cloud_sync_apply_scopes.dart';
 part 'cloud_sync/cloud_sync_prepare_content.dart';
 part 'cloud_sync/cloud_sync_prepare_docs.dart';
 part 'cloud_sync/cloud_sync_prepare_providers.dart';
+part 'cloud_sync/cloud_sync_preview_scopes.dart';
 part 'cloud_sync_plan_helpers.dart';
 
 /// 全域云同步本地数据宿主适配器（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
@@ -181,6 +183,9 @@ class CloudSyncService {
     });
   }
 
+  static const CloudSyncPreviewPlanner _previewPlanner =
+      CloudSyncPreviewPlanner();
+
   /// 阶段一：拉取云端增量并构建差异与冲突预览计划（零本地写入、零远端写入）
   Future<CloudSyncPlan> previewSync(
     CloudSyncConfig config, {
@@ -202,60 +207,24 @@ class CloudSyncService {
     final nowUtc = DateTime.now().toUtc();
 
     if (isAuto && usedToday >= budget) {
-      return CloudSyncPlan(
+      return _previewPlanner.buildBudgetSkippedPlan(
         mode: mode,
-        items: const [],
-        warnings: ['今日自动同步请求已达上限 ($usedToday/$budget)，已暂停自动同步以保护免费额度'],
-        workerProtocolVersion: state.lastWorkerProtocolVersion,
-        httpRequests: 0,
-        dailyRequestsUsed: usedToday,
-        dailyRequestBudget: budget,
-        skippedByBudget: true,
-        generatedAt: nowUtc,
+        state: state,
+        usedToday: usedToday,
+        budget: budget,
+        nowUtc: nowUtc,
       );
     }
 
     return _withClient((client) async {
-      final enabledList = CloudSyncScope.orderedAll
-          .where(config.isScopeEnabled)
-          .toList(growable: false);
-
       status('正在批量检查云端变更...');
       final pullUri = config.resolveApiUri('/api/v2/sync/pull')!;
-      final cursors = <String, int>{};
-      final fullScopes = <String>[];
-      final localConfigForCursor = adapter.readConfig();
-      for (final scope in enabledList) {
-        final rev = state.scopeRevisions[scope.id];
-        final needsProviderGranularMigration =
-            scope == CloudSyncScope.providerProfiles &&
-            (state.pushedDocDigests[scope.id]?.containsKey(
-                  CloudSyncCodecs.legacyProfilesDocKey,
-                ) ??
-                false) &&
-            !(state.pushedDocDigests[scope.id]?.keys.any(
-                  CloudSyncCodecs.isGranularProviderDocKey,
-                ) ??
-                false);
-        // 若开启了 E2EE 且本机密钥相对上次同步发生变动，拉取完整 provider_profiles 以便与远端 secrets_e2ee 逐槽位无损合并
-        final localSecretsChangedForE2ee =
-            scope == CloudSyncScope.providerProfiles &&
-            config.canSyncSecretsE2ee &&
-            _hasLocalSecretSlotChanges(
-              localConfigForCursor,
-              state.pushedDocDigests[scope.id] ?? const {},
-            );
-        if (mode == PromptLibrarySyncMode.forcePull ||
-            mode == PromptLibrarySyncMode.forcePush ||
-            rev == null ||
-            rev <= 0 ||
-            needsProviderGranularMigration ||
-            localSecretsChangedForE2ee) {
-          fullScopes.add(scope.id);
-        } else {
-          cursors[scope.id] = rev;
-        }
-      }
+      final pullRequest = _previewPlanner.buildPullRequest(
+        config: config,
+        state: state,
+        localConfig: adapter.readConfig(),
+        mode: mode,
+      );
 
       final pullResp = await client.post(
         pullUri,
@@ -263,12 +232,7 @@ class CloudSyncService {
           config,
           extra: const {'Content-Type': 'application/json'},
         ),
-        body: jsonEncode({
-          'namespace': config.normalizedNamespace,
-          'scopes': [for (final s in enabledList) s.id],
-          'cursors': cursors,
-          'fullScopes': fullScopes,
-        }),
+        body: jsonEncode(pullRequest.toPayload(config.normalizedNamespace)),
       );
 
       if (pullResp.statusCode == 404) {
@@ -279,31 +243,12 @@ class CloudSyncService {
         );
         final usedAfter = (await _library.loadCloudSyncState())
             .requestsUsedToday();
-        return CloudSyncPlan(
+        return _previewPlanner.buildLegacyV1FallbackPlan(
           mode: mode,
-          items: [
-            CloudSyncDiffItem(
-              id: 'legacy_v1::prompt_library',
-              scope: CloudSyncScope.promptLibrary,
-              itemKey: 'legacy_v1',
-              title: '词组合预设库 (Worker v1 兼容模式)',
-              subtitle: '检测到旧版 Worker，仅同步词库条目',
-              action: mode == PromptLibrarySyncMode.forcePush
-                  ? CloudSyncDiffAction.upload
-                  : CloudSyncDiffAction.download,
-              defaultResolution: mode == PromptLibrarySyncMode.forcePush
-                  ? CloudSyncResolution.keepLocal
-                  : CloudSyncResolution.keepRemote,
-            ),
-          ],
-          warnings: const [
-            '当前云端 Worker 仍为旧版 v1，本次仅同步词库条目；请重新执行 npm run deploy 升级到 v2',
-          ],
-          workerProtocolVersion: 1,
           httpRequests: client.requestCount,
           dailyRequestsUsed: usedAfter,
           dailyRequestBudget: budget,
-          generatedAt: nowUtc,
+          nowUtc: nowUtc,
           executionContext: _PreparedSyncContext(
             config: config,
             mode: mode,
@@ -330,180 +275,30 @@ class CloudSyncService {
       final updatedStateAfterPull = await _library.loadCloudSyncState();
 
       final warnings = <String>[];
-      final allDiffItems = <CloudSyncDiffItem>[];
-      final localConfig = adapter.readConfig();
-
-      // A. 词库 (prompt_library)
-      _PreparedPromptLibraryScope? preparedPromptLib;
-      if (config.isScopeEnabled(CloudSyncScope.promptLibrary)) {
-        preparedPromptLib = await _preparePromptLibraryScope(
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.promptLibrary.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.promptLibrary.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.promptLibrary.id]),
-          state: state,
-        );
-        for (final item in preparedPromptLib.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // B. 待整理区 (prompt_inbox)
-      _PreparedDocScope? preparedInbox;
-      if (config.isScopeEnabled(CloudSyncScope.promptInbox)) {
-        preparedInbox = await _prepareInboxScope(
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.promptInbox.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.promptInbox.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.promptInbox.id]),
-          state: state,
-        );
-        for (final item in preparedInbox.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // C. 通用偏好 & 默认参数 (preferences)
-      _PreparedPreferencesScope? preparedPrefs;
-      if (config.isScopeEnabled(CloudSyncScope.preferences)) {
-        preparedPrefs = await _preparePreferencesScope(
-          mode: mode,
-          prevCursor: state.scopeRevisions[CloudSyncScope.preferences.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.preferences.id]),
-          localConfig: localConfig,
-          state: state,
-          nowUtc: nowUtc,
-        );
-        if (preparedPrefs.item != null) {
-          allDiffItems.add(preparedPrefs.item!.diffItem);
-        }
-      }
-
-      // D. Agent 预设 / 自定义工具 / 自定义技能包 (agent_bundle)
-      _PreparedDocScope? preparedAgentBundle;
-      if (config.isScopeEnabled(CloudSyncScope.agentBundle)) {
-        preparedAgentBundle = await _prepareAgentBundleScope(
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.agentBundle.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.agentBundle.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.agentBundle.id]),
-          localConfig: localConfig,
-          skillPkgSvc: adapter.skillPackageService,
-          state: state,
-          nowUtc: nowUtc,
-        );
-        for (final item in preparedAgentBundle.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // E. Token 账单账本 (usage_ledger)
-      _PreparedUsageLedgerScope? preparedLedger;
-      if (config.isScopeEnabled(CloudSyncScope.usageLedger) &&
-          adapter.usageLedger != null) {
-        preparedLedger = _prepareUsageLedgerScope(
-          mode: mode,
-          prevCursor: state.scopeRevisions[CloudSyncScope.usageLedger.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.usageLedger.id]),
-          ledger: adapter.usageLedger!,
-          state: state,
-        );
-        for (final item in preparedLedger.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // F. 供应商/MCP/语义搜索档案 + 可选 E2EE 逐槽位密钥 (provider_profiles)
-      _PreparedProviderProfilesScope? preparedProviders;
-      if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
-        preparedProviders = await _prepareProviderProfilesScope(
-          config: config,
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.providerProfiles.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.providerProfiles.id],
-          remoteScope: _mapOf(
-            remoteScopesRaw[CloudSyncScope.providerProfiles.id],
-          ),
-          localConfig: localConfig,
-          state: state,
-          nowUtc: nowUtc,
-          warnings: warnings,
-        );
-        for (final item in preparedProviders.profileItems) {
-          allDiffItems.add(item.diffItem);
-        }
-        for (final item in preparedProviders.secretItems) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // G. Agent 对话会话历史 (sessions)
-      _PreparedDocScope? preparedSessions;
-      if (config.isScopeEnabled(CloudSyncScope.sessions) &&
-          adapter.sessionLog != null &&
-          adapter.sessionLog!.isInitialized) {
-        preparedSessions = await _prepareSessionsScope(
-          config: config,
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.sessions.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.sessions.id],
-          remoteScope: _mapOf(remoteScopesRaw[CloudSyncScope.sessions.id]),
-          sessionLog: adapter.sessionLog!,
-          state: state,
-          warnings: warnings,
-        );
-        for (final item in preparedSessions.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
-
-      // H. 个人词库语义向量缓存 (library_vectors)
-      _PreparedDocScope? preparedVectors;
-      if (config.isScopeEnabled(CloudSyncScope.libraryVectors) &&
-          adapter.vectorService != null) {
-        preparedVectors = await _prepareVectorsScope(
-          mode: mode,
-          usedCursor: cursors.containsKey(CloudSyncScope.libraryVectors.id),
-          prevCursor: state.scopeRevisions[CloudSyncScope.libraryVectors.id],
-          remoteScope: _mapOf(
-            remoteScopesRaw[CloudSyncScope.libraryVectors.id],
-          ),
-          vectorSvc: adapter.vectorService!,
-          state: state,
-          nowUtc: nowUtc,
-          warnings: warnings,
-        );
-        for (final item in preparedVectors.items) {
-          allDiffItems.add(item.diffItem);
-        }
-      }
+      final prepared = await _prepareAllEnabledScopes(
+        config: config,
+        adapter: adapter,
+        mode: mode,
+        isAuto: isAuto,
+        initialState: state,
+        updatedStateAfterPull: updatedStateAfterPull,
+        workerProtocolVersion: workerProto,
+        cursors: pullRequest.cursors,
+        remoteScopesRaw: remoteScopesRaw,
+        nowUtc: nowUtc,
+        warnings: warnings,
+      );
 
       return CloudSyncPlan(
         mode: mode,
-        items: List.unmodifiable(allDiffItems),
+        items: List.unmodifiable(prepared.items),
         warnings: List.unmodifiable(warnings),
         workerProtocolVersion: workerProto,
         httpRequests: client.requestCount,
         dailyRequestsUsed: updatedStateAfterPull.requestsUsedToday(nowUtc),
         dailyRequestBudget: budget,
         generatedAt: nowUtc,
-        executionContext: _PreparedSyncContext(
-          config: config,
-          mode: mode,
-          isAuto: isAuto,
-          initialState: updatedStateAfterPull,
-          workerProtocolVersion: workerProto,
-          preparedAtUtc: nowUtc,
-          warnings: warnings,
-          promptLibrary: preparedPromptLib,
-          promptInbox: preparedInbox,
-          preferences: preparedPrefs,
-          agentBundle: preparedAgentBundle,
-          usageLedger: preparedLedger,
-          providerProfiles: preparedProviders,
-          sessions: preparedSessions,
-          libraryVectors: preparedVectors,
-        ),
+        executionContext: prepared.context,
       );
     });
   }
@@ -554,28 +349,6 @@ class CloudSyncService {
         onStatus: onStatus,
       );
     }().whenComplete(() => _inFlightSync = null);
-  }
-
-  bool _hasLocalSecretSlotChanges(
-    AppConfig localConfig,
-    Map<String, String> prevDigests,
-  ) {
-    final currentSlots = CloudSyncCodecs.extractSecretSlots(localConfig);
-    final prevSlotKeys = prevDigests.keys
-        .where((k) => k.startsWith('secret_slot:'))
-        .map((k) => k.substring('secret_slot:'.length))
-        .toSet();
-    final allKeys = {...currentSlots.keys, ...prevSlotKeys};
-    for (final slot in allKeys) {
-      final val = currentSlots[slot];
-      final curDigest = val != null
-          ? CloudSyncCodecs.stableJsonDigest(val)
-          : null;
-      if (prevDigests['secret_slot:$slot'] != curDigest) {
-        return true;
-      }
-    }
-    return false;
   }
 
   bool _scopeHadSkippedConflict(

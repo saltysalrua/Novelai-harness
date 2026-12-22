@@ -17,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/clipboard_image_action_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
@@ -25,33 +26,13 @@ import 'package:pasteboard/pasteboard.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+export 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
+
 /// 画板图片的安全纵横比 (宽高非法时回退 1:1)
 double imageAspectRatioOf(NaiGenerationParams params) =>
     (params.width > 0 && params.height > 0)
     ? params.width / params.height
     : 1.0;
-
-/// 画板统一的 1 秒轻提示
-void showCanvasSnackBar(
-  BuildContext context,
-  String message, {
-  AppToastTone tone = AppToastTone.info,
-}) {
-  showAppToast(
-    context,
-    message: message,
-    tone: tone,
-    duration: kCanvasSnackBarDuration,
-  );
-}
-
-/// 复制文本到剪贴板并弹 1 秒轻提示
-void copyTextWithSnackBar(BuildContext context, String text, String message) {
-  Clipboard.setData(ClipboardData(text: text));
-  showCanvasSnackBar(context, message, tone: AppToastTone.success);
-}
-
-const Duration kCanvasSnackBarDuration = Duration(seconds: 1);
 
 /// 复制图像位图到系统剪贴板 (根据全局设置决定是否去元数据/加水印，raw=true 时强制复制纯净原图)
 Future<void> copyImageToClipboard(

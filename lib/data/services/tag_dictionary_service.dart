@@ -8,11 +8,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_installed_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -166,7 +166,7 @@ class TagDictionaryService {
       }
 
       // 优先读取已安装的在线词库，否则解压内置资产流式建库
-      final installed = await TagDictionaryUpdateService.instance
+      final installed = await TagDictionaryInstalledStorage.instance
           .readInstalledTsvIfPresent();
       if (installed != null) {
         await _rebuildFromTsv(installed, fromInstalled: true);

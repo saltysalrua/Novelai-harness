@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
+
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/rgba_pixel_ops.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 

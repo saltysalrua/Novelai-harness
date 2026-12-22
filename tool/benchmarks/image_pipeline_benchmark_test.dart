@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 IsolateBytes _legacyStrip(IsolateBytes bytes) =>

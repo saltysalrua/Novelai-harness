@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -16,28 +15,22 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_keep_alive_page.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
-import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
-import 'package:novelai_harness/ui/core/widgets/resizable_split_view.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/views/studio_narrow_layout.dart';
+import 'package:novelai_harness/ui/features/studio/views/studio_pending_prompt_coordinator.dart';
+import 'package:novelai_harness/ui/features/studio/views/studio_wide_secondary_transition.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/annotation_history_strip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
 import 'package:pasteboard/pasteboard.dart';
 
 part 'studio_view_mobile_chrome.dart';
@@ -105,9 +98,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   bool _composerWasOpenBeforePositionEdit = false;
   int? _pageBeforeInpaint;
   bool _composerWasOpenBeforeInpaint = false;
-  static const String _agentPendingPromptBannerId = 'agent_pending_prompt';
-  AgentQuestionPrompt? _lastNotifiedPrompt;
-  VoidCallback? _dismissPendingPromptOverlayToast;
+  final StudioPendingPromptCoordinator _pendingPromptCoordinator =
+      StudioPendingPromptCoordinator();
   late Object _lastShellSig;
   int _outerBuildSeq = 0;
   int _cachedOuterBuildSeq = -1;
@@ -198,8 +190,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _dismissPendingPromptOverlayToast?.call();
-    _dismissPendingPromptOverlayToast = null;
+    _pendingPromptCoordinator.dispose();
     _viewModel.removeListener(_onViewModelChanged);
     _viewModel.layout.removeListener(_onViewModelChanged);
     _viewModel.canvasMode.removeListener(_onViewModelChanged);
@@ -310,108 +301,32 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   /// 桌面端 / 宽屏 (宽度 >= [StudioView.wideLayoutMinWidth])：保持经典三栏自适应工作台与无边框拖拽标题栏
   Widget _buildWideLayout(BuildContext context, {required bool isLibraryTab}) {
-    final isLeftCollapsed = _viewModel.layout.isLeftSidebarCollapsed;
-
-    return Column(
-      children: [
-        // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽与三键控制)
-        if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS)
-          CustomTitleBar(onCloseWindow: _viewModel.closeWindow),
-
-        // 主体区域：最左侧导航栏 + 主工作台/全屏词库覆盖视图
-        // 进入设置页时随路由 secondaryAnimation 与设置侧栏/卡片同频退让和归位，顶栏保持静止。
-        Expanded(
-          child: _StudioWideSecondaryTransition(
-            sidebar: AppPanelReveal(
-              visible: !isLeftCollapsed,
-              axis: Axis.horizontal,
-              alignment: Alignment.centerRight,
-              openDuration: AppMotionDurations.fast,
-              closeDuration: AppMotionDurations.fast,
-              slideOffset: 0.0,
-              enableBlur: false,
-              maintainState: true,
-              child: RepaintBoundary(
-                child: StudioSidebar(
-                  viewModel: _viewModel,
-                  activeTab: _viewModel.layout.activeSidebarTab,
-                  onToggleCollapse:
-                      _viewModel.layout.toggleLeftSidebarCollapsed,
-                  onTabChanged: (tab) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    if (tab == StudioSidebarTab.library) {
-                      if (_viewModel.layout.activeSidebarTab ==
-                          StudioSidebarTab.library) {
-                        _viewModel.layout.setActiveSidebarTab(
-                          _previousSidebarTab,
-                          expandSidebar: false,
-                        );
-                        return;
-                      }
-                      _previousSidebarTab = _viewModel.layout.activeSidebarTab;
-                    }
-                    _viewModel.layout.setActiveSidebarTab(tab);
-                  },
-                ),
-              ),
-            ),
-            workspace: AppPageStack(
-              index: isLibraryTab ? 1 : 0,
-              itemCount: 2,
-              itemBuilder: (context, index) => index == 1
-                  ? PromptLibraryView(
-                      viewModel: _viewModel,
-                      onExpandSidebar: isLeftCollapsed
-                          ? _viewModel.layout.toggleLeftSidebarCollapsed
-                          : null,
-                      onSentToChat: () {
-                        _viewModel.layout.setActiveSidebarTab(
-                          _previousSidebarTab,
-                          expandSidebar: false,
-                        );
-                      },
-                      onClose: () {
-                        _viewModel.layout.setActiveSidebarTab(
-                          _previousSidebarTab,
-                          expandSidebar: false,
-                        );
-                      },
-                    )
-                  : ResizableThreeSplitView(
-                      initialLeftWidth: _viewModel.layout.splitLeftWidth,
-                      initialRightWidth: _viewModel.board.isAnnotatingImage
-                          ? 110.0
-                          : _viewModel.layout.splitRightWidth,
-                      minRightWidth: _viewModel.board.isAnnotatingImage
-                          ? 90.0
-                          : 280.0,
-                      maxRightWidth: _viewModel.board.isAnnotatingImage
-                          ? 160.0
-                          : 560.0,
-                      leftCollapsed: isLeftCollapsed,
-                      onWidthsChanged: (left, right) {
-                        if (!_viewModel.board.isAnnotatingImage) {
-                          _viewModel.layout.updateSplitWidths(left, right);
-                        }
-                      },
-                      leftChild: ParameterCard(
-                        viewModel: _viewModel,
-                        activeTab: _viewModel.layout.activeSidebarTab,
-                      ),
-                      centerChild: ImageCanvasCard(viewModel: _viewModel),
-                      rightChild: _viewModel.board.isAnnotatingImage
-                          ? AnnotationHistoryStrip(viewModel: _viewModel)
-                          : AgentChatCard(
-                              key: _chatCardKey,
-                              viewModel: _viewModel,
-                              onEscape: _handleGlobalEsc,
-                              onOverlayViewChanged: _onChatOverlayViewChanged,
-                            ),
-                    ),
-            ),
-          ),
-        ),
-      ],
+    return StudioWideLayout(
+      viewModel: _viewModel,
+      isLibraryTab: isLibraryTab,
+      chatCardKey: _chatCardKey,
+      onSidebarTabChanged: (tab) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (tab == StudioSidebarTab.library) {
+          if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
+            _viewModel.layout.setActiveSidebarTab(
+              _previousSidebarTab,
+              expandSidebar: false,
+            );
+            return;
+          }
+          _previousSidebarTab = _viewModel.layout.activeSidebarTab;
+        }
+        _viewModel.layout.setActiveSidebarTab(tab);
+      },
+      onExitLibrary: () {
+        _viewModel.layout.setActiveSidebarTab(
+          _previousSidebarTab,
+          expandSidebar: false,
+        );
+      },
+      onEscape: _handleGlobalEsc,
+      onChatOverlayViewChanged: _onChatOverlayViewChanged,
     );
   }
 
@@ -426,314 +341,69 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     BuildContext context, {
     required bool isLibraryTab,
   }) {
-    final isEditingPositions =
-        _viewModel.workbench.isEditingCharacterPositions ||
-        _viewModel.canvas.isEditingWatermarkPosition;
-    final isAnnotating = _viewModel.board.isAnnotatingImage;
-    final isInpaintOverlay =
-        !isLibraryTab &&
-        _viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
-        !isEditingPositions;
-    final showComposerOverlay =
-        !isLibraryTab && !isInpaintOverlay && _isMobileComposerOpen;
-    final hasAnyFullOverlay =
-        isLibraryTab || isInpaintOverlay || showComposerOverlay;
-    final isMobileHistoryOpen =
-        _mobilePageIndex == 0 && _viewModel.layout.canvasHistoryOpen;
-    final isChatOverlayOpen =
-        _mobilePageIndex == 1 &&
-        (_chatCardKey.currentState?.hasOverlayView ?? false);
-    final lockHorizontalPageSwipe =
-        hasAnyFullOverlay ||
-        isAnnotating ||
-        isMobileHistoryOpen ||
-        isChatOverlayOpen ||
-        (_isChatTextSelected && _mobilePageIndex == 1) ||
-        (isEditingPositions && _mobilePageIndex == 0);
-    final showStageChrome =
-        !isAnnotating &&
-        !isEditingPositions &&
-        !isMobileHistoryOpen &&
-        !isChatOverlayOpen;
-
-    final showDesktopTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Windows/Linux 窄屏桌面窗口统一复用 CustomTitleBar，背景色随双舞台/覆盖层实时无缝融合；
-        // Android/iOS/macOS 零占用，保持移动端 100% 全出血。
-        if (showDesktopTitleBar)
-          AnimatedBuilder(
-            animation: _mobilePageController,
-            builder: (context, _) {
-              final colors = context.colors;
-              final Color bgColor;
-              if (hasAnyFullOverlay) {
-                bgColor = colors.canvasBackground;
-              } else {
-                final page = _mobilePageController.positions.length == 1
-                    ? (_mobilePageController.page ??
-                          _mobilePageIndex.toDouble())
-                    : _mobilePageIndex.toDouble();
-                bgColor = Color.lerp(
-                  colors.canvasBackground,
-                  colors.cardBackground,
-                  page.clamp(0.0, 1.0),
-                )!;
-              }
-              return CustomTitleBar(
-                backgroundColor: bgColor,
-                onCloseWindow: _viewModel.closeWindow,
-              );
-            },
-          ),
-
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // 1. 底层双舞台全出血 PageView (Stage A 画布瀑布流 ↔ Stage B AI 助手)
-              Visibility(
-                visible: !hasAnyFullOverlay,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                maintainInteractivity: false,
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: (notification) {
-                    if (notification is ScrollEndNotification &&
-                        notification.depth == 0) {
-                      final settled = _mobilePageController.page?.round() ?? 0;
-                      _onMobilePageSettled(settled);
-                    }
-                    return false;
-                  },
-                  child: PageView(
-                    controller: _mobilePageController,
-                    onPageChanged: _onMobilePageSettled,
-                    physics: lockHorizontalPageSwipe
-                        ? const NeverScrollableScrollPhysics()
-                        : const BouncingScrollPhysics(
-                            parent: PageScrollPhysics(),
-                          ),
-                    children: [
-                      // Stage A (Page 0): 全出血画布瀑布流 + 顶部无背景毛玻璃胶囊
-                      // 顶部悬浮胶囊通过 topOverlay 注入画布内层，保证历史抽屉展开时层级在其之上且自动让路。
-                      RepaintBoundary(
-                        child: AppKeepAlivePage(
-                          active: !hasAnyFullOverlay,
-                          pageIndexListenable: _mobilePageIndexNotifier,
-                          pageIndex: 0,
-                          child: ImageCanvasCard(
-                            compact: true,
-                            viewModel: _viewModel,
-                            onSentToInpaint: _openMobileInpaintFromStage,
-                            activeComposerTab: _mobileComposerTab,
-                            onOpenComposer: (tab) =>
-                                _openMobileComposer(tab: tab),
-                            topOverlay: SafeArea(
-                              bottom: false,
-                              child: _MobileStageATopBar(
-                                viewModel: _viewModel,
-                                onOpenLibrary: _openMobileLibrary,
-                                onOpenNotifications: (anchorContext) =>
-                                    NotificationCenterPopover.show(
-                                      anchorContext,
-                                      viewModel: _viewModel,
-                                    ),
-                                onOpenCloudSync: () =>
-                                    CloudSyncQuickDialog.show(
-                                      context,
-                                      viewModel: _viewModel,
-                                    ),
-                                onOpenSettings: () =>
-                                    SettingsDialog.show(context, _viewModel),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Stage B (Page 1): 全出血 AI 助手
-                      RepaintBoundary(
-                        child: AppKeepAlivePage(
-                          active: !hasAnyFullOverlay,
-                          pageIndexListenable: _mobilePageIndexNotifier,
-                          pageIndex: 1,
-                          child: KeyedSubtree(
-                            key: const ValueKey<String>('narrow_page_chat'),
-                            child: AgentChatCard(
-                              key: _chatCardKey,
-                              compact: true,
-                              viewModel: _viewModel,
-                              onEscape: _handleGlobalEsc,
-                              onOverlayViewChanged: _onChatOverlayViewChanged,
-                              onSelectionActiveChanged: (active) {
-                                if (_isChatTextSelected == active) return;
-                                setState(() => _isChatTextSelected = active);
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 2. 底部双圆点舞台指示器 (软键盘展开/批注/覆盖层时自动让出)
-              if (!hasAnyFullOverlay && showStageChrome)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Builder(
-                    builder: (dotContext) {
-                      if (MediaQuery.viewInsetsOf(dotContext).bottom > 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Center(
-                            child: _MobileStageIndicator(
-                              controller: _mobilePageController,
-                              pageIndexListenable: _mobilePageIndexNotifier,
-                              isGenerating: _viewModel.isGenerating,
-                              isChatStreaming: _viewModel.chat.isChatStreaming,
-                              hasPendingAgentPrompt:
-                                  _viewModel.chat.activeQuestionPrompt != null,
-                              onSelectStage: _setMobilePage,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-              // 3. 覆盖层 A：移动端全屏创作页 (首次打开后永久保活，保留提示词/参数/参考滚动与输入)
-              if (_hasMountedMobileComposer)
-                IgnorePointer(
-                  ignoring: !showComposerOverlay,
-                  child: AppPanelReveal(
-                    visible: showComposerOverlay,
-                    animateSize: false,
-                    maintainState: true,
-                    openDuration: AppMotionDurations.fast,
-                    closeDuration: AppMotionDurations.quick,
-                    slideOffset: AppMotionDistances.medium,
-                    enableBlur: false,
-                    child: ColoredBox(
-                      color: context.colors.canvasBackground,
-                      child: SafeArea(
-                        bottom: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _MobileComposerHeader(
-                              activeTab: _mobileComposerTab,
-                              hasActiveReference:
-                                  !_viewModel.isComfyUiMode &&
-                                  _viewModel.workbench.hasActiveReferenceGuide,
-                              onTabChanged: (tab) {
-                                setState(() => _mobileComposerTab = tab);
-                                _viewModel.layout.setActiveSidebarTab(
-                                  tab,
-                                  expandSidebar: false,
-                                );
-                              },
-                              onBack: _closeMobileComposer,
-                            ),
-                            Expanded(
-                              child: ParameterCard(
-                                compact: true,
-                                viewModel: _viewModel,
-                                activeTab: _mobileComposerTab,
-                                onExitInpaint: _exitInpaintFromNarrow,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // 4. 覆盖层 B：独立局部修复沉浸页 (全出血画板 + 悬浮毛玻璃工具坞 + 浮层参数抽屉)
-              IgnorePointer(
-                ignoring: !isInpaintOverlay,
-                child: AppPanelReveal(
-                  visible: isInpaintOverlay,
-                  animateSize: false,
-                  maintainState: isInpaintOverlay,
-                  openDuration: AppMotionDurations.fast,
-                  closeDuration: AppMotionDurations.quick,
-                  slideOffset: AppMotionDistances.medium,
-                  enableBlur: false,
-                  child: ColoredBox(
-                    key: const ValueKey('mobile_inpaint_overlay'),
-                    color: context.colors.canvasBackground,
-                    child: MobileUnifiedInpaintWorkspace(
-                      key: _mobileInpaintKey,
-                      viewModel: _viewModel,
-                      onExitInpaint: _exitInpaintFromNarrow,
-                    ),
-                  ),
-                ),
-              ),
-
-              // 5. 覆盖层 C：全屏词库管理器 (独立返回栏 + 紧凑词库画廊)
-              IgnorePointer(
-                ignoring: !isLibraryTab,
-                child: AppPanelReveal(
-                  visible: isLibraryTab,
-                  animateSize: false,
-                  openDuration: AppMotionDurations.fast,
-                  closeDuration: AppMotionDurations.quick,
-                  slideOffset: AppMotionDistances.medium,
-                  enableBlur: false,
-                  child: ColoredBox(
-                    color: context.colors.canvasBackground,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _MobileLibraryOverlayHeader(
-                            onBack: _closeMobileLibrary,
-                            onOpenSettings: () =>
-                                SettingsDialog.show(context, _viewModel),
-                          ),
-                          Expanded(
-                            child: PromptLibraryView(
-                              compact: true,
-                              viewModel: _viewModel,
-                              onSentToChat: () {
-                                _closeMobileLibrary();
-                                if (_isMobileComposerOpen) {
-                                  setState(() => _isMobileComposerOpen = false);
-                                }
-                                _setMobilePage(1);
-                              },
-                              onClose: _closeMobileLibrary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    return StudioNarrowLayout(
+      viewModel: _viewModel,
+      mobilePageController: _mobilePageController,
+      mobilePageIndexNotifier: _mobilePageIndexNotifier,
+      chatCardKey: _chatCardKey,
+      mobileInpaintKey: _mobileInpaintKey,
+      isLibraryTab: isLibraryTab,
+      isMobileComposerOpen: _isMobileComposerOpen,
+      hasMountedMobileComposer: _hasMountedMobileComposer,
+      mobileComposerTab: _mobileComposerTab,
+      isChatTextSelected: _isChatTextSelected,
+      stageATopBar: _MobileStageATopBar(
+        viewModel: _viewModel,
+        onOpenLibrary: _openMobileLibrary,
+        onOpenNotifications: (anchorContext) => NotificationCenterPopover.show(
+          anchorContext,
+          viewModel: _viewModel,
         ),
-      ],
+        onOpenCloudSync: () =>
+            CloudSyncQuickDialog.show(context, viewModel: _viewModel),
+        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+      ),
+      stageIndicator: _MobileStageIndicator(
+        controller: _mobilePageController,
+        pageIndexListenable: _mobilePageIndexNotifier,
+        isGenerating: _viewModel.isGenerating,
+        isChatStreaming: _viewModel.chat.isChatStreaming,
+        hasPendingAgentPrompt: _viewModel.chat.activeQuestionPrompt != null,
+        onSelectStage: _setMobilePage,
+      ),
+      composerHeader: _MobileComposerHeader(
+        activeTab: _mobileComposerTab,
+        hasActiveReference:
+            !_viewModel.isComfyUiMode &&
+            _viewModel.workbench.hasActiveReferenceGuide,
+        onTabChanged: (tab) {
+          setState(() => _mobileComposerTab = tab);
+          _viewModel.layout.setActiveSidebarTab(tab, expandSidebar: false);
+        },
+        onBack: _closeMobileComposer,
+      ),
+      libraryHeader: _MobileLibraryOverlayHeader(
+        onBack: _closeMobileLibrary,
+        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+      ),
+      onMobilePageSettled: _onMobilePageSettled,
+      onOpenMobileInpaintFromStage: _openMobileInpaintFromStage,
+      onOpenMobileComposer: (tab) => _openMobileComposer(tab: tab),
+      onEscape: _handleGlobalEsc,
+      onChatOverlayViewChanged: _onChatOverlayViewChanged,
+      onChatSelectionActiveChanged: (active) {
+        if (_isChatTextSelected == active) return;
+        setState(() => _isChatTextSelected = active);
+      },
+      onExitInpaintFromNarrow: _exitInpaintFromNarrow,
+      onLibrarySentToChat: () {
+        _closeMobileLibrary();
+        if (_isMobileComposerOpen) {
+          setState(() => _isMobileComposerOpen = false);
+        }
+        _setMobilePage(1);
+      },
+      onCloseMobileLibrary: _closeMobileLibrary,
     );
   }
 
@@ -916,89 +586,16 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     return true;
   }
 
-  void _dismissPendingPromptNotice() {
-    _viewModel.bannerController.dismiss(_agentPendingPromptBannerId);
-    _dismissPendingPromptOverlayToast?.call();
-    _dismissPendingPromptOverlayToast = null;
-  }
+  void _dismissPendingPromptNotice() =>
+      _pendingPromptCoordinator.dismiss(_viewModel);
 
-  /// Agent 触发暂停交互（ask_user / 点数消耗确认）时：
-  /// 若用户不在 Agent 页，推送带一键直达操作的通知横幅；回到 Agent 页或完成交互后自动收起。
-  void _syncPendingPromptNotice() {
-    final activePrompt = _viewModel.chat.activeQuestionPrompt;
-    if (activePrompt == null) {
-      _lastNotifiedPrompt = null;
-      _dismissPendingPromptNotice();
-      return;
-    }
-
-    if (_isViewingAgentPage) {
-      _dismissPendingPromptNotice();
-      return;
-    }
-
-    if (identical(activePrompt, _lastNotifiedPrompt)) return;
-    _lastNotifiedPrompt = activePrompt;
-    if (!mounted) return;
-
-    final l10n = context.l10n;
-    final firstQuestion = activePrompt.questions.isNotEmpty
-        ? activePrompt.questions.first
-        : null;
-    final headerText = firstQuestion?.header ?? '';
-    final isPayment =
-        activePrompt.isPayment ||
-        headerText.contains('点数') ||
-        headerText.contains('付费') ||
-        headerText.toLowerCase().contains('anlas');
-    final title = isPayment
-        ? l10n.askCardNoticePaymentTitle
-        : l10n.askCardNoticeQuestionTitle;
-    final message = firstQuestion?.question.trim().isNotEmpty == true
-        ? firstQuestion!.question.trim()
-        : (headerText.isNotEmpty ? headerText : l10n.askCardDefaultHeader);
-    final tone = isPayment ? AppToastTone.warning : AppToastTone.info;
-    final icon = isPayment
-        ? Icons.monetization_on_outlined
-        : Icons.help_outline_rounded;
-
-    if (isPayment) {
-      AppHaptics.medium();
-    } else {
-      AppHaptics.light();
-    }
-
-    // 若当前顶部覆盖着设置弹窗等模态路由，直接在根 Overlay 弹出顶层提示，
-    // 避免用户关闭弹窗回到宽屏三栏时底层残留多余横幅；否则推送工作台右上角常驻横幅。
-    final route = ModalRoute.of(context);
-    if (route != null && !route.isCurrent) {
-      _dismissPendingPromptOverlayToast?.call();
-      _dismissPendingPromptOverlayToast = showAppToast(
-        context,
-        title: title,
-        message: message,
-        tone: tone,
-        icon: icon,
-        duration: const Duration(seconds: 8),
-        actionLabel: l10n.askCardNoticeAction,
-        onAction: _navigateToAgentQuestion,
-        alignment: Alignment.topCenter,
-        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      );
-      return;
-    }
-
-    _viewModel.bannerController.push(
-      id: _agentPendingPromptBannerId,
-      title: title,
-      message: message,
-      tone: tone,
-      icon: icon,
-      actionLabel: l10n.askCardNoticeAction,
-      onAction: _navigateToAgentQuestion,
-      autoDismiss: null,
-    );
-  }
+  void _syncPendingPromptNotice() => _pendingPromptCoordinator.sync(
+    context: context,
+    mounted: mounted,
+    viewModel: _viewModel,
+    isViewingAgentPage: _isViewingAgentPage,
+    onNavigateToQuestion: _navigateToAgentQuestion,
+  );
 
   /// 一键返回 Agent 对话页并定位到当前挂起的提问/点数确认卡片
   void _navigateToAgentQuestion() {
@@ -1181,99 +778,5 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     if (isNarrow && _mobilePageIndex != 0) {
       _setMobilePage(0);
     }
-  }
-}
-
-/// 宽屏主工作台响应次级路由 (`SettingsDialog`) 的同构联动壳：
-/// 仅在设置页覆盖/退出过渡帧中把主界面左侧窄轨向左轻收、右侧工作台向右顺势退让，
-/// 静止态 (`secondaryAnimation == 0`) 零图层与零重建开销。
-class _StudioWideSecondaryTransition extends StatefulWidget {
-  final Widget sidebar;
-  final Widget workspace;
-
-  const _StudioWideSecondaryTransition({
-    required this.sidebar,
-    required this.workspace,
-  });
-
-  @override
-  State<_StudioWideSecondaryTransition> createState() =>
-      _StudioWideSecondaryTransitionState();
-}
-
-class _StudioWideSecondaryTransitionState
-    extends State<_StudioWideSecondaryTransition> {
-  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
-
-  Animation<double>? _sourceAnimation;
-  CurvedAnimation? _curvedAnimation;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final next = ModalRoute.of(context)?.secondaryAnimation;
-    if (!identical(next, _sourceAnimation)) {
-      _curvedAnimation?.dispose();
-      _sourceAnimation = next;
-      _curvedAnimation = next == null
-          ? null
-          : CurvedAnimation(
-              parent: next,
-              curve: _morphCurve,
-              reverseCurve: _morphCurve.flipped,
-            );
-    }
-  }
-
-  @override
-  void dispose() {
-    _curvedAnimation?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final animation = _curvedAnimation ?? kAlwaysDismissedAnimation;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
-
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) {
-        final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
-        final sidebarOpacity =
-            1.0 -
-            const Interval(0.0, 0.36, curve: AppMotionCurves.out).transform(s);
-        final sidebarDx =
-            -14.0 *
-            const Interval(0.0, 0.45, curve: AppMotionCurves.out).transform(s);
-        final workspaceOpacity =
-            1.0 -
-            const Interval(0.0, 0.34, curve: AppMotionCurves.out).transform(s);
-        final workspaceDx =
-            24.0 *
-            const Interval(0.0, 0.50, curve: AppMotionCurves.out).transform(s);
-
-        return Row(
-          children: [
-            Opacity(
-              opacity: sidebarOpacity,
-              child: Transform.translate(
-                offset: Offset(sidebarDx, 0),
-                child: widget.sidebar,
-              ),
-            ),
-            Expanded(
-              child: Opacity(
-                opacity: workspaceOpacity,
-                child: Transform.translate(
-                  offset: Offset(workspaceDx, 0),
-                  child: widget.workspace,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
   }
 }

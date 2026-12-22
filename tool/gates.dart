@@ -49,7 +49,7 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/image_metadata_png_codec.dart': 1,
   'lib/data/services/image_metadata_service.dart': 3,
   'lib/data/services/novelai_service.dart': 2,
-  'lib/data/services/prompt_library_service.dart': 7,
+  'lib/data/services/prompt_library/prompt_library_preview_asset_store.dart': 7,
   'lib/data/services/prompt_library_vector_service.dart': 3,
   'lib/data/services/rtx_upscale_service.dart': 1,
   'lib/data/services/skill_package_service.dart': 1,
@@ -471,73 +471,363 @@ bool _runAppRadiusTokenGate(String title) {
   return true;
 }
 
-final RegExp _directiveImportPattern = RegExp(
-  r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+final RegExp _directivePattern = RegExp(
+  r'''^\s*(import|export)\s+['"]([^'"]+)['"]''',
 );
 
-/// 静态 MVVM 分层边界门禁：
-/// 禁止 `lib/ui/` 下的非控制器文件（路径不含 `/view_models/` 或 `/controllers/`）
-/// 直接 `import` 或 `export` `data/services/` 或 `data/repositories/`。
+/// 已审计的 `lib/core/harness/tools/` 依赖 `data/` 存量基线（只允许持平或下降）。
+const Map<String, int> kHarnessToolsToDataBaseline = {
+  'lib/core/harness/tools/ai_edit_image_tool.dart': 3,
+  'lib/core/harness/tools/annotation_tools.dart': 4,
+  'lib/core/harness/tools/anysearch_tools.dart': 2,
+  'lib/core/harness/tools/canvas_view_tool.dart': 4,
+  'lib/core/harness/tools/character_prompt_tools.dart': 1,
+  'lib/core/harness/tools/danbooru_search_tools.dart': 3,
+  'lib/core/harness/tools/local_image_path_guard.dart': 4,
+  'lib/core/harness/tools/novelai_inpaint_tool.dart': 5,
+  'lib/core/harness/tools/novelai_tools.dart': 4,
+  'lib/core/harness/tools/prompt_library_tools.dart': 5,
+  'lib/core/harness/tools/reference_guide_tools.dart': 3,
+  'lib/core/harness/tools/studio_params_tool.dart': 2,
+  'lib/core/harness/tools/tool_image_helpers.dart': 1,
+  'lib/core/harness/tools/vision_image_codec.dart': 1,
+};
+
+/// 已审计的 `lib/data/` 依赖 Flutter UI / `dart:ui` 存量基线（只允许持平或下降）。
+const Map<String, int> kDataToFlutterUiBaseline = {
+  'lib/data/models/canvas_board_models.dart': 1,
+  'lib/data/models/image_annotation.dart': 1,
+  'lib/data/models/image_palette.dart': 1,
+  'lib/data/models/inpaint_models.dart': 1,
+  'lib/data/repositories/novelai_repository.dart': 1,
+  'lib/data/services/anlas_calculator.dart': 1,
+  'lib/data/services/annotation_overlay_renderer.dart': 2,
+  'lib/data/services/image_thumbnail_service.dart': 1,
+  'lib/data/services/inpaint_service.dart': 1,
+  'lib/data/services/skia_image_codec.dart': 1,
+  'lib/data/services/window_state_service.dart': 1,
+};
+
+/// 已审计的非控制器 `lib/ui/` 依赖 `core/harness/` 存量基线（只允许持平或下降）。
+const Map<String, int> kUiToCoreHarnessBaseline = {
+  'lib/ui/core/l10n/skill_error_l10n.dart': 1,
+  'lib/ui/features/settings/views/settings_dialog.dart': 1,
+  'lib/ui/features/settings/widgets/bill_metric_widgets.dart': 1,
+  'lib/ui/features/settings/widgets/bill_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/defaults_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 2,
+  'lib/ui/features/settings/widgets/mcp_server_editor_dialog.dart': 1,
+  'lib/ui/features/settings/widgets/presets_settings_tab.dart': 3,
+  'lib/ui/features/settings/widgets/skill_card.dart': 1,
+  'lib/ui/features/settings/widgets/skill_editor_dialog.dart': 1,
+  'lib/ui/features/settings/widgets/skill_settings_actions.dart': 1,
+  'lib/ui/features/settings/widgets/tool_card.dart': 1,
+  'lib/ui/features/settings/widgets/tool_editor_dialog.dart': 1,
+  'lib/ui/features/studio/views/studio_pending_prompt_coordinator.dart': 1,
+  'lib/ui/features/studio/widgets/agent_chat_blocks.dart': 2,
+  'lib/ui/features/studio/widgets/agent_chat_card.dart': 3,
+  'lib/ui/features/studio/widgets/agent_chat_input_bar.dart': 2,
+  'lib/ui/features/studio/widgets/agent_chat_messages.dart': 2,
+  'lib/ui/features/studio/widgets/agent_rewind_view.dart': 1,
+  'lib/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart':
+      1,
+  'lib/ui/features/studio/widgets/chat/assistant_message_item.dart': 2,
+  'lib/ui/features/studio/widgets/chat/tool_call_blocks.dart': 1,
+  'lib/ui/features/studio/widgets/chat/user_message_row.dart': 1,
+  'lib/ui/features/studio/widgets/chat_context_status.dart': 1,
+  'lib/ui/features/studio/widgets/chat_image_attachment.dart': 2,
+  'lib/ui/features/studio/widgets/inline_agent_question_card.dart': 1,
+  'lib/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart':
+      1,
+  'lib/ui/features/studio/widgets/slash_command_overlay.dart': 2,
+};
+
+/// 已审计的 `settings` <-> `studio` 跨特性依赖存量基线（只允许持平或下降）。
+const Map<String, int> kSettingsStudioCrossFeatureBaseline = {
+  'lib/ui/features/settings/views/settings_dialog.dart': 1,
+  'lib/ui/features/settings/widgets/bill_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/cloud_sync_settings_tab.dart': 3,
+  'lib/ui/features/settings/widgets/defaults_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/models_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/presets_settings_tab.dart': 1,
+  'lib/ui/features/settings/widgets/skill_settings_actions.dart': 1,
+  'lib/ui/features/studio/views/studio_view.dart': 1,
+  'lib/ui/features/studio/widgets/canvas/canvas_quick_docks.dart': 1,
+  'lib/ui/features/studio/widgets/cloud_sync_popover.dart': 2,
+  'lib/ui/features/studio/widgets/prompt_library_sync_dialog.dart': 1,
+  'lib/ui/features/studio/widgets/studio_sidebar.dart': 1,
+};
+
+const Set<String> _flutterUiDirectives = {
+  'package:flutter/material.dart',
+  'package:flutter/widgets.dart',
+  'package:flutter/cupertino.dart',
+  'package:flutter/painting.dart',
+  'package:flutter/rendering.dart',
+  'dart:ui',
+};
+
+String? _resolveLibDirectivePath(String fromRelPath, String uri) {
+  if (uri.startsWith('package:novelai_harness/')) {
+    return 'lib/${uri.substring('package:novelai_harness/'.length)}';
+  }
+  if (uri.startsWith('package:') || uri.startsWith('dart:')) {
+    return null;
+  }
+  final parentSegments = fromRelPath.split('/')..removeLast();
+  final resolved = <String>[...parentSegments];
+  for (final segment in uri.split('/')) {
+    if (segment.isEmpty || segment == '.') continue;
+    if (segment == '..') {
+      if (resolved.isNotEmpty) resolved.removeLast();
+    } else {
+      resolved.add(segment);
+    }
+  }
+  return resolved.join('/');
+}
+
+/// Tarjan 强连通分量 (SCC) 循环依赖检测：返回所有长度 > 1 或包含自环的强连通分量。
+List<List<String>> _findImportCycles(
+  List<String> nodes,
+  Map<String, Set<String>> graph,
+) {
+  var index = 0;
+  final indices = <String, int>{};
+  final lowlink = <String, int>{};
+  final stack = <String>[];
+  final onStack = <String>{};
+  final cycles = <List<String>>[];
+
+  void strongConnect(String v) {
+    indices[v] = index;
+    lowlink[v] = index;
+    index++;
+    stack.add(v);
+    onStack.add(v);
+
+    final neighbors = (graph[v] ?? const <String>{}).toList()..sort();
+    for (final w in neighbors) {
+      if (!indices.containsKey(w)) {
+        strongConnect(w);
+        if (lowlink[w]! < lowlink[v]!) {
+          lowlink[v] = lowlink[w]!;
+        }
+      } else if (onStack.contains(w)) {
+        if (indices[w]! < lowlink[v]!) {
+          lowlink[v] = indices[w]!;
+        }
+      }
+    }
+
+    if (lowlink[v] == indices[v]) {
+      final component = <String>[];
+      while (true) {
+        final w = stack.removeLast();
+        onStack.remove(w);
+        component.add(w);
+        if (w == v) break;
+      }
+      if (component.length > 1 || (graph[v]?.contains(v) ?? false)) {
+        cycles.add(component.reversed.toList());
+      }
+    }
+  }
+
+  for (final node in nodes) {
+    if (!indices.containsKey(node)) {
+      strongConnect(node);
+    }
+  }
+  return cycles;
+}
+
+/// 静态架构与分层边界门禁：
+/// 1. 零循环依赖（Tarjan SCC，扫描所有非生成 `lib/` 文件的 `import`/`export`）；
+/// 2. 零相对路径 `export`；
+/// 3. 零违规硬边界：
+///    - 非 `tools/` 的 `lib/core/harness/` 不得依赖 `data/`；
+///    - `view_models/` 不得依赖 `widgets/`；
+///    - 非控制器 `lib/ui/` 不得直接依赖 `data/services/` 或 `data/repositories/`；
+/// 4. 存量棘轮基线（只允许持平或下降）：
+///    - `core/harness/tools/` -> `data/`；
+///    - `lib/data/` -> Flutter UI / `dart:ui`；
+///    - 非控制器 `lib/ui/` -> `core/harness/`；
+///    - `settings` <-> `studio` 跨特性依赖。
 bool _runLayerBoundaryGate(String title) {
   final elapsed = Stopwatch()..start();
   stdout.writeln('');
   stdout.writeln('━━━ $title ━━━');
 
-  final uiDir = Directory('lib/ui');
-  if (!uiDir.existsSync()) {
-    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-    stdout.writeln(
-      '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
-    );
-    return true;
+  final libDir = Directory('lib');
+  if (!libDir.existsSync()) {
+    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行架构边界检查。');
+    stdout.writeln('❌ FAIL · $title');
+    return false;
   }
 
-  final violations = <String>[];
   final dartFiles =
-      uiDir
+      libDir
           .listSync(recursive: true, followLinks: false)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
+  final nonGeneratedPaths = <String>[];
+  final existingFiles = <String>{};
   for (final file in dartFiles) {
-    final normalizedPath = file.path.replaceAll('\\', '/');
-    if (normalizedPath.contains('/view_models/') ||
-        normalizedPath.contains('/controllers/')) {
-      continue;
+    final relPath = file.path.replaceAll('\\', '/');
+    existingFiles.add(relPath);
+    if (!_isGeneratedDartFile(relPath)) {
+      nonGeneratedPaths.add(relPath);
     }
+  }
 
-    final lines = file.readAsLinesSync();
+  final graph = <String, Set<String>>{};
+  final relativeExports = <String>[];
+  final hardViolations = <String>[];
+
+  final toolsToDataHits = <String, List<String>>{};
+  final dataToUiHits = <String, List<String>>{};
+  final uiToHarnessHits = <String, List<String>>{};
+  final crossFeatureHits = <String, List<String>>{};
+
+  for (final relPath in nonGeneratedPaths) {
+    final lines = File(relPath).readAsLinesSync();
+    final isUi = relPath.startsWith('lib/ui/');
+    final isVm =
+        relPath.contains('/view_models/') || relPath.contains('/controllers/');
+
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      final match = _directiveImportPattern.firstMatch(line);
+      final match = _directivePattern.firstMatch(line);
       if (match == null) continue;
-      final uri = match.group(1)!;
-      if (uri.contains('data/services/') ||
-          uri.contains('data/repositories/')) {
-        violations.add('$normalizedPath:${i + 1}: ${line.trim()}');
+      final kind = match.group(1)!;
+      final uri = match.group(2)!;
+      final loc = '$relPath:${i + 1}: ${line.trim()}';
+
+      if (kind == 'export' &&
+          !uri.startsWith('package:') &&
+          !uri.startsWith('dart:')) {
+        relativeExports.add(loc);
+      }
+
+      final target = _resolveLibDirectivePath(relPath, uri);
+      if (target != null &&
+          existingFiles.contains(target) &&
+          !_isGeneratedDartFile(target)) {
+        graph.putIfAbsent(relPath, () => <String>{}).add(target);
+      }
+
+      if (relPath.startsWith('lib/core/harness/') && uri.contains('data/')) {
+        if (relPath.startsWith('lib/core/harness/tools/')) {
+          toolsToDataHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+        } else {
+          hardViolations.add('[core->data] $loc');
+        }
+      }
+
+      if (relPath.startsWith('lib/data/') &&
+          _flutterUiDirectives.contains(uri)) {
+        dataToUiHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+      }
+
+      if (relPath.contains('/view_models/') && uri.contains('/widgets/')) {
+        hardViolations.add('[vm->widgets] $loc');
+      }
+
+      if (isUi && !isVm) {
+        if (uri.contains('data/services/') ||
+            uri.contains('data/repositories/')) {
+          hardViolations.add('[ui->data_service] $loc');
+        }
+        if (uri.contains('core/harness/')) {
+          uiToHarnessHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+        }
+      }
+
+      if ((relPath.startsWith('lib/ui/features/studio/') &&
+              uri.contains('ui/features/settings/')) ||
+          (relPath.startsWith('lib/ui/features/settings/') &&
+              uri.contains('ui/features/studio/'))) {
+        crossFeatureHits.putIfAbsent(relPath, () => <String>[]).add(loc);
       }
     }
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-  if (violations.isNotEmpty) {
-    stderr.writeln(
-      '[gates] 检测到 ${violations.length} 处 UI 层直接依赖 data/services 或 data/repositories 违规：',
-    );
-    for (final v in violations) {
-      stderr.writeln('  - $v');
+  final cycles = _findImportCycles(nonGeneratedPaths, graph);
+  final ratchetViolations = <String>[];
+
+  void checkRatchet(
+    String label,
+    Map<String, List<String>> hits,
+    Map<String, int> baseline,
+  ) {
+    final sortedPaths = hits.keys.toList()..sort();
+    for (final path in sortedPaths) {
+      final locs = hits[path]!;
+      final allowed = baseline[path] ?? 0;
+      if (locs.length > allowed) {
+        ratchetViolations.add(
+          '[$label] $path (found ${locs.length}, baseline allows $allowed):\n'
+          '${locs.map((l) => '      $l').join('\n')}',
+        );
+      }
     }
-    stderr.writeln(
-      '[gates] 请将纯模型/DTO 抽离到 lib/data/models/，并将运行时服务调用收敛到对应 view_models/ 控制器。',
-    );
-    stdout.writeln(
-      '❌ FAIL · $title · ${seconds}s · ${violations.length} 处分层违规',
-    );
+  }
+
+  checkRatchet('tools->data', toolsToDataHits, kHarnessToolsToDataBaseline);
+  checkRatchet('data->flutter_ui', dataToUiHits, kDataToFlutterUiBaseline);
+  checkRatchet('ui->core_harness', uiToHarnessHits, kUiToCoreHarnessBaseline);
+  checkRatchet(
+    'settings<->studio',
+    crossFeatureHits,
+    kSettingsStudioCrossFeatureBaseline,
+  );
+
+  final totalViolations =
+      cycles.length +
+      relativeExports.length +
+      hardViolations.length +
+      ratchetViolations.length;
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+
+  if (totalViolations > 0) {
+    if (cycles.isNotEmpty) {
+      stderr.writeln('[gates] 检测到 ${cycles.length} 处循环依赖 (SCC)：');
+      for (final cycle in cycles) {
+        stderr.writeln('  - ${[...cycle, cycle.first].join(' -> ')}');
+      }
+    }
+    if (relativeExports.isNotEmpty) {
+      stderr.writeln(
+        '[gates] 检测到 ${relativeExports.length} 处禁止使用的相对路径 export：',
+      );
+      for (final v in relativeExports) {
+        stderr.writeln('  - $v');
+      }
+    }
+    if (hardViolations.isNotEmpty) {
+      stderr.writeln('[gates] 检测到 ${hardViolations.length} 处零容忍分层边界违规：');
+      for (final v in hardViolations) {
+        stderr.writeln('  - $v');
+      }
+    }
+    if (ratchetViolations.isNotEmpty) {
+      stderr.writeln('[gates] 检测到 ${ratchetViolations.length} 处超出存量基线的跨层依赖：');
+      for (final v in ratchetViolations) {
+        stderr.writeln('  - $v');
+      }
+    }
+    stdout.writeln('❌ FAIL · $title · ${seconds}s · $totalViolations 处架构违规');
     return false;
   }
 
+  stdout.writeln(
+    '[gates] 已扫描 ${nonGeneratedPaths.length} 个非生成文件：0 循环依赖，0 相对 export，0 硬边界违规，0 基线回归。',
+  );
   stdout.writeln(
     '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
   );

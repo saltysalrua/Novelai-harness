@@ -4,7 +4,7 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 
 part 'openai_responses_stream_parser.dart';
 

@@ -17,12 +17,14 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_preview_planner.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
 import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
 import 'package:novelai_harness/data/services/cloud_sync_service.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_merge_applier.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -3172,6 +3174,149 @@ void main() {
           downloadPeak,
           lessThanOrEqualTo(CloudSyncTransport.defaultBlobConcurrency),
         );
+      },
+    );
+
+    test(
+      'CloudSyncPreviewPlanner computes budget skip, cursor vs fullScopes, and v1 fallback',
+      () {
+        const planner = CloudSyncPreviewPlanner();
+        final now = DateTime.utc(2026, 6, 1);
+
+        final skipped = planner.buildBudgetSkippedPlan(
+          mode: PromptLibrarySyncMode.merge,
+          state: const CloudSyncState(lastWorkerProtocolVersion: 2),
+          usedToday: 50,
+          budget: 50,
+          nowUtc: now,
+        );
+        expect(skipped.skippedByBudget, isTrue);
+        expect(skipped.httpRequests, 0);
+        expect(skipped.warnings, isNotEmpty);
+
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok',
+          namespace: 'ns',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.preferences,
+            CloudSyncScope.providerProfiles,
+          },
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'passphrase-for-test',
+        );
+        final state = CloudSyncState(
+          scopeRevisions: const {'prompt_library': 7, 'provider_profiles': 3},
+          pushedDocDigests: {
+            'provider_profiles': {
+              CloudSyncCodecs.legacyProfilesDocKey: 'old-digest',
+            },
+          },
+        );
+        final pullReq = planner.buildPullRequest(
+          config: cfg,
+          state: state,
+          localConfig: const AppConfig(novelAiKey: 'local-key'),
+          mode: PromptLibrarySyncMode.merge,
+        );
+        expect(pullReq.cursors, {'prompt_library': 7});
+        expect(
+          pullReq.fullScopes,
+          containsAll(['preferences', 'provider_profiles']),
+        );
+
+        final v1Plan = planner.buildLegacyV1FallbackPlan(
+          mode: PromptLibrarySyncMode.forcePush,
+          httpRequests: 1,
+          dailyRequestsUsed: 1,
+          dailyRequestBudget: 100,
+          nowUtc: now,
+          executionContext: const Object(),
+        );
+        expect(v1Plan.workerProtocolVersion, 1);
+        expect(v1Plan.items.single.action, CloudSyncDiffAction.upload);
+      },
+    );
+
+    test(
+      'PromptLibraryMergeApplier preserves order, repairs previews, deletes tombstones, and prepends new remote entries',
+      () {
+        const applier = PromptLibraryMergeApplier();
+        final t1 = DateTime.utc(2026, 1, 1);
+        final t2 = DateTime.utc(2026, 1, 2);
+        final t3 = DateTime.utc(2026, 1, 3);
+
+        final localKeep = PromptComboEntry(
+          id: 'keep',
+          title: 'Keep',
+          prompt: 'keep_prompt',
+          createdAt: t1,
+          updatedAt: t1,
+        );
+        final localDelete = PromptComboEntry(
+          id: 'del',
+          title: 'Delete',
+          prompt: 'del_prompt',
+          createdAt: t1,
+          updatedAt: t1,
+        );
+        final localRepair = PromptComboEntry(
+          id: 'repair',
+          title: 'Repair',
+          prompt: 'repair_prompt',
+          createdAt: t1,
+          updatedAt: t1,
+        );
+
+        final remoteRepair = RemotePromptEntryRecord(
+          id: 'repair',
+          title: 'Repair',
+          category: '角色',
+          prompt: 'repair_prompt',
+          series: 'Arc 1',
+          previewHash: 'hash_preview',
+          createdAt: t1,
+          updatedAt: t1,
+        );
+        final remoteNewOld = RemotePromptEntryRecord(
+          id: 'new_old',
+          title: 'New Older',
+          category: '角色',
+          prompt: 'older_prompt',
+          createdAt: t2,
+          updatedAt: t2,
+        );
+        final remoteNewLatest = RemotePromptEntryRecord(
+          id: 'new_latest',
+          title: 'New Latest',
+          category: '角色',
+          prompt: 'latest_prompt',
+          createdAt: t3,
+          updatedAt: t3,
+        );
+
+        final merged = applier.applyMergePlan(
+          localEntries: [localKeep, localDelete, localRepair],
+          plan: PromptLibraryMergePlan(
+            toPush: const [],
+            pulledActive: [remoteNewOld, remoteNewLatest],
+            repairPreview: [remoteRepair],
+            deletedLocalIds: const {'del'},
+            deletedRemoteCount: 0,
+            nextTombstones: const {},
+          ),
+          hashToLocalPath: const {'hash_preview': '/tmp/repaired.png'},
+        );
+
+        expect(merged.map((e) => e.id).toList(), [
+          'new_latest',
+          'new_old',
+          'keep',
+          'repair',
+        ]);
+        expect(merged.last.previewImagePath, '/tmp/repaired.png');
+        expect(merged.last.series, 'Arc 1');
       },
     );
   });

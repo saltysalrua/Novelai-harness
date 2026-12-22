@@ -4,8 +4,8 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:novelai_harness/core/harness/session_recorder.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
-import 'package:novelai_harness/data/services/isolated_compute.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';

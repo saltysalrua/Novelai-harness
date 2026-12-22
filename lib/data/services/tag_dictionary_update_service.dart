@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_installed_storage.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 export 'package:novelai_harness/data/models/tag_dictionary_models.dart';
@@ -128,7 +128,13 @@ class TagDictionaryUpdateService {
   http.Client? httpClient;
 
   @visibleForTesting
-  Directory? baseDirOverride;
+  Directory? get baseDirOverride =>
+      TagDictionaryInstalledStorage.instance.baseDirOverride;
+
+  @visibleForTesting
+  set baseDirOverride(Directory? dir) {
+    TagDictionaryInstalledStorage.instance.baseDirOverride = dir;
+  }
 
   http.Client? _ownedClient;
   http.Client get _client => httpClient ?? (_ownedClient ??= http.Client());
@@ -152,17 +158,14 @@ class TagDictionaryUpdateService {
     return trimmed.startsWith('W/') ? trimmed.substring(2) : trimmed;
   }
 
-  Future<Directory> _baseDir() async {
-    if (baseDirOverride != null) return baseDirOverride!;
-    final support = await getApplicationSupportDirectory();
-    return Directory('${support.path}${Platform.pathSeparator}tagdict');
-  }
+  Future<Directory> _baseDir() =>
+      TagDictionaryInstalledStorage.instance.baseDir();
 
   File _metaFile(Directory dir) =>
       File('${dir.path}${Platform.pathSeparator}meta.json');
 
   File _tsvFile(Directory dir) =>
-      File('${dir.path}${Platform.pathSeparator}danbooru.tsv');
+      TagDictionaryInstalledStorage.instance.tsvFile(dir);
 
   File _aliasFile(Directory dir) =>
       File('${dir.path}${Platform.pathSeparator}aliases.tsv');
@@ -239,22 +242,8 @@ class TagDictionaryUpdateService {
   // ------------------------------------------------------------ 启动应用
 
   /// 读取本地已安装的在线词库内容；无文件、空内容或路径不可用时返回 null。
-  Future<String?> readInstalledTsvIfPresent() async {
-    try {
-      final dir = await _baseDir();
-      final tsvFile = _tsvFile(dir);
-      if (!await tsvFile.exists()) return null;
-      final content = await tsvFile.readAsString();
-      if (content.trim().isEmpty) return null;
-      return content;
-    } on MissingPluginException {
-      return null;
-    } on FileSystemException {
-      return null;
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<String?> readInstalledTsvIfPresent() =>
+      TagDictionaryInstalledStorage.instance.readInstalledTsvIfPresent();
 
   /// 启动时应用已安装的在线词库 (无则继续使用内置资产词库)
   Future<void> applyInstalledAtStartup() async {

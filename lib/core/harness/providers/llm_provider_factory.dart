@@ -4,14 +4,13 @@ import 'package:novelai_harness/core/harness/providers/google_interactions_provi
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
+import 'package:novelai_harness/core/harness/providers/provider_endpoint_helpers.dart'
+    as endpoint_helpers;
 
 /// 根据配置端点协议装配具体的 [LlmProvider] 实现，避免业务层耦合协议分流细节。
 class LlmProviderFactory {
-  static bool isInteractionsEndpoint(String baseUrl) {
-    final endpoint = baseUrl.trim();
-    return endpoint.endsWith('/interactions') ||
-        endpoint.endsWith('/interactions/');
-  }
+  static bool isInteractionsEndpoint(String baseUrl) =>
+      endpoint_helpers.isInteractionsEndpoint(baseUrl);
 
   static LlmProvider create({
     required String baseUrl,

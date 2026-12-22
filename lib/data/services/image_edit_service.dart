@@ -6,11 +6,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
-import 'package:novelai_harness/data/services/http_protocol_helpers.dart';
 
 part 'image_edit_response_parser.dart';
 

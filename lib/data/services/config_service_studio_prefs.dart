@@ -30,10 +30,10 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   loadStudioBootPrefs(AppConfig config) async {
     final prefs = await SharedPreferences.getInstance();
 
-    final lastPrompt = prefs.getString(_ConfigServiceCore._keyLastPrompt) ?? '';
+    final lastPrompt = prefs.getString(ConfigStorageKeys.lastPrompt) ?? '';
     final applyFixed =
-        prefs.getBool(_ConfigServiceCore._keyApplyFixedPrompts) ?? false;
-    final rawSnapshot = prefs.get(_ConfigServiceCore._keyStudioParameters);
+        prefs.getBool(ConfigStorageKeys.applyFixedPrompts) ?? false;
+    final rawSnapshot = prefs.get(ConfigStorageKeys.studioParameters);
     final needsLegacyCharacters =
         rawSnapshot is! String ||
         rawSnapshot.isEmpty ||
@@ -41,7 +41,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
 
     List<NaiCharacterPrompt> legacyCharacters = const [];
     if (needsLegacyCharacters) {
-      final rawChars = prefs.getString(_ConfigServiceCore._keyCharacterPrompts);
+      final rawChars = prefs.getString(ConfigStorageKeys.characterPrompts);
       if (rawChars != null && rawChars.isNotEmpty) {
         try {
           final decoded = jsonDecode(rawChars);
@@ -78,12 +78,10 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       applyFixedPrompts: applyFixed,
       characterPrompts: legacyCharacters,
       characterAiPosition:
-          prefs.getBool(_ConfigServiceCore._keyCharacterAiPosition) ?? true,
-      seedMode: NaiSeedMode.fromId(
-        prefs.getString(_ConfigServiceCore._keySeedMode),
-      ),
+          prefs.getBool(ConfigStorageKeys.characterAiPosition) ?? true,
+      seedMode: NaiSeedMode.fromId(prefs.getString(ConfigStorageKeys.seedMode)),
       seedTiming: NaiSeedTiming.fromId(
-        prefs.getString(_ConfigServiceCore._keySeedTiming),
+        prefs.getString(ConfigStorageKeys.seedTiming),
       ),
     );
 
@@ -91,40 +89,35 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
 
     return (
       splitLeftWidth:
-          prefs.getDouble(_ConfigServiceCore._keySplitLeftWidth) ?? 320.0,
+          prefs.getDouble(ConfigStorageKeys.splitLeftWidth) ?? 320.0,
       splitRightWidth:
-          prefs.getDouble(_ConfigServiceCore._keySplitRightWidth) ?? 400.0,
+          prefs.getDouble(ConfigStorageKeys.splitRightWidth) ?? 400.0,
       sidebarActiveTab:
-          prefs.getString(_ConfigServiceCore._keySidebarActiveTab) ??
-          'parameters',
+          prefs.getString(ConfigStorageKeys.sidebarActiveTab) ?? 'parameters',
       promptTabbedMode:
-          prefs.getBool(_ConfigServiceCore._keyPromptTabbedMode) ?? false,
-      promptActiveTab:
-          prefs.getInt(_ConfigServiceCore._keyPromptActiveTab) ?? 0,
-      deckActiveTab: prefs.getInt(_ConfigServiceCore._keyDeckActiveTab) ?? 0,
+          prefs.getBool(ConfigStorageKeys.promptTabbedMode) ?? false,
+      promptActiveTab: prefs.getInt(ConfigStorageKeys.promptActiveTab) ?? 0,
+      deckActiveTab: prefs.getInt(ConfigStorageKeys.deckActiveTab) ?? 0,
       canvasHistoryOpen:
-          prefs.getBool(_ConfigServiceCore._keyCanvasHistoryOpen) ?? false,
+          prefs.getBool(ConfigStorageKeys.canvasHistoryOpen) ?? false,
       leftSidebarCollapsed:
-          prefs.getBool(_ConfigServiceCore._keyLeftSidebarCollapsed) ?? false,
+          prefs.getBool(ConfigStorageKeys.leftSidebarCollapsed) ?? false,
       promptStacked:
-          prefs.getDouble(_ConfigServiceCore._keyPromptHeightStacked) ?? 116.0,
+          prefs.getDouble(ConfigStorageKeys.promptHeightStacked) ?? 116.0,
       negativeStacked:
-          prefs.getDouble(_ConfigServiceCore._keyNegativeHeightStacked) ?? 92.0,
+          prefs.getDouble(ConfigStorageKeys.negativeHeightStacked) ?? 92.0,
       promptTabbed:
-          prefs.getDouble(_ConfigServiceCore._keyPromptHeightTabbed) ?? 212.0,
+          prefs.getDouble(ConfigStorageKeys.promptHeightTabbed) ?? 212.0,
       negativeTabbed:
-          prefs.getDouble(_ConfigServiceCore._keyNegativeHeightTabbed) ?? 212.0,
-      prefixHeight:
-          prefs.getDouble(_ConfigServiceCore._keyPrefixHeight) ?? 88.0,
-      suffixHeight:
-          prefs.getDouble(_ConfigServiceCore._keySuffixHeight) ?? 64.0,
+          prefs.getDouble(ConfigStorageKeys.negativeHeightTabbed) ?? 212.0,
+      prefixHeight: prefs.getDouble(ConfigStorageKeys.prefixHeight) ?? 88.0,
+      suffixHeight: prefs.getDouble(ConfigStorageKeys.suffixHeight) ?? 64.0,
       characterPromptHeight:
-          prefs.getDouble(_ConfigServiceCore._keyCharacterPromptHeight) ?? 72.0,
+          prefs.getDouble(ConfigStorageKeys.characterPromptHeight) ?? 72.0,
       characterNegativeHeight:
-          prefs.getDouble(_ConfigServiceCore._keyCharacterNegativeHeight) ??
-          56.0,
-      chatDraft: prefs.getString(_ConfigServiceCore._keyChatDraft) ?? '',
-      activeSessionId: prefs.getString(_ConfigServiceCore._keyActiveSessionId),
+          prefs.getDouble(ConfigStorageKeys.characterNegativeHeight) ?? 56.0,
+      chatDraft: prefs.getString(ConfigStorageKeys.chatDraft) ?? '',
+      activeSessionId: prefs.getString(ConfigStorageKeys.activeSessionId),
       generation: restored.generation,
       inpaint: restored.inpaint,
     );
@@ -136,7 +129,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   loadStudioParameters(NaiGenerationParams fallback) async {
     final prefs = await SharedPreferences.getInstance();
     return _decodeStudioParameters(
-      prefs.get(_ConfigServiceCore._keyStudioParameters),
+      prefs.get(ConfigStorageKeys.studioParameters),
       fallback,
     );
   }
@@ -208,7 +201,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyStudioParameters,
+      ConfigStorageKeys.studioParameters,
       encoded,
     );
   });
@@ -216,31 +209,31 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载上次保存的草稿提示词
   Future<String> loadLastPrompt() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_ConfigServiceCore._keyLastPrompt) ?? '';
+    return prefs.getString(ConfigStorageKeys.lastPrompt) ?? '';
   }
 
   /// 保存当前草稿提示词
   Future<void> saveLastPrompt(String prompt) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ConfigServiceCore._keyLastPrompt, prompt);
+    await prefs.setString(ConfigStorageKeys.lastPrompt, prompt);
   });
 
   /// 加载固定词缀开关状态
   Future<bool> loadApplyFixedPrompts() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_ConfigServiceCore._keyApplyFixedPrompts) ?? false;
+    return prefs.getBool(ConfigStorageKeys.applyFixedPrompts) ?? false;
   }
 
   /// 保存固定词缀开关状态
   Future<void> saveApplyFixedPrompts(bool apply) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_ConfigServiceCore._keyApplyFixedPrompts, apply);
+    await prefs.setBool(ConfigStorageKeys.applyFixedPrompts, apply);
   });
 
   /// 加载多角色提示词列表
   Future<List<NaiCharacterPrompt>> loadCharacterPrompts() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_ConfigServiceCore._keyCharacterPrompts);
+    final raw = prefs.getString(ConfigStorageKeys.characterPrompts);
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw);
@@ -259,7 +252,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(
-          _ConfigServiceCore._keyCharacterPrompts,
+          ConfigStorageKeys.characterPrompts,
           jsonEncode(characters.map((c) => c.toJson()).toList()),
         );
       });
@@ -267,43 +260,40 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载全局角色位置模式 (true = AI 自动布局，false = 自定义定位)
   Future<bool> loadCharacterAiPosition() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_ConfigServiceCore._keyCharacterAiPosition) ?? true;
+    return prefs.getBool(ConfigStorageKeys.characterAiPosition) ?? true;
   }
 
   /// 保存全局角色位置模式
   Future<void> saveCharacterAiPosition(bool aiPosition) =>
       _enqueueWrite(() async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(
-          _ConfigServiceCore._keyCharacterAiPosition,
-          aiPosition,
-        );
+        await prefs.setBool(ConfigStorageKeys.characterAiPosition, aiPosition);
       });
 
   /// 加载种子模式 (random, increase, fixed)
   Future<NaiSeedMode> loadSeedMode() async {
     final prefs = await SharedPreferences.getInstance();
-    final str = prefs.getString(_ConfigServiceCore._keySeedMode);
+    final str = prefs.getString(ConfigStorageKeys.seedMode);
     return NaiSeedMode.fromId(str);
   }
 
   /// 保存种子模式
   Future<void> saveSeedMode(NaiSeedMode mode) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ConfigServiceCore._keySeedMode, mode.id);
+    await prefs.setString(ConfigStorageKeys.seedMode, mode.id);
   });
 
   /// 加载种子生成控制时机 (before, after)
   Future<NaiSeedTiming> loadSeedTiming() async {
     final prefs = await SharedPreferences.getInstance();
-    final str = prefs.getString(_ConfigServiceCore._keySeedTiming);
+    final str = prefs.getString(ConfigStorageKeys.seedTiming);
     return NaiSeedTiming.fromId(str);
   }
 
   /// 保存种子生成控制时机
   Future<void> saveSeedTiming(NaiSeedTiming timing) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ConfigServiceCore._keySeedTiming, timing.id);
+    await prefs.setString(ConfigStorageKeys.seedTiming, timing.id);
   });
 
   // --- 页面布局状态持久化 ---
@@ -315,9 +305,9 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final left =
-        prefs.getDouble(_ConfigServiceCore._keySplitLeftWidth) ?? defaultLeft;
+        prefs.getDouble(ConfigStorageKeys.splitLeftWidth) ?? defaultLeft;
     final right =
-        prefs.getDouble(_ConfigServiceCore._keySplitRightWidth) ?? defaultRight;
+        prefs.getDouble(ConfigStorageKeys.splitRightWidth) ?? defaultRight;
     return (left, right);
   }
 
@@ -328,7 +318,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyUiZoom,
+      ConfigStorageKeys.uiZoom,
       ConfigService.clampUiZoom(zoom),
     );
   });
@@ -339,12 +329,12 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         final prefs = await SharedPreferences.getInstance();
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keySplitLeftWidth,
+          ConfigStorageKeys.splitLeftWidth,
           left,
         );
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keySplitRightWidth,
+          ConfigStorageKeys.splitRightWidth,
           right,
         );
       });
@@ -354,8 +344,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     String defaultTab = 'parameters',
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_ConfigServiceCore._keySidebarActiveTab) ??
-        defaultTab;
+    return prefs.getString(ConfigStorageKeys.sidebarActiveTab) ?? defaultTab;
   }
 
   /// 保存侧边栏激活标签
@@ -363,7 +352,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keySidebarActiveTab,
+      ConfigStorageKeys.sidebarActiveTab,
       tab,
     );
   });
@@ -371,8 +360,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载提示词管理模式 (true: 标签页, false: 垂直堆叠)
   Future<bool> loadPromptTabbedMode({bool defaultMode = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_ConfigServiceCore._keyPromptTabbedMode) ??
-        defaultMode;
+    return prefs.getBool(ConfigStorageKeys.promptTabbedMode) ?? defaultMode;
   }
 
   /// 保存提示词管理模式
@@ -380,7 +368,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyPromptTabbedMode,
+      ConfigStorageKeys.promptTabbedMode,
       isTabbed,
     );
   });
@@ -388,40 +376,31 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载提示词标签页激活项 (0: Prompt, 1: Undesired Content)
   Future<int> loadPromptActiveTab({int defaultTab = 0}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_ConfigServiceCore._keyPromptActiveTab) ?? defaultTab;
+    return prefs.getInt(ConfigStorageKeys.promptActiveTab) ?? defaultTab;
   }
 
   /// 保存提示词标签页激活项
   Future<void> savePromptActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await _saveChangedPreference(
-      prefs,
-      _ConfigServiceCore._keyPromptActiveTab,
-      tab,
-    );
+    await _saveChangedPreference(prefs, ConfigStorageKeys.promptActiveTab, tab);
   });
 
   /// 加载提示词扩展甲板激活项 (0: Character Prompts, 1: Fixed Affixes)
   Future<int> loadDeckActiveTab({int defaultTab = 0}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_ConfigServiceCore._keyDeckActiveTab) ?? defaultTab;
+    return prefs.getInt(ConfigStorageKeys.deckActiveTab) ?? defaultTab;
   }
 
   /// 保存提示词扩展甲板激活项
   Future<void> saveDeckActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await _saveChangedPreference(
-      prefs,
-      _ConfigServiceCore._keyDeckActiveTab,
-      tab,
-    );
+    await _saveChangedPreference(prefs, ConfigStorageKeys.deckActiveTab, tab);
   });
 
   /// 加载画板历史侧栏展开状态
   Future<bool> loadCanvasHistoryOpen({bool defaultOpen = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_ConfigServiceCore._keyCanvasHistoryOpen) ??
-        defaultOpen;
+    return prefs.getBool(ConfigStorageKeys.canvasHistoryOpen) ?? defaultOpen;
   }
 
   /// 保存画板历史侧栏展开状态
@@ -429,7 +408,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyCanvasHistoryOpen,
+      ConfigStorageKeys.canvasHistoryOpen,
       isOpen,
     );
   });
@@ -437,7 +416,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载左侧边栏收起状态
   Future<bool> loadLeftSidebarCollapsed({bool defaultCollapsed = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_ConfigServiceCore._keyLeftSidebarCollapsed) ??
+    return prefs.getBool(ConfigStorageKeys.leftSidebarCollapsed) ??
         defaultCollapsed;
   }
 
@@ -447,7 +426,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         final prefs = await SharedPreferences.getInstance();
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keyLeftSidebarCollapsed,
+          ConfigStorageKeys.leftSidebarCollapsed,
           isCollapsed,
         );
       });
@@ -457,7 +436,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     String defaultMode = 'newest',
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_ConfigServiceCore._keyPromptLibrarySortMode) ??
+    return prefs.getString(ConfigStorageKeys.promptLibrarySortMode) ??
         defaultMode;
   }
 
@@ -467,7 +446,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         final prefs = await SharedPreferences.getInstance();
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keyPromptLibrarySortMode,
+          ConfigStorageKeys.promptLibrarySortMode,
           modeId,
         );
       });
@@ -498,26 +477,24 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     return (
       promptStacked:
-          prefs.getDouble(_ConfigServiceCore._keyPromptHeightStacked) ??
+          prefs.getDouble(ConfigStorageKeys.promptHeightStacked) ??
           defaultPromptStacked,
       negativeStacked:
-          prefs.getDouble(_ConfigServiceCore._keyNegativeHeightStacked) ??
+          prefs.getDouble(ConfigStorageKeys.negativeHeightStacked) ??
           defaultNegativeStacked,
       promptTabbed:
-          prefs.getDouble(_ConfigServiceCore._keyPromptHeightTabbed) ??
+          prefs.getDouble(ConfigStorageKeys.promptHeightTabbed) ??
           defaultPromptTabbed,
       negativeTabbed:
-          prefs.getDouble(_ConfigServiceCore._keyNegativeHeightTabbed) ??
+          prefs.getDouble(ConfigStorageKeys.negativeHeightTabbed) ??
           defaultNegativeTabbed,
-      prefix:
-          prefs.getDouble(_ConfigServiceCore._keyPrefixHeight) ?? defaultPrefix,
-      suffix:
-          prefs.getDouble(_ConfigServiceCore._keySuffixHeight) ?? defaultSuffix,
+      prefix: prefs.getDouble(ConfigStorageKeys.prefixHeight) ?? defaultPrefix,
+      suffix: prefs.getDouble(ConfigStorageKeys.suffixHeight) ?? defaultSuffix,
       characterPrompt:
-          prefs.getDouble(_ConfigServiceCore._keyCharacterPromptHeight) ??
+          prefs.getDouble(ConfigStorageKeys.characterPromptHeight) ??
           defaultCharacterPrompt,
       characterNegative:
-          prefs.getDouble(_ConfigServiceCore._keyCharacterNegativeHeight) ??
+          prefs.getDouble(ConfigStorageKeys.characterNegativeHeight) ??
           defaultCharacterNegative,
     );
   }
@@ -537,56 +514,56 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     if (promptStacked != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyPromptHeightStacked,
+        ConfigStorageKeys.promptHeightStacked,
         promptStacked,
       );
     }
     if (negativeStacked != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyNegativeHeightStacked,
+        ConfigStorageKeys.negativeHeightStacked,
         negativeStacked,
       );
     }
     if (promptTabbed != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyPromptHeightTabbed,
+        ConfigStorageKeys.promptHeightTabbed,
         promptTabbed,
       );
     }
     if (negativeTabbed != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyNegativeHeightTabbed,
+        ConfigStorageKeys.negativeHeightTabbed,
         negativeTabbed,
       );
     }
     if (prefix != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyPrefixHeight,
+        ConfigStorageKeys.prefixHeight,
         prefix,
       );
     }
     if (suffix != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keySuffixHeight,
+        ConfigStorageKeys.suffixHeight,
         suffix,
       );
     }
     if (characterPrompt != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyCharacterPromptHeight,
+        ConfigStorageKeys.characterPromptHeight,
         characterPrompt,
       );
     }
     if (characterNegative != null) {
       await _saveChangedPreference(
         prefs,
-        _ConfigServiceCore._keyCharacterNegativeHeight,
+        ConfigStorageKeys.characterNegativeHeight,
         characterNegative,
       );
     }
@@ -595,17 +572,13 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 加载 Agent 对话草稿输入文本
   Future<String> loadChatDraft() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_ConfigServiceCore._keyChatDraft) ?? '';
+    return prefs.getString(ConfigStorageKeys.chatDraft) ?? '';
   }
 
   /// 保存 Agent 对话草稿输入文本
   Future<void> saveChatDraft(String draft) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await _saveChangedPreference(
-      prefs,
-      _ConfigServiceCore._keyChatDraft,
-      draft,
-    );
+    await _saveChangedPreference(prefs, ConfigStorageKeys.chatDraft, draft);
   });
 
   /// 保存上次选中的 Agent 会话 ID（重启后恢复，避免默认跳回最新会话）
@@ -614,14 +587,14 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         final prefs = await SharedPreferences.getInstance();
         final trimmed = sessionId?.trim() ?? '';
         if (trimmed.isEmpty) {
-          if (prefs.containsKey(_ConfigServiceCore._keyActiveSessionId)) {
-            await prefs.remove(_ConfigServiceCore._keyActiveSessionId);
+          if (prefs.containsKey(ConfigStorageKeys.activeSessionId)) {
+            await prefs.remove(ConfigStorageKeys.activeSessionId);
           }
           return;
         }
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keyActiveSessionId,
+          ConfigStorageKeys.activeSessionId,
           trimmed,
         );
       });
@@ -645,14 +618,12 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     double minHeight = ConfigService.minWindowHeight,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final w =
-        prefs.getDouble(_ConfigServiceCore._keyWindowWidth) ?? defaultWidth;
-    final h =
-        prefs.getDouble(_ConfigServiceCore._keyWindowHeight) ?? defaultHeight;
-    final posX = prefs.getDouble(_ConfigServiceCore._keyWindowPosX);
-    final posY = prefs.getDouble(_ConfigServiceCore._keyWindowPosY);
+    final w = prefs.getDouble(ConfigStorageKeys.windowWidth) ?? defaultWidth;
+    final h = prefs.getDouble(ConfigStorageKeys.windowHeight) ?? defaultHeight;
+    final posX = prefs.getDouble(ConfigStorageKeys.windowPosX);
+    final posY = prefs.getDouble(ConfigStorageKeys.windowPosY);
     final isMaximized =
-        prefs.getBool(_ConfigServiceCore._keyWindowMaximized) ?? false;
+        prefs.getBool(ConfigStorageKeys.windowMaximized) ?? false;
 
     final clampedW = w < minWidth ? minWidth : w;
     final clampedH = h < minHeight ? minHeight : h;
@@ -675,33 +646,17 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     bool isMaximized = false,
   }) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
-    await _saveChangedPreference(
-      prefs,
-      _ConfigServiceCore._keyWindowWidth,
-      width,
-    );
-    await _saveChangedPreference(
-      prefs,
-      _ConfigServiceCore._keyWindowHeight,
-      height,
-    );
+    await _saveChangedPreference(prefs, ConfigStorageKeys.windowWidth, width);
+    await _saveChangedPreference(prefs, ConfigStorageKeys.windowHeight, height);
     if (posX != null) {
-      await _saveChangedPreference(
-        prefs,
-        _ConfigServiceCore._keyWindowPosX,
-        posX,
-      );
+      await _saveChangedPreference(prefs, ConfigStorageKeys.windowPosX, posX);
     }
     if (posY != null) {
-      await _saveChangedPreference(
-        prefs,
-        _ConfigServiceCore._keyWindowPosY,
-        posY,
-      );
+      await _saveChangedPreference(prefs, ConfigStorageKeys.windowPosY, posY);
     }
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyWindowMaximized,
+      ConfigStorageKeys.windowMaximized,
       isMaximized,
     );
   });
@@ -711,7 +666,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(
       prefs,
-      _ConfigServiceCore._keyWindowMaximized,
+      ConfigStorageKeys.windowMaximized,
       isMaximized,
     );
   });
@@ -719,9 +674,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
   /// 是否已在 Android 端引导请求过存储/图片权限（避免用户拒绝后每次重启重复弹窗）
   Future<bool> hasPromptedAndroidStoragePermission() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(
-          _ConfigServiceCore._keyAndroidStoragePermissionPrompted,
-        ) ??
+    return prefs.getBool(ConfigStorageKeys.androidStoragePermissionPrompted) ??
         false;
   }
 
@@ -731,7 +684,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         final prefs = await SharedPreferences.getInstance();
         await _saveChangedPreference(
           prefs,
-          _ConfigServiceCore._keyAndroidStoragePermissionPrompted,
+          ConfigStorageKeys.androidStoragePermissionPrompted,
           true,
         );
       });

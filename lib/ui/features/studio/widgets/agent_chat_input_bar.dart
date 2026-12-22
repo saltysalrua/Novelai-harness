@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -13,10 +13,6 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
-import 'package:novelai_harness/ui/core/widgets/app_card.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -25,9 +21,10 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
-import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_mention_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_context_status.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
@@ -734,194 +731,15 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     required bool hasDraft,
     required bool compact,
   }) {
-    final colors = context.colors;
-    final l10n = context.l10n;
     final showStop = isStreaming && !hasDraft;
-    final buttonSize = compact ? 36.0 : 30.0;
-    final stopIconSize = compact ? 17.0 : 15.0;
-    final sendIconSize = compact ? 18.0 : 16.0;
-
     return _ComposerActionMorph(
       isStreaming: showStop,
-      child: showStop
-          ? AppIconButton(
-              key: const ValueKey('chat_stop_button'),
-              icon: Icons.stop_rounded,
-              size: buttonSize,
-              iconSize: stopIconSize,
-              radius: AppRadius.pill,
-              tooltip: compact
-                  ? l10n.chatStopOutputMobile
-                  : l10n.chatStopOutput,
-              iconColor: colors.error,
-              variant: AppIconButtonVariant.outlined,
-              onPressed: widget.viewModel.chat.abortChat,
-            )
-          : AppAsyncIconButton(
-              key: const ValueKey('chat_send_button'),
-              isLoading: false,
-              icon: Icons.arrow_upward_rounded,
-              size: buttonSize,
-              iconSize: sendIconSize,
-              radius: AppRadius.pill,
-              tooltip: isStreaming
-                  ? l10n.chatQueueFollowUpTooltip
-                  : l10n.chatSendTooltip,
-              loadingTooltip: l10n.chatSendingTooltip,
-              variant: AppIconButtonVariant.primary,
-              onPressed: _handleSend,
-            ),
-    );
-  }
-
-  /// 输入框上方排队消息条：默认等待回复结束发送；点击条目发送键立即提升至下轮工具结束后发送
-  Widget _buildQueuedMessagesStrip() {
-    return ListenableBuilder(
-      listenable: widget.viewModel.chat,
-      builder: (context, _) {
-        final chat = widget.viewModel.chat;
-        final steeringItems = chat.queuedSteeringInputs;
-        final followUpItems = chat.queuedFollowUpInputs;
-        if (steeringItems.isEmpty && followUpItems.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        final colors = context.colors;
-        final l10n = context.l10n;
-        final allEntries = <(QueuedAgentInput item, bool isSteering)>[
-          for (final item in steeringItems) (item, true),
-          for (final item in followUpItems) (item, false),
-        ];
-
-        final listBody = ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 132),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? 10 : 8,
-              vertical: widget.compact ? 6 : 5,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < allEntries.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: widget.compact ? 8 : 6,
-                      thickness: 0.8,
-                      color: colors.borderSubtle,
-                    ),
-                  _buildQueuedMessageRow(
-                    item: allEntries[i].$1,
-                    isSteering: allEntries[i].$2,
-                    l10n: l10n,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-
-        final Widget surface = widget.compact
-            ? AppFloatingDock(
-                key: const ValueKey('chat_queued_messages_strip'),
-                surface: AppFloatingDockSurface.glassDock,
-                radius: AppRadius.xl,
-                padding: EdgeInsets.zero,
-                child: listBody,
-              )
-            : Container(
-                key: const ValueKey('chat_queued_messages_strip'),
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: colors.borderDefault),
-                ),
-                child: listBody,
-              );
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: AppCardResize(
-            alignment: Alignment.bottomCenter,
-            child: surface,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildQueuedMessageRow({
-    required QueuedAgentInput item,
-    required bool isSteering,
-    required AppLocalizations l10n,
-  }) {
-    final colors = context.colors;
-    final trimmed = item.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final imageCount = item.images?.length ?? 0;
-    final previewText = trimmed.isNotEmpty
-        ? (imageCount > 0
-              ? '$trimmed · ${l10n.chatQueueImageSummary(imageCount)}'
-              : trimmed)
-        : l10n.chatQueueImageSummary(imageCount);
-
-    final actionSize = widget.compact ? 28.0 : 22.0;
-    final actionIconSize = widget.compact ? 15.0 : 13.0;
-
-    return Padding(
-      key: ValueKey('chat_queued_item_${item.id}'),
-      padding: EdgeInsets.symmetric(vertical: widget.compact ? 3 : 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            isSteering ? Icons.bolt_rounded : Icons.schedule_rounded,
-            size: widget.compact ? 15 : 14,
-            color: isSteering ? colors.primary : colors.textMuted,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              previewText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: widget.compact ? 12.5 : 12,
-                color: isSteering ? colors.textPrimary : colors.textSecondary,
-                fontWeight: isSteering ? FontWeight.w500 : FontWeight.w400,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          if (isSteering)
-            AppBadge(
-              label: l10n.chatQueueSteerPendingBadge,
-              variant: AppBadgeVariant.primary,
-              fontSize: 10,
-            )
-          else
-            AppIconButton(
-              key: ValueKey('chat_queue_promote_${item.id}'),
-              icon: Icons.arrow_upward_rounded,
-              size: actionSize,
-              iconSize: actionIconSize,
-              radius: AppRadius.pill,
-              tooltip: l10n.chatQueuePromoteTooltip,
-              variant: AppIconButtonVariant.primary,
-              onPressed: () =>
-                  widget.viewModel.chat.promoteQueuedMessageToSteering(item.id),
-            ),
-          SizedBox(width: widget.compact ? 4 : 2),
-          AppIconButton(
-            key: ValueKey('chat_queue_remove_${item.id}'),
-            icon: Icons.close_rounded,
-            size: actionSize,
-            iconSize: actionIconSize,
-            radius: AppRadius.pill,
-            tooltip: l10n.chatQueueRemoveTooltip,
-            variant: AppIconButtonVariant.ghost,
-            onPressed: () => widget.viewModel.chat.removeQueuedMessage(item.id),
-          ),
-        ],
+      child: AgentChatSendOrStopButton(
+        isStreaming: isStreaming,
+        hasDraft: hasDraft,
+        compact: compact,
+        onStop: widget.viewModel.chat.abortChat,
+        onSend: _handleSend,
       ),
     );
   }
@@ -931,6 +749,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final activeProvider = widget.viewModel.config.activeLlmProvider;
     final activeModel = activeProvider.activeModel;
     final currentEffort = widget.viewModel.currentThinkingEffort;
+    final isStreaming = widget.viewModel.chat.isChatStreaming;
     final contextStatus = ChatContextStatus(
       usage: widget.viewModel.chat.contextUsage,
       modelName: '${activeProvider.name} · ${activeModel.name}',
@@ -952,222 +771,61 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             controller: _overlayController,
             overlayChildBuilder: _buildSlashOverlay,
           ),
-          _buildQueuedMessagesStrip(),
+          AgentChatQueuedMessagesStrip(
+            viewModel: widget.viewModel,
+            compact: widget.compact,
+          ),
           widget.compact
-              ? _buildCompactFloatingComposer(contextStatus: contextStatus)
-              : _buildMessageComposer(
-                  activeProvider: activeProvider,
-                  activeModel: activeModel,
-                  currentEffort: currentEffort,
+              ? AgentChatCompactFloatingComposer(
+                  hasFocusListenable: _hasFocusNotifier,
+                  hasDraftListenable: _hasDraftNotifier,
+                  compactExpandedListenable: _compactExpandedNotifier,
+                  fieldSubtreeKey: _fieldSubtreeKey,
+                  hasPendingAttachments: _pendingAttachments.isNotEmpty,
                   contextStatus: contextStatus,
-                ),
-        ],
-      ),
-    );
-  }
-
-  /// 移动端 Stage B 悬浮毛玻璃胶囊输入栏：
-  /// 单行时呈现 L1 药丸胶囊，换行或附加图片/隐式词库时平滑过渡为 xl=16 圆角矩形；
-  /// 左 `+` (附件/@词库/指令) + 输入框 + 上下文圆环 + 正圆发送/停止键。
-  Widget _buildCompactFloatingComposer({required Widget contextStatus}) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-    final isStreaming = widget.viewModel.chat.isChatStreaming;
-
-    final Widget plusButton = Builder(
-      builder: (btnCtx) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          AppIconButton(
-            key: const ValueKey('chat_mobile_tools_button'),
-            icon: Icons.add_rounded,
-            size: 36,
-            iconSize: 19,
-            radius: AppRadius.pill,
-            tooltip: l10n.chatAddAttachmentTooltip,
-            variant: AppIconButtonVariant.ghost,
-            backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
-            onPressed: () => _openCompactToolsPopover(btnCtx),
-          ),
-          if (_pendingAttachments.isNotEmpty)
-            Positioned(
-              top: 2,
-              right: 2,
-              child: IgnorePointer(
-                child: Container(
-                  width: 6.5,
-                  height: 6.5,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    shape: BoxShape.circle,
+                  implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+                  attachmentPreview: _buildAttachmentPreview(),
+                  fieldBuilder: (isExpanded) => _buildMessageField(
+                    compactSingleLine: true,
+                    compactExpanded: isExpanded,
                   ),
+                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
+                    isStreaming: isStreaming,
+                    hasDraft: hasDraft,
+                    compact: true,
+                  ),
+                  onOpenToolsPopover: _openCompactToolsPopover,
+                )
+              : AgentChatDesktopComposer(
+                  hasFocusListenable: _hasFocusNotifier,
+                  hasDraftListenable: _hasDraftNotifier,
+                  processingImage: _processingImage,
+                  libraryPickerOpen: _libraryPickerOpen,
+                  field: _buildMessageField(),
+                  implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+                  attachmentPreview: _buildAttachmentPreview(),
+                  modelThinkingTrigger: _buildModelThinkingTrigger(
+                    activeModel,
+                    currentEffort,
+                  ),
+                  contextStatus: contextStatus,
+                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
+                    isStreaming: isStreaming,
+                    hasDraft: hasDraft,
+                    compact: false,
+                  ),
+                  onPickImageFiles: _pickImageFiles,
+                  onOpenLibraryMentionPicker: _openLibraryMentionPicker,
                 ),
-              ),
-            ),
         ],
       ),
-    );
-
-    final Widget send = ValueListenableBuilder<bool>(
-      valueListenable: _hasDraftNotifier,
-      builder: (context, hasDraft, _) => _buildSendOrStopButton(
-        isStreaming: isStreaming,
-        hasDraft: hasDraft,
-        compact: true,
-      ),
-    );
-
-    // 统一 radius=25 + left/right/bottom=7 (25 - 7 = 18 = 36px 按钮半径)：
-    // 单行(50px)为全圆药丸，展开时仅顶部向上舒展，底部 + / 上下文 / 发送按钮 0px 位移纹丝不动。
-    const radius = 25.0;
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: _compactExpandedNotifier,
-      builder: (context, isExpanded, _) {
-        final fieldWidget = KeyedSubtree(
-          key: _fieldSubtreeKey,
-          child: _buildMessageField(
-            compactSingleLine: true,
-            compactExpanded: isExpanded,
-          ),
-        );
-        final dockContent = AnimatedSize(
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
-          curve: AppMotionCurves.smoothOut,
-          alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildImplicitAutoLinksPreview(),
-              _buildAttachmentPreview(),
-              if (isExpanded) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
-                  child: fieldWidget,
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    plusButton,
-                    const Spacer(),
-                    SizedBox(height: 36, child: Center(child: contextStatus)),
-                    const SizedBox(width: 4),
-                    send,
-                  ],
-                ),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    plusButton,
-                    const SizedBox(width: 6),
-                    Expanded(child: fieldWidget),
-                    const SizedBox(width: 2),
-                    SizedBox(height: 36, child: Center(child: contextStatus)),
-                    const SizedBox(width: 4),
-                    send,
-                  ],
-                ),
-            ],
-          ),
-        );
-
-        return ValueListenableBuilder<bool>(
-          valueListenable: _hasFocusNotifier,
-          child: dockContent,
-          builder: (context, hasFocus, child) => AppFloatingDock(
-            key: const ValueKey('mobile_chat_floating_composer'),
-            surface: AppFloatingDockSurface.glassDock,
-            radius: radius,
-            borderColor: hasFocus
-                ? colors.primary.withValues(alpha: 0.55)
-                : null,
-            padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
-            child: child!,
-          ),
-        );
-      },
     );
   }
 
   /// 移动端 Stage B `+` 工具浮层：收纳图片附件、@词库与 /指令
   Future<void> _openCompactToolsPopover(BuildContext anchorContext) async {
     if (!mounted) return;
-    final colors = context.colors;
-    final l10n = context.l10n;
-
-    final action = await showAnchoredPopover<String>(
-      context: anchorContext,
-      preferAbove: true,
-      maxWidth: 260,
-      maxHeight: 240,
-      builder: (popCtx) {
-        Widget tile({
-          required Key key,
-          required IconData icon,
-          required String title,
-          required String value,
-        }) {
-          return AppTactileSurface(
-            key: key,
-            tier: AppTactileTier.row,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            semanticLabel: title,
-            semanticButton: true,
-            onTap: () => Navigator.of(popCtx).pop(value),
-            child: Row(
-              children: [
-                Icon(icon, size: 17, color: colors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              tile(
-                key: const ValueKey('chat_mobile_tool_attachment'),
-                icon: Icons.attach_file_rounded,
-                title: l10n.chatAddAttachmentTooltip,
-                value: 'attachment',
-              ),
-              tile(
-                key: const ValueKey('chat_mobile_tool_library'),
-                icon: Icons.collections_bookmark_outlined,
-                title: l10n.chatLibraryPickerTooltip,
-                value: 'library',
-              ),
-              tile(
-                key: const ValueKey('chat_mobile_tool_slash'),
-                icon: Icons.terminal_rounded,
-                title: '/',
-                value: 'slash',
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    final action = await showCompactChatToolsPopover(anchorContext);
 
     if (!mounted || action == null) return;
     switch (action) {
@@ -1186,150 +844,19 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     }
   }
 
-  /// 一体化现代聊天输入容器 (桌面端维持 L0 xl=16 圆角矩形 + L2 正圆形发送键):
-  /// 图片附件预览 + 多行文本域 + 底部单一聚合工具栏 (附件、合并模型/思考选择器、上下文、发送/停止)。
-  Widget _buildMessageComposer({
-    required LlmProviderConfig activeProvider,
-    required LlmModelConfig activeModel,
-    required ThinkingEffort currentEffort,
-    required Widget contextStatus,
-  }) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-    final field = _buildMessageField();
-    final attachment = AppAsyncIconButton(
-      isLoading: _processingImage,
-      icon: Icons.attach_file_rounded,
-      size: 28,
-      iconSize: 16,
-      tooltip: l10n.chatAddAttachmentTooltip,
-      loadingTooltip: l10n.chatAddAttachmentTooltip,
-      variant: AppIconButtonVariant.ghost,
-      onPressed: _pickImageFiles,
-    );
-    final libraryPicker = Builder(
-      builder: (btnCtx) => AppIconButton(
-        key: const ValueKey('chat_library_picker_button'),
-        icon: Icons.collections_bookmark_outlined,
-        size: 28,
-        iconSize: 15.5,
-        tooltip: l10n.chatLibraryPickerTooltip,
-        variant: _libraryPickerOpen
-            ? AppIconButtonVariant.primary
-            : AppIconButtonVariant.ghost,
-        onPressed: () => _openLibraryMentionPicker(btnCtx),
-      ),
-    );
-    // 生成中且输入框为空时显示停止键；有输入文字/附件时原位切回发送键加入排队。
-    final isStreaming = widget.viewModel.chat.isChatStreaming;
-    final Widget send = ValueListenableBuilder<bool>(
-      valueListenable: _hasDraftNotifier,
-      builder: (context, hasDraft, _) => _buildSendOrStopButton(
-        isStreaming: isStreaming,
-        hasDraft: hasDraft,
-        compact: false,
-      ),
-    );
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: _hasFocusNotifier,
-      builder: (context, hasFocus, child) => AppCard(
-        radius: AppRadius.xl,
-        backgroundColor: colors.elevatedBackground,
-        borderColor: hasFocus
-            ? colors.primary.withValues(alpha: 0.65)
-            : colors.borderDefault,
-        child: child!,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildImplicitAutoLinksPreview(),
-          _buildAttachmentPreview(),
-          field,
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-            child: Row(
-              children: [
-                attachment,
-                const SizedBox(width: 2),
-                libraryPicker,
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: _buildModelThinkingTrigger(
-                      activeModel,
-                      currentEffort,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                contextStatus,
-                const SizedBox(width: 4),
-                send,
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildMessageField({
     bool compactSingleLine = false,
     bool compactExpanded = false,
-  }) {
-    final colors = context.colors;
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Focus(
-        onKeyEvent: _handleMessageKeyEvent,
-        // 焦点冒泡先处理补全，避免 Enter 被外层发送快捷键抢走。
-        child: Focus(
-          onKeyEvent: _handleComposerSuggestionKey,
-          child: StableEdgeSelection(
-            controller: _inputScrollController,
-            child: TextField(
-              key: _inputFieldKey,
-              groupId: _composerTapRegionGroupId,
-              controller: _inputController,
-              focusNode: _inputFocusNode,
-              scrollController: _inputScrollController,
-              scrollPadding: EdgeInsets.zero,
-              minLines: compactSingleLine ? 1 : 2,
-              maxLines: 5,
-              textAlignVertical: compactSingleLine && !compactExpanded
-                  ? TextAlignVertical.center
-                  : null,
-              style: TextStyle(
-                fontSize: compactExpanded ? 14 : 13.5,
-                height: compactSingleLine && !compactExpanded ? 1.3 : 1.45,
-                color: colors.textPrimary,
-              ),
-              decoration: InputDecoration(
-                hintText: context.l10n.chatInputHint,
-                hintMaxLines: compactSingleLine && !compactExpanded ? 1 : null,
-                hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
-                isDense: true,
-                filled: false,
-                contentPadding: compactExpanded
-                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 4)
-                    : (compactSingleLine
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 7,
-                            )
-                          : const EdgeInsets.fromLTRB(12, 10, 12, 4)),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  }) => AgentChatMessageField(
+    layerLink: _layerLink,
+    inputFieldKey: _inputFieldKey,
+    tapRegionGroupId: _composerTapRegionGroupId,
+    controller: _inputController,
+    focusNode: _inputFocusNode,
+    scrollController: _inputScrollController,
+    onMessageKeyEvent: _handleMessageKeyEvent,
+    onSuggestionKeyEvent: _handleComposerSuggestionKey,
+    compactSingleLine: compactSingleLine,
+    compactExpanded: compactExpanded,
+  );
 }
