@@ -646,15 +646,22 @@ class StudioViewModel extends ChangeNotifier
     if (llmChanged) {
       _currentThinkingEffort = newActive.activeModel.defaultThinkingEffort;
       needsPostSaveNotify = true;
+    } else {
+      final normalizedEffort = newActive.activeModel.normalizeThinkingEffort(
+        _currentThinkingEffort,
+      );
+      if (normalizedEffort != _currentThinkingEffort) {
+        _currentThinkingEffort = normalizedEffort;
+        needsPostSaveNotify = true;
+      }
     }
-    if (llmChanged ||
-        oldActive.name != newActive.name ||
-        oldActive.activeModel.name != newActive.activeModel.name) {
-      chat.notifyMessagesChanged();
-    }
-    if (_harnessConfigChanged(oldConfig, newConfig)) {
+    final harnessChanged = _harnessConfigChanged(oldConfig, newConfig);
+    if (harnessChanged) {
       _setupHarnessAndTools();
       needsPostSaveNotify = true;
+    }
+    if (llmChanged || harnessChanged) {
+      chat.notifyMessagesChanged();
     }
     if (_mcpServersChanged(oldConfig, newConfig)) {
       unawaited(_mcpManager.syncConfigs(_config.mcpServers));

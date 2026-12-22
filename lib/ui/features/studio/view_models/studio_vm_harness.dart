@@ -122,6 +122,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _config = _config.copyWith(presets: currentList);
     await _configService.saveConfig(_config);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -136,6 +137,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _config = _config.copyWith(presets: currentList, activePresetId: activeId);
     await _configService.saveConfig(_config);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 

@@ -131,39 +131,6 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
     _promptTextNotifier.value++;
   }
 
-  bool _hasStructuralParamDiff(
-    NaiGenerationParams prev,
-    NaiGenerationParams next,
-  ) =>
-      prev.model != next.model ||
-      prev.effort != next.effort ||
-      prev.width != next.width ||
-      prev.height != next.height ||
-      prev.steps != next.steps ||
-      prev.scale != next.scale ||
-      prev.cfgRescale != next.cfgRescale ||
-      prev.sampler != next.sampler ||
-      prev.noiseSchedule != next.noiseSchedule ||
-      prev.seed != next.seed ||
-      prev.seedMode != next.seedMode ||
-      prev.seedTiming != next.seedTiming ||
-      prev.nSamples != next.nSamples ||
-      prev.qualityToggle != next.qualityToggle ||
-      prev.qualityPreset != next.qualityPreset ||
-      prev.ucPresetKey != next.ucPresetKey ||
-      prev.transparentBg != next.transparentBg ||
-      prev.prefixPrompt != next.prefixPrompt ||
-      prev.suffixPrompt != next.suffixPrompt ||
-      prev.applyFixedPrompts != next.applyFixedPrompts ||
-      prev.stripBannedWords != next.stripBannedWords ||
-      prev.bannedWords != next.bannedWords ||
-      !identical(prev.characterPrompts, next.characterPrompts) ||
-      prev.characterAiPosition != next.characterAiPosition ||
-      !identical(prev.preciseReferences, next.preciseReferences) ||
-      !identical(prev.vibeReferences, next.vibeReferences) ||
-      prev.normalizeVibeStrength != next.normalizeVibeStrength ||
-      !identical(prev.img2imgReference, next.img2imgReference);
-
   void _notifyForParamTransition(
     NaiGenerationParams prev,
     NaiGenerationParams next, {
@@ -172,8 +139,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
     final promptTextChanged =
         prev.prompt != next.prompt ||
         prev.negativePrompt != next.negativePrompt;
-    final structuralChanged =
-        editingChanged || _hasStructuralParamDiff(prev, next);
+    final structuralChanged = editingChanged || prev.hasStructuralDiff(next);
     if (promptTextChanged) {
       _notifyPromptTextChanged();
       if (!structuralChanged) {
