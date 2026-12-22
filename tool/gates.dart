@@ -263,7 +263,7 @@ Future<bool> _runFormatGate({int? stepIndex, int? totalGates}) async {
 Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/3 · dart analyze',
+    _ => '门禁 1/4 · dart analyze',
   };
   final okAnalyze = await _runGate(analyzeTitle, 'dart', [
     'analyze',
@@ -273,7 +273,7 @@ Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/3 · empty catch gate',
+    _ => '门禁 2/4 · empty catch gate',
   };
   final okEmptyCatch = _runEmptyCatchGate(emptyCatchTitle);
   if (!okEmptyCatch) return false;
@@ -281,9 +281,206 @@ Future<bool> _runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}c/$total · MVVM layer boundary',
-    _ => '门禁 3/3 · MVVM layer boundary',
+    _ => '门禁 3/4 · MVVM layer boundary',
   };
-  return _runLayerBoundaryGate(boundaryTitle);
+  final okBoundary = _runLayerBoundaryGate(boundaryTitle);
+  if (!okBoundary) return false;
+
+  final radiusTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}d/$total · AppRadius token guard',
+    _ => '门禁 4/4 · AppRadius token guard',
+  };
+  return _runAppRadiusTokenGate(radiusTitle);
+}
+
+final RegExp _rawBorderRadiusPattern = RegExp(r'BorderRadius\.circular\(\s*\d');
+
+/// 将 Dart 源码中的单行/文档注释 (`//`、`///`) 与块注释 (`/* ... */`，支持嵌套)
+/// 替换为空格并保留换行符，避免注释内容触发静态正则误报，同时保持行号严格对齐。
+String _stripDartCommentsPreservingLines(String source) {
+  final out = StringBuffer();
+  final len = source.length;
+  var i = 0;
+  var blockCommentDepth = 0;
+  String? stringQuote;
+  var tripleQuote = false;
+  var rawString = false;
+
+  while (i < len) {
+    final ch = source[i];
+    final next = i + 1 < len ? source[i + 1] : '';
+
+    if (blockCommentDepth > 0) {
+      if (ch == '/' && next == '*') {
+        blockCommentDepth++;
+        out.write('  ');
+        i += 2;
+      } else if (ch == '*' && next == '/') {
+        blockCommentDepth--;
+        out.write('  ');
+        i += 2;
+      } else {
+        out.write(ch == '\n' ? '\n' : ' ');
+        i++;
+      }
+      continue;
+    }
+
+    if (stringQuote != null) {
+      if (!rawString && ch == '\\' && i + 1 < len) {
+        out.write(ch);
+        out.write(next);
+        i += 2;
+        continue;
+      }
+      if (tripleQuote) {
+        if (i + 2 < len &&
+            source[i] == stringQuote &&
+            source[i + 1] == stringQuote &&
+            source[i + 2] == stringQuote) {
+          out.write(stringQuote * 3);
+          stringQuote = null;
+          tripleQuote = false;
+          rawString = false;
+          i += 3;
+          continue;
+        }
+      } else if (ch == stringQuote) {
+        out.write(ch);
+        stringQuote = null;
+        rawString = false;
+        i++;
+        continue;
+      }
+      out.write(ch);
+      i++;
+      continue;
+    }
+
+    if (ch == '/' && next == '/') {
+      while (i < len && source[i] != '\n') {
+        out.write(' ');
+        i++;
+      }
+      continue;
+    }
+
+    if (ch == '/' && next == '*') {
+      blockCommentDepth = 1;
+      out.write('  ');
+      i += 2;
+      continue;
+    }
+
+    if (ch == 'r' && (next == "'" || next == '"')) {
+      final quote = next;
+      if (i + 3 < len && source[i + 2] == quote && source[i + 3] == quote) {
+        stringQuote = quote;
+        tripleQuote = true;
+        rawString = true;
+        out.write('r${quote * 3}');
+        i += 4;
+        continue;
+      }
+      stringQuote = quote;
+      tripleQuote = false;
+      rawString = true;
+      out.write('r$quote');
+      i += 2;
+      continue;
+    }
+
+    if (ch == "'" || ch == '"') {
+      if (i + 2 < len && source[i + 1] == ch && source[i + 2] == ch) {
+        stringQuote = ch;
+        tripleQuote = true;
+        rawString = false;
+        out.write(ch * 3);
+        i += 3;
+        continue;
+      }
+      stringQuote = ch;
+      tripleQuote = false;
+      rawString = false;
+      out.write(ch);
+      i++;
+      continue;
+    }
+
+    out.write(ch);
+    i++;
+  }
+
+  return out.toString();
+}
+
+/// 静态圆角 Token 门禁：
+/// 禁止 `lib/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接写裸数字
+/// `BorderRadius.circular(<number>)`，统一使用 `AppRadius` 令牌。
+bool _runAppRadiusTokenGate(String title) {
+  final elapsed = Stopwatch()..start();
+  stdout.writeln('');
+  stdout.writeln('━━━ $title ━━━');
+
+  final libDir = Directory('lib');
+  if (!libDir.existsSync()) {
+    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行 AppRadius 令牌检查。');
+    stdout.writeln('❌ FAIL · $title');
+    return false;
+  }
+
+  final dartFiles =
+      libDir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+  final violations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final normalizedPath = file.path.replaceAll('\\', '/');
+    if (normalizedPath.startsWith('lib/ui/core/theme/') ||
+        _isGeneratedDartFile(normalizedPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final strippedLines = const LineSplitter().convert(
+      _stripDartCommentsPreservingLines(rawSource),
+    );
+    for (var i = 0; i < strippedLines.length; i++) {
+      if (_rawBorderRadiusPattern.hasMatch(strippedLines[i])) {
+        final displayLine = i < rawLines.length
+            ? rawLines[i].trim()
+            : strippedLines[i].trim();
+        violations.add('$normalizedPath:${i + 1}: $displayLine');
+      }
+    }
+  }
+
+  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+  if (violations.isNotEmpty) {
+    stderr.writeln(
+      '[gates] 检测到 ${violations.length} 处裸数字 BorderRadius.circular(...) 调用（请统一使用 AppRadius 令牌）：',
+    );
+    for (final v in violations) {
+      stderr.writeln('  - $v');
+    }
+    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
+    return false;
+  }
+
+  stdout.writeln('[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸数字圆角违规。');
+  stdout.writeln(
+    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(_scriptStart).inSeconds}s',
+  );
+  return true;
 }
 
 final RegExp _directiveImportPattern = RegExp(

@@ -33,11 +33,13 @@ extension _AgentChatCardViews on AgentChatCardState {
           ),
 
           // 顶部柔和渐隐遮罩 + 无背景悬浮控制栏
-          AppFloatingHeaderScrim(
-            scrimHeight: topReserve + 8,
-            stops: const [0.0, 0.72, 1.0],
-            midStopAlpha: 0.90,
-            header: _buildCompactFloatingHeaderBar(),
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 8,
+              stops: const [0.0, 0.72, 1.0],
+              midStopAlpha: 0.90,
+              header: _buildCompactFloatingHeaderBar(),
+            ),
           ),
 
           // 底部毛玻璃悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)

@@ -4,6 +4,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 /// 顶部柔和渐隐遮罩 + 悬浮 [SafeArea] 头部叠层
 ///
 /// 用于可滚动列表上方的无底悬浮导航/工具栏，避免硬边界截断滚动内容。
+/// 本组件本身不返回 [Positioned]，调用方应在 [Stack] 中显式使用
+/// `Positioned.fill(child: AppFloatingHeaderScrim(...))` 控制定位。
 class AppFloatingHeaderScrim extends StatelessWidget {
   /// 渐隐遮罩总高度
   final double scrimHeight;
@@ -32,39 +34,37 @@ class AppFloatingHeaderScrim extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final baseColor = scrimColor ?? context.colors.cardBackground;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: scrimHeight,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: stops,
-                    colors: [
-                      baseColor,
-                      baseColor.withValues(alpha: midStopAlpha),
-                      baseColor.withValues(alpha: 0.0),
-                    ],
-                  ),
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: scrimHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: stops,
+                  colors: [
+                    baseColor,
+                    baseColor.withValues(alpha: midStopAlpha),
+                    baseColor.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
             ),
           ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(bottom: false, child: header),
-          ),
-        ],
-      ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(bottom: false, child: header),
+        ),
+      ],
     );
   }
 }

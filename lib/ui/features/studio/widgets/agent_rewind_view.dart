@@ -261,51 +261,53 @@ class _AgentRewindViewState extends State<AgentRewindView> {
           ),
 
           // 顶部柔和渐隐遮罩 + 无底毛玻璃返回栏
-          AppFloatingHeaderScrim(
-            scrimHeight: topReserve + 10,
-            stops: const [0.0, 0.74, 1.0],
-            midStopAlpha: 0.92,
-            header: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  AppIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: l10n.rewindBackTooltip,
-                    size: 36,
-                    iconSize: 18,
-                    radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.glass,
-                    onPressed: _confirming ? null : widget.onBack,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            l10n.rewindTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 10,
+              stops: const [0.0, 0.74, 1.0],
+              midStopAlpha: 0.92,
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Row(
+                  children: [
+                    AppIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: l10n.rewindBackTooltip,
+                      size: 36,
+                      iconSize: 18,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.glass,
+                      onPressed: _confirming ? null : widget.onBack,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l10n.rewindTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                        if (hasCheckpoints) ...[
-                          const SizedBox(width: 6),
-                          AppBadge.pill(
-                            label: '${checkpoints.length}',
-                            variant: AppBadgeVariant.neutral,
-                            fontSize: 10.5,
-                          ),
+                          if (hasCheckpoints) ...[
+                            const SizedBox(width: 6),
+                            AppBadge.pill(
+                              label: '${checkpoints.length}',
+                              variant: AppBadgeVariant.neutral,
+                              fontSize: 10.5,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -147,7 +147,10 @@ class AppTextSwap extends StatelessWidget {
     this.alignment = Alignment.centerLeft,
   }) : child = null;
 
-  /// 自定义子树垂直滑移淡入淡出切换 (如多行流式预览)
+  /// 自定义子树垂直滑移淡入淡出切换 (仅限单行/双行状态文本或流式摘要等紧凑内联替换)
+  ///
+  /// 内部基于 [AnimatedSwitcher] 实现；多视图或整页切换禁止使用本组件，
+  /// 请遵循 `AGENTS.md` 使用 [AppPageStack] 单向入场以避免文字叠影残留。
   const AppTextSwap.custom({
     super.key,
     required Object this.swapKey,
