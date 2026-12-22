@@ -264,12 +264,6 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
   Widget build(BuildContext context) {
     if (!_tail.hasTwoLines) return const SizedBox.shrink();
     final colors = context.colors;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
-    final duration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
-    );
-    final activeKey = ValueKey<int>(_switchEpoch);
     final lineStyle = TextStyle(
       fontSize: 12.5,
       height: 1.55,
@@ -292,58 +286,31 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
           ),
         ),
         child: ClipRect(
-          child: AnimatedSwitcher(
-            duration: duration,
-            reverseDuration: duration,
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              alignment: Alignment.topLeft,
-              children: [...previousChildren, ?currentChild],
-            ),
-            transitionBuilder: (child, animation) {
-              if (reduceMotion) return child;
-              final isIncoming = child.key == activeKey;
-              return AnimatedBuilder(
-                animation: animation,
-                builder: (context, innerChild) {
-                  final t = AppMotionCurves.inOut
-                      .transform(animation.value)
-                      .clamp(0.0, 1.0);
-                  final dy = isIncoming
-                      ? AppMotionDistances.small * (1.0 - t)
-                      : -AppMotionDistances.small * (1.0 - t);
-                  return Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, dy),
-                      child: innerChild,
-                    ),
-                  );
-                },
-                child: child,
-              );
-            },
-            child: KeyedSubtree(
-              key: activeKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (prevClean.isNotEmpty)
-                    Text(
-                      prevClean,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: lineStyle,
-                    ),
-                  if (currClean.isNotEmpty)
-                    Text(
-                      currClean,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: lineStyle,
-                    ),
-                ],
-              ),
+          child: AppTextSwap.custom(
+            swapKey: _switchEpoch,
+            duration: AppMotionDurations.quick,
+            alignment: Alignment.topLeft,
+            distance: AppMotionDistances.small,
+            enableBlur: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (prevClean.isNotEmpty)
+                  Text(
+                    prevClean,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: lineStyle,
+                  ),
+                if (currClean.isNotEmpty)
+                  Text(
+                    currClean,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: lineStyle,
+                  ),
+              ],
             ),
           ),
         ),
@@ -430,7 +397,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     blockquoteDecoration: BoxDecoration(
       color: colors.cardBackground,
       border: Border(left: BorderSide(color: colors.primary, width: 3)),
-      borderRadius: BorderRadius.circular(2),
+      borderRadius: BorderRadius.circular(AppRadius.xxs),
     ),
     blockquotePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     listBullet: TextStyle(fontSize: 14, color: baseColor),

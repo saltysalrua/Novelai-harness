@@ -9,6 +9,8 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/layout/layout_controller.dart';
 
@@ -475,64 +477,63 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
 
     return KeyedSubtree(
       key: _itemKeys[index],
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: option.buttonKey,
-          onTap: () => _selectOptionByTap(option.tab),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: isSelected ? 1.0 : 0.0),
-              duration: colorDuration,
-              curve: AppMotionCurves.smoothOut,
-              builder: (context, t, _) {
-                final fg =
-                    Color.lerp(unselectedFg, selectedFg, t) ?? selectedFg;
-                final iconFg =
-                    Color.lerp(unselectedFg, selectedIconFg, t) ??
-                    selectedIconFg;
-                return AppIconLabel(
-                  leading: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(
-                        isSelected ? option.activeIcon : option.icon,
-                        size: 16,
-                        color: iconFg,
-                      ),
-                      if (option.showBadge)
-                        Positioned(
-                          top: -2,
-                          right: -3,
-                          child: Container(
-                            width: 5.5,
-                            height: 5.5,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: colors.cardBackground,
-                                width: 1,
-                              ),
+      child: AppTactileSurface(
+        key: option.buttonKey,
+        tier: AppTactileTier.button,
+        onTap: () => _selectOptionByTap(option.tab),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+        semanticButton: true,
+        semanticSelected: isSelected,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: isSelected ? 1.0 : 0.0),
+            duration: colorDuration,
+            curve: AppMotionCurves.smoothOut,
+            builder: (context, t, _) {
+              final fg = Color.lerp(unselectedFg, selectedFg, t) ?? selectedFg;
+              final iconFg =
+                  Color.lerp(unselectedFg, selectedIconFg, t) ?? selectedIconFg;
+              return AppIconLabel(
+                leading: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      isSelected ? option.activeIcon : option.icon,
+                      size: 16,
+                      color: iconFg,
+                    ),
+                    if (option.showBadge)
+                      Positioned(
+                        top: -2,
+                        right: -3,
+                        child: Container(
+                          width: 5.5,
+                          height: 5.5,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colors.cardBackground,
+                              width: 1,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                  label: option.label,
-                  gap: 5,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.2,
-                    leadingDistribution: TextLeadingDistribution.even,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: fg,
-                  ),
-                );
-              },
-            ),
+                      ),
+                  ],
+                ),
+                label: option.label,
+                gap: 5,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.2,
+                  leadingDistribution: TextLeadingDistribution.even,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                ),
+              );
+            },
           ),
         ),
       ),

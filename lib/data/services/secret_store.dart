@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract interface class SecretStore {
   Future<String?> read(String key);
 
+  Future<Map<String, String>> readAll();
+
   Future<void> write(String key, String value);
 
   Future<void> delete(String key);
@@ -97,6 +99,30 @@ class FlutterSecureStorageSecretStore implements SecretStore {
   }
 
   @override
+  Future<Map<String, String>> readAll() async {
+    if (_useTestMemoryFallback) {
+      return Map<String, String>.of(_testMemoryFallback);
+    }
+    try {
+      return Map<String, String>.of(await _storage.readAll());
+    } on MissingPluginException {
+      if (_isFlutterTest) {
+        _useTestMemoryFallback = true;
+        return Map<String, String>.of(_testMemoryFallback);
+      }
+      throw const SecretStoreException('当前平台未注册安全凭证存储插件，出于安全原因不会降级为明文存储。');
+    } on FlutterError catch (error) {
+      if (_isUninitializedTestBinding(error)) {
+        _useTestMemoryFallback = true;
+        return Map<String, String>.of(_testMemoryFallback);
+      }
+      rethrow;
+    } on PlatformException catch (error) {
+      throw _wrapPlatformException('readAll', error);
+    }
+  }
+
+  @override
   Future<void> write(String key, String value) async {
     if (_useTestMemoryFallback) {
       _testMemoryFallback[key] = value;
@@ -162,6 +188,15 @@ class SharedPreferencesSecretStore implements SecretStore {
   Future<String?> read(String key) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(key);
+  }
+
+  @override
+  Future<Map<String, String>> readAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    return <String, String>{
+      for (final key in prefs.getKeys())
+        if (prefs.get(key) case final String value) key: value,
+    };
   }
 
   @override

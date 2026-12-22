@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart';
 import 'package:novelai_harness/core/harness/tools/reference_guide_tools.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -1422,5 +1423,48 @@ void main() {
         expect(byRead.content, contains('初音未来'));
       },
     );
+  });
+
+  group('downscalePreviewBytes header probing & decode-time downsampling', () {
+    test(
+      'returns original bytes unchanged via header probe when already within maxDimension',
+      () async {
+        final small = img.Image(width: 512, height: 768);
+        img.fill(small, color: img.ColorRgb8(100, 150, 200));
+        final smallBytes = Uint8List.fromList(img.encodePng(small));
+
+        final result = await downscalePreviewBytes(
+          smallBytes,
+          maxDimension: 1024,
+        );
+        expect(identical(result, smallBytes), isTrue);
+      },
+    );
+
+    test(
+      'downscales oversized 2K PNG to <= maxDimension preserving aspect ratio',
+      () async {
+        final large = img.Image(width: 2048, height: 1024);
+        img.fill(large, color: img.ColorRgb8(220, 120, 80));
+        final largeBytes = Uint8List.fromList(img.encodePng(large, level: 1));
+
+        final result = await downscalePreviewBytes(
+          largeBytes,
+          maxDimension: 1024,
+        );
+        final decoded = img.decodePng(result);
+        expect(decoded, isNotNull);
+        expect(decoded!.width, equals(1024));
+        expect(decoded.height, equals(512));
+      },
+    );
+
+    test('returns original bytes when input is empty or invalid', () async {
+      final empty = Uint8List(0);
+      expect(identical(await downscalePreviewBytes(empty), empty), isTrue);
+
+      final invalid = Uint8List.fromList([9, 8, 7, 6, 5]);
+      expect(identical(await downscalePreviewBytes(invalid), invalid), isTrue);
+    });
   });
 }

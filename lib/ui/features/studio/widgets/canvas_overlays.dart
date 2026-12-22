@@ -46,13 +46,7 @@ BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
       : AppColorsExtension.light.borderDefault;
   final shadows = context != null
       ? context.shadowSubtle
-      : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ];
+      : AppShadows.subtle(Colors.black, brightness: Brightness.light);
 
   return BoxDecoration(
     color: bg,
@@ -346,13 +340,15 @@ class UnseenLatestBanner extends StatelessWidget {
             color: colors.primary.withValues(alpha: 0.5),
             width: 1.2,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary.withValues(alpha: 0.12),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          boxShadow: context.isDarkMode
+              ? context.shadowElevated
+              : [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.12),
+                    blurRadius: 12,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

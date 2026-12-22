@@ -644,6 +644,142 @@ void main() {
         isNot(contains('new_unsaved_key')),
       );
     });
+
+    test(
+      'batches boot keystore reads into 1 readAll() and skips keystore IPC on non-secret saves',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'agent_mcp_servers_json': jsonEncode([
+            const McpServerConfig(
+              id: 'mcp_1',
+              name: 'MCP One',
+              transport: McpTransportType.http,
+              url: 'https://mcp1.example.com',
+            ).toJson(),
+            const McpServerConfig(
+              id: 'mcp_2',
+              name: 'MCP Two',
+              transport: McpTransportType.stdio,
+              command: 'npx',
+            ).toJson(),
+          ]),
+        });
+        const deepseekKey = 'novelai_llm_provider_api_key_deepseek';
+        const mcp1HeadersKey = 'novelai_mcp_server_headers_mcp_1';
+        const mcp1EnvKey = 'novelai_mcp_server_env_mcp_1';
+        const mcp2EnvKey = 'novelai_mcp_server_env_mcp_2';
+        final rawSecrets = <String, String>{
+          'novelai_key': 'TEST_NAI_KEY_1',
+          deepseekKey: 'TEST_DEEPSEEK_KEY',
+          mcp1HeadersKey: jsonEncode({'Authorization': 'Bearer TEST_HEADER_1'}),
+          mcp1EnvKey: jsonEncode({'TOKEN_A': 'TEST_ENV_1'}),
+          mcp2EnvKey: jsonEncode({'TOKEN_B': 'TEST_ENV_2'}),
+        };
+        final secretStore = _InMemorySecretStore(rawSecrets);
+        final service = ConfigService(secretStore: secretStore);
+
+        final loaded = await service.loadConfig();
+        expect(loaded.novelAiKey, 'TEST_NAI_KEY_1');
+        expect(loaded.llmProviders.length, greaterThanOrEqualTo(7));
+        expect(loaded.mcpServers.length, 2);
+        expect(secretStore.readAllCount, 1);
+        expect(secretStore.readCount, 0);
+        expect(secretStore.writeCount, 0);
+        expect(secretStore.deleteCount, 0);
+
+        // Saving a non-secret change must perform zero keystore IPC
+        secretStore.resetCounts();
+        final nonSecretUpdated = loaded.copyWith(
+          defaultSteps: loaded.defaultSteps + 1,
+        );
+        await service.saveConfig(nonSecretUpdated);
+        expect(secretStore.readAllCount, 0);
+        expect(secretStore.readCount, 0);
+        expect(secretStore.writeCount, 0);
+        expect(secretStore.deleteCount, 0);
+
+        // Updating 1 LLM provider key must issue only 1 write() and 0 reads
+        secretStore.resetCounts();
+        final updatedProviders = [
+          for (final p in nonSecretUpdated.llmProviders)
+            p.id == 'deepseek' ? p.copyWith(apiKey: 'TEST_DEEPSEEK_KEY_2') : p,
+        ];
+        final keyUpdated = nonSecretUpdated.copyWith(
+          llmProviders: updatedProviders,
+        );
+        await service.saveConfig(keyUpdated);
+        expect(secretStore.readAllCount, 0);
+        expect(secretStore.readCount, 0);
+        expect(secretStore.writeCount, 1);
+        expect(secretStore.deleteCount, 0);
+        expect(rawSecrets[deepseekKey], 'TEST_DEEPSEEK_KEY_2');
+
+        // Removing 1 MCP server must delete only that server's 2 keys
+        secretStore.resetCounts();
+        final removedMcp = keyUpdated.copyWith(
+          mcpServers: [
+            for (final s in keyUpdated.mcpServers)
+              if (s.id != 'mcp_1') s,
+          ],
+        );
+        await service.saveConfig(removedMcp);
+        expect(secretStore.readAllCount, 0);
+        expect(secretStore.readCount, 0);
+        expect(secretStore.writeCount, 0);
+        expect(secretStore.deleteCount, 2);
+        expect(rawSecrets.containsKey(mcp1HeadersKey), isFalse);
+        expect(rawSecrets.containsKey(mcp1EnvKey), isFalse);
+        expect(rawSecrets.containsKey(mcp2EnvKey), isTrue);
+      },
+    );
+
+    test(
+      'retries failed secret write on next save without poisoning confirmed secrets cache',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final rawSecrets = <String, String>{'novelai_key': 'TEST_KEY_OLD'};
+        final secretStore = _InMemorySecretStore(rawSecrets);
+        final service = ConfigService(secretStore: secretStore);
+
+        final loaded = await service.loadConfig();
+        expect(loaded.novelAiKey, 'TEST_KEY_OLD');
+
+        // Inject a one-shot write failure
+        secretStore.failNextWrite = true;
+        final updated = loaded.copyWith(novelAiKey: 'TEST_KEY_NEW');
+        await expectLater(
+          service.saveConfig(updated),
+          throwsA(isA<SecretStoreException>()),
+        );
+        expect(rawSecrets['novelai_key'], 'TEST_KEY_OLD');
+
+        // Next save with the same config must retry and succeed
+        secretStore.resetCounts();
+        await service.saveConfig(updated);
+        expect(secretStore.writeCount, 1);
+        expect(rawSecrets['novelai_key'], 'TEST_KEY_NEW');
+      },
+    );
+
+    test('readAll() 抛异常时降级逐 key 读取，单条损坏不波及其他凭证且保留告警', () async {
+      final rawSecrets = <String, String>{
+        'novelai_key': 'TEST_NAI_KEY_INTACT',
+        'novelai_cloud_sync_e2ee_passphrase': 'TEST_E2EE_INTACT',
+        'novelai_anysearch_api_key': 'CORRUPTED',
+      };
+      final secretStore = _InMemorySecretStore(rawSecrets)
+        ..failReadAll = true
+        ..failingReadKeys.add('novelai_anysearch_api_key');
+      final service = ConfigService(secretStore: secretStore);
+
+      final loaded = await service.loadConfig();
+      expect(secretStore.readAllCount, 1);
+      expect(secretStore.readCount, greaterThan(0));
+      expect(service.secretStoreWarning, isNotNull);
+      expect(loaded.novelAiKey, 'TEST_NAI_KEY_INTACT');
+      expect(loaded.cloudSyncE2eePassphrase, 'TEST_E2EE_INTACT');
+      expect(loaded.anySearchApiKey, isEmpty);
+    });
   });
 }
 
@@ -651,20 +787,75 @@ class _InMemorySecretStore implements SecretStore {
   _InMemorySecretStore(this._store);
   final Map<String, String> _store;
 
-  @override
-  Future<String?> read(String key) async => _store[key];
+  int readCount = 0;
+  int readAllCount = 0;
+  int writeCount = 0;
+  int deleteCount = 0;
+  bool failNextWrite = false;
+  bool failReadAll = false;
+  final Set<String> failingReadKeys = <String>{};
+
+  void resetCounts() {
+    readCount = 0;
+    readAllCount = 0;
+    writeCount = 0;
+    deleteCount = 0;
+  }
 
   @override
-  Future<void> write(String key, String value) async => _store[key] = value;
+  Future<String?> read(String key) async {
+    readCount++;
+    if (failingReadKeys.contains(key)) {
+      throw SecretStoreException('simulated corrupted key: $key');
+    }
+    return _store[key];
+  }
 
   @override
-  Future<void> delete(String key) async => _store.remove(key);
+  Future<Map<String, String>> readAll() async {
+    readAllCount++;
+    if (failReadAll) {
+      throw const SecretStoreException('simulated readAll corruption');
+    }
+    return Map<String, String>.of(_store);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    writeCount++;
+    if (failNextWrite) {
+      failNextWrite = false;
+      throw const SecretStoreException('simulated keystore write failure');
+    }
+    _store[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    deleteCount++;
+    _store.remove(key);
+  }
 }
 
 class _FailingFlutterSecureStorage extends FlutterSecureStorage {
   @override
   Future<String?> read({
     required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw PlatformException(
+      code: 'SECRET_SERVICE_UNAVAILABLE',
+      message: 'org.freedesktop.secrets daemon is not running',
+    );
+  }
+
+  @override
+  Future<Map<String, String>> readAll({
     AppleOptions? iOptions,
     AndroidOptions? aOptions,
     LinuxOptions? lOptions,

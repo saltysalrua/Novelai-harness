@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
+import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/isolated_compute.dart';
+import 'package:novelai_harness/data/services/session_attachment_gc.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';
 import 'package:path/path.dart' as p;
@@ -94,7 +96,7 @@ abstract final class SessionLogStore {
     return dir;
   }
 
-  static Future<void> appendEntryWithAttachments({
+  static Future<ExternalizedMessageAttachments> appendEntryWithAttachments({
     required File file,
     required Map<String, dynamic> entry,
     required String? baseDirPath,
@@ -111,6 +113,8 @@ abstract final class SessionLogStore {
       for (final item in pendingAttachments)
         (base64: item.base64, filePath: item.filePath, mimeType: item.mimeType),
     ];
+    final userImagePaths = <int, String>{};
+    String? toolImagePath;
     if (baseDirPath != null) {
       final saved = await runIsolated(saveAttachmentsBatch, (
         baseDirPath: baseDirPath,
@@ -118,11 +122,23 @@ abstract final class SessionLogStore {
       ));
       for (var i = 0; i < pendingAttachments.length; i++) {
         final res = saved[i];
-        final part = pendingAttachments[i].part;
+        final pending = pendingAttachments[i];
+        final part = pending.part;
         if (res.attachment != null) {
           part['attachment'] = res.attachment;
+          final resolvedPath = p.join(
+            baseDirPath,
+            SessionAttachmentGc.attachmentsDirName,
+            res.attachment!,
+          );
+          final userIdx = pending.userImageIndex;
+          if (userIdx != null) {
+            userImagePaths[userIdx] = resolvedPath;
+          } else {
+            toolImagePath = resolvedPath;
+          }
         } else {
-          part['data'] = res.fallbackData ?? pendingAttachments[i].base64 ?? '';
+          part['data'] = res.fallbackData ?? pending.base64 ?? '';
         }
       }
     } else {
@@ -131,6 +147,10 @@ abstract final class SessionLogStore {
       }
     }
     await writeSingleLine(file, jsonEncode(entry));
+    return ExternalizedMessageAttachments(
+      userImagePaths: userImagePaths,
+      toolImagePath: toolImagePath,
+    );
   }
 
   static File? latestSessionInDirectory(String? path) {

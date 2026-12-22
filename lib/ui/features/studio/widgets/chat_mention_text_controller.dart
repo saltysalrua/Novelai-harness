@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
 IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
@@ -69,7 +70,7 @@ class CharacterMentionChip extends StatelessWidget {
     Widget leading;
     if (hasValidPreview) {
       leading = ClipRRect(
-        borderRadius: BorderRadius.circular(3.5),
+        borderRadius: BorderRadius.circular(AppRadius.xsHalf),
         child: SizedBox(
           width: 15,
           height: 15,
@@ -152,20 +153,19 @@ class CharacterMentionChip extends StatelessWidget {
         ],
         if (hasRemove) ...[
           const SizedBox(width: 2.5),
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onRemove,
-              child: Tooltip(
-                message: removeTooltip ?? '',
-                child: Padding(
-                  padding: const EdgeInsets.all(0.5),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 12,
-                    color: fgColor.withValues(alpha: 0.72),
-                  ),
+          AppTactilePressable(
+            tier: AppTactileTier.micro,
+            onTap: onRemove,
+            semanticLabel: removeTooltip,
+            semanticButton: true,
+            child: Tooltip(
+              message: removeTooltip ?? '',
+              child: Padding(
+                padding: const EdgeInsets.all(0.5),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 12,
+                  color: fgColor.withValues(alpha: 0.72),
                 ),
               ),
             ),
@@ -190,13 +190,12 @@ class CharacterMentionChip extends StatelessWidget {
     );
 
     if (onTap != null) {
-      chip = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: chip,
-        ),
+      chip = AppTactilePressable(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        semanticLabel: title,
+        semanticButton: true,
+        child: chip,
       );
     }
 

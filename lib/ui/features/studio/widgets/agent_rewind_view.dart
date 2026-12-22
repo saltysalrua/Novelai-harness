@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -259,38 +260,13 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                   ),
           ),
 
-          // 顶部柔和渐隐遮罩
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topReserve + 10,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.74, 1.0],
-                    colors: [
-                      colors.cardBackground,
-                      colors.cardBackground.withValues(alpha: 0.92),
-                      colors.cardBackground.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 顶部无底毛玻璃返回栏
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
+          // 顶部柔和渐隐遮罩 + 无底毛玻璃返回栏
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 10,
+              stops: const [0.0, 0.74, 1.0],
+              midStopAlpha: 0.92,
+              header: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Row(
                   children: [

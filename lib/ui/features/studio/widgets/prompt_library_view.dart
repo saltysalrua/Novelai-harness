@@ -67,6 +67,7 @@ class PromptLibraryView extends StatefulWidget {
 }
 
 class _PromptLibraryViewState extends State<PromptLibraryView> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
   static const String _inboxCategorySentinel = '__inbox__';
 
   final TextEditingController _searchController = TextEditingController();
@@ -798,10 +799,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled)
-          widget.viewModel.promptLibraryNotifier,
-      ]),
+      listenable: TickerMode.valuesOf(context).enabled
+          ? widget.viewModel.promptLibraryNotifier
+          : _emptyListenable,
       builder: (context, _) {
         final colors = context.colors;
         final allEntries = widget.viewModel.library.entries;

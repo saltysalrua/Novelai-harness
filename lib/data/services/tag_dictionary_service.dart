@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -56,6 +57,22 @@ class TagDictionaryService {
   Completer<void>? _searchDrainCompleter;
   Future<void> _replaceQueue = Future.value();
   Future<void>? _loadingFuture;
+  _TagDictionarySearchWorker? _searchWorker;
+  Future<_TagDictionarySearchWorker>? _searchWorkerStarting;
+  final List<Future<void> Function()> _beforeDbReplaceHooks =
+      <Future<void> Function()>[];
+
+  /// 注册词库 SQLite 热替换前的句柄释放钩子（供其他只读打开 `danbooru_dict.db` 的后台 Worker 使用）
+  void addBeforeDbReplaceHook(Future<void> Function() hook) {
+    if (!_beforeDbReplaceHooks.contains(hook)) {
+      _beforeDbReplaceHooks.add(hook);
+    }
+  }
+
+  /// 移除词库 SQLite 热替换前的句柄释放钩子
+  void removeBeforeDbReplaceHook(Future<void> Function() hook) {
+    _beforeDbReplaceHooks.remove(hook);
+  }
 
   /// 主线程零全表滞留：始终为 0
   @visibleForTesting
@@ -65,6 +82,13 @@ class TagDictionaryService {
   @visibleForTesting
   bool tryOpenExistingDiskDbForTest(String dbPath) =>
       _tryOpenExistingDiskDb(dbPath);
+
+  /// 当前活跃磁盘 SQLite 路径（供其他后台 Worker 以只读方式打开词典）
+  String? get activeDbPath => _dbPath;
+
+  @visibleForTesting
+  bool get debugIsSearchWorkerRunning =>
+      _searchWorker != null && !_searchWorker!.isClosed;
 
   /// 是否已直接加载磁盘中已安装的在线更新词库
   bool get loadedFromInstalled => _loadedFromInstalled;
@@ -171,6 +195,27 @@ class TagDictionaryService {
       final countRows = db.select('SELECT COUNT(*) AS c FROM tags');
       final total = (countRows.first['c'] as int?) ?? 0;
       if (total <= 0) {
+        db.dispose();
+        return false;
+      }
+      var schemaOk = false;
+      try {
+        final schemaRows = db.select(
+          "SELECT value FROM meta WHERE key = 'schema_version' LIMIT 1",
+        );
+        if (schemaRows.isNotEmpty) {
+          schemaOk =
+              schemaRows.first['value'] == '$_kTagDictionarySchemaVersion';
+        }
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryService',
+          operation: 'read schema_version',
+          error: e,
+          stackTrace: st,
+        );
+      }
+      if (!schemaOk) {
         db.dispose();
         return false;
       }
@@ -315,6 +360,23 @@ class TagDictionaryService {
     return fallbackPath;
   }
 
+  Future<void> _runBeforeDbReplaceHooks() async {
+    if (_beforeDbReplaceHooks.isEmpty) return;
+    final hooks = List<Future<void> Function()>.of(_beforeDbReplaceHooks);
+    for (final hook in hooks) {
+      try {
+        await hook();
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryService',
+          operation: 'beforeDbReplaceHook',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+  }
+
   Future<void> _atomicReplaceAndOpen(
     String tmpPath,
     String dbPath,
@@ -322,6 +384,8 @@ class TagDictionaryService {
     required bool fromInstalled,
   }) async {
     await _waitForActiveSearches();
+    await _closeSearchWorkerDb();
+    await _runBeforeDbReplaceHooks();
     _closeDb();
     final activePath = await replaceDbFileSafely(tmpPath, dbPath);
     _dbPath = activePath;
@@ -329,6 +393,55 @@ class TagDictionaryService {
     db.execute('PRAGMA cache_size = -1024;');
     _swapDb(db, total, fromInstalled: fromInstalled);
     _pruneStaleDbFiles(p.dirname(activePath), keepPath: activePath);
+  }
+
+  Future<_TagDictionarySearchWorker> _ensureSearchWorker() async {
+    final existing = _searchWorker;
+    if (existing != null && !existing.isClosed) {
+      return existing;
+    }
+    final starting = _searchWorkerStarting;
+    if (starting != null) return starting;
+
+    final task = () async {
+      late final _TagDictionarySearchWorker worker;
+      worker = await _TagDictionarySearchWorker.spawn(
+        onUnexpectedExit: () {
+          if (identical(_searchWorker, worker)) {
+            _searchWorker = null;
+          }
+        },
+      );
+      _searchWorker = worker;
+      return worker;
+    }();
+    _searchWorkerStarting = task;
+    unawaited(
+      task.whenComplete(() {
+        if (identical(_searchWorkerStarting, task)) {
+          _searchWorkerStarting = null;
+        }
+      }),
+    );
+    return task;
+  }
+
+  Future<void> _closeSearchWorkerDb() async {
+    final worker = _searchWorker;
+    if (worker == null || worker.isClosed) return;
+    try {
+      await worker.closeDb();
+    } catch (_) {
+      await _shutdownSearchWorker();
+    }
+  }
+
+  Future<void> _shutdownSearchWorker() async {
+    final worker = _searchWorker;
+    _searchWorker = null;
+    if (worker != null) {
+      await worker.shutdown();
+    }
   }
 
   static void _pruneStaleDbFiles(String dirPath, {required String keepPath}) {
@@ -379,9 +492,10 @@ class TagDictionaryService {
     _db = null;
   }
 
-  /// 应用退出前主动释放 SQLite 句柄
+  /// 应用退出前主动释放 SQLite 句柄与常驻检索 Worker
   void disposeWorker() {
     _closeDb();
+    unawaited(_shutdownSearchWorker());
     _lookupLru.clear();
     _queryCache.clear();
   }
@@ -476,7 +590,7 @@ class TagDictionaryService {
     final hit = _queryCache[cacheKey];
     if (hit != null) return hit;
 
-    // 3. SQLite 候选召回 + 打分：有磁盘 DB 且开启后台检索时走短生命周期 Isolate
+    // 3. SQLite 候选召回 + 打分：有磁盘 DB 且开启后台检索时走常驻 Worker Isolate
     final List<TagSuggestion> dictMatches;
     final dbPath = _dbPath;
     if (backgroundSearchEnabled &&
@@ -484,12 +598,13 @@ class TagDictionaryService {
         File(dbPath).existsSync()) {
       _activeSearchCount++;
       try {
-        dictMatches = await runIsolated(_searchDiskDbTask, (
+        final worker = await _ensureSearchWorker();
+        dictMatches = await worker.search(
           dbPath: dbPath,
           query: rawQ,
           category: category,
           limit: limit,
-        ));
+        );
       } finally {
         _activeSearchCount--;
         if (_activeSearchCount == 0) {

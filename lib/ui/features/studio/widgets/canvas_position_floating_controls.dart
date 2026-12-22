@@ -2,8 +2,11 @@ import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -138,58 +141,42 @@ class CanvasPositionFloatingControls extends StatelessWidget {
 
   const CanvasPositionFloatingControls({super.key, required this.viewModel});
 
+  Widget _buildDoneEditingPill(
+    BuildContext context, {
+    required VoidCallback onPressed,
+  }) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: AppShadows.subtle(
+          Colors.black,
+          brightness: Theme.of(context).brightness,
+        ),
+      ),
+      child: AppActionButton(
+        variant: AppActionButtonVariant.primary,
+        icon: Icons.check_rounded,
+        label: context.l10n.posControlsDoneEditing,
+        iconSize: 16,
+        height: 38,
+        radius: AppRadius.md,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
   Widget _buildWatermarkFloatingControls(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
     return Stack(
       children: [
         // 右下角：完成编辑微胶囊
         Positioned(
           bottom: 18,
           right: 18,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => viewModel.canvas.setEditingWatermarkPosition(false),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.posControlsDoneEditing,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          child: _buildDoneEditingPill(
+            context,
+            onPressed: () =>
+                viewModel.canvas.setEditingWatermarkPosition(false),
           ),
         ),
       ],
@@ -198,8 +185,6 @@ class CanvasPositionFloatingControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
     if (viewModel.canvas.isEditingWatermarkPosition) {
       return _buildWatermarkFloatingControls(context);
     }
@@ -252,50 +237,10 @@ class CanvasPositionFloatingControls extends StatelessWidget {
         Positioned(
           bottom: 18,
           right: 18,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () =>
-                  viewModel.workbench.setEditingCharacterPositions(false),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.posControlsDoneEditing,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          child: _buildDoneEditingPill(
+            context,
+            onPressed: () =>
+                viewModel.workbench.setEditingCharacterPositions(false),
           ),
         ),
       ],
@@ -321,58 +266,55 @@ class _FloatingCharacterChip extends StatelessWidget {
     final colors = context.colors;
     final display = resolveCharacterChipDisplay(character, index);
 
-    return InkWell(
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: AnimatedContainer(
-        duration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.quick,
-        curve: AppMotionCurves.smoothOut,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? colors.primary : colors.mutedBackground,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${index + 1}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? colors.onPrimary : colors.textPrimary,
-              ),
+      borderRadius: BorderRadius.circular(AppRadius.smMd),
+      backgroundColor: isSelected ? colors.primary : colors.mutedBackground,
+      hoverColor: isSelected
+          ? colors.primary
+          : colors.mutedBackground.withValues(alpha: 0.8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      semanticLabel: display.label.isNotEmpty
+          ? '${index + 1} ${display.label}'
+          : '${index + 1}',
+      semanticSelected: isSelected,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${index + 1}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isSelected ? colors.onPrimary : colors.textPrimary,
             ),
-            if (display.genderIcon != null) ...[
-              const SizedBox(width: 3),
-              Icon(
-                display.genderIcon,
-                size: 13,
-                color: isSelected ? colors.onPrimary : display.color,
-              ),
-            ],
-            if (display.label.isNotEmpty) ...[
-              const SizedBox(width: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 90),
-                child: Text(
-                  display.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: isSelected ? colors.onPrimary : colors.textPrimary,
-                  ),
+          ),
+          if (display.genderIcon != null) ...[
+            const SizedBox(width: 3),
+            Icon(
+              display.genderIcon,
+              size: 13,
+              color: isSelected ? colors.onPrimary : display.color,
+            ),
+          ],
+          if (display.label.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 90),
+              child: Text(
+                display.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  color: isSelected ? colors.onPrimary : colors.textPrimary,
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

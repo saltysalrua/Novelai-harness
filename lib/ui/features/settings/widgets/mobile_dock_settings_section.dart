@@ -9,12 +9,15 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -147,16 +150,13 @@ class MobileDockSettingsSection extends StatelessWidget {
         SettingsSoftContainer(
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
           child: config.items.isEmpty
-              ? Padding(
+              ? AppEmptyState(
+                  icon: Icons.dock_rounded,
+                  title: l10n.settingsMobileDockEmptyHint,
+                  isCompact: true,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 14,
-                  ),
-                  child: Center(
-                    child: Text(
-                      l10n.settingsMobileDockEmptyHint,
-                      style: TextStyle(fontSize: 12, color: colors.textMuted),
-                    ),
                   ),
                 )
               : ReorderableListView.builder(
@@ -497,39 +497,33 @@ class _HiddenDockItemChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Material(
-      color: colors.elevatedBackground,
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onAdd,
       borderRadius: BorderRadius.circular(AppRadius.pill),
-      child: InkWell(
-        onTap: onAdd,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: colors.borderSubtle),
-          ),
-          child: AppIconLabel(
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.add_rounded, size: 14, color: colors.primary),
-                const SizedBox(width: 3),
-                Icon(
-                  MobileDockSettingsSection.iconOf(item),
-                  size: 14.5,
-                  color: colors.textSecondary,
-                ),
-              ],
+      backgroundColor: colors.elevatedBackground,
+      borderColor: colors.borderSubtle,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      semanticButton: true,
+      child: AppIconLabel(
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add_rounded, size: 14, color: colors.primary),
+            const SizedBox(width: 3),
+            Icon(
+              MobileDockSettingsSection.iconOf(item),
+              size: 14.5,
+              color: colors.textSecondary,
             ),
-            label: MobileDockSettingsSection.labelOf(l10n, item),
-            gap: 5,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: colors.textPrimary,
-            ),
-          ),
+          ],
+        ),
+        label: MobileDockSettingsSection.labelOf(l10n, item),
+        gap: 5,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: colors.textPrimary,
         ),
       ),
     );

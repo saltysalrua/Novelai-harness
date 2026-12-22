@@ -24,6 +24,8 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -343,46 +345,46 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                         const SizedBox(height: 12),
                         SettingsFieldLabel(
                           label: l10n.presetSystemPrompt,
-                          trailing: InkWell(
+                          trailing: AppTactileSurface(
+                            tier: AppTactileTier.button,
                             onTap: _copySystemPrompt,
                             borderRadius: BorderRadius.circular(AppRadius.sm),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AppIconSwap(
-                                    swapKey: _copiedPrompt,
-                                    enableBlur: false,
-                                    child: _copiedPrompt
-                                        ? AppSuccessCheck(
-                                            key: const ValueKey<bool>(true),
-                                            size: 13,
-                                            color: colors.success,
-                                          )
-                                        : Icon(
-                                            Icons.copy_rounded,
-                                            key: const ValueKey<bool>(false),
-                                            size: 13,
-                                            color: colors.primary,
-                                          ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            semanticButton: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppIconSwap(
+                                  swapKey: _copiedPrompt,
+                                  enableBlur: false,
+                                  child: _copiedPrompt
+                                      ? AppSuccessCheck(
+                                          key: const ValueKey<bool>(true),
+                                          size: 13,
+                                          color: colors.success,
+                                        )
+                                      : Icon(
+                                          Icons.copy_rounded,
+                                          key: const ValueKey<bool>(false),
+                                          size: 13,
+                                          color: colors.primary,
+                                        ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  l10n.presetCopyPrompt,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: _copiedPrompt
+                                        ? colors.success
+                                        : colors.primary,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    l10n.presetCopyPrompt,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: _copiedPrompt
-                                          ? colors.success
-                                          : colors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

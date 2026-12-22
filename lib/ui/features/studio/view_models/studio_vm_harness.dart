@@ -34,6 +34,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _currentThinkingEffort = normalized;
     _setupHarnessAndTools();
     _sessionLog.recordThinkingLevelChange(normalized.id);
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -58,6 +59,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _configService.saveConfig(_config);
     _sessionLog.recordModelChange(activeProvider.id, modelId);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -74,6 +76,7 @@ mixin _StudioHarnessMixin on _StudioCore {
       _config.activeLlmProvider.activeModel.id,
     );
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -91,6 +94,7 @@ mixin _StudioHarnessMixin on _StudioCore {
 
     await _configService.saveConfig(_config);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -118,6 +122,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _config = _config.copyWith(presets: currentList);
     await _configService.saveConfig(_config);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 
@@ -132,6 +137,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _config = _config.copyWith(presets: currentList, activePresetId: activeId);
     await _configService.saveConfig(_config);
     _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
     notifyListeners();
   }
 

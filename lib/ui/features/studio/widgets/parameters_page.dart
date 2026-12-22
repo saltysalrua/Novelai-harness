@@ -47,11 +47,18 @@ class ParametersPage extends StatefulWidget {
 }
 
 class _ParametersPageState extends State<ParametersPage> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+
   late final TextEditingController _seedController;
+  late Listenable _pageListenable;
+
+  Listenable _buildPageListenable() =>
+      Listenable.merge([widget.viewModel.workbench, widget.viewModel.comfyUi]);
 
   @override
   void initState() {
     super.initState();
+    _pageListenable = _buildPageListenable();
     final seed = widget.viewModel.params.seed;
     _seedController = TextEditingController(text: seed < 0 ? '' : '$seed');
     widget.viewModel.workbench.addListener(_syncSeedFromViewModel);
@@ -73,6 +80,7 @@ class _ParametersPageState extends State<ParametersPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.workbench.removeListener(_syncSeedFromViewModel);
+      _pageListenable = _buildPageListenable();
       widget.viewModel.workbench.addListener(_syncSeedFromViewModel);
       _syncSeedFromViewModel();
     }
@@ -90,14 +98,9 @@ class _ParametersPageState extends State<ParametersPage> {
     final l10n = context.l10n;
     return ListenableBuilder(
       // 隐藏页暂停表单订阅；重新激活时立即读取最新参数。
-      listenable: Listenable.merge([
-        if (TickerMode.valuesOf(context).enabled) ...[
-          widget.viewModel,
-          widget.viewModel.workbench,
-          widget.viewModel.comfyUi,
-          widget.viewModel.canvas,
-        ],
-      ]),
+      listenable: TickerMode.valuesOf(context).enabled
+          ? _pageListenable
+          : _emptyListenable,
       builder: (context, _) {
         final viewModel = widget.viewModel;
         final params = viewModel.params;
@@ -654,8 +657,6 @@ class _AdvancedSettingsSection extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final params = viewModel.params;
-    final showKeepOriginal =
-        viewModel.canvas.stripMetadata || viewModel.canvas.enableWatermark;
 
     return AppCollapsibleSection(
       title: l10n.paramsSectionAdvanced,
@@ -690,57 +691,74 @@ class _AdvancedSettingsSection extends StatelessWidget {
           Divider(height: 1, color: colors.borderSubtle),
           const SizedBox(height: 12),
 
-          // 1. 删除元数据开关
-          AppSettingTile.switchTile(
-            title: l10n.paramsStripMetadata,
-            value: viewModel.canvas.stripMetadata,
-            onChanged: (val) => viewModel.canvas.setStripMetadata(val),
-          ),
-          const SizedBox(height: 10),
+          ListenableBuilder(
+            listenable: TickerMode.valuesOf(context).enabled
+                ? viewModel.canvas
+                : _ParametersPageState._emptyListenable,
+            builder: (context, _) {
+              final showKeepOriginal =
+                  viewModel.canvas.stripMetadata ||
+                  viewModel.canvas.enableWatermark;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. 删除元数据开关
+                  AppSettingTile.switchTile(
+                    title: l10n.paramsStripMetadata,
+                    value: viewModel.canvas.stripMetadata,
+                    onChanged: (val) => viewModel.canvas.setStripMetadata(val),
+                  ),
+                  const SizedBox(height: 10),
 
-          // 2. 添加水印开关
-          AppSettingTile.switchTile(
-            title: l10n.paramsAddWatermark,
-            value: viewModel.canvas.enableWatermark,
-            onChanged: (val) => viewModel.canvas.setEnableWatermark(val),
-          ),
+                  // 2. 添加水印开关
+                  AppSettingTile.switchTile(
+                    title: l10n.paramsAddWatermark,
+                    value: viewModel.canvas.enableWatermark,
+                    onChanged: (val) =>
+                        viewModel.canvas.setEnableWatermark(val),
+                  ),
 
-          // 水印 2D 调节面板 (开启时展开)
-          AppPanelReveal(
-            visible: viewModel.canvas.enableWatermark,
-            openDuration: AppMotionDurations.fast,
-            closeDuration: AppMotionDurations.quick,
-            slideOffset: AppMotionDistances.base,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: ValueListenableBuilder<WatermarkConfig>(
-                valueListenable: viewModel.canvas.watermarkNotifier,
-                builder: (context, wmConfig, _) => WatermarkPadPicker(
-                  config: wmConfig,
-                  onChanged: (newCfg) =>
-                      viewModel.canvas.updateWatermarkConfig(newCfg),
-                  viewModel: viewModel,
-                ),
-              ),
-            ),
-          ),
+                  // 水印 2D 调节面板 (开启时展开)
+                  AppPanelReveal(
+                    visible: viewModel.canvas.enableWatermark,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.base,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: ValueListenableBuilder<WatermarkConfig>(
+                        valueListenable: viewModel.canvas.watermarkNotifier,
+                        builder: (context, wmConfig, _) => WatermarkPadPicker(
+                          config: wmConfig,
+                          onChanged: (newCfg) =>
+                              viewModel.canvas.updateWatermarkConfig(newCfg),
+                          viewModel: viewModel,
+                        ),
+                      ),
+                    ),
+                  ),
 
-          // 3. 保持原图像开关 (当开启删除元数据或添加水印之一时展示)
-          AppPanelReveal(
-            visible: showKeepOriginal,
-            openDuration: AppMotionDurations.fast,
-            closeDuration: AppMotionDurations.quick,
-            slideOffset: AppMotionDistances.base,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: AppSettingTile.switchTile(
-                title: l10n.paramsKeepOriginalImage,
-                value: viewModel.canvas.keepOriginalImage,
-                onChanged: (val) => viewModel.canvas.setKeepOriginalImage(val),
-              ),
-            ),
+                  // 3. 保持原图像开关 (当开启删除元数据或添加水印之一时展示)
+                  AppPanelReveal(
+                    visible: showKeepOriginal,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.base,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: AppSettingTile.switchTile(
+                        title: l10n.paramsKeepOriginalImage,
+                        value: viewModel.canvas.keepOriginalImage,
+                        onChanged: (val) =>
+                            viewModel.canvas.setKeepOriginalImage(val),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

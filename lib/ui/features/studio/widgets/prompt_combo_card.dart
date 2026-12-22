@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
@@ -352,19 +354,19 @@ class PromptComboCard extends StatelessWidget {
       runSpacing: 4,
       children: [
         if (combo.hasSeries)
-          GestureDetector(
+          AppTactileSurface(
+            tier: AppTactileTier.button,
+            enabled: onTapSeries != null,
             onTap: onTapSeries,
-            child: MouseRegion(
-              cursor: onTapSeries != null
-                  ? SystemMouseCursors.click
-                  : SystemMouseCursors.basic,
-              child: PromptQuietBadge(
-                icon: Icons.layers_outlined,
-                label: combo.series.trim(),
-                backgroundColor: colors.primaryTint,
-                foregroundColor: colors.primary,
-                compact: compact,
-              ),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            hoverColor: Colors.transparent,
+            semanticButton: onTapSeries != null,
+            child: PromptQuietBadge(
+              icon: Icons.layers_outlined,
+              label: combo.series.trim(),
+              backgroundColor: colors.primaryTint,
+              foregroundColor: colors.primary,
+              compact: compact,
             ),
           ),
         if (combo.hasCharacterPrompts)
@@ -396,25 +398,25 @@ class PromptComboCard extends StatelessWidget {
             compact: compact,
           ),
         for (final linked in linkedEntries.take(3))
-          GestureDetector(
+          AppTactileSurface(
+            tier: AppTactileTier.button,
+            enabled: onTapLinkedEntry != null,
             onTap: onTapLinkedEntry != null
                 ? () => onTapLinkedEntry!(linked)
                 : null,
-            child: MouseRegion(
-              cursor: onTapLinkedEntry != null
-                  ? SystemMouseCursors.click
-                  : SystemMouseCursors.basic,
-              child: PromptQuietBadge(
-                icon: Icons.link_rounded,
-                label: linked.title,
-                backgroundColor: linked.isCharacter
-                    ? colors.errorSurface.withValues(alpha: 0.75)
-                    : colors.mutedBackground,
-                foregroundColor: linked.isCharacter
-                    ? colors.error
-                    : colors.textSecondary,
-                compact: compact,
-              ),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            hoverColor: Colors.transparent,
+            semanticButton: onTapLinkedEntry != null,
+            child: PromptQuietBadge(
+              icon: Icons.link_rounded,
+              label: linked.title,
+              backgroundColor: linked.isCharacter
+                  ? colors.errorSurface.withValues(alpha: 0.75)
+                  : colors.mutedBackground,
+              foregroundColor: linked.isCharacter
+                  ? colors.error
+                  : colors.textSecondary,
+              compact: compact,
             ),
           ),
         if (linkedEntries.length > 3)

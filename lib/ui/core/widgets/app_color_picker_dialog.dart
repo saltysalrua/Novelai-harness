@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 通用 HSV 取色器弹窗 (原子组件，无业务状态)
@@ -387,20 +388,21 @@ class _PresetSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(
-              color: selected ? colors.textPrimary : colors.borderDefault,
-              width: selected ? 2 : 1,
-            ),
+    return AppTactilePressable(
+      tier: AppTactileTier.micro,
+      onTap: onTap,
+      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+      semanticButton: true,
+      semanticSelected: selected,
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(
+            color: selected ? colors.textPrimary : colors.borderDefault,
+            width: selected ? 2 : 1,
           ),
         ),
       ),

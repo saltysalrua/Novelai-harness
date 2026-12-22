@@ -106,9 +106,11 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     _cacheImageBytes(upscaledImage.id, upscaledBytes);
     _history.insert(0, _historySnapshot(upscaledImage));
 
-    if (enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-    }
+    await _finalizeHistoryUpdate(
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+    );
 
     return upscaledImage;
   }
@@ -128,6 +130,7 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     bool keepOriginalImage = false,
     WatermarkConfig? watermarkConfig,
     Uint8List? watermarkBytes,
+    Uint8List? fallbackBytes,
   }) async {
     final index = _history.indexWhere((img) => img.id == imageId);
     if (index < 0) return null;
@@ -141,7 +144,7 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     final baseName = 'nai_${timeStr}_${image.seed}';
     final rawBytes = image.bytes.isNotEmpty
         ? image.bytes
-        : (await loadHistoryImageBytes(image) ?? image.bytes);
+        : (await loadHistoryImageBytes(image) ?? fallbackBytes ?? image.bytes);
 
     if (rawBytes.isEmpty) return null;
     final existingPath = image.displayFilePath;
@@ -259,9 +262,11 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
       isImportedReference: true,
     );
 
-    if (enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-    }
+    await _finalizeHistoryUpdate(
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+    );
     return image;
   }
 
@@ -304,9 +309,11 @@ mixin _NovelAiRepositoryUpscaleMixin on _NovelAiRepositoryCore {
     _history.insert(0, _historySnapshot(image));
     _cacheImageBytes(image.id, uBytes);
 
-    if (enablePersistence && saveDir.isNotEmpty) {
-      await savePersistedHistory(saveDir: saveDir, maxImages: maxImages);
-    }
+    await _finalizeHistoryUpdate(
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+    );
 
     return image;
   }

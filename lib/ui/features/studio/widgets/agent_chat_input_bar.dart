@@ -75,6 +75,7 @@ class _PendingAttachment {
 
 class _AgentChatInputBarState extends State<AgentChatInputBar> {
   late final ChatMentionTextController _inputController;
+  late final Listenable _composerInputListenable;
   final ScrollController _inputScrollController = ScrollController();
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
@@ -134,6 +135,10 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       },
       onChipTap: _handleMentionChipTap,
     );
+    _composerInputListenable = Listenable.merge([
+      _inputFocusNode,
+      _inputController,
+    ]);
     final restore = widget.viewModel.chat.composerRestore;
     if (restore != null) {
       _appliedRestoreEpoch = restore.epoch;
@@ -926,7 +931,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
 
     return ListenableBuilder(
-      listenable: Listenable.merge([_inputFocusNode, _inputController]),
+      listenable: _composerInputListenable,
       builder: (context, _) {
         final text = _inputController.text;
         final send = _buildSendOrStopButton(
@@ -1023,30 +1028,32 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           required String title,
           required String value,
         }) {
-          return InkWell(
+          return AppTactileSurface(
             key: key,
+            tier: AppTactileTier.row,
             borderRadius: BorderRadius.circular(AppRadius.md),
+            hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            semanticLabel: title,
+            semanticButton: true,
             onTap: () => Navigator.of(popCtx).pop(value),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              child: Row(
-                children: [
-                  Icon(icon, size: 17, color: colors.primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textPrimary,
-                      ),
+            child: Row(
+              children: [
+                Icon(icon, size: 17, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         }

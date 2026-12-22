@@ -198,7 +198,12 @@ class SessionLogService implements SessionRecorder {
   // ---------------------------------------------------------------------------
 
   @override
-  void recordMessage(AgentMessage message, {String? provider, String? model}) {
+  void recordMessage(
+    AgentMessage message, {
+    String? provider,
+    String? model,
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
+  }) {
     if (_baseDir == null) return;
     _ensureSession();
 
@@ -210,10 +215,11 @@ class SessionLogService implements SessionRecorder {
     );
     if (encoded == null) return;
 
-    _appendEntry({
-      'type': 'message',
-      'message': encoded.payload,
-    }, pendingAttachments: encoded.pendingAttachments);
+    _appendEntry(
+      {'type': 'message', 'message': encoded.payload},
+      pendingAttachments: encoded.pendingAttachments,
+      onAttachmentsExternalized: onAttachmentsExternalized,
+    );
   }
 
   @override
@@ -550,6 +556,7 @@ class SessionLogService implements SessionRecorder {
   void _appendEntry(
     Map<String, dynamic> entry, {
     List<PendingSessionAttachment> pendingAttachments = const [],
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
   }) {
     final file = _currentFile;
     if (file == null) return;
@@ -566,15 +573,18 @@ class SessionLogService implements SessionRecorder {
     }
 
     final baseDirPath = _baseDir?.path;
-    _enqueueFireAndForget(
-      () => SessionLogStore.appendEntryWithAttachments(
+    _enqueueFireAndForget(() async {
+      final externalized = await SessionLogStore.appendEntryWithAttachments(
         file: file,
         entry: entry,
         baseDirPath: baseDirPath,
         pendingAttachments: pendingAttachments,
         saveAttachmentsBatch: _SessionLogCodec._saveAttachmentsBatch,
-      ),
-    );
+      );
+      if (!externalized.isEmpty && onAttachmentsExternalized != null) {
+        onAttachmentsExternalized(externalized);
+      }
+    });
   }
 
   File? _latestSessionFile() => _latestSessionInDirectory(_baseDir?.path);

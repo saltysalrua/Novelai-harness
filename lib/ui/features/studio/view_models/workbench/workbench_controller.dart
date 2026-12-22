@@ -61,6 +61,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   final bool _ownsCanvasMode;
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
+  final ValueNotifier<int> _promptTextNotifier = ValueNotifier<int>(0);
   Timer? _paramSaveDebounceTimer;
   Future<void> _lastParameterSave = Future<void>.value();
   bool _paramsDirty = false;
@@ -76,6 +77,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   final Set<String> _encodingVibeIds = <String>{};
 
   NaiGenerationParams get params => _params;
+  Listenable get promptTextNotifier => _promptTextNotifier;
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
   int get referenceSubTab => _referenceSubTab;
@@ -123,11 +125,26 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
       p.effectiveVibeReferences().isNotEmpty ||
       p.hasEffectiveImg2Img;
 
+  void _notifyPromptTextChanged() {
+    if (!isAlive) return;
+    _promptTextNotifier.value++;
+  }
+
   void _notifyForParamTransition(
     NaiGenerationParams prev,
     NaiGenerationParams next, {
     required bool editingChanged,
   }) {
+    final promptTextChanged =
+        prev.prompt != next.prompt ||
+        prev.negativePrompt != next.negativePrompt;
+    final structuralChanged = editingChanged || prev.hasStructuralDiff(next);
+    if (promptTextChanged) {
+      _notifyPromptTextChanged();
+      if (!structuralChanged) {
+        return;
+      }
+    }
     final shellImpact =
         editingChanged ||
         isEditingCharacterPositions ||
@@ -144,6 +161,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   /// 启动恢复持久化工作台参数（不触发二次写盘）。
   void restoreParams(NaiGenerationParams restored) {
     _params = restored;
+    _notifyPromptTextChanged();
     notifyListeners();
   }
 
@@ -1022,6 +1040,7 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
     }
+    _promptTextNotifier.dispose();
     super.dispose();
   }
 }

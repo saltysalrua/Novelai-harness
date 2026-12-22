@@ -7,6 +7,8 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
@@ -124,74 +126,68 @@ class ChatContextStatus extends StatelessWidget {
       message: usage.error != null
           ? '${_label(l10n)}\n${usage.error}'
           : _label(l10n),
-      child: Semantics(
-        button: true,
-        label: l10n.chatContextTitle,
-        child: InkWell(
-          key: const ValueKey('chat_context_details'),
-          onTap: () => _showDetails(context),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 28),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: AppIconSwap(
-                      swapKey: usage.compacting,
-                      enableBlur: false,
-                      duration: AppMotionDurations.quick,
-                      child: usage.compacting
-                          ? Center(
-                              key: const ValueKey(true),
-                              child: AppMatrixDotLoader(
-                                variant: AppMatrixDotVariant.orbit,
-                                rounded: true,
-                                dotSize: 1.8,
-                                gap: 1.2,
-                                baseColor: progressColor.withValues(
-                                  alpha: 0.25,
-                                ),
-                                activeColor: progressColor,
-                              ),
-                            )
-                          : CircularProgressIndicator(
-                              key: const ValueKey(false),
-                              value: usage.fraction.clamp(0.0, 1.0),
-                              strokeWidth: 2.0,
-                              backgroundColor: colors.borderDefault,
-                              color: progressColor,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  AppNumberPopIn(
-                    value: percentText,
-                    enableBlur: false,
-                    distance: AppMotionDistances.micro,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: usage.error != null
-                          ? colors.error
-                          : colors.textMuted,
-                    ),
-                  ),
-                  if (usage.error != null) ...[
-                    const SizedBox(width: 3),
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 12,
-                      color: colors.error,
-                    ),
-                  ],
-                ],
+      child: AppTactileSurface(
+        key: const ValueKey('chat_context_details'),
+        tier: AppTactileTier.micro,
+        onTap: () => _showDetails(context),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        semanticLabel: l10n.chatContextTitle,
+        semanticButton: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 20),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 12,
+                height: 12,
+                child: AppIconSwap(
+                  swapKey: usage.compacting,
+                  enableBlur: false,
+                  duration: AppMotionDurations.quick,
+                  child: usage.compacting
+                      ? Center(
+                          key: const ValueKey(true),
+                          child: AppMatrixDotLoader(
+                            variant: AppMatrixDotVariant.orbit,
+                            rounded: true,
+                            dotSize: 1.8,
+                            gap: 1.2,
+                            baseColor: progressColor.withValues(alpha: 0.25),
+                            activeColor: progressColor,
+                          ),
+                        )
+                      : CircularProgressIndicator(
+                          key: const ValueKey(false),
+                          value: usage.fraction.clamp(0.0, 1.0),
+                          strokeWidth: 2.0,
+                          backgroundColor: colors.borderDefault,
+                          color: progressColor,
+                        ),
+                ),
               ),
-            ),
+              const SizedBox(width: 5),
+              AppNumberPopIn(
+                value: percentText,
+                enableBlur: false,
+                distance: AppMotionDistances.micro,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: usage.error != null ? colors.error : colors.textMuted,
+                ),
+              ),
+              if (usage.error != null) ...[
+                const SizedBox(width: 3),
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 12,
+                  color: colors.error,
+                ),
+              ],
+            ],
           ),
         ),
       ),

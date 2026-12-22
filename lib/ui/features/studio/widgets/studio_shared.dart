@@ -4,6 +4,8 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
 /// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫，非主题语义色)
 Color characterGenderColor(NaiCharacterGender gender) => switch (gender) {
@@ -73,15 +75,18 @@ class ClearTextLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final colors = context.colors;
+    return AppTactileSurface(
+      tier: AppTactileTier.micro,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Text(
-          context.l10n.clear,
-          style: TextStyle(fontSize: 11, color: context.colors.textMuted),
-        ),
+      hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      semanticLabel: context.l10n.clear,
+      semanticButton: true,
+      child: Text(
+        context.l10n.clear,
+        style: TextStyle(fontSize: 11, color: colors.textMuted),
       ),
     );
   }
