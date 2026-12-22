@@ -170,22 +170,26 @@ void main() {
       await vm.init();
 
       var globalCalls = 0;
+      var promptTextCalls = 0;
       var workbenchCalls = 0;
       var inpaintCalls = 0;
       var libraryCalls = 0;
       var chatCalls = 0;
       var canvasCalls = 0;
       vm.addListener(() => globalCalls++);
+      vm.workbench.promptTextNotifier.addListener(() => promptTextCalls++);
       vm.workbench.addListener(() => workbenchCalls++);
       vm.inpaint.addListener(() => inpaintCalls++);
       vm.library.addListener(() => libraryCalls++);
       vm.chat.addListener(() => chatCalls++);
       vm.canvas.addListener(() => canvasCalls++);
 
-      // 1. 提示词与常规生图参数变更仅通知 workbench
+      // 1. 纯提示词编辑仅通知 promptTextNotifier；结构性生图参数变更通知 workbench
       vm.updatePrompt('1girl, solo, silver hair');
+      expect(promptTextCalls, 1);
+      expect(workbenchCalls, 0);
       vm.updateParams(vm.params.copyWith(steps: 24, scale: 6.5));
-      expect(workbenchCalls, 2);
+      expect(workbenchCalls, 1);
       expect(globalCalls, 0);
 
       // 2. 修复参数/工具/描边变更仅通知 inpaint

@@ -306,24 +306,26 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                     Positioned.fromRect(
                                       rect: imageRect,
                                       child: IgnorePointer(
-                                        child: CustomPaint(
-                                          painter:
-                                              _InpaintSelectionBorderPainter(
-                                                repaint:
-                                                    _selectionBorderListenable,
-                                                baseSelectionRect:
-                                                    inpaint.selectionRect,
-                                                liveSelection:
-                                                    _liveSelectionNotifier,
-                                                hasEffectiveBrushMask: inpaint
-                                                    .hasEffectiveBrushMask,
-                                                maskVisible:
-                                                    _maskVisibleNotifier,
-                                                transformController:
-                                                    _transformController,
-                                                selectionColor:
-                                                    context.colors.primary,
-                                              ),
+                                        child: RepaintBoundary(
+                                          child: CustomPaint(
+                                            painter:
+                                                _InpaintSelectionBorderPainter(
+                                                  repaint:
+                                                      _selectionBorderListenable,
+                                                  baseSelectionRect:
+                                                      inpaint.selectionRect,
+                                                  liveSelection:
+                                                      _liveSelectionNotifier,
+                                                  hasEffectiveBrushMask: inpaint
+                                                      .hasEffectiveBrushMask,
+                                                  maskVisible:
+                                                      _maskVisibleNotifier,
+                                                  transformController:
+                                                      _transformController,
+                                                  selectionColor:
+                                                      context.colors.primary,
+                                                ),
+                                          ),
                                         ),
                                       ),
                                     ),

@@ -44,6 +44,7 @@ class _InpaintPageState extends State<InpaintPage> {
   Listenable _buildPageListenable() => Listenable.merge([
     widget.viewModel,
     widget.viewModel.workbench,
+    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.inpaint,
     widget.viewModel.canvas,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,

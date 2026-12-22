@@ -75,6 +75,7 @@ class _PendingAttachment {
 
 class _AgentChatInputBarState extends State<AgentChatInputBar> {
   late final ChatMentionTextController _inputController;
+  late final Listenable _composerInputListenable;
   final ScrollController _inputScrollController = ScrollController();
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
@@ -134,6 +135,10 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       },
       onChipTap: _handleMentionChipTap,
     );
+    _composerInputListenable = Listenable.merge([
+      _inputFocusNode,
+      _inputController,
+    ]);
     final restore = widget.viewModel.chat.composerRestore;
     if (restore != null) {
       _appliedRestoreEpoch = restore.epoch;
@@ -926,7 +931,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
 
     return ListenableBuilder(
-      listenable: Listenable.merge([_inputFocusNode, _inputController]),
+      listenable: _composerInputListenable,
       builder: (context, _) {
         final text = _inputController.text;
         final send = _buildSendOrStopButton(

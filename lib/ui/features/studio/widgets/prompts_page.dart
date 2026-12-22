@@ -35,7 +35,9 @@ class _PromptsPageState extends State<PromptsPage> {
   late final RichPromptTextController _negativeController;
   late final RichPromptTextController _prefixController;
   late final RichPromptTextController _suffixController;
+  final ValueNotifier<int> _tokenDebounceTick = ValueNotifier<int>(0);
   late Listenable _pageListenable;
+  late Listenable _promptTokenListenable;
 
   bool _isTabbedMode = false;
   int _activeTab = 0; // 0: Prompt, 1: Undesired Content
@@ -59,10 +61,19 @@ class _PromptsPageState extends State<PromptsPage> {
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
   ]);
 
+  Listenable _buildPromptTokenListenable() => Listenable.merge([
+    widget.viewModel.workbench.promptTextNotifier,
+    _tokenDebounceTick,
+  ]);
+
   @override
   void initState() {
     super.initState();
     _pageListenable = _buildPageListenable();
+    _promptTokenListenable = _buildPromptTokenListenable();
+    widget.viewModel.workbench.promptTextNotifier.addListener(
+      _syncPromptTextFromViewModel,
+    );
     final params = widget.viewModel.params;
     _isTabbedMode = widget.viewModel.layout.promptTabbedMode;
     _activeTab = widget.viewModel.layout.promptActiveTab;
@@ -80,9 +91,26 @@ class _PromptsPageState extends State<PromptsPage> {
   void didUpdateWidget(covariant PromptsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.workbench.promptTextNotifier.removeListener(
+        _syncPromptTextFromViewModel,
+      );
       _pageListenable = _buildPageListenable();
+      _promptTokenListenable = _buildPromptTokenListenable();
+      widget.viewModel.workbench.promptTextNotifier.addListener(
+        _syncPromptTextFromViewModel,
+      );
     }
     _syncFromViewModel();
+  }
+
+  void _syncPromptTextFromViewModel() {
+    final params = widget.viewModel.params;
+    if (_promptController.text != params.prompt) {
+      _promptController.text = params.prompt;
+    }
+    if (_negativeController.text != params.negativePrompt) {
+      _negativeController.text = params.negativePrompt;
+    }
   }
 
   void _syncFromViewModel() {
@@ -109,8 +137,12 @@ class _PromptsPageState extends State<PromptsPage> {
 
   @override
   void dispose() {
+    widget.viewModel.workbench.promptTextNotifier.removeListener(
+      _syncPromptTextFromViewModel,
+    );
     _positiveTokenDebounceTimer?.cancel();
     _negativeTokenDebounceTimer?.cancel();
+    _tokenDebounceTick.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     _prefixController.dispose();
@@ -154,9 +186,8 @@ class _PromptsPageState extends State<PromptsPage> {
       _positiveTokenDebounceTimer?.cancel();
       _positiveTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
         if (!mounted) return;
-        setState(() {
-          _lastPositiveCountAt = null;
-        });
+        _lastPositiveCountAt = null;
+        _tokenDebounceTick.value++;
       });
       return _cachedPositiveUsage;
     }
@@ -206,9 +237,8 @@ class _PromptsPageState extends State<PromptsPage> {
       _negativeTokenDebounceTimer?.cancel();
       _negativeTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
         if (!mounted) return;
-        setState(() {
-          _lastNegativeCountAt = null;
-        });
+        _lastNegativeCountAt = null;
+        _tokenDebounceTick.value++;
       });
       return _cachedNegativeUsage;
     }
@@ -332,9 +362,9 @@ class _PromptsPageState extends State<PromptsPage> {
             PageHeader(title: l10n.promptsPageTitle),
             const SizedBox(height: 16),
             if (_isTabbedMode)
-              _buildTabbedSection(l10n)
+              _buildTabbedSection(l10n, isVisible: isVisible)
             else
-              _buildStackedSection(l10n),
+              _buildStackedSection(l10n, isVisible: isVisible),
 
             // 提示词扩展甲板：多角色提示词 ↔ 固定词缀左右滑动切换
             const SizedBox(height: 18),
@@ -354,9 +384,18 @@ class _PromptsPageState extends State<PromptsPage> {
   }
 
   /// 垂直堆叠模式：Prompt 卡与 Undesired Content 卡上下排列
-  Widget _buildStackedSection(AppLocalizations l10n) {
+  Widget _buildStackedSection(
+    AppLocalizations l10n, {
+    required bool isVisible,
+  }) {
     final viewModel = widget.viewModel;
     final params = viewModel.params;
+    final promptTextListenable = isVisible
+        ? viewModel.workbench.promptTextNotifier
+        : _emptyListenable;
+    final tokenListenable = isVisible
+        ? _promptTokenListenable
+        : _emptyListenable;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,13 +404,20 @@ class _PromptsPageState extends State<PromptsPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(child: SectionHeader(l10n.promptsPositiveTitle)),
-            if (params.prompt.trim().isNotEmpty)
-              ClearTextLink(
-                onTap: () {
-                  _promptController.clear();
-                  _updatePrompt('');
-                },
-              ),
+            ListenableBuilder(
+              listenable: promptTextListenable,
+              builder: (context, _) {
+                if (viewModel.params.prompt.trim().isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return ClearTextLink(
+                  onTap: () {
+                    _promptController.clear();
+                    _updatePrompt('');
+                  },
+                );
+              },
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -388,7 +434,8 @@ class _PromptsPageState extends State<PromptsPage> {
           toolbar: _promptToolbar(),
           enableAutocomplete: viewModel.config.enableTagAutocomplete,
           showTranslation: viewModel.config.showTagTranslations,
-          tokenUsage: _resolvePositiveTokenUsage(params),
+          tokenUsageListenable: tokenListenable,
+          tokenUsageBuilder: () => _resolvePositiveTokenUsage(viewModel.params),
         ),
 
         const SizedBox(height: 16),
@@ -400,14 +447,22 @@ class _PromptsPageState extends State<PromptsPage> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!params.isMediumEffort &&
-                    params.negativePrompt.trim().isNotEmpty)
-                  ClearTextLink(
-                    onTap: () {
-                      _negativeController.clear();
-                      _updateNegative('');
-                    },
-                  ),
+                ListenableBuilder(
+                  listenable: promptTextListenable,
+                  builder: (context, _) {
+                    final current = viewModel.params;
+                    if (current.isMediumEffort ||
+                        current.negativePrompt.trim().isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return ClearTextLink(
+                      onTap: () {
+                        _negativeController.clear();
+                        _updateNegative('');
+                      },
+                    );
+                  },
+                ),
                 const SizedBox(width: 6),
                 AppIconButton(
                   icon: Icons.splitscreen_rounded,
@@ -446,18 +501,25 @@ class _PromptsPageState extends State<PromptsPage> {
           toolbar: _negativeToolbar(),
           enableAutocomplete: viewModel.config.enableTagAutocomplete,
           showTranslation: viewModel.config.showTagTranslations,
-          tokenUsage: _resolveNegativeTokenUsage(params),
+          tokenUsageListenable: tokenListenable,
+          tokenUsageBuilder: () => _resolveNegativeTokenUsage(viewModel.params),
         ),
       ],
     );
   }
 
   /// 标签页模式：Prompt 与 Undesired Content 胶囊切换，单卡高空间输入
-  Widget _buildTabbedSection(AppLocalizations l10n) {
+  Widget _buildTabbedSection(AppLocalizations l10n, {required bool isVisible}) {
     final viewModel = widget.viewModel;
     final params = viewModel.params;
     final activeTab = _activeTab == 1 ? 1 : 0;
     final isPromptTab = activeTab == 0;
+    final promptTextListenable = isVisible
+        ? viewModel.workbench.promptTextNotifier
+        : _emptyListenable;
+    final tokenListenable = isVisible
+        ? _promptTokenListenable
+        : _emptyListenable;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -489,21 +551,29 @@ class _PromptsPageState extends State<PromptsPage> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if ((isPromptTab && params.prompt.trim().isNotEmpty) ||
-                    (!isPromptTab &&
-                        !params.isMediumEffort &&
-                        params.negativePrompt.trim().isNotEmpty))
-                  ClearTextLink(
-                    onTap: () {
-                      if (isPromptTab) {
-                        _promptController.clear();
-                        _updatePrompt('');
-                      } else {
-                        _negativeController.clear();
-                        _updateNegative('');
-                      }
-                    },
-                  ),
+                ListenableBuilder(
+                  listenable: promptTextListenable,
+                  builder: (context, _) {
+                    final current = viewModel.params;
+                    final showClear =
+                        (isPromptTab && current.prompt.trim().isNotEmpty) ||
+                        (!isPromptTab &&
+                            !current.isMediumEffort &&
+                            current.negativePrompt.trim().isNotEmpty);
+                    if (!showClear) return const SizedBox.shrink();
+                    return ClearTextLink(
+                      onTap: () {
+                        if (isPromptTab) {
+                          _promptController.clear();
+                          _updatePrompt('');
+                        } else {
+                          _negativeController.clear();
+                          _updateNegative('');
+                        }
+                      },
+                    );
+                  },
+                ),
                 const SizedBox(width: 4),
                 AppIconButton(
                   icon: Icons.view_agenda_outlined,
@@ -539,7 +609,9 @@ class _PromptsPageState extends State<PromptsPage> {
                   toolbar: _promptToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,
                   showTranslation: viewModel.config.showTagTranslations,
-                  tokenUsage: _resolvePositiveTokenUsage(params),
+                  tokenUsageListenable: tokenListenable,
+                  tokenUsageBuilder: () =>
+                      _resolvePositiveTokenUsage(viewModel.params),
                 )
               : PromptEditorCard(
                   controller: _negativeController,
@@ -557,7 +629,9 @@ class _PromptsPageState extends State<PromptsPage> {
                   toolbar: _negativeToolbar(),
                   enableAutocomplete: viewModel.config.enableTagAutocomplete,
                   showTranslation: viewModel.config.showTagTranslations,
-                  tokenUsage: _resolveNegativeTokenUsage(params),
+                  tokenUsageListenable: tokenListenable,
+                  tokenUsageBuilder: () =>
+                      _resolveNegativeTokenUsage(viewModel.params),
                 ),
         ),
       ],

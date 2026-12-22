@@ -101,6 +101,38 @@ class NaiGenerationParams {
     this.img2imgReference,
   });
 
+  /// 除主正/负提示词 ([prompt] / [negativePrompt]) 外，是否存在任意结构性参数差异。
+  /// 新增字段时须同步更新此处，确保工作台参数变更通知不会静默漏发。
+  bool hasStructuralDiff(NaiGenerationParams other) =>
+      model != other.model ||
+      effort != other.effort ||
+      width != other.width ||
+      height != other.height ||
+      steps != other.steps ||
+      scale != other.scale ||
+      cfgRescale != other.cfgRescale ||
+      sampler != other.sampler ||
+      noiseSchedule != other.noiseSchedule ||
+      seed != other.seed ||
+      seedMode != other.seedMode ||
+      seedTiming != other.seedTiming ||
+      nSamples != other.nSamples ||
+      qualityToggle != other.qualityToggle ||
+      qualityPreset != other.qualityPreset ||
+      ucPresetKey != other.ucPresetKey ||
+      transparentBg != other.transparentBg ||
+      prefixPrompt != other.prefixPrompt ||
+      suffixPrompt != other.suffixPrompt ||
+      applyFixedPrompts != other.applyFixedPrompts ||
+      stripBannedWords != other.stripBannedWords ||
+      bannedWords != other.bannedWords ||
+      !identical(characterPrompts, other.characterPrompts) ||
+      characterAiPosition != other.characterAiPosition ||
+      !identical(preciseReferences, other.preciseReferences) ||
+      !identical(vibeReferences, other.vibeReferences) ||
+      normalizeVibeStrength != other.normalizeVibeStrength ||
+      !identical(img2imgReference, other.img2imgReference);
+
   /// 返回给 Agent 前按违禁词开关处理一段文本。
   /// 关闭或列表为空时原样返回。生成请求不使用此方法。
   String textForAgent(String text) {

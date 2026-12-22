@@ -48,6 +48,8 @@ class PreciseReferencePage extends StatefulWidget {
 }
 
 class _PreciseReferencePageState extends State<PreciseReferencePage> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+
   static const Set<String> _imageExtensions = {
     'png',
     'jpg',
@@ -63,6 +65,24 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
   };
 
   bool _isDragging = false;
+  late Listenable _pageListenable;
+
+  Listenable _buildPageListenable() =>
+      Listenable.merge([widget.viewModel, widget.viewModel.workbench]);
+
+  @override
+  void initState() {
+    super.initState();
+    _pageListenable = _buildPageListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant PreciseReferencePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _pageListenable = _buildPageListenable();
+    }
+  }
 
   bool get _isVibeSubTab => widget.viewModel.workbench.referenceSubTab == 1;
   bool get _isImg2ImgSubTab => widget.viewModel.workbench.referenceSubTab == 2;
@@ -260,12 +280,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         children: [
           ListenableBuilder(
             // 保活隐藏页暂停订阅，避免后台重复重建
-            listenable: Listenable.merge([
-              if (TickerMode.valuesOf(context).enabled) ...[
-                widget.viewModel,
-                widget.viewModel.workbench,
-              ],
-            ]),
+            listenable: TickerMode.valuesOf(context).enabled
+                ? _pageListenable
+                : _emptyListenable,
             builder: (context, _) {
               final vm = widget.viewModel;
               final subTab = vm.workbench.referenceSubTab;
