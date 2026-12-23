@@ -652,6 +652,7 @@ white_dress\t420000\t白裙\t\t0
       smallHeap.add(2.0);
       smallHeap.add(5.0);
       expect(smallHeap.toSortedDescending(), [5.0, 2.0]);
+      expect(() => smallHeap.items.add(9.0), throwsUnsupportedError);
     });
   });
 
@@ -659,10 +660,12 @@ white_dress\t420000\t白裙\t\t0
     test(
       'supports typed startup args, request-response, and shutdown',
       () async {
+        var unexpectedExitCount = 0;
         final worker = await IsolateRpcWorker.spawn<int>(
           entryPoint: _testEchoRpcWorkerMain,
           args: 100,
           debugName: 'TestEchoRpcWorker',
+          onUnexpectedExit: () => unexpectedExitCount++,
         );
         expect(worker.isClosed, isFalse);
 
@@ -674,17 +677,46 @@ white_dress\t420000\t白裙\t\t0
           throwsA(isA<StateError>()),
         );
 
-        await worker.shutdown(gracefulTimeout: const Duration(seconds: 2));
+        final shutdownFuture1 = worker.shutdown(
+          gracefulTimeout: const Duration(seconds: 2),
+        );
         expect(worker.isClosed, isTrue);
+        final shutdownFuture2 = worker.shutdown(
+          gracefulTimeout: const Duration(seconds: 2),
+        );
+        expect(identical(shutdownFuture1, shutdownFuture2), isTrue);
+
         await expectLater(
           worker.call<int>(const {'op': 'add', 'value': 1}),
           throwsA(isA<StateError>()),
         );
+        await shutdownFuture1;
+        expect(unexpectedExitCount, 0);
       },
     );
 
     test(
-      'propagates startup failure when worker crashes before handshake',
+      'treats isolate exit during graceful shutdown as expected without onUnexpectedExit',
+      () async {
+        var unexpectedExitCount = 0;
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 0,
+          debugName: 'TestExitOnShutdownWorker',
+          onUnexpectedExit: () => unexpectedExitCount++,
+        );
+
+        await worker.shutdown(
+          shutdownRequest: const {'op': 'exitWithoutReply'},
+          gracefulTimeout: const Duration(seconds: 2),
+        );
+        expect(worker.isClosed, isTrue);
+        expect(unexpectedExitCount, 0);
+      },
+    );
+
+    test(
+      'propagates startup failure as StateError when worker crashes before handshake',
       () async {
         await expectLater(
           IsolateRpcWorker.spawn<void>(
@@ -692,8 +724,37 @@ white_dress\t420000\t白裙\t\t0
             args: null,
             debugName: 'TestCrashingStartupWorker',
           ),
-          throwsA(anything),
+          throwsA(isA<StateError>()),
         );
+      },
+    );
+
+    test(
+      'normalizes uncaught isolate errors to StateError and notifies onUnexpectedExit',
+      () async {
+        final exited = Completer<void>();
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 0,
+          debugName: 'TestUncaughtErrorWorker',
+          onUnexpectedExit: () {
+            if (!exited.isCompleted) exited.complete();
+          },
+        );
+
+        final pending = worker.call<int>(const {'op': 'throwUncaught'});
+        await expectLater(
+          pending,
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('uncaught worker boom'),
+            ),
+          ),
+        );
+        await exited.future.timeout(const Duration(seconds: 5));
+        expect(worker.isClosed, isTrue);
       },
     );
 
@@ -711,7 +772,7 @@ white_dress\t420000\t白裙\t\t0
         );
 
         final pending = worker.call<int>(const {'op': 'crash'});
-        await expectLater(pending, throwsA(anything));
+        await expectLater(pending, throwsA(isA<StateError>()));
         await exited.future.timeout(const Duration(seconds: 5));
         expect(worker.isClosed, isTrue);
       },
@@ -744,6 +805,10 @@ void _testEchoRpcWorkerMain(IsolateRpcInit<int> init) {
       case 'crash':
         receivePort.close();
         Isolate.current.kill(priority: Isolate.immediate);
+      case 'throwUncaught':
+        Future<void>.microtask(() => throw StateError('uncaught worker boom'));
+      case 'exitWithoutReply':
+        receivePort.close();
       case 'shutdown':
         IsolateRpcWorker.replyOk(init.mainSendPort, id, true);
         receivePort.close();

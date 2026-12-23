@@ -286,9 +286,14 @@ class PromptLibraryVectorService {
       db = PromptLibraryVectorSqliteStore.openInMemoryDatabase();
     } else {
       final path = await _resolveDbPath();
+      final dir = Directory(p.dirname(path));
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
       db = PromptLibraryVectorSqliteStore.openDiskDatabase(
         path,
         logScope: 'PromptLibraryVectorService',
+        ensureDirectorySync: false,
       );
     }
     _db = db;

@@ -48,23 +48,49 @@ abstract interface class WorkbenchControllerHost {
 ///   通知参数/提示词/参考/生成坞面板，彻底避免把中间画布与右侧对话流全部唤醒重建；
 /// - 仅在壳层可见属性（角色定位编辑态开关、画布目标宽高比、侧栏参考激活圆点）
 ///   发生变化时，经 [_broadcastShell] 同步触发宿主外壳刷新。
-class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
+class WorkbenchController extends ChangeNotifier
+    with
+        SafeChangeNotifierMixin,
+        _WorkbenchControllerCore,
+        _WorkbenchMetadataMixin,
+        _WorkbenchCharactersMixin,
+        _WorkbenchReferencesMixin,
+        _WorkbenchImg2ImgMixin {
   WorkbenchController({
-    required this._host,
-    required this._configService,
-    required this._repository,
+    required WorkbenchControllerHost host,
+    required ConfigService configService,
+    required NovelAiRepository repository,
     CanvasModeController? canvasMode,
-  }) : _canvasMode = canvasMode ?? CanvasModeController(),
-       _ownsCanvasMode = canvasMode == null {
+  }) {
+    _host = host;
+    _configService = configService;
+    _repository = repository;
+    _canvasMode = canvasMode ?? CanvasModeController();
+    _ownsCanvasMode = canvasMode == null;
     _wasEditingCharacters = _canvasMode.isEditingCharacters;
     _canvasMode.addListener(_onCanvasModeChanged);
   }
 
-  final WorkbenchControllerHost _host;
-  final ConfigService _configService;
-  final NovelAiRepository _repository;
-  final CanvasModeController _canvasMode;
-  final bool _ownsCanvasMode;
+  @override
+  void dispose() {
+    markDisposed();
+    _paramSaveDebounceTimer?.cancel();
+    _paramSaveDebounceTimer = null;
+    _canvasMode.removeListener(_onCanvasModeChanged);
+    if (_ownsCanvasMode) {
+      _canvasMode.dispose();
+    }
+    _promptTextNotifier.dispose();
+    super.dispose();
+  }
+}
+
+mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
+  late final WorkbenchControllerHost _host;
+  late final ConfigService _configService;
+  late final NovelAiRepository _repository;
+  late final CanvasModeController _canvasMode;
+  late final bool _ownsCanvasMode;
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
   final ValueNotifier<int> _promptTextNotifier = ValueNotifier<int>(0);
@@ -83,7 +109,6 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
   final Set<String> _encodingVibeIds = <String>{};
 
   NaiGenerationParams get params => _params;
-  bool get _isAlive => isAlive;
   Listenable get promptTextNotifier => _promptTextNotifier;
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
@@ -292,18 +317,5 @@ class WorkbenchController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (isAlive && _params.model.tokenizerKind == target.tokenizerKind) {
       notifyListeners();
     }
-  }
-
-  @override
-  void dispose() {
-    markDisposed();
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = null;
-    _canvasMode.removeListener(_onCanvasModeChanged);
-    if (_ownsCanvasMode) {
-      _canvasMode.dispose();
-    }
-    _promptTextNotifier.dispose();
-    super.dispose();
   }
 }

@@ -1,6 +1,6 @@
 part of 'chat_session_controller.dart';
 
-extension ChatSessionStreaming on ChatSessionController {
+mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   /// 在对话流运行中排入纠偏（steering）或顺延（follow-up）输入。
   /// 未在运行时返回 false，调用方可退回常规 [sendChatMessage]。
   bool enqueueChatMessage(
@@ -246,6 +246,7 @@ extension ChatSessionStreaming on ChatSessionController {
   }
 
   /// 强行中止当前对话生成与工具执行 (ESC 触发)
+  @override
   Future<void> abortChat() async {
     if (!_isChatStreaming) return;
     final completion = _chatCompletion;
@@ -282,6 +283,7 @@ extension ChatSessionStreaming on ChatSessionController {
   }
 
   /// 从剩余消息中重新聚合本会话各模型用量 (回溯/清空后调用)
+  @override
   void _recomputeSessionUsage() {
     final updatedUsage = <String, TokenUsage>{};
     for (final msg in _harness.messages) {

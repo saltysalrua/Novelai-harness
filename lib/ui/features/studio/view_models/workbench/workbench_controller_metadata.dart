@@ -1,6 +1,6 @@
 part of 'workbench_controller.dart';
 
-extension WorkbenchControllerMetadata on WorkbenchController {
+mixin _WorkbenchMetadataMixin on _WorkbenchControllerCore {
   T? _tryParseMetadataEnum<T>(
     String? raw,
     T Function(String) parser,

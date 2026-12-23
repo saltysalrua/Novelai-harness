@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 /// Generic binary min-heap helper for top-K ranking by numeric score.
 ///
 /// Maintains at most [capacity] highest-scoring items in a min-heap so the
@@ -14,7 +16,7 @@ class TopKMinHeap<T> {
   int get length => _items.length;
   bool get isEmpty => _items.isEmpty;
   bool get isNotEmpty => _items.isNotEmpty;
-  List<T> get items => _items;
+  UnmodifiableListView<T> get items => UnmodifiableListView<T>(_items);
 
   /// Returns whether a candidate with [score] should be inserted into the heap.
   bool accepts(double score) {

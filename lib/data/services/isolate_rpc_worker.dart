@@ -33,8 +33,45 @@ class IsolateRpcWorker {
   final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
   int _nextId = 1;
   bool _closed = false;
+  bool _shuttingDown = false;
+  Future<void>? _shutdownFuture;
+  Completer<Object?>? _shutdownCompleter;
 
-  bool get isClosed => _closed;
+  bool get isClosed => _closed || _shuttingDown;
+
+  static ({Object error, StackTrace? stackTrace}) _normalizeIsolateError(
+    String debugName,
+    Object? rawError,
+  ) {
+    if (rawError is Error) {
+      return (error: rawError, stackTrace: rawError.stackTrace);
+    }
+    if (rawError is Exception) {
+      return (error: rawError, stackTrace: null);
+    }
+    if (rawError is List && rawError.isNotEmpty) {
+      final message = rawError[0]?.toString() ?? 'unknown isolate error';
+      StackTrace? stackTrace;
+      if (rawError.length >= 2 && rawError[1] is String) {
+        final rawStack = (rawError[1] as String).trim();
+        if (rawStack.isNotEmpty) {
+          stackTrace = StackTrace.fromString(rawStack);
+        }
+      }
+      return (
+        error: StateError('$debugName error: $message'),
+        stackTrace: stackTrace,
+      );
+    }
+    return (
+      error: StateError(
+        rawError == null
+            ? '$debugName exited unexpectedly'
+            : '$debugName error: $rawError',
+      ),
+      stackTrace: null,
+    );
+  }
 
   /// Spawns a background isolate using [entryPoint] and waits for its command
   /// [SendPort] handshake.
@@ -52,21 +89,44 @@ class IsolateRpcWorker {
     IsolateRpcWorker? worker;
     var terminatedEarly = false;
     Object? earlyError;
+    StackTrace? earlyStackTrace;
 
-    void handleTermination([Object? err]) {
-      final error = err ?? StateError('$debugName exited unexpectedly');
-      if (!readyCompleter.isCompleted) {
-        readyCompleter.completeError(error);
-      }
+    void handleTermination({Object? rawError, required bool isExit}) {
       final active = worker;
+      if (isExit && active != null && active._shuttingDown) {
+        final shutdownCompleter = active._shutdownCompleter;
+        if (shutdownCompleter != null && !shutdownCompleter.isCompleted) {
+          shutdownCompleter.complete(null);
+        }
+        active._closeInternal(error: StateError('$debugName shut down'));
+        return;
+      }
+
+      final normalized = isExit
+          ? (
+              error: StateError('$debugName exited unexpectedly'),
+              stackTrace: null,
+            )
+          : _normalizeIsolateError(debugName, rawError);
+
+      if (!readyCompleter.isCompleted) {
+        readyCompleter.completeError(normalized.error, normalized.stackTrace);
+      }
       if (active == null) {
         terminatedEarly = true;
-        earlyError ??= error;
+        earlyError ??= normalized.error;
+        earlyStackTrace ??= normalized.stackTrace;
         return;
       }
       if (!active._closed) {
-        active._closeInternal(error: error);
-        onUnexpectedExit?.call();
+        final wasShuttingDown = active._shuttingDown;
+        active._closeInternal(
+          error: normalized.error,
+          stackTrace: normalized.stackTrace,
+        );
+        if (!wasShuttingDown) {
+          onUnexpectedExit?.call();
+        }
       }
     }
 
@@ -94,8 +154,10 @@ class IsolateRpcWorker {
         }
       }
     });
-    exitPort.listen((_) => handleTermination());
-    errorPort.listen(handleTermination);
+    exitPort.listen((_) => handleTermination(isExit: true));
+    errorPort.listen(
+      (Object? err) => handleTermination(rawError: err, isExit: false),
+    );
 
     Isolate? isolate;
     try {
@@ -108,7 +170,12 @@ class IsolateRpcWorker {
       );
       final sendPort = await readyCompleter.future;
       if (terminatedEarly) {
-        throw earlyError ?? StateError('$debugName exited during startup');
+        final error =
+            earlyError ?? StateError('$debugName exited during startup');
+        if (earlyStackTrace != null) {
+          Error.throwWithStackTrace(error, earlyStackTrace!);
+        }
+        throw error;
       }
       worker = IsolateRpcWorker._(
         debugName,
@@ -130,63 +197,86 @@ class IsolateRpcWorker {
 
   /// Sends a request expecting a correlated response from the worker isolate.
   Future<T> call<T>(Map<String, Object?> request) {
-    if (_closed) {
+    if (isClosed) {
       return Future<T>.error(StateError('$debugName is closed'));
     }
+    return _sendRequest<T>(request);
+  }
+
+  Future<T> _sendRequest<T>(
+    Map<String, Object?> request, {
+    bool isShutdown = false,
+  }) {
     final id = _nextId++;
     final completer = Completer<Object?>();
     _pending[id] = completer;
+    if (isShutdown) {
+      _shutdownCompleter = completer;
+    }
     _sendPort.send(<Object?>[id, request]);
     return completer.future.then((value) => value as T);
   }
 
   /// Sends a fire-and-forget notification (no response expected).
   void notify(Map<String, Object?> request) {
-    if (_closed) return;
+    if (isClosed) return;
     _sendPort.send(<Object?>[-1, request]);
   }
 
   /// Shuts down the worker isolate.
   ///
-  /// When [gracefulTimeout] is provided, sends [shutdownRequest] as an RPC call
-  /// and waits up to [gracefulTimeout] before closing ports and killing the
-  /// isolate. Otherwise sends [shutdownRequest] as a fire-and-forget signal and
-  /// terminates immediately.
+  /// Entering [shutdown] immediately marks [isClosed] as `true` to reject
+  /// concurrent requests and deduplicates reentrant [shutdown] calls via an
+  /// idempotent future. When [gracefulTimeout] is provided, sends
+  /// [shutdownRequest] as an RPC call and waits up to [gracefulTimeout] before
+  /// closing ports and killing the isolate; isolate exit during shutdown is
+  /// treated as expected and does not trigger `onUnexpectedExit`.
   Future<void> shutdown({
     Map<String, Object?> shutdownRequest = const <String, Object?>{
       'op': 'shutdown',
     },
     Duration? gracefulTimeout,
     int killPriority = Isolate.immediate,
-  }) async {
-    if (_closed) return;
-    if (gracefulTimeout != null) {
-      try {
-        await call<Object?>(
-          shutdownRequest,
-        ).timeout(gracefulTimeout, onTimeout: () => null);
-      } catch (e, st) {
-        DiagnosticLogger.logError(
-          scope: debugName,
-          operation: 'graceful shutdown',
-          error: e,
-          stackTrace: st,
-        );
+  }) {
+    if (_shutdownFuture != null) return _shutdownFuture!;
+    if (_closed) return Future<void>.value();
+    _shuttingDown = true;
+
+    final future = () async {
+      if (gracefulTimeout != null) {
+        try {
+          await _sendRequest<Object?>(
+            shutdownRequest,
+            isShutdown: true,
+          ).timeout(gracefulTimeout, onTimeout: () => null);
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: debugName,
+            operation: 'graceful shutdown',
+            error: e,
+            stackTrace: st,
+          );
+        } finally {
+          _shutdownCompleter = null;
+        }
+      } else {
+        try {
+          _sendPort.send(<Object?>[-1, shutdownRequest]);
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: debugName,
+            operation: 'send shutdown',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
-    } else {
-      try {
-        _sendPort.send(<Object?>[-1, shutdownRequest]);
-      } catch (e, st) {
-        DiagnosticLogger.logError(
-          scope: debugName,
-          operation: 'send shutdown',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-    _closeInternal(error: StateError('$debugName shut down'));
-    _isolate.kill(priority: killPriority);
+      _closeInternal(error: StateError('$debugName shut down'));
+      _isolate.kill(priority: killPriority);
+    }();
+
+    _shutdownFuture = future;
+    return future;
   }
 
   /// Synchronously notifies shutdown, closes all ports, fails pending calls,
@@ -198,23 +288,34 @@ class IsolateRpcWorker {
     int killPriority = Isolate.beforeNextEvent,
   }) {
     if (_closed) return;
-    try {
-      _sendPort.send(<Object?>[-1, shutdownRequest]);
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: debugName,
-        operation: 'send shutdown signal',
-        error: e,
-        stackTrace: st,
-      );
+    final alreadyShuttingDown = _shuttingDown;
+    _shuttingDown = true;
+    if (!alreadyShuttingDown) {
+      try {
+        _sendPort.send(<Object?>[-1, shutdownRequest]);
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: debugName,
+          operation: 'send shutdown signal',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+    final shutdownCompleter = _shutdownCompleter;
+    _shutdownCompleter = null;
+    if (shutdownCompleter != null && !shutdownCompleter.isCompleted) {
+      shutdownCompleter.complete(null);
     }
     _closeInternal(error: StateError('$debugName disposed'));
     _isolate.kill(priority: killPriority);
   }
 
-  void _closeInternal({required Object error}) {
+  void _closeInternal({required Object error, StackTrace? stackTrace}) {
     if (_closed) return;
     _closed = true;
+    _shuttingDown = true;
+    _shutdownCompleter = null;
     _receivePort.close();
     _exitPort.close();
     _errorPort.close();
@@ -222,7 +323,7 @@ class IsolateRpcWorker {
     _pending.clear();
     for (final completer in pending) {
       if (!completer.isCompleted) {
-        completer.completeError(error);
+        completer.completeError(error, stackTrace);
       }
     }
   }

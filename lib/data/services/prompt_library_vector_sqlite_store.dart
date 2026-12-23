@@ -51,10 +51,13 @@ class PromptLibraryVectorSqliteStore {
   static Database openDiskDatabase(
     String dbPath, {
     String logScope = 'PromptLibraryVectorSqliteStore',
+    bool ensureDirectorySync = true,
   }) {
-    final dir = Directory(p.dirname(dbPath));
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
+    if (ensureDirectorySync) {
+      final dir = Directory(p.dirname(dbPath));
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
     }
     final db = sqlite3.open(dbPath);
     try {

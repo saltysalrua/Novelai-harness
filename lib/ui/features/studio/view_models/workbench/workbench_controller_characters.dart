@@ -1,6 +1,6 @@
 part of 'workbench_controller.dart';
 
-extension WorkbenchControllerCharacters on WorkbenchController {
+mixin _WorkbenchCharactersMixin on _WorkbenchControllerCore {
   void setCharacterPrompts(List<NaiCharacterPrompt> characters) {
     final resetToAiPosition =
         characters.isEmpty ||
@@ -21,7 +21,7 @@ extension WorkbenchControllerCharacters on WorkbenchController {
       _params.characterPrompts.length >= _params.model.maxCharacterPrompts;
 
   void setEditingCharacterPositions(bool editing) {
-    if (!_isAlive || isEditingCharacterPositions == editing) return;
+    if (!isAlive || isEditingCharacterPositions == editing) return;
     _wasEditingCharacters = editing;
     if (editing) {
       _canvasMode.enter(CanvasInteractionMode.characterPosition);

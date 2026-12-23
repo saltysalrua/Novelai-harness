@@ -1,6 +1,6 @@
 part of 'workbench_controller.dart';
 
-extension WorkbenchControllerImg2Img on WorkbenchController {
+mixin _WorkbenchImg2ImgMixin on _WorkbenchControllerCore {
   NaiImg2ImgReference? get img2imgReference => _params.img2imgReference;
   bool get hasEffectiveImg2Img => _params.hasEffectiveImg2Img;
 
@@ -19,7 +19,7 @@ extension WorkbenchControllerImg2Img on WorkbenchController {
   }) async {
     if (bytes.isEmpty) return false;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (!_isAlive) return false;
+    if (!isAlive) return false;
     final prev = _params;
     final prevRef = _params.img2imgReference;
     final next = NaiImg2ImgReference(
@@ -51,7 +51,7 @@ extension WorkbenchControllerImg2Img on WorkbenchController {
   Future<bool> sendImageToImg2Img(NaiGeneratedImage image) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_isAlive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     final fileName = image.localFilePath != null
         ? p.basename(image.localFilePath!)
         : '${image.id}.png';

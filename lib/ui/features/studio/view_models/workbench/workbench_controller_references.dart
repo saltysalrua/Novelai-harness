@@ -1,6 +1,6 @@
 part of 'workbench_controller.dart';
 
-extension WorkbenchControllerReferences on WorkbenchController {
+mixin _WorkbenchReferencesMixin on _WorkbenchControllerCore {
   void setReferenceSubTab(int index) {
     final normalized = index.clamp(0, 2);
     if (_referenceSubTab == normalized) return;
@@ -83,7 +83,7 @@ extension WorkbenchControllerReferences on WorkbenchController {
   }) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_isAlive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     addPreciseReferenceFromBytes(
       bytes,
       fileName: image.localFilePath != null
@@ -172,7 +172,7 @@ extension WorkbenchControllerReferences on WorkbenchController {
       bytes: bytes,
       activeModel: _params.model,
     );
-    if (!_isAlive || parsed.isEmpty) return 0;
+    if (!isAlive || parsed.isEmpty) return 0;
 
     final prev = _params;
     final created = parsed.map((item) {
@@ -235,7 +235,7 @@ extension WorkbenchControllerReferences on WorkbenchController {
   Future<bool> sendImageToVibeTransfer(NaiGeneratedImage image) async {
     final bytes =
         await _host.ensureImageLoaded(image) ?? _host.getImageBytes(image);
-    if (!_isAlive || bytes == null || bytes.isEmpty) return false;
+    if (!isAlive || bytes == null || bytes.isEmpty) return false;
     final fileName = image.localFilePath != null
         ? p.basename(image.localFilePath!)
         : '${image.id}.png';
@@ -323,7 +323,7 @@ extension WorkbenchControllerReferences on WorkbenchController {
         model: model,
         informationExtracted: info,
       );
-      if (!_isAlive) return false;
+      if (!isAlive) return false;
       cacheVibeEncoding(
         vibeId: id,
         model: model,
@@ -333,7 +333,7 @@ extension WorkbenchControllerReferences on WorkbenchController {
       unawaited(_host.refreshAccountInfo());
       return true;
     } catch (e) {
-      if (_isAlive) {
+      if (isAlive) {
         _host.reportError('$e');
       }
       return false;

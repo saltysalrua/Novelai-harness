@@ -1,6 +1,6 @@
 part of 'chat_session_controller.dart';
 
-extension ChatSessionPrompts on ChatSessionController {
+mixin _ChatSessionPromptsMixin on _ChatSessionCore {
   /// 呈现 AI 提问卡片 (内嵌于 AgentCard 对话流中)
   Future<List<String>?> presentQuestionsToUser(
     List<AgentQuestion> questions, {

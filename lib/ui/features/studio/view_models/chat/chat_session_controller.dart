@@ -34,22 +34,60 @@ part 'chat_session_history.dart';
 /// - 高频思考链/正文增量交由 [streamingText] 局部刷新；
 /// - 消息结构变化、会话切换/刷新/回溯、提问卡片、思考块展开与草稿插入仅触发本控制器
 ///   [notifyListeners]，不广播根 `StudioViewModel`，避免左栏与中间画板无关重建。
-class ChatSessionController extends ChangeNotifier {
+class ChatSessionController extends ChangeNotifier
+    with
+        _ChatSessionCore,
+        _ChatSessionStreamingMixin,
+        _ChatSessionPromptsMixin,
+        _ChatSessionHistoryMixin {
   ChatSessionController({
-    required this._host,
-    required this._harness,
-    required this._sessionLog,
-    required this._usageLedger,
-    required this._configService,
-    this._syncChangeBus,
-  });
+    required ChatSessionHost host,
+    required AgentHarness harness,
+    required SessionLogService sessionLog,
+    required UsageLedgerService usageLedger,
+    required ConfigService configService,
+    SyncChangeBus? syncChangeBus,
+  }) {
+    _host = host;
+    _harness = harness;
+    _sessionLog = sessionLog;
+    _usageLedger = usageLedger;
+    _configService = configService;
+    _syncChangeBus = syncChangeBus;
+  }
 
-  final ChatSessionHost _host;
-  final AgentHarness _harness;
-  final SessionLogService _sessionLog;
-  final UsageLedgerService _usageLedger;
-  final ConfigService _configService;
-  final SyncChangeBus? _syncChangeBus;
+  @override
+  void dispose() {
+    _disposed = true;
+    // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
+    final activeQuestion = _activeQuestionPrompt;
+    _activeQuestionPrompt = null;
+    if (activeQuestion != null && !activeQuestion.completer.isCompleted) {
+      activeQuestion.completer.complete(null);
+    }
+    final chatCompletion = _chatCompletion;
+    _chatCompletion = null;
+    if (chatCompletion != null && !chatCompletion.isCompleted) {
+      chatCompletion.complete();
+    }
+    _chatDraftSaveTimer?.cancel();
+    _chatSubscription?.cancel();
+    _streamingText.dispose();
+    super.dispose();
+  }
+}
+
+mixin _ChatSessionCore on ChangeNotifier {
+  late final ChatSessionHost _host;
+  late final AgentHarness _harness;
+  late final SessionLogService _sessionLog;
+  late final UsageLedgerService _usageLedger;
+  late final ConfigService _configService;
+  late final SyncChangeBus? _syncChangeBus;
+
+  Future<void> abortChat();
+  Future<void> refreshSessions({bool notify = true});
+  void _recomputeSessionUsage();
 
   /// 工作台参数时间轴快照账本 (回溯历史时刻时一并回滚生图参数)
   final ParamSnapshotJournal _paramJournal = ParamSnapshotJournal();
@@ -358,25 +396,5 @@ class ChatSessionController extends ChangeNotifier {
   void setChatStreamingForTesting(bool streaming) {
     _isChatStreaming = streaming;
     _broadcastLocal();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
-    final activeQuestion = _activeQuestionPrompt;
-    _activeQuestionPrompt = null;
-    if (activeQuestion != null && !activeQuestion.completer.isCompleted) {
-      activeQuestion.completer.complete(null);
-    }
-    final chatCompletion = _chatCompletion;
-    _chatCompletion = null;
-    if (chatCompletion != null && !chatCompletion.isCompleted) {
-      chatCompletion.complete();
-    }
-    _chatDraftSaveTimer?.cancel();
-    _chatSubscription?.cancel();
-    _streamingText.dispose();
-    super.dispose();
   }
 }
