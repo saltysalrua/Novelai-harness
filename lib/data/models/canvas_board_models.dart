@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show Color, Offset;
+import 'dart:ui' show Color, Offset;
 import 'package:novelai_harness/data/models/image_annotation.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
 

@@ -74,25 +74,25 @@ class _DecodedImageByteLruCache {
 final _DecodedImageByteLruCache _decodedImageByteCache =
     _DecodedImageByteLruCache();
 
-@visibleForTesting
+/// 仅供测试读取当前已解码图片字节 LRU 缓存总字节数。
 int get debugDecodedImageByteCacheTotalBytes =>
     _decodedImageByteCache.totalBytes;
 
-@visibleForTesting
+/// 仅供测试读取当前已解码图片字节 LRU 缓存条目数。
 int get debugDecodedImageByteCacheLength => _decodedImageByteCache.length;
 
-@visibleForTesting
+/// 仅供测试读取当前已解码图片字节 LRU 缓存上限字节数。
 int get debugDecodedImageByteCacheMaxBytes => _decodedImageByteCache.maxBytes;
 
-@visibleForTesting
+/// 仅供测试检查指定键是否存在于已解码图片字节 LRU 缓存中。
 bool debugDecodedImageByteCacheContainsKey(Object key) =>
     _decodedImageByteCache.peek(key) != null;
 
-@visibleForTesting
+/// 仅供测试设置已解码图片字节 LRU 缓存上限字节数。
 void setDecodedImageByteCacheMaxBytesForTesting(int maxBytes) =>
     _decodedImageByteCache.setMaxBytes(maxBytes);
 
-@visibleForTesting
+/// 仅供测试重置已解码图片字节 LRU 缓存。
 void resetDecodedImageByteCacheForTesting() {
   _decodedImageByteCache.clear();
   _decodedImageByteCache.setMaxBytes(_DecodedImageByteLruCache.defaultMaxBytes);

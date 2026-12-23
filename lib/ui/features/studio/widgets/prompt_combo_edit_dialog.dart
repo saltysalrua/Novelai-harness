@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -26,6 +25,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -251,21 +251,15 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
 
   Future<void> _pickLocalImage() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-        withData: true,
+      final file = await widget.viewModel.pickLocalFile(
+        type: PickedFileKind.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+        loadBytes: true,
       );
-      if (!mounted) return;
-      if (result != null && result.files.isNotEmpty) {
-        final file = result.files.first;
-        if (file.bytes != null) {
-          _setPreviewBytes(file.bytes!, path: file.path);
-        } else if (file.path != null) {
-          final bytes = await File(file.path!).readAsBytes();
-          if (!mounted) return;
-          _setPreviewBytes(bytes, path: file.path);
-        }
+      if (!mounted || file == null) return;
+      final bytes = file.bytes;
+      if (bytes != null && bytes.isNotEmpty) {
+        _setPreviewBytes(bytes, path: file.path);
       }
     } catch (e) {
       if (!mounted) return;

@@ -703,8 +703,14 @@ class PromptLibraryVectorService {
             usedVector = true;
           }
         }
-      } catch (_) {
+      } catch (e, st) {
         // 向量召回失败时静默降级至本地词法
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorService',
+          operation: 'hybridSearchVectorRecall',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 
@@ -779,8 +785,14 @@ class PromptLibraryVectorService {
           merged = [...rerankedHead, ...tail];
           usedRerank = true;
         }
-      } catch (_) {
+      } catch (e, st) {
         // Rerank 超时/限流时静默回退 RRF 融合结果
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorService',
+          operation: 'hybridSearchRerank',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 

@@ -1,7 +1,6 @@
-import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -16,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:path/path.dart' as p;
 
 /// 水印设置面板 (Notion 极简风格：侧栏仅展示水印图像、位置胶囊与属性微调，画板联动 2D 交互定位)
 ///
@@ -28,24 +28,35 @@ class WatermarkPadPicker extends StatelessWidget {
   final WatermarkConfig config;
   final ValueChanged<WatermarkConfig> onChanged;
   final StudioViewModel? viewModel;
+  final Future<PickedFilePayload?> Function()? onPickWatermarkImage;
 
   const WatermarkPadPicker({
     super.key,
     required this.config,
     required this.onChanged,
     this.viewModel,
-  });
+    this.onPickWatermarkImage,
+  }) : assert(
+         viewModel != null || onPickWatermarkImage != null,
+         'WatermarkPadPicker requires either viewModel or onPickWatermarkImage',
+       );
 
   Future<void> _pickImage(BuildContext context) async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-      );
-      if (result != null && result.files.single.path != null) {
-        final path = result.files.single.path!;
-        final bytes = await File(path).readAsBytes();
-        onChanged(config.copyWith(imagePath: path, imageBytes: bytes));
+      final picked = onPickWatermarkImage != null
+          ? await onPickWatermarkImage!()
+          : await viewModel?.pickLocalFile(
+              type: PickedFileKind.custom,
+              allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+              loadBytes: true,
+            );
+      if (picked != null && picked.hasBytes) {
+        onChanged(
+          config.copyWith(
+            imagePath: picked.path ?? picked.name,
+            imageBytes: picked.bytes,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {
@@ -282,13 +293,13 @@ class WatermarkPadPicker extends StatelessWidget {
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: const BorderRadius.all(
-                          Radius.circular(6),
+                          Radius.circular(AppRadius.smMd),
                         ),
                         borderSide: BorderSide(color: colors.borderDefault),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: const BorderRadius.all(
-                          Radius.circular(6),
+                          Radius.circular(AppRadius.smMd),
                         ),
                         borderSide: BorderSide(color: colors.primary),
                       ),
@@ -316,6 +327,7 @@ class WatermarkPadPicker extends StatelessWidget {
   Widget _buildImagePickerRow(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final canPickImage = onPickWatermarkImage != null || viewModel != null;
     if (config.imageBytes != null && config.imageBytes!.isNotEmpty) {
       return Container(
         padding: const EdgeInsets.all(8),
@@ -344,7 +356,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 children: [
                   Text(
                     config.imagePath != null
-                        ? config.imagePath!.split(Platform.pathSeparator).last
+                        ? p.basename(config.imagePath!)
                         : l10n.watermarkLoadedImage,
                     style: TextStyle(
                       fontSize: 12,
@@ -362,7 +374,7 @@ class WatermarkPadPicker extends StatelessWidget {
               tooltip: l10n.watermarkChangeImageTooltip,
               size: 30,
               iconSize: 18,
-              onPressed: () => _pickImage(context),
+              onPressed: canPickImage ? () => _pickImage(context) : null,
             ),
             AppIconButton(
               icon: Icons.close_rounded,
@@ -379,7 +391,7 @@ class WatermarkPadPicker extends StatelessWidget {
 
     return AppTactileSurface(
       tier: AppTactileTier.card,
-      onTap: () => _pickImage(context),
+      onTap: canPickImage ? () => _pickImage(context) : null,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       semanticButton: true,

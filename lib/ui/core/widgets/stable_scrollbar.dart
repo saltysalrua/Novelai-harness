@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart'
         SliverMultiBoxAdaptorParentData;
 
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 自研稳定滚动条（不依赖 Flutter 原生 RawScrollbar / ScrollbarPainter）：
@@ -45,7 +46,7 @@ class StableScrollbarState extends State<StableScrollbar>
   static const double _rightMargin = 2.0;
   static const double _minThumbExtent = 24.0;
   static const double _defaultThickness = 6.0;
-  static const Radius _defaultRadius = Radius.circular(4.0);
+  static const Radius _defaultRadius = Radius.circular(AppRadius.sm);
   static const Duration _fadeDuration = AppMotionDurations.scrollGlide;
   static const Duration _fadeDelay = Duration(milliseconds: 900);
 

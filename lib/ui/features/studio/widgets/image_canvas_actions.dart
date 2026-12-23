@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -23,8 +22,6 @@ import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/palette_inspector_dialog.dart';
 import 'package:pasteboard/pasteboard.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 export 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 
@@ -53,17 +50,8 @@ Future<void> copyImageToClipboard(
         (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
       // 原图复制走临时文件路径保留完整 PNG Chunks 元数据；
       // Linux 端 pasteboard 插件未实现 writeImage，同样回退到 writeFiles。
-      final tempDir = await getTemporaryDirectory();
-      unawaited(_pruneOldClipboardRawFiles(tempDir));
-      final tag = raw ? 'raw' : 'img';
-      final tempFile = File(
-        p.join(
-          tempDir.path,
-          'nai_clipboard_${tag}_${DateTime.now().millisecondsSinceEpoch}.png',
-        ),
-      );
-      await tempFile.writeAsBytes(bytes);
-      await Pasteboard.writeFiles([tempFile.path]);
+      final tempPath = await viewModel.stageClipboardTempPng(bytes, raw: raw);
+      await Pasteboard.writeFiles([tempPath]);
     } else {
       await Pasteboard.writeImage(bytes);
     }
@@ -79,46 +67,6 @@ Future<void> copyImageToClipboard(
     success ? label : l10n.canvasCopyImageFailed,
     tone: success ? AppToastTone.success : AppToastTone.error,
   );
-}
-
-Future<void> _pruneOldClipboardRawFiles(Directory tempDir) async {
-  try {
-    final files = <({File file, DateTime modified})>[];
-    await for (final entity in tempDir.list(followLinks: false)) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      if ((!name.startsWith('nai_clipboard_raw_') &&
-              !name.startsWith('nai_clipboard_img_')) ||
-          !name.endsWith('.png')) {
-        continue;
-      }
-      try {
-        final stat = await entity.stat();
-        files.add((file: entity, modified: stat.modified));
-      } catch (_) {}
-    }
-    if (files.length <= 2) return;
-    files.sort((a, b) => b.modified.compareTo(a.modified));
-    for (final stale in files.skip(2)) {
-      try {
-        await stale.file.delete();
-      } catch (_) {}
-    }
-  } catch (_) {}
-}
-
-Future<Uint8List?> _readPickedFileBytes(PlatformFile file) async {
-  final inMemory = file.bytes;
-  if (inMemory != null && inMemory.isNotEmpty) return inMemory;
-  final path = file.path;
-  if (path != null && path.isNotEmpty) {
-    final f = File(path);
-    if (await f.exists()) {
-      final diskBytes = await f.readAsBytes();
-      if (diskBytes.isNotEmpty) return diskBytes;
-    }
-  }
-  return null;
 }
 
 /// 弹出图片动作选择弹窗并执行选定动作 (全局 Ctrl+V 粘贴与画板拖拽导入共用单一事实源)
@@ -261,15 +209,13 @@ Future<void> pickAndImportImage(
   VoidCallback? onSwitchToStudioPanel,
 }) async {
   try {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
-      allowMultiple: false,
-      withData: true,
+    final file = await viewModel.pickLocalFile(
+      type: PickedFileKind.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
+      loadBytes: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = await _readPickedFileBytes(file);
+    if (file == null) return;
+    final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
       if (context.mounted) {
         showCanvasSnackBar(
@@ -306,15 +252,13 @@ Future<void> pickAndImportImageForInpaint(
   StudioViewModel viewModel,
 ) async {
   try {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
-      allowMultiple: false,
-      withData: true,
+    final file = await viewModel.pickLocalFile(
+      type: PickedFileKind.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
+      loadBytes: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = await _readPickedFileBytes(file);
+    if (file == null) return;
+    final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) return;
 
     final ok = await viewModel.inpaint.sendBytes(bytes, fileName: file.name);
@@ -342,15 +286,13 @@ Future<void> pickAndImportReferenceImage(
   StudioViewModel viewModel, {
   Offset? dropPosition,
 }) async {
-  final result = await FilePicker.platform.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-    allowMultiple: false,
-    withData: true,
+  final file = await viewModel.pickLocalFile(
+    type: PickedFileKind.custom,
+    allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+    loadBytes: true,
   );
-  if (result == null || result.files.isEmpty) return;
-  final file = result.files.first;
-  final bytes = await _readPickedFileBytes(file);
+  if (file == null) return;
+  final bytes = file.bytes;
   if (bytes == null || bytes.isEmpty) return;
 
   await viewModel.board.importReferenceImageFromBytes(
@@ -372,15 +314,13 @@ Future<void> pickAndInspectImageMetadata(
   StudioViewModel viewModel,
 ) async {
   try {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-      allowMultiple: false,
-      withData: true,
+    final file = await viewModel.pickLocalFile(
+      type: PickedFileKind.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      loadBytes: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = await _readPickedFileBytes(file);
+    if (file == null) return;
+    final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
       if (context.mounted) {
         showCanvasSnackBar(
@@ -484,17 +424,18 @@ Future<void> exportImageToCustomDirectory(
           debugPrint('MediaStore 导出失败，回退 SAF: $error');
         }
       }
-      final savedPath = await FilePicker.platform.saveFile(
+      final savedPath = await viewModel.saveLocalFileBytes(
         fileName: viewModel.canvas.resolveExportFileName(image),
         bytes: bytes,
-        type: FileType.image,
+        isMobile: true,
+        type: PickedFileKind.image,
       );
       if (!context.mounted || savedPath == null) return;
       showCanvasSnackBar(context, context.l10n.canvasSavedImage(savedPath));
       return;
     }
 
-    final selectedDir = await FilePicker.platform.getDirectoryPath();
+    final selectedDir = await viewModel.pickLocalDirectory();
     if (selectedDir == null || selectedDir.isEmpty) return;
 
     final ok = await viewModel.canvas.exportImageToDirectory(

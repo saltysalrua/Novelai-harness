@@ -64,22 +64,16 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
 
   Future<void> _pickPreciseRefFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      final files = await widget.viewModel.pickLocalFiles(
+        type: PickedFileKind.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
         allowMultiple: true,
-        withData: true,
+        loadBytes: true,
       );
-      if (!mounted || result == null || result.files.isEmpty) return;
+      if (!mounted || files.isEmpty) return;
       final added = <_DraftPreciseRef>[];
-      for (final file in result.files) {
-        Uint8List? bytes = file.bytes;
-        if ((bytes == null || bytes.isEmpty) &&
-            file.path != null &&
-            file.path!.isNotEmpty) {
-          final f = File(file.path!);
-          if (await f.exists()) bytes = await f.readAsBytes();
-        }
+      for (final file in files) {
+        final bytes = file.bytes;
         if (bytes == null || bytes.isEmpty) continue;
         added.add(
           _DraftPreciseRef(
@@ -103,9 +97,9 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
 
   Future<void> _pickVibeRefFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: [
+      final files = await widget.viewModel.pickLocalFiles(
+        type: PickedFileKind.custom,
+        allowedExtensions: const [
           'png',
           'jpg',
           'jpeg',
@@ -114,18 +108,12 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
           'naiv4vibebundle',
         ],
         allowMultiple: true,
-        withData: true,
+        loadBytes: true,
       );
-      if (!mounted || result == null || result.files.isEmpty) return;
+      if (!mounted || files.isEmpty) return;
       final added = <_DraftVibeRef>[];
-      for (final file in result.files) {
-        Uint8List? bytes = file.bytes;
-        if ((bytes == null || bytes.isEmpty) &&
-            file.path != null &&
-            file.path!.isNotEmpty) {
-          final f = File(file.path!);
-          if (await f.exists()) bytes = await f.readAsBytes();
-        }
+      for (final file in files) {
+        final bytes = file.bytes;
         if (bytes == null || bytes.isEmpty) continue;
         final parsed = await widget.viewModel.workbench.parseImportedVibeFile(
           fileName: file.name,
@@ -262,7 +250,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
     final ImageProvider? thumb = draft.pendingBytes != null
         ? MemoryImage(draft.pendingBytes!)
         : (savedPath != null && savedPath.isNotEmpty
-              ? FileImage(File(savedPath))
+              ? localFileImageProvider(savedPath)
               : null);
 
     return Container(
@@ -418,7 +406,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
     final ImageProvider? thumb = draft.displayBytes != null
         ? MemoryImage(draft.displayBytes!)
         : (displayPath != null && displayPath.isNotEmpty
-              ? FileImage(File(displayPath))
+              ? localFileImageProvider(displayPath)
               : null);
     final hasRawSource =
         (draft.pendingRawBytes != null && draft.pendingRawBytes!.isNotEmpty) ||

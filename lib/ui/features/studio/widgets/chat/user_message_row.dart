@@ -124,10 +124,10 @@ class UserMessageRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: colors.mutedBackground.withValues(alpha: 0.85),
                 borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(6),
-                  bottomLeft: Radius.circular(18),
-                  bottomRight: Radius.circular(18),
+                  topLeft: Radius.circular(AppRadius.bubble),
+                  topRight: Radius.circular(AppRadius.smMd),
+                  bottomLeft: Radius.circular(AppRadius.bubble),
+                  bottomRight: Radius.circular(AppRadius.bubble),
                 ),
               ),
               child: Column(

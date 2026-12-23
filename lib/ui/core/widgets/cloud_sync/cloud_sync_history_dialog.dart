@@ -1,4 +1,4 @@
-part of '../cloud_sync_diff_dialog.dart';
+part of 'cloud_sync_diff_dialog.dart';
 
 /// 同步历史记录与历次 Diff 回看弹窗（对齐设置页圆角画布风格，右上角关闭、无冗余底栏）
 class CloudSyncHistoryDialog extends StatefulWidget {

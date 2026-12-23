@@ -4,6 +4,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
@@ -359,7 +360,14 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
       if (mounted) {
         showCanvasSnackBar(context, context.l10n.boardPastedImage);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'FreeformAnnotationBoard',
+        operation: 'pasteClipboardImage',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   @override

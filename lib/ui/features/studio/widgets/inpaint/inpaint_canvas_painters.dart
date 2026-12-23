@@ -119,7 +119,10 @@ class _BrushCursorPainter extends CustomPainter {
           height: tp.height + 6,
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(pillRect, const Radius.circular(8)),
+          RRect.fromRectAndRadius(
+            pillRect,
+            const Radius.circular(AppRadius.md),
+          ),
           Paint()..color = Colors.black.withValues(alpha: 0.72),
         );
         tp.paint(canvas, Offset(pillRect.left + 6, pillRect.top + 3));

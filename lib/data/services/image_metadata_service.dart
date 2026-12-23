@@ -118,7 +118,14 @@ class ImageMetadataService {
       if (decoded != null && decoded.textData != null) {
         return _decodeFromTextData(decoded.textData!);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'ImageMetadataService',
+        operation: 'parseNonPngMetadata',
+        error: e,
+        stackTrace: st,
+      );
+    }
     return null;
   }
 
@@ -602,7 +609,14 @@ class ImageMetadataService {
           rawJson: promptJson,
         );
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'ImageMetadataService',
+        operation: 'parseComfyUiMetadata',
+        error: e,
+        stackTrace: st,
+      );
+    }
     return null;
   }
 
@@ -634,7 +648,14 @@ class ImageMetadataService {
         software: 'InvokeAI',
         rawJson: sd,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'ImageMetadataService',
+        operation: 'parseInvokeAiMetadata',
+        error: e,
+        stackTrace: st,
+      );
+    }
     return null;
   }
 

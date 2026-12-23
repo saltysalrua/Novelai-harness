@@ -1,8 +1,9 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -234,16 +235,24 @@ class _SemanticSearchSettingsSectionState
       if (!mounted) return;
       _draft.setInstalledDanbooruPack(info != null);
       setState(() => _danbooruIndexInfo = info);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'SemanticSearchSettingsSection',
+        operation: 'refreshDanbooruIndexInfo',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<void> _importDanbooruVectorPack() async {
     if (_danbooruIndexBusy) return;
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
+    final picked = await _controller.pickLocalFile(
+      type: PickedFileKind.custom,
       allowedExtensions: const ['nhvec', 'gz'],
+      loadBytes: false,
     );
-    final filePath = picked?.files.single.path;
+    final filePath = picked?.path;
     if (filePath == null || filePath.isEmpty || !mounted) return;
     setState(() {
       _danbooruIndexBusy = true;
@@ -318,7 +327,14 @@ class _SemanticSearchSettingsSectionState
       final stats = await loader(_draft.toConfig());
       if (!mounted) return;
       setState(() => _vectorStats = stats);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'SemanticSearchSettingsSection',
+        operation: 'refreshVectorStats',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<void> _testEmbedding() async {

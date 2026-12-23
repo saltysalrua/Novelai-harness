@@ -18,7 +18,55 @@ mixin _StudioCore on ChangeNotifier {
   late final NovelAiRepository _repository;
   late final bool _ownsRepository;
   late final SkillPackageService _skillPackageService;
+  late final LocalFilePickerService _filePickerService;
   late final McpManager _mcpManager;
+
+  Future<PickedFilePayload?> pickLocalFile({
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    bool loadBytes = true,
+  }) => _filePickerService.pickFile(
+    type: type,
+    allowedExtensions: allowedExtensions,
+    loadBytes: loadBytes,
+  );
+
+  Future<List<PickedFilePayload>> pickLocalFiles({
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    bool allowMultiple = true,
+    bool loadBytes = true,
+  }) => _filePickerService.pickFiles(
+    type: type,
+    allowedExtensions: allowedExtensions,
+    allowMultiple: allowMultiple,
+    loadBytes: loadBytes,
+  );
+
+  Future<String?> pickLocalDirectory({String? dialogTitle}) =>
+      _filePickerService.pickDirectory(dialogTitle: dialogTitle);
+
+  Future<String?> saveLocalFileBytes({
+    required String fileName,
+    required Uint8List bytes,
+    required bool isMobile,
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    String? dialogTitle,
+  }) => _filePickerService.saveFileBytes(
+    fileName: fileName,
+    bytes: bytes,
+    isMobile: isMobile,
+    type: type,
+    allowedExtensions: allowedExtensions,
+    dialogTitle: dialogTitle,
+  );
+
+  Future<Uint8List?> readLocalFileBytes(String path) =>
+      _filePickerService.readFileBytes(path);
+
+  Future<String> stageClipboardTempPng(Uint8List bytes, {required bool raw}) =>
+      _filePickerService.stageClipboardTempPng(bytes, raw: raw);
   final ValueNotifier<int> mcpStateNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> notificationNotifier = ValueNotifier<int>(0);
   Future<void> _skillWriteQueue = Future<void>.value();

@@ -15,6 +15,7 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion;
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -23,6 +24,7 @@ import 'package:novelai_harness/data/services/cloud_sync_service.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
 import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
+import 'package:novelai_harness/data/services/local_file_picker_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
@@ -103,8 +105,10 @@ class StudioViewModel extends ChangeNotifier
     PromptLibrarySyncService? promptLibrarySyncService,
     CloudSyncService? cloudSyncService,
     SkillPackageService? skillPackageService,
+    LocalFilePickerService? filePickerService,
     String? sessionLogBaseDir,
   }) {
+    _filePickerService = filePickerService ?? LocalFilePickerService.instance;
     _configService = configService ?? ConfigService.shared;
     _initialConfig = initialConfig;
     if (initialConfig != null) {

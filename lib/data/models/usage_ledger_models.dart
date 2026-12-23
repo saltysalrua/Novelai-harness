@@ -1,6 +1,8 @@
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 
+export 'package:novelai_harness/core/harness/types.dart' show TokenUsage;
+
 /// 账单统计周期 (纯结构化枚举，UI 文案由 l10n billPeriod* 词条接管)
 enum BillPeriod { today, last7d, last30d, all }
 

@@ -1,4 +1,4 @@
-part of '../cloud_sync_diff_dialog.dart';
+part of 'cloud_sync_diff_dialog.dart';
 
 class _ScopeGroupHeader extends StatelessWidget {
   final String title;
