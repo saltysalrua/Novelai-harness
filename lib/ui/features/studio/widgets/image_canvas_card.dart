@@ -505,22 +505,32 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                         onSentToInpaint: widget.onSentToInpaint,
                       ),
                     if (!widget.compact)
-                      CanvasCollapsedLeftOverlay(
-                        viewModel: viewModel,
-                        collapsedDockController: _collapsedDockController,
-                        collapsedDockCurve: _collapsedDockCurve,
-                        showExpandOnly:
-                            isInpaintTab || isEditingPositions || isAnnotating,
+                      Positioned(
+                        top: 18,
+                        left: 18,
+                        child: CanvasCollapsedLeftOverlay(
+                          viewModel: viewModel,
+                          collapsedDockController: _collapsedDockController,
+                          collapsedDockCurve: _collapsedDockCurve,
+                          showExpandOnly:
+                              isInpaintTab ||
+                              isEditingPositions ||
+                              isAnnotating,
+                        ),
                       ),
-                    CanvasUnseenLatestOverlay(
+                    Positioned(
                       top: widget.compact ? compactTopReserve : 18,
-                      visible:
-                          viewModel.canvas.hasUnseenLatest &&
-                          gallery.isNotEmpty &&
-                          !isEditingPositions &&
-                          !isAnnotating,
-                      onViewLatest: _viewLatest,
-                      onDismiss: viewModel.canvas.dismissUnseenBanner,
+                      left: 0,
+                      right: 0,
+                      child: CanvasUnseenLatestOverlay(
+                        visible:
+                            viewModel.canvas.hasUnseenLatest &&
+                            gallery.isNotEmpty &&
+                            !isEditingPositions &&
+                            !isAnnotating,
+                        onViewLatest: _viewLatest,
+                        onDismiss: viewModel.canvas.dismissUnseenBanner,
+                      ),
                     ),
                   ],
                 ),
@@ -529,39 +539,50 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   !isEditingPositions &&
                   !isAnnotating &&
                   !isInpaintTab)
-                CanvasTopOverlayWrapper(
-                  historyController: _historyController,
-                  compact: widget.compact,
-                  child: widget.topOverlay!,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: CanvasTopOverlayWrapper(
+                    historyController: _historyController,
+                    compact: widget.compact,
+                    child: widget.topOverlay!,
+                  ),
                 ),
-              CanvasHistoryButtonOverlay(
+              Positioned(
                 top: widget.compact ? compactTopReserve : 18,
                 right: widget.compact ? 12 : 18,
-                revealListenable: _buttonRevealListenable,
-                historyController: _historyController,
-                buttonController: _buttonController,
-                buttonCurve: _buttonCurve,
-                showButton: showButton,
-                reduceMotion: _reduceMotion,
-                tickerEnabled: _tickerEnabled,
-                buttonRevealThreshold: _buttonRevealThreshold,
-                onOpenHistory: () => _setHistoryOpen(true),
+                child: CanvasHistoryButtonOverlay(
+                  revealListenable: _buttonRevealListenable,
+                  historyController: _historyController,
+                  buttonController: _buttonController,
+                  buttonCurve: _buttonCurve,
+                  showButton: showButton,
+                  reduceMotion: _reduceMotion,
+                  tickerEnabled: _tickerEnabled,
+                  buttonRevealThreshold: _buttonRevealThreshold,
+                  onOpenHistory: () => _setHistoryOpen(true),
+                ),
               ),
               if (widget.compact)
-                CanvasHistoryScrimOverlay(
-                  historyController: _historyController,
-                  onDismiss: () => _setHistoryOpen(false),
+                Positioned.fill(
+                  child: CanvasHistoryScrimOverlay(
+                    historyController: _historyController,
+                    onDismiss: () => _setHistoryOpen(false),
+                  ),
                 ),
-              CanvasHistoryTrayOverlay(
+              Positioned(
                 top: widget.compact ? compactTrayTop : 18,
                 right: widget.compact ? 12 : 18,
                 width: trayWidth,
-                historyController: _historyController,
-                historyOpacityCurve: _historyOpacityCurve,
-                targetShowSidebar: _targetShowSidebar,
-                reduceMotion: _reduceMotion,
-                tickerEnabled: _tickerEnabled,
-                sidebarChild: sidebarChild,
+                child: CanvasHistoryTrayOverlay(
+                  historyController: _historyController,
+                  historyOpacityCurve: _historyOpacityCurve,
+                  targetShowSidebar: _targetShowSidebar,
+                  reduceMotion: _reduceMotion,
+                  tickerEnabled: _tickerEnabled,
+                  sidebarChild: sidebarChild,
+                ),
               ),
               AppDropTargetOverlay(
                 isDragging: _isDraggingOver,

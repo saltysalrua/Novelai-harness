@@ -32,22 +32,27 @@ class CanvasBottomOverlays extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (compact) {
-      return Positioned(
-        bottom: compactBottomSafe + 26,
-        left: 12,
-        right: 12,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: MobileStudioFloatingDock(
-              viewModel: viewModel,
-              selectedImage: selectedImage,
-              activeComposerTab: activeComposerTab,
-              onOpenComposer: onOpenComposer,
-              onInpaintPressed: onSentToInpaint,
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            bottom: compactBottomSafe + 26,
+            left: 12,
+            right: 12,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: MobileStudioFloatingDock(
+                  viewModel: viewModel,
+                  selectedImage: selectedImage,
+                  activeComposerTab: activeComposerTab,
+                  onOpenComposer: onOpenComposer,
+                  onInpaintPressed: onSentToInpaint,
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       );
     }
 
@@ -120,67 +125,60 @@ class CanvasCollapsedLeftOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      top: 18,
-      left: 18,
-      child: AnimatedBuilder(
-        animation: collapsedDockController,
-        builder: (context, innerChild) {
-          final t = collapsedDockCurve.value.clamp(0.0, 1.0);
-          if (t <= 0.001) {
-            return const SizedBox.shrink();
-          }
-          final isCollapsed = viewModel.layout.isLeftSidebarCollapsed;
-          final interactive =
-              isCollapsed && collapsedDockController.isCompleted;
-          return IgnorePointer(
-            ignoring: !isCollapsed,
-            child: TooltipVisibility(
-              visible: interactive,
-              child: Opacity(
-                opacity: t,
-                child: Transform.translate(
-                  offset: Offset(-8.0 * (1.0 - t), 0),
-                  child: Transform.scale(
-                    scale: 0.94 + 0.06 * t,
-                    alignment: Alignment.centerLeft,
-                    child: innerChild!,
-                  ),
+    return AnimatedBuilder(
+      animation: collapsedDockController,
+      builder: (context, innerChild) {
+        final t = collapsedDockCurve.value.clamp(0.0, 1.0);
+        if (t <= 0.001) {
+          return const SizedBox.shrink();
+        }
+        final isCollapsed = viewModel.layout.isLeftSidebarCollapsed;
+        final interactive = isCollapsed && collapsedDockController.isCompleted;
+        return IgnorePointer(
+          ignoring: !isCollapsed,
+          child: TooltipVisibility(
+            visible: interactive,
+            child: Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(-8.0 * (1.0 - t), 0),
+                child: Transform.scale(
+                  scale: 0.94 + 0.06 * t,
+                  alignment: Alignment.centerLeft,
+                  child: innerChild!,
                 ),
               ),
             ),
-          );
-        },
-        child: showExpandOnly
-            ? AppIconButton(
-                key: const Key('canvas_expand_sidebar_button'),
-                icon: Icons.keyboard_double_arrow_right_rounded,
-                size: 36,
-                iconSize: 19,
-                radius: AppRadius.pill,
-                variant: AppIconButtonVariant.glass,
-                tooltip: context.l10n.sidebarExpandTooltip,
-                onPressed: () {
-                  Tooltip.dismissAllToolTips();
-                  viewModel.layout.toggleLeftSidebarCollapsed();
-                },
-              )
-            : CanvasCollapsedQuickDock(viewModel: viewModel),
-      ),
+          ),
+        );
+      },
+      child: showExpandOnly
+          ? AppIconButton(
+              key: const Key('canvas_expand_sidebar_button'),
+              icon: Icons.keyboard_double_arrow_right_rounded,
+              size: 36,
+              iconSize: 19,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.glass,
+              tooltip: context.l10n.sidebarExpandTooltip,
+              onPressed: () {
+                Tooltip.dismissAllToolTips();
+                viewModel.layout.toggleLeftSidebarCollapsed();
+              },
+            )
+          : CanvasCollapsedQuickDock(viewModel: viewModel),
     );
   }
 }
 
 /// 顶部浮动：新图片生成提示气泡
 class CanvasUnseenLatestOverlay extends StatelessWidget {
-  final double top;
   final bool visible;
   final VoidCallback onViewLatest;
   final VoidCallback onDismiss;
 
   const CanvasUnseenLatestOverlay({
     super.key,
-    required this.top,
     required this.visible,
     required this.onViewLatest,
     required this.onDismiss,
@@ -188,22 +186,17 @@ class CanvasUnseenLatestOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      top: top,
-      left: 0,
-      right: 0,
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: Center(
-          child: AppPanelReveal(
-            visible: visible,
-            animateSize: false,
-            enableBlur: false,
-            slideOffset: -AppMotionDistances.base,
-            child: UnseenLatestBanner(
-              onViewLatest: onViewLatest,
-              onDismiss: onDismiss,
-            ),
+    return IgnorePointer(
+      ignoring: !visible,
+      child: Center(
+        child: AppPanelReveal(
+          visible: visible,
+          animateSize: false,
+          enableBlur: false,
+          slideOffset: -AppMotionDistances.base,
+          child: UnseenLatestBanner(
+            onViewLatest: onViewLatest,
+            onDismiss: onDismiss,
           ),
         ),
       ),

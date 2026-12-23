@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -150,7 +149,7 @@ class LocalFilePickerService {
     required bool raw,
   }) async {
     final tempDir = await _getTemporaryDirectory();
-    unawaited(pruneOldClipboardTempFiles(tempDir));
+    await pruneOldClipboardTempFiles(tempDir);
     final tag = raw ? 'raw' : 'img';
     final tempFile = File(
       p.join(

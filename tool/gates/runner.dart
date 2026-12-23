@@ -12,7 +12,7 @@ const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 String get _cloudflareBiomeBinPath =>
     '$kCloudflareDir/node_modules/.bin/${Platform.isWindows ? 'biome.cmd' : 'biome'}';
 
-late DateTime scriptStart;
+DateTime scriptStart = DateTime.now();
 Process? activeProcess;
 
 Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {

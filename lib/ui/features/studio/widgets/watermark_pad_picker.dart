@@ -36,7 +36,10 @@ class WatermarkPadPicker extends StatelessWidget {
     required this.onChanged,
     this.viewModel,
     this.onPickWatermarkImage,
-  });
+  }) : assert(
+         viewModel != null || onPickWatermarkImage != null,
+         'WatermarkPadPicker requires either viewModel or onPickWatermarkImage',
+       );
 
   Future<void> _pickImage(BuildContext context) async {
     try {
@@ -324,6 +327,7 @@ class WatermarkPadPicker extends StatelessWidget {
   Widget _buildImagePickerRow(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final canPickImage = onPickWatermarkImage != null || viewModel != null;
     if (config.imageBytes != null && config.imageBytes!.isNotEmpty) {
       return Container(
         padding: const EdgeInsets.all(8),
@@ -370,7 +374,7 @@ class WatermarkPadPicker extends StatelessWidget {
               tooltip: l10n.watermarkChangeImageTooltip,
               size: 30,
               iconSize: 18,
-              onPressed: () => _pickImage(context),
+              onPressed: canPickImage ? () => _pickImage(context) : null,
             ),
             AppIconButton(
               icon: Icons.close_rounded,
@@ -387,7 +391,7 @@ class WatermarkPadPicker extends StatelessWidget {
 
     return AppTactileSurface(
       tier: AppTactileTier.card,
-      onTap: () => _pickImage(context),
+      onTap: canPickImage ? () => _pickImage(context) : null,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       semanticButton: true,

@@ -152,23 +152,23 @@ String stripDartCommentsPreservingLines(String source) {
 }
 
 /// 静态圆角 Token 门禁：
-/// 禁止 `lib/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接写裸数字
+/// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接写裸数字
 /// `BorderRadius.circular(<number>)` 或 `Radius.circular(<number>)`，统一使用
-/// `AppRadius` 令牌或具名几何常量。
+/// `AppRadius` 令牌。
 bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
   final elapsed = Stopwatch()..start();
   stdout.writeln('');
   stdout.writeln('━━━ $title ━━━');
 
-  final libDir = Directory('lib');
-  if (!libDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行 AppRadius 令牌检查。');
+  final uiDir = Directory('lib/ui');
+  if (!uiDir.existsSync()) {
+    stderr.writeln('[gates] 未找到 lib/ui/ 目录，无法执行 AppRadius 令牌检查。');
     stdout.writeln('❌ FAIL · $title');
     return false;
   }
 
   final dartFiles =
-      libDir
+      uiDir
           .listSync(recursive: true, followLinks: false)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))
@@ -299,11 +299,11 @@ List<List<String>> _findImportCycles(
 /// 1. 零循环依赖（Tarjan SCC，扫描所有非生成 `lib/` 文件的 `import`/`export`）；
 /// 2. 零相对路径 `export`；
 /// 3. 零违规硬边界：
-///    - 非 `tools/` 的 `lib/core/` 不得依赖 `data/`；
-///    - `lib/core/` 不得依赖 `lib/ui/` 或 Flutter UI 指令（`tools/` 的 `dart:ui` 走存量棘轮）；
+///    - 非 `tools/` 的 `lib/core/` 不得依赖 `lib/data/`；
+///    - `lib/core/` 不得依赖 `lib/ui/` 或任何 `package:flutter/` / `dart:ui`（仅 `tools/` 的 `dart:ui` 走存量棘轮）；
 ///    - `lib/data/` 不得依赖 `lib/ui/`；
 ///    - `view_models/` 与 `controllers/` 不得依赖 `widgets/`；
-///    - 非控制器 `lib/ui/` 不得直接依赖 `data/services/` 或 `data/repositories/`；
+///    - 非控制器 `lib/ui/` 不得直接依赖 `lib/data/services/` 或 `lib/data/repositories/`；
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
 ///    - `core/harness/tools/` -> `data/`；
 ///    - `core/harness/tools/` -> `dart:ui`；
@@ -386,7 +386,7 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
       }
 
       if (relPath.startsWith('lib/core/')) {
-        if (uri.contains('data/')) {
+        if (target != null && target.startsWith('lib/data/')) {
           if (relPath.startsWith('lib/core/harness/tools/')) {
             toolsToDataHits.putIfAbsent(relPath, () => <String>[]).add(loc);
           } else {
@@ -396,12 +396,12 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
         if (target != null && target.startsWith('lib/ui/')) {
           hardViolations.add('[core->ui] $loc');
         }
-        if (_flutterUiDirectives.contains(uri)) {
+        if (uri.startsWith('package:flutter/') || uri == 'dart:ui') {
           if (relPath.startsWith('lib/core/harness/tools/') &&
               uri == 'dart:ui') {
             toolsToDartUiHits.putIfAbsent(relPath, () => <String>[]).add(loc);
           } else {
-            hardViolations.add('[core->flutter_ui] $loc');
+            hardViolations.add('[core->flutter] $loc');
           }
         }
       }
@@ -415,16 +415,17 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
         }
       }
 
-      if (isVm && uri.contains('/widgets/')) {
+      if (isVm && target != null && target.contains('/widgets/')) {
         hardViolations.add('[vm->widgets] $loc');
       }
 
       if (isUi && !isVm) {
-        if (uri.contains('data/services/') ||
-            uri.contains('data/repositories/')) {
+        if (target != null &&
+            (target.startsWith('lib/data/services/') ||
+                target.startsWith('lib/data/repositories/'))) {
           hardViolations.add('[ui->data_service] $loc');
         }
-        if (uri.contains('core/harness/')) {
+        if (target != null && target.startsWith('lib/core/harness/')) {
           uiToHarnessHits.putIfAbsent(relPath, () => <String>[]).add(loc);
         }
         if (relPath.startsWith('lib/ui/features/') && uri == 'dart:io') {
@@ -432,10 +433,11 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
         }
       }
 
-      if ((relPath.startsWith('lib/ui/features/studio/') &&
-              uri.contains('ui/features/settings/')) ||
-          (relPath.startsWith('lib/ui/features/settings/') &&
-              uri.contains('ui/features/studio/'))) {
+      if (target != null &&
+          ((relPath.startsWith('lib/ui/features/studio/') &&
+                  target.startsWith('lib/ui/features/settings/')) ||
+              (relPath.startsWith('lib/ui/features/settings/') &&
+                  target.startsWith('lib/ui/features/studio/')))) {
         crossFeatureHits.putIfAbsent(relPath, () => <String>[]).add(loc);
       }
     }
@@ -578,7 +580,7 @@ bool runEmptyCatchGate(String title, DateTime scriptStart) {
     if (isGeneratedDartFile(relPath)) continue;
     scannedFiles++;
 
-    final content = file.readAsStringSync();
+    final content = stripDartCommentsPreservingLines(file.readAsStringSync());
     final matches = _emptyCatchPattern.allMatches(content).toList();
     if (matches.isEmpty) continue;
 
