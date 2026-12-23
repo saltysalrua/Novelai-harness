@@ -601,20 +601,22 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           maxDimension: kVisionImageMaxSide,
           whiteBackground: true,
         );
-        messageImages.add(
-          AgentMessageImage(
-            base64: base64Encode(renderRes.bytes),
-            mimeType: 'image/png',
-          ),
+        if (!isAlive) return;
+        final overlayImage = await AgentMessageImage.fromBytesAsync(
+          bytes: renderRes.bytes,
+          mimeType: 'image/png',
         );
+        if (!isAlive) return;
+        messageImages.add(overlayImage);
       } catch (_) {
         final payload = await compressVisionImage(mainBytes);
-        messageImages.add(
-          AgentMessageImage(
-            base64: base64Encode(payload.bytes),
-            mimeType: payload.mimeType,
-          ),
+        if (!isAlive) return;
+        final fallbackImage = await AgentMessageImage.fromBytesAsync(
+          bytes: payload.bytes,
+          mimeType: payload.mimeType,
         );
+        if (!isAlive) return;
+        messageImages.add(fallbackImage);
       }
     }
 
@@ -632,12 +634,13 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           refNode.image.uint8Bytes;
       if (!isAlive) return;
       final payload = await compressVisionImage(refBytes);
-      messageImages.add(
-        AgentMessageImage(
-          base64: base64Encode(payload.bytes),
-          mimeType: payload.mimeType,
-        ),
+      if (!isAlive) return;
+      final refImage = await AgentMessageImage.fromBytesAsync(
+        bytes: payload.bytes,
+        mimeType: payload.mimeType,
       );
+      if (!isAlive) return;
+      messageImages.add(refImage);
     }
 
     // 退出批注模式并发送对话

@@ -57,7 +57,7 @@ class AppDropTargetOverlay extends StatefulWidget {
 class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _curved;
+  late final CurvedAnimation _curved;
   bool _reduceMotion = false;
 
   @override
@@ -69,7 +69,11 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
       reverseDuration: AppMotionDurations.quick,
       value: widget.isDragging ? 1.0 : 0.0,
     );
-    _curved = _controller.drive(CurveTween(curve: AppMotionCurves.smoothOut));
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.smoothOut,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
+    );
   }
 
   @override
@@ -97,6 +101,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }

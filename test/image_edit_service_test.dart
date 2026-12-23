@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -1104,6 +1105,126 @@ void main() {
         throwsA(isA<Exception>()),
       );
       expect(called, isFalse);
+    });
+
+    test(
+      'looksLikeSvg 走位图魔数短路且严格限定 4096B 前缀探测，同时兼容 BOM / XML / 注释 / DOCTYPE SVG',
+      () {
+        // 1. 位图魔数优先短路：即使 PNG 头紧随 <svg> 文本，也应立即判定为非 SVG
+        final pngHeaderWithSvgTail = Uint8List.fromList([
+          ...fakePngBytes(),
+          ...utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        ]);
+        expect(ImageEditService.looksLikeSvg(pngHeaderWithSvgTail), isFalse);
+
+        // 大尺寸 PNG 同样走魔数短路返回 false
+        final largePng = Uint8List(6 * 1024 * 1024);
+        final header = fakePngBytes();
+        largePng.setRange(0, header.length, header);
+        expect(ImageEditService.looksLikeSvg(largePng), isFalse);
+
+        // 2. 4096B 前缀截断边界：<svg> 落在前缀内返回 true，超出 4096B 前缀返回 false
+        final svgWithinPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4000}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgWithinPrefix), isTrue);
+
+        final svgBeyondPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4096}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgBeyondPrefix), isFalse);
+
+        // 3. 完整前导声明（UTF-8 BOM / XML / 注释 / DOCTYPE）正常识别
+        const bomAndPreambleSvg =
+            '\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!-- layered vector export -->\n'
+            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+            '"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+            '<rect width="10" height="10"/></svg>';
+        expect(
+          ImageEditService.looksLikeSvg(
+            Uint8List.fromList(utf8.encode(bomAndPreambleSvg)),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('多图层 HTTP 下载受限并发执行且在乱序完成时严格保持 z_index 顺序', () async {
+      final layers = List.generate(
+        6,
+        (i) => Uint8List.fromList([...fakePngBytes(), 0xA0 + i]),
+      );
+      var inFlight = 0;
+      var peakInFlight = 0;
+      final firstWaveReady = Completer<void>();
+      final releaseGate = Completer<void>();
+
+      final service = ImageEditService(
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  // 故意倒序下发 z_index，验证解析排序与并发下载归位一致
+                  for (var i = layers.length - 1; i >= 0; i--)
+                    {
+                      'z_index': i,
+                      'url': 'https://cdn.example.com/layer_$i.png',
+                      'output_format': 'png',
+                    },
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+
+          final match = RegExp(
+            r'layer_(\d+)\.png$',
+          ).firstMatch(request.url.path);
+          final idx = int.parse(match!.group(1)!);
+          inFlight++;
+          if (inFlight > peakInFlight) peakInFlight = inFlight;
+          if (peakInFlight >= 4 && !firstWaveReady.isCompleted) {
+            firstWaveReady.complete();
+          }
+          if (idx == 0) {
+            // 让 Layer 0 晚于其它图层完成，验证结果列表仍把 Layer 0 排在首位
+            await firstWaveReady.future.timeout(const Duration(seconds: 5));
+            await releaseGate.future.timeout(const Duration(seconds: 5));
+          } else {
+            await firstWaveReady.future.timeout(const Duration(seconds: 5));
+            if (!releaseGate.isCompleted) {
+              releaseGate.complete();
+            }
+          }
+          inFlight--;
+          return http.Response.bytes(
+            layers[idx],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+        apiKey: 'ark-test-key',
+        modelId: 'doubao-seedream-5-0-flash',
+        prompt: '',
+        imageBytes: fakePngBytes(),
+        protocol: LlmProtocol.openAiImages,
+        task: AiImageEditTask.decompose,
+      );
+
+      expect(peakInFlight, greaterThan(1));
+      expect(peakInFlight, lessThanOrEqualTo(4));
+      expect(result.images.length, layers.length);
+      for (var i = 0; i < layers.length; i++) {
+        expect(result.images[i], equals(layers[i]));
+      }
     });
   });
 }

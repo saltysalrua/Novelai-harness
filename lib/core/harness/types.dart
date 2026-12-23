@@ -9,9 +9,6 @@ import 'package:novelai_harness/core/utils/isolated_compute.dart';
 Uint8List _decodeBase64Isolate(String b64) =>
     Uint8List.fromList(base64Decode(b64));
 
-String _encodeBase64Isolate(IsolateBytes payload) =>
-    base64Encode(payload.materialize());
-
 /// 共享的按字节上限淘汰的对话图片解码字节 LRU 缓存。
 ///
 /// 统一治理 [AgentMessageImage] 与 [AgentMessage]（工具结果图片）的已解码原始字节，
@@ -363,9 +360,7 @@ class AgentMessageImage {
   Future<String> _loadBase64Internal() async {
     final cached = _decodedImageByteCache.get(_cacheKey);
     if (cached != null) {
-      return cached.isEmpty
-          ? ''
-          : runIsolated(_encodeBase64Isolate, IsolateBytes(cached));
+      return cached.isEmpty ? '' : base64EncodeIsolated(cached);
     }
     final path = filePath;
     if (path == null || path.isEmpty) return '';
@@ -374,7 +369,7 @@ class AgentMessageImage {
       if (await file.exists()) {
         final raw = await file.readAsBytes();
         if (raw.isEmpty) return '';
-        return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
+        return await base64EncodeIsolated(raw);
       }
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
@@ -446,6 +441,22 @@ class AgentMessageImage {
   }) {
     final image = AgentMessageImage(
       base64: base64Encode(bytes),
+      mimeType: mimeType,
+      filePath: filePath,
+    );
+    image.attachBytes(bytes);
+    return image;
+  }
+
+  /// 异步从原始字节构建：大字节块在后台 Isolate 编码 Base64 并写入共享字节预算 LRU 缓存
+  static Future<AgentMessageImage> fromBytesAsync({
+    required Uint8List bytes,
+    String mimeType = 'image/png',
+    String? filePath,
+  }) async {
+    final encoded = await base64EncodeIsolated(bytes);
+    final image = AgentMessageImage(
+      base64: encoded,
       mimeType: mimeType,
       filePath: filePath,
     );
@@ -825,9 +836,7 @@ class AgentMessage {
   Future<String?> _loadImageBase64Internal() async {
     final cached = _decodedImageByteCache.get(_imageCacheKey);
     if (cached != null) {
-      return cached.isEmpty
-          ? null
-          : runIsolated(_encodeBase64Isolate, IsolateBytes(cached));
+      return cached.isEmpty ? null : base64EncodeIsolated(cached);
     }
     final path = imageFilePath;
     if (path == null || path.isEmpty) return _imageBase64;
@@ -836,7 +845,7 @@ class AgentMessage {
       if (await file.exists()) {
         final raw = await file.readAsBytes();
         if (raw.isNotEmpty) {
-          return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
+          return await base64EncodeIsolated(raw);
         }
       }
     } catch (error, stackTrace) {
