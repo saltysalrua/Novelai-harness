@@ -11,7 +11,7 @@
     "format": "biome format --write src test",
     "format:check": "biome format src test",
     "check": "biome check src test",
-    "test": "node --test test/worker.test.mjs"
+    "test": "node --test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

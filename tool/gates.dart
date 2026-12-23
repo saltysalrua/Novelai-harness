@@ -22,7 +22,7 @@ import 'dart:io';
 const String kLockFilePath = '.dart_tool/gates.lock';
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
 const String kCloudflarePackageJsonRelPath = 'package.json';
-const String kCloudflareTestRelPath = 'test/worker.test.mjs';
+const String kCloudflareTestDirRelPath = 'test';
 const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 
 /// 已审计的低风险清理/释放/格式探测与中风险降级空 catch 基线 (file -> max count)。
@@ -130,9 +130,7 @@ Future<void> main(List<String> args) async {
   try {
     switch (mode) {
       case 'all':
-        final hasCloudflare = File(
-          '$kCloudflareDir/$kCloudflareTestRelPath',
-        ).existsSync();
+        final hasCloudflare = _discoverCloudflareTestFiles().isNotEmpty;
         final totalGates = hasCloudflare ? 4 : 3;
         final okFormat = await _runFormatGate(
           stepIndex: 1,
@@ -1014,10 +1012,33 @@ Future<bool> _runDartAnalyzeGate(String title) async {
   }
 }
 
-Future<bool> _runCloudflareGate(String title) {
-  return _runGate(title, 'node', const [
+List<String> _discoverCloudflareTestFiles() {
+  final testDir = Directory('$kCloudflareDir/$kCloudflareTestDirRelPath');
+  if (!testDir.existsSync()) return const [];
+  final files = <String>[];
+  for (final entity in testDir.listSync(followLinks: false)) {
+    if (entity is! File) continue;
+    final normalized = entity.path.replaceAll('\\', '/');
+    final fileName = normalized.split('/').last;
+    if (fileName.endsWith('.test.mjs')) {
+      files.add('$kCloudflareTestDirRelPath/$fileName');
+    }
+  }
+  files.sort();
+  return files;
+}
+
+Future<bool> _runCloudflareGate(String title) async {
+  final testFiles = _discoverCloudflareTestFiles();
+  if (testFiles.isEmpty) {
+    stdout.writeln(
+      '❌ FAIL · $title · 未在 $kCloudflareDir/$kCloudflareTestDirRelPath 下找到任何 *.test.mjs 测试文件',
+    );
+    return false;
+  }
+  return _runGate(title, 'node', [
     '--test',
-    kCloudflareTestRelPath,
+    ...testFiles,
   ], workingDirectory: kCloudflareDir);
 }
 

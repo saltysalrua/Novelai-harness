@@ -387,7 +387,12 @@ class UsageLedgerService {
   }
 
   /// 按 `YYYY-MM` 月份分桶导出账本数据（供云同步极省行写分桶传输）
-  Map<String, Map<String, dynamic>> exportMonthlyBuckets() {
+  Map<String, Map<String, dynamic>> exportMonthlyBuckets() =>
+      _exportMonthlyBucketsFromData(_data);
+
+  Map<String, Map<String, dynamic>> _exportMonthlyBucketsFromData(
+    Map<String, dynamic> sourceData,
+  ) {
     final buckets = <String, Map<String, dynamic>>{};
     Map<String, dynamic> bucketFor(String day) {
       final month = day.length >= 7 ? day.substring(0, 7) : 'unknown';
@@ -401,7 +406,7 @@ class UsageLedgerService {
       );
     }
 
-    final keys = _mapOf(_data['keys']);
+    final keys = _mapOf(sourceData['keys']);
     for (final entry in keys.entries) {
       if (entry.value is! Map) continue;
       final rec = Map<String, dynamic>.from(entry.value as Map);
@@ -410,7 +415,7 @@ class UsageLedgerService {
       (bucket['keys'] as Map<String, dynamic>)[entry.key] = rec;
     }
 
-    final archivedDays = _mapOf(_data['archivedDays']);
+    final archivedDays = _mapOf(sourceData['archivedDays']);
     for (final dayEntry in archivedDays.entries) {
       if (dayEntry.value is! Map) continue;
       final bucket = bucketFor(dayEntry.key);
@@ -418,7 +423,7 @@ class UsageLedgerService {
           jsonDecode(jsonEncode(dayEntry.value));
     }
 
-    final imageKeys = _mapOf(_data['imageKeys']);
+    final imageKeys = _mapOf(sourceData['imageKeys']);
     for (final entry in imageKeys.entries) {
       if (entry.value is! Map) continue;
       final rec = Map<String, dynamic>.from(entry.value as Map);
@@ -430,7 +435,7 @@ class UsageLedgerService {
       target[entry.key] = rec;
     }
 
-    final archivedImageDays = _mapOf(_data['archivedImageDays']);
+    final archivedImageDays = _mapOf(sourceData['archivedImageDays']);
     for (final dayEntry in archivedImageDays.entries) {
       if (dayEntry.value is! Map) continue;
       final bucket = bucketFor(dayEntry.key);
@@ -443,35 +448,75 @@ class UsageLedgerService {
     return buckets;
   }
 
+  /// 在内存中预演远端月度账单桶合并结果（不修改本机账本状态且不写盘，供云同步阶段一安全构造推送载荷）
+  ({Map<String, Map<String, dynamic>> buckets, int changes})
+  previewMergeMonthlyBuckets(
+    Map<String, Map<String, dynamic>> remoteBuckets, {
+    bool replaceAll = false,
+  }) {
+    final copy = replaceAll
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(
+            jsonDecode(jsonEncode(_data)) as Map<Object?, Object?>,
+          );
+    final changes = _mergeMonthlyBucketsIntoData(
+      copy,
+      remoteBuckets,
+      replaceAll: replaceAll,
+    );
+    return (buckets: _exportMonthlyBucketsFromData(copy), changes: changes);
+  }
+
   /// 将远端月度账单桶幂等合并进本地账本，并重算 days 聚合表；返回新增/变更条数
   Future<int> mergeMonthlyBuckets(
     Map<String, Map<String, dynamic>> remoteBuckets, {
     bool replaceAll = false,
   }) async {
+    final changes = _mergeMonthlyBucketsIntoData(
+      _data,
+      remoteBuckets,
+      replaceAll: replaceAll,
+    );
+    if (changes > 0) {
+      _rebuildDaysSummary();
+      _dirty = true;
+      _schedulePersist();
+      await flush();
+    }
+    return changes;
+  }
+
+  int _mergeMonthlyBucketsIntoData(
+    Map<String, dynamic> targetData,
+    Map<String, Map<String, dynamic>> remoteBuckets, {
+    required bool replaceAll,
+  }) {
     var changes = 0;
     if (replaceAll) {
-      _data = {
-        'version': _version,
-        'days': <String, dynamic>{},
-        'keys': <String, dynamic>{},
-        'archivedDays': <String, dynamic>{},
-        'imageKeys': <String, dynamic>{},
-        'archivedImageDays': <String, dynamic>{},
-      };
+      targetData
+        ..clear()
+        ..addAll({
+          'version': _version,
+          'days': <String, dynamic>{},
+          'keys': <String, dynamic>{},
+          'archivedDays': <String, dynamic>{},
+          'imageKeys': <String, dynamic>{},
+          'archivedImageDays': <String, dynamic>{},
+        });
       changes++;
     }
 
     final localKeys = _mapOf(
-      _data.putIfAbsent('keys', () => <String, dynamic>{}),
+      targetData.putIfAbsent('keys', () => <String, dynamic>{}),
     );
     final localArchived = _mapOf(
-      _data.putIfAbsent('archivedDays', () => <String, dynamic>{}),
+      targetData.putIfAbsent('archivedDays', () => <String, dynamic>{}),
     );
     final localImageKeys = _mapOf(
-      _data.putIfAbsent('imageKeys', () => <String, dynamic>{}),
+      targetData.putIfAbsent('imageKeys', () => <String, dynamic>{}),
     );
     final localArchivedImages = _mapOf(
-      _data.putIfAbsent('archivedImageDays', () => <String, dynamic>{}),
+      targetData.putIfAbsent('archivedImageDays', () => <String, dynamic>{}),
     );
 
     for (final bucket in remoteBuckets.values) {
@@ -572,13 +617,6 @@ class UsageLedgerService {
           }
         }
       }
-    }
-
-    if (changes > 0) {
-      _rebuildDaysSummary();
-      _dirty = true;
-      _schedulePersist();
-      await flush();
     }
     return changes;
   }

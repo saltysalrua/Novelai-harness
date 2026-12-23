@@ -66,6 +66,9 @@ class AppActionButton extends StatefulWidget {
   /// 可选覆盖移动端触感反馈档位 (缺省：primary=medium, danger=heavy, 其余=light)
   final AppHapticTier? hapticTier;
 
+  /// 是否自动获取焦点 (默认 false)
+  final bool autofocus;
+
   const AppActionButton({
     super.key,
     required this.label,
@@ -78,6 +81,7 @@ class AppActionButton extends StatefulWidget {
     this.height,
     this.isLoading = false,
     this.hapticTier,
+    this.autofocus = false,
   });
 
   @override
@@ -305,6 +309,7 @@ class _AppActionButtonState extends State<AppActionButton> {
       tier: AppTactileTier.button,
       hapticTier: _resolveHapticTier(),
       enabled: enabled,
+      autofocus: widget.autofocus,
       focusBorderRadius: BorderRadius.circular(widget.radius),
       onTap: enabled ? _handleTap : null,
       child: surface,

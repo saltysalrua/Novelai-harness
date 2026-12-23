@@ -60,6 +60,9 @@ class AppDialogScaffold extends StatelessWidget {
   /// ESC 键是否在内部文本框聚焦时先退焦 (默认 true，双段 ESC；设为 false 时首次 ESC 直接关闭)
   final bool unfocusOnEscape;
 
+  /// 外层 ESC 守卫节点是否自动获取焦点 (默认 true；当内部按钮/输入框需要 autofocus 时传 false)
+  final bool autofocus;
+
   const AppDialogScaffold({
     super.key,
     required this.title,
@@ -81,6 +84,7 @@ class AppDialogScaffold extends StatelessWidget {
     this.verticalMarginDesktop = 48.0,
     this.minAvailHeight = 180.0,
     this.unfocusOnEscape = true,
+    this.autofocus = true,
   }) : _isCustomBody = false;
 
   /// 纯外框模式：复用安全区尺寸、PopScope、ESC 焦点守卫、Material 与卡片装饰，
@@ -99,6 +103,7 @@ class AppDialogScaffold extends StatelessWidget {
     this.verticalMarginDesktop = 48.0,
     this.minAvailHeight = 200.0,
     this.unfocusOnEscape = true,
+    this.autofocus = true,
   }) : title = '',
        subtitle = null,
        actions = null,
@@ -173,7 +178,7 @@ class AppDialogScaffold extends StatelessWidget {
     return PopScope(
       canPop: barrierDismissible,
       child: Focus(
-        autofocus: true,
+        autofocus: autofocus,
         onKeyEvent: (node, event) {
           if (event.logicalKey != LogicalKeyboardKey.escape) {
             return KeyEventResult.ignored;

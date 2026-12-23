@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -310,6 +311,30 @@ class _SeedAndSamplerRow extends StatefulWidget {
 
 class _SeedAndSamplerRowState extends State<_SeedAndSamplerRow> {
   final GlobalKey _buttonKey = GlobalKey();
+  late final FocusNode _seedFocusNode;
+  bool _seedFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _seedFocusNode = FocusNode();
+    _seedFocusNode.addListener(_handleSeedFocusChange);
+  }
+
+  void _handleSeedFocusChange() {
+    if (!mounted) return;
+    final hasFocus = _seedFocusNode.hasFocus;
+    if (_seedFocused != hasFocus) {
+      setState(() => _seedFocused = hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _seedFocusNode.removeListener(_handleSeedFocusChange);
+    _seedFocusNode.dispose();
+    super.dispose();
+  }
 
   IconData _modeIcon(NaiSeedMode mode) {
     return switch (mode) {
@@ -335,19 +360,16 @@ class _SeedAndSamplerRowState extends State<_SeedAndSamplerRow> {
             children: [
               SectionHeader(l10n.paramsSectionSeed),
               const SizedBox(height: 8),
-              Container(
+              AppNumericInputFrame(
                 height: 38,
                 padding: const EdgeInsets.only(left: 10, right: 4),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: colors.borderDefault),
-                ),
+                isFocused: _seedFocused,
                 child: Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: widget.seedController,
+                        focusNode: _seedFocusNode,
                         keyboardType: TextInputType.number,
                         style: TextStyle(
                           fontSize: 13,
