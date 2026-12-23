@@ -59,9 +59,7 @@ Future<void> main(List<String> args) async {
   try {
     switch (mode) {
       case 'all':
-        final hasCloudflare = File(
-          '$kCloudflareDir/$kCloudflareTestRelPath',
-        ).existsSync();
+        final hasCloudflare = discoverCloudflareTestFiles().isNotEmpty;
         final totalGates = hasCloudflare ? 4 : 3;
         final okFormat = await runFormatGate(
           stepIndex: 1,

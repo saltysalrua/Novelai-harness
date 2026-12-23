@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_ai_ed
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_ai_edit_model_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_geometry_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_prompt_sections.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -36,21 +37,30 @@ class _InpaintPageState extends State<InpaintPage> {
 
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
   late Listenable _pageListenable;
+  late Listenable _tokenUsageListenable;
 
   Listenable _buildPageListenable() => Listenable.merge([
     widget.viewModel,
     widget.viewModel.workbench,
-    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.inpaint,
     widget.viewModel.canvas,
+  ]);
+
+  Listenable _buildTokenUsageListenable() => Listenable.merge([
+    widget.viewModel.inpaint,
+    widget.viewModel.workbench,
+    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
+    _tokenResolver.tick,
   ]);
 
   @override
   void initState() {
     super.initState();
     _pageListenable = _buildPageListenable();
+    _tokenUsageListenable = _buildTokenUsageListenable();
     _promptController = RichPromptTextController(
       text: widget.viewModel.inpaint.params.customPrompt,
     );
@@ -64,6 +74,7 @@ class _InpaintPageState extends State<InpaintPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       _pageListenable = _buildPageListenable();
+      _tokenUsageListenable = _buildTokenUsageListenable();
     }
     if (widget.viewModel.inpaint.params.customPrompt !=
         _promptController.text) {
@@ -78,6 +89,7 @@ class _InpaintPageState extends State<InpaintPage> {
 
   @override
   void dispose() {
+    _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     super.dispose();
@@ -170,6 +182,10 @@ class _InpaintPageState extends State<InpaintPage> {
                 promptController: _promptController,
                 negativeController: _negativeController,
                 ucLocked: ucLocked,
+                isVisible: isVisible,
+                tokenResolver: _tokenResolver,
+                tokenUsageListenable: _tokenUsageListenable,
+                emptyListenable: _emptyListenable,
               ),
             ],
           ),

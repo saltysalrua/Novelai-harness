@@ -156,6 +156,18 @@ export async function ensureSchema(db) {
     )
     .run();
 
+  // 3. 兼容旧版 sync_image_chunks 补齐 created_at 列（用于孤儿分块回收宽限期）
+  const { results: chunkColsRes } = await db
+    .prepare('PRAGMA table_info(sync_image_chunks)')
+    .all();
+  const chunkCols = new Set((chunkColsRes || []).map((r) => r.name));
+  if (chunkCols.size > 0 && !chunkCols.has('created_at')) {
+    await addColumnIfMissing(
+      db,
+      "ALTER TABLE sync_image_chunks ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
+    );
+  }
+
   migratedSchemaDbs.add(db);
 }
 

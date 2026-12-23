@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -82,6 +83,26 @@ class CloudSyncCodecs {
   static String stableJsonDigest(Object? value) {
     final canonical = jsonEncode(_canonicalize(value));
     return sha256.convert(utf8.encode(canonical)).toString();
+  }
+
+  /// 批量在后台 Isolate 计算稳定内容 SHA-256 摘要，低于阈值时直接同步执行以避免 Isolate 启动开销
+  static Future<Map<String, String>> stableJsonDigestBatchAsync(
+    Map<String, Object?> valuesByKey, {
+    int isolateThresholdCount = 32,
+  }) async {
+    if (valuesByKey.isEmpty) return const <String, String>{};
+    if (valuesByKey.length < isolateThresholdCount) {
+      return <String, String>{
+        for (final entry in valuesByKey.entries)
+          entry.key: stableJsonDigest(entry.value),
+      };
+    }
+    return Isolate.run<Map<String, String>>(
+      () => <String, String>{
+        for (final entry in valuesByKey.entries)
+          entry.key: stableJsonDigest(entry.value),
+      },
+    );
   }
 
   static Object? _canonicalize(Object? value) {
@@ -535,6 +556,18 @@ class CloudSyncCodecs {
     collectBlobs: collectBlobs,
   );
 
+  static Future<SessionImageExtractResult> processSessionImagesAsync(
+    String jsonl, {
+    required bool includeImages,
+    bool collectBlobs = true,
+    int isolateThresholdChars = 32 * 1024,
+  }) => _CloudSyncSessionCodecs.processSessionImagesAsync(
+    jsonl,
+    includeImages: includeImages,
+    collectBlobs: collectBlobs,
+    isolateThresholdChars: isolateThresholdChars,
+  );
+
   static List<String> extractSessionBlobHashes(String jsonl) =>
       _CloudSyncSessionCodecs.extractSessionBlobHashes(jsonl);
 
@@ -543,11 +576,34 @@ class CloudSyncCodecs {
     Map<String, Uint8List> blobsByHash,
   ) => _CloudSyncSessionCodecs.restoreSessionImages(jsonl, blobsByHash);
 
+  static Future<String> restoreSessionImagesAsync(
+    String jsonl,
+    Map<String, Uint8List> blobsByHash, {
+    int isolateThresholdBytes = 32 * 1024,
+  }) => _CloudSyncSessionCodecs.restoreSessionImagesAsync(
+    jsonl,
+    blobsByHash,
+    isolateThresholdBytes: isolateThresholdBytes,
+  );
+
   static Uint8List gzipJson(Map<String, dynamic> json) =>
       _CloudSyncSessionCodecs.gzipJson(json);
 
+  static Future<Uint8List> gzipJsonAsync(Map<String, dynamic> json) =>
+      _CloudSyncSessionCodecs.gzipJsonAsync(json);
+
   static Map<String, dynamic>? gunzipJson(Uint8List bytes) =>
       _CloudSyncSessionCodecs.gunzipJson(bytes);
+
+  static Future<Map<String, dynamic>?> gunzipJsonAsync(
+    Uint8List bytes, {
+    int maxBytes = _CloudSyncSessionCodecs.maxGunzipJsonBytes,
+    int isolateThresholdBytes = 16 * 1024,
+  }) => _CloudSyncSessionCodecs.gunzipJsonAsync(
+    bytes,
+    maxBytes: maxBytes,
+    isolateThresholdBytes: isolateThresholdBytes,
+  );
 
   // ------------------------- 6. 人类可读字段级 Diff (委托分部) -------------------------
 

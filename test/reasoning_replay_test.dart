@@ -19,26 +19,13 @@ import 'helpers/fake_agent_harness.dart';
 
 typedef _LookupTool = LookupTestTool;
 
-class _EchoTool extends AgentTool {
-  _EchoTool()
-    : super(
-        name: 'echo_test',
-        label: 'Echo',
-        description: 'Echo.',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'text': {'type': 'string'},
-          },
-        },
-      );
-
-  @override
-  Future<ToolResult> execute(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) async => ToolResult(toolCallId: toolCallId, content: 'ok');
-}
+TestEchoTool _createEchoTool() => TestEchoTool(
+  name: 'echo_test',
+  label: 'Echo',
+  description: 'Echo.',
+  requireText: false,
+  responseBuilder: (_) => 'ok',
+);
 
 class _ScriptedProvider extends LlmProvider {
   final List<List<AgentMessage>> seen = [];
@@ -1130,7 +1117,7 @@ void main() {
       return [ContentDeltaEvent('完成')];
     });
     final harness = AgentHarness(
-      tools: ToolRegistry()..register(_EchoTool()),
+      tools: ToolRegistry()..register(_createEchoTool()),
       provider: provider,
       initialPreset: const AgentPreset(
         id: 'replay',

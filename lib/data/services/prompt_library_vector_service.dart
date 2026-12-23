@@ -12,7 +12,9 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_sqlite_store.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
@@ -23,20 +25,6 @@ import 'package:sqlite3/sqlite3.dart';
 export 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 
 part 'prompt_library_vector_worker.dart';
-
-class _StoredInt8Vector {
-  final String contentHash;
-  final int dim;
-  final double scale;
-  final Int8List data;
-
-  const _StoredInt8Vector({
-    required this.contentHash,
-    required this.dim,
-    required this.scale,
-    required this.data,
-  });
-}
 
 /// 个人词组合预设库本地增量向量存储与三段式混合检索引擎
 ///
@@ -77,7 +65,7 @@ class PromptLibraryVectorService {
 
   Database? _db;
   String? _loadedModelKey;
-  Map<String, _StoredInt8Vector>? _memoryCache;
+  Map<String, StoredInt8Vector>? _memoryCache;
   Timer? _idleEvictTimer;
   Future<PromptLibraryVectorSyncResult>? _activeSync;
 
@@ -295,39 +283,19 @@ class PromptLibraryVectorService {
     if (_db != null) return _db!;
     final Database db;
     if (_inMemory) {
-      db = sqlite3.openInMemory();
+      db = PromptLibraryVectorSqliteStore.openInMemoryDatabase();
     } else {
       final path = await _resolveDbPath();
       final dir = Directory(p.dirname(path));
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
-      db = sqlite3.open(path);
-      try {
-        db.execute('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
-      } catch (e, st) {
-        DiagnosticLogger.logError(
-          scope: 'PromptLibraryVectorService',
-          operation: 'configureSqlitePragmas',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-    db.execute('''
-      CREATE TABLE IF NOT EXISTS entry_vectors (
-        entry_id TEXT NOT NULL,
-        model_key TEXT NOT NULL,
-        content_hash TEXT NOT NULL,
-        dim INTEGER NOT NULL,
-        scale REAL NOT NULL,
-        vec_int8 BLOB NOT NULL,
-        updated_at INTEGER NOT NULL,
-        PRIMARY KEY (entry_id, model_key)
+      db = PromptLibraryVectorSqliteStore.openDiskDatabase(
+        path,
+        logScope: 'PromptLibraryVectorService',
+        ensureDirectorySync: false,
       );
-      CREATE INDEX IF NOT EXISTS idx_entry_vectors_model
-        ON entry_vectors(model_key);
-    ''');
+    }
     _db = db;
     return db;
   }
@@ -349,7 +317,7 @@ class PromptLibraryVectorService {
     });
   }
 
-  Future<Map<String, _StoredInt8Vector>> _loadModelVectors(
+  Future<Map<String, StoredInt8Vector>> _loadModelVectors(
     String modelKey,
   ) async {
     if (_loadedModelKey == modelKey && _memoryCache != null) {
@@ -357,31 +325,7 @@ class PromptLibraryVectorService {
       return _memoryCache!;
     }
     final db = await _openDb();
-    final rows = db.select(
-      'SELECT entry_id, content_hash, dim, scale, vec_int8 '
-      'FROM entry_vectors WHERE model_key = ?',
-      [modelKey],
-    );
-    final map = <String, _StoredInt8Vector>{};
-    for (final row in rows) {
-      final id = row['entry_id'] as String?;
-      final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final blob = row['vec_int8'];
-      if (id == null || hash == null || dim <= 0 || blob is! Uint8List) {
-        continue;
-      }
-      if (blob.length != dim) continue;
-      // 零装箱直接按字节位模式转为独立 Int8List
-      final int8 = Int8List.fromList(Int8List.sublistView(blob));
-      map[id] = _StoredInt8Vector(
-        contentHash: hash,
-        dim: dim,
-        scale: scale,
-        data: int8,
-      );
-    }
+    final map = PromptLibraryVectorSqliteStore.loadModelVectors(db, modelKey);
     _loadedModelKey = modelKey;
     _memoryCache = map;
     if (map.isNotEmpty) _touchIdleTimer();
@@ -524,8 +468,8 @@ class PromptLibraryVectorService {
 
     final db = await _openDb();
     final stored = forceRebuild
-        ? <String, _StoredInt8Vector>{}
-        : Map<String, _StoredInt8Vector>.of(await _loadModelVectors(modelKey));
+        ? <String, StoredInt8Vector>{}
+        : Map<String, StoredInt8Vector>.of(await _loadModelVectors(modelKey));
 
     final currentIds = <String>{for (final e in entries) e.id};
     final staleIds = forceRebuild
@@ -607,7 +551,7 @@ class PromptLibraryVectorService {
               bytes,
               nowMs,
             ]);
-            stored[item.id] = _StoredInt8Vector(
+            stored[item.id] = StoredInt8Vector(
               contentHash: item.hash,
               dim: q.dimensions,
               scale: q.scale,
@@ -883,51 +827,7 @@ class PromptLibraryVectorService {
     }
 
     final db = await _openDb();
-    final rows = db.select(
-      'SELECT entry_id, model_key, content_hash, dim, scale, length(vec_int8) AS vec_len, updated_at '
-      'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
-    );
-    final partsByModel = <String, List<String>>{};
-    final countByModel = <String, int>{};
-    final latestByModel = <String, int>{};
-
-    for (final row in rows) {
-      final entryId = row['entry_id'] as String?;
-      final modelKey = row['model_key'] as String?;
-      final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final vecLen = (row['vec_len'] as num?)?.toInt() ?? 0;
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-      if (entryId == null ||
-          modelKey == null ||
-          hash == null ||
-          dim <= 0 ||
-          vecLen != dim) {
-        continue;
-      }
-      countByModel[modelKey] = (countByModel[modelKey] ?? 0) + 1;
-      final prevLatest = latestByModel[modelKey] ?? 0;
-      if (updatedAt > prevLatest) latestByModel[modelKey] = updatedAt;
-      partsByModel
-          .putIfAbsent(modelKey, () => <String>[])
-          .add('$entryId|$hash|$dim|$scale|$updatedAt');
-    }
-
-    final result = <String, VectorModelSummary>{};
-    for (final entry in partsByModel.entries) {
-      final mk = entry.key;
-      final digest = sha256
-          .convert(utf8.encode(entry.value.join('\n')))
-          .toString();
-      result[mk] = (
-        modelKey: mk,
-        count: countByModel[mk] ?? 0,
-        latestUpdatedAtMs: latestByModel[mk] ?? 0,
-        summaryDigest: digest,
-      );
-    }
-    return result;
+    return PromptLibraryVectorSqliteStore.listModelVectorSummaries(db);
   }
 
   /// 按单个 model_key 导出本地 Int8 向量记录（仅导出发生变更或待推送的模型）
@@ -943,36 +843,7 @@ class PromptLibraryVectorService {
     }
 
     final db = await _openDb();
-    final rows = db.select(
-      'SELECT entry_id, content_hash, dim, scale, vec_int8, updated_at '
-      'FROM entry_vectors WHERE model_key = ? ORDER BY entry_id ASC',
-      [modelKey],
-    );
-    final records = <Map<String, dynamic>>[];
-    for (final row in rows) {
-      final entryId = row['entry_id'] as String?;
-      final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final blob = row['vec_int8'];
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-      if (entryId == null ||
-          hash == null ||
-          dim <= 0 ||
-          blob is! Uint8List ||
-          blob.length != dim) {
-        continue;
-      }
-      records.add({
-        'entryId': entryId,
-        'contentHash': hash,
-        'dim': dim,
-        'scale': scale,
-        'vecB64': base64Encode(blob),
-        'updatedAt': updatedAt,
-      });
-    }
-    return records;
+    return PromptLibraryVectorSqliteStore.exportModelVectors(db, modelKey);
   }
 
   /// 导出本地全部模型下的 Int8 向量缓存（供云同步按 model_key 打包传输）
@@ -989,37 +860,7 @@ class PromptLibraryVectorService {
     }
 
     final db = await _openDb();
-    final rows = db.select(
-      'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '
-      'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
-    );
-    final grouped = <String, List<Map<String, dynamic>>>{};
-    for (final row in rows) {
-      final entryId = row['entry_id'] as String?;
-      final modelKey = row['model_key'] as String?;
-      final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final blob = row['vec_int8'];
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-      if (entryId == null ||
-          modelKey == null ||
-          hash == null ||
-          dim <= 0 ||
-          blob is! Uint8List ||
-          blob.length != dim) {
-        continue;
-      }
-      grouped.putIfAbsent(modelKey, () => <Map<String, dynamic>>[]).add({
-        'entryId': entryId,
-        'contentHash': hash,
-        'dim': dim,
-        'scale': scale,
-        'vecB64': base64Encode(blob),
-        'updatedAt': updatedAt,
-      });
-    }
-    return grouped;
+    return PromptLibraryVectorSqliteStore.exportAllModelVectors(db);
   }
 
   /// 导入云端同步下来的单个模型 Int8 向量包（仅覆盖不存在或较新的条目）
@@ -1041,63 +882,12 @@ class PromptLibraryVectorService {
     }
 
     final db = await _openDb();
-    final existingMap = <String, ({String hash, int updatedAt})>{};
-    if (!replaceModel) {
-      final rows = db.select(
-        'SELECT entry_id, content_hash, updated_at FROM entry_vectors WHERE model_key = ?',
-        [modelKey],
-      );
-      for (final row in rows) {
-        final id = row['entry_id'] as String?;
-        final h = row['content_hash'] as String?;
-        final ts = (row['updated_at'] as num?)?.toInt() ?? 0;
-        if (id != null && h != null) {
-          existingMap[id] = (hash: h, updatedAt: ts);
-        }
-      }
-    }
-
-    var imported = 0;
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      if (replaceModel) {
-        db.execute('DELETE FROM entry_vectors WHERE model_key = ?', [modelKey]);
-      }
-      final stmt = db.prepare(
-        'INSERT OR REPLACE INTO entry_vectors '
-        '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?)',
-      );
-      try {
-        for (final rec in records) {
-          final entryId = (rec['entryId'] as String?)?.trim() ?? '';
-          final hash = (rec['contentHash'] as String?)?.trim() ?? '';
-          final dim = (rec['dim'] as num?)?.toInt() ?? 0;
-          final scale = (rec['scale'] as num?)?.toDouble() ?? 0.0;
-          final vecB64 = rec['vecB64'] as String? ?? '';
-          final updatedAt = (rec['updatedAt'] as num?)?.toInt() ?? 0;
-          if (entryId.isEmpty || hash.isEmpty || dim <= 0 || vecB64.isEmpty) {
-            continue;
-          }
-          final prev = existingMap[entryId];
-          if (!replaceModel &&
-              prev != null &&
-              (prev.hash == hash || prev.updatedAt >= updatedAt)) {
-            continue;
-          }
-          final bytes = Uint8List.fromList(base64Decode(vecB64));
-          if (bytes.length != dim) continue;
-          stmt.execute([entryId, modelKey, hash, dim, scale, bytes, updatedAt]);
-          imported++;
-        }
-      } finally {
-        stmt.dispose();
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+    final imported = PromptLibraryVectorSqliteStore.importModelVectors(
+      db,
+      modelKey,
+      records,
+      replaceModel: replaceModel,
+    );
 
     if (imported > 0 || replaceModel) {
       if (_loadedModelKey == modelKey) {

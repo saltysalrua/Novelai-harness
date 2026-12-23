@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:image/image.dart' as img;
+
 /// 标准 1x1 透明 PNG 字节常量（如需修改请调用 [testPngBytes] 获取新拷贝）。
 final Uint8List kTestPngBytes = Uint8List.fromList(<int>[
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG signature
@@ -31,7 +33,25 @@ Future<Uint8List> makeTestPng(int width, int height, int colorValue) async {
   );
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  return data!.buffer.asUint8List();
+  try {
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  } finally {
+    image.dispose();
+    picture.dispose();
+  }
+}
+
+/// 同步生成一张指定宽高和 RGBA 颜色的纯色测试 PNG 字节。
+Uint8List encodeSolidTestPng({
+  required int width,
+  required int height,
+  int r = 90,
+  int g = 160,
+  int b = 230,
+  int a = 255,
+}) {
+  final image = img.Image(width: width, height: height, numChannels: 4);
+  img.fill(image, color: img.ColorRgba8(r, g, b, a));
+  return Uint8List.fromList(img.encodePng(image));
 }

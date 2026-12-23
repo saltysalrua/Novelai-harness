@@ -13,11 +13,15 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-Uint8List _png(int width, int height) => Uint8List.fromList(
-  img.encodePng(
-    img.Image(width: width, height: height, numChannels: 4)
-      ..clear(img.ColorRgba8(90, 160, 230, 128)),
-  ),
+import 'helpers/test_png_fixtures.dart';
+
+Uint8List _png(int width, int height) => encodeSolidTestPng(
+  width: width,
+  height: height,
+  r: 90,
+  g: 160,
+  b: 230,
+  a: 128,
 );
 
 NaiGeneratedImage _source({Uint8List? bytes, String? path}) =>

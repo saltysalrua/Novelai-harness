@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
@@ -158,6 +159,53 @@ class _ContextMenuOverlay extends StatefulWidget {
 
 class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
   bool _dismissed = false;
+  int _activeIndex = -1;
+
+  bool _isActionEnabled(int index) {
+    if (index < 0 || index >= widget.actions.length) return false;
+    final action = widget.actions[index];
+    return action is ContextMenuItem && action.onTap != null;
+  }
+
+  void _activateIndex(int index) {
+    if (!_isActionEnabled(index)) return;
+    final item = widget.actions[index] as ContextMenuItem;
+    _handleDismiss();
+    item.onTap!();
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      _handleDismiss();
+      return KeyEventResult.handled;
+    }
+    final intent = resolveMenuNavigationIntent(event.logicalKey);
+    if (intent != null) {
+      final next = resolveNextMenuIndex(
+        itemCount: widget.actions.length,
+        currentIndex: _activeIndex,
+        intent: intent,
+        isEnabled: _isActionEnabled,
+      );
+      if (next >= 0 && next != _activeIndex) {
+        setState(() => _activeIndex = next);
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+            event.logicalKey == LogicalKeyboardKey.space)) {
+      if (_isActionEnabled(_activeIndex)) {
+        _activateIndex(_activeIndex);
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
 
   static const double _menuWidth = 200.0;
   double get _itemHeight => switch (Theme.of(context).platform) {
@@ -253,20 +301,13 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
 
     return IgnorePointer(
       ignoring: _dismissed,
-      child: Stack(
-        children: [
-          // 全屏屏障：点击、右键或滚轮任意处关闭菜单
-          Positioned.fill(
-            child: Focus(
-              autofocus: true,
-              onKeyEvent: (node, event) {
-                if (event is KeyDownEvent &&
-                    event.logicalKey == LogicalKeyboardKey.escape) {
-                  _handleDismiss();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) => _handleKeyEvent(event),
+        child: Stack(
+          children: [
+            // 全屏屏障：点击、右键或滚轮任意处关闭菜单
+            Positioned.fill(
               child: Listener(
                 onPointerSignal: (_) => _handleDismiss(),
                 child: GestureDetector(
@@ -276,45 +317,45 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                 ),
               ),
             ),
-          ),
 
-          // 菜单本体 (05-menu-dropdown: 触发点自适应缩放 + 淡入淡出)
-          Positioned(
-            left: left,
-            top: top,
-            child: reduceMotion
-                ? menuCard
-                : AnimatedBuilder(
-                    animation: widget.animation,
-                    builder: (context, child) {
-                      final isClosing =
-                          widget.animation.status == AnimationStatus.reverse;
-                      final raw = widget.animation.value;
-                      final opacity = AppMotionCurves.smoothOut
-                          .transform(raw)
-                          .clamp(0.0, 1.0);
-                      final geoT = isClosing
-                          ? AppMotionCurves.closeEase.transform(raw)
-                          : AppMotionCurves.segmentSnap.transform(raw);
-                      final startScale = isClosing ? 0.96 : 0.94;
-                      final scale = startScale + (1.0 - startScale) * geoT;
-                      final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
-                      return Opacity(
-                        opacity: opacity,
-                        child: Transform.translate(
-                          offset: Offset(0, dy),
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: originAlignment,
-                            child: child,
+            // 菜单本体 (05-menu-dropdown: 触发点自适应缩放 + 淡入淡出)
+            Positioned(
+              left: left,
+              top: top,
+              child: reduceMotion
+                  ? menuCard
+                  : AnimatedBuilder(
+                      animation: widget.animation,
+                      builder: (context, child) {
+                        final isClosing =
+                            widget.animation.status == AnimationStatus.reverse;
+                        final raw = widget.animation.value;
+                        final opacity = AppMotionCurves.smoothOut
+                            .transform(raw)
+                            .clamp(0.0, 1.0);
+                        final geoT = isClosing
+                            ? AppMotionCurves.closeEase.transform(raw)
+                            : AppMotionCurves.segmentSnap.transform(raw);
+                        final startScale = isClosing ? 0.96 : 0.94;
+                        final scale = startScale + (1.0 - startScale) * geoT;
+                        final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
+                        return Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(0, dy),
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: originAlignment,
+                              child: child,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                    child: menuCard,
-                  ),
-          ),
-        ],
+                        );
+                      },
+                      child: menuCard,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -353,6 +394,18 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
         height: _itemHeight,
         enabled: isEnabled,
         isDestructive: isDestructive,
+        isHighlighted: _activeIndex == index,
+        onHoverChanged: isEnabled
+            ? (hovered) {
+                if (hovered) {
+                  if (_activeIndex != index) {
+                    setState(() => _activeIndex = index);
+                  }
+                } else if (_activeIndex == index) {
+                  setState(() => _activeIndex = -1);
+                }
+              }
+            : null,
         onTap: isEnabled
             ? () {
                 _handleDismiss();
@@ -374,6 +427,8 @@ class _ContextMenuItemRow extends StatefulWidget {
   final double height;
   final bool enabled;
   final bool isDestructive;
+  final bool isHighlighted;
+  final ValueChanged<bool>? onHoverChanged;
   final VoidCallback? onTap;
 
   const _ContextMenuItemRow({
@@ -385,6 +440,8 @@ class _ContextMenuItemRow extends StatefulWidget {
     required this.height,
     required this.enabled,
     required this.isDestructive,
+    required this.isHighlighted,
+    this.onHoverChanged,
     this.onTap,
   });
 
@@ -393,12 +450,11 @@ class _ContextMenuItemRow extends StatefulWidget {
 }
 
 class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
-  bool _hovered = false;
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = (_hovered || _pressed) && widget.enabled
+    final bgColor = (widget.isHighlighted || _pressed) && widget.enabled
         ? widget.hoverColor
         : Colors.transparent;
 
@@ -406,8 +462,8 @@ class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
       cursor: widget.enabled
           ? SystemMouseCursors.click
           : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) => widget.onHoverChanged?.call(true),
+      onExit: (_) => widget.onHoverChanged?.call(false),
       child: AppTactilePressable(
         tier: AppTactileTier.row,
         pressScale: 0.97,

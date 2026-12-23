@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_bottom_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_history_overlays.dart';
@@ -61,6 +62,9 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late Listenable _cardListenable;
 
   late final CanvasStreamController _stream = CanvasStreamController();
+  final BackdropKey _backdropKey = BackdropKey();
+  final AppFloatingDockMotionController _blurMotionController =
+      AppFloatingDockMotionController();
   late final AnimationController _historyController;
   late final AnimationController _buttonController;
   late final AnimationController _collapsedDockController;
@@ -180,8 +184,18 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _historyController.dispose();
     _buttonController.dispose();
     _collapsedDockController.dispose();
+    _blurMotionController.dispose();
     _stream.dispose();
     super.dispose();
+  }
+
+  bool _handleOverlayScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta != 0) {
+      _blurMotionController.pulseMotion();
+    }
+    return false;
   }
 
   ({bool showSidebar, bool showButton}) _computeHistoryStates() {
@@ -461,134 +475,152 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   _historyTrayMaxHeight,
                   math.max(160.0, canvasConstraints.maxHeight - 92.0),
                 );
-          final sidebarChild = CanvasHistorySidebar(
-            viewModel: viewModel,
-            selectedImage: selectedImage,
-            stream: _stream,
-            maxHeight: trayMaxHeight,
-            onClose: () => _setHistoryOpen(false),
+          final sidebarChild = NotificationListener<ScrollNotification>(
+            onNotification: _handleOverlayScrollNotification,
+            child: CanvasHistorySidebar(
+              viewModel: viewModel,
+              selectedImage: selectedImage,
+              stream: _stream,
+              maxHeight: trayMaxHeight,
+              onClose: () => _setHistoryOpen(false),
+            ),
           );
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 1. 主画布及其附属浮层 (历史浮岛悬浮其上，不挤压画布宽度、零重排抖动)
-              Positioned.fill(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    isAnnotating
-                        ? FreeformAnnotationBoard(viewModel: viewModel)
-                        : (isInpaintTab
-                              ? InpaintRepairCanvas(viewModel: viewModel)
-                              : (showEmptyState
-                                    ? CanvasEmptyState(viewModel: viewModel)
-                                    : ImageStreamView(
-                                        viewModel: viewModel,
-                                        controller: _stream,
-                                        compact: widget.compact,
-                                      ))),
-                    if (isEditingPositions)
-                      Positioned.fill(
-                        child: CanvasPositionFloatingControls(
-                          viewModel: viewModel,
+          return BackdropGroup(
+            backdropKey: _backdropKey,
+            child: AppFloatingDockBlurScope(
+              suspendBlur: _blurMotionController,
+              controller: _blurMotionController,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // 1. 主画布及其附属浮层 (历史浮岛悬浮其上，不挤压画布宽度、零重排抖动)
+                  Positioned.fill(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        isAnnotating
+                            ? FreeformAnnotationBoard(viewModel: viewModel)
+                            : (isInpaintTab
+                                  ? InpaintRepairCanvas(viewModel: viewModel)
+                                  : (showEmptyState
+                                        ? CanvasEmptyState(viewModel: viewModel)
+                                        : NotificationListener<
+                                            ScrollNotification
+                                          >(
+                                            onNotification:
+                                                _handleOverlayScrollNotification,
+                                            child: ImageStreamView(
+                                              viewModel: viewModel,
+                                              controller: _stream,
+                                              compact: widget.compact,
+                                            ),
+                                          ))),
+                        if (isEditingPositions)
+                          Positioned.fill(
+                            child: CanvasPositionFloatingControls(
+                              viewModel: viewModel,
+                            ),
+                          ),
+                        if (!isEditingPositions &&
+                            !isAnnotating &&
+                            !isInpaintTab)
+                          CanvasBottomOverlays(
+                            viewModel: viewModel,
+                            selectedImage: selectedImage,
+                            compact: widget.compact,
+                            compactBottomSafe: compactBottomSafe,
+                            activeComposerTab: widget.activeComposerTab,
+                            onOpenComposer: widget.onOpenComposer,
+                            onSentToInpaint: widget.onSentToInpaint,
+                          ),
+                        if (!widget.compact)
+                          Positioned(
+                            top: 18,
+                            left: 18,
+                            child: CanvasCollapsedLeftOverlay(
+                              viewModel: viewModel,
+                              collapsedDockController: _collapsedDockController,
+                              collapsedDockCurve: _collapsedDockCurve,
+                              showExpandOnly:
+                                  isInpaintTab ||
+                                  isEditingPositions ||
+                                  isAnnotating,
+                            ),
+                          ),
+                        Positioned(
+                          top: widget.compact ? compactTopReserve : 18,
+                          left: 0,
+                          right: 0,
+                          child: CanvasUnseenLatestOverlay(
+                            visible:
+                                viewModel.canvas.hasUnseenLatest &&
+                                gallery.isNotEmpty &&
+                                !isEditingPositions &&
+                                !isAnnotating,
+                            onViewLatest: _viewLatest,
+                            onDismiss: viewModel.canvas.dismissUnseenBanner,
+                          ),
                         ),
-                      ),
-                    if (!isEditingPositions && !isAnnotating && !isInpaintTab)
-                      CanvasBottomOverlays(
-                        viewModel: viewModel,
-                        selectedImage: selectedImage,
-                        compact: widget.compact,
-                        compactBottomSafe: compactBottomSafe,
-                        activeComposerTab: widget.activeComposerTab,
-                        onOpenComposer: widget.onOpenComposer,
-                        onSentToInpaint: widget.onSentToInpaint,
-                      ),
-                    if (!widget.compact)
-                      Positioned(
-                        top: 18,
-                        left: 18,
-                        child: CanvasCollapsedLeftOverlay(
-                          viewModel: viewModel,
-                          collapsedDockController: _collapsedDockController,
-                          collapsedDockCurve: _collapsedDockCurve,
-                          showExpandOnly:
-                              isInpaintTab ||
-                              isEditingPositions ||
-                              isAnnotating,
-                        ),
-                      ),
+                      ],
+                    ),
+                  ),
+                  if (widget.topOverlay != null &&
+                      !isEditingPositions &&
+                      !isAnnotating &&
+                      !isInpaintTab)
                     Positioned(
-                      top: widget.compact ? compactTopReserve : 18,
+                      top: 0,
                       left: 0,
                       right: 0,
-                      child: CanvasUnseenLatestOverlay(
-                        visible:
-                            viewModel.canvas.hasUnseenLatest &&
-                            gallery.isNotEmpty &&
-                            !isEditingPositions &&
-                            !isAnnotating,
-                        onViewLatest: _viewLatest,
-                        onDismiss: viewModel.canvas.dismissUnseenBanner,
+                      child: CanvasTopOverlayWrapper(
+                        historyController: _historyController,
+                        compact: widget.compact,
+                        child: widget.topOverlay!,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              if (widget.topOverlay != null &&
-                  !isEditingPositions &&
-                  !isAnnotating &&
-                  !isInpaintTab)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: CanvasTopOverlayWrapper(
-                    historyController: _historyController,
-                    compact: widget.compact,
-                    child: widget.topOverlay!,
+                  Positioned(
+                    top: widget.compact ? compactTopReserve : 18,
+                    right: widget.compact ? 12 : 18,
+                    child: CanvasHistoryButtonOverlay(
+                      revealListenable: _buttonRevealListenable,
+                      historyController: _historyController,
+                      buttonController: _buttonController,
+                      buttonCurve: _buttonCurve,
+                      showButton: showButton,
+                      reduceMotion: _reduceMotion,
+                      tickerEnabled: _tickerEnabled,
+                      buttonRevealThreshold: _buttonRevealThreshold,
+                      onOpenHistory: () => _setHistoryOpen(true),
+                    ),
                   ),
-                ),
-              Positioned(
-                top: widget.compact ? compactTopReserve : 18,
-                right: widget.compact ? 12 : 18,
-                child: CanvasHistoryButtonOverlay(
-                  revealListenable: _buttonRevealListenable,
-                  historyController: _historyController,
-                  buttonController: _buttonController,
-                  buttonCurve: _buttonCurve,
-                  showButton: showButton,
-                  reduceMotion: _reduceMotion,
-                  tickerEnabled: _tickerEnabled,
-                  buttonRevealThreshold: _buttonRevealThreshold,
-                  onOpenHistory: () => _setHistoryOpen(true),
-                ),
-              ),
-              if (widget.compact)
-                Positioned.fill(
-                  child: CanvasHistoryScrimOverlay(
-                    historyController: _historyController,
-                    onDismiss: () => _setHistoryOpen(false),
+                  if (widget.compact)
+                    Positioned.fill(
+                      child: CanvasHistoryScrimOverlay(
+                        historyController: _historyController,
+                        onDismiss: () => _setHistoryOpen(false),
+                      ),
+                    ),
+                  Positioned(
+                    top: widget.compact ? compactTrayTop : 18,
+                    right: widget.compact ? 12 : 18,
+                    width: trayWidth,
+                    child: CanvasHistoryTrayOverlay(
+                      historyController: _historyController,
+                      historyOpacityCurve: _historyOpacityCurve,
+                      targetShowSidebar: _targetShowSidebar,
+                      reduceMotion: _reduceMotion,
+                      tickerEnabled: _tickerEnabled,
+                      sidebarChild: sidebarChild,
+                    ),
                   ),
-                ),
-              Positioned(
-                top: widget.compact ? compactTrayTop : 18,
-                right: widget.compact ? 12 : 18,
-                width: trayWidth,
-                child: CanvasHistoryTrayOverlay(
-                  historyController: _historyController,
-                  historyOpacityCurve: _historyOpacityCurve,
-                  targetShowSidebar: _targetShowSidebar,
-                  reduceMotion: _reduceMotion,
-                  tickerEnabled: _tickerEnabled,
-                  sidebarChild: sidebarChild,
-                ),
+                  AppDropTargetOverlay(
+                    isDragging: _isDraggingOver,
+                    title: context.l10n.canvasDropTargetTitle,
+                  ),
+                ],
               ),
-              AppDropTargetOverlay(
-                isDragging: _isDraggingOver,
-                title: context.l10n.canvasDropTargetTitle,
-              ),
-            ],
+            ),
           );
         },
       ),

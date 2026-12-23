@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 自由大画布上的便利贴节点卡片：
@@ -136,77 +137,80 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // 1. 便利贴顶栏：拖拽移动手柄 + 连线状态 + 删除
-                          GestureDetector(
-                            onPanStart: (_) {
-                              _isNoteDragging = true;
-                            },
-                            onPanUpdate: (details) {
-                              if (!_isNoteDragging) return;
-                              final nextDelta =
-                                  _dragDelta.value + details.delta;
-                              _dragDelta.value = nextDelta;
-                              widget.live.setNodeOffset(
-                                widget.noteNode.id,
-                                widget.noteNode.offset + nextDelta,
-                              );
-                            },
-                            onPanEnd: (_) => _commitNoteDrag(),
-                            onPanCancel: _commitNoteDrag,
-                            child: Container(
-                              height: 28,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.20),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(AppRadius.smMd),
+                          MouseRegion(
+                            cursor: SystemMouseCursors.grab,
+                            child: GestureDetector(
+                              onPanStart: (_) {
+                                _isNoteDragging = true;
+                              },
+                              onPanUpdate: (details) {
+                                if (!_isNoteDragging) return;
+                                final nextDelta =
+                                    _dragDelta.value + details.delta;
+                                _dragDelta.value = nextDelta;
+                                widget.live.setNodeOffset(
+                                  widget.noteNode.id,
+                                  widget.noteNode.offset + nextDelta,
+                                );
+                              },
+                              onPanEnd: (_) => _commitNoteDrag(),
+                              onPanCancel: _commitNoteDrag,
+                              child: Container(
+                                height: 28,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
                                 ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: color,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.20),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(AppRadius.smMd),
                                   ),
-                                  const SizedBox(width: 6),
-                                  if (note.isConnected)
-                                    Icon(
-                                      Icons.link_rounded,
-                                      size: 13,
-                                      color: colors.textSecondary,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: color,
+                                      ),
                                     ),
-                                  const Spacer(),
-                                  if (note.isConnected)
+                                    const SizedBox(width: 6),
+                                    if (note.isConnected)
+                                      Icon(
+                                        Icons.link_rounded,
+                                        size: 13,
+                                        color: colors.textSecondary,
+                                      ),
+                                    const Spacer(),
+                                    if (note.isConnected)
+                                      AppIconButton(
+                                        icon: Icons.link_off_rounded,
+                                        tooltip: context
+                                            .l10n
+                                            .boardNoteDisconnectTooltip,
+                                        size: 24,
+                                        iconSize: 14,
+                                        variant: AppIconButtonVariant.ghost,
+                                        iconColor: colors.textMuted,
+                                        onPressed: () =>
+                                            controller.disconnectNote(note.id),
+                                      ),
+                                    const SizedBox(width: 4),
                                     AppIconButton(
-                                      icon: Icons.link_off_rounded,
-                                      tooltip: context
-                                          .l10n
-                                          .boardNoteDisconnectTooltip,
+                                      icon: Icons.close_rounded,
+                                      tooltip:
+                                          context.l10n.boardNoteDeleteTooltip,
                                       size: 24,
                                       iconSize: 14,
                                       variant: AppIconButtonVariant.ghost,
                                       iconColor: colors.textMuted,
                                       onPressed: () =>
-                                          controller.disconnectNote(note.id),
+                                          controller.removeNoteNode(note.id),
                                     ),
-                                  const SizedBox(width: 4),
-                                  AppIconButton(
-                                    icon: Icons.close_rounded,
-                                    tooltip:
-                                        context.l10n.boardNoteDeleteTooltip,
-                                    size: 24,
-                                    iconSize: 14,
-                                    variant: AppIconButtonVariant.ghost,
-                                    iconColor: colors.textMuted,
-                                    onPressed: () =>
-                                        controller.removeNoteNode(note.id),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -257,36 +261,18 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                 Positioned(
                   left: -6,
                   top: 8,
-                  child: Tooltip(
-                    message: context.l10n.boardWireDragSourceTooltip,
-                    child: GestureDetector(
-                      onPanStart: (_) {
-                        widget.onStartWireFromNote(
-                          widget.noteNode.offset +
-                              _dragDelta.value +
-                              const Offset(0, 14),
-                        );
-                      },
-                      onPanUpdate: (details) =>
-                          widget.onUpdateWire(details.globalPosition),
-                      onPanEnd: (_) => widget.onEndWire(),
-                      onPanCancel: widget.onEndWire,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: colors.cardBackground,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: color, width: 2.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.26),
-                              blurRadius: 3,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: BoardWireSourcePort(
+                    color: color,
+                    fillColor: colors.cardBackground,
+                    onPanStart: () {
+                      widget.onStartWireFromNote(
+                        widget.noteNode.offset +
+                            _dragDelta.value +
+                            const Offset(0, 14),
+                      );
+                    },
+                    onPanUpdate: widget.onUpdateWire,
+                    onPanEnd: widget.onEndWire,
                   ),
                 ),
 

@@ -7,7 +7,7 @@ import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 
-import 'test_library_seeds.dart';
+import 'helpers/test_library_seeds.dart';
 
 Widget buildTestApp(Widget child, [Locale locale = const Locale('zh')]) {
   return MaterialApp(

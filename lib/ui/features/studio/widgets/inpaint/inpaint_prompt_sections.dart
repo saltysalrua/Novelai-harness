@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_ai_edit_controls.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -15,6 +16,10 @@ class InpaintPromptSections extends StatelessWidget {
   final RichPromptTextController promptController;
   final RichPromptTextController negativeController;
   final bool ucLocked;
+  final bool isVisible;
+  final PromptTokenUsageResolver tokenResolver;
+  final Listenable tokenUsageListenable;
+  final Listenable emptyListenable;
 
   const InpaintPromptSections({
     super.key,
@@ -22,6 +27,10 @@ class InpaintPromptSections extends StatelessWidget {
     required this.promptController,
     required this.negativeController,
     required this.ucLocked,
+    required this.isVisible,
+    required this.tokenResolver,
+    required this.tokenUsageListenable,
+    required this.emptyListenable,
   });
 
   @override
@@ -118,16 +127,27 @@ class InpaintPromptSections extends StatelessWidget {
                 !isAiEdit && viewModel.config.enableTagAutocomplete,
             showTranslation: viewModel.config.showTagTranslations,
             // AI 整图编辑走外部绘图模型，不适用 NAI 分词器计数
-            tokenUsage: isAiEdit
-                ? null
-                : viewModel.workbench.countPositivePromptTokens(
-                    viewModel.params.copyWith(prompt: inpaint.customPrompt),
-                  ),
+            tokenUsageListenable: isVisible
+                ? tokenUsageListenable
+                : emptyListenable,
+            tokenUsageBuilder: () {
+              final currentInpaint = viewModel.inpaint.params;
+              return tokenResolver.resolvePositive(
+                viewModel,
+                viewModel.params.copyWith(prompt: currentInpaint.customPrompt),
+                disabled: currentInpaint.mode == InpaintMode.aiEdit,
+              );
+            },
           ),
         ] else
-          _ReusedPromptPreview(
-            label: l10n.inpaintMainPrompt,
-            text: viewModel.params.prompt,
+          ListenableBuilder(
+            listenable: isVisible
+                ? viewModel.workbench.promptTextNotifier
+                : emptyListenable,
+            builder: (context, _) => _ReusedPromptPreview(
+              label: l10n.inpaintMainPrompt,
+              text: viewModel.params.prompt,
+            ),
           ),
       ],
     );
@@ -183,16 +203,29 @@ class InpaintPromptSections extends StatelessWidget {
             enableAutocomplete:
                 !ucLocked && viewModel.config.enableTagAutocomplete,
             showTranslation: viewModel.config.showTagTranslations,
-            tokenUsage: viewModel.workbench.countNegativePromptTokens(
-              viewModel.params.copyWith(
-                negativePrompt: inpaint.customNegativePrompt,
-              ),
-            ),
+            tokenUsageListenable: isVisible
+                ? tokenUsageListenable
+                : emptyListenable,
+            tokenUsageBuilder: () {
+              final currentInpaint = viewModel.inpaint.params;
+              return tokenResolver.resolveNegative(
+                viewModel,
+                viewModel.params.copyWith(
+                  negativePrompt: currentInpaint.customNegativePrompt,
+                ),
+                disabled: currentInpaint.mode == InpaintMode.aiEdit,
+              );
+            },
           ),
         ] else
-          _ReusedPromptPreview(
-            label: l10n.inpaintMainNegativePrompt,
-            text: viewModel.params.negativePrompt,
+          ListenableBuilder(
+            listenable: isVisible
+                ? viewModel.workbench.promptTextNotifier
+                : emptyListenable,
+            builder: (context, _) => _ReusedPromptPreview(
+              label: l10n.inpaintMainNegativePrompt,
+              text: viewModel.params.negativePrompt,
+            ),
           ),
       ],
     );

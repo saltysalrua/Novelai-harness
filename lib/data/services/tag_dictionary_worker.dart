@@ -302,120 +302,22 @@ int _buildSqliteDatabaseFromTsv(
 
 /// 常驻离线词库只读 SQLite 检索 Worker（复用单一连接、4 MiB 页缓存与预编译语句）
 class _TagDictionarySearchWorker {
-  _TagDictionarySearchWorker._(
-    this._isolate,
-    this._sendPort,
-    this._receivePort,
-    this._exitPort,
-    this._errorPort,
-  );
+  _TagDictionarySearchWorker._(this._rpc);
 
-  final Isolate _isolate;
-  final SendPort _sendPort;
-  final ReceivePort _receivePort;
-  final ReceivePort _exitPort;
-  final ReceivePort _errorPort;
-  final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
-  int _nextId = 1;
-  bool _closed = false;
+  final IsolateRpcWorker _rpc;
 
-  bool get isClosed => _closed;
+  bool get isClosed => _rpc.isClosed;
 
   static Future<_TagDictionarySearchWorker> spawn({
     void Function()? onUnexpectedExit,
   }) async {
-    final receivePort = ReceivePort();
-    final exitPort = ReceivePort();
-    final errorPort = ReceivePort();
-    final readyCompleter = Completer<SendPort>();
-
-    _TagDictionarySearchWorker? worker;
-    var terminatedEarly = false;
-    Object? earlyError;
-
-    void handleTermination([Object? err]) {
-      final error = err ?? StateError('TagDictionarySearchWorker exited');
-      if (!readyCompleter.isCompleted) {
-        readyCompleter.completeError(error);
-      }
-      final active = worker;
-      if (active == null) {
-        terminatedEarly = true;
-        earlyError ??= error;
-        return;
-      }
-      if (!active._closed) {
-        active._closeInternal(error: error);
-        onUnexpectedExit?.call();
-      }
-    }
-
-    receivePort.listen((message) {
-      if (!readyCompleter.isCompleted && message is SendPort) {
-        readyCompleter.complete(message);
-        return;
-      }
-      if (worker != null && message is List && message.length == 3) {
-        final id = message[0] as int;
-        final ok = message[1] as bool;
-        final payload = message[2];
-        final completer = worker._pending.remove(id);
-        if (completer != null && !completer.isCompleted) {
-          if (ok) {
-            completer.complete(payload);
-          } else {
-            completer.completeError(
-              payload is Object ? payload : StateError('Tag worker error'),
-            );
-          }
-        }
-      }
-    });
-    exitPort.listen((_) => handleTermination());
-    errorPort.listen(handleTermination);
-
-    Isolate? isolate;
-    try {
-      isolate = await Isolate.spawn<SendPort>(
-        _tagDictWorkerMain,
-        receivePort.sendPort,
-        onExit: exitPort.sendPort,
-        onError: errorPort.sendPort,
-        debugName: 'TagDictionarySearchWorker',
-      );
-      final sendPort = await readyCompleter.future;
-      if (terminatedEarly) {
-        throw earlyError ??
-            StateError('TagDictionarySearchWorker exited during startup');
-      }
-      worker = _TagDictionarySearchWorker._(
-        isolate,
-        sendPort,
-        receivePort,
-        exitPort,
-        errorPort,
-      );
-      return worker;
-    } catch (_) {
-      receivePort.close();
-      exitPort.close();
-      errorPort.close();
-      isolate?.kill(priority: Isolate.immediate);
-      rethrow;
-    }
-  }
-
-  Future<Object?> _send(Map<String, Object?> request) {
-    if (_closed) {
-      return Future<Object?>.error(
-        StateError('TagDictionarySearchWorker is closed'),
-      );
-    }
-    final id = _nextId++;
-    final completer = Completer<Object?>();
-    _pending[id] = completer;
-    _sendPort.send(<Object?>[id, request]);
-    return completer.future;
+    final rpc = await IsolateRpcWorker.spawn<void>(
+      entryPoint: _tagDictWorkerMain,
+      args: null,
+      debugName: 'TagDictionarySearchWorker',
+      onUnexpectedExit: onUnexpectedExit,
+    );
+    return _TagDictionarySearchWorker._(rpc);
   }
 
   Future<List<TagSuggestion>> search({
@@ -424,57 +326,26 @@ class _TagDictionarySearchWorker {
     DanbooruTagCategory? category,
     required int limit,
   }) async {
-    final res = await _send(<String, Object?>{
+    final res = await _rpc.call<List<Object?>>(<String, Object?>{
       'op': 'search',
       'dbPath': dbPath,
       'query': query,
       'categoryCode': category?.code,
       'limit': limit,
     });
-    return (res as List<Object?>).cast<TagSuggestion>();
+    return res.cast<TagSuggestion>();
   }
 
   Future<void> closeDb() async {
-    if (_closed) return;
-    await _send(const <String, Object?>{'op': 'closeDb'});
+    if (_rpc.isClosed) return;
+    await _rpc.call<Object?>(const <String, Object?>{'op': 'closeDb'});
   }
 
-  Future<void> shutdown() async {
-    if (_closed) return;
-    try {
-      _sendPort.send(const <Object?>[
-        -1,
-        <String, Object?>{'op': 'shutdown'},
-      ]);
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'TagDictionaryWorker',
-        operation: 'send shutdown',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _closeInternal(error: StateError('TagDictionarySearchWorker shut down'));
-    _isolate.kill(priority: Isolate.immediate);
-  }
-
-  void _closeInternal({required Object error}) {
-    if (_closed) return;
-    _closed = true;
-    _receivePort.close();
-    _exitPort.close();
-    _errorPort.close();
-    final pending = List<Completer<Object?>>.of(_pending.values);
-    _pending.clear();
-    for (final c in pending) {
-      if (!c.isCompleted) {
-        c.completeError(error);
-      }
-    }
-  }
+  Future<void> shutdown() => _rpc.shutdown();
 }
 
-void _tagDictWorkerMain(SendPort mainSendPort) {
+void _tagDictWorkerMain(IsolateRpcInit<void> init) {
+  final mainSendPort = init.mainSendPort;
   final receivePort = ReceivePort();
   mainSendPort.send(receivePort.sendPort);
 
@@ -1015,41 +886,6 @@ class _ScoredMatch {
   const _ScoredMatch(this.entry, this.matchedAlias, this.score);
 }
 
-void _heapPushMin(List<_ScoredMatch> heap, _ScoredMatch item) {
-  heap.add(item);
-  var i = heap.length - 1;
-  while (i > 0) {
-    final parent = (i - 1) >> 1;
-    if (heap[parent].score <= heap[i].score) break;
-    final tmp = heap[parent];
-    heap[parent] = heap[i];
-    heap[i] = tmp;
-    i = parent;
-  }
-}
-
-void _heapReplaceMin(List<_ScoredMatch> heap, _ScoredMatch item) {
-  heap[0] = item;
-  var i = 0;
-  final n = heap.length;
-  while (true) {
-    final left = (i << 1) + 1;
-    final right = left + 1;
-    var smallest = i;
-    if (left < n && heap[left].score < heap[smallest].score) {
-      smallest = left;
-    }
-    if (right < n && heap[right].score < heap[smallest].score) {
-      smallest = right;
-    }
-    if (smallest == i) break;
-    final tmp = heap[i];
-    heap[i] = heap[smallest];
-    heap[smallest] = tmp;
-    i = smallest;
-  }
-}
-
 double _scoreZhMatch(String zhLower, String rawQ) {
   if (zhLower.isEmpty || !zhLower.contains(rawQ)) return 0.0;
   if (zhLower == rawQ) return 1500.0;
@@ -1227,7 +1063,10 @@ List<TagSuggestion> _scanEntries(
     }
   }
 
-  final heap = <_ScoredMatch>[];
+  final heap = TopKMinHeap<_ScoredMatch>(
+    capacity: limit,
+    scoreOf: (m) => m.score,
+  );
   final specialDanbooruMerges = <TagSuggestion>[];
   for (var i = 0; i < entries.length; i++) {
     final e = entries[i];
@@ -1260,17 +1099,15 @@ List<TagSuggestion> _scanEntries(
       continue;
     }
 
-    if (heap.length < limit) {
-      _heapPushMin(heap, _ScoredMatch(e, hit.matchedAlias, totalScore));
-    } else if (totalScore > heap[0].score) {
-      _heapReplaceMin(heap, _ScoredMatch(e, hit.matchedAlias, totalScore));
+    if (heap.accepts(totalScore)) {
+      heap.add(_ScoredMatch(e, hit.matchedAlias, totalScore));
     }
   }
 
   final results = <TagSuggestion>[
     ...specialMatches,
     ...specialDanbooruMerges,
-    for (final m in heap)
+    for (final m in heap.items)
       TagSuggestion(
         tag: m.entry.tagSpaced,
         category: m.entry.category,
