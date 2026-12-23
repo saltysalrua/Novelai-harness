@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,19 +15,10 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<Uint8List> _png(int width, int height) async {
-  final recorder = ui.PictureRecorder();
-  Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(width, height);
-  try {
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    return data!.buffer.asUint8List();
-  } finally {
-    image.dispose();
-    picture.dispose();
-  }
-}
+import 'helpers/test_png_fixtures.dart';
+
+Future<Uint8List> _png(int width, int height) =>
+    makeTestPng(width, height, 0xFF2196F3);
 
 void main() {
   testWidgets('界面选择 4K：1664x2432 原图不缩小上传，new-api 配置和成品尺寸贯通', (tester) async {

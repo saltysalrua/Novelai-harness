@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
+import 'package:novelai_harness/data/services/top_k_min_heap.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -612,4 +616,206 @@ white_dress\t420000\t白裙\t\t0
       }
     });
   });
+
+  group('TopKMinHeap', () {
+    test('retains top-K highest scores in descending order', () {
+      final heap = TopKMinHeap<({String id, double score})>(
+        capacity: 3,
+        scoreOf: (e) => e.score,
+      );
+      final inputs = [
+        (id: 'a', score: 1.5),
+        (id: 'b', score: 9.0),
+        (id: 'c', score: 3.2),
+        (id: 'd', score: 7.4),
+        (id: 'e', score: 0.5),
+        (id: 'f', score: 9.8),
+      ];
+      for (final item in inputs) {
+        if (heap.accepts(item.score)) {
+          heap.add(item);
+        }
+      }
+      final ranked = heap.toSortedDescending();
+      expect(ranked.map((e) => e.id).toList(), ['f', 'b', 'd']);
+      expect(heap.accepts(7.4), isFalse);
+      expect(heap.accepts(7.5), isTrue);
+    });
+
+    test('handles zero capacity and fewer items than capacity', () {
+      final zeroHeap = TopKMinHeap<double>(capacity: 0, scoreOf: (v) => v);
+      expect(zeroHeap.accepts(10.0), isFalse);
+      zeroHeap.add(10.0);
+      expect(zeroHeap.isEmpty, isTrue);
+
+      final smallHeap = TopKMinHeap<double>(capacity: 5, scoreOf: (v) => v);
+      smallHeap.add(2.0);
+      smallHeap.add(5.0);
+      expect(smallHeap.toSortedDescending(), [5.0, 2.0]);
+      expect(() => smallHeap.items.add(9.0), throwsUnsupportedError);
+    });
+  });
+
+  group('IsolateRpcWorker', () {
+    test(
+      'supports typed startup args, request-response, and shutdown',
+      () async {
+        var unexpectedExitCount = 0;
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 100,
+          debugName: 'TestEchoRpcWorker',
+          onUnexpectedExit: () => unexpectedExitCount++,
+        );
+        expect(worker.isClosed, isFalse);
+
+        final sum = await worker.call<int>(const {'op': 'add', 'value': 23});
+        expect(sum, 123);
+
+        await expectLater(
+          worker.call<Object?>(const {'op': 'fail'}),
+          throwsA(isA<StateError>()),
+        );
+
+        final shutdownFuture1 = worker.shutdown(
+          gracefulTimeout: const Duration(seconds: 2),
+        );
+        expect(worker.isClosed, isTrue);
+        final shutdownFuture2 = worker.shutdown(
+          gracefulTimeout: const Duration(seconds: 2),
+        );
+        expect(identical(shutdownFuture1, shutdownFuture2), isTrue);
+
+        await expectLater(
+          worker.call<int>(const {'op': 'add', 'value': 1}),
+          throwsA(isA<StateError>()),
+        );
+        await shutdownFuture1;
+        expect(unexpectedExitCount, 0);
+      },
+    );
+
+    test(
+      'treats isolate exit during graceful shutdown as expected without onUnexpectedExit',
+      () async {
+        var unexpectedExitCount = 0;
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 0,
+          debugName: 'TestExitOnShutdownWorker',
+          onUnexpectedExit: () => unexpectedExitCount++,
+        );
+
+        await worker.shutdown(
+          shutdownRequest: const {'op': 'exitWithoutReply'},
+          gracefulTimeout: const Duration(seconds: 2),
+        );
+        expect(worker.isClosed, isTrue);
+        expect(unexpectedExitCount, 0);
+      },
+    );
+
+    test(
+      'propagates startup failure as StateError when worker crashes before handshake',
+      () async {
+        await expectLater(
+          IsolateRpcWorker.spawn<void>(
+            entryPoint: _testCrashingStartupWorkerMain,
+            args: null,
+            debugName: 'TestCrashingStartupWorker',
+          ),
+          throwsA(isA<StateError>()),
+        );
+      },
+    );
+
+    test(
+      'normalizes uncaught isolate errors to StateError and notifies onUnexpectedExit',
+      () async {
+        final exited = Completer<void>();
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 0,
+          debugName: 'TestUncaughtErrorWorker',
+          onUnexpectedExit: () {
+            if (!exited.isCompleted) exited.complete();
+          },
+        );
+
+        final pending = worker.call<int>(const {'op': 'throwUncaught'});
+        await expectLater(
+          pending,
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('uncaught worker boom'),
+            ),
+          ),
+        );
+        await exited.future.timeout(const Duration(seconds: 5));
+        expect(worker.isClosed, isTrue);
+      },
+    );
+
+    test(
+      'notifies onUnexpectedExit and fails pending calls on crash',
+      () async {
+        final exited = Completer<void>();
+        final worker = await IsolateRpcWorker.spawn<int>(
+          entryPoint: _testEchoRpcWorkerMain,
+          args: 0,
+          debugName: 'TestUnexpectedExitWorker',
+          onUnexpectedExit: () {
+            if (!exited.isCompleted) exited.complete();
+          },
+        );
+
+        final pending = worker.call<int>(const {'op': 'crash'});
+        await expectLater(pending, throwsA(isA<StateError>()));
+        await exited.future.timeout(const Duration(seconds: 5));
+        expect(worker.isClosed, isTrue);
+      },
+    );
+  });
+}
+
+void _testEchoRpcWorkerMain(IsolateRpcInit<int> init) {
+  final receivePort = ReceivePort();
+  init.mainSendPort.send(receivePort.sendPort);
+  final base = init.args;
+  receivePort.listen((Object? message) {
+    if (message is! List || message.length != 2) return;
+    final id = message[0] as int;
+    final req = message[1] as Map<Object?, Object?>;
+    final op = req['op'] as String?;
+    switch (op) {
+      case 'add':
+        IsolateRpcWorker.replyOk(
+          init.mainSendPort,
+          id,
+          base + (req['value'] as int),
+        );
+      case 'fail':
+        IsolateRpcWorker.replyError(
+          init.mainSendPort,
+          id,
+          StateError('expected failure'),
+        );
+      case 'crash':
+        receivePort.close();
+        Isolate.current.kill(priority: Isolate.immediate);
+      case 'throwUncaught':
+        Future<void>.microtask(() => throw StateError('uncaught worker boom'));
+      case 'exitWithoutReply':
+        receivePort.close();
+      case 'shutdown':
+        IsolateRpcWorker.replyOk(init.mainSendPort, id, true);
+        receivePort.close();
+    }
+  });
+}
+
+void _testCrashingStartupWorkerMain(IsolateRpcInit<void> init) {
+  throw StateError('startup crash');
 }

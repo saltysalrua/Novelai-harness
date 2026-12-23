@@ -13,16 +13,17 @@ import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector_sqlite_store.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
-import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/in_memory_secret_store.dart';
+import 'helpers/symlink_test_helper.dart';
 import 'helpers/test_png_fixtures.dart';
-import 'symlink_test_helper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1582,7 +1583,7 @@ void main() {
 
     test('SemanticSearchConfig 密钥仅通过 SecretStore 持久化，不落入公开偏好 JSON', () async {
       final secrets = <String, String>{};
-      final memSecretStore = _MemorySecretStore(secrets);
+      final memSecretStore = InMemorySecretStore(secrets);
       final cfgSvc = ConfigService(secretStore: memSecretStore);
 
       const semantic = SemanticSearchConfig(
@@ -2041,21 +2042,93 @@ void main() {
       );
     });
   });
-}
 
-class _MemorySecretStore implements SecretStore {
-  final Map<String, String> _map;
-  _MemorySecretStore(this._map);
+  group('PromptLibraryVectorSqliteStore', () {
+    test('round-trips import, load, summaries, and single/full export', () {
+      final db = PromptLibraryVectorSqliteStore.openInMemoryDatabase();
+      try {
+        final vecA = Int8List.fromList([-127, 0, 64, 127]);
+        final vecB = Int8List.fromList([10, -20, 30, -40]);
+        final imported = PromptLibraryVectorSqliteStore.importModelVectors(
+          db,
+          'model-a',
+          [
+            {
+              'entryId': 'e1',
+              'contentHash': 'h1',
+              'dim': 4,
+              'scale': 0.25,
+              'vecB64': base64Encode(
+                Uint8List.view(vecA.buffer, vecA.offsetInBytes, vecA.length),
+              ),
+              'updatedAt': 1000,
+            },
+            {
+              'entryId': 'e2',
+              'contentHash': 'h2',
+              'dim': 4,
+              'scale': 0.5,
+              'vecB64': base64Encode(
+                Uint8List.view(vecB.buffer, vecB.offsetInBytes, vecB.length),
+              ),
+              'updatedAt': 2000,
+            },
+          ],
+          replaceModel: false,
+        );
+        expect(imported, 2);
 
-  @override
-  Future<String?> read(String key) async => _map[key];
+        final loaded = PromptLibraryVectorSqliteStore.loadModelVectors(
+          db,
+          'model-a',
+        );
+        expect(loaded.keys, unorderedEquals(['e1', 'e2']));
+        expect(loaded['e1']!.data, orderedEquals([-127, 0, 64, 127]));
+        expect(loaded['e2']!.scale, 0.5);
 
-  @override
-  Future<Map<String, String>> readAll() async => Map<String, String>.of(_map);
+        final summaries =
+            PromptLibraryVectorSqliteStore.listModelVectorSummaries(db);
+        expect(summaries.keys, ['model-a']);
+        expect(summaries['model-a']!.count, 2);
+        expect(summaries['model-a']!.latestUpdatedAtMs, 2000);
+        expect(summaries['model-a']!.summaryDigest, isNotEmpty);
 
-  @override
-  Future<void> write(String key, String value) async => _map[key] = value;
+        final exportedSingle =
+            PromptLibraryVectorSqliteStore.exportModelVectors(db, 'model-a');
+        expect(exportedSingle.length, 2);
+        expect(exportedSingle.first['entryId'], 'e1');
 
-  @override
-  Future<void> delete(String key) async => _map.remove(key);
+        final exportedAll =
+            PromptLibraryVectorSqliteStore.exportAllModelVectors(db);
+        expect(exportedAll.keys, ['model-a']);
+        expect(exportedAll['model-a']!.length, 2);
+
+        // Older or identical hash should be skipped when replaceModel is false
+        final skipped = PromptLibraryVectorSqliteStore.importModelVectors(
+          db,
+          'model-a',
+          [
+            {...exportedSingle.first, 'updatedAt': 500},
+          ],
+          replaceModel: false,
+        );
+        expect(skipped, 0);
+
+        // Replace model clears previous entries
+        final replaced = PromptLibraryVectorSqliteStore.importModelVectors(
+          db,
+          'model-a',
+          [exportedSingle.first],
+          replaceModel: true,
+        );
+        expect(replaced, 1);
+        expect(
+          PromptLibraryVectorSqliteStore.loadModelVectors(db, 'model-a').keys,
+          ['e1'],
+        );
+      } finally {
+        db.dispose();
+      }
+    });
+  });
 }

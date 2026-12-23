@@ -38,7 +38,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_d
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'symlink_test_helper.dart';
+import 'helpers/symlink_test_helper.dart';
 
 /// 模拟 Cloudflare Worker + D1 内存服务端，用于多端同步端到端测试
 class _FakeCloudflareSyncServer {
