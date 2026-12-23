@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -41,21 +42,30 @@ class _InpaintPageState extends State<InpaintPage> {
 
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
   late Listenable _pageListenable;
+  late Listenable _tokenUsageListenable;
 
   Listenable _buildPageListenable() => Listenable.merge([
     widget.viewModel,
     widget.viewModel.workbench,
-    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.inpaint,
     widget.viewModel.canvas,
+  ]);
+
+  Listenable _buildTokenUsageListenable() => Listenable.merge([
+    widget.viewModel.inpaint,
+    widget.viewModel.workbench,
+    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
+    _tokenResolver.tick,
   ]);
 
   @override
   void initState() {
     super.initState();
     _pageListenable = _buildPageListenable();
+    _tokenUsageListenable = _buildTokenUsageListenable();
     _promptController = RichPromptTextController(
       text: widget.viewModel.inpaint.params.customPrompt,
     );
@@ -69,6 +79,7 @@ class _InpaintPageState extends State<InpaintPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       _pageListenable = _buildPageListenable();
+      _tokenUsageListenable = _buildTokenUsageListenable();
     }
     if (widget.viewModel.inpaint.params.customPrompt !=
         _promptController.text) {
@@ -83,6 +94,7 @@ class _InpaintPageState extends State<InpaintPage> {
 
   @override
   void dispose() {
+    _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     super.dispose();
@@ -491,17 +503,28 @@ class _InpaintPageState extends State<InpaintPage> {
                         !isAiEdit && vm.config.enableTagAutocomplete,
                     showTranslation: vm.config.showTagTranslations,
                     // AI 整图编辑走外部绘图模型，不适用 NAI 分词器计数
-                    tokenUsage: isAiEdit
-                        ? null
-                        : vm.workbench.countPositivePromptTokens(
-                            vm.params.copyWith(prompt: inpaint.customPrompt),
-                          ),
+                    tokenUsageListenable: isVisible
+                        ? _tokenUsageListenable
+                        : _emptyListenable,
+                    tokenUsageBuilder: () {
+                      final currentInpaint = vm.inpaint.params;
+                      return _tokenResolver.resolvePositive(
+                        vm,
+                        vm.params.copyWith(prompt: currentInpaint.customPrompt),
+                        disabled: currentInpaint.mode == InpaintMode.aiEdit,
+                      );
+                    },
                   ),
                 ] else ...[
-                  _buildReusedPromptPreview(
-                    context: context,
-                    label: l10n.inpaintMainPrompt,
-                    text: vm.params.prompt,
+                  ListenableBuilder(
+                    listenable: isVisible
+                        ? vm.workbench.promptTextNotifier
+                        : _emptyListenable,
+                    builder: (context, _) => _buildReusedPromptPreview(
+                      context: context,
+                      label: l10n.inpaintMainPrompt,
+                      text: vm.params.prompt,
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -554,17 +577,30 @@ class _InpaintPageState extends State<InpaintPage> {
                     enableAutocomplete:
                         !ucLocked && vm.config.enableTagAutocomplete,
                     showTranslation: vm.config.showTagTranslations,
-                    tokenUsage: vm.workbench.countNegativePromptTokens(
-                      vm.params.copyWith(
-                        negativePrompt: inpaint.customNegativePrompt,
-                      ),
-                    ),
+                    tokenUsageListenable: isVisible
+                        ? _tokenUsageListenable
+                        : _emptyListenable,
+                    tokenUsageBuilder: () {
+                      final currentInpaint = vm.inpaint.params;
+                      return _tokenResolver.resolveNegative(
+                        vm,
+                        vm.params.copyWith(
+                          negativePrompt: currentInpaint.customNegativePrompt,
+                        ),
+                        disabled: currentInpaint.mode == InpaintMode.aiEdit,
+                      );
+                    },
                   ),
                 ] else ...[
-                  _buildReusedPromptPreview(
-                    context: context,
-                    label: l10n.inpaintMainNegativePrompt,
-                    text: vm.params.negativePrompt,
+                  ListenableBuilder(
+                    listenable: isVisible
+                        ? vm.workbench.promptTextNotifier
+                        : _emptyListenable,
+                    builder: (context, _) => _buildReusedPromptPreview(
+                      context: context,
+                      label: l10n.inpaintMainNegativePrompt,
+                      text: vm.params.negativePrompt,
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),

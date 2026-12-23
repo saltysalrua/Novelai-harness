@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
@@ -28,31 +28,17 @@ class PromptsPage extends StatefulWidget {
 
 class _PromptsPageState extends State<PromptsPage> {
   static final Listenable _emptyListenable = Listenable.merge(const []);
-  static const int _debounceLengthThreshold = 160;
-  static const Duration _tokenDebounceDelay = Duration(milliseconds: 150);
 
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
   late final RichPromptTextController _prefixController;
   late final RichPromptTextController _suffixController;
-  final ValueNotifier<int> _tokenDebounceTick = ValueNotifier<int>(0);
+  final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
   late Listenable _pageListenable;
   late Listenable _promptTokenListenable;
 
   bool _isTabbedMode = false;
   int _activeTab = 0; // 0: Prompt, 1: Undesired Content
-
-  // 长提示词连续快速打字时对分词计数做轻量防抖，避免每次按键都在 UI 线程跑全量 BPE/SentencePiece
-  Timer? _positiveTokenDebounceTimer;
-  Timer? _negativeTokenDebounceTimer;
-  PromptTokenUsage? _cachedPositiveUsage;
-  PromptTokenUsage? _cachedNegativeUsage;
-  Object? _cachedPositiveConfigKey;
-  Object? _cachedNegativeConfigKey;
-  String? _cachedPositiveTextKey;
-  String? _cachedNegativeTextKey;
-  DateTime? _lastPositiveCountAt;
-  DateTime? _lastNegativeCountAt;
 
   Listenable _buildPageListenable() => Listenable.merge([
     widget.viewModel,
@@ -63,7 +49,7 @@ class _PromptsPageState extends State<PromptsPage> {
 
   Listenable _buildPromptTokenListenable() => Listenable.merge([
     widget.viewModel.workbench.promptTextNotifier,
-    _tokenDebounceTick,
+    _tokenResolver.tick,
   ]);
 
   @override
@@ -140,9 +126,7 @@ class _PromptsPageState extends State<PromptsPage> {
     widget.viewModel.workbench.promptTextNotifier.removeListener(
       _syncPromptTextFromViewModel,
     );
-    _positiveTokenDebounceTimer?.cancel();
-    _negativeTokenDebounceTimer?.cancel();
-    _tokenDebounceTick.dispose();
+    _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     _prefixController.dispose();
@@ -150,107 +134,11 @@ class _PromptsPageState extends State<PromptsPage> {
     super.dispose();
   }
 
-  PromptTokenUsage? _resolvePositiveTokenUsage(NaiGenerationParams params) {
-    if (viewModelIsComfyUi) return null;
-    final readyRev =
-        widget.viewModel.workbench.promptTokenCounterReadyRevision.value;
-    final enabledChars = params.enabledCharacterPrompts;
-    final configKey = (
-      params.model,
-      readyRev,
-      params.applyFixedPrompts,
-      params.qualityToggle,
-      params.qualityPreset,
-      params.transparentBg,
-      enabledChars.length,
-    );
-    final textKey =
-        '${params.prompt}\x00${params.prefixPrompt ?? ''}\x00${params.suffixPrompt ?? ''}\x00'
-        '${enabledChars.map((c) => c.prompt).join('\x01')}';
+  PromptTokenUsage? _resolvePositiveTokenUsage(NaiGenerationParams params) =>
+      _tokenResolver.resolvePositive(widget.viewModel, params);
 
-    if (_cachedPositiveUsage != null &&
-        _cachedPositiveConfigKey == configKey &&
-        _cachedPositiveTextKey == textKey) {
-      return _cachedPositiveUsage;
-    }
-
-    final now = DateTime.now();
-    final shouldDebounce =
-        _cachedPositiveUsage != null &&
-        _cachedPositiveConfigKey == configKey &&
-        textKey.length > _debounceLengthThreshold &&
-        _lastPositiveCountAt != null &&
-        now.difference(_lastPositiveCountAt!) < _tokenDebounceDelay;
-
-    if (shouldDebounce) {
-      _positiveTokenDebounceTimer?.cancel();
-      _positiveTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
-        if (!mounted) return;
-        _lastPositiveCountAt = null;
-        _tokenDebounceTick.value++;
-      });
-      return _cachedPositiveUsage;
-    }
-
-    _positiveTokenDebounceTimer?.cancel();
-    final usage = widget.viewModel.workbench.countPositivePromptTokens(params);
-    _cachedPositiveUsage = usage;
-    _cachedPositiveConfigKey = configKey;
-    _cachedPositiveTextKey = textKey;
-    _lastPositiveCountAt = now;
-    return usage;
-  }
-
-  PromptTokenUsage? _resolveNegativeTokenUsage(NaiGenerationParams params) {
-    if (viewModelIsComfyUi) return null;
-    final readyRev =
-        widget.viewModel.workbench.promptTokenCounterReadyRevision.value;
-    final enabledChars = params.enabledCharacterPrompts;
-    final hasNsfw = NovelAiPromptText.containsNsfwTag(params.prompt);
-    final configKey = (
-      params.model,
-      readyRev,
-      params.ucPresetKey,
-      params.isMediumEffort,
-      hasNsfw,
-      enabledChars.length,
-    );
-    final textKey =
-        '${params.negativePrompt}\x00'
-        '${enabledChars.map((c) => c.negativePrompt).join('\x01')}';
-
-    if (_cachedNegativeUsage != null &&
-        _cachedNegativeConfigKey == configKey &&
-        _cachedNegativeTextKey == textKey) {
-      return _cachedNegativeUsage;
-    }
-
-    final now = DateTime.now();
-    final shouldDebounce =
-        _cachedNegativeUsage != null &&
-        _cachedNegativeConfigKey == configKey &&
-        textKey.length > _debounceLengthThreshold &&
-        _lastNegativeCountAt != null &&
-        now.difference(_lastNegativeCountAt!) < _tokenDebounceDelay;
-
-    if (shouldDebounce) {
-      _negativeTokenDebounceTimer?.cancel();
-      _negativeTokenDebounceTimer = Timer(_tokenDebounceDelay, () {
-        if (!mounted) return;
-        _lastNegativeCountAt = null;
-        _tokenDebounceTick.value++;
-      });
-      return _cachedNegativeUsage;
-    }
-
-    _negativeTokenDebounceTimer?.cancel();
-    final usage = widget.viewModel.workbench.countNegativePromptTokens(params);
-    _cachedNegativeUsage = usage;
-    _cachedNegativeConfigKey = configKey;
-    _cachedNegativeTextKey = textKey;
-    _lastNegativeCountAt = now;
-    return usage;
-  }
+  PromptTokenUsage? _resolveNegativeTokenUsage(NaiGenerationParams params) =>
+      _tokenResolver.resolveNegative(widget.viewModel, params);
 
   void _updatePrompt(String value) {
     widget.viewModel.updateParams(

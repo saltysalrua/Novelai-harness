@@ -1,4 +1,7 @@
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -37,17 +40,27 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   static const int _padMax = 2048;
 
   String? _dragMode; // 'corner', 'top', 'right', 'both'
-  ({int width, int height})? _dragDimensions;
+  bool _hasDragPreview = false;
 
-  int get _width => _dragDimensions?.width ?? widget.width;
-  int get _height => _dragDimensions?.height ?? widget.height;
+  late final ValueNotifier<({int width, int height, bool isDragging})>
+  _previewNotifier;
+
+  int get _width => _previewNotifier.value.width;
+  int get _height => _previewNotifier.value.height;
 
   late TextEditingController _widthController;
   late TextEditingController _heightController;
+  final FocusNode _widthFocusNode = FocusNode();
+  final FocusNode _heightFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
+    _previewNotifier = ValueNotifier((
+      width: widget.width,
+      height: widget.height,
+      isDragging: false,
+    ));
     _widthController = TextEditingController(text: '${widget.width}');
     _heightController = TextEditingController(text: '${widget.height}');
   }
@@ -55,46 +68,92 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   @override
   void didUpdateWidget(ResolutionPadPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.width != widget.width) {
-      _widthController.text = '${widget.width}';
-    }
-    if (oldWidget.height != widget.height) {
-      _heightController.text = '${widget.height}';
+    if (_dragMode == null) {
+      final expectedW = '${widget.width}';
+      if (oldWidget.width != widget.width ||
+          (!_widthFocusNode.hasFocus && _widthController.text != expectedW)) {
+        _widthController.text = expectedW;
+      }
+      final expectedH = '${widget.height}';
+      if (oldWidget.height != widget.height ||
+          (!_heightFocusNode.hasFocus && _heightController.text != expectedH)) {
+        _heightController.text = expectedH;
+      }
+      final current = _previewNotifier.value;
+      if (current.width != widget.width ||
+          current.height != widget.height ||
+          current.isDragging) {
+        _previewNotifier.value = (
+          width: widget.width,
+          height: widget.height,
+          isDragging: false,
+        );
+      }
     }
   }
 
   @override
   void dispose() {
+    _previewNotifier.dispose();
     _widthController.dispose();
     _heightController.dispose();
+    _widthFocusNode.dispose();
+    _heightFocusNode.dispose();
     super.dispose();
   }
 
   void _applyDimensions(int w, int h) {
     final clampedW = ((w / _snap).round() * _snap).clamp(_snap, _padMax);
     final clampedH = ((h / _snap).round() * _snap).clamp(_snap, _padMax);
-    _widthController.text = '$clampedW';
-    _heightController.text = '$clampedH';
     final dimensions = (width: clampedW, height: clampedH);
     if (_dragMode != null) {
-      // 高频拖拽只刷新本选择器，松手后才提交 ViewModel / 参数保存队列。
-      setState(() => _dragDimensions = dimensions);
+      _hasDragPreview = true;
+      final current = _previewNotifier.value;
+      if (current.width == clampedW &&
+          current.height == clampedH &&
+          current.isDragging) {
+        return;
+      }
+      _widthController.text = '$clampedW';
+      _heightController.text = '$clampedH';
+      // 高频拖拽仅通过 ValueNotifier 驱动前景画布与局部标签，松手后才提交 ViewModel。
+      _previewNotifier.value = (
+        width: clampedW,
+        height: clampedH,
+        isDragging: true,
+      );
     } else {
+      _widthController.text = '$clampedW';
+      _heightController.text = '$clampedH';
+      _previewNotifier.value = (
+        width: clampedW,
+        height: clampedH,
+        isDragging: false,
+      );
       widget.onChanged(dimensions);
     }
   }
 
   void _finishDrag({bool cancelled = false}) {
-    final dimensions = _dragDimensions;
-    setState(() {
-      _dragMode = null;
-      _dragDimensions = null;
-    });
-    if (!cancelled && dimensions != null) {
-      widget.onChanged(dimensions);
+    final shouldCommit = !cancelled && _hasDragPreview;
+    final preview = _previewNotifier.value;
+    _dragMode = null;
+    _hasDragPreview = false;
+    if (shouldCommit) {
+      _previewNotifier.value = (
+        width: preview.width,
+        height: preview.height,
+        isDragging: false,
+      );
+      widget.onChanged((width: preview.width, height: preview.height));
     } else {
       _widthController.text = '${widget.width}';
       _heightController.text = '${widget.height}';
+      _previewNotifier.value = (
+        width: widget.width,
+        height: widget.height,
+        isDragging: false,
+      );
     }
   }
 
@@ -102,9 +161,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _applyDimensions(widget.height, widget.width);
   }
 
-  String _computeRatioAndMp() {
-    final w = _width;
-    final h = _height;
+  String _computeRatioAndMp(int w, int h) {
     final mp = (w * h) / 1000000.0;
 
     int gcd(int a, int b) => b == 0 ? a : gcd(b, a % b);
@@ -128,8 +185,6 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final category = ResolutionCategory.fromDimensions(_width, _height);
-    final orientation = ResolutionOrientation.fromDimensions(_width, _height);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,97 +211,110 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         ),
         const SizedBox(height: 8),
 
-        // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮
-        Row(
-          children: [
-            // 官方预设分类下拉框
-            Expanded(
-              child: AppDropdown<ResolutionCategory>.simple(
-                value: category,
-                items: ResolutionCategory.values,
-                labelOf: (cat) => cat.label,
-                iconOf: (cat) => Icons.aspect_ratio_rounded,
-                onChanged: (cat) {
-                  if (cat != ResolutionCategory.custom) {
-                    var targetOrientation = orientation;
-                    if (!ResolutionPresetHelper.supportsSquare(cat) &&
-                        targetOrientation == ResolutionOrientation.square) {
-                      targetOrientation = ResolutionOrientation.landscape;
-                    }
+        // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮 (仅在预览尺寸变化时局部刷新)
+        ValueListenableBuilder<({int width, int height, bool isDragging})>(
+          valueListenable: _previewNotifier,
+          builder: (context, preview, _) {
+            final category = ResolutionCategory.fromDimensions(
+              preview.width,
+              preview.height,
+            );
+            final orientation = ResolutionOrientation.fromDimensions(
+              preview.width,
+              preview.height,
+            );
+            return Row(
+              children: [
+                // 官方预设分类下拉框
+                Expanded(
+                  child: AppDropdown<ResolutionCategory>.simple(
+                    value: category,
+                    items: ResolutionCategory.values,
+                    labelOf: (cat) => cat.label,
+                    iconOf: (cat) => Icons.aspect_ratio_rounded,
+                    onChanged: (cat) {
+                      if (cat != ResolutionCategory.custom) {
+                        var targetOrientation = orientation;
+                        if (!ResolutionPresetHelper.supportsSquare(cat) &&
+                            targetOrientation == ResolutionOrientation.square) {
+                          targetOrientation = ResolutionOrientation.landscape;
+                        }
+                        final (w, h) = ResolutionPresetHelper.getDimensions(
+                          cat,
+                          targetOrientation,
+                        );
+                        _applyDimensions(w, h);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+
+                // 方向按键组：横屏 / 竖屏 / 正方形 (38x38 舒适可点击尺寸)
+                _buildOrientationButton(
+                  icon: Icons.crop_landscape_rounded,
+                  tooltip: l10n.resolutionOrientationLandscape,
+                  isSelected: orientation == ResolutionOrientation.landscape,
+                  onTap: () {
+                    final cat = category == ResolutionCategory.custom
+                        ? ResolutionCategory.normal
+                        : category;
                     final (w, h) = ResolutionPresetHelper.getDimensions(
                       cat,
-                      targetOrientation,
+                      ResolutionOrientation.landscape,
                     );
                     _applyDimensions(w, h);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 6),
+                  },
+                ),
+                const SizedBox(width: 4),
+                _buildOrientationButton(
+                  icon: Icons.crop_portrait_rounded,
+                  tooltip: l10n.resolutionOrientationPortrait,
+                  isSelected: orientation == ResolutionOrientation.portrait,
+                  onTap: () {
+                    final cat = category == ResolutionCategory.custom
+                        ? ResolutionCategory.normal
+                        : category;
+                    final (w, h) = ResolutionPresetHelper.getDimensions(
+                      cat,
+                      ResolutionOrientation.portrait,
+                    );
+                    _applyDimensions(w, h);
+                  },
+                ),
+                const SizedBox(width: 4),
+                _buildOrientationButton(
+                  icon: Icons.crop_square_rounded,
+                  tooltip: ResolutionPresetHelper.supportsSquare(category)
+                      ? l10n.resolutionOrientationSquare
+                      : l10n.resolutionOrientationSquareDisabled,
+                  isSelected: orientation == ResolutionOrientation.square,
+                  onTap: ResolutionPresetHelper.supportsSquare(category)
+                      ? () {
+                          final cat = category == ResolutionCategory.custom
+                              ? ResolutionCategory.normal
+                              : category;
+                          final (w, h) = ResolutionPresetHelper.getDimensions(
+                            cat,
+                            ResolutionOrientation.square,
+                          );
+                          _applyDimensions(w, h);
+                        }
+                      : null,
+                ),
+                const SizedBox(width: 4),
 
-            // 方向按键组：横屏 / 竖屏 / 正方形 (38x38 舒适可点击尺寸)
-            _buildOrientationButton(
-              icon: Icons.crop_landscape_rounded,
-              tooltip: l10n.resolutionOrientationLandscape,
-              isSelected: orientation == ResolutionOrientation.landscape,
-              onTap: () {
-                final cat = category == ResolutionCategory.custom
-                    ? ResolutionCategory.normal
-                    : category;
-                final (w, h) = ResolutionPresetHelper.getDimensions(
-                  cat,
-                  ResolutionOrientation.landscape,
-                );
-                _applyDimensions(w, h);
-              },
-            ),
-            const SizedBox(width: 4),
-            _buildOrientationButton(
-              icon: Icons.crop_portrait_rounded,
-              tooltip: l10n.resolutionOrientationPortrait,
-              isSelected: orientation == ResolutionOrientation.portrait,
-              onTap: () {
-                final cat = category == ResolutionCategory.custom
-                    ? ResolutionCategory.normal
-                    : category;
-                final (w, h) = ResolutionPresetHelper.getDimensions(
-                  cat,
-                  ResolutionOrientation.portrait,
-                );
-                _applyDimensions(w, h);
-              },
-            ),
-            const SizedBox(width: 4),
-            _buildOrientationButton(
-              icon: Icons.crop_square_rounded,
-              tooltip: ResolutionPresetHelper.supportsSquare(category)
-                  ? l10n.resolutionOrientationSquare
-                  : l10n.resolutionOrientationSquareDisabled,
-              isSelected: orientation == ResolutionOrientation.square,
-              onTap: ResolutionPresetHelper.supportsSquare(category)
-                  ? () {
-                      final cat = category == ResolutionCategory.custom
-                          ? ResolutionCategory.normal
-                          : category;
-                      final (w, h) = ResolutionPresetHelper.getDimensions(
-                        cat,
-                        ResolutionOrientation.square,
-                      );
-                      _applyDimensions(w, h);
-                    }
-                  : null,
-            ),
-            const SizedBox(width: 4),
-
-            // 宽高快速交换按钮
-            AppIconButton(
-              icon: Icons.swap_horiz_rounded,
-              tooltip: l10n.resolutionSwapTooltip,
-              size: 38,
-              iconSize: 18,
-              onPressed: _swapDimensions,
-            ),
-          ],
+                // 宽高快速交换按钮
+                AppIconButton(
+                  icon: Icons.swap_horiz_rounded,
+                  tooltip: l10n.resolutionSwapTooltip,
+                  size: 38,
+                  iconSize: 18,
+                  onPressed: _swapDimensions,
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 8),
 
@@ -258,6 +326,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               child: _DimensionInputField(
                 prefix: 'W',
                 controller: _widthController,
+                focusNode: _widthFocusNode,
                 onSubmitted: (val) {
                   final parsed = int.tryParse(val) ?? widget.width;
                   _applyDimensions(parsed, widget.height);
@@ -280,6 +349,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               child: _DimensionInputField(
                 prefix: 'H',
                 controller: _heightController,
+                focusNode: _heightFocusNode,
                 onSubmitted: (val) {
                   final parsed = int.tryParse(val) ?? widget.height;
                   _applyDimensions(widget.width, parsed);
@@ -288,7 +358,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             ),
             const SizedBox(width: 6),
 
-            // 比例与像素总量徽章
+            // 比例与像素总量徽章 (独立监听预览尺寸，避免拖拽重建整行输入框)
             AnimatedContainer(
               duration: AppMotion.resolveDuration(
                 context,
@@ -303,27 +373,33 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: colors.borderDefault),
               ),
-              child: _dragMode != null
-                  ? Text(
-                      _computeRatioAndMp(),
-                      style: TextStyle(
+              child:
+                  ValueListenableBuilder<
+                    ({int width, int height, bool isDragging})
+                  >(
+                    valueListenable: _previewNotifier,
+                    builder: (context, preview, _) {
+                      final label = _computeRatioAndMp(
+                        preview.width,
+                        preview.height,
+                      );
+                      final style = TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: colors.textSecondary,
                         fontFamily: 'monospace',
-                      ),
-                    )
-                  : AppTextSwap(
-                      text: _computeRatioAndMp(),
-                      enableBlur: false,
-                      alignment: Alignment.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
+                      );
+                      if (preview.isDragging) {
+                        return Text(label, style: style);
+                      }
+                      return AppTextSwap(
+                        text: label,
+                        enableBlur: false,
+                        alignment: Alignment.center,
+                        style: style,
+                      );
+                    },
+                  ),
             ),
           ],
         ),
@@ -369,10 +445,25 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     final hd = _getHandles(origin, side);
                     if (_hit(pos, hd.corner, 18)) {
                       _dragMode = 'corner';
+                      _previewNotifier.value = (
+                        width: _width,
+                        height: _height,
+                        isDragging: true,
+                      );
                     } else if (_hit(pos, hd.top, 16)) {
                       _dragMode = 'top';
+                      _previewNotifier.value = (
+                        width: _width,
+                        height: _height,
+                        isDragging: true,
+                      );
                     } else if (_hit(pos, hd.right, 16)) {
                       _dragMode = 'right';
+                      _previewNotifier.value = (
+                        width: _width,
+                        height: _height,
+                        isDragging: true,
+                      );
                     } else {
                       _dragMode = 'corner';
                       _handlePos(pos, origin, side, _dragMode!);
@@ -390,18 +481,36 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                   },
                   onPanEnd: (_) => _finishDrag(),
                   onPanCancel: () => _finishDrag(cancelled: true),
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      size: size,
-                      painter: _NotionResolutionPadPainter(
-                        width: _width,
-                        height: _height,
-                        padMax: _padMax,
-                        origin: origin,
-                        side: side,
-                        colors: colors,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          size: size,
+                          isComplex: true,
+                          painter: _ResolutionPadGridPainter(
+                            padMax: _padMax,
+                            origin: origin,
+                            side: side,
+                            colors: colors,
+                          ),
+                        ),
                       ),
-                    ),
+                      // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          size: size,
+                          painter: _ResolutionPadSelectionPainter(
+                            previewListenable: _previewNotifier,
+                            padMax: _padMax,
+                            origin: origin,
+                            side: side,
+                            colors: colors,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
@@ -479,11 +588,13 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 class _DimensionInputField extends StatefulWidget {
   final String prefix;
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onSubmitted;
 
   const _DimensionInputField({
     required this.prefix,
     required this.controller,
+    required this.focusNode,
     required this.onSubmitted,
   });
 
@@ -524,6 +635,7 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
               },
               child: TextField(
                 controller: widget.controller,
+                focusNode: widget.focusNode,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -551,18 +663,14 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
   }
 }
 
-/// 2D 可视化画布绘制器 (颜色由 UI 层注入语义色，深浅主题自适应)
-class _NotionResolutionPadPainter extends CustomPainter {
-  final int width;
-  final int height;
+/// 2D 可视化画布静态背景点阵与坐标轴绘制器 (独立 RepaintBoundary，拖拽期间零重绘)
+class _ResolutionPadGridPainter extends CustomPainter {
   final int padMax;
   final Offset origin;
   final double side;
   final AppColorsExtension colors;
 
-  _NotionResolutionPadPainter({
-    required this.width,
-    required this.height,
+  const _ResolutionPadGridPainter({
     required this.padMax,
     required this.origin,
     required this.side,
@@ -571,18 +679,24 @@ class _NotionResolutionPadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. 绘制点阵 (细点，随主题亮暗自适应)
-    final dotPaint = Paint()..color = colors.textMuted.withValues(alpha: 0.45);
+    // 1. 批量绘制点阵 (Float32List + drawRawPoints 替代 1,089 次 drawCircle)
+    final dotPaint = Paint()
+      ..color = colors.textMuted.withValues(alpha: 0.45)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
     final gridStep = (64 / padMax) * side;
-
     final cols = (padMax / 64).round();
+    final count = cols + 1;
+    final rawPoints = Float32List(count * count * 2);
+    var writeIdx = 0;
     for (int i = 0; i <= cols; i++) {
+      final dx = origin.dx + i * gridStep;
       for (int j = 0; j <= cols; j++) {
-        final dx = origin.dx + i * gridStep;
-        final dy = origin.dy - j * gridStep;
-        canvas.drawCircle(Offset(dx, dy), 0.8, dotPaint);
+        rawPoints[writeIdx++] = dx;
+        rawPoints[writeIdx++] = origin.dy - j * gridStep;
       }
     }
+    canvas.drawRawPoints(ui.PointMode.points, rawPoints, dotPaint);
 
     // 2. 绘制原点坐标基准线
     final axisPaint = Paint()
@@ -590,8 +704,41 @@ class _NotionResolutionPadPainter extends CustomPainter {
       ..strokeWidth = 1.0;
     canvas.drawLine(origin, Offset(origin.dx + side, origin.dy), axisPaint);
     canvas.drawLine(origin, Offset(origin.dx, origin.dy - side), axisPaint);
+  }
 
-    // 3. 计算当前尺寸矩形几何
+  @override
+  bool shouldRepaint(covariant _ResolutionPadGridPainter oldDelegate) {
+    return oldDelegate.padMax != padMax ||
+        oldDelegate.origin != origin ||
+        oldDelegate.side != side ||
+        oldDelegate.colors != colors;
+  }
+}
+
+/// 2D 可视化画布动态前景绘制器 (选区、尺寸徽标、交互手柄；由 ValueListenable 驱动重绘)
+class _ResolutionPadSelectionPainter extends CustomPainter {
+  final ValueListenable<({int width, int height, bool isDragging})>
+  previewListenable;
+  final int padMax;
+  final Offset origin;
+  final double side;
+  final AppColorsExtension colors;
+
+  _ResolutionPadSelectionPainter({
+    required this.previewListenable,
+    required this.padMax,
+    required this.origin,
+    required this.side,
+    required this.colors,
+  }) : super(repaint: previewListenable);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dims = previewListenable.value;
+    final width = dims.width;
+    final height = dims.height;
+
+    // 1. 计算当前尺寸矩形几何
     final fx = (width / padMax).clamp(0.0, 1.0);
     final fy = (height / padMax).clamp(0.0, 1.0);
 
@@ -599,20 +746,20 @@ class _NotionResolutionPadPainter extends CustomPainter {
     final rectH = fy * side;
     final rect = Rect.fromLTWH(origin.dx, origin.dy - rectH, rectW, rectH);
 
-    // 4. 填充主色半透明选区
+    // 2. 填充主色半透明选区
     final fillPaint = Paint()
       ..color = colors.primary.withValues(alpha: 0.16)
       ..style = PaintingStyle.fill;
     canvas.drawRect(rect, fillPaint);
 
-    // 5. 绘制选区外边框 (主色)
+    // 3. 绘制选区外边框 (主色)
     final borderPaint = Paint()
       ..color = colors.primary
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     canvas.drawRect(rect, borderPaint);
 
-    // 6. 绘制选区尺寸徽标标签 (微白胶囊底色 + 主色等宽文字)
+    // 4. 绘制选区尺寸徽标标签 (微白胶囊底色 + 主色等宽文字，严格释放 TextPainter 防止原生 Paragraph 泄漏)
     final textSpan = TextSpan(
       text: '$width × $height',
       style: TextStyle(
@@ -622,33 +769,39 @@ class _NotionResolutionPadPainter extends CustomPainter {
         fontFamily: 'monospace',
       ),
     );
-    final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)
-      ..layout();
+    final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr);
+    try {
+      tp.layout();
+      final badgeRect = Rect.fromLTWH(
+        (rect.right - tp.width - 8).clamp(
+          origin.dx + 4,
+          size.width - tp.width - 8,
+        ),
+        (rect.bottom - tp.height - 6).clamp(0.0, size.height - tp.height - 6),
+        tp.width + 6,
+        tp.height + 4,
+      );
+      final rBadge = RRect.fromRectAndRadius(
+        badgeRect,
+        const Radius.circular(AppRadius.xs),
+      );
+      canvas.drawRRect(
+        rBadge,
+        Paint()..color = colors.cardBackground.withValues(alpha: 0.92),
+      );
+      canvas.drawRRect(
+        rBadge,
+        Paint()
+          ..color = colors.primary.withValues(alpha: 0.2)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0,
+      );
+      tp.paint(canvas, Offset(badgeRect.left + 3, badgeRect.top + 2));
+    } finally {
+      tp.dispose();
+    }
 
-    final badgeRect = Rect.fromLTWH(
-      (rect.right - tp.width - 8).clamp(
-        origin.dx + 4,
-        size.width - tp.width - 8,
-      ),
-      (rect.bottom - tp.height - 6).clamp(0.0, size.height - tp.height - 6),
-      tp.width + 6,
-      tp.height + 4,
-    );
-    final rBadge = RRect.fromRectAndRadius(badgeRect, const Radius.circular(3));
-    canvas.drawRRect(
-      rBadge,
-      Paint()..color = colors.cardBackground.withValues(alpha: 0.92),
-    );
-    canvas.drawRRect(
-      rBadge,
-      Paint()
-        ..color = colors.primary.withValues(alpha: 0.2)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
-    tp.paint(canvas, Offset(badgeRect.left + 3, badgeRect.top + 2));
-
-    // 7. 绘制交互手柄 Handle
+    // 5. 绘制交互手柄 Handle
     // (1) 顶部高度手柄 (错误语义色，与宽度手柄主色形成区分)
     final topHandle = Offset(origin.dx + rectW / 2, rect.top);
     canvas.drawCircle(topHandle, 4.5, Paint()..color = colors.error);
@@ -697,9 +850,11 @@ class _NotionResolutionPadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _NotionResolutionPadPainter oldDelegate) {
-    return oldDelegate.width != width ||
-        oldDelegate.height != height ||
+  bool shouldRepaint(covariant _ResolutionPadSelectionPainter oldDelegate) {
+    return oldDelegate.previewListenable != previewListenable ||
+        oldDelegate.padMax != padMax ||
+        oldDelegate.origin != origin ||
+        oldDelegate.side != side ||
         oldDelegate.colors != colors;
   }
 }
