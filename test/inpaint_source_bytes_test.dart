@@ -12,11 +12,10 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-Uint8List _png(int red, int green, int blue) {
-  final image = img.Image(width: 64, height: 64, numChannels: 4);
-  img.fill(image, color: img.ColorRgba8(red, green, blue, 255));
-  return Uint8List.fromList(img.encodePng(image));
-}
+import 'helpers/test_png_fixtures.dart';
+
+Uint8List _png(int red, int green, int blue) =>
+    encodeSolidTestPng(width: 64, height: 64, r: red, g: green, b: blue);
 
 void _expectColor(Uint8List png, int red, int green, int blue) {
   final decoded = img.decodeImage(png);

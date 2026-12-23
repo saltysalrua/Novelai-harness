@@ -15,30 +15,14 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _EchoTool extends AgentTool {
-  _EchoTool()
-    : super(
-        name: 'echo',
-        label: 'Echo',
-        description: 'Echo text.',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'text': {'type': 'string'},
-          },
-          'required': ['text'],
-        },
-      );
-  int executions = 0;
-  @override
-  Future<ToolResult> execute(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) async {
-    executions++;
-    return ToolResult(toolCallId: toolCallId, content: '${args['text']}');
-  }
-}
+import 'helpers/fake_agent_harness.dart';
+
+TestEchoTool _createEchoTool() => TestEchoTool(
+  name: 'echo',
+  label: 'Echo',
+  description: 'Echo text.',
+  responseBuilder: (args) => '${args['text']}',
+);
 
 String _call(String text, {String name = 'echo'}) =>
     '<tool_call>${jsonEncode({
@@ -87,7 +71,7 @@ OpenAiCompatibleProvider _provider(http.Client client, {bool prompt = true}) =>
     );
 
 void main() {
-  final tool = _EchoTool();
+  final tool = _createEchoTool();
 
   test('供应商配置默认原生，开关往返/切换/持久化不丢失', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -492,7 +476,7 @@ void main() {
   });
 
   test('Harness 实际执行工具、回传结果、下一轮回答与达到上限收尾', () async {
-    final echo = _EchoTool();
+    final echo = _createEchoTool();
     final bodies = <Map<String, dynamic>>[];
     final provider = _provider(
       MockClient.streaming((req, stream) async {
@@ -518,7 +502,7 @@ void main() {
     )..maxTurns = 1;
     final events = await harness.send('查一下').toList();
     expect(events.whereType<ErrorEvent>(), isEmpty);
-    expect(echo.executions, 1);
+    expect(echo.executionCount, 1);
     expect(events.whereType<ToolResultEvent>().single.result.content, '真实结果');
     expect(events.whereType<TurnEndEvent>().last.finalMessage.content, '最终回答');
     expect(bodies, hasLength(2));

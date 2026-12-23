@@ -345,170 +345,23 @@ class _WorkerTagTranslator {
 /// 将 SQLite 读写、Int8 向量常驻缓存、文档哈希 diff、余弦打分与云同步序列化
 /// 全部下沉至后台 Isolate，主线程仅处理轻量消息与网络请求。
 class _PromptLibraryVectorWorker {
-  _PromptLibraryVectorWorker._({
-    required this._isolate,
-    required this._commandPort,
-    required this._responsePort,
-    required this._errorPort,
-    required this._exitPort,
-    required this._errorSub,
-    required this._exitSub,
-    required this._onUnexpectedExit,
-  }) {
-    _responseSub = _responsePort.listen(_handleResponse);
-  }
+  _PromptLibraryVectorWorker._(this._rpc);
 
-  final Isolate _isolate;
-  final SendPort _commandPort;
-  final ReceivePort _responsePort;
-  final ReceivePort _errorPort;
-  final ReceivePort _exitPort;
-  final void Function() _onUnexpectedExit;
+  final IsolateRpcWorker _rpc;
 
-  late final StreamSubscription<Object?> _responseSub;
-  final StreamSubscription<Object?> _errorSub;
-  final StreamSubscription<Object?> _exitSub;
-
-  final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
-  int _nextId = 1;
-  bool _disposed = false;
-
-  bool get isDisposed => _disposed;
+  bool get isDisposed => _rpc.isClosed;
 
   static Future<_PromptLibraryVectorWorker> spawn({
     required Duration idleEvictDelay,
     required void Function() onUnexpectedExit,
   }) async {
-    final initPort = ReceivePort();
-    final responsePort = ReceivePort();
-    final errorPort = ReceivePort();
-    final exitPort = ReceivePort();
-    final readyCompleter = Completer<SendPort>();
-
-    _PromptLibraryVectorWorker? worker;
-    var terminatedEarly = false;
-    Object? earlyError;
-
-    void handleTermination(Object error) {
-      if (!readyCompleter.isCompleted) {
-        readyCompleter.completeError(error);
-      }
-      final active = worker;
-      if (active == null) {
-        terminatedEarly = true;
-        earlyError ??= error;
-        return;
-      }
-      if (!active._disposed) {
-        active._failAllPending(error);
-        active._handleUnexpectedExit();
-      }
-    }
-
-    final initSub = initPort.listen((Object? message) {
-      if (!readyCompleter.isCompleted && message is SendPort) {
-        readyCompleter.complete(message);
-      }
-    });
-    final errorSub = errorPort.listen((Object? err) {
-      handleTermination(StateError('PromptLibraryVector worker error: $err'));
-    });
-    final exitSub = exitPort.listen((Object? _) {
-      handleTermination(
-        StateError('PromptLibraryVector worker exited unexpectedly'),
-      );
-    });
-
-    Isolate? isolate;
-    try {
-      isolate = await Isolate.spawn(
-        _promptLibraryVectorWorkerMain,
-        (
-          initPort: initPort.sendPort,
-          responsePort: responsePort.sendPort,
-          idleEvictMs: idleEvictDelay.inMilliseconds,
-        ),
-        onError: errorPort.sendPort,
-        onExit: exitPort.sendPort,
-        debugName: 'PromptLibraryVectorWorker',
-      );
-      final commandPort = await readyCompleter.future;
-      await initSub.cancel();
-      initPort.close();
-      if (terminatedEarly) {
-        throw earlyError ??
-            StateError('PromptLibraryVector worker exited during startup');
-      }
-      worker = _PromptLibraryVectorWorker._(
-        isolate: isolate,
-        commandPort: commandPort,
-        responsePort: responsePort,
-        errorPort: errorPort,
-        exitPort: exitPort,
-        errorSub: errorSub,
-        exitSub: exitSub,
-        onUnexpectedExit: onUnexpectedExit,
-      );
-      return worker;
-    } catch (_) {
-      unawaited(initSub.cancel());
-      unawaited(errorSub.cancel());
-      unawaited(exitSub.cancel());
-      initPort.close();
-      responsePort.close();
-      errorPort.close();
-      exitPort.close();
-      isolate?.kill(priority: Isolate.immediate);
-      rethrow;
-    }
-  }
-
-  Future<T> _call<T>(Map<String, Object?> payload) {
-    if (_disposed) {
-      return Future<T>.error(
-        StateError('PromptLibraryVectorWorker is disposed'),
-      );
-    }
-    final id = _nextId++;
-    final completer = Completer<Object?>();
-    _pending[id] = completer;
-    _commandPort.send(<String, Object?>{'id': id, ...payload});
-    return completer.future.then((v) => v as T);
-  }
-
-  void _handleResponse(Object? message) {
-    if (message is! Map<Object?, Object?>) return;
-    final id = message['id'] as int?;
-    if (id == null) return;
-    final completer = _pending.remove(id);
-    if (completer == null || completer.isCompleted) return;
-    final error = message['error'] as String?;
-    if (error != null) {
-      completer.completeError(StateError(error));
-    } else {
-      completer.complete(message['result']);
-    }
-  }
-
-  void _failAllPending(Object error) {
-    if (_pending.isEmpty) return;
-    final items = _pending.values.toList(growable: false);
-    _pending.clear();
-    for (final c in items) {
-      if (!c.isCompleted) c.completeError(error);
-    }
-  }
-
-  void _handleUnexpectedExit() {
-    if (_disposed) return;
-    _disposed = true;
-    _responseSub.cancel();
-    _errorSub.cancel();
-    _exitSub.cancel();
-    _responsePort.close();
-    _errorPort.close();
-    _exitPort.close();
-    _onUnexpectedExit();
+    final rpc = await IsolateRpcWorker.spawn<int>(
+      entryPoint: _promptLibraryVectorWorkerMain,
+      args: idleEvictDelay.inMilliseconds,
+      debugName: 'PromptLibraryVectorWorker',
+      onUnexpectedExit: onUnexpectedExit,
+    );
+    return _PromptLibraryVectorWorker._(rpc);
   }
 
   Future<PromptLibraryVectorStats> getIndexStats({
@@ -519,7 +372,7 @@ class _PromptLibraryVectorWorker {
     required String? dictDbPath,
     required int dictRevision,
   }) async {
-    final res = await _call<Map<Object?, Object?>>({
+    final res = await _rpc.call<Map<Object?, Object?>>({
       'op': 'getIndexStats',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -551,7 +404,7 @@ class _PromptLibraryVectorWorker {
     required String? dictDbPath,
     required int dictRevision,
   }) async {
-    final res = await _call<Map<Object?, Object?>>({
+    final res = await _rpc.call<Map<Object?, Object?>>({
       'op': 'prepareSync',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -584,7 +437,7 @@ class _PromptLibraryVectorWorker {
     final transferable = <TransferableTypedData>[
       for (final vec in embeddings) TransferableTypedData.fromList([vec]),
     ];
-    return _call<int>({
+    return _rpc.call<int>({
       'op': 'commitSync',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -601,7 +454,7 @@ class _PromptLibraryVectorWorker {
     required String dbPath,
     required String modelKey,
   }) {
-    return _call<bool>({
+    return _rpc.call<bool>({
       'op': 'hasModelVectors',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -616,7 +469,7 @@ class _PromptLibraryVectorWorker {
     required int maxVectorCandidates,
     required double minSimilarity,
   }) async {
-    final res = await _call<List<Object?>>({
+    final res = await _rpc.call<List<Object?>>({
       'op': 'scoreVector',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -635,7 +488,7 @@ class _PromptLibraryVectorWorker {
   Future<Map<String, VectorModelSummary>> listModelVectorSummaries({
     required String dbPath,
   }) async {
-    final res = await _call<Map<Object?, Object?>>({
+    final res = await _rpc.call<Map<Object?, Object?>>({
       'op': 'listModelVectorSummaries',
       'dbPath': dbPath,
     });
@@ -657,7 +510,7 @@ class _PromptLibraryVectorWorker {
     required String dbPath,
     required String modelKey,
   }) async {
-    final res = await _call<List<Object?>>({
+    final res = await _rpc.call<List<Object?>>({
       'op': 'exportModelVectors',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -668,7 +521,7 @@ class _PromptLibraryVectorWorker {
   Future<Map<String, List<Map<String, dynamic>>>> exportAllModelVectors({
     required String dbPath,
   }) async {
-    final res = await _call<Map<Object?, Object?>>({
+    final res = await _rpc.call<Map<Object?, Object?>>({
       'op': 'exportAllModelVectors',
       'dbPath': dbPath,
     });
@@ -687,7 +540,7 @@ class _PromptLibraryVectorWorker {
     required List<Map<String, dynamic>> records,
     required bool replaceModel,
   }) {
-    return _call<int>({
+    return _rpc.call<int>({
       'op': 'importModelVectors',
       'dbPath': dbPath,
       'modelKey': modelKey,
@@ -697,92 +550,112 @@ class _PromptLibraryVectorWorker {
   }
 
   Future<void> closeTagDict() async {
-    if (_disposed) return;
-    await _call<bool>(const <String, Object?>{'op': 'closeTagDict'});
+    if (_rpc.isClosed) return;
+    await _rpc.call<bool>(const <String, Object?>{'op': 'closeTagDict'});
   }
 
   void releaseMemoryCache() {
-    if (_disposed) return;
-    _commandPort.send(const <String, Object?>{'op': 'releaseMemoryCache'});
+    _rpc.notify(const <String, Object?>{'op': 'releaseMemoryCache'});
   }
 
-  Future<void> shutdown() async {
-    if (_disposed) return;
-    try {
-      await _call<bool>(const {
-        'op': 'shutdown',
-      }).timeout(const Duration(seconds: 2), onTimeout: () => true);
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'graceful shutdown',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    dispose();
+  Future<void> shutdown() {
+    return _rpc.shutdown(
+      gracefulTimeout: const Duration(seconds: 2),
+      killPriority: Isolate.beforeNextEvent,
+    );
   }
 
   void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    try {
-      _commandPort.send(const <String, Object?>{'op': 'shutdown'});
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'send shutdown signal',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _failAllPending(StateError('PromptLibraryVectorWorker disposed'));
-    _responseSub.cancel();
-    _errorSub.cancel();
-    _exitSub.cancel();
-    _responsePort.close();
-    _errorPort.close();
-    _exitPort.close();
-    _isolate.kill(priority: Isolate.beforeNextEvent);
+    _rpc.dispose(killPriority: Isolate.beforeNextEvent);
   }
 }
 
-void _promptLibraryVectorWorkerMain(
-  ({SendPort initPort, SendPort responsePort, int idleEvictMs}) args,
-) {
+void _promptLibraryVectorWorkerMain(IsolateRpcInit<int> init) {
   final commandPort = ReceivePort();
-  args.initPort.send(commandPort.sendPort);
+  init.mainSendPort.send(commandPort.sendPort);
 
-  final idleDelay = Duration(milliseconds: args.idleEvictMs);
-  final dictTranslator = _WorkerTagTranslator();
-  final docCache = <String, _CachedSemanticDoc>{};
+  final handler = _PromptLibraryVectorWorkerHandler(
+    idleDelay: Duration(milliseconds: init.args),
+  );
 
-  Database? db;
-  String? openedDbPath;
-  String? loadedModelKey;
-  Map<String, _StoredInt8Vector>? memoryCache;
-  Timer? idleEvictTimer;
+  commandPort.listen((Object? message) {
+    if (message is! List || message.length != 2) return;
+    final id = message[0] as int;
+    final rawMsg = message[1];
+    if (rawMsg is! Map<Object?, Object?>) return;
+    final op = rawMsg['op'] as String?;
 
-  void touchIdleTimer() {
-    idleEvictTimer?.cancel();
-    idleEvictTimer = Timer(idleDelay, () {
-      memoryCache = null;
-      loadedModelKey = null;
+    if (op == 'releaseMemoryCache') {
+      handler.releaseMemory();
+      return;
+    }
+    if (op == 'shutdown') {
+      handler.disposeAll();
+      IsolateRpcWorker.replyOk(init.mainSendPort, id, true);
+      commandPort.close();
+      return;
+    }
+
+    try {
+      final result = handler.dispatch(op, rawMsg);
+      IsolateRpcWorker.replyOk(init.mainSendPort, id, result);
+    } catch (e) {
+      IsolateRpcWorker.replyError(init.mainSendPort, id, StateError('$e'));
+    }
+  });
+}
+
+class _PromptLibraryVectorWorkerHandler {
+  _PromptLibraryVectorWorkerHandler({required this.idleDelay});
+
+  final Duration idleDelay;
+  final _WorkerTagTranslator _dictTranslator = _WorkerTagTranslator();
+  final Map<String, _CachedSemanticDoc> _docCache =
+      <String, _CachedSemanticDoc>{};
+
+  Database? _db;
+  String? _openedDbPath;
+  String? _loadedModelKey;
+  Map<String, StoredInt8Vector>? _memoryCache;
+  Timer? _idleEvictTimer;
+
+  void _touchIdleTimer() {
+    _idleEvictTimer?.cancel();
+    _idleEvictTimer = Timer(idleDelay, () {
+      _memoryCache = null;
+      _loadedModelKey = null;
     });
   }
 
   void releaseMemory() {
-    idleEvictTimer?.cancel();
-    idleEvictTimer = null;
-    memoryCache = null;
-    loadedModelKey = null;
-    docCache.clear();
+    _idleEvictTimer?.cancel();
+    _idleEvictTimer = null;
+    _memoryCache = null;
+    _loadedModelKey = null;
+    _docCache.clear();
   }
 
-  Database ensureDb(String dbPath) {
-    if (db != null && openedDbPath == dbPath) return db!;
+  void disposeAll() {
+    releaseMemory();
+    _dictTranslator.dispose();
     try {
-      db?.dispose();
+      _db?.dispose();
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryVectorWorker',
+        operation: 'dispose vector db on shutdown',
+        error: e,
+        stackTrace: st,
+      );
+    }
+    _db = null;
+    _openedDbPath = null;
+  }
+
+  Database _ensureDb(String dbPath) {
+    if (_db != null && _openedDbPath == dbPath) return _db!;
+    try {
+      _db?.dispose();
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: 'PromptLibraryVectorWorker',
@@ -791,90 +664,45 @@ void _promptLibraryVectorWorkerMain(
         stackTrace: st,
       );
     }
-    db = null;
-    memoryCache = null;
-    loadedModelKey = null;
+    _db = null;
+    _memoryCache = null;
+    _loadedModelKey = null;
 
-    final dir = Directory(p.dirname(dbPath));
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
-    }
-    final opened = sqlite3.open(dbPath);
-    try {
-      opened.execute('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'configure vector db pragmas',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    opened.execute('''
-      CREATE TABLE IF NOT EXISTS entry_vectors (
-        entry_id TEXT NOT NULL,
-        model_key TEXT NOT NULL,
-        content_hash TEXT NOT NULL,
-        dim INTEGER NOT NULL,
-        scale REAL NOT NULL,
-        vec_int8 BLOB NOT NULL,
-        updated_at INTEGER NOT NULL,
-        PRIMARY KEY (entry_id, model_key)
-      );
-      CREATE INDEX IF NOT EXISTS idx_entry_vectors_model
-        ON entry_vectors(model_key);
-    ''');
-    db = opened;
-    openedDbPath = dbPath;
+    final opened = PromptLibraryVectorSqliteStore.openDiskDatabase(
+      dbPath,
+      logScope: 'PromptLibraryVectorWorker',
+    );
+    _db = opened;
+    _openedDbPath = dbPath;
     return opened;
   }
 
-  Map<String, _StoredInt8Vector> loadModelVectors(
+  Map<String, StoredInt8Vector> _loadModelVectors(
     String dbPath,
     String modelKey,
   ) {
-    if (openedDbPath == dbPath &&
-        loadedModelKey == modelKey &&
-        memoryCache != null) {
-      if (memoryCache!.isNotEmpty) touchIdleTimer();
-      return memoryCache!;
+    if (_openedDbPath == dbPath &&
+        _loadedModelKey == modelKey &&
+        _memoryCache != null) {
+      if (_memoryCache!.isNotEmpty) _touchIdleTimer();
+      return _memoryCache!;
     }
-    final database = ensureDb(dbPath);
-    final rows = database.select(
-      'SELECT entry_id, content_hash, dim, scale, vec_int8 '
-      'FROM entry_vectors WHERE model_key = ?',
-      [modelKey],
+    final database = _ensureDb(dbPath);
+    final map = PromptLibraryVectorSqliteStore.loadModelVectors(
+      database,
+      modelKey,
     );
-    final map = <String, _StoredInt8Vector>{};
-    for (final row in rows) {
-      final id = row['entry_id'] as String?;
-      final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final blob = row['vec_int8'];
-      if (id == null || hash == null || dim <= 0 || blob is! Uint8List) {
-        continue;
-      }
-      if (blob.length != dim) continue;
-      final int8 = Int8List.fromList(Int8List.sublistView(blob));
-      map[id] = _StoredInt8Vector(
-        contentHash: hash,
-        dim: dim,
-        scale: scale,
-        data: int8,
-      );
-    }
-    loadedModelKey = modelKey;
-    memoryCache = map;
-    if (map.isNotEmpty) touchIdleTimer();
+    _loadedModelKey = modelKey;
+    _memoryCache = map;
+    if (map.isNotEmpty) _touchIdleTimer();
     return map;
   }
 
-  _CachedSemanticDoc resolveWorkerDoc(
+  _CachedSemanticDoc _resolveWorkerDoc(
     _WorkerEntryInput input,
     int dictRevision,
   ) {
-    final cached = docCache[input.id];
+    final cached = _docCache[input.id];
     if (cached != null && cached.matchesInput(input, dictRevision)) {
       return cached;
     }
@@ -889,7 +717,7 @@ void _promptLibraryVectorWorkerMain(
       prompt: input.prompt,
       charNames: input.charNames,
       charPrompts: input.charPrompts,
-      translator: dictTranslator.translationOf,
+      translator: _dictTranslator.translationOf,
     );
     final hash = PromptLibraryVectorService.computeContentHash(doc);
     final next = _CachedSemanticDoc(
@@ -907,499 +735,310 @@ void _promptLibraryVectorWorkerMain(
       document: doc,
       contentHash: hash,
     );
-    docCache[input.id] = next;
+    _docCache[input.id] = next;
     return next;
   }
 
-  void disposeAll() {
-    releaseMemory();
-    dictTranslator.dispose();
-    try {
-      db?.dispose();
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'dispose vector db on shutdown',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    db = null;
-    openedDbPath = null;
+  Object? dispatch(String? op, Map<Object?, Object?> rawMsg) {
+    return switch (op) {
+      'closeTagDict' => _handleCloseTagDict(),
+      'getIndexStats' => _handleGetIndexStats(rawMsg),
+      'prepareSync' => _handlePrepareSync(rawMsg),
+      'commitSync' => _handleCommitSync(rawMsg),
+      'hasModelVectors' => _handleHasModelVectors(rawMsg),
+      'scoreVector' => _handleScoreVector(rawMsg),
+      'listModelVectorSummaries' => _handleListModelVectorSummaries(rawMsg),
+      'exportModelVectors' => _handleExportModelVectors(rawMsg),
+      'exportAllModelVectors' => _handleExportAllModelVectors(rawMsg),
+      'importModelVectors' => _handleImportModelVectors(rawMsg),
+      _ => throw StateError('Unknown PromptLibraryVectorWorker op: $op'),
+    };
   }
 
-  commandPort.listen((Object? rawMsg) {
-    if (rawMsg is! Map<Object?, Object?>) return;
-    final op = rawMsg['op'] as String?;
-    final id = rawMsg['id'] as int?;
+  bool _handleCloseTagDict() {
+    _dictTranslator.closeHandle();
+    return true;
+  }
 
-    if (op == 'releaseMemoryCache') {
-      releaseMemory();
-      return;
-    }
-    if (op == 'shutdown') {
-      disposeAll();
-      if (id != null) {
-        args.responsePort.send(<String, Object?>{'id': id, 'result': true});
+  Map<String, Object?> _handleGetIndexStats(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final entries = rawMsg['entries'] as List<_WorkerEntryInput>?;
+    final precomputed = rawMsg['precomputed'] as List<_PrecomputedEntryDoc>?;
+    final stored = _loadModelVectors(dbPath, modelKey);
+    var indexed = 0;
+    int total;
+    if (precomputed != null) {
+      total = precomputed.length;
+      for (final item in precomputed) {
+        final existing = stored[item.id];
+        if (existing != null && existing.contentHash == item.hash) {
+          indexed++;
+        }
       }
-      commandPort.close();
-      return;
+    } else {
+      final dictDbPath = rawMsg['dictDbPath'] as String?;
+      final dictRevision = rawMsg['dictRevision'] as int;
+      _dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
+      try {
+        final list = entries ?? const <_WorkerEntryInput>[];
+        total = list.length;
+        for (final input in list) {
+          final resolved = _resolveWorkerDoc(input, dictRevision);
+          final existing = stored[input.id];
+          if (existing != null &&
+              existing.contentHash == resolved.contentHash) {
+            indexed++;
+          }
+        }
+      } finally {
+        _dictTranslator.closeHandle();
+      }
+    }
+    return <String, Object?>{
+      'totalEntries': total,
+      'indexedEntries': indexed,
+      'pendingEntries': total - indexed,
+      'modelKey': modelKey,
+    };
+  }
+
+  Map<String, Object?> _handlePrepareSync(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final forceRebuild = rawMsg['forceRebuild'] as bool;
+    final entries = rawMsg['entries'] as List<_WorkerEntryInput>?;
+    final precomputed = rawMsg['precomputed'] as List<_PrecomputedEntryDoc>?;
+
+    final stored = forceRebuild
+        ? const <String, StoredInt8Vector>{}
+        : _loadModelVectors(dbPath, modelKey);
+    final currentIds = <String>{};
+    final pending = <_PrecomputedEntryDoc>[];
+
+    if (precomputed != null) {
+      for (final item in precomputed) {
+        currentIds.add(item.id);
+        final old = stored[item.id];
+        if (forceRebuild || old == null || old.contentHash != item.hash) {
+          pending.add(item);
+        }
+      }
+    } else {
+      final dictDbPath = rawMsg['dictDbPath'] as String?;
+      final dictRevision = rawMsg['dictRevision'] as int;
+      _dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
+      try {
+        final list = entries ?? const <_WorkerEntryInput>[];
+        for (final input in list) {
+          currentIds.add(input.id);
+          final resolved = _resolveWorkerDoc(input, dictRevision);
+          final old = stored[input.id];
+          if (forceRebuild ||
+              old == null ||
+              old.contentHash != resolved.contentHash) {
+            pending.add(
+              _PrecomputedEntryDoc(
+                id: input.id,
+                hash: resolved.contentHash,
+                doc: resolved.document,
+              ),
+            );
+          }
+        }
+      } finally {
+        _dictTranslator.closeHandle();
+      }
     }
 
+    final staleIds = forceRebuild
+        ? const <String>[]
+        : stored.keys.where((k) => !currentIds.contains(k)).toList();
+    for (final stale in staleIds) {
+      _docCache.remove(stale);
+    }
+    return <String, Object?>{'staleIds': staleIds, 'pending': pending};
+  }
+
+  int _handleCommitSync(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final forceRebuild = rawMsg['forceRebuild'] as bool;
+    final staleIds = (rawMsg['staleIds'] as List<Object?>).cast<String>();
+    final pendingIds = (rawMsg['pendingIds'] as List<Object?>).cast<String>();
+    final pendingHashes = (rawMsg['pendingHashes'] as List<Object?>)
+        .cast<String>();
+    final embeddings = (rawMsg['embeddings'] as List<Object?>)
+        .cast<TransferableTypedData>();
+    final nowMs = rawMsg['nowMs'] as int;
+
+    final database = _ensureDb(dbPath);
+    final stored = forceRebuild
+        ? <String, StoredInt8Vector>{}
+        : Map<String, StoredInt8Vector>.of(_loadModelVectors(dbPath, modelKey));
+
+    database.execute('BEGIN IMMEDIATE');
     try {
-      Object? result;
-      switch (op) {
-        case 'closeTagDict':
-          dictTranslator.closeHandle();
-          result = true;
-
-        case 'getIndexStats':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final entries = rawMsg['entries'] as List<_WorkerEntryInput>?;
-          final precomputed =
-              rawMsg['precomputed'] as List<_PrecomputedEntryDoc>?;
-          final stored = loadModelVectors(dbPath, modelKey);
-          var indexed = 0;
-          int total;
-          if (precomputed != null) {
-            total = precomputed.length;
-            for (final item in precomputed) {
-              final existing = stored[item.id];
-              if (existing != null && existing.contentHash == item.hash) {
-                indexed++;
-              }
-            }
-          } else {
-            final dictDbPath = rawMsg['dictDbPath'] as String?;
-            final dictRevision = rawMsg['dictRevision'] as int;
-            dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
-            try {
-              final list = entries ?? const <_WorkerEntryInput>[];
-              total = list.length;
-              for (final input in list) {
-                final resolved = resolveWorkerDoc(input, dictRevision);
-                final existing = stored[input.id];
-                if (existing != null &&
-                    existing.contentHash == resolved.contentHash) {
-                  indexed++;
-                }
-              }
-            } finally {
-              dictTranslator.closeHandle();
-            }
+      if (forceRebuild) {
+        database.execute('DELETE FROM entry_vectors WHERE model_key = ?', [
+          modelKey,
+        ]);
+      } else if (staleIds.isNotEmpty) {
+        final delStmt = database.prepare(
+          'DELETE FROM entry_vectors WHERE entry_id = ? AND model_key = ?',
+        );
+        try {
+          for (final staleId in staleIds) {
+            delStmt.execute([staleId, modelKey]);
+            stored.remove(staleId);
           }
-          result = <String, Object?>{
-            'totalEntries': total,
-            'indexedEntries': indexed,
-            'pendingEntries': total - indexed,
-            'modelKey': modelKey,
-          };
-
-        case 'prepareSync':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final forceRebuild = rawMsg['forceRebuild'] as bool;
-          final entries = rawMsg['entries'] as List<_WorkerEntryInput>?;
-          final precomputed =
-              rawMsg['precomputed'] as List<_PrecomputedEntryDoc>?;
-
-          final stored = forceRebuild
-              ? const <String, _StoredInt8Vector>{}
-              : loadModelVectors(dbPath, modelKey);
-          final currentIds = <String>{};
-          final pending = <_PrecomputedEntryDoc>[];
-
-          if (precomputed != null) {
-            for (final item in precomputed) {
-              currentIds.add(item.id);
-              final old = stored[item.id];
-              if (forceRebuild || old == null || old.contentHash != item.hash) {
-                pending.add(item);
-              }
-            }
-          } else {
-            final dictDbPath = rawMsg['dictDbPath'] as String?;
-            final dictRevision = rawMsg['dictRevision'] as int;
-            dictTranslator.sync(dbPath: dictDbPath, revision: dictRevision);
-            try {
-              final list = entries ?? const <_WorkerEntryInput>[];
-              for (final input in list) {
-                currentIds.add(input.id);
-                final resolved = resolveWorkerDoc(input, dictRevision);
-                final old = stored[input.id];
-                if (forceRebuild ||
-                    old == null ||
-                    old.contentHash != resolved.contentHash) {
-                  pending.add(
-                    _PrecomputedEntryDoc(
-                      id: input.id,
-                      hash: resolved.contentHash,
-                      doc: resolved.document,
-                    ),
-                  );
-                }
-              }
-            } finally {
-              dictTranslator.closeHandle();
-            }
-          }
-
-          final staleIds = forceRebuild
-              ? const <String>[]
-              : stored.keys.where((k) => !currentIds.contains(k)).toList();
-          if (staleIds.isNotEmpty) {
-            for (final stale in staleIds) {
-              docCache.remove(stale);
-            }
-          }
-          result = <String, Object?>{'staleIds': staleIds, 'pending': pending};
-
-        case 'commitSync':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final forceRebuild = rawMsg['forceRebuild'] as bool;
-          final staleIds = (rawMsg['staleIds'] as List<Object?>).cast<String>();
-          final pendingIds = (rawMsg['pendingIds'] as List<Object?>)
-              .cast<String>();
-          final pendingHashes = (rawMsg['pendingHashes'] as List<Object?>)
-              .cast<String>();
-          final embeddings = (rawMsg['embeddings'] as List<Object?>)
-              .cast<TransferableTypedData>();
-          final nowMs = rawMsg['nowMs'] as int;
-
-          final database = ensureDb(dbPath);
-          final stored = forceRebuild
-              ? <String, _StoredInt8Vector>{}
-              : Map<String, _StoredInt8Vector>.of(
-                  loadModelVectors(dbPath, modelKey),
-                );
-
-          database.execute('BEGIN IMMEDIATE');
-          try {
-            if (forceRebuild) {
-              database.execute(
-                'DELETE FROM entry_vectors WHERE model_key = ?',
-                [modelKey],
-              );
-            } else if (staleIds.isNotEmpty) {
-              final delStmt = database.prepare(
-                'DELETE FROM entry_vectors WHERE entry_id = ? AND model_key = ?',
-              );
-              try {
-                for (final staleId in staleIds) {
-                  delStmt.execute([staleId, modelKey]);
-                  stored.remove(staleId);
-                }
-              } finally {
-                delStmt.dispose();
-              }
-            }
-
-            if (pendingIds.isNotEmpty) {
-              final upsertStmt = database.prepare(
-                'INSERT OR REPLACE INTO entry_vectors '
-                '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?)',
-              );
-              try {
-                for (var i = 0; i < pendingIds.length; i++) {
-                  final vec = embeddings[i].materialize().asFloat32List();
-                  final q = VectorQuantizer.quantizeInt8(vec);
-                  final bytes = Uint8List.view(
-                    q.data.buffer,
-                    q.data.offsetInBytes,
-                    q.data.lengthInBytes,
-                  );
-                  final entryId = pendingIds[i];
-                  final hash = pendingHashes[i];
-                  upsertStmt.execute([
-                    entryId,
-                    modelKey,
-                    hash,
-                    q.dimensions,
-                    q.scale,
-                    bytes,
-                    nowMs,
-                  ]);
-                  stored[entryId] = _StoredInt8Vector(
-                    contentHash: hash,
-                    dim: q.dimensions,
-                    scale: q.scale,
-                    data: q.data,
-                  );
-                }
-              } finally {
-                upsertStmt.dispose();
-              }
-            }
-            database.execute('COMMIT');
-          } catch (_) {
-            database.execute('ROLLBACK');
-            rethrow;
-          }
-
-          loadedModelKey = modelKey;
-          memoryCache = stored;
-          touchIdleTimer();
-          result = stored.length;
-
-        case 'hasModelVectors':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final stored = loadModelVectors(dbPath, modelKey);
-          result = stored.isNotEmpty;
-
-        case 'scoreVector':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final queryVec = (rawMsg['queryVec'] as TransferableTypedData)
-              .materialize()
-              .asFloat32List();
-          final candidateIds = (rawMsg['candidateIds'] as List<Object?>)
-              .cast<String>();
-          final maxVectorCandidates = rawMsg['maxVectorCandidates'] as int;
-          final minSimilarity = rawMsg['minSimilarity'] as double;
-
-          final stored = loadModelVectors(dbPath, modelKey);
-          final scored = <({String id, double sim})>[];
-          for (final entryId in candidateIds) {
-            final vec = stored[entryId];
-            if (vec == null || vec.dim != queryVec.length) continue;
-            final sim = VectorQuantizer.dotFloat32Int8(
-              queryVec,
-              vec.data,
-              vec.scale,
-            );
-            if (sim >= minSimilarity) {
-              scored.add((id: entryId, sim: sim));
-            }
-          }
-          scored.sort((a, b) => b.sim.compareTo(a.sim));
-          final flat = <Object?>[];
-          for (final item in scored.take(maxVectorCandidates)) {
-            flat.add(item.id);
-            flat.add(item.sim);
-          }
-          result = flat;
-
-        case 'listModelVectorSummaries':
-          final dbPath = rawMsg['dbPath'] as String;
-          final database = ensureDb(dbPath);
-          final rows = database.select(
-            'SELECT entry_id, model_key, content_hash, dim, scale, length(vec_int8) AS vec_len, updated_at '
-            'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
-          );
-          final partsByModel = <String, List<String>>{};
-          final countByModel = <String, int>{};
-          final latestByModel = <String, int>{};
-          for (final row in rows) {
-            final entryId = row['entry_id'] as String?;
-            final modelKey = row['model_key'] as String?;
-            final hash = row['content_hash'] as String?;
-            final dim = (row['dim'] as num?)?.toInt() ?? 0;
-            final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-            final vecLen = (row['vec_len'] as num?)?.toInt() ?? 0;
-            final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-            if (entryId == null ||
-                modelKey == null ||
-                hash == null ||
-                dim <= 0 ||
-                vecLen != dim) {
-              continue;
-            }
-            countByModel[modelKey] = (countByModel[modelKey] ?? 0) + 1;
-            final prevLatest = latestByModel[modelKey] ?? 0;
-            if (updatedAt > prevLatest) latestByModel[modelKey] = updatedAt;
-            partsByModel
-                .putIfAbsent(modelKey, () => <String>[])
-                .add('$entryId|$hash|$dim|$scale|$updatedAt');
-          }
-          final summaryMap = <String, List<Object?>>{};
-          for (final entry in partsByModel.entries) {
-            final mk = entry.key;
-            final digest = sha256
-                .convert(utf8.encode(entry.value.join('\n')))
-                .toString();
-            summaryMap[mk] = <Object?>[
-              countByModel[mk] ?? 0,
-              latestByModel[mk] ?? 0,
-              digest,
-            ];
-          }
-          result = summaryMap;
-
-        case 'exportModelVectors':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final database = ensureDb(dbPath);
-          final rows = database.select(
-            'SELECT entry_id, content_hash, dim, scale, vec_int8, updated_at '
-            'FROM entry_vectors WHERE model_key = ? ORDER BY entry_id ASC',
-            [modelKey],
-          );
-          final records = <Map<String, dynamic>>[];
-          for (final row in rows) {
-            final entryId = row['entry_id'] as String?;
-            final hash = row['content_hash'] as String?;
-            final dim = (row['dim'] as num?)?.toInt() ?? 0;
-            final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-            final blob = row['vec_int8'];
-            final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-            if (entryId == null ||
-                hash == null ||
-                dim <= 0 ||
-                blob is! Uint8List ||
-                blob.length != dim) {
-              continue;
-            }
-            records.add({
-              'entryId': entryId,
-              'contentHash': hash,
-              'dim': dim,
-              'scale': scale,
-              'vecB64': base64Encode(blob),
-              'updatedAt': updatedAt,
-            });
-          }
-          result = records;
-
-        case 'exportAllModelVectors':
-          final dbPath = rawMsg['dbPath'] as String;
-          final database = ensureDb(dbPath);
-          final rows = database.select(
-            'SELECT entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at '
-            'FROM entry_vectors ORDER BY model_key ASC, entry_id ASC',
-          );
-          final grouped = <String, List<Map<String, dynamic>>>{};
-          for (final row in rows) {
-            final entryId = row['entry_id'] as String?;
-            final modelKey = row['model_key'] as String?;
-            final hash = row['content_hash'] as String?;
-            final dim = (row['dim'] as num?)?.toInt() ?? 0;
-            final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-            final blob = row['vec_int8'];
-            final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
-            if (entryId == null ||
-                modelKey == null ||
-                hash == null ||
-                dim <= 0 ||
-                blob is! Uint8List ||
-                blob.length != dim) {
-              continue;
-            }
-            grouped.putIfAbsent(modelKey, () => <Map<String, dynamic>>[]).add({
-              'entryId': entryId,
-              'contentHash': hash,
-              'dim': dim,
-              'scale': scale,
-              'vecB64': base64Encode(blob),
-              'updatedAt': updatedAt,
-            });
-          }
-          result = grouped;
-
-        case 'importModelVectors':
-          final dbPath = rawMsg['dbPath'] as String;
-          final modelKey = rawMsg['modelKey'] as String;
-          final records = (rawMsg['records'] as List<Object?>)
-              .cast<Map<String, dynamic>>();
-          final replaceModel = rawMsg['replaceModel'] as bool;
-          final database = ensureDb(dbPath);
-
-          final existingMap = <String, ({String hash, int updatedAt})>{};
-          if (!replaceModel) {
-            final rows = database.select(
-              'SELECT entry_id, content_hash, updated_at FROM entry_vectors WHERE model_key = ?',
-              [modelKey],
-            );
-            for (final row in rows) {
-              final entryId = row['entry_id'] as String?;
-              final h = row['content_hash'] as String?;
-              final ts = (row['updated_at'] as num?)?.toInt() ?? 0;
-              if (entryId != null && h != null) {
-                existingMap[entryId] = (hash: h, updatedAt: ts);
-              }
-            }
-          }
-
-          var imported = 0;
-          database.execute('BEGIN IMMEDIATE');
-          try {
-            if (replaceModel) {
-              database.execute(
-                'DELETE FROM entry_vectors WHERE model_key = ?',
-                [modelKey],
-              );
-            }
-            final stmt = database.prepare(
-              'INSERT OR REPLACE INTO entry_vectors '
-              '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
-              'VALUES (?, ?, ?, ?, ?, ?, ?)',
-            );
-            try {
-              for (final rec in records) {
-                final entryId = (rec['entryId'] as String?)?.trim() ?? '';
-                final hash = (rec['contentHash'] as String?)?.trim() ?? '';
-                final dim = (rec['dim'] as num?)?.toInt() ?? 0;
-                final scale = (rec['scale'] as num?)?.toDouble() ?? 0.0;
-                final vecB64 = rec['vecB64'] as String? ?? '';
-                final updatedAt = (rec['updatedAt'] as num?)?.toInt() ?? 0;
-                if (entryId.isEmpty ||
-                    hash.isEmpty ||
-                    dim <= 0 ||
-                    vecB64.isEmpty) {
-                  continue;
-                }
-                final prev = existingMap[entryId];
-                if (!replaceModel &&
-                    prev != null &&
-                    (prev.hash == hash || prev.updatedAt >= updatedAt)) {
-                  continue;
-                }
-                final bytes = Uint8List.fromList(base64Decode(vecB64));
-                if (bytes.length != dim) continue;
-                stmt.execute([
-                  entryId,
-                  modelKey,
-                  hash,
-                  dim,
-                  scale,
-                  bytes,
-                  updatedAt,
-                ]);
-                imported++;
-              }
-            } finally {
-              stmt.dispose();
-            }
-            database.execute('COMMIT');
-          } catch (_) {
-            database.execute('ROLLBACK');
-            rethrow;
-          }
-
-          if (imported > 0 || replaceModel) {
-            if (loadedModelKey == modelKey) {
-              memoryCache = null;
-              loadedModelKey = null;
-            }
-          }
-          result = imported;
-
-        default:
-          throw StateError('Unknown PromptLibraryVectorWorker op: $op');
+        } finally {
+          delStmt.dispose();
+        }
       }
-      if (id != null) {
-        args.responsePort.send(<String, Object?>{'id': id, 'result': result});
+
+      if (pendingIds.isNotEmpty) {
+        final upsertStmt = database.prepare(
+          'INSERT OR REPLACE INTO entry_vectors '
+          '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?)',
+        );
+        try {
+          for (var i = 0; i < pendingIds.length; i++) {
+            final vec = embeddings[i].materialize().asFloat32List();
+            final q = VectorQuantizer.quantizeInt8(vec);
+            final bytes = Uint8List.view(
+              q.data.buffer,
+              q.data.offsetInBytes,
+              q.data.lengthInBytes,
+            );
+            final entryId = pendingIds[i];
+            final hash = pendingHashes[i];
+            upsertStmt.execute([
+              entryId,
+              modelKey,
+              hash,
+              q.dimensions,
+              q.scale,
+              bytes,
+              nowMs,
+            ]);
+            stored[entryId] = StoredInt8Vector(
+              contentHash: hash,
+              dim: q.dimensions,
+              scale: q.scale,
+              data: q.data,
+            );
+          }
+        } finally {
+          upsertStmt.dispose();
+        }
       }
-    } catch (e) {
-      if (id != null) {
-        args.responsePort.send(<String, Object?>{
-          'id': id,
-          'error': e.toString(),
-        });
+      database.execute('COMMIT');
+    } catch (_) {
+      database.execute('ROLLBACK');
+      rethrow;
+    }
+
+    _loadedModelKey = modelKey;
+    _memoryCache = stored;
+    _touchIdleTimer();
+    return stored.length;
+  }
+
+  bool _handleHasModelVectors(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    return _loadModelVectors(dbPath, modelKey).isNotEmpty;
+  }
+
+  List<Object?> _handleScoreVector(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final queryVec = (rawMsg['queryVec'] as TransferableTypedData)
+        .materialize()
+        .asFloat32List();
+    final candidateIds = (rawMsg['candidateIds'] as List<Object?>)
+        .cast<String>();
+    final maxVectorCandidates = rawMsg['maxVectorCandidates'] as int;
+    final minSimilarity = rawMsg['minSimilarity'] as double;
+
+    final stored = _loadModelVectors(dbPath, modelKey);
+    final scored = <({String id, double sim})>[];
+    for (final entryId in candidateIds) {
+      final vec = stored[entryId];
+      if (vec == null || vec.dim != queryVec.length) continue;
+      final sim = VectorQuantizer.dotFloat32Int8(queryVec, vec.data, vec.scale);
+      if (sim >= minSimilarity) {
+        scored.add((id: entryId, sim: sim));
       }
     }
-  });
+    scored.sort((a, b) => b.sim.compareTo(a.sim));
+    final flat = <Object?>[];
+    for (final item in scored.take(maxVectorCandidates)) {
+      flat.add(item.id);
+      flat.add(item.sim);
+    }
+    return flat;
+  }
+
+  Map<String, List<Object?>> _handleListModelVectorSummaries(
+    Map<Object?, Object?> rawMsg,
+  ) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final database = _ensureDb(dbPath);
+    final summaries = PromptLibraryVectorSqliteStore.listModelVectorSummaries(
+      database,
+    );
+    return <String, List<Object?>>{
+      for (final entry in summaries.entries)
+        entry.key: <Object?>[
+          entry.value.count,
+          entry.value.latestUpdatedAtMs,
+          entry.value.summaryDigest,
+        ],
+    };
+  }
+
+  List<Map<String, dynamic>> _handleExportModelVectors(
+    Map<Object?, Object?> rawMsg,
+  ) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final database = _ensureDb(dbPath);
+    return PromptLibraryVectorSqliteStore.exportModelVectors(
+      database,
+      modelKey,
+    );
+  }
+
+  Map<String, List<Map<String, dynamic>>> _handleExportAllModelVectors(
+    Map<Object?, Object?> rawMsg,
+  ) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final database = _ensureDb(dbPath);
+    return PromptLibraryVectorSqliteStore.exportAllModelVectors(database);
+  }
+
+  int _handleImportModelVectors(Map<Object?, Object?> rawMsg) {
+    final dbPath = rawMsg['dbPath'] as String;
+    final modelKey = rawMsg['modelKey'] as String;
+    final records = (rawMsg['records'] as List<Object?>)
+        .cast<Map<String, dynamic>>();
+    final replaceModel = rawMsg['replaceModel'] as bool;
+    final database = _ensureDb(dbPath);
+    final imported = PromptLibraryVectorSqliteStore.importModelVectors(
+      database,
+      modelKey,
+      records,
+      replaceModel: replaceModel,
+    );
+    if (imported > 0 || replaceModel) {
+      if (_loadedModelKey == modelKey) {
+        _memoryCache = null;
+        _loadedModelKey = null;
+      }
+    }
+    return imported;
+  }
 }
