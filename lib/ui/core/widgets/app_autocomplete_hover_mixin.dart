@@ -20,9 +20,14 @@ mixin AppAutocompleteHoverMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// 记录键盘方向键导航时间，启动 250ms 伪 Hover 冷却期
+  void markAutocompleteKeyboardNav() {
+    _lastKeyboardNavTime = DateTime.now();
+  }
+
   /// 标记发生键盘方向键导航并平滑滚动目标项至可视区
   void handleAutocompleteKeyboardNav(int index) {
-    _lastKeyboardNavTime = DateTime.now();
+    markAutocompleteKeyboardNav();
     scrollAutocompleteItemToVisible(index);
   }
 

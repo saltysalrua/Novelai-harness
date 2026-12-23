@@ -1,7 +1,115 @@
+import 'dart:async' show Timer;
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+
+/// 轻量级悬浮毛玻璃动态暂停控制器 (仅驱动局部 ValueListenableBuilder，零全局重建)。
+///
+/// 在桌面画布平移、缩放、笔刷绘制或历史列表滚动期间暂停实时高斯模糊，
+/// 静止后经短暂防抖延迟恢复分组毛玻璃渲染。
+class AppFloatingDockMotionController extends ValueNotifier<bool> {
+  final Duration settleDelay;
+
+  int _activeHoldCount = 0;
+  Timer? _settleTimer;
+  bool _disposed = false;
+
+  AppFloatingDockMotionController({
+    this.settleDelay = const Duration(milliseconds: 140),
+  }) : super(false);
+
+  /// 标记持续手势开始 (需与 [endMotion] 成对调用)
+  void beginMotion() {
+    if (_disposed) return;
+    _activeHoldCount++;
+    _settleTimer?.cancel();
+    _settleTimer = null;
+    if (!value) {
+      value = true;
+    }
+  }
+
+  /// 标记持续手势结束，在所有持锁归零后延迟恢复实时模糊
+  void endMotion() {
+    if (_disposed) return;
+    if (_activeHoldCount > 0) {
+      _activeHoldCount--;
+    }
+    if (_activeHoldCount == 0 && value) {
+      _scheduleRestore();
+    }
+  }
+
+  /// 脉冲式暂停实时模糊 (适用于滚轮缩放、列表滚动等离散帧事件)
+  void pulseMotion() {
+    if (_disposed) return;
+    if (!value) {
+      value = true;
+    }
+    if (_activeHoldCount == 0) {
+      _scheduleRestore();
+    }
+  }
+
+  void _scheduleRestore() {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(settleDelay, () {
+      _settleTimer = null;
+      if (_disposed || _activeHoldCount > 0) return;
+      if (value) {
+        value = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _settleTimer?.cancel();
+    _settleTimer = null;
+    super.dispose();
+  }
+}
+
+/// 悬浮毛玻璃动态暂停作用域：供画布/滚动容器向后代 [AppFloatingDock] 广播运动状态。
+class AppFloatingDockBlurScope extends InheritedWidget {
+  /// 为 true 时临时关闭实时 BackdropFilter，切回非模糊半透明降级材质
+  final ValueListenable<bool> suspendBlur;
+
+  /// 可选控制器引用，供深层子画布 (如局部修复/自由批注画板) 上报运动事件
+  final AppFloatingDockMotionController? controller;
+
+  const AppFloatingDockBlurScope({
+    super.key,
+    required this.suspendBlur,
+    this.controller,
+    required super.child,
+  });
+
+  /// 查找最近的暂停状态监听源；无作用域时返回 null
+  static ValueListenable<bool>? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<AppFloatingDockBlurScope>()
+        ?.suspendBlur;
+  }
+
+  /// 查找最近的运动控制器 (不建立 InheritedWidget 依赖，适合事件回调内调用)
+  static AppFloatingDockMotionController? maybeControllerOf(
+    BuildContext context,
+  ) {
+    return context
+        .getInheritedWidgetOfExactType<AppFloatingDockBlurScope>()
+        ?.controller;
+  }
+
+  @override
+  bool updateShouldNotify(covariant AppFloatingDockBlurScope oldWidget) {
+    return oldWidget.suspendBlur != suspendBlur ||
+        oldWidget.controller != controller;
+  }
+}
 
 /// 统一浮动操作坞与悬浮工具栏容器 (Floating Dock / Floating Toolbar)
 ///
@@ -45,11 +153,15 @@ class AppFloatingDock extends StatelessWidget {
   /// 悬浮表面材质预设 (默认 [AppFloatingDockSurface.card])
   final AppFloatingDockSurface surface;
 
-  /// 是否启用毛玻璃背景模糊效果 (glassPill / glassDock 预设默认开启)
-  final bool enableBlur;
+  /// 是否启用毛玻璃背景模糊效果；为 null 时默认跟随 [surface] (glassPill / glassDock 开启，card 关闭)，
+  /// 显式传入 false 时在任意材质预设下均彻底关闭实时模糊。
+  final bool? enableBlur;
 
   /// 毛玻璃模糊 Sigma，未指定时按 [surface] 自动选取
   final double? blurSigma;
+
+  /// 可选 BackdropFilter 分组键；未指定时在启用实时模糊时自动通过 [BackdropFilter.grouped] 共享最近的 [BackdropGroup]
+  final BackdropKey? backdropKey;
 
   const AppFloatingDock({
     super.key,
@@ -61,15 +173,14 @@ class AppFloatingDock extends StatelessWidget {
     this.backgroundColor,
     this.borderColor,
     this.surface = AppFloatingDockSurface.card,
-    this.enableBlur = false,
+    this.enableBlur,
     this.blurSigma,
+    this.backdropKey,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final theme = Theme.of(context);
-    final brightness = theme.brightness;
     final isDesktop = switch (theme.platform) {
       TargetPlatform.windows ||
       TargetPlatform.macOS ||
@@ -77,9 +188,58 @@ class AppFloatingDock extends StatelessWidget {
       _ => false,
     };
     final isGlassSurface = surface != AppFloatingDockSurface.card;
-    final shouldBlur = enableBlur || isGlassSurface;
-    // 移动端彻底关闭实时 BackdropFilter，消除滚动/切页期间高频 saveLayer 高斯模糊开销
-    final useRealBlur = isDesktop && shouldBlur;
+    final shouldBlur = enableBlur ?? isGlassSurface;
+    // 移动端与显式 opt-out 彻底关闭实时 BackdropFilter，消除高频 saveLayer 高斯模糊开销
+    final canUseRealBlur = isDesktop && shouldBlur;
+
+    final dockChild = Material(type: MaterialType.transparency, child: child);
+
+    if (!canUseRealBlur) {
+      return _buildDock(
+        context,
+        brightness: theme.brightness,
+        shouldBlur: shouldBlur,
+        canUseRealBlur: false,
+        useRealBlur: false,
+        dockChild: dockChild,
+      );
+    }
+
+    final suspendBlur = AppFloatingDockBlurScope.maybeOf(context);
+    if (suspendBlur == null) {
+      return _buildDock(
+        context,
+        brightness: theme.brightness,
+        shouldBlur: shouldBlur,
+        canUseRealBlur: true,
+        useRealBlur: true,
+        dockChild: dockChild,
+      );
+    }
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: suspendBlur,
+      child: dockChild,
+      builder: (context, isSuspended, cachedChild) => _buildDock(
+        context,
+        brightness: theme.brightness,
+        shouldBlur: shouldBlur,
+        canUseRealBlur: true,
+        useRealBlur: !isSuspended,
+        dockChild: cachedChild!,
+      ),
+    );
+  }
+
+  Widget _buildDock(
+    BuildContext context, {
+    required Brightness brightness,
+    required bool shouldBlur,
+    required bool canUseRealBlur,
+    required bool useRealBlur,
+    required Widget dockChild,
+  }) {
+    final colors = context.colors;
     final effectiveSigma =
         blurSigma ??
         switch (surface) {
@@ -88,23 +248,25 @@ class AppFloatingDock extends StatelessWidget {
           AppFloatingDockSurface.card => 12.0,
         };
     final isDark = brightness == Brightness.dark;
+    // 桌面端运动暂停模糊仅短暂关闭引擎层 BackdropFilter 采样，底色透明度与阴影预设
+    // 始终跟随静态的 canUseRealBlur，避免每次滚轮/拖拽出现阴影骤缩或底色闪跳。
     final effectiveBg =
         backgroundColor ??
         switch (surface) {
           AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
-            alpha: useRealBlur
+            alpha: canUseRealBlur
                 ? (isDark ? 0.80 : 0.86)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
-            alpha: useRealBlur
+            alpha: canUseRealBlur
                 ? (isDark ? 0.90 : 0.93)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.card =>
             shouldBlur
                 ? colors.cardBackground.withValues(
-                    alpha: useRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
+                    alpha: canUseRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
                   )
                 : colors.cardBackground,
         };
@@ -119,11 +281,11 @@ class AppFloatingDock extends StatelessWidget {
         shadows ??
         switch (surface) {
           AppFloatingDockSurface.glassPill =>
-            useRealBlur
+            canUseRealBlur
                 ? AppGlass.pillShadows(brightness)
                 : AppGlass.mobilePillShadows(brightness),
           AppFloatingDockSurface.glassDock =>
-            useRealBlur
+            canUseRealBlur
                 ? AppGlass.dockShadows(brightness)
                 : AppGlass.mobileDockShadows(brightness),
           AppFloatingDockSurface.card => context.shadowElevated,
@@ -136,28 +298,35 @@ class AppFloatingDock extends StatelessWidget {
         color: effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: useRealBlur ? null : effectiveShadows,
+        boxShadow: canUseRealBlur ? null : effectiveShadows,
       ),
-      child: Material(type: MaterialType.transparency, child: child),
+      child: dockChild,
     );
 
-    if (useRealBlur) {
+    if (canUseRealBlur) {
+      final filter = ImageFilter.blur(
+        sigmaX: effectiveSigma,
+        sigmaY: effectiveSigma,
+      );
+      final Widget blurred = backdropKey != null
+          ? BackdropFilter(
+              filter: filter,
+              backdropGroupKey: backdropKey,
+              enabled: useRealBlur,
+              child: content,
+            )
+          : BackdropFilter.grouped(
+              filter: filter,
+              enabled: useRealBlur,
+              child: content,
+            );
       content = RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: borderRadius,
             boxShadow: effectiveShadows,
           ),
-          child: ClipRRect(
-            borderRadius: borderRadius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: effectiveSigma,
-                sigmaY: effectiveSigma,
-              ),
-              child: content,
-            ),
-          ),
+          child: ClipRRect(borderRadius: borderRadius, child: blurred),
         ),
       );
     }

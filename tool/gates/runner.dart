@@ -6,7 +6,7 @@ import 'static_gates.dart';
 
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
 const String kCloudflarePackageJsonRelPath = 'package.json';
-const String kCloudflareTestRelPath = 'test/worker.test.mjs';
+const String kCloudflareTestDirRelPath = 'test';
 const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 
 String get _cloudflareBiomeBinPath =>
@@ -173,10 +173,33 @@ Future<bool> runDartAnalyzeGate(String title) async {
   }
 }
 
-Future<bool> runCloudflareGate(String title) {
-  return runGate(title, 'node', const [
+List<String> discoverCloudflareTestFiles() {
+  final testDir = Directory('$kCloudflareDir/$kCloudflareTestDirRelPath');
+  if (!testDir.existsSync()) return const [];
+  final files = <String>[];
+  for (final entity in testDir.listSync(followLinks: false)) {
+    if (entity is! File) continue;
+    final normalized = entity.path.replaceAll('\\', '/');
+    final fileName = normalized.split('/').last;
+    if (fileName.endsWith('.test.mjs')) {
+      files.add('$kCloudflareTestDirRelPath/$fileName');
+    }
+  }
+  files.sort();
+  return files;
+}
+
+Future<bool> runCloudflareGate(String title) async {
+  final testFiles = discoverCloudflareTestFiles();
+  if (testFiles.isEmpty) {
+    stdout.writeln(
+      '❌ FAIL · $title · 未在 $kCloudflareDir/$kCloudflareTestDirRelPath 下找到任何 *.test.mjs 测试文件',
+    );
+    return false;
+  }
+  return runGate(title, 'node', [
     '--test',
-    kCloudflareTestRelPath,
+    ...testFiles,
   ], workingDirectory: kCloudflareDir);
 }
 

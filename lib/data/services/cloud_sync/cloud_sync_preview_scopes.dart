@@ -15,33 +15,155 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     required DateTime nowUtc,
     required List<String> warnings,
   }) async {
-    final allDiffItems = <CloudSyncDiffItem>[];
     final localConfig = adapter.readConfig();
+    final enabledOrdered = <CloudSyncScope>[
+      for (final scope in CloudSyncScope.orderedAll)
+        if (_isPreviewScopeRunnable(scope, config, adapter)) scope,
+    ];
 
-    final contentScopes = await _prepareContentAndSettingsScopes(
-      config: config,
-      adapter: adapter,
-      mode: mode,
-      state: initialState,
-      cursors: cursors,
-      remoteScopesRaw: remoteScopesRaw,
-      localConfig: localConfig,
-      nowUtc: nowUtc,
-      allDiffItems: allDiffItems,
-    );
+    _PreparedPromptLibraryScope? preparedPromptLib;
+    _PreparedDocScope? preparedInbox;
+    _PreparedPreferencesScope? preparedPrefs;
+    _PreparedDocScope? preparedAgentBundle;
+    _PreparedUsageLedgerScope? preparedLedger;
+    _PreparedProviderProfilesScope? preparedProviders;
+    _PreparedDocScope? preparedSessions;
+    _PreparedDocScope? preparedVectors;
 
-    final runtimeScopes = await _prepareProviderAndRuntimeScopes(
-      config: config,
-      adapter: adapter,
-      mode: mode,
-      state: initialState,
-      cursors: cursors,
-      remoteScopesRaw: remoteScopesRaw,
-      localConfig: localConfig,
-      nowUtc: nowUtc,
-      warnings: warnings,
-      allDiffItems: allDiffItems,
-    );
+    final scopeResults =
+        await CloudSyncTransport.runBounded<
+          CloudSyncScope,
+          ({
+            CloudSyncScope scope,
+            List<CloudSyncDiffItem> items,
+            List<String> warnings,
+          })
+        >(enabledOrdered, (scope, _) async {
+          final scopeItems = <CloudSyncDiffItem>[];
+          final scopeWarnings = <String>[];
+          switch (scope) {
+            case CloudSyncScope.promptLibrary:
+              final prepared = await _preparePromptLibraryScope(
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                state: initialState,
+              );
+              preparedPromptLib = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.promptInbox:
+              final prepared = await _prepareInboxScope(
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                state: initialState,
+              );
+              preparedInbox = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.agentBundle:
+              final prepared = await _prepareAgentBundleScope(
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                localConfig: localConfig,
+                skillPkgSvc: adapter.skillPackageService,
+                state: initialState,
+                nowUtc: nowUtc,
+              );
+              preparedAgentBundle = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.preferences:
+              final prepared = await _preparePreferencesScope(
+                mode: mode,
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                localConfig: localConfig,
+                state: initialState,
+                nowUtc: nowUtc,
+              );
+              preparedPrefs = prepared;
+              if (prepared.item != null) {
+                scopeItems.add(prepared.item!.diffItem);
+              }
+            case CloudSyncScope.usageLedger:
+              final prepared = _prepareUsageLedgerScope(
+                mode: mode,
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                ledger: adapter.usageLedger!,
+                state: initialState,
+              );
+              preparedLedger = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.providerProfiles:
+              final prepared = await _prepareProviderProfilesScope(
+                config: config,
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                localConfig: localConfig,
+                state: initialState,
+                nowUtc: nowUtc,
+                warnings: scopeWarnings,
+              );
+              preparedProviders = prepared;
+              for (final item in prepared.profileItems) {
+                scopeItems.add(item.diffItem);
+              }
+              for (final item in prepared.secretItems) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.sessions:
+              final prepared = await _prepareSessionsScope(
+                config: config,
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                sessionLog: adapter.sessionLog!,
+                state: initialState,
+                warnings: scopeWarnings,
+              );
+              preparedSessions = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+            case CloudSyncScope.libraryVectors:
+              final prepared = await _prepareVectorsScope(
+                mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
+                prevCursor: initialState.scopeRevisions[scope.id],
+                remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                vectorSvc: adapter.vectorService!,
+                state: initialState,
+                nowUtc: nowUtc,
+                warnings: scopeWarnings,
+              );
+              preparedVectors = prepared;
+              for (final item in prepared.items) {
+                scopeItems.add(item.diffItem);
+              }
+          }
+          return (scope: scope, items: scopeItems, warnings: scopeWarnings);
+        }, concurrency: CloudSyncTransport.defaultFileIoConcurrency);
+
+    final allDiffItems = <CloudSyncDiffItem>[];
+    for (final res in scopeResults) {
+      allDiffItems.addAll(res.items);
+      warnings.addAll(res.warnings);
+    }
 
     return (
       items: allDiffItems,
@@ -53,219 +175,30 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
         workerProtocolVersion: workerProtocolVersion,
         preparedAtUtc: nowUtc,
         warnings: warnings,
-        promptLibrary: contentScopes.promptLibrary,
-        promptInbox: contentScopes.promptInbox,
-        preferences: contentScopes.preferences,
-        agentBundle: contentScopes.agentBundle,
-        usageLedger: runtimeScopes.usageLedger,
-        providerProfiles: runtimeScopes.providerProfiles,
-        sessions: runtimeScopes.sessions,
-        libraryVectors: runtimeScopes.libraryVectors,
+        promptLibrary: preparedPromptLib,
+        promptInbox: preparedInbox,
+        preferences: preparedPrefs,
+        agentBundle: preparedAgentBundle,
+        usageLedger: preparedLedger,
+        providerProfiles: preparedProviders,
+        sessions: preparedSessions,
+        libraryVectors: preparedVectors,
       ),
     );
   }
 
-  Future<
-    ({
-      _PreparedPromptLibraryScope? promptLibrary,
-      _PreparedDocScope? promptInbox,
-      _PreparedPreferencesScope? preferences,
-      _PreparedDocScope? agentBundle,
-    })
-  >
-  _prepareContentAndSettingsScopes({
-    required CloudSyncConfig config,
-    required CloudSyncLocalAdapter adapter,
-    required PromptLibrarySyncMode mode,
-    required CloudSyncState state,
-    required Map<String, int> cursors,
-    required Map<String, dynamic> remoteScopesRaw,
-    required AppConfig localConfig,
-    required DateTime nowUtc,
-    required List<CloudSyncDiffItem> allDiffItems,
-  }) async {
-    _PreparedPromptLibraryScope? preparedPromptLib;
-    if (config.isScopeEnabled(CloudSyncScope.promptLibrary)) {
-      preparedPromptLib = await _preparePromptLibraryScope(
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.promptLibrary.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.promptLibrary.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.promptLibrary.id],
-        ),
-        state: state,
-      );
-      for (final item in preparedPromptLib.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    _PreparedDocScope? preparedInbox;
-    if (config.isScopeEnabled(CloudSyncScope.promptInbox)) {
-      preparedInbox = await _prepareInboxScope(
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.promptInbox.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.promptInbox.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.promptInbox.id],
-        ),
-        state: state,
-      );
-      for (final item in preparedInbox.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    _PreparedPreferencesScope? preparedPrefs;
-    if (config.isScopeEnabled(CloudSyncScope.preferences)) {
-      preparedPrefs = await _preparePreferencesScope(
-        mode: mode,
-        prevCursor: state.scopeRevisions[CloudSyncScope.preferences.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.preferences.id],
-        ),
-        localConfig: localConfig,
-        state: state,
-        nowUtc: nowUtc,
-      );
-      if (preparedPrefs.item != null) {
-        allDiffItems.add(preparedPrefs.item!.diffItem);
-      }
-    }
-
-    _PreparedDocScope? preparedAgentBundle;
-    if (config.isScopeEnabled(CloudSyncScope.agentBundle)) {
-      preparedAgentBundle = await _prepareAgentBundleScope(
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.agentBundle.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.agentBundle.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.agentBundle.id],
-        ),
-        localConfig: localConfig,
-        skillPkgSvc: adapter.skillPackageService,
-        state: state,
-        nowUtc: nowUtc,
-      );
-      for (final item in preparedAgentBundle.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    return (
-      promptLibrary: preparedPromptLib,
-      promptInbox: preparedInbox,
-      preferences: preparedPrefs,
-      agentBundle: preparedAgentBundle,
-    );
-  }
-
-  Future<
-    ({
-      _PreparedUsageLedgerScope? usageLedger,
-      _PreparedProviderProfilesScope? providerProfiles,
-      _PreparedDocScope? sessions,
-      _PreparedDocScope? libraryVectors,
-    })
-  >
-  _prepareProviderAndRuntimeScopes({
-    required CloudSyncConfig config,
-    required CloudSyncLocalAdapter adapter,
-    required PromptLibrarySyncMode mode,
-    required CloudSyncState state,
-    required Map<String, int> cursors,
-    required Map<String, dynamic> remoteScopesRaw,
-    required AppConfig localConfig,
-    required DateTime nowUtc,
-    required List<String> warnings,
-    required List<CloudSyncDiffItem> allDiffItems,
-  }) async {
-    _PreparedUsageLedgerScope? preparedLedger;
-    if (config.isScopeEnabled(CloudSyncScope.usageLedger) &&
-        adapter.usageLedger != null) {
-      preparedLedger = _prepareUsageLedgerScope(
-        mode: mode,
-        prevCursor: state.scopeRevisions[CloudSyncScope.usageLedger.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.usageLedger.id],
-        ),
-        ledger: adapter.usageLedger!,
-        state: state,
-      );
-      for (final item in preparedLedger.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    _PreparedProviderProfilesScope? preparedProviders;
-    if (config.isScopeEnabled(CloudSyncScope.providerProfiles)) {
-      preparedProviders = await _prepareProviderProfilesScope(
-        config: config,
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.providerProfiles.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.providerProfiles.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.providerProfiles.id],
-        ),
-        localConfig: localConfig,
-        state: state,
-        nowUtc: nowUtc,
-        warnings: warnings,
-      );
-      for (final item in preparedProviders.profileItems) {
-        allDiffItems.add(item.diffItem);
-      }
-      for (final item in preparedProviders.secretItems) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    _PreparedDocScope? preparedSessions;
-    if (config.isScopeEnabled(CloudSyncScope.sessions) &&
-        adapter.sessionLog != null &&
-        adapter.sessionLog!.isInitialized) {
-      preparedSessions = await _prepareSessionsScope(
-        config: config,
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.sessions.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.sessions.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.sessions.id],
-        ),
-        sessionLog: adapter.sessionLog!,
-        state: state,
-        warnings: warnings,
-      );
-      for (final item in preparedSessions.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    _PreparedDocScope? preparedVectors;
-    if (config.isScopeEnabled(CloudSyncScope.libraryVectors) &&
-        adapter.vectorService != null) {
-      preparedVectors = await _prepareVectorsScope(
-        mode: mode,
-        usedCursor: cursors.containsKey(CloudSyncScope.libraryVectors.id),
-        prevCursor: state.scopeRevisions[CloudSyncScope.libraryVectors.id],
-        remoteScope: CloudSyncService._mapOf(
-          remoteScopesRaw[CloudSyncScope.libraryVectors.id],
-        ),
-        vectorSvc: adapter.vectorService!,
-        state: state,
-        nowUtc: nowUtc,
-        warnings: warnings,
-      );
-      for (final item in preparedVectors.items) {
-        allDiffItems.add(item.diffItem);
-      }
-    }
-
-    return (
-      usageLedger: preparedLedger,
-      providerProfiles: preparedProviders,
-      sessions: preparedSessions,
-      libraryVectors: preparedVectors,
-    );
+  bool _isPreviewScopeRunnable(
+    CloudSyncScope scope,
+    CloudSyncConfig config,
+    CloudSyncLocalAdapter adapter,
+  ) {
+    if (!config.isScopeEnabled(scope)) return false;
+    return switch (scope) {
+      CloudSyncScope.usageLedger => adapter.usageLedger != null,
+      CloudSyncScope.sessions =>
+        adapter.sessionLog != null && adapter.sessionLog!.isInitialized,
+      CloudSyncScope.libraryVectors => adapter.vectorService != null,
+      _ => true,
+    };
   }
 }

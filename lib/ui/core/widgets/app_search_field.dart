@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一搜索与过滤输入框组件 (Search Field)
@@ -239,16 +240,12 @@ class _AppSearchFieldState extends State<AppSearchField>
           swapKey: _hasText,
           enableBlur: false,
           child: _hasText
-              ? IconButton(
+              ? AppIconButton(
                   key: const ValueKey('clear_btn'),
-                  icon: const Icon(Icons.close_rounded, size: 14),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 24,
-                    minHeight: 24,
-                  ),
-                  splashRadius: 14,
-                  color: colors.textSecondary,
+                  icon: Icons.close_rounded,
+                  size: 24,
+                  iconSize: 14,
+                  variant: AppIconButtonVariant.ghost,
                   tooltip: context.maybeL10n?.commonClearInput ?? '清空输入',
                   onPressed: _handleClear,
                 )

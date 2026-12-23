@@ -14,6 +14,7 @@ import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 part 'google_interactions_parser.dart';
 
@@ -211,7 +212,7 @@ class GoogleInteractionsProvider
       request.headers['Authorization'] = 'Bearer $trimmedKey';
       request.headers.addAll(cachePolicy.headers(promptCacheKey));
     }
-    request.body = jsonEncode(requestBody);
+    request.body = await jsonEncodeIsolated(requestBody);
 
     try {
       final response = await ProviderHttpTransport.sendAbortable(

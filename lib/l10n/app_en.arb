@@ -1719,6 +1719,7 @@
   "commonInputHint": "Enter a value…",
   "commonDropImage": "Drop image to import",
   "commonUnrecognizedOption": "Unrecognized",
+  "commonNoMatchingOptions": "No matching options",
   "commonResizeWidth": "Drag to resize width (double-click to reset)",
   "inpaintSelectionLabel": "Inpaint selection",
   "promptsTransparentBackground": "Transparent background",

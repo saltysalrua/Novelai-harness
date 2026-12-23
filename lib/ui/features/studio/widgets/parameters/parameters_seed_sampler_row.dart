@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -46,6 +47,29 @@ class ParametersSeedAndSamplerRow extends StatefulWidget {
 class _ParametersSeedAndSamplerRowState
     extends State<ParametersSeedAndSamplerRow> {
   final GlobalKey _buttonKey = GlobalKey();
+  late final FocusNode _seedFocusNode;
+  bool _isSeedFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _seedFocusNode = FocusNode()..addListener(_handleSeedFocusChange);
+  }
+
+  void _handleSeedFocusChange() {
+    if (!mounted) return;
+    final hasFocus = _seedFocusNode.hasFocus;
+    if (_isSeedFocused != hasFocus) {
+      setState(() => _isSeedFocused = hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    _seedFocusNode.removeListener(_handleSeedFocusChange);
+    _seedFocusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +89,8 @@ class _ParametersSeedAndSamplerRowState
               _SeedInputFieldBox(
                 viewModel: widget.viewModel,
                 seedController: widget.seedController,
+                seedFocusNode: _seedFocusNode,
+                isSeedFocused: _isSeedFocused,
                 buttonKey: _buttonKey,
               ),
             ],
@@ -100,11 +126,15 @@ class _ParametersSeedAndSamplerRowState
 class _SeedInputFieldBox extends StatelessWidget {
   final StudioViewModel viewModel;
   final TextEditingController seedController;
+  final FocusNode seedFocusNode;
+  final bool isSeedFocused;
   final GlobalKey buttonKey;
 
   const _SeedInputFieldBox({
     required this.viewModel,
     required this.seedController,
+    required this.seedFocusNode,
+    required this.isSeedFocused,
     required this.buttonKey,
   });
 
@@ -120,19 +150,16 @@ class _SeedInputFieldBox extends StatelessWidget {
     final l10n = context.l10n;
     final params = viewModel.params;
 
-    return Container(
+    return AppNumericInputFrame(
       height: 38,
       padding: const EdgeInsets.only(left: 10, right: 4),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderDefault),
-      ),
+      isFocused: isSeedFocused,
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: seedController,
+              focusNode: seedFocusNode,
               keyboardType: TextInputType.number,
               style: TextStyle(
                 fontSize: 13,

@@ -17,7 +17,7 @@ import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'symlink_test_helper.dart';
+import 'helpers/symlink_test_helper.dart';
 
 void main() {
   group('NovelAiInpaint 工具集测试', () {

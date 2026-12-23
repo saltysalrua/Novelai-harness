@@ -52,6 +52,7 @@ class StableScrollbarState extends State<StableScrollbar>
 
   late final AnimationController _fadeController;
   final _ThumbPaintNotifier _paintNotifier = _ThumbPaintNotifier();
+  late final Listenable _repaintListenable;
   Timer? _fadeTimer;
 
   // 子项高度记忆与稳定度量状态
@@ -117,6 +118,7 @@ class StableScrollbarState extends State<StableScrollbar>
       duration: _fadeDuration,
       value: 0.0,
     );
+    _repaintListenable = Listenable.merge([_fadeController, _paintNotifier]);
     widget.controller.addListener(_onControllerNotification);
     _schedulePostFrameSync();
   }
@@ -660,18 +662,17 @@ class StableScrollbarState extends State<StableScrollbar>
               widget.child,
               Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _StableScrollbarPainter(
-                      repaint: Listenable.merge([
-                        _fadeController,
-                        _paintNotifier,
-                      ]),
-                      thumbRectProvider: () => _cachedThumbRect,
-                      opacityProvider: () => _fadeController.value,
-                      isActiveProvider: () =>
-                          _isDraggingThumb || _hoveringThumb,
-                      baseColor: baseThumbColor,
-                      radius: radius,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _StableScrollbarPainter(
+                        repaint: _repaintListenable,
+                        thumbRectProvider: () => _cachedThumbRect,
+                        opacityProvider: () => _fadeController.value,
+                        isActiveProvider: () =>
+                            _isDraggingThumb || _hoveringThumb,
+                        baseColor: baseThumbColor,
+                        radius: radius,
+                      ),
                     ),
                   ),
                 ),

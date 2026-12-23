@@ -28,9 +28,8 @@ class _ModelPickerPresetList extends StatelessWidget {
         ),
       );
     }
-    return ListView.builder(
+    return AppPopoverListView(
       padding: EdgeInsets.zero,
-      shrinkWrap: true,
       itemCount: presets.length,
       itemBuilder: (context, index) {
         final preset = presets[index];
@@ -125,9 +124,8 @@ class _ModelPickerModelList extends StatelessWidget {
         ),
       );
     }
-    return ListView.builder(
+    return AppPopoverListView(
       padding: EdgeInsets.zero,
-      shrinkWrap: true,
       itemCount: models.length,
       itemBuilder: (context, index) {
         final model = models[index];

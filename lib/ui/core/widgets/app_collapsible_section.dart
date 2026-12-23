@@ -89,8 +89,8 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     with SingleTickerProviderStateMixin {
   late bool _expanded;
   late final AnimationController _controller;
-  late final Animation<double> _bodyCurved;
-  late final Animation<double> _arrowCurved;
+  late final CurvedAnimation _bodyCurved;
+  late final CurvedAnimation _arrowCurved;
   bool _reduceMotion = false;
 
   bool get _isEffectiveExpanded => widget.isExpanded ?? _expanded;
@@ -103,11 +103,15 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       duration: AppMotionDurations.avatarHover,
       vsync: this,
     );
-    _bodyCurved = _controller.drive(
-      CurveTween(curve: AppMotionCurves.morphOut),
+    _bodyCurved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.morphOut,
+      reverseCurve: AppMotionCurves.morphOut.flipped,
     );
-    _arrowCurved = _controller.drive(
-      CurveTween(curve: AppMotionCurves.segmentSnap),
+    _arrowCurved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.segmentSnap,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
     );
 
     if (_isEffectiveExpanded) {
@@ -141,6 +145,8 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
   @override
   void dispose() {
+    _bodyCurved.dispose();
+    _arrowCurved.dispose();
     _controller.dispose();
     super.dispose();
   }

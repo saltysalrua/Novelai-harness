@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/window_controls.dart';
 
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
@@ -150,15 +153,27 @@ class AppWindowButton extends StatefulWidget {
 
 class _AppWindowButtonState extends State<AppWindowButton> {
   bool _isHovered = false;
-  bool _showFocusHighlight = false;
+  bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     Color backgroundColor = Colors.transparent;
     Color iconColor = colors.textSecondary;
 
-    if (_isHovered) {
+    if (_isPressed) {
+      if (widget.isClose) {
+        backgroundColor = const Color(0xFFC50F1F);
+        iconColor = Colors.white;
+      } else {
+        backgroundColor = Color.alphaBlend(
+          colors.borderHover,
+          colors.mutedBackground,
+        );
+        iconColor = colors.textPrimary;
+      }
+    } else if (_isHovered) {
       if (widget.isClose) {
         backgroundColor = const Color(0xFFE81123);
         iconColor = Colors.white;
@@ -168,67 +183,49 @@ class _AppWindowButtonState extends State<AppWindowButton> {
       }
     }
 
-    Widget button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onPressed,
-      child: Container(
-        width: widget.width,
-        height: widget.height,
-        color: backgroundColor,
-        alignment: Alignment.center,
-        child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
+    final iconWidget = AnimatedScale(
+      scale: (_isPressed && !reduceMotion) ? 0.90 : 1.0,
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.micro),
+      curve: AppMotionCurves.smoothOut,
+      child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
+    );
+
+    final button = MouseRegion(
+      onEnter: (_) {
+        if (!_isHovered) setState(() => _isHovered = true);
+      },
+      onExit: (_) {
+        if (_isHovered) setState(() => _isHovered = false);
+      },
+      child: AppTactilePressable(
+        pressScale: 1.0,
+        maxTiltDeg: 0.0,
+        hapticTier: AppHapticTier.none,
+        focusBorderRadius: BorderRadius.zero,
+        semanticContainer: true,
+        semanticButton: true,
+        semanticLabel: widget.tooltip,
+        onPressedChanged: (pressed) {
+          if (mounted && _isPressed != pressed) {
+            setState(() => _isPressed = pressed);
+          }
+        },
+        onTap: widget.onPressed,
+        child: Container(
+          width: widget.width,
+          height: widget.height,
+          color: backgroundColor,
+          alignment: Alignment.center,
+          child: iconWidget,
+        ),
       ),
     );
 
-    if (_showFocusHighlight) {
-      button = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: colors.borderFocus, width: 2.0),
-        ),
-        child: button,
-      );
-    }
-
-    button = FocusableActionDetector(
-      mouseCursor: SystemMouseCursors.click,
-      onShowHoverHighlight: (hovered) {
-        if (_isHovered != hovered) {
-          setState(() => _isHovered = hovered);
-        }
-      },
-      onShowFocusHighlight: (show) {
-        if (_showFocusHighlight != show) {
-          setState(() => _showFocusHighlight = show);
-        }
-      },
-      actions: <Type, Action<Intent>>{
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onPressed();
-            return null;
-          },
-        ),
-        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-          onInvoke: (_) {
-            widget.onPressed();
-            return null;
-          },
-        ),
-      },
+    return Tooltip(
+      message: widget.tooltip,
+      waitDuration: const Duration(milliseconds: 600),
+      excludeFromSemantics: true,
       child: button,
-    );
-
-    return Semantics(
-      container: true,
-      button: true,
-      label: widget.tooltip,
-      child: Tooltip(
-        message: widget.tooltip,
-        waitDuration: const Duration(milliseconds: 600),
-        excludeFromSemantics: true,
-        child: button,
-      ),
     );
   }
 }

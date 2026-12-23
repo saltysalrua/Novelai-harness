@@ -14,6 +14,10 @@ import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/in_memory_secret_store.dart';
+
+typedef _InMemorySecretStore = InMemorySecretStore;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('plugins.flutter.io/shared_preferences');
@@ -825,60 +829,6 @@ void main() {
       expect(loaded.anySearchApiKey, isEmpty);
     });
   });
-}
-
-class _InMemorySecretStore implements SecretStore {
-  _InMemorySecretStore(this._store);
-  final Map<String, String> _store;
-
-  int readCount = 0;
-  int readAllCount = 0;
-  int writeCount = 0;
-  int deleteCount = 0;
-  bool failNextWrite = false;
-  bool failReadAll = false;
-  final Set<String> failingReadKeys = <String>{};
-
-  void resetCounts() {
-    readCount = 0;
-    readAllCount = 0;
-    writeCount = 0;
-    deleteCount = 0;
-  }
-
-  @override
-  Future<String?> read(String key) async {
-    readCount++;
-    if (failingReadKeys.contains(key)) {
-      throw SecretStoreException('simulated corrupted key: $key');
-    }
-    return _store[key];
-  }
-
-  @override
-  Future<Map<String, String>> readAll() async {
-    readAllCount++;
-    if (failReadAll) {
-      throw const SecretStoreException('simulated readAll corruption');
-    }
-    return Map<String, String>.of(_store);
-  }
-
-  @override
-  Future<void> write(String key, String value) async {
-    writeCount++;
-    if (failNextWrite) {
-      failNextWrite = false;
-      throw const SecretStoreException('simulated keystore write failure');
-    }
-    _store[key] = value;
-  }
-
-  @override
-  Future<void> delete(String key) async {
-    deleteCount++;
-    _store.remove(key);
-  }
 }
 
 class _FailingFlutterSecureStorage extends FlutterSecureStorage {

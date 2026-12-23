@@ -637,8 +637,9 @@ class CloudSyncService {
   Future<void> _collectFileBlobsForHashes(
     Iterable<String> hashes,
     Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, CloudPendingBlob> pendingMap,
-  ) async {
+    Map<String, CloudPendingBlob> pendingMap, {
+    int concurrency = CloudSyncTransport.defaultFileIoConcurrency,
+  }) async {
     final previewDir = await _library.getPreviewDirectory();
     final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
       previewDir.path,
@@ -650,29 +651,51 @@ class CloudSyncService {
         () => (path: e.key, ext: e.value.ext),
       );
     }
+
+    final targets = <({String hash, String path, String ext})>[];
+    final seenHashes = <String>{};
     for (final h in hashes) {
-      if (pendingMap.containsKey(h)) continue;
+      if (pendingMap.containsKey(h) || !seenHashes.add(h)) continue;
       final src = hashToSource[h];
       if (src == null) continue;
-      final f = PathConfinement.resolveConfinedFile(src.path, canonicalRoots);
-      if (f == null) continue;
-      try {
-        final bytes = await f.readAsBytes();
-        if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
-          pendingMap[h] = CloudPendingBlob(
-            hash: h,
-            bytes: bytes,
-            ext: src.ext,
-            mimeType: _mimeFromExt(src.ext),
+      targets.add((hash: h, path: src.path, ext: src.ext));
+    }
+    if (targets.isEmpty) return;
+
+    final loaded =
+        await CloudSyncTransport.runBounded<
+          ({String hash, String path, String ext}),
+          CloudPendingBlob?
+        >(targets, (target, _) async {
+          final f = PathConfinement.resolveConfinedFile(
+            target.path,
+            canonicalRoots,
           );
-        }
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'CloudSyncService',
-          operation: 'readPendingBlobBytes',
-          error: error,
-          stackTrace: stackTrace,
-        );
+          if (f == null) return null;
+          try {
+            final bytes = await f.readAsBytes();
+            if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
+              return CloudPendingBlob(
+                hash: target.hash,
+                bytes: bytes,
+                ext: target.ext,
+                mimeType: _mimeFromExt(target.ext),
+              );
+            }
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'CloudSyncService',
+              operation: 'readPendingBlobBytes',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
+          return null;
+        }, concurrency: concurrency);
+
+    for (final blob in loaded) {
+      if (blob != null) {
+        pendingMap.putIfAbsent(blob.hash, () => blob);
       }
     }
   }

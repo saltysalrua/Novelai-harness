@@ -77,6 +77,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
       final pts = _activePointers.values.take(2).toList(growable: false);
       _lastPinchFocal = (pts[0] + pts[1]) / 2;
       _lastPinchSpan = (pts[0] - pts[1]).distance;
+      _syncCanvasMotionHold();
       return;
     }
 
@@ -103,6 +104,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
           e.localPosition.dy <= imgViewport.bottom + 16.0) {
         _isDraggingCompareSplit = true;
         _compareSplitPointerId = e.pointer;
+        _syncCanvasMotionHold();
         return;
       }
     }
@@ -120,6 +122,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
       _panPointerId = e.pointer;
       _lastPanPos = e.localPosition;
       _isActivelyPanningNotifier.value = true;
+      _syncCanvasMotionHold();
       return;
     }
 
@@ -137,6 +140,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     }
 
     _drawPointerId = e.pointer;
+    _syncCanvasMotionHold();
     _onDrawStart(scenePos, imageRect, _currentDisplaySelNorm(inpaint, tool));
   }
 
@@ -203,6 +207,8 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     if (_isPinchZooming) {
       if (_activePointers.length < 2) {
         _isPinchZooming = false;
+        _syncCanvasMotionHold();
+        _syncImageLod();
       }
       return;
     }
@@ -210,6 +216,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     if (_isDraggingCompareSplit && e.pointer == _compareSplitPointerId) {
       _isDraggingCompareSplit = false;
       _compareSplitPointerId = null;
+      _syncCanvasMotionHold();
       return;
     }
 
@@ -217,11 +224,13 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
       _isViewportPanning = false;
       _panPointerId = null;
       _isActivelyPanningNotifier.value = false;
+      _syncCanvasMotionHold();
       return;
     }
 
     if (_drawPointerId == e.pointer) {
       _drawPointerId = null;
+      _syncCanvasMotionHold();
       if (cancelled) {
         _cancelActiveDrawing();
       } else {
@@ -232,6 +241,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
 
   void _cancelActiveDrawing() {
     _drawPointerId = null;
+    _syncCanvasMotionHold();
     if (_liveStrokePoints.isNotEmpty) {
       _liveStrokePoints.clear();
       _livePaintRevision.value++;
