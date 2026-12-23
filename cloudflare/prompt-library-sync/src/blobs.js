@@ -2,6 +2,7 @@ import {
   BLOB_CHUNK_BYTES,
   CORS_HEADERS,
   MAX_BLOB_BYTES,
+  ORPHAN_CHUNK_GRACE_MS,
   SAFE_INLINE_IMAGE_MIME_TYPES,
   SQL_IN_BATCH_SIZE,
 } from './constants.js';
@@ -88,6 +89,8 @@ export async function handleBlobPut(
     return errorResponse('无效的 SHA-256 哈希', 400, 'INVALID_HASH');
   }
 
+  await ensureSchema(env.DB);
+
   const existing = await env.DB.prepare(
     'SELECT hash, size_bytes FROM sync_images WHERE hash = ?',
   )
@@ -137,24 +140,43 @@ export async function handleBlobPut(
     const b64 = bytesToBase64(bytes.subarray(start, end));
     statements.push(
       env.DB.prepare(
-        'INSERT OR REPLACE INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
-      ).bind(hash, i, b64),
+        'INSERT OR REPLACE INTO sync_image_chunks (hash, chunk_index, data_b64, created_at) VALUES (?, ?, ?, ?)',
+      ).bind(hash, i, b64, createdAt),
     );
-    statementBytes.push(b64.length + hash.length + 128);
+    statementBytes.push(b64.length + hash.length + createdAt.length + 128);
   }
 
-  // 元信息最后写入，防止未写完分块时被并发判定为已存在
+  // 元信息最后写入，且仅在已落盘分块数完整等于 chunkCount 时提交，防止并发 GC 或中途中断留下残缺元数据
   statements.push(
     env.DB.prepare(
       `INSERT OR REPLACE INTO sync_images (hash, mime_type, ext, size_bytes, chunk_count, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(hash, mimeType, ext, bytes.length, chunkCount, createdAt),
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE (SELECT COUNT(*) FROM sync_image_chunks WHERE hash = ?) = ?
+       RETURNING hash`,
+    ).bind(
+      hash,
+      mimeType,
+      ext,
+      bytes.length,
+      chunkCount,
+      createdAt,
+      hash,
+      chunkCount,
+    ),
   );
   statementBytes.push(
-    hash.length + mimeType.length + ext.length + createdAt.length + 128,
+    hash.length * 2 + mimeType.length + ext.length + createdAt.length + 192,
   );
 
-  await executeBatches(env.DB, statements, statementBytes);
+  const batchResults = await executeBatches(env.DB, statements, statementBytes);
+  const commitResult = batchResults.at(-1);
+  if (!commitResult?.results?.length) {
+    return errorResponse(
+      '文件分块写入中断，请重试上传',
+      409,
+      'UPLOAD_INTERRUPTED',
+    );
+  }
 
   return jsonResponse({
     ok: true,
@@ -282,14 +304,18 @@ export async function handleBlobGc(env) {
       ).bind(...chunk),
     );
   }
-  // 回收多批上传中途失败遗留的无对应 sync_images 记录的孤儿分块行
+  // 仅回收超过宽限期（默认 15 分钟）且无对应 sync_images 记录的孤儿分块行，避免误删在途多批大文件上传
+  const orphanCutoffIso = new Date(
+    Date.now() - ORPHAN_CHUNK_GRACE_MS,
+  ).toISOString();
   statements.push(
     env.DB.prepare(
       `DELETE FROM sync_image_chunks
-       WHERE NOT EXISTS (
-         SELECT 1 FROM sync_images WHERE sync_images.hash = sync_image_chunks.hash
-       )`,
-    ).bind(),
+       WHERE created_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM sync_images WHERE sync_images.hash = sync_image_chunks.hash
+         )`,
+    ).bind(orphanCutoffIso),
   );
   await executeBatches(env.DB, statements);
 

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ORPHAN_CHUNK_GRACE_MS } from '../src/constants.js';
 import worker, { handleRequest } from '../src/worker.js';
 import {
   authedRequest,
   createD1Mock,
   makeEnv,
+  schemaSql,
   sha256Hex,
 } from './helpers/d1_mock.mjs';
 
@@ -93,22 +95,29 @@ test('chunked image upload, deduplication, download, and GC', async () => {
   assert.equal(afterGc.status, 404);
 });
 
-test('GC reclaims orphan sync_image_chunks left behind by interrupted multi-batch uploads', async () => {
+test('GC respects orphan chunk grace period and reclaims expired or legacy orphan chunks', async () => {
   const db = createD1Mock();
   const env = makeEnv(db);
 
-  // Simulate an interrupted upload: chunks exist without a matching sync_images row
-  const orphanHash = 'a'.repeat(64);
-  db._sqlite
-    .prepare(
-      'INSERT INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
-    )
-    .run(orphanHash, 0, 'AAAA');
-  db._sqlite
-    .prepare(
-      'INSERT INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
-    )
-    .run(orphanHash, 1, 'BBBB');
+  const freshHash = 'a'.repeat(64);
+  const expiredHash = 'b'.repeat(64);
+  const legacyHash = 'c'.repeat(64);
+  const nowIso = new Date().toISOString();
+  const expiredIso = new Date(
+    Date.now() - ORPHAN_CHUNK_GRACE_MS - 60_000,
+  ).toISOString();
+
+  const insertChunk = db._sqlite.prepare(
+    'INSERT INTO sync_image_chunks (hash, chunk_index, data_b64, created_at) VALUES (?, ?, ?, ?)',
+  );
+  // In-flight upload within grace period
+  insertChunk.run(freshHash, 0, 'AAAA', nowIso);
+  insertChunk.run(freshHash, 1, 'BBBB', nowIso);
+  // Interrupted upload past grace period
+  insertChunk.run(expiredHash, 0, 'CCCC', expiredIso);
+  insertChunk.run(expiredHash, 1, 'DDDD', expiredIso);
+  // Legacy orphan chunk with empty created_at default
+  insertChunk.run(legacyHash, 0, 'EEEE', '');
 
   const gcRes = await (
     await handleRequest(authedRequest('/api/blobs/gc', { method: 'POST' }), env)
@@ -116,10 +125,155 @@ test('GC reclaims orphan sync_image_chunks left behind by interrupted multi-batc
   assert.equal(gcRes.ok, true);
   assert.equal(gcRes.deletedImages, 0);
 
-  const remaining = db._sqlite
-    .prepare('SELECT COUNT(*) AS cnt FROM sync_image_chunks WHERE hash = ?')
-    .get(orphanHash);
-  assert.equal(Number(remaining.cnt), 0);
+  const countFor = (h) =>
+    Number(
+      db._sqlite
+        .prepare('SELECT COUNT(*) AS cnt FROM sync_image_chunks WHERE hash = ?')
+        .get(h).cnt,
+    );
+  assert.equal(countFor(freshHash), 2);
+  assert.equal(countFor(expiredHash), 0);
+  assert.equal(countFor(legacyHash), 0);
+});
+
+test('multi-batch blob PUT survives concurrent GC and rejects incomplete commit with 409 UPLOAD_INTERRUPTED', async () => {
+  // 1. Concurrent GC right after Batch 1 must NOT corrupt an in-flight multi-MiB upload
+  const baseDb1 = createD1Mock();
+  let batchIndex1 = 0;
+  const wrappedDb1 = {
+    _sqlite: baseDb1._sqlite,
+    prepare: (sql) => baseDb1.prepare(sql),
+    async batch(statements) {
+      const result = await baseDb1.batch(statements);
+      batchIndex1++;
+      if (batchIndex1 === 1) {
+        const gcRes = await handleRequest(
+          authedRequest('/api/blobs/gc', { method: 'POST' }),
+          makeEnv(baseDb1),
+        );
+        assert.equal(gcRes.status, 200);
+      }
+      return result;
+    },
+  };
+  const env1 = makeEnv(wrappedDb1);
+
+  const payload = new Uint8Array(2560 * 1024); // 2.5 MiB -> 10 chunks across multiple batches
+  for (let i = 0; i < payload.length; i++) {
+    payload[i] = (i * 29 + 7) & 0xff;
+  }
+  const hash = await sha256Hex(payload);
+
+  const putRes1 = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Blob-Ext': 'bin',
+      },
+      body: payload,
+    }),
+    env1,
+  );
+  assert.equal(putRes1.status, 200);
+  assert.ok(batchIndex1 >= 2, 'expected multi-batch upload');
+
+  const getRes1 = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`),
+    makeEnv(baseDb1),
+  );
+  assert.equal(getRes1.status, 200);
+  assert.deepEqual(new Uint8Array(await getRes1.arrayBuffer()), payload);
+
+  // 2. If earlier chunks disappeared before the final batch (e.g. stalled > 15m then GC'd),
+  //    handleBlobPut must NOT commit sync_images and must return retryable 409 UPLOAD_INTERRUPTED
+  const baseDb2 = createD1Mock();
+  let batchIndex2 = 0;
+  const wrappedDb2 = {
+    _sqlite: baseDb2._sqlite,
+    prepare: (sql) => baseDb2.prepare(sql),
+    async batch(statements) {
+      const result = await baseDb2.batch(statements);
+      batchIndex2++;
+      if (batchIndex2 === 1) {
+        baseDb2._sqlite
+          .prepare('DELETE FROM sync_image_chunks WHERE hash = ?')
+          .run(hash);
+      }
+      return result;
+    },
+  };
+  const env2 = makeEnv(wrappedDb2);
+
+  const putRes2 = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Blob-Ext': 'bin',
+      },
+      body: payload,
+    }),
+    env2,
+  );
+  assert.equal(putRes2.status, 409);
+  assert.equal((await putRes2.json()).code, 'UPLOAD_INTERRUPTED');
+
+  // Verify sync_images was NOT committed, check still reports missing, and GET returns 404 (not 500 CORRUPT_BLOB)
+  const checkRes = await (
+    await handleRequest(
+      authedRequest('/api/blobs/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hashes: [hash] }),
+      }),
+      makeEnv(baseDb2),
+    )
+  ).json();
+  assert.deepEqual(checkRes.existing, []);
+  assert.deepEqual(checkRes.missing, [hash]);
+
+  const getRes2 = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`),
+    makeEnv(baseDb2),
+  );
+  assert.equal(getRes2.status, 404);
+});
+
+test('ensureSchema auto-migrates legacy sync_image_chunks tables missing created_at', async () => {
+  const legacySchemaSql = schemaSql.replace(
+    "  created_at TEXT NOT NULL DEFAULT '',\n",
+    '',
+  );
+  assert.ok(
+    !legacySchemaSql.includes("created_at TEXT NOT NULL DEFAULT ''"),
+    'expected legacy schema fixture without sync_image_chunks.created_at',
+  );
+  const db = createD1Mock(legacySchemaSql);
+  const env = makeEnv(db);
+
+  const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const hash = await sha256Hex(payload);
+
+  const putRes = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Blob-Ext': 'bin',
+      },
+      body: payload,
+    }),
+    env,
+  );
+  assert.equal(putRes.status, 200);
+
+  const row = db._sqlite
+    .prepare(
+      'SELECT created_at FROM sync_image_chunks WHERE hash = ? AND chunk_index = 0',
+    )
+    .get(hash);
+  assert.ok(typeof row?.created_at === 'string' && row.created_at.length > 0);
 });
 
 test('enforces blob MIME allowlist and hardened download headers on write, read, and legacy D1 rows', async () => {
