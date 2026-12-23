@@ -164,6 +164,29 @@ abstract final class _CloudSyncSessionCodecs {
     return hashes.toList(growable: false);
   }
 
+  /// 在后台 Isolate 中剥离或提取 JSONL 内嵌图片，小文本直接同步执行以避免 Isolate 开销
+  static Future<SessionImageExtractResult> processSessionImagesAsync(
+    String jsonl, {
+    required bool includeImages,
+    bool collectBlobs = true,
+    int isolateThresholdChars = 32 * 1024,
+  }) async {
+    if (jsonl.length < isolateThresholdChars) {
+      return processSessionImages(
+        jsonl,
+        includeImages: includeImages,
+        collectBlobs: collectBlobs,
+      );
+    }
+    return Isolate.run(
+      () => processSessionImages(
+        jsonl,
+        includeImages: includeImages,
+        collectBlobs: collectBlobs,
+      ),
+    );
+  }
+
   /// 将会话 JSONL 中的 `cloud_blob://` / `cloud_blob_raw://` 还原为对应 data URI 或裸 Base64
   static String restoreSessionImages(
     String jsonl,
@@ -184,31 +207,102 @@ abstract final class _CloudSyncSessionCodecs {
     });
   }
 
+  /// 在后台 Isolate 中还原会话 JSONL 图片引用，无引用时 O(1) 原样返回，仅拷贝实际引用的子集
+  static Future<String> restoreSessionImagesAsync(
+    String jsonl,
+    Map<String, Uint8List> blobMap, {
+    int isolateThresholdBytes = 32 * 1024,
+  }) async {
+    final referencedHashes = extractSessionBlobHashes(jsonl);
+    if (referencedHashes.isEmpty) {
+      return jsonl;
+    }
+    final neededBlobs = <String, Uint8List>{};
+    var estimatedBytes = jsonl.length;
+    for (final hash in referencedHashes) {
+      final bytes = blobMap[hash];
+      if (bytes != null) {
+        neededBlobs[hash] = bytes;
+        estimatedBytes += bytes.length;
+      }
+    }
+    if (estimatedBytes < isolateThresholdBytes) {
+      return restoreSessionImages(jsonl, neededBlobs);
+    }
+    return Isolate.run(() => restoreSessionImages(jsonl, neededBlobs));
+  }
+
+  static Uint8List _gzipJsonRaw(Map<String, dynamic> json) {
+    final raw = utf8.encode(jsonEncode(json));
+    return Uint8List.fromList(gzip.encode(raw));
+  }
+
   static Uint8List gzipJson(Map<String, dynamic> json) {
     assert(() {
       CloudSyncCodecs.debugGzipJsonCallCount++;
       return true;
     }());
-    final raw = utf8.encode(jsonEncode(json));
-    return Uint8List.fromList(gzip.encode(raw));
+    return _gzipJsonRaw(json);
+  }
+
+  static Future<Uint8List> gzipJsonAsync(Map<String, dynamic> json) async {
+    assert(() {
+      CloudSyncCodecs.debugGzipJsonCallCount++;
+      return true;
+    }());
+    if (json.isEmpty) {
+      return _gzipJsonRaw(json);
+    }
+    return Isolate.run(() => _gzipJsonRaw(json));
   }
 
   /// 云同步压缩 JSON 解压上限 (32 MiB)
   static const int maxGunzipJsonBytes = 32 * 1024 * 1024;
+
+  static Map<String, dynamic>? _gunzipJsonRaw(
+    Uint8List bytes, {
+    required int maxBytes,
+  }) {
+    final raw = BoundedDecompression.gunzip(bytes, maxBytes: maxBytes);
+    final decoded = jsonDecode(utf8.decode(raw));
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded is Map<Object?, Object?>) {
+      return Map<String, dynamic>.from(decoded);
+    }
+    return null;
+  }
 
   static Map<String, dynamic>? gunzipJson(
     Uint8List bytes, {
     int maxBytes = maxGunzipJsonBytes,
   }) {
     try {
-      final raw = BoundedDecompression.gunzip(bytes, maxBytes: maxBytes);
-      final decoded = jsonDecode(utf8.decode(raw));
-      if (decoded is Map<String, dynamic>) return decoded;
-      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      return _gunzipJsonRaw(bytes, maxBytes: maxBytes);
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
         scope: 'CloudSyncSessionCodecs',
         operation: 'gunzipJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> gunzipJsonAsync(
+    Uint8List bytes, {
+    int maxBytes = maxGunzipJsonBytes,
+    int isolateThresholdBytes = 16 * 1024,
+  }) async {
+    if (bytes.length < isolateThresholdBytes) {
+      return gunzipJson(bytes, maxBytes: maxBytes);
+    }
+    try {
+      return await Isolate.run(() => _gunzipJsonRaw(bytes, maxBytes: maxBytes));
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncSessionCodecs',
+        operation: 'gunzipJsonAsync',
         error: error,
         stackTrace: stackTrace,
       );

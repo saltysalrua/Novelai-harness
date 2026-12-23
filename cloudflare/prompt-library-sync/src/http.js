@@ -15,6 +15,17 @@ export function errorResponse(message, status = 400, code = 'BAD_REQUEST') {
   return jsonResponse({ ok: false, error: message, code }, status);
 }
 
+export async function readJsonBody(request) {
+  try {
+    return { body: await request.json(), error: null };
+  } catch {
+    return {
+      body: null,
+      error: errorResponse('请求体必须是合法 JSON', 400, 'INVALID_JSON'),
+    };
+  }
+}
+
 export function isValidSha256(value) {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
