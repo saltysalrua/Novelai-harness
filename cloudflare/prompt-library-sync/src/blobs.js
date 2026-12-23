@@ -12,6 +12,7 @@ import {
   errorResponse,
   isValidSha256,
   jsonResponse,
+  readJsonBody,
   sha256Hex,
 } from './http.js';
 import {
@@ -21,12 +22,8 @@ import {
 } from './sanitizers.js';
 
 export async function handleBlobCheck(request, env) {
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse('请求体必须是合法 JSON', 400, 'INVALID_JSON');
-  }
+  const { body, error } = await readJsonBody(request);
+  if (error) return error;
 
   const rawHashes = Array.isArray(body?.hashes) ? body.hashes : null;
   if (!rawHashes) {
@@ -133,6 +130,7 @@ export async function handleBlobPut(
   const createdAt = new Date().toISOString();
 
   const statements = [];
+  const statementBytes = [];
   for (let i = 0; i < chunkCount; i++) {
     const start = i * BLOB_CHUNK_BYTES;
     const end = Math.min(start + BLOB_CHUNK_BYTES, bytes.length);
@@ -142,6 +140,7 @@ export async function handleBlobPut(
         'INSERT OR REPLACE INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
       ).bind(hash, i, b64),
     );
+    statementBytes.push(b64.length + hash.length + 128);
   }
 
   // 元信息最后写入，防止未写完分块时被并发判定为已存在
@@ -151,8 +150,11 @@ export async function handleBlobPut(
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).bind(hash, mimeType, ext, bytes.length, chunkCount, createdAt),
   );
+  statementBytes.push(
+    hash.length + mimeType.length + ext.length + createdAt.length + 128,
+  );
 
-  await executeBatches(env.DB, statements);
+  await executeBatches(env.DB, statements, statementBytes);
 
   return jsonResponse({
     ok: true,

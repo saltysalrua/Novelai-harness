@@ -23,9 +23,9 @@ import {
   handleGetSync,
   handleHealth,
   handlePushSync,
-  handleV2Pull,
-  handleV2Push,
-} from './sync_handlers.js';
+} from './sync_v1_handlers.js';
+import { handleV2Pull } from './sync_v2_pull.js';
+import { handleV2Push } from './sync_v2_push.js';
 
 export async function handleRequest(request, env) {
   if (request.method === 'OPTIONS') {

@@ -71,9 +71,14 @@ class _ApplyPlanRunner {
   List<RemotePromptEntryRecord>? pendingPromptPushEntries;
   bool promptPushRequested = false;
 
+  final Map<CloudSyncScope, List<CloudSyncDiffItem>> scopeRecordedItems = {};
+  final Map<CloudSyncScope, List<String>> scopeWarnings = {};
+
   final Map<String, String> neededDownloadBlobs = {};
-  final List<Future<void> Function(Map<String, Uint8List>)>
-  postDownloadApplies = [];
+  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  nonConfigPostDownloadApplies = {};
+  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  configPostDownloadApplies = {};
   AppConfig workingConfig;
   bool configChanged = false;
   bool promptLibraryChanged = false;
@@ -81,6 +86,12 @@ class _ApplyPlanRunner {
   bool sessionsChanged = false;
   bool ledgerChanged = false;
   bool vectorsChanged = false;
+
+  List<CloudSyncDiffItem> _recordedItemsFor(CloudSyncScope scope) =>
+      scopeRecordedItems.putIfAbsent(scope, () => <CloudSyncDiffItem>[]);
+
+  List<String> _warningsFor(CloudSyncScope scope) =>
+      scopeWarnings.putIfAbsent(scope, () => <String>[]);
 
   CloudSyncResolution resolveFor(CloudSyncDiffItem item) {
     final explicit = resolutions[item.id];
@@ -97,14 +108,36 @@ class _ApplyPlanRunner {
   }
 
   Future<CloudSyncResult> execute() async {
-    await _applyPromptLibraryScope();
-    await _applyInboxScope();
-    _applyPreferencesScope();
-    await _applyAgentBundleScope();
-    await _applyUsageLedgerScope();
-    await _applyProviderProfilesScope();
-    await _applySessionsScope();
-    await _applyVectorsScope();
+    await CloudSyncTransport.runBounded<CloudSyncScope, void>(
+      CloudSyncScope.orderedAll,
+      (scope, _) async {
+        switch (scope) {
+          case CloudSyncScope.promptLibrary:
+            await _applyPromptLibraryScope();
+          case CloudSyncScope.promptInbox:
+            await _applyInboxScope();
+          case CloudSyncScope.agentBundle:
+            await _applyAgentBundleScope();
+          case CloudSyncScope.preferences:
+            _applyPreferencesScope();
+          case CloudSyncScope.usageLedger:
+            await _applyUsageLedgerScope();
+          case CloudSyncScope.providerProfiles:
+            await _applyProviderProfilesScope();
+          case CloudSyncScope.sessions:
+            await _applySessionsScope();
+          case CloudSyncScope.libraryVectors:
+            await _applyVectorsScope();
+        }
+      },
+      concurrency: CloudSyncTransport.defaultFileIoConcurrency,
+    );
+    for (final scope in CloudSyncScope.orderedAll) {
+      final items = scopeRecordedItems[scope];
+      if (items != null) recordedItems.addAll(items);
+      final w = scopeWarnings[scope];
+      if (w != null) warnings.addAll(w);
+    }
     return _commitAndFinish();
   }
 
@@ -218,10 +251,30 @@ class _ApplyPlanRunner {
     }
 
     // -------------------- 5. 统一落盘并回调刷新宿主状态 --------------------
-    if (postDownloadApplies.isNotEmpty) {
+    if (nonConfigPostDownloadApplies.isNotEmpty ||
+        configPostDownloadApplies.isNotEmpty) {
       status('正在应用云端同步数据...');
-      for (final apply in postDownloadApplies) {
-        await apply(downloadedBytesMap);
+      final nonConfigTasks = <Future<void> Function(Map<String, Uint8List>)>[
+        for (final scope in CloudSyncScope.orderedAll)
+          if (nonConfigPostDownloadApplies[scope] != null)
+            nonConfigPostDownloadApplies[scope]!,
+      ];
+      if (nonConfigTasks.isNotEmpty) {
+        await CloudSyncTransport.runBounded<
+          Future<void> Function(Map<String, Uint8List>),
+          void
+        >(
+          nonConfigTasks,
+          (apply, _) => apply(downloadedBytesMap),
+          concurrency: CloudSyncTransport.defaultFileIoConcurrency,
+        );
+      }
+      // 串行按规范作用域顺序应用会修改 workingConfig 的配置回调，避免并发覆写
+      for (final scope in CloudSyncScope.orderedAll) {
+        final apply = configPostDownloadApplies[scope];
+        if (apply != null) {
+          await apply(downloadedBytesMap);
+        }
       }
     }
     if (configChanged) {
