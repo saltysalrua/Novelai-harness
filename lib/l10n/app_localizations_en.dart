@@ -4202,6 +4202,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonUnrecognizedOption => 'Unrecognized';
 
   @override
+  String get commonNoMatchingOptions => 'No matching options';
+
+  @override
   String get commonResizeWidth =>
       'Drag to resize width (double-click to reset)';
 

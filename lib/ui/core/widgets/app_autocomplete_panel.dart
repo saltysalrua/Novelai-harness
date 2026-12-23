@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一浮动自动补全面板容器 (AppAutocompletePanel)
 ///
@@ -211,7 +212,7 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
   }
 }
 
-class _AutocompleteItemTile extends StatefulWidget {
+class _AutocompleteItemTile extends StatelessWidget {
   final bool isSelected;
   final ValueChanged<PointerHoverEvent> onHover;
   final VoidCallback onSelect;
@@ -226,59 +227,16 @@ class _AutocompleteItemTile extends StatefulWidget {
   });
 
   @override
-  State<_AutocompleteItemTile> createState() => _AutocompleteItemTileState();
-}
-
-class _AutocompleteItemTileState extends State<_AutocompleteItemTile> {
-  bool _showFocusHighlight = false;
-
-  @override
   Widget build(BuildContext context) {
-    Widget content = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onSelect,
-      child: widget.child,
-    );
-
-    if (_showFocusHighlight) {
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: context.colors.borderFocus, width: 2.0),
-        ),
-        child: content,
-      );
-    }
-
-    return Semantics(
-      button: true,
-      selected: widget.isSelected,
-      child: MouseRegion(
-        onHover: widget.onHover,
-        child: FocusableActionDetector(
-          mouseCursor: SystemMouseCursors.click,
-          onShowFocusHighlight: (show) {
-            if (_showFocusHighlight != show) {
-              setState(() => _showFocusHighlight = show);
-            }
-          },
-          actions: <Type, Action<Intent>>{
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) {
-                widget.onSelect();
-                return null;
-              },
-            ),
-            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-              onInvoke: (_) {
-                widget.onSelect();
-                return null;
-              },
-            ),
-          },
-          child: content,
-        ),
+    return MouseRegion(
+      onHover: onHover,
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+        semanticButton: true,
+        semanticSelected: isSelected,
+        onTap: onSelect,
+        child: child,
       ),
     );
   }

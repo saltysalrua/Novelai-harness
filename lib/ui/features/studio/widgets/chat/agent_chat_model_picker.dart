@@ -763,9 +763,8 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                                 ),
                               ),
                             )
-                          : ListView.builder(
+                          : AppPopoverListView(
                               padding: EdgeInsets.zero,
-                              shrinkWrap: true,
                               itemCount: filteredPresets.length,
                               itemBuilder: (context, index) {
                                 final preset = filteredPresets[index];
@@ -878,9 +877,8 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                                 ),
                               ),
                             )
-                          : ListView.builder(
+                          : AppPopoverListView(
                               padding: EdgeInsets.zero,
-                              shrinkWrap: true,
                               itemCount: filteredModels.length,
                               itemBuilder: (context, index) {
                                 final model = filteredModels[index];

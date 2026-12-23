@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
+import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -149,6 +152,15 @@ class AppDropdown<T> extends StatefulWidget {
 
 class _AppDropdownState<T> extends State<AppDropdown<T>> {
   bool _isOpen = false;
+  bool _isHovered = false;
+
+  @override
+  void didUpdateWidget(covariant AppDropdown<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _isHovered) {
+      _isHovered = false;
+    }
+  }
 
   Future<void> _openPopover(
     BuildContext triggerContext,
@@ -291,71 +303,94 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           : colors.textMuted.withValues(alpha: 0.45),
     );
 
+    final triggerFillColor = !widget.enabled
+        ? colors.mutedBackground
+        : switch (widget.variant) {
+            AppDropdownVariant.inline =>
+              _isHovered ? colors.mutedBackground : Colors.transparent,
+            AppDropdownVariant.chip => colors.canvasBackground,
+            _ => colors.cardBackground,
+          };
+    final triggerBorderColor = !widget.enabled
+        ? colors.borderSubtle
+        : (_isHovered ? colors.borderHover : colors.borderDefault);
+    final leadingIconColor = widget.enabled
+        ? colors.textMuted
+        : colors.textMuted.withValues(alpha: 0.45);
+
     final triggerContent = Builder(
-      builder: (triggerContext) => AppTactilePressable(
-        tier: AppTactileTier.card,
-        pressScale: 0.96,
-        maxTiltDeg: 6.0,
-        hapticTier: AppHapticTier.selection,
-        enabled: widget.enabled,
-        focusBorderRadius: BorderRadius.circular(radius),
-        semanticContainer: true,
-        semanticButton: true,
-        semanticExpanded: _isOpen,
-        semanticValue: currentItem.label,
-        onTap: widget.enabled
-            ? () => _openPopover(triggerContext, effectiveItems, fontSize)
+      builder: (triggerContext) => MouseRegion(
+        onEnter: widget.enabled
+            ? (_) {
+                if (!_isHovered) setState(() => _isHovered = true);
+              }
             : null,
-        child: Container(
-          height: widget.minHeight == 0 ? effectiveHeight : null,
-          constraints: BoxConstraints(
-            minHeight: widget.minHeight > effectiveHeight
-                ? widget.minHeight
-                : effectiveHeight,
-          ),
-          padding: padding,
-          alignment: widget.isExpanded ? Alignment.centerLeft : null,
-          decoration: BoxDecoration(
-            color: switch (widget.variant) {
-              AppDropdownVariant.inline => Colors.transparent,
-              AppDropdownVariant.chip => colors.canvasBackground,
-              _ => colors.cardBackground,
-            },
-            borderRadius: BorderRadius.circular(radius),
-            border: widget.variant == AppDropdownVariant.inline
-                ? null
-                : Border.all(color: colors.borderDefault),
-          ),
-          child: Row(
-            mainAxisSize: widget.isExpanded
-                ? MainAxisSize.max
-                : MainAxisSize.min,
-            children: [
-              if (currentItem.icon != null) ...[
-                Icon(currentItem.icon, size: 14, color: colors.textMuted),
-                const SizedBox(width: 6),
+        onExit: widget.enabled
+            ? (_) {
+                if (_isHovered) setState(() => _isHovered = false);
+              }
+            : null,
+        child: AppTactilePressable(
+          tier: AppTactileTier.card,
+          pressScale: 0.96,
+          maxTiltDeg: 6.0,
+          hapticTier: AppHapticTier.selection,
+          enabled: widget.enabled,
+          focusBorderRadius: BorderRadius.circular(radius),
+          semanticContainer: true,
+          semanticButton: true,
+          semanticExpanded: _isOpen,
+          semanticValue: currentItem.label,
+          onTap: widget.enabled
+              ? () => _openPopover(triggerContext, effectiveItems, fontSize)
+              : null,
+          child: Container(
+            height: widget.minHeight == 0 ? effectiveHeight : null,
+            constraints: BoxConstraints(
+              minHeight: widget.minHeight > effectiveHeight
+                  ? widget.minHeight
+                  : effectiveHeight,
+            ),
+            padding: padding,
+            alignment: widget.isExpanded ? Alignment.centerLeft : null,
+            decoration: BoxDecoration(
+              color: triggerFillColor,
+              borderRadius: BorderRadius.circular(radius),
+              border: widget.variant == AppDropdownVariant.inline
+                  ? null
+                  : Border.all(color: triggerBorderColor),
+            ),
+            child: Row(
+              mainAxisSize: widget.isExpanded
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
+              children: [
+                if (currentItem.icon != null) ...[
+                  Icon(currentItem.icon, size: 14, color: leadingIconColor),
+                  const SizedBox(width: 6),
+                ],
+                if (widget.isExpanded)
+                  Expanded(child: labelWidget)
+                else
+                  Flexible(child: labelWidget),
+                if (currentItem.trailing != null) ...[
+                  const SizedBox(width: 6),
+                  currentItem.trailing!,
+                ],
+                if (widget.showChevron) ...[
+                  const SizedBox(width: 4),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
+                    duration: chevronDuration,
+                    curve: AppMotionCurves.segmentSnap,
+                    builder: (context, angle, child) {
+                      return Transform.rotate(angle: angle, child: child);
+                    },
+                    child: chevronIcon,
+                  ),
+                ],
               ],
-              if (widget.isExpanded)
-                Expanded(child: labelWidget)
-              else
-                Flexible(child: labelWidget),
-              if (currentItem.trailing != null) ...[
-                const SizedBox(width: 6),
-                currentItem.trailing!,
-              ],
-              if (widget.showChevron) ...[
-                const SizedBox(width: 4),
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
-                  duration: chevronDuration,
-                  curve: AppMotionCurves.segmentSnap,
-                  builder: (context, angle, child) {
-                    return Transform.rotate(angle: angle, child: child);
-                  },
-                  child: chevronIcon,
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -391,135 +426,279 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
 class _AppDropdownPopoverSheetState<T>
     extends State<_AppDropdownPopoverSheet<T>> {
   String _query = '';
+  int _activeIndex = -1;
+  late final ScrollController _scrollController;
+  late final FocusNode _searchFocusNode;
+  final Map<int, GlobalKey> _rowKeys = <int, GlobalKey>{};
+
+  List<AppDropdownItem<T>> get _filteredItems => _query.isEmpty
+      ? widget.items
+      : widget.items
+            .where((item) => item.label.toLowerCase().contains(_query))
+            .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    _searchFocusNode = FocusNode(
+      onKeyEvent: (node, event) => _handleKeyEvent(event),
+    );
+    final selectedIdx = widget.items.indexWhere(
+      (item) => item.value == widget.selectedValue,
+    );
+    if (selectedIdx >= 0) {
+      _activeIndex = selectedIdx;
+    } else if (widget.items.isNotEmpty) {
+      _activeIndex = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollActiveIntoView(int index) {
+    final rowContext = _rowKeys[index]?.currentContext;
+    if (rowContext != null) {
+      Scrollable.ensureVisible(
+        rowContext,
+        duration: Duration.zero,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+        alignment: 0.5,
+      );
+      return;
+    }
+    if (!_scrollController.hasClients) return;
+    const estimatedExtent = kMinInteractiveDimension;
+    final targetOffset = (index * estimatedExtent).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.jumpTo(targetOffset);
+  }
+
+  void _selectHighlighted(List<AppDropdownItem<T>> filtered) {
+    if (filtered.isEmpty) return;
+    final idx = (_activeIndex >= 0 && _activeIndex < filtered.length)
+        ? _activeIndex
+        : 0;
+    Navigator.of(context).pop<({T value})>((value: filtered[idx].value));
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final filtered = _filteredItems;
+    final intent = resolveMenuNavigationIntent(event.logicalKey);
+    if (intent != null) {
+      if (filtered.isEmpty) return KeyEventResult.handled;
+      final next = resolveNextMenuIndex(
+        itemCount: filtered.length,
+        currentIndex: _activeIndex,
+        intent: intent,
+      );
+      if (next >= 0 && next != _activeIndex) {
+        setState(() => _activeIndex = next);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scrollActiveIntoView(next);
+        });
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      if (filtered.isNotEmpty) {
+        _selectHighlighted(filtered);
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final filtered = _query.isEmpty
-        ? widget.items
-        : widget.items
-              .where((item) => item.label.toLowerCase().contains(_query))
-              .toList();
+    final filtered = _filteredItems;
+    final platform = Theme.of(context).platform;
+    final isDesktop =
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.linux;
 
-    return Padding(
-      padding: const EdgeInsets.all(6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.showSearch) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-              child: AppSearchField(
-                hintText:
-                    context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
-                onChanged: (q) =>
-                    setState(() => _query = q.trim().toLowerCase()),
+    return Focus(
+      autofocus: !(widget.showSearch && isDesktop),
+      onKeyEvent: (node, event) => _handleKeyEvent(event),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showSearch) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                child: AppSearchField(
+                  autofocus: isDesktop,
+                  focusNode: _searchFocusNode,
+                  debounceDuration: const Duration(milliseconds: 150),
+                  hintText:
+                      context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
+                  onChanged: (q) {
+                    final nextQuery = q.trim().toLowerCase();
+                    setState(() {
+                      _query = nextQuery;
+                      _activeIndex = 0;
+                    });
+                    if (_scrollController.hasClients) {
+                      _scrollController.jumpTo(0);
+                    }
+                  },
+                  onSubmitted: (_) => _selectHighlighted(_filteredItems),
+                ),
               ),
-            ),
-          ],
-          Flexible(
-            child: filtered.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Icon(
-                        Icons.search_off_rounded,
-                        size: 22,
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final item = filtered[index];
-                      final isSelected = item.value == widget.selectedValue;
-                      return Tooltip(
-                        message: item.tooltip ?? item.label,
-                        waitDuration: AppMotionDurations.verySlow,
-                        excludeFromSemantics: true,
-                        child: AppTactilePressable(
-                          tier: AppTactileTier.row,
-                          pressScale: 0.97,
-                          maxTiltDeg: 3.0,
-                          hapticTier: AppHapticTier.light,
-                          focusBorderRadius: BorderRadius.circular(
-                            AppRadius.md,
-                          ),
-                          semanticContainer: true,
-                          semanticButton: true,
-                          semanticSelected: isSelected,
-                          semanticLabel: item.label,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop<({T value})>((value: item.value)),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? colors.primaryTint
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
+            ],
+            Flexible(
+              child: filtered.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 22,
+                              color: colors.textMuted,
                             ),
-                            child: DropdownMenuItem<T>(
-                              value: item.value,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
+                            const SizedBox(height: 6),
+                            Text(
+                              context.maybeL10n?.commonNoMatchingOptions ??
+                                  '无匹配选项',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : AppPopoverListView(
+                      controller: _scrollController,
+                      padding: EdgeInsets.zero,
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final item = filtered[index];
+                        final isSelected = item.value == widget.selectedValue;
+                        final isHighlighted = index == _activeIndex;
+                        final rowKey = _rowKeys.putIfAbsent(
+                          index,
+                          GlobalKey.new,
+                        );
+                        return MouseRegion(
+                          key: rowKey,
+                          onEnter: (_) {
+                            if (_activeIndex != index) {
+                              setState(() => _activeIndex = index);
+                            }
+                          },
+                          child: Tooltip(
+                            message: item.tooltip ?? item.label,
+                            waitDuration: AppMotionDurations.verySlow,
+                            excludeFromSemantics: true,
+                            child: AppTactilePressable(
+                              tier: AppTactileTier.row,
+                              pressScale: 0.97,
+                              maxTiltDeg: 3.0,
+                              hapticTier: AppHapticTier.light,
+                              focusBorderRadius: BorderRadius.circular(
+                                AppRadius.md,
+                              ),
+                              semanticContainer: true,
+                              semanticButton: true,
+                              semanticSelected: isSelected,
+                              semanticLabel: item.label,
+                              onTap: () => Navigator.of(
+                                context,
+                              ).pop<({T value})>((value: item.value)),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? colors.primaryTint
+                                      : (isHighlighted
+                                            ? colors.mutedBackground
+                                            : Colors.transparent),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    if (item.icon != null) ...[
-                                      Icon(
-                                        item.icon,
-                                        size: 14,
-                                        color: isSelected
-                                            ? colors.primary
-                                            : colors.textMuted,
-                                      ),
-                                      const SizedBox(width: 7),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        item.label,
-                                        overflow: TextOverflow.ellipsis,
-                                        maxLines: widget.multilineMenu ? 2 : 1,
-                                        style: TextStyle(
-                                          fontSize: widget.fontSize,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                          color: isSelected
-                                              ? colors.primary
-                                              : colors.textPrimary,
-                                        ),
-                                      ),
+                                child: DropdownMenuItem<T>(
+                                  value: item.value,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
                                     ),
-                                    if (item.trailing != null) ...[
-                                      const SizedBox(width: 6),
-                                      item.trailing!,
-                                    ] else if (isSelected) ...[
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        Icons.check_rounded,
-                                        size: 15,
-                                        color: colors.primary,
-                                      ),
-                                    ],
-                                  ],
+                                    child: Row(
+                                      children: [
+                                        if (item.icon != null) ...[
+                                          Icon(
+                                            item.icon,
+                                            size: 14,
+                                            color: isSelected
+                                                ? colors.primary
+                                                : colors.textMuted,
+                                          ),
+                                          const SizedBox(width: 7),
+                                        ],
+                                        Expanded(
+                                          child: Text(
+                                            item.label,
+                                            overflow: TextOverflow.ellipsis,
+                                            maxLines: widget.multilineMenu
+                                                ? 2
+                                                : 1,
+                                            style: TextStyle(
+                                              fontSize: widget.fontSize,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: isSelected
+                                                  ? colors.primary
+                                                  : colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        if (item.trailing != null) ...[
+                                          const SizedBox(width: 6),
+                                          item.trailing!,
+                                        ] else if (isSelected) ...[
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            Icons.check_rounded,
+                                            size: 15,
+                                            color: colors.primary,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

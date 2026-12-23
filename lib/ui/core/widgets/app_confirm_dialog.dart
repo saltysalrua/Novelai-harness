@@ -79,6 +79,7 @@ class AppConfirmDialog extends StatelessWidget {
         AppActionButton(
           label: cancelLabel ?? context.maybeL10n?.cancel ?? '取消',
           variant: AppActionButtonVariant.ghost,
+          autofocus: isDestructive,
           onPressed: cancelAction,
         ),
         AppActionButton(
@@ -87,6 +88,7 @@ class AppConfirmDialog extends StatelessWidget {
               ? AppActionButtonVariant.danger
               : AppActionButtonVariant.primary,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          autofocus: !isDestructive,
           onPressed: confirmAction,
         ),
       ],
