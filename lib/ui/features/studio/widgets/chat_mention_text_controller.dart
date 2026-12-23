@@ -264,6 +264,23 @@ class ChatMentionTextController extends TextEditingController {
 
   final Map<int, String> _tokenTitles = {};
   int _nextCodeUnit = _puaStart;
+  int _tokenVersion = 0;
+
+  // TextSpan 全量缓存：光标移动/选区变化时 O(1) 返回，避免重复扫描与重建 WidgetSpan
+  TextSpan? _cachedTextSpan;
+  String? _cachedSpanText;
+  int _cachedSpanTokenVersion = -1;
+  PromptLibraryMentionIndex? _cachedSpanMentionIndex;
+  List<PromptComboEntry>? _cachedSpanEntries;
+  TextStyle? _cachedSpanStyle;
+  TextRange _cachedSpanComposing = TextRange.empty;
+  String? _cachedSpanLocaleName;
+
+  // 提及卡片元数据缓存：在现有卡片旁输入普通文本时复用已解析的词库字段与本地化提示
+  final Map<String, _ResolvedMentionMetadata> _metadataCache = {};
+  PromptLibraryMentionIndex? _metadataCacheMentionIndex;
+  List<PromptComboEntry>? _metadataCacheEntries;
+  String? _metadataCacheLocaleName;
 
   ChatMentionTextController({
     required this.entriesProvider,
@@ -330,10 +347,12 @@ class ChatMentionTextController extends TextEditingController {
         return formatCharacterMention(safeTitle);
       }
       _tokenTitles[candidate] = safeTitle;
+      _tokenVersion++;
       return String.fromCharCode(candidate);
     }
     final unit = _nextCodeUnit++;
     _tokenTitles[unit] = safeTitle;
+    _tokenVersion++;
     return String.fromCharCode(unit);
   }
 
@@ -427,6 +446,13 @@ class ChatMentionTextController extends TextEditingController {
   void clearAll() {
     _tokenTitles.clear();
     _nextCodeUnit = _puaStart;
+    _tokenVersion++;
+    _cachedTextSpan = null;
+    _cachedSpanText = null;
+    _metadataCache.clear();
+    _metadataCacheMentionIndex = null;
+    _metadataCacheEntries = null;
+    _metadataCacheLocaleName = null;
     clear();
   }
 
@@ -606,10 +632,37 @@ class ChatMentionTextController extends TextEditingController {
     final raw = text;
     final mentionIndex = mentionIndexProvider?.call();
     final entries = mentionIndex?.entries ?? entriesProvider();
-    final removeTooltip = context.maybeL10n?.chatLibraryMentionRemoveTooltip;
+    final l10n = context.maybeL10n;
+    final localeName = l10n?.localeName;
+    final removeTooltip = l10n?.chatLibraryMentionRemoveTooltip;
     final composing = withComposing && value.isComposingRangeValid
         ? value.composing
         : TextRange.empty;
+    // 仅当调用方提供不可变 mentionIndex 时启用跨调用缓存，防止外部原地修改 entries 列表导致脏缓存
+    final canCacheByIdentity = mentionIndex != null;
+
+    if (canCacheByIdentity &&
+        _cachedTextSpan != null &&
+        _cachedSpanText == raw &&
+        _cachedSpanTokenVersion == _tokenVersion &&
+        identical(_cachedSpanMentionIndex, mentionIndex) &&
+        identical(_cachedSpanEntries, entries) &&
+        _cachedSpanStyle == style &&
+        _cachedSpanComposing == composing &&
+        _cachedSpanLocaleName == localeName) {
+      return _cachedTextSpan!;
+    }
+
+    if (!canCacheByIdentity ||
+        !identical(_metadataCacheMentionIndex, mentionIndex) ||
+        !identical(_metadataCacheEntries, entries) ||
+        _metadataCacheLocaleName != localeName) {
+      _metadataCache.clear();
+      _metadataCacheMentionIndex = mentionIndex;
+      _metadataCacheEntries = entries;
+      _metadataCacheLocaleName = localeName;
+    }
+
     final composingStyle = style?.merge(
       const TextStyle(decoration: TextDecoration.underline),
     );
@@ -650,45 +703,35 @@ class ChatMentionTextController extends TextEditingController {
       appendPlainSegment(segmentStart, i);
 
       final tokenIndex = i;
-      final seriesGroup = findSeriesGroupByMentionToken(
-        token,
-        entries,
-        index: mentionIndex,
-      );
-      final matched = seriesGroup == null
-          ? findCharacterByMentionToken(token, entries, index: mentionIndex)
-          : null;
-      final seriesNameFallback = extractSeriesNameFromMentionToken(token);
-      final isSeries = seriesGroup != null || seriesNameFallback != null;
-      final hasVariants =
-          isSeries ||
-          (matched != null &&
-              matched.hasSeries &&
-              (mentionIndex != null
-                  ? mentionIndex.hasSeriesSiblings(matched)
-                  : resolveSeriesSiblings(matched, entries).isNotEmpty));
-
-      final chipTitle =
-          seriesGroup?.name ?? seriesNameFallback ?? matched?.title ?? token;
-      final tip = buildLibraryMentionTooltip(
-        context,
-        entry: matched,
-        series: seriesGroup,
-      );
+      final meta = canCacheByIdentity
+          ? _metadataCache.putIfAbsent(
+              token,
+              () => _resolveMentionMetadata(
+                context,
+                token: token,
+                entries: entries,
+                mentionIndex: mentionIndex,
+              ),
+            )
+          : _resolveMentionMetadata(
+              context,
+              token: token,
+              entries: entries,
+              mentionIndex: mentionIndex,
+            );
 
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Builder(
             builder: (chipCtx) => CharacterMentionChip(
-              title: chipTitle,
-              category: matched?.category,
-              previewImagePath:
-                  seriesGroup?.coverImagePath ?? matched?.previewImagePath,
-              isSeries: isSeries,
-              seriesCount: seriesGroup?.count,
-              hasVariants: hasVariants,
-              tooltip: tip.isNotEmpty ? tip : null,
+              title: meta.title,
+              category: meta.category,
+              previewImagePath: meta.previewImagePath,
+              isSeries: meta.isSeries,
+              seriesCount: meta.seriesCount,
+              hasVariants: meta.hasVariants,
+              tooltip: meta.tooltip,
               removeTooltip: removeTooltip,
               onTap: onChipTap != null
                   ? () => onChipTap!(tokenIndex, token, chipCtx)
@@ -701,15 +744,93 @@ class ChatMentionTextController extends TextEditingController {
       segmentStart = i + 1;
     }
 
+    final TextSpan built;
     if (segmentStart == 0) {
-      return super.buildTextSpan(
+      built = super.buildTextSpan(
         context: context,
         style: style,
         withComposing: withComposing,
       );
+    } else {
+      appendPlainSegment(segmentStart, raw.length);
+      built = TextSpan(style: style, children: spans);
     }
 
-    appendPlainSegment(segmentStart, raw.length);
-    return TextSpan(style: style, children: spans);
+    if (canCacheByIdentity) {
+      _cachedTextSpan = built;
+      _cachedSpanText = raw;
+      _cachedSpanTokenVersion = _tokenVersion;
+      _cachedSpanMentionIndex = mentionIndex;
+      _cachedSpanEntries = entries;
+      _cachedSpanStyle = style;
+      _cachedSpanComposing = composing;
+      _cachedSpanLocaleName = localeName;
+    }
+
+    return built;
   }
+
+  _ResolvedMentionMetadata _resolveMentionMetadata(
+    BuildContext context, {
+    required String token,
+    required List<PromptComboEntry> entries,
+    required PromptLibraryMentionIndex? mentionIndex,
+  }) {
+    final seriesGroup = findSeriesGroupByMentionToken(
+      token,
+      entries,
+      index: mentionIndex,
+    );
+    final matched = seriesGroup == null
+        ? findCharacterByMentionToken(token, entries, index: mentionIndex)
+        : null;
+    final seriesNameFallback = extractSeriesNameFromMentionToken(token);
+    final isSeries = seriesGroup != null || seriesNameFallback != null;
+    final hasVariants =
+        isSeries ||
+        (matched != null &&
+            matched.hasSeries &&
+            (mentionIndex != null
+                ? mentionIndex.hasSeriesSiblings(matched)
+                : resolveSeriesSiblings(matched, entries).isNotEmpty));
+
+    final chipTitle =
+        seriesGroup?.name ?? seriesNameFallback ?? matched?.title ?? token;
+    final tip = buildLibraryMentionTooltip(
+      context,
+      entry: matched,
+      series: seriesGroup,
+    );
+
+    return _ResolvedMentionMetadata(
+      title: chipTitle,
+      category: matched?.category,
+      previewImagePath:
+          seriesGroup?.coverImagePath ?? matched?.previewImagePath,
+      isSeries: isSeries,
+      seriesCount: seriesGroup?.count,
+      hasVariants: hasVariants,
+      tooltip: tip.isNotEmpty ? tip : null,
+    );
+  }
+}
+
+class _ResolvedMentionMetadata {
+  final String title;
+  final String? category;
+  final String? previewImagePath;
+  final bool isSeries;
+  final int? seriesCount;
+  final bool hasVariants;
+  final String? tooltip;
+
+  const _ResolvedMentionMetadata({
+    required this.title,
+    required this.category,
+    required this.previewImagePath,
+    required this.isSeries,
+    required this.seriesCount,
+    required this.hasVariants,
+    required this.tooltip,
+  });
 }

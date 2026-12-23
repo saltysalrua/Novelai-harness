@@ -8,6 +8,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_surface.dart';
@@ -119,6 +120,9 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
   /// 把当前视口矩阵 (缩放/平移) 同步给 ViewModel 用于恢复布局
   void _syncViewport() {
+    if (mounted) {
+      AppFloatingDockBlurScope.maybeControllerOf(context)?.pulseMotion();
+    }
     _updateImageViewport();
     final m = _transformController.value;
     widget.viewModel.board.updateBoardViewport(

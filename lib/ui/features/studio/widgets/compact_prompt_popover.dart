@@ -51,7 +51,9 @@ class CompactPromptPopover extends StatefulWidget {
 class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
   late Listenable _popoverListenable;
+  late Listenable _tokenUsageListenable;
   int _activeTab = 0; // 0: 正向提示词, 1: 负向提示词
 
   Listenable _buildPopoverListenable() => Listenable.merge([
@@ -61,10 +63,17 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
   ]);
 
+  Listenable _buildTokenUsageListenable() => Listenable.merge([
+    widget.viewModel.workbench.promptTextNotifier,
+    widget.viewModel.workbench.promptTokenCounterReadyRevision,
+    _tokenResolver.tick,
+  ]);
+
   @override
   void initState() {
     super.initState();
     _popoverListenable = _buildPopoverListenable();
+    _tokenUsageListenable = _buildTokenUsageListenable();
     final params = widget.viewModel.params;
     _promptController = RichPromptTextController(text: params.prompt);
     _negativeController = RichPromptTextController(text: params.negativePrompt);
@@ -75,6 +84,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
       _popoverListenable = _buildPopoverListenable();
+      _tokenUsageListenable = _buildTokenUsageListenable();
     }
     _syncFromViewModel();
   }
@@ -91,6 +101,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
 
   @override
   void dispose() {
+    _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     super.dispose();
@@ -244,10 +255,12 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                     viewModel.config.enableTagAutocomplete,
                                 showTranslation:
                                     viewModel.config.showTagTranslations,
-                                tokenUsage: isComfyUi
-                                    ? null
-                                    : viewModel.workbench
-                                          .countPositivePromptTokens(params),
+                                tokenUsageListenable: _tokenUsageListenable,
+                                tokenUsageBuilder: () =>
+                                    _tokenResolver.resolvePositive(
+                                      viewModel,
+                                      viewModel.params,
+                                    ),
                               )
                             : PromptEditorCard(
                                 key: const Key('compact_prompt_negative_card'),
@@ -270,10 +283,12 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                     viewModel.config.enableTagAutocomplete,
                                 showTranslation:
                                     viewModel.config.showTagTranslations,
-                                tokenUsage: isComfyUi
-                                    ? null
-                                    : viewModel.workbench
-                                          .countNegativePromptTokens(params),
+                                tokenUsageListenable: _tokenUsageListenable,
+                                tokenUsageBuilder: () =>
+                                    _tokenResolver.resolveNegative(
+                                      viewModel,
+                                      viewModel.params,
+                                    ),
                               ),
                       ),
 

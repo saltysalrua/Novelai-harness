@@ -1,11 +1,152 @@
+import 'dart:async' show Timer;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+
+/// 共享的提示词 Token 计数解析器：
+/// 为 PromptsPage、InpaintPage 与 CompactPromptPopover 提供统一的
+/// 配置+文本记忆化缓存，以及长提示词 (>160 字符) 150ms 防抖计算。
+class PromptTokenUsageResolver {
+  static const int debounceLengthThreshold = 160;
+  static const Duration debounceDelay = Duration(milliseconds: 150);
+
+  final ValueNotifier<int> tick = ValueNotifier<int>(0);
+
+  Timer? _positiveDebounceTimer;
+  Timer? _negativeDebounceTimer;
+  PromptTokenUsage? _cachedPositiveUsage;
+  PromptTokenUsage? _cachedNegativeUsage;
+  Object? _cachedPositiveConfigKey;
+  Object? _cachedNegativeConfigKey;
+  String? _cachedPositiveTextKey;
+  String? _cachedNegativeTextKey;
+  DateTime? _lastPositiveCountAt;
+  DateTime? _lastNegativeCountAt;
+  bool _disposed = false;
+
+  PromptTokenUsage? resolvePositive(
+    StudioViewModel viewModel,
+    NaiGenerationParams params, {
+    bool disabled = false,
+  }) {
+    if (disabled || viewModel.isComfyUiMode) return null;
+    final readyRev = viewModel.workbench.promptTokenCounterReadyRevision.value;
+    final enabledChars = params.enabledCharacterPrompts;
+    final configKey = (
+      params.model,
+      readyRev,
+      params.applyFixedPrompts,
+      params.qualityToggle,
+      params.qualityPreset,
+      params.transparentBg,
+      enabledChars.length,
+    );
+    final textKey =
+        '${params.prompt}\x00${params.prefixPrompt ?? ''}\x00${params.suffixPrompt ?? ''}\x00'
+        '${enabledChars.map((c) => c.prompt).join('\x01')}';
+
+    if (_cachedPositiveUsage != null &&
+        _cachedPositiveConfigKey == configKey &&
+        _cachedPositiveTextKey == textKey) {
+      return _cachedPositiveUsage;
+    }
+
+    final now = DateTime.now();
+    final shouldDebounce =
+        _cachedPositiveUsage != null &&
+        _cachedPositiveConfigKey == configKey &&
+        textKey.length > debounceLengthThreshold &&
+        _lastPositiveCountAt != null &&
+        now.difference(_lastPositiveCountAt!) < debounceDelay;
+
+    if (shouldDebounce) {
+      _positiveDebounceTimer?.cancel();
+      _positiveDebounceTimer = Timer(debounceDelay, () {
+        if (_disposed) return;
+        _lastPositiveCountAt = null;
+        tick.value++;
+      });
+      return _cachedPositiveUsage;
+    }
+
+    _positiveDebounceTimer?.cancel();
+    final usage = viewModel.workbench.countPositivePromptTokens(params);
+    _cachedPositiveUsage = usage;
+    _cachedPositiveConfigKey = configKey;
+    _cachedPositiveTextKey = textKey;
+    _lastPositiveCountAt = now;
+    return usage;
+  }
+
+  PromptTokenUsage? resolveNegative(
+    StudioViewModel viewModel,
+    NaiGenerationParams params, {
+    bool disabled = false,
+  }) {
+    if (disabled || viewModel.isComfyUiMode) return null;
+    final readyRev = viewModel.workbench.promptTokenCounterReadyRevision.value;
+    final enabledChars = params.enabledCharacterPrompts;
+    final hasNsfw = NovelAiPromptText.containsNsfwTag(params.prompt);
+    final configKey = (
+      params.model,
+      readyRev,
+      params.ucPresetKey,
+      params.isMediumEffort,
+      hasNsfw,
+      enabledChars.length,
+    );
+    final textKey =
+        '${params.negativePrompt}\x00'
+        '${enabledChars.map((c) => c.negativePrompt).join('\x01')}';
+
+    if (_cachedNegativeUsage != null &&
+        _cachedNegativeConfigKey == configKey &&
+        _cachedNegativeTextKey == textKey) {
+      return _cachedNegativeUsage;
+    }
+
+    final now = DateTime.now();
+    final shouldDebounce =
+        _cachedNegativeUsage != null &&
+        _cachedNegativeConfigKey == configKey &&
+        textKey.length > debounceLengthThreshold &&
+        _lastNegativeCountAt != null &&
+        now.difference(_lastNegativeCountAt!) < debounceDelay;
+
+    if (shouldDebounce) {
+      _negativeDebounceTimer?.cancel();
+      _negativeDebounceTimer = Timer(debounceDelay, () {
+        if (_disposed) return;
+        _lastNegativeCountAt = null;
+        tick.value++;
+      });
+      return _cachedNegativeUsage;
+    }
+
+    _negativeDebounceTimer?.cancel();
+    final usage = viewModel.workbench.countNegativePromptTokens(params);
+    _cachedNegativeUsage = usage;
+    _cachedNegativeConfigKey = configKey;
+    _cachedNegativeTextKey = textKey;
+    _lastNegativeCountAt = now;
+    return usage;
+  }
+
+  void dispose() {
+    _disposed = true;
+    _positiveDebounceTimer?.cancel();
+    _negativeDebounceTimer?.cancel();
+    _positiveDebounceTimer = null;
+    _negativeDebounceTimer = null;
+    tick.dispose();
+  }
+}
 
 /// 将内部质量词 / UC 预设键映射为本地化展示名称。
 String promptPresetLabel(BuildContext context, String preset) =>
