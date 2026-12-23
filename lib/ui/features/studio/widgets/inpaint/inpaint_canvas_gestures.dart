@@ -203,6 +203,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     if (_isPinchZooming) {
       if (_activePointers.length < 2) {
         _isPinchZooming = false;
+        _syncImageLod();
       }
       return;
     }
