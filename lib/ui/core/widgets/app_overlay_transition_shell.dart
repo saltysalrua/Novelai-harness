@@ -51,13 +51,18 @@ class _AppOverlayTransitionShellState extends State<AppOverlayTransitionShell>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase,
+      reverseCurve: AppMotionCurves.closeEase.flipped,
     );
     _controller.addStatusListener(_handleStatus);
   }
 
+  bool _suppressDismissStatus = false;
+
   void _handleStatus(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed && !widget.visible && mounted) {
+    if (status == AnimationStatus.dismissed &&
+        !_suppressDismissStatus &&
+        !widget.visible &&
+        mounted) {
       widget.onDismissComplete?.call();
     }
   }
@@ -85,9 +90,13 @@ class _AppOverlayTransitionShellState extends State<AppOverlayTransitionShell>
   }
 
   void _syncAnimation({bool initial = false}) {
-    final reduce = AppMotion.shouldReduceMotion(context);
-    if (reduce) {
+    final instant =
+        AppMotion.shouldReduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled;
+    if (instant) {
+      _suppressDismissStatus = true;
       _controller.value = widget.visible ? 1.0 : 0.0;
+      _suppressDismissStatus = false;
       if (!widget.visible) {
         _scheduleDismissComplete();
       }

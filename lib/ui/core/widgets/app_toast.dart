@@ -582,6 +582,9 @@ class _AppBannerStackState extends State<AppBannerStack> {
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion && _exitingBanners.isNotEmpty) {
       _exitingBanners.clear();
+      if (_resolveVisibleItems().isEmpty) {
+        _isSpread = false;
+      }
     }
   }
 
@@ -623,8 +626,12 @@ class _AppBannerStackState extends State<AppBannerStack> {
     _reduceMotion = reduceMotion;
     if (reduceMotion && _exitingBanners.isNotEmpty) {
       _exitingBanners.clear();
+      if (visible.isEmpty) {
+        _isSpread = false;
+      }
     }
     if (visible.isEmpty && _exitingBanners.isEmpty) {
+      _isSpread = false;
       return const SizedBox.shrink();
     }
 
@@ -817,6 +824,7 @@ class _BannerArrivalWrapperState extends State<_BannerArrivalWrapper>
     }
     if (widget.exiting && !oldWidget.exiting) {
       if (_controller.value <= 0.0) {
+        _controller.stop();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && widget.exiting) {
             widget.onExitComplete?.call();

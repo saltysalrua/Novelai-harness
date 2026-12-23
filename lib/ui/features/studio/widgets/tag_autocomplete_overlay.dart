@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -67,6 +68,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   List<TagSuggestion> _suggestions = [];
   List<TagSuggestion> _displaySuggestions = [];
   int _selectedIndex = 0;
+  int _displaySelectedIndex = 0;
   String _activeQuery = '';
   String _displayQuery = '';
   String? _dismissedQuery;
@@ -112,11 +114,11 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         oldWidget.isOnlineSemanticEnabled != widget.isOnlineSemanticEnabled ||
         oldWidget.isCjkQuery != widget.isCjkQuery ||
         oldWidget.enabled != widget.enabled) {
-      _hideOverlay();
+      _hideOverlay(immediate: true);
     }
     if (oldWidget.showTranslation != widget.showTranslation &&
         _overlayEntry != null) {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
     }
   }
 
@@ -191,12 +193,11 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     _cachedCaretY = _getCaretLocalY();
 
     if (q == _activeQuery) {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
       return;
     }
 
     _activeQuery = q;
-    _mobileExpanded = false;
     final epoch = ++_searchEpoch;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 80), () {
@@ -284,23 +285,45 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   }
 
   void _showOverlay() {
+    if (_displayQuery != _activeQuery) {
+      _mobileExpanded = false;
+    }
     _displaySuggestions = List<TagSuggestion>.of(_suggestions);
     _displayQuery = _activeQuery;
+    _displaySelectedIndex = _selectedIndex;
     _overlayVisible = true;
     if (_overlayEntry == null) {
       _overlayEntry = _createOverlayEntry();
       Overlay.of(context).insert(_overlayEntry!);
     } else {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
     }
   }
 
-  void _hideOverlay() {
+  void _hideOverlay({bool immediate = false}) {
     _debounceTimer?.cancel();
     _searchEpoch++;
-    _dismissOverlayOnly();
+    if (immediate) {
+      _removeOverlayEntryImmediately();
+    } else {
+      _dismissOverlayOnly();
+    }
     _activeQuery = '';
-    _mobileExpanded = false;
+  }
+
+  void _markOverlayNeedsBuildSafely() {
+    final entry = _overlayEntry;
+    if (entry == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_overlayEntry, entry)) {
+          entry.markNeedsBuild();
+        }
+      });
+      return;
+    }
+    entry.markNeedsBuild();
   }
 
   /// 移动端用户主动点关闭：记住被手动关闭的查询词，保持输入框焦点与软键盘不收起，
@@ -323,7 +346,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     }
     if (_overlayVisible) {
       _overlayVisible = false;
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
     }
   }
 
@@ -334,6 +357,8 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
   void _removeOverlayEntryImmediately() {
     _overlayVisible = false;
+    _mobileExpanded = false;
+    _displaySelectedIndex = 0;
     _displaySuggestions = const [];
     _displayQuery = '';
     _overlayEntry?.remove();
@@ -421,7 +446,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
                     onSelect: _applySuggestion,
                     onToggleExpand: () {
                       _mobileExpanded = !_mobileExpanded;
-                      _overlayEntry?.markNeedsBuild();
+                      _markOverlayNeedsBuildSafely();
                     },
                     onDismiss: _dismissCurrentQuery,
                   ),
@@ -482,7 +507,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
                   onDismissComplete: _handleOverlayDismissComplete,
                   child: TagAutocompleteCard(
                     suggestions: _displaySuggestions,
-                    selectedIndex: _selectedIndex,
+                    selectedIndex: _displaySelectedIndex,
                     query: _displayQuery,
                     showTranslation: widget.showTranslation,
                     isKeyboardNavigated: _isKeyboardNavigating,
@@ -490,8 +515,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
                     onHover: (idx) {
                       if (_selectedIndex != idx) {
                         _selectedIndex = idx;
+                        _displaySelectedIndex = idx;
                         _isKeyboardNavigating = false;
-                        _overlayEntry?.markNeedsBuild();
+                        _markOverlayNeedsBuildSafely();
                       }
                     },
                   ),
@@ -609,8 +635,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
       if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
         if (_selectedIndex < _suggestions.length - 1) {
           _selectedIndex++;
+          _displaySelectedIndex = _selectedIndex;
           _isKeyboardNavigating = true;
-          _overlayEntry?.markNeedsBuild();
+          _markOverlayNeedsBuildSafely();
         }
         return KeyEventResult.handled;
       }
@@ -618,8 +645,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
       else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
         if (_selectedIndex > 0) {
           _selectedIndex--;
+          _displaySelectedIndex = _selectedIndex;
           _isKeyboardNavigating = true;
-          _overlayEntry?.markNeedsBuild();
+          _markOverlayNeedsBuildSafely();
         }
         return KeyEventResult.handled;
       }
