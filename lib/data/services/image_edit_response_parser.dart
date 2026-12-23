@@ -59,7 +59,7 @@ extension _ImageEditMediaResolverExt on ImageEditService {
     required Duration timeout,
   }) async {
     if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
-      return Isolate.run(() => _resolveInlineCandidate(candidate));
+      return runIsolated(_resolveInlineCandidate, candidate);
     }
 
     final src = candidate.source;

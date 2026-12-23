@@ -2,12 +2,12 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
@@ -623,43 +623,72 @@ class ImageEditService {
     required String thinkingLevel,
     required String? previousInteractionId,
   }) {
-    final transferableInput = TransferableTypedData.fromList([imageBytes]);
-    return Isolate.run(() {
-      final rawBytes = transferableInput.materialize().asUint8List();
-      final payload = useInteractions
-          ? buildInteractionsRequestBody(
-              modelId: modelId,
-              prompt: prompt,
-              imageBytes: rawBytes,
-              aspectRatio: aspectRatio,
-              imageResolution: imageResolution,
-              task: task,
-              transparentBackground: transparentBackground,
-              thinkingLevel: thinkingLevel,
-              previousInteractionId: previousInteractionId,
-            )
-          : useImagesApi
-          ? buildImagesGenerationsRequestBody(
-              modelId: modelId,
-              prompt: prompt,
-              imageBytes: rawBytes,
-              aspectRatio: aspectRatio,
-              imageResolution: imageResolution,
-              task: task,
-              transparentBackground: transparentBackground,
-            )
-          : buildChatCompletionsRequestBody(
-              modelId: modelId,
-              prompt: prompt,
-              imageBytes: rawBytes,
-              aspectRatio: aspectRatio,
-              imageResolution: imageResolution,
-              task: task,
-              transparentBackground: transparentBackground,
-              thinkingLevel: thinkingLevel,
-            );
-      return jsonEncode(payload);
-    });
+    final payloadBytes = IsolateBytes(imageBytes);
+    return runIsolated(_encodeEditRequestWorker, (
+      useInteractions: useInteractions,
+      useImagesApi: useImagesApi,
+      modelId: modelId,
+      prompt: prompt,
+      imageBytes: payloadBytes,
+      aspectRatio: aspectRatio,
+      imageResolution: imageResolution,
+      task: task,
+      transparentBackground: transparentBackground,
+      thinkingLevel: thinkingLevel,
+      previousInteractionId: previousInteractionId,
+    ));
+  }
+
+  static String _encodeEditRequestWorker(
+    ({
+      bool useInteractions,
+      bool useImagesApi,
+      String modelId,
+      String prompt,
+      IsolateBytes imageBytes,
+      String aspectRatio,
+      String imageResolution,
+      AiImageEditTask task,
+      bool transparentBackground,
+      String thinkingLevel,
+      String? previousInteractionId,
+    })
+    args,
+  ) {
+    final rawBytes = args.imageBytes.materialize();
+    final payload = args.useInteractions
+        ? buildInteractionsRequestBody(
+            modelId: args.modelId,
+            prompt: args.prompt,
+            imageBytes: rawBytes,
+            aspectRatio: args.aspectRatio,
+            imageResolution: args.imageResolution,
+            task: args.task,
+            transparentBackground: args.transparentBackground,
+            thinkingLevel: args.thinkingLevel,
+            previousInteractionId: args.previousInteractionId,
+          )
+        : args.useImagesApi
+        ? buildImagesGenerationsRequestBody(
+            modelId: args.modelId,
+            prompt: args.prompt,
+            imageBytes: rawBytes,
+            aspectRatio: args.aspectRatio,
+            imageResolution: args.imageResolution,
+            task: args.task,
+            transparentBackground: args.transparentBackground,
+          )
+        : buildChatCompletionsRequestBody(
+            modelId: args.modelId,
+            prompt: args.prompt,
+            imageBytes: rawBytes,
+            aspectRatio: args.aspectRatio,
+            imageResolution: args.imageResolution,
+            task: args.task,
+            transparentBackground: args.transparentBackground,
+            thinkingLevel: args.thinkingLevel,
+          );
+    return jsonEncode(payload);
   }
 
   /// 在后台 Isolate 中执行 UTF-8 解码、JSON 解析、候选提取与内联/data URL Base64 解码。
@@ -677,50 +706,63 @@ class ImageEditService {
     required bool useInteractions,
     required bool useImagesApi,
   }) {
-    final transferableResp = TransferableTypedData.fromList([
-      responseBodyBytes,
-    ]);
-    return Isolate.run(() {
-      final respBytes = transferableResp.materialize().asUint8List();
-      final dynamic decoded;
-      try {
-        decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
-      } catch (e) {
-        throw Exception('响应不是有效的 JSON: $e');
+    return runIsolated(_parseEditResponseWorker, (
+      responseBodyBytes: IsolateBytes(responseBodyBytes),
+      useInteractions: useInteractions,
+      useImagesApi: useImagesApi,
+    ));
+  }
+
+  static ({
+    int totalCandidates,
+    List<({Uint8List bytes, bool isSvg})?> resolvedSlots,
+    List<({int index, _MediaCandidate candidate})> pendingDownloads,
+    String? textReply,
+    String? interactionId,
+  })
+  _parseEditResponseWorker(
+    ({IsolateBytes responseBodyBytes, bool useInteractions, bool useImagesApi})
+    args,
+  ) {
+    final respBytes = args.responseBodyBytes.materialize();
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
+    } catch (e) {
+      throw Exception('响应不是有效的 JSON: $e');
+    }
+
+    final extracted = args.useInteractions
+        ? _ImageEditMediaResolverExt._extractInteractionsAssets(decoded)
+        : args.useImagesApi
+        ? _ImageEditMediaResolverExt._extractImagesGenerationsAssets(decoded)
+        : _ImageEditMediaResolverExt._extractChatAssets(decoded);
+
+    final resolvedSlots = List<({Uint8List bytes, bool isSvg})?>.filled(
+      extracted.candidates.length,
+      null,
+    );
+    final pendingDownloads = <({int index, _MediaCandidate candidate})>[];
+
+    for (var i = 0; i < extracted.candidates.length; i++) {
+      final candidate = extracted.candidates[i];
+      if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
+        resolvedSlots[i] = _ImageEditMediaResolverExt._resolveInlineCandidate(
+          candidate,
+        );
+      } else if (candidate.source.startsWith('http://') ||
+          candidate.source.startsWith('https://')) {
+        pendingDownloads.add((index: i, candidate: candidate));
       }
+    }
 
-      final extracted = useInteractions
-          ? _ImageEditMediaResolverExt._extractInteractionsAssets(decoded)
-          : useImagesApi
-          ? _ImageEditMediaResolverExt._extractImagesGenerationsAssets(decoded)
-          : _ImageEditMediaResolverExt._extractChatAssets(decoded);
-
-      final resolvedSlots = List<({Uint8List bytes, bool isSvg})?>.filled(
-        extracted.candidates.length,
-        null,
-      );
-      final pendingDownloads = <({int index, _MediaCandidate candidate})>[];
-
-      for (var i = 0; i < extracted.candidates.length; i++) {
-        final candidate = extracted.candidates[i];
-        if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
-          resolvedSlots[i] = _ImageEditMediaResolverExt._resolveInlineCandidate(
-            candidate,
-          );
-        } else if (candidate.source.startsWith('http://') ||
-            candidate.source.startsWith('https://')) {
-          pendingDownloads.add((index: i, candidate: candidate));
-        }
-      }
-
-      return (
-        totalCandidates: extracted.candidates.length,
-        resolvedSlots: resolvedSlots,
-        pendingDownloads: pendingDownloads,
-        textReply: extracted.textReply,
-        interactionId: extracted.interactionId,
-      );
-    });
+    return (
+      totalCandidates: extracted.candidates.length,
+      resolvedSlots: resolvedSlots,
+      pendingDownloads: pendingDownloads,
+      textReply: extracted.textReply,
+      interactionId: extracted.interactionId,
+    );
   }
 
   /// 执行整图编辑 / 直接超分 / 图层拆分 / 分层 SVG 导出

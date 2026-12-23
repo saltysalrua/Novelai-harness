@@ -1108,19 +1108,33 @@ void main() {
     });
 
     test(
-      'looksLikeSvg 对 6 MB PNG 走魔数快速短路拒绝，同时兼容 BOM / XML / 注释 / DOCTYPE SVG',
+      'looksLikeSvg 走位图魔数短路且严格限定 4096B 前缀探测，同时兼容 BOM / XML / 注释 / DOCTYPE SVG',
       () {
+        // 1. 位图魔数优先短路：即使 PNG 头紧随 <svg> 文本，也应立即判定为非 SVG
+        final pngHeaderWithSvgTail = Uint8List.fromList([
+          ...fakePngBytes(),
+          ...utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        ]);
+        expect(ImageEditService.looksLikeSvg(pngHeaderWithSvgTail), isFalse);
+
+        // 大尺寸 PNG 同样走魔数短路返回 false
         final largePng = Uint8List(6 * 1024 * 1024);
         final header = fakePngBytes();
         largePng.setRange(0, header.length, header);
+        expect(ImageEditService.looksLikeSvg(largePng), isFalse);
 
-        final sw = Stopwatch()..start();
-        final isSvg = ImageEditService.looksLikeSvg(largePng);
-        sw.stop();
+        // 2. 4096B 前缀截断边界：<svg> 落在前缀内返回 true，超出 4096B 前缀返回 false
+        final svgWithinPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4000}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgWithinPrefix), isTrue);
 
-        expect(isSvg, isFalse);
-        expect(sw.elapsedMilliseconds, lessThan(500));
+        final svgBeyondPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4096}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgBeyondPrefix), isFalse);
 
+        // 3. 完整前导声明（UTF-8 BOM / XML / 注释 / DOCTYPE）正常识别
         const bomAndPreambleSvg =
             '\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n'
             '<!-- layered vector export -->\n'

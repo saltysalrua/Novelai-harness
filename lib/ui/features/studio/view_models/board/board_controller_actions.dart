@@ -602,22 +602,21 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           whiteBackground: true,
         );
         if (!isAlive) return;
-        final encodedOverlay = await base64EncodeIsolated(renderRes.bytes);
-        if (!isAlive) return;
-        messageImages.add(
-          AgentMessageImage(base64: encodedOverlay, mimeType: 'image/png'),
+        final overlayImage = await AgentMessageImage.fromBytesAsync(
+          bytes: renderRes.bytes,
+          mimeType: 'image/png',
         );
+        if (!isAlive) return;
+        messageImages.add(overlayImage);
       } catch (_) {
         final payload = await compressVisionImage(mainBytes);
         if (!isAlive) return;
-        final encodedFallback = await base64EncodeIsolated(payload.bytes);
-        if (!isAlive) return;
-        messageImages.add(
-          AgentMessageImage(
-            base64: encodedFallback,
-            mimeType: payload.mimeType,
-          ),
+        final fallbackImage = await AgentMessageImage.fromBytesAsync(
+          bytes: payload.bytes,
+          mimeType: payload.mimeType,
         );
+        if (!isAlive) return;
+        messageImages.add(fallbackImage);
       }
     }
 
@@ -636,11 +635,12 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       if (!isAlive) return;
       final payload = await compressVisionImage(refBytes);
       if (!isAlive) return;
-      final encodedRef = await base64EncodeIsolated(payload.bytes);
-      if (!isAlive) return;
-      messageImages.add(
-        AgentMessageImage(base64: encodedRef, mimeType: payload.mimeType),
+      final refImage = await AgentMessageImage.fromBytesAsync(
+        bytes: payload.bytes,
+        mimeType: payload.mimeType,
       );
+      if (!isAlive) return;
+      messageImages.add(refImage);
     }
 
     // 退出批注模式并发送对话

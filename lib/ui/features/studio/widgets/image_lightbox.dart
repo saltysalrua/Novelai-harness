@@ -7,6 +7,7 @@ import 'package:flutter/services.dart'
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -87,6 +88,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   Offset _lastFocalPoint = Offset.zero;
   double _lastGestureScale = 1;
   int _gesturePointerCount = 0;
+  bool _isScalingGesture = false;
   Uint8List? _activeBytes;
   bool _isLoading = false;
 
@@ -95,10 +97,10 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     super.initState();
     _transformationController = TransformationController()
       ..addListener(_onTransformChanged);
-    _zoomController = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.quick,
-    )..addListener(_handleZoomFrame);
+    _zoomController =
+        AnimationController(vsync: this, duration: AppMotionDurations.quick)
+          ..addListener(_handleZoomFrame)
+          ..addStatusListener(_handleZoomStatus);
     _activeBytes = widget.bytes;
     if ((_activeBytes == null || _activeBytes!.isEmpty) &&
         widget.loader != null) {
@@ -119,21 +121,33 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   @override
   void dispose() {
     _transformationController.removeListener(_onTransformChanged);
+    _zoomController.removeStatusListener(_handleZoomStatus);
     _zoomController.dispose();
     _transformationController.dispose();
     _imageLodNotifier.dispose();
     super.dispose();
   }
 
-  void _onTransformChanged() {
-    final scale = _currentScale;
-    final lod = math
-        .pow(2, (math.log(math.max(1.0, scale)) / math.ln2).ceil())
-        .toDouble()
-        .clamp(1.0, 8.0);
+  void _syncImageLod() {
+    final lod = computeHysteresisImageLod(
+      _currentScale,
+      currentLod: _imageLodNotifier.value,
+    );
     if (_imageLodNotifier.value != lod) {
       _imageLodNotifier.value = lod;
     }
+  }
+
+  void _handleZoomStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _syncImageLod();
+    }
+  }
+
+  void _onTransformChanged() {
+    if (_zoomController.isAnimating || _isScalingGesture) return;
+    _syncImageLod();
   }
 
   // 此处只有二维等比缩放，Z 始终为 1。不能用 getMaxScaleOnAxis：
@@ -179,10 +193,14 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   void _stopZoom() {
     // 新手势从实际显示的位置接管，绝不让旧动画在下一帧写回旧平移量。
+    final wasAnimating = _zoomController.isAnimating;
     _zoomController.stop();
     _zoomTween = null;
     _wheelTargetScale = null;
     _wheelDirection = 0;
+    if (wasAnimating && !_isScalingGesture) {
+      _syncImageLod();
+    }
   }
 
   void _handlePointerSignal(PointerSignalEvent event, Size viewportSize) {
@@ -218,6 +236,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   }
 
   void _handleScaleStart(ScaleStartDetails details) {
+    _isScalingGesture = true;
     _stopZoom();
     _lastFocalPoint = details.localFocalPoint;
     _lastGestureScale = 1;
@@ -238,6 +257,11 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     _lastFocalPoint = details.localFocalPoint;
     _lastGestureScale = details.scale;
     _gesturePointerCount = details.pointerCount;
+  }
+
+  void _handleScaleEnd(ScaleEndDetails details) {
+    _isScalingGesture = false;
+    _syncImageLod();
   }
 
   void _handleDoubleTap(Size viewportSize) {
@@ -297,6 +321,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                       onDoubleTap: () => _handleDoubleTap(viewportSize),
                       onScaleStart: _handleScaleStart,
                       onScaleUpdate: _handleScaleUpdate,
+                      onScaleEnd: _handleScaleEnd,
                       // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
                       // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
                       child: ClipRect(
@@ -334,7 +359,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                         .clamp(128, maxDecodeSide));
                                   }
 
-                                  return _BoundedMemoryImage(
+                                  return AppBoundedImage(
                                     bytes: displayBytes,
                                     cacheWidth: quantizeSide(
                                       viewportSize.width,
@@ -395,93 +420,6 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
           },
         ),
       ),
-    );
-  }
-}
-
-/// 受平台分辨率上限约束的内存图片组件：缩放档位变化、图片替换或弹窗关闭时
-/// 主动从全局 ImageCache 驱逐旧 ResizeImage 纹理，避免 4K/8K 图撑爆移动端 28 MiB 预算。
-class _BoundedMemoryImage extends StatefulWidget {
-  final Uint8List bytes;
-  final int cacheWidth;
-  final int cacheHeight;
-  final FilterQuality filterQuality;
-
-  const _BoundedMemoryImage({
-    required this.bytes,
-    required this.cacheWidth,
-    required this.cacheHeight,
-    required this.filterQuality,
-  });
-
-  @override
-  State<_BoundedMemoryImage> createState() => _BoundedMemoryImageState();
-}
-
-class _BoundedMemoryImageState extends State<_BoundedMemoryImage> {
-  late ImageProvider _provider;
-  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
-
-  ImageProvider _createProvider(
-    Uint8List bytes,
-    int cacheWidth,
-    int cacheHeight,
-  ) => ResizeImage(
-    MemoryImage(bytes),
-    width: cacheWidth,
-    height: cacheHeight,
-    policy: ResizeImagePolicy.fit,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _provider = _createProvider(
-      widget.bytes,
-      widget.cacheWidth,
-      widget.cacheHeight,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _BoundedMemoryImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.bytes, widget.bytes) ||
-        oldWidget.cacheWidth != widget.cacheWidth ||
-        oldWidget.cacheHeight != widget.cacheHeight) {
-      final stale = _provider;
-      _provider = _createProvider(
-        widget.bytes,
-        widget.cacheWidth,
-        widget.cacheHeight,
-      );
-      _pendingEvictions.add(stale);
-      // 延迟至下一帧微任务驱逐旧纹理，避免与 gaplessPlayback 切换瞬间抢占
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_pendingEvictions.remove(stale)) {
-          PaintingBinding.instance.imageCache.evict(stale);
-        }
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final stale in _pendingEvictions) {
-      PaintingBinding.instance.imageCache.evict(stale);
-    }
-    _pendingEvictions.clear();
-    PaintingBinding.instance.imageCache.evict(_provider);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Image(
-      image: _provider,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: widget.filterQuality,
     );
   }
 }

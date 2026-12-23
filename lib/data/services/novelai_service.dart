@@ -213,18 +213,38 @@ class NovelAiService {
     );
   }
 
+  static String _encodeVibeRequestWorker(
+    ({IsolateBytes imageBytes, String modelId, double informationExtracted})
+    args,
+  ) {
+    return jsonEncode({
+      'image': base64Encode(args.imageBytes.materialize()),
+      'model': args.modelId,
+      'information_extracted': args.informationExtracted,
+    });
+  }
+
   Future<String> _encodeVibeLocked({
     required String apiKey,
     required Uint8List imageBytes,
     required NaiModel model,
     required double informationExtracted,
   }) async {
-    final encodedImage = await base64EncodeIsolated(imageBytes);
-    final body = await jsonEncodeIsolated({
-      'image': encodedImage,
-      'model': model.id,
-      'information_extracted': informationExtracted.clamp(0.01, 1.0),
-    });
+    final clampedInfo = informationExtracted.clamp(0.01, 1.0);
+    final String body;
+    if (imageBytes.length < kIsolateBase64ThresholdBytes) {
+      body = jsonEncode({
+        'image': base64Encode(imageBytes),
+        'model': model.id,
+        'information_extracted': clampedInfo,
+      });
+    } else {
+      body = await runIsolated(_encodeVibeRequestWorker, (
+        imageBytes: IsolateBytes(imageBytes),
+        modelId: model.id,
+        informationExtracted: clampedInfo,
+      ));
+    }
 
     http.Response response = await _postWithAuth(
       _encodeVibeEndpoint,
@@ -326,7 +346,7 @@ class NovelAiService {
         params,
         forInpaint: true,
       );
-      final payload = await params.toInfillApiPayloadAsync(
+      final body = await params.encodeInfillApiBodyAsync(
         sourceBytes: sourceBytes,
         maskBytes: maskBytes,
         requestWidth: requestWidth,
@@ -336,7 +356,6 @@ class NovelAiService {
         streaming: true,
         preparedReferenceImages: preparedRefs,
       );
-      final body = await jsonEncodeIsolated(payload);
       yield* _executeMsgpackStream(
         apiKey: apiKey,
         body: body,
@@ -557,7 +576,7 @@ class NovelAiService {
       params,
       forInpaint: true,
     );
-    final payload = await params.toInfillApiPayloadAsync(
+    final body = await params.encodeInfillApiBodyAsync(
       sourceBytes: sourceBytes,
       maskBytes: maskBytes,
       requestWidth: requestWidth,
@@ -567,7 +586,6 @@ class NovelAiService {
       streaming: false,
       preparedReferenceImages: preparedRefs,
     );
-    final body = await jsonEncodeIsolated(payload);
 
     return _lock.runExclusive(() async {
       http.Response response = await _postWithAuth(

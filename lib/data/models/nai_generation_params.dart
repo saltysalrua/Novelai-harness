@@ -590,6 +590,60 @@ class NaiGenerationParams {
     };
   }
 
+  static String _encodeInfillBodyWorker(
+    ({
+      Map<String, dynamic> payload,
+      IsolateBytes sourceBytes,
+      IsolateBytes maskBytes,
+    })
+    args,
+  ) {
+    final params = args.payload['parameters'] as Map<String, dynamic>;
+    params['image'] = base64Encode(args.sourceBytes.materialize());
+    params['mask'] = base64Encode(args.maskBytes.materialize());
+    return jsonEncode(args.payload);
+  }
+
+  /// 在单次后台 Isolate 中完成源图/蒙版 Base64 编码与整包 JSON 序列化，
+  /// 避免单次 Infill 请求串联启动多次 Isolate；小载荷直接在当前线程同步完成。
+  Future<String> encodeInfillApiBodyAsync({
+    required Uint8List sourceBytes,
+    required Uint8List maskBytes,
+    required int requestWidth,
+    required int requestHeight,
+    double strength = 0.70,
+    double noise = 0.00,
+    bool streaming = false,
+    List<String>? preparedReferenceImages,
+  }) {
+    final payload = toInfillApiPayload(
+      sourceBytes: sourceBytes,
+      maskBytes: maskBytes,
+      requestWidth: requestWidth,
+      requestHeight: requestHeight,
+      strength: strength,
+      noise: noise,
+      streaming: streaming,
+      preparedReferenceImages: preparedReferenceImages,
+      preparedSourceBase64: '',
+      preparedMaskBase64: '',
+    );
+    final totalBinaryBytes = sourceBytes.length + maskBytes.length;
+    if (totalBinaryBytes < kIsolateBase64ThresholdBytes &&
+        estimateJsonEncodedSize(payload, limit: kIsolateJsonThresholdBytes) <
+            kIsolateJsonThresholdBytes) {
+      final params = payload['parameters'] as Map<String, dynamic>;
+      params['image'] = base64Encode(sourceBytes);
+      params['mask'] = base64Encode(maskBytes);
+      return Future<String>.value(jsonEncode(payload));
+    }
+    return runIsolated(_encodeInfillBodyWorker, (
+      payload: payload,
+      sourceBytes: IsolateBytes(sourceBytes),
+      maskBytes: IsolateBytes(maskBytes),
+    ));
+  }
+
   /// 异步构建 Inpainting (局部重绘 / Infill) 请求体：大源图/蒙版在后台 Isolate 编码 Base64。
   Future<Map<String, dynamic>> toInfillApiPayloadAsync({
     required Uint8List sourceBytes,
