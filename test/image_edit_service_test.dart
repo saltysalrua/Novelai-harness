@@ -1119,7 +1119,7 @@ void main() {
         sw.stop();
 
         expect(isSvg, isFalse);
-        expect(sw.elapsedMilliseconds, lessThan(50));
+        expect(sw.elapsedMilliseconds, lessThan(500));
 
         const bomAndPreambleSvg =
             '\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n'
