@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 
 /// 统一双向绑定微调数值滑块组件
 ///
@@ -84,6 +85,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   double? _dragValue;
+  bool _isFocused = false;
 
   String _format(double v) => v.toStringAsFixed(widget.fractionDigits);
 
@@ -97,7 +99,12 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   }
 
   void _handleFocusChange() {
-    if (!_focusNode.hasFocus && mounted) {
+    if (!mounted) return;
+    final hasFocus = _focusNode.hasFocus;
+    if (_isFocused != hasFocus) {
+      setState(() => _isFocused = hasFocus);
+    }
+    if (!hasFocus) {
       _submit(_controller.text);
     }
   }
@@ -179,7 +186,9 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
+                    color: widget.enabled
+                        ? colors.textPrimary
+                        : colors.textMuted,
                   ),
                 ),
               ),
@@ -199,16 +208,13 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
         Row(
           children: [
             // 左侧单层平整微调输入框
-            Container(
+            AppNumericInputFrame(
               width: 64,
               height: 36,
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderDefault),
-              ),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 4),
+              enabled: widget.enabled,
+              isFocused: _isFocused,
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
@@ -222,7 +228,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+                  color: widget.enabled ? colors.textPrimary : colors.textMuted,
                 ),
                 decoration: const InputDecoration(
                   border: InputBorder.none,

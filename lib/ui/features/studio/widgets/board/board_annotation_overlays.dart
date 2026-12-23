@@ -100,29 +100,35 @@ class _BoardRectAnnotationOverlayState
                 ),
               ],
             ),
-            child: GestureDetector(
-              onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
-              onPanStart: (_) {
-                widget.viewModel.board.selectAnnotationId(ann.id);
-                _liveRect.value = widget.annotation.rect;
-              },
-              onPanUpdate: (details) {
-                final cur = _liveRect.value ?? widget.annotation.rect!;
-                final deltaX = details.delta.dx / widget.canvasSize.width;
-                final deltaY = details.delta.dy / widget.canvasSize.height;
-                final newL = (cur.left + deltaX).clamp(0.0, 1.0 - cur.width);
-                final newT = (cur.top + deltaY).clamp(0.0, 1.0 - cur.height);
-                final next = Rect.fromLTWH(newL, newT, cur.width, cur.height);
-                _liveRect.value = next;
-                widget.live.setAnnotationRect(ann.id, next);
-              },
-              onPanEnd: (_) => _finishDrag(),
-              onPanCancel: _finishDrag,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isActive ? 0.25 : 0.12),
-                  border: Border.all(color: color, width: isActive ? 2.5 : 1.8),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.move,
+              child: GestureDetector(
+                onTap: () => widget.viewModel.board.selectAnnotationId(ann.id),
+                onPanStart: (_) {
+                  widget.viewModel.board.selectAnnotationId(ann.id);
+                  _liveRect.value = widget.annotation.rect;
+                },
+                onPanUpdate: (details) {
+                  final cur = _liveRect.value ?? widget.annotation.rect!;
+                  final deltaX = details.delta.dx / widget.canvasSize.width;
+                  final deltaY = details.delta.dy / widget.canvasSize.height;
+                  final newL = (cur.left + deltaX).clamp(0.0, 1.0 - cur.width);
+                  final newT = (cur.top + deltaY).clamp(0.0, 1.0 - cur.height);
+                  final next = Rect.fromLTWH(newL, newT, cur.width, cur.height);
+                  _liveRect.value = next;
+                  widget.live.setAnnotationRect(ann.id, next);
+                },
+                onPanEnd: (_) => _finishDrag(),
+                onPanCancel: _finishDrag,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: isActive ? 0.25 : 0.12),
+                    border: Border.all(
+                      color: color,
+                      width: isActive ? 2.5 : 1.8,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
                 ),
               ),
             ),
@@ -549,6 +555,7 @@ class _AnnotationDeleteChip extends StatelessWidget {
 /// ComfyUI 风格连线端口小圆点 (参考图卡片顶栏，按住拖出连线)
 class BoardWireSourcePort extends StatelessWidget {
   final Color color;
+  final Color fillColor;
   final VoidCallback onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
@@ -556,6 +563,7 @@ class BoardWireSourcePort extends StatelessWidget {
   const BoardWireSourcePort({
     super.key,
     required this.color,
+    this.fillColor = Colors.white,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
@@ -563,21 +571,30 @@ class BoardWireSourcePort extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: context.l10n.boardWireDragSourceTooltip,
-      child: GestureDetector(
-        onPanStart: (_) => onPanStart(),
-        onPanUpdate: (details) => onPanUpdate(details.globalPosition),
-        onPanEnd: (_) => onPanEnd(),
-        onPanCancel: onPanEnd,
-        child: Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: color, width: 2.5),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)],
+    return AppMinHitTarget(
+      minWidth: 24.0,
+      minHeight: 24.0,
+      child: Tooltip(
+        message: context.l10n.boardWireDragSourceTooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: GestureDetector(
+            onPanStart: (_) => onPanStart(),
+            onPanUpdate: (details) => onPanUpdate(details.globalPosition),
+            onPanEnd: (_) => onPanEnd(),
+            onPanCancel: onPanEnd,
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: fillColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: color, width: 2.5),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black26, blurRadius: 3),
+                ],
+              ),
+            ),
           ),
         ),
       ),
