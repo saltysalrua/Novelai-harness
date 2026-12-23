@@ -7232,6 +7232,12 @@ abstract class AppLocalizations {
   /// **'未识别'**
   String get commonUnrecognizedOption;
 
+  /// No description provided for @commonNoMatchingOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'无匹配选项'**
+  String get commonNoMatchingOptions;
+
   /// No description provided for @commonResizeWidth.
   ///
   /// In zh, this message translates to:

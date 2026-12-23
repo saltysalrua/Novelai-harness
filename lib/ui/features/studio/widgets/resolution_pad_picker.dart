@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
@@ -475,7 +476,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 }
 
 /// 宽/高数值输入胶囊 (前缀 W/H + 居中数字输入)
-class _DimensionInputField extends StatelessWidget {
+class _DimensionInputField extends StatefulWidget {
   final String prefix;
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
@@ -487,20 +488,23 @@ class _DimensionInputField extends StatelessWidget {
   });
 
   @override
+  State<_DimensionInputField> createState() => _DimensionInputFieldState();
+}
+
+class _DimensionInputFieldState extends State<_DimensionInputField> {
+  bool _isFocused = false;
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
+    return AppNumericInputFrame(
       height: 36,
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderDefault),
-      ),
       padding: const EdgeInsets.symmetric(horizontal: 6),
+      isFocused: _isFocused,
       child: Row(
         children: [
           Text(
-            prefix,
+            widget.prefix,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -511,12 +515,15 @@ class _DimensionInputField extends StatelessWidget {
           Expanded(
             child: Focus(
               onFocusChange: (hasFocus) {
+                if (_isFocused != hasFocus) {
+                  setState(() => _isFocused = hasFocus);
+                }
                 if (!hasFocus) {
-                  onSubmitted(controller.text);
+                  widget.onSubmitted(widget.controller.text);
                 }
               },
               child: TextField(
-                controller: controller,
+                controller: widget.controller,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -534,7 +541,7 @@ class _DimensionInputField extends StatelessWidget {
                   focusedBorder: InputBorder.none,
                   enabledBorder: InputBorder.none,
                 ),
-                onSubmitted: onSubmitted,
+                onSubmitted: widget.onSubmitted,
               ),
             ),
           ),
