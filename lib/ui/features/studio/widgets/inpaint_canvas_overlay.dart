@@ -1,6 +1,6 @@
-import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -291,16 +292,11 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     }
   }
 
-  void _onTransformChanged() {
-    if (!_suppressMotionPulse) {
-      _blurMotionController.pulseMotion();
-      _parentBlurMotionController?.pulseMotion();
-    }
-    final scale = _currentScale;
-    final lod = math
-        .pow(2, (math.log(math.max(1.0, scale)) / math.ln2).ceil())
-        .toDouble()
-        .clamp(1.0, 8.0);
+  void _syncImageLod() {
+    final lod = computeHysteresisImageLod(
+      _currentScale,
+      currentLod: _imageLodNotifier.value,
+    );
     if (_imageLodNotifier.value != lod) {
       _imageLodNotifier.value = lod;
     }
@@ -313,6 +309,15 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     } finally {
       _suppressMotionPulse = false;
     }
+  }
+
+  void _onTransformChanged() {
+    if (!_suppressMotionPulse) {
+      _blurMotionController.pulseMotion();
+      _parentBlurMotionController?.pulseMotion();
+    }
+    if (_isPinchZooming) return;
+    _syncImageLod();
   }
 
   void _onViewModelChanged() {

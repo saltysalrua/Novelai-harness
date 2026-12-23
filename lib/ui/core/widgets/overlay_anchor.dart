@@ -74,6 +74,7 @@ Future<T?> showAnchoredPopover<T>({
   double gap = 8,
   double viewportMargin = 8,
   bool preferAbove = true,
+  bool autofocus = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final anchorRect = _computeAnchorRect(context);
@@ -96,6 +97,7 @@ Future<T?> showAnchoredPopover<T>({
       gap: gap,
       viewportMargin: viewportMargin,
       preferAbove: preferAbove,
+      autofocus: autofocus,
     ),
   );
 }
@@ -111,6 +113,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
   final double gap;
   final double viewportMargin;
   final bool preferAbove;
+  final bool autofocus;
 
   _AnchoredPopoverRoute({
     required this.anchorContext,
@@ -124,6 +127,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     required this.gap,
     required this.viewportMargin,
     required this.preferAbove,
+    required this.autofocus,
   });
 
   Rect? _resolveAnchorRect() => _computeAnchorRect(anchorContext) ?? anchorRect;
@@ -225,7 +229,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
 
         final colors = layoutContext.colors;
         final panelChild = Focus(
-          autofocus: true,
+          autofocus: autofocus,
           onKeyEvent: (node, event) {
             if (event.logicalKey != LogicalKeyboardKey.escape) {
               return KeyEventResult.ignored;

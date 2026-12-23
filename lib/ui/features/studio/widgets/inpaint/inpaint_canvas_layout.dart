@@ -180,7 +180,12 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                               vm,
                                               image: image,
                                               imageRect: imageRect,
-                                              srcW: srcW,
+                                              nativeW: image.params.width > 0
+                                                  ? image.params.width
+                                                  : 0,
+                                              nativeH: image.params.height > 0
+                                                  ? image.params.height
+                                                  : 0,
                                               dpr: dpr,
                                             ),
                                           ),
@@ -216,24 +221,37 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                     ((resW / resH) -
                                                             (srcW / srcH))
                                                         .abs();
-                                                final resultWidget =
-                                                    RepaintBoundary(
-                                                      child:
-                                                          _buildResolvedImageWidget(
-                                                            context,
-                                                            vm,
-                                                            image: activeResult,
-                                                            imageRect:
-                                                                imageRect,
-                                                            srcW: resW,
-                                                            dpr: dpr,
-                                                            fit:
-                                                                aspectDiff >
-                                                                    0.02
-                                                                ? BoxFit.contain
-                                                                : BoxFit.fill,
-                                                          ),
-                                                    );
+                                                final resultWidget = RepaintBoundary(
+                                                  child:
+                                                      _buildResolvedImageWidget(
+                                                        context,
+                                                        vm,
+                                                        image: activeResult,
+                                                        imageRect: imageRect,
+                                                        nativeW:
+                                                            activeResult
+                                                                    .params
+                                                                    .width >
+                                                                0
+                                                            ? activeResult
+                                                                  .params
+                                                                  .width
+                                                            : 0,
+                                                        nativeH:
+                                                            activeResult
+                                                                    .params
+                                                                    .height >
+                                                                0
+                                                            ? activeResult
+                                                                  .params
+                                                                  .height
+                                                            : 0,
+                                                        dpr: dpr,
+                                                        fit: aspectDiff > 0.02
+                                                            ? BoxFit.contain
+                                                            : BoxFit.fill,
+                                                      ),
+                                                );
                                                 if (compareMode ==
                                                     InpaintCompareViewMode
                                                         .split) {
@@ -750,13 +768,22 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     StudioViewModel vm, {
     required NaiGeneratedImage image,
     required Rect imageRect,
-    required int srcW,
+    required int nativeW,
+    required int nativeH,
     required double dpr,
     BoxFit fit = BoxFit.fill,
   }) {
     final diskPath = image.displayFilePath;
     final useDiskFirst =
         image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
+    final isDesktop =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    final effectiveDpr = isDesktop ? dpr : math.min(dpr, 2.0);
+    // 统一按平台设上限 (桌面 4096px / 移动 2048px)，不在原图/结果/分屏模式切换时动态降档触发重解码。
+    final maxDecodeSide = isDesktop ? 4096 : 2048;
 
     Widget buildPlaceholder() {
       final thumb = image.thumbnailBytes;
@@ -787,21 +814,33 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     return ValueListenableBuilder<double>(
       valueListenable: _imageLodNotifier,
       builder: (context, lod, _) {
-        final desiredPx = imageRect.width * dpr * lod;
-        final int? cacheW = desiredPx >= srcW
-            ? null
-            : (((desiredPx / 128.0).ceil() * 128).clamp(128, 4096));
+        int computeBoundedSide(double logicalExtent, int nativePx) {
+          final upper = nativePx > 0
+              ? math.min(nativePx, maxDecodeSide)
+              : maxDecodeSide;
+          final rawPx = logicalExtent * effectiveDpr * lod;
+          if (!rawPx.isFinite || rawPx <= 0) {
+            return math.min(128, upper).clamp(1, maxDecodeSide);
+          }
+          final quantized = ((rawPx / 128.0).ceil() * 128);
+          return math
+              .min(math.max(128, quantized), upper)
+              .clamp(1, maxDecodeSide);
+        }
+
+        final cacheW = computeBoundedSide(imageRect.width, nativeW);
+        final cacheH = computeBoundedSide(imageRect.height, nativeH);
         final filterQuality = lod > 1.0
             ? FilterQuality.medium
             : FilterQuality.low;
 
         if (useDiskFirst) {
-          return Image.file(
-            File(diskPath),
-            fit: fit,
-            gaplessPlayback: true,
-            filterQuality: filterQuality,
+          return AppBoundedImage(
+            filePath: diskPath,
             cacheWidth: cacheW,
+            cacheHeight: cacheH,
+            fit: fit,
+            filterQuality: filterQuality,
             frameBuilder: (context, child, frame, wasSync) {
               if (wasSync || frame != null) return child;
               return buildPlaceholder();
@@ -816,12 +855,12 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 ? image.bytes
                 : bytesMap[image.id];
             if (fullBytes != null && fullBytes.isNotEmpty) {
-              return Image.memory(
-                fullBytes,
-                fit: fit,
-                gaplessPlayback: true,
-                filterQuality: filterQuality,
+              return AppBoundedImage(
+                bytes: fullBytes,
                 cacheWidth: cacheW,
+                cacheHeight: cacheH,
+                fit: fit,
+                filterQuality: filterQuality,
               );
             }
 

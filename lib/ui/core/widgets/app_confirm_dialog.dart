@@ -61,6 +61,7 @@ class AppConfirmDialog extends StatelessWidget {
       title: title,
       width: 420,
       barrierDismissible: barrierDismissible,
+      autofocus: false,
       onClose: barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
@@ -79,6 +80,7 @@ class AppConfirmDialog extends StatelessWidget {
         AppActionButton(
           label: cancelLabel ?? context.maybeL10n?.cancel ?? '取消',
           variant: AppActionButtonVariant.ghost,
+          autofocus: isDestructive,
           onPressed: cancelAction,
         ),
         AppActionButton(
@@ -87,6 +89,7 @@ class AppConfirmDialog extends StatelessWidget {
               ? AppActionButtonVariant.danger
               : AppActionButtonVariant.primary,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          autofocus: !isDestructive,
           onPressed: confirmAction,
         ),
       ],

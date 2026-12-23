@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一浮动自动补全面板容器 (AppAutocompletePanel)
 ///
@@ -72,42 +72,13 @@ class AppAutocompletePanel<T> extends StatefulWidget {
 }
 
 class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
-    with SingleTickerProviderStateMixin, AppAutocompleteHoverMixin {
+    with AppAutocompleteHoverMixin {
   final ScrollController _scrollController = ScrollController();
-  late final AnimationController _entryController;
-  late final Animation<double> _entryCurved;
-  bool _reduceMotion = false;
-  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
     syncAutocompleteItemKeys(widget.items.length);
-    _entryController = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.quick,
-      value: 0.0,
-    );
-    _entryCurved = _entryController.drive(
-      CurveTween(curve: AppMotionCurves.smoothOut),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = AppMotion.shouldReduceMotion(context);
-    if (_reduceMotion) {
-      _entryController.value = 1.0;
-      _initialized = true;
-    } else if (!_initialized) {
-      _initialized = true;
-      if (widget.items.isNotEmpty || widget.emptyBuilder != null) {
-        _entryController.forward(from: 0.0);
-      } else {
-        _entryController.value = 1.0;
-      }
-    }
   }
 
   @override
@@ -115,13 +86,6 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.items.length != widget.items.length) {
       syncAutocompleteItemKeys(widget.items.length);
-    }
-    if (oldWidget.items.isEmpty && widget.items.isNotEmpty) {
-      if (_reduceMotion) {
-        _entryController.value = 1.0;
-      } else {
-        _entryController.forward(from: 0.0);
-      }
     }
     // 仅在键盘导航状态下选中下标变更时平滑滚动入视野，防止鼠标滑动冲突
     if (oldWidget.selectedIndex != widget.selectedIndex &&
@@ -132,7 +96,6 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
 
   @override
   void dispose() {
-    _entryController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -170,7 +133,7 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
       },
     );
 
-    final panel = Material(
+    return Material(
       color: Colors.transparent,
       child: Container(
         width: widget.width,
@@ -185,33 +148,10 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
         child: list,
       ),
     );
-
-    if (_reduceMotion) {
-      return panel;
-    }
-
-    return AnimatedBuilder(
-      animation: _entryCurved,
-      builder: (context, child) {
-        final t = _entryCurved.value.clamp(0.0, 1.0);
-        if (t >= 1.0) return child!;
-        final scale =
-            AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t;
-        return Opacity(
-          opacity: t,
-          child: Transform.scale(
-            scale: scale,
-            alignment: Alignment.topCenter,
-            child: child,
-          ),
-        );
-      },
-      child: panel,
-    );
   }
 }
 
-class _AutocompleteItemTile extends StatefulWidget {
+class _AutocompleteItemTile extends StatelessWidget {
   final bool isSelected;
   final ValueChanged<PointerHoverEvent> onHover;
   final VoidCallback onSelect;
@@ -226,59 +166,16 @@ class _AutocompleteItemTile extends StatefulWidget {
   });
 
   @override
-  State<_AutocompleteItemTile> createState() => _AutocompleteItemTileState();
-}
-
-class _AutocompleteItemTileState extends State<_AutocompleteItemTile> {
-  bool _showFocusHighlight = false;
-
-  @override
   Widget build(BuildContext context) {
-    Widget content = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onSelect,
-      child: widget.child,
-    );
-
-    if (_showFocusHighlight) {
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: context.colors.borderFocus, width: 2.0),
-        ),
-        child: content,
-      );
-    }
-
-    return Semantics(
-      button: true,
-      selected: widget.isSelected,
-      child: MouseRegion(
-        onHover: widget.onHover,
-        child: FocusableActionDetector(
-          mouseCursor: SystemMouseCursors.click,
-          onShowFocusHighlight: (show) {
-            if (_showFocusHighlight != show) {
-              setState(() => _showFocusHighlight = show);
-            }
-          },
-          actions: <Type, Action<Intent>>{
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) {
-                widget.onSelect();
-                return null;
-              },
-            ),
-            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-              onInvoke: (_) {
-                widget.onSelect();
-                return null;
-              },
-            ),
-          },
-          child: content,
-        ),
+    return MouseRegion(
+      onHover: onHover,
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+        semanticButton: true,
+        semanticSelected: isSelected,
+        onTap: onSelect,
+        child: child,
       ),
     );
   }
