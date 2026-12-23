@@ -246,7 +246,6 @@ class _AppSearchFieldState extends State<AppSearchField>
                   size: 24,
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
-                  iconColor: colors.textSecondary,
                   tooltip: context.maybeL10n?.commonClearInput ?? '清空输入',
                   onPressed: _handleClear,
                 )

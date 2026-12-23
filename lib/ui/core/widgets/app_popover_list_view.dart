@@ -56,29 +56,20 @@ class AppPopoverListView extends StatelessWidget {
       );
     }
 
-    if (itemCount <= shrinkWrapThreshold) {
-      return ListView.builder(
-        controller: controller,
-        padding: padding,
-        shrinkWrap: true,
-        itemCount: itemCount,
-        itemBuilder: itemBuilder,
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final list = ListView.builder(
-          controller: controller,
-          padding: padding,
-          shrinkWrap: false,
-          itemCount: itemCount,
-          itemBuilder: itemBuilder,
+        final useShrinkWrap =
+            itemCount <= shrinkWrapThreshold || !constraints.hasBoundedHeight;
+        return SizedBox(
+          height: useShrinkWrap ? null : constraints.maxHeight,
+          child: ListView.builder(
+            controller: controller,
+            padding: padding,
+            shrinkWrap: useShrinkWrap,
+            itemCount: itemCount,
+            itemBuilder: itemBuilder,
+          ),
         );
-        if (constraints.hasBoundedHeight) {
-          return SizedBox(height: constraints.maxHeight, child: list);
-        }
-        return list;
       },
     );
   }

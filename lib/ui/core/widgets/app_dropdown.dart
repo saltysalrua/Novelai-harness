@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
@@ -191,6 +192,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
       final result = await showAnchoredPopover<({T value})>(
         context: triggerContext,
         preferAbove: false,
+        autofocus: false,
         gap: 4,
         minWidth: effectiveMinWidth,
         maxWidth: effectiveMaxWidth,
@@ -424,10 +426,12 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
 }
 
 class _AppDropdownPopoverSheetState<T>
-    extends State<_AppDropdownPopoverSheet<T>> {
+    extends State<_AppDropdownPopoverSheet<T>>
+    with AppAutocompleteHoverMixin {
   String _query = '';
   int _activeIndex = -1;
   late final ScrollController _scrollController;
+  late final FocusNode _sheetFocusNode;
   late final FocusNode _searchFocusNode;
   final Map<int, GlobalKey> _rowKeys = <int, GlobalKey>{};
 
@@ -441,8 +445,11 @@ class _AppDropdownPopoverSheetState<T>
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    _sheetFocusNode = FocusNode(
+      onKeyEvent: (node, event) => _handleSheetKeyEvent(event),
+    );
     _searchFocusNode = FocusNode(
-      onKeyEvent: (node, event) => _handleKeyEvent(event),
+      onKeyEvent: (node, event) => _handleSearchKeyEvent(event),
     );
     final selectedIdx = widget.items.indexWhere(
       (item) => item.value == widget.selectedValue,
@@ -457,28 +464,80 @@ class _AppDropdownPopoverSheetState<T>
   @override
   void dispose() {
     _searchFocusNode.dispose();
+    _sheetFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _scrollActiveIntoView(int index) {
+  bool _hasModifierKeyPressed() {
+    final kb = HardwareKeyboard.instance;
+    return kb.isShiftPressed ||
+        kb.isControlPressed ||
+        kb.isAltPressed ||
+        kb.isMetaPressed;
+  }
+
+  void _scrollActiveIntoView(
+    int index, {
+    required ScrollPositionAlignmentPolicy policy,
+    int remainingAlignmentPasses = 2,
+  }) {
+    if (!mounted || _activeIndex != index) return;
     final rowContext = _rowKeys[index]?.currentContext;
     if (rowContext != null) {
       Scrollable.ensureVisible(
         rowContext,
         duration: Duration.zero,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
-        alignment: 0.5,
+        alignmentPolicy: policy,
       );
       return;
     }
     if (!_scrollController.hasClients) return;
-    const estimatedExtent = kMinInteractiveDimension;
-    final targetOffset = (index * estimatedExtent).clamp(
-      0.0,
-      _scrollController.position.maxScrollExtent,
-    );
+    final position = _scrollController.position;
+    final double targetOffset;
+    if (remainingAlignmentPasses == 2) {
+      final estimatedExtent = widget.multilineMenu
+          ? 56.0
+          : kMinInteractiveDimension;
+      targetOffset = (index * estimatedExtent).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+    } else {
+      final mountedIndices = _rowKeys.entries
+          .where((e) => e.value.currentContext != null)
+          .map((e) => e.key)
+          .toList();
+      if (mountedIndices.isEmpty) return;
+      final minMounted = mountedIndices.reduce(math.min);
+      final maxMounted = mountedIndices.reduce(math.max);
+      final step = position.viewportDimension * 0.8;
+      if (index > maxMounted) {
+        targetOffset = (position.pixels + step).clamp(
+          0.0,
+          position.maxScrollExtent,
+        );
+      } else if (index < minMounted) {
+        targetOffset = (position.pixels - step).clamp(
+          0.0,
+          position.maxScrollExtent,
+        );
+      } else {
+        return;
+      }
+    }
     _scrollController.jumpTo(targetOffset);
+    if (remainingAlignmentPasses > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeIndex == index) {
+          _scrollActiveIntoView(
+            index,
+            policy: policy,
+            remainingAlignmentPasses: remainingAlignmentPasses - 1,
+          );
+        }
+      });
+    }
   }
 
   void _selectHighlighted(List<AppDropdownItem<T>> filtered) {
@@ -489,25 +548,75 @@ class _AppDropdownPopoverSheetState<T>
     Navigator.of(context).pop<({T value})>((value: filtered[idx].value));
   }
 
-  KeyEventResult _handleKeyEvent(KeyEvent event) {
+  void _moveActiveIndex(
+    AppMenuNavigationIntent intent,
+    List<AppDropdownItem<T>> filtered,
+  ) {
+    if (filtered.isEmpty) return;
+    final previousIndex = _activeIndex;
+    final next = resolveNextMenuIndex(
+      itemCount: filtered.length,
+      currentIndex: _activeIndex,
+      intent: intent,
+    );
+    markAutocompleteKeyboardNav();
+    if (next >= 0 && next != _activeIndex) {
+      final policy = switch (intent) {
+        AppMenuNavigationIntent.first =>
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        AppMenuNavigationIntent.last =>
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        AppMenuNavigationIntent.next || AppMenuNavigationIntent.previous =>
+          next < previousIndex
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+              : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      };
+      setState(() => _activeIndex = next);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _activeIndex == next) {
+          _scrollActiveIntoView(next, policy: policy);
+        }
+      });
+    }
+  }
+
+  KeyEventResult _handleSearchKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_hasModifierKeyPressed()) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _moveActiveIndex(AppMenuNavigationIntent.next, _filteredItems);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _moveActiveIndex(AppMenuNavigationIntent.previous, _filteredItems);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleSheetKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    // 搜索框聚焦时首次 ESC 退焦到列表节点，保留方向键/回车导航；再按 ESC 冒泡给外层关闭浮层
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_searchFocusNode.hasFocus) {
+        _sheetFocusNode.requestFocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (_searchFocusNode.hasFocus || _hasModifierKeyPressed()) {
       return KeyEventResult.ignored;
     }
     final filtered = _filteredItems;
     final intent = resolveMenuNavigationIntent(event.logicalKey);
     if (intent != null) {
-      if (filtered.isEmpty) return KeyEventResult.handled;
-      final next = resolveNextMenuIndex(
-        itemCount: filtered.length,
-        currentIndex: _activeIndex,
-        intent: intent,
-      );
-      if (next >= 0 && next != _activeIndex) {
-        setState(() => _activeIndex = next);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _scrollActiveIntoView(next);
-        });
-      }
+      _moveActiveIndex(intent, filtered);
       return KeyEventResult.handled;
     }
     if (event is KeyDownEvent &&
@@ -532,8 +641,8 @@ class _AppDropdownPopoverSheetState<T>
         platform == TargetPlatform.linux;
 
     return Focus(
+      focusNode: _sheetFocusNode,
       autofocus: !(widget.showSearch && isDesktop),
-      onKeyEvent: (node, event) => _handleKeyEvent(event),
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: Column(
@@ -551,6 +660,7 @@ class _AppDropdownPopoverSheetState<T>
                       context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
                   onChanged: (q) {
                     final nextQuery = q.trim().toLowerCase();
+                    _rowKeys.clear();
                     setState(() {
                       _query = nextQuery;
                       _activeIndex = 0;
@@ -603,11 +713,15 @@ class _AppDropdownPopoverSheetState<T>
                         );
                         return MouseRegion(
                           key: rowKey,
-                          onEnter: (_) {
-                            if (_activeIndex != index) {
-                              setState(() => _activeIndex = index);
-                            }
-                          },
+                          onHover: (event) => handleAutocompletePointerHover(
+                            event,
+                            index,
+                            (hoveredIndex) {
+                              if (_activeIndex != hoveredIndex) {
+                                setState(() => _activeIndex = hoveredIndex);
+                              }
+                            },
+                          ),
                           child: Tooltip(
                             message: item.tooltip ?? item.label,
                             waitDuration: AppMotionDurations.verySlow,

@@ -301,13 +301,13 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
 
     return IgnorePointer(
       ignoring: _dismissed,
-      child: Stack(
-        children: [
-          // 全屏屏障：点击、右键或滚轮任意处关闭菜单
-          Positioned.fill(
-            child: Focus(
-              autofocus: true,
-              onKeyEvent: (node, event) => _handleKeyEvent(event),
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) => _handleKeyEvent(event),
+        child: Stack(
+          children: [
+            // 全屏屏障：点击、右键或滚轮任意处关闭菜单
+            Positioned.fill(
               child: Listener(
                 onPointerSignal: (_) => _handleDismiss(),
                 child: GestureDetector(
@@ -317,45 +317,45 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                 ),
               ),
             ),
-          ),
 
-          // 菜单本体 (05-menu-dropdown: 触发点自适应缩放 + 淡入淡出)
-          Positioned(
-            left: left,
-            top: top,
-            child: reduceMotion
-                ? menuCard
-                : AnimatedBuilder(
-                    animation: widget.animation,
-                    builder: (context, child) {
-                      final isClosing =
-                          widget.animation.status == AnimationStatus.reverse;
-                      final raw = widget.animation.value;
-                      final opacity = AppMotionCurves.smoothOut
-                          .transform(raw)
-                          .clamp(0.0, 1.0);
-                      final geoT = isClosing
-                          ? AppMotionCurves.closeEase.transform(raw)
-                          : AppMotionCurves.segmentSnap.transform(raw);
-                      final startScale = isClosing ? 0.96 : 0.94;
-                      final scale = startScale + (1.0 - startScale) * geoT;
-                      final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
-                      return Opacity(
-                        opacity: opacity,
-                        child: Transform.translate(
-                          offset: Offset(0, dy),
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: originAlignment,
-                            child: child,
+            // 菜单本体 (05-menu-dropdown: 触发点自适应缩放 + 淡入淡出)
+            Positioned(
+              left: left,
+              top: top,
+              child: reduceMotion
+                  ? menuCard
+                  : AnimatedBuilder(
+                      animation: widget.animation,
+                      builder: (context, child) {
+                        final isClosing =
+                            widget.animation.status == AnimationStatus.reverse;
+                        final raw = widget.animation.value;
+                        final opacity = AppMotionCurves.smoothOut
+                            .transform(raw)
+                            .clamp(0.0, 1.0);
+                        final geoT = isClosing
+                            ? AppMotionCurves.closeEase.transform(raw)
+                            : AppMotionCurves.segmentSnap.transform(raw);
+                        final startScale = isClosing ? 0.96 : 0.94;
+                        final scale = startScale + (1.0 - startScale) * geoT;
+                        final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
+                        return Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(0, dy),
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: originAlignment,
+                              child: child,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                    child: menuCard,
-                  ),
-          ),
-        ],
+                        );
+                      },
+                      child: menuCard,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
