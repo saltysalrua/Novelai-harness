@@ -627,7 +627,10 @@ class _NotionResolutionPadPainter extends CustomPainter {
       tp.width + 6,
       tp.height + 4,
     );
-    final rBadge = RRect.fromRectAndRadius(badgeRect, const Radius.circular(3));
+    final rBadge = RRect.fromRectAndRadius(
+      badgeRect,
+      const Radius.circular(AppRadius.xs),
+    );
     canvas.drawRRect(
       rBadge,
       Paint()..color = colors.cardBackground.withValues(alpha: 0.92),

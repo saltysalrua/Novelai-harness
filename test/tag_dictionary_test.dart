@@ -611,5 +611,46 @@ white_dress\t420000\t白裙\t\t0
         db.dispose();
       }
     });
+
+    test(
+      'queryTagDatabaseForTest logs FTS5 errors via DiagnosticLogger and falls back cleanly',
+      () {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final db = sqlite3.openInMemory();
+        try {
+          buildTagDatabaseFromTsvForTest(
+            db,
+            'white_hair\t500\t白发\t\t0\nlong_white_hair\t300\t长白发\t\t0\n',
+          );
+          db.execute('DROP TABLE IF EXISTS tags_fts');
+
+          final results = queryTagDatabaseForTest(db, 'white hair', limit: 8);
+          expect(results, isNotEmpty);
+          expect(
+            logged,
+            containsAll([
+              (scope: 'TagDictionaryWorker', operation: 'fts5 trigram query'),
+              (
+                scope: 'TagDictionaryWorker',
+                operation: 'multi-token fts5 query',
+              ),
+            ]),
+          );
+        } finally {
+          db.dispose();
+        }
+      },
+    );
   });
 }

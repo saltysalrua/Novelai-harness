@@ -38,7 +38,14 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
         _draft.androidExportFolderName = info?.name ?? '';
         if (info == null) _draft.androidExportTreeUri = '';
       });
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'GeneralSettingsSections',
+        operation: 'verifyExportDirectory',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<void> _pickDirectory() async {

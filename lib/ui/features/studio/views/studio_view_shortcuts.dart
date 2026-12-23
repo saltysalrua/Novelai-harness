@@ -141,25 +141,22 @@ extension _StudioViewShortcuts on _StudioViewState {
           final lower = firstPath.toLowerCase();
           if (lower.endsWith('.naiv4vibe') ||
               lower.endsWith('.naiv4vibebundle')) {
-            final file = File(firstPath);
-            if (await file.exists()) {
-              final bytes = await file.readAsBytes();
-              if (bytes.isNotEmpty && mounted) {
-                final fileName = firstPath.split(Platform.pathSeparator).last;
-                final added = await _viewModel.workbench
-                    .importVibeReferencesFromFile(
-                      fileName: fileName,
-                      bytes: bytes,
-                      switchToTab: true,
-                    );
-                if (added > 0 && mounted) {
-                  if (_isNarrowViewport) {
-                    _openMobileComposer(tab: StudioSidebarTab.reference);
-                  }
-                  showCanvasSnackBar(context, context.l10n.canvasAddedToVibe);
+            final bytes = await _viewModel.readLocalFileBytes(firstPath);
+            if (bytes != null && bytes.isNotEmpty && mounted) {
+              final fileName = p.basename(firstPath);
+              final added = await _viewModel.workbench
+                  .importVibeReferencesFromFile(
+                    fileName: fileName,
+                    bytes: bytes,
+                    switchToTab: true,
+                  );
+              if (added > 0 && mounted) {
+                if (_isNarrowViewport) {
+                  _openMobileComposer(tab: StudioSidebarTab.reference);
                 }
-                return;
+                showCanvasSnackBar(context, context.l10n.canvasAddedToVibe);
               }
+              return;
             }
           }
         }
@@ -188,7 +185,13 @@ extension _StudioViewShortcuts on _StudioViewState {
           }
         },
       );
-    } catch (_) {
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'StudioView',
+        operation: 'handleGlobalPaste',
+        error: e,
+        stackTrace: st,
+      );
     } finally {
       _isHandlingGlobalPaste = false;
     }

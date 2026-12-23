@@ -860,7 +860,14 @@ List<TagSuggestion> _queryDatabase(
     try {
       collectRows(runSelect(ftsQuery.sql, ftsQuery.args));
       ftsSucceeded = true;
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryWorker',
+        operation: 'fts5 trigram query',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   // 3. 多词乱序 / 中英混合召回：优先用 >=3 字符 token 走 tags_fts，全短词走 tag_short_grams 预过滤
@@ -879,7 +886,14 @@ List<TagSuggestion> _queryDatabase(
       try {
         collectRows(runSelect(multiTokenFts.sql, multiTokenFts.args));
         multiTokenHandled = true;
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryWorker',
+          operation: 'multi-token fts5 query',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     if (!multiTokenHandled) {
       final multiTokenShort = buildTagMultiTokenShortGramQuery(

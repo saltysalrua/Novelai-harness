@@ -55,6 +55,24 @@ String cloudSyncIntervalLabel(AppLocalizations l10n, int minutes) =>
     ? l10n.librarySyncIntervalChangeOnly
     : l10n.librarySyncIntervalMinutes(minutes);
 
+/// 格式化一次全域云同步的结果摘要文案（供设置页与快捷浮窗共用）
+String formatCloudSyncSummary(AppLocalizations l10n, CloudSyncResult result) {
+  if (result.skippedByBudget) {
+    return l10n.cloudSyncBudgetSkipped(
+      result.dailyRequestsUsed,
+      result.dailyRequestBudget,
+    );
+  }
+  if (!result.hasChanges) {
+    return l10n.cloudSyncSummaryUpToDate(result.httpRequests);
+  }
+  return l10n.cloudSyncSummaryDone(
+    result.totalPushed,
+    result.totalPulled,
+    result.httpRequests,
+  );
+}
+
 /// 格式化云同步历史记录的触发模式文案（供历史弹窗与快捷浮窗共用）
 String cloudSyncModeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
   if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;

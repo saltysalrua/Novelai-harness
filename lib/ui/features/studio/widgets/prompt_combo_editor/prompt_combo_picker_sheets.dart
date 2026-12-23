@@ -305,7 +305,7 @@ class _LinkedEntriesMultiPickerSheetState
                                   height: 24,
                                   child: Image(
                                     image: ResizeImage(
-                                      FileImage(File(path)),
+                                      localFileImageProvider(path),
                                       width: 64,
                                       height: 64,
                                       policy: ResizeImagePolicy.fit,

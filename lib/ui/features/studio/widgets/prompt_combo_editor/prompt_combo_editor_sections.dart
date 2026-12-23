@@ -39,7 +39,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final ImageProvider<Object>? image = _previewBytes != null
         ? MemoryImage(_previewBytes!)
         : (rawPath != null && rawPath.isNotEmpty)
-        ? FileImage(File(rawPath))
+        ? localFileImageProvider(rawPath)
         : null;
 
     Widget emptyStage = Center(

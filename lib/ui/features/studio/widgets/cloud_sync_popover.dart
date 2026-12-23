@@ -14,12 +14,11 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/cloud_sync_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_diff_dialog.dart';
 
 /// 全局云同步快捷弹窗（从侧边栏 / 移动端顶栏打开）
 ///
@@ -69,7 +68,8 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
     try {
       final result = await runInteractiveCloudSync(
         context,
-        controller: widget.viewModel.cloudSync,
+        previewSync: widget.viewModel.cloudSync.previewSync,
+        applySyncPlan: widget.viewModel.cloudSync.applySyncPlan,
         mode: PromptLibrarySyncMode.merge,
       );
       if (!context.mounted || result == null) return;

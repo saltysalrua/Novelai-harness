@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
+import 'package:novelai_harness/data/services/local_file_picker_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/data/services/preset_transfer_service.dart';
@@ -23,6 +27,7 @@ class SettingsController {
     MediaStoreService? mediaStoreService,
     TagDictionaryService? tagDictionaryService,
     TagDictionaryUpdateService? tagDictionaryUpdateService,
+    LocalFilePickerService? filePickerService,
   }) : _danbooruVectorIndexService =
            danbooruVectorIndexService ?? DanbooruVectorIndexService.instance,
        _embeddingService = embeddingService ?? EmbeddingService.instance,
@@ -34,7 +39,9 @@ class SettingsController {
        _tagDictionaryService =
            tagDictionaryService ?? TagDictionaryService.instance,
        _tagDictionaryUpdateService =
-           tagDictionaryUpdateService ?? TagDictionaryUpdateService.instance;
+           tagDictionaryUpdateService ?? TagDictionaryUpdateService.instance,
+       _filePickerService =
+           filePickerService ?? LocalFilePickerService.instance;
 
   final DanbooruVectorIndexService _danbooruVectorIndexService;
   final EmbeddingService _embeddingService;
@@ -45,6 +52,7 @@ class SettingsController {
   final MediaStoreService _mediaStoreService;
   final TagDictionaryService _tagDictionaryService;
   final TagDictionaryUpdateService _tagDictionaryUpdateService;
+  final LocalFilePickerService _filePickerService;
 
   // ---------------------------------------------------------------------------
   // Danbooru 向量底包
@@ -147,6 +155,42 @@ class SettingsController {
 
   String encodePreset(AgentPreset preset) =>
       PresetTransferService.encode(preset);
+
+  // ---------------------------------------------------------------------------
+  // 本地文件选择与读写网关
+  // ---------------------------------------------------------------------------
+
+  Future<PickedFilePayload?> pickLocalFile({
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    bool loadBytes = true,
+  }) => _filePickerService.pickFile(
+    type: type,
+    allowedExtensions: allowedExtensions,
+    loadBytes: loadBytes,
+  );
+
+  Future<String?> pickLocalDirectory({String? dialogTitle}) =>
+      _filePickerService.pickDirectory(dialogTitle: dialogTitle);
+
+  Future<String?> saveLocalFileBytes({
+    required String fileName,
+    required Uint8List bytes,
+    required bool isMobile,
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    String? dialogTitle,
+  }) => _filePickerService.saveFileBytes(
+    fileName: fileName,
+    bytes: bytes,
+    isMobile: isMobile,
+    type: type,
+    allowedExtensions: allowedExtensions,
+    dialogTitle: dialogTitle,
+  );
+
+  Future<String?> readLocalFileString(String path) =>
+      _filePickerService.readFileString(path);
 
   void dispose() {
     if (_ownsModelFetcher) {

@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -32,6 +32,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:pasteboard/pasteboard.dart';
+import 'package:path/path.dart' as p;
 
 part 'studio_view_mobile_chrome.dart';
 part 'studio_view_shortcuts.dart';

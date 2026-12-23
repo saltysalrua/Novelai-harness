@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -199,7 +200,14 @@ class VibeTransferService {
             );
             if (parsed.isNotEmpty) return parsed;
           }
-        } catch (_) {}
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: 'VibeTransferService',
+            operation: 'parsePngEmbeddedNaiData',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
 
       // 2. 查单条预编码块 `NovelAI_Vibe_Encoding_Base64`
@@ -223,7 +231,14 @@ class VibeTransferService {
           ),
         ];
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'VibeTransferService',
+        operation: 'parsePngEmbeddedVibe',
+        error: e,
+        stackTrace: st,
+      );
+    }
     return const [];
   }
 

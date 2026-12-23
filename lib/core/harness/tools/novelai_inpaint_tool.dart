@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Rect;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
@@ -534,7 +535,14 @@ class NovelAiInpaintTool extends AgentTool {
           account = await _repository.fetchAccountInfo(
             apiKey: config.novelAiKey,
           );
-        } catch (_) {}
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: 'NovelAiInpaintTool',
+            operation: 'fetchAccountInfoForCostEstimate',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
 
       final estimatedCost = account != null

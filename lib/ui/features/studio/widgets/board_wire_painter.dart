@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 
 /// 图片卡片顶栏高度 (与 BoardImageCard 顶栏保持一致)
 const double kBoardCardHeaderHeight = 28.0;
@@ -174,7 +175,7 @@ class BoardCardResizeHandle extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: const BorderRadius.only(
-                bottomRight: Radius.circular(6),
+                bottomRight: Radius.circular(AppRadius.smMd),
               ),
               border: Border.all(color: color, width: 1.8),
               boxShadow: const [

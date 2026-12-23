@@ -305,7 +305,14 @@ class PromptLibraryVectorService {
       db = sqlite3.open(path);
       try {
         db.execute('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorService',
+          operation: 'configureSqlitePragmas',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     db.execute('''
       CREATE TABLE IF NOT EXISTS entry_vectors (
@@ -752,8 +759,14 @@ class PromptLibraryVectorService {
             usedVector = true;
           }
         }
-      } catch (_) {
+      } catch (e, st) {
         // 向量召回失败时静默降级至本地词法
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorService',
+          operation: 'hybridSearchVectorRecall',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 
@@ -828,8 +841,14 @@ class PromptLibraryVectorService {
           merged = [...rerankedHead, ...tail];
           usedRerank = true;
         }
-      } catch (_) {
+      } catch (e, st) {
         // Rerank 超时/限流时静默回退 RRF 融合结果
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryVectorService',
+          operation: 'hybridSearchRerank',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 

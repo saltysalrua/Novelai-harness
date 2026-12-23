@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/anlas_pricing.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -28,6 +27,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:pasteboard/pasteboard.dart';
+import 'package:path/path.dart' as p;
 
 part 'reference/precise_reference_cards.dart';
 
@@ -92,25 +92,17 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
     final isVibe = _isVibeSubTab;
     final isImg2Img = _isImg2ImgSubTab;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final files = await widget.viewModel.pickLocalFiles(
+        type: PickedFileKind.custom,
         allowedExtensions: (isVibe ? _vibeExtensions : _imageExtensions)
             .toList(),
         allowMultiple: !isImg2Img,
-        withData: true,
+        loadBytes: true,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (files.isEmpty) return;
 
-      for (final file in result.files) {
-        Uint8List? bytes = file.bytes;
-        if ((bytes == null || bytes.isEmpty) &&
-            file.path != null &&
-            file.path!.isNotEmpty) {
-          final diskFile = File(file.path!);
-          if (await diskFile.exists()) {
-            bytes = await diskFile.readAsBytes();
-          }
-        }
+      for (final file in files) {
+        final bytes = file.bytes;
         if (bytes == null || bytes.isEmpty) continue;
 
         if (isImg2Img) {
@@ -167,13 +159,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
       for (final path in files) {
         final ext = path.split('.').last.toLowerCase();
         if (!allowed.contains(ext)) continue;
-        final file = File(path);
-        if (await file.exists()) {
-          final data = await file.readAsBytes();
-          if (data.isEmpty) continue;
-          final name = file.uri.pathSegments.isNotEmpty
-              ? file.uri.pathSegments.last
-              : 'pasted.$ext';
+        final data = await widget.viewModel.readLocalFileBytes(path);
+        if (data != null && data.isNotEmpty) {
+          final baseName = p.basename(path);
+          final name = baseName.isNotEmpty ? baseName : 'pasted.$ext';
           if (isImg2Img) {
             final ok = await widget.viewModel.workbench
                 .setImg2ImgReferenceFromBytes(data, fileName: name);
@@ -261,7 +250,14 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
             fileName: name,
           );
         }
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'PreciseReferencePage',
+          operation: 'importDroppedReferenceFile',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
   }
 

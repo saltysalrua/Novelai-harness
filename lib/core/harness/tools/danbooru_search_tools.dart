@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -210,7 +211,14 @@ _resolveSeedsWithLocalDict(
           continue;
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'DanbooruSearchTools',
+        operation: 'resolveCjkSeedTag',
+        error: e,
+        stackTrace: st,
+      );
+    }
     unresolved.add(seed);
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -190,7 +191,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
               .toList(growable: false);
           _cachedQueryFilter = null;
         });
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryView',
+          operation: 'hybridSemanticSearchRefresh',
+          error: e,
+          stackTrace: st,
+        );
+      }
     });
   }
 

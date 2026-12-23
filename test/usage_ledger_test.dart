@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 

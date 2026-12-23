@@ -54,6 +54,9 @@ abstract final class AppRadius {
   /// 16.0 - 超大圆角 (整页浮层面板、悬浮操作坞)
   static const double xl = 16.0;
 
+  /// 18.0 - 聊天气泡圆角 (用户消息气泡)
+  static const double bubble = 18.0;
+
   /// 9999.0 - 药丸圆角 (Pill 选择器、椭圆徽章)
   static const double pill = 9999.0;
 }
