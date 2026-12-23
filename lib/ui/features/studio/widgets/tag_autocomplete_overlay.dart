@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tag_autocomplete_card.dart';
@@ -64,9 +66,13 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   OverlayEntry? _overlayEntry;
 
   List<TagSuggestion> _suggestions = [];
+  List<TagSuggestion> _displaySuggestions = [];
   int _selectedIndex = 0;
+  int _displaySelectedIndex = 0;
   String _activeQuery = '';
+  String _displayQuery = '';
   String? _dismissedQuery;
+  bool _overlayVisible = false;
   bool _mobileExpanded = false;
   int _replaceStart = 0;
   int _replaceEnd = 0;
@@ -108,18 +114,18 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         oldWidget.isOnlineSemanticEnabled != widget.isOnlineSemanticEnabled ||
         oldWidget.isCjkQuery != widget.isCjkQuery ||
         oldWidget.enabled != widget.enabled) {
-      _hideOverlay();
+      _hideOverlay(immediate: true);
     }
     if (oldWidget.showTranslation != widget.showTranslation &&
         _overlayEntry != null) {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
     }
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _hideOverlay();
+    _removeOverlayEntryImmediately();
     widget.controller.removeListener(_onTextChanged);
     widget.focusNode.removeListener(_onFocusChanged);
     super.dispose();
@@ -187,12 +193,11 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     _cachedCaretY = _getCaretLocalY();
 
     if (q == _activeQuery) {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
       return;
     }
 
     _activeQuery = q;
-    _mobileExpanded = false;
     final epoch = ++_searchEpoch;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 80), () {
@@ -280,20 +285,45 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   }
 
   void _showOverlay() {
+    if (_displayQuery != _activeQuery) {
+      _mobileExpanded = false;
+    }
+    _displaySuggestions = List<TagSuggestion>.of(_suggestions);
+    _displayQuery = _activeQuery;
+    _displaySelectedIndex = _selectedIndex;
+    _overlayVisible = true;
     if (_overlayEntry == null) {
       _overlayEntry = _createOverlayEntry();
       Overlay.of(context).insert(_overlayEntry!);
     } else {
-      _overlayEntry?.markNeedsBuild();
+      _markOverlayNeedsBuildSafely();
     }
   }
 
-  void _hideOverlay() {
+  void _hideOverlay({bool immediate = false}) {
     _debounceTimer?.cancel();
     _searchEpoch++;
-    _dismissOverlayOnly();
+    if (immediate) {
+      _removeOverlayEntryImmediately();
+    } else {
+      _dismissOverlayOnly();
+    }
     _activeQuery = '';
-    _mobileExpanded = false;
+  }
+
+  void _markOverlayNeedsBuildSafely() {
+    final entry = _overlayEntry;
+    if (entry == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_overlayEntry, entry)) {
+          entry.markNeedsBuild();
+        }
+      });
+      return;
+    }
+    entry.markNeedsBuild();
   }
 
   /// 移动端用户主动点关闭：记住被手动关闭的查询词，保持输入框焦点与软键盘不收起，
@@ -306,6 +336,31 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   /// 仅移除悬浮卡片但保留当前查询词 (在线慢路径检索期间先收起旧结果，
   /// 结果落地后由 [show] 路径重新弹出，且不干扰 _activeQuery 过期校验)
   void _dismissOverlayOnly() {
+    if (_overlayEntry == null) {
+      _overlayVisible = false;
+      return;
+    }
+    if (!mounted || AppMotion.shouldReduceMotion(context)) {
+      _removeOverlayEntryImmediately();
+      return;
+    }
+    if (_overlayVisible) {
+      _overlayVisible = false;
+      _markOverlayNeedsBuildSafely();
+    }
+  }
+
+  void _handleOverlayDismissComplete() {
+    if (_overlayVisible) return;
+    _removeOverlayEntryImmediately();
+  }
+
+  void _removeOverlayEntryImmediately() {
+    _overlayVisible = false;
+    _mobileExpanded = false;
+    _displaySelectedIndex = 0;
+    _displaySuggestions = const [];
+    _displayQuery = '';
     _overlayEntry?.remove();
     _overlayEntry?.dispose();
     _overlayEntry = null;
@@ -378,18 +433,23 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
             bottom: bottomInset,
             child: TextFieldTapRegion(
               child: RepaintBoundary(
-                child: MobileTagAutocompleteBar(
-                  suggestions: _suggestions,
-                  query: _activeQuery,
-                  showTranslation: widget.showTranslation,
-                  expanded: _mobileExpanded,
-                  maxExpandedHeight: maxExpandedHeight,
-                  onSelect: _applySuggestion,
-                  onToggleExpand: () {
-                    _mobileExpanded = !_mobileExpanded;
-                    _overlayEntry?.markNeedsBuild();
-                  },
-                  onDismiss: _dismissCurrentQuery,
+                child: AppOverlayTransitionShell(
+                  visible: _overlayVisible,
+                  style: AppOverlayTransitionStyle.bottomBar,
+                  onDismissComplete: _handleOverlayDismissComplete,
+                  child: MobileTagAutocompleteBar(
+                    suggestions: _displaySuggestions,
+                    query: _displayQuery,
+                    showTranslation: widget.showTranslation,
+                    expanded: _mobileExpanded,
+                    maxExpandedHeight: maxExpandedHeight,
+                    onSelect: _applySuggestion,
+                    onToggleExpand: () {
+                      _mobileExpanded = !_mobileExpanded;
+                      _markOverlayNeedsBuildSafely();
+                    },
+                    onDismiss: _dismissCurrentQuery,
+                  ),
                 ),
               ),
             ),
@@ -438,41 +498,26 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
             offset: placeOnRight ? Offset(12, caretY) : Offset(0, caretY + 24),
             child: TextFieldTapRegion(
               child: RepaintBoundary(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0.0, end: 1.0),
-                  duration: AppMotion.resolveDuration(
-                    overlayContext,
-                    AppMotionDurations.quick,
-                  ),
-                  curve: AppMotionCurves.smoothOut,
-                  builder: (context, t, child) {
-                    if (t >= 1.0) return child!;
-                    final scale =
-                        AppMotionScales.dropdown +
-                        (1.0 - AppMotionScales.dropdown) * t;
-                    return Opacity(
-                      opacity: t.clamp(0.0, 1.0),
-                      child: Transform.scale(
-                        scale: scale,
-                        alignment: placeOnRight
-                            ? Alignment.topLeft
-                            : Alignment.topCenter,
-                        child: child,
-                      ),
-                    );
-                  },
+                child: AppOverlayTransitionShell(
+                  visible: _overlayVisible,
+                  style: AppOverlayTransitionStyle.popover,
+                  alignment: placeOnRight
+                      ? Alignment.topLeft
+                      : Alignment.topCenter,
+                  onDismissComplete: _handleOverlayDismissComplete,
                   child: TagAutocompleteCard(
-                    suggestions: _suggestions,
-                    selectedIndex: _selectedIndex,
-                    query: _activeQuery,
+                    suggestions: _displaySuggestions,
+                    selectedIndex: _displaySelectedIndex,
+                    query: _displayQuery,
                     showTranslation: widget.showTranslation,
                     isKeyboardNavigated: _isKeyboardNavigating,
                     onSelect: _applySuggestion,
                     onHover: (idx) {
                       if (_selectedIndex != idx) {
                         _selectedIndex = idx;
+                        _displaySelectedIndex = idx;
                         _isKeyboardNavigating = false;
-                        _overlayEntry?.markNeedsBuild();
+                        _markOverlayNeedsBuildSafely();
                       }
                     },
                   ),
@@ -576,7 +621,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (_overlayEntry == null || _suggestions.isEmpty) {
+    if (_overlayEntry == null || !_overlayVisible || _suggestions.isEmpty) {
       return KeyEventResult.ignored;
     }
 
@@ -590,8 +635,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
       if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
         if (_selectedIndex < _suggestions.length - 1) {
           _selectedIndex++;
+          _displaySelectedIndex = _selectedIndex;
           _isKeyboardNavigating = true;
-          _overlayEntry?.markNeedsBuild();
+          _markOverlayNeedsBuildSafely();
         }
         return KeyEventResult.handled;
       }
@@ -599,8 +645,9 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
       else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
         if (_selectedIndex > 0) {
           _selectedIndex--;
+          _displaySelectedIndex = _selectedIndex;
           _isKeyboardNavigating = true;
-          _overlayEntry?.markNeedsBuild();
+          _markOverlayNeedsBuildSafely();
         }
         return KeyEventResult.handled;
       }

@@ -196,7 +196,7 @@ graph TD
 
 - 独立 `ChangeNotifier` 承载图片节点、便利贴、矩形/图钉批注与多对多连线，持久化至 `canvas_board.json` 与 `board_refs/`。
 - 拖拽、选区缩放与视口变换全程由 `ValueNotifier<BoardLiveOverrides>` 与视口矩阵驱动，连线层 `BoardWirePainter`（位于前景）与网格层（位于背景）独立重绘，**严禁在手势帧循环中调用 `notifyListeners()`**。
-- 视口裁剪仅挂载可见及预取边界内的图片节点，按缩放分档选择解码尺寸；灯箱与修复仍按需读取全分辨率原图。
+- 视口裁剪仅挂载可见及预取边界内的图片节点，按缩放分档选择解码尺寸；灯箱与修复按需读取原图字节，经共享 `AppBoundedImage` 按平台纹理上限（桌面端 4096px / 移动端 2048px）与滞回缩放档位解码，新帧落地或退出时经 `ImageProvider.evict()` 回收旧纹理。
 
 ---
 

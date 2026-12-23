@@ -523,8 +523,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
           width: _fieldWidth,
           child: TapRegion(
             groupId: _composerTapRegionGroupId,
-            child: SlashCommandOverlayShell(
+            child: AppOverlayTransitionShell(
               visible: _suggestionsVisible,
+              alignment: Alignment.bottomLeft,
               onDismissComplete: _handleSlashOverlayDismissed,
               child: panel,
             ),

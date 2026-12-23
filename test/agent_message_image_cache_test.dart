@@ -59,6 +59,19 @@ void main() {
       expect(img.base64, equals(base64Encode(rawBytes)));
     });
 
+    test('AgentMessageImage.fromBytesAsync 异步编码大字节并预热缓存', () async {
+      final largeBytes = Uint8List.fromList(
+        List<int>.generate(80 * 1024, (i) => i % 256),
+      );
+      final img = await AgentMessageImage.fromBytesAsync(
+        bytes: largeBytes,
+        mimeType: 'image/png',
+      );
+
+      expect(identical(img.bytes, largeBytes), isTrue);
+      expect(img.base64, equals(base64Encode(largeBytes)));
+    });
+
     test('attachBytes 手动注入缓存后 bytes 直接复用该实例', () {
       final rawBytes = Uint8List.fromList([1, 2, 3]);
       final img = AgentMessageImage(base64: 'AAAA');

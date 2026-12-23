@@ -140,7 +140,6 @@ const Map<String, int> kUiFeaturesDartIoBaseline = {
   'lib/ui/features/studio/widgets/chat_image_attachment.dart': 1,
   'lib/ui/features/studio/widgets/chat_mention_text_controller.dart': 1,
   'lib/ui/features/studio/widgets/image_stream_view.dart': 1,
-  'lib/ui/features/studio/widgets/inpaint_canvas_overlay.dart': 1,
   'lib/ui/features/studio/widgets/prompt_combo_apply_dialog.dart': 1,
   'lib/ui/features/studio/widgets/prompt_extension_deck.dart': 1,
   'lib/ui/features/studio/widgets/prompt_inbox_detail_dialog.dart': 1,
