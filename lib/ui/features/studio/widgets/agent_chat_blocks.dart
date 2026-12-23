@@ -102,7 +102,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
     with SingleTickerProviderStateMixin {
   bool _expanded = false;
   late final AnimationController _controller;
-  late final Animation<double> _curved;
+  late final CurvedAnimation _curved;
   bool _reduceMotion = false;
   bool _tickerEnabled = true;
 
@@ -116,7 +116,11 @@ class _CollapsibleTileState extends State<CollapsibleTile>
       duration: AppMotionDurations.fast,
       value: _effectiveExpanded ? 1.0 : 0.0,
     );
-    _curved = _controller.drive(CurveTween(curve: AppMotionCurves.smoothOut));
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.smoothOut,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
+    );
   }
 
   @override
@@ -151,6 +155,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }

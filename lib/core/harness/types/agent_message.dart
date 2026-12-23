@@ -138,9 +138,7 @@ class AgentMessage {
   Future<String?> _loadImageBase64Internal() async {
     final cached = _decodedImageByteCache.get(_imageCacheKey);
     if (cached != null) {
-      return cached.isEmpty
-          ? null
-          : runIsolated(_encodeBase64Isolate, IsolateBytes(cached));
+      return cached.isEmpty ? null : base64EncodeIsolated(cached);
     }
     final path = imageFilePath;
     if (path == null || path.isEmpty) return _imageBase64;
@@ -149,7 +147,7 @@ class AgentMessage {
       if (await file.exists()) {
         final raw = await file.readAsBytes();
         if (raw.isNotEmpty) {
-          return await runIsolated(_encodeBase64Isolate, IsolateBytes(raw));
+          return await base64EncodeIsolated(raw);
         }
       }
     } catch (error, stackTrace) {
