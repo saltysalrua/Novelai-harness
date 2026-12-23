@@ -49,6 +49,8 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 
   late TextEditingController _widthController;
   late TextEditingController _heightController;
+  final FocusNode _widthFocusNode = FocusNode();
+  final FocusNode _heightFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -66,11 +68,15 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   void didUpdateWidget(ResolutionPadPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_dragMode == null) {
-      if (oldWidget.width != widget.width) {
-        _widthController.text = '${widget.width}';
+      final expectedW = '${widget.width}';
+      if (oldWidget.width != widget.width ||
+          (!_widthFocusNode.hasFocus && _widthController.text != expectedW)) {
+        _widthController.text = expectedW;
       }
-      if (oldWidget.height != widget.height) {
-        _heightController.text = '${widget.height}';
+      final expectedH = '${widget.height}';
+      if (oldWidget.height != widget.height ||
+          (!_heightFocusNode.hasFocus && _heightController.text != expectedH)) {
+        _heightController.text = expectedH;
       }
       final current = _previewNotifier.value;
       if (current.width != widget.width ||
@@ -90,6 +96,8 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _previewNotifier.dispose();
     _widthController.dispose();
     _heightController.dispose();
+    _widthFocusNode.dispose();
+    _heightFocusNode.dispose();
     super.dispose();
   }
 
@@ -317,6 +325,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               child: _DimensionInputField(
                 prefix: 'W',
                 controller: _widthController,
+                focusNode: _widthFocusNode,
                 onSubmitted: (val) {
                   final parsed = int.tryParse(val) ?? widget.width;
                   _applyDimensions(parsed, widget.height);
@@ -339,6 +348,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               child: _DimensionInputField(
                 prefix: 'H',
                 controller: _heightController,
+                focusNode: _heightFocusNode,
                 onSubmitted: (val) {
                   final parsed = int.tryParse(val) ?? widget.height;
                   _applyDimensions(widget.width, parsed);
@@ -577,11 +587,13 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 class _DimensionInputField extends StatelessWidget {
   final String prefix;
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onSubmitted;
 
   const _DimensionInputField({
     required this.prefix,
     required this.controller,
+    required this.focusNode,
     required this.onSubmitted,
   });
 
@@ -616,6 +628,7 @@ class _DimensionInputField extends StatelessWidget {
               },
               child: TextField(
                 controller: controller,
+                focusNode: focusNode,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 style: TextStyle(

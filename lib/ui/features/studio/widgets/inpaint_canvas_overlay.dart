@@ -79,6 +79,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       AppFloatingDockMotionController();
   AppFloatingDockMotionController? _parentBlurMotionController;
   bool _isMotionHoldActive = false;
+  bool _suppressMotionPulse = false;
   final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
 
   // 交互模式与光标/显隐局部状态 (全用 ValueNotifier，高频交互零 setState)
@@ -291,8 +292,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   }
 
   void _onTransformChanged() {
-    _blurMotionController.pulseMotion();
-    _parentBlurMotionController?.pulseMotion();
+    if (!_suppressMotionPulse) {
+      _blurMotionController.pulseMotion();
+      _parentBlurMotionController?.pulseMotion();
+    }
     final scale = _currentScale;
     final lod = math
         .pow(2, (math.log(math.max(1.0, scale)) / math.ln2).ceil())
@@ -300,6 +303,15 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         .clamp(1.0, 8.0);
     if (_imageLodNotifier.value != lod) {
       _imageLodNotifier.value = lod;
+    }
+  }
+
+  void _resetTransformWithoutMotionPulse() {
+    _suppressMotionPulse = true;
+    try {
+      _transformController.value = Matrix4.identity();
+    } finally {
+      _suppressMotionPulse = false;
     }
   }
 
@@ -314,7 +326,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       _lastTrackedSrcW = null;
       _lastTrackedSrcH = null;
       if (resetOnChange && _transformController.value != Matrix4.identity()) {
-        _transformController.value = Matrix4.identity();
+        _resetTransformWithoutMotionPulse();
       }
       return;
     }
@@ -328,7 +340,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (resetOnChange &&
         dimsChanged &&
         _transformController.value != Matrix4.identity()) {
-      _transformController.value = Matrix4.identity();
+      _resetTransformWithoutMotionPulse();
     }
   }
 

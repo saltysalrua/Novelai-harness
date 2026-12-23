@@ -192,12 +192,16 @@ class AppFloatingDock extends StatelessWidget {
     // 移动端与显式 opt-out 彻底关闭实时 BackdropFilter，消除高频 saveLayer 高斯模糊开销
     final canUseRealBlur = isDesktop && shouldBlur;
 
+    final dockChild = Material(type: MaterialType.transparency, child: child);
+
     if (!canUseRealBlur) {
       return _buildDock(
         context,
         brightness: theme.brightness,
         shouldBlur: shouldBlur,
+        canUseRealBlur: false,
         useRealBlur: false,
+        dockChild: dockChild,
       );
     }
 
@@ -207,17 +211,22 @@ class AppFloatingDock extends StatelessWidget {
         context,
         brightness: theme.brightness,
         shouldBlur: shouldBlur,
+        canUseRealBlur: true,
         useRealBlur: true,
+        dockChild: dockChild,
       );
     }
 
     return ValueListenableBuilder<bool>(
       valueListenable: suspendBlur,
-      builder: (context, isSuspended, _) => _buildDock(
+      child: dockChild,
+      builder: (context, isSuspended, cachedChild) => _buildDock(
         context,
         brightness: theme.brightness,
         shouldBlur: shouldBlur,
+        canUseRealBlur: true,
         useRealBlur: !isSuspended,
+        dockChild: cachedChild!,
       ),
     );
   }
@@ -226,7 +235,9 @@ class AppFloatingDock extends StatelessWidget {
     BuildContext context, {
     required Brightness brightness,
     required bool shouldBlur,
+    required bool canUseRealBlur,
     required bool useRealBlur,
+    required Widget dockChild,
   }) {
     final colors = context.colors;
     final effectiveSigma =
@@ -237,23 +248,25 @@ class AppFloatingDock extends StatelessWidget {
           AppFloatingDockSurface.card => 12.0,
         };
     final isDark = brightness == Brightness.dark;
+    // 桌面端运动暂停模糊仅短暂关闭引擎层 BackdropFilter 采样，底色透明度与阴影预设
+    // 始终跟随静态的 canUseRealBlur，避免每次滚轮/拖拽出现阴影骤缩或底色闪跳。
     final effectiveBg =
         backgroundColor ??
         switch (surface) {
           AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
-            alpha: useRealBlur
+            alpha: canUseRealBlur
                 ? (isDark ? 0.80 : 0.86)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
-            alpha: useRealBlur
+            alpha: canUseRealBlur
                 ? (isDark ? 0.90 : 0.93)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.card =>
             shouldBlur
                 ? colors.cardBackground.withValues(
-                    alpha: useRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
+                    alpha: canUseRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
                   )
                 : colors.cardBackground,
         };
@@ -268,11 +281,11 @@ class AppFloatingDock extends StatelessWidget {
         shadows ??
         switch (surface) {
           AppFloatingDockSurface.glassPill =>
-            useRealBlur
+            canUseRealBlur
                 ? AppGlass.pillShadows(brightness)
                 : AppGlass.mobilePillShadows(brightness),
           AppFloatingDockSurface.glassDock =>
-            useRealBlur
+            canUseRealBlur
                 ? AppGlass.dockShadows(brightness)
                 : AppGlass.mobileDockShadows(brightness),
           AppFloatingDockSurface.card => context.shadowElevated,
@@ -285,12 +298,12 @@ class AppFloatingDock extends StatelessWidget {
         color: effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: useRealBlur ? null : effectiveShadows,
+        boxShadow: canUseRealBlur ? null : effectiveShadows,
       ),
-      child: Material(type: MaterialType.transparency, child: child),
+      child: dockChild,
     );
 
-    if (useRealBlur) {
+    if (canUseRealBlur) {
       final filter = ImageFilter.blur(
         sigmaX: effectiveSigma,
         sigmaY: effectiveSigma,
@@ -299,9 +312,14 @@ class AppFloatingDock extends StatelessWidget {
           ? BackdropFilter(
               filter: filter,
               backdropGroupKey: backdropKey,
+              enabled: useRealBlur,
               child: content,
             )
-          : BackdropFilter.grouped(filter: filter, child: content);
+          : BackdropFilter.grouped(
+              filter: filter,
+              enabled: useRealBlur,
+              child: content,
+            );
       content = RepaintBoundary(
         child: DecoratedBox(
           decoration: BoxDecoration(

@@ -35,7 +35,11 @@ class PromptTokenUsageResolver {
     NaiGenerationParams params, {
     bool disabled = false,
   }) {
-    if (disabled || viewModel.isComfyUiMode) return null;
+    if (disabled || viewModel.isComfyUiMode) {
+      _positiveDebounceTimer?.cancel();
+      _positiveDebounceTimer = null;
+      return null;
+    }
     final readyRev = viewModel.workbench.promptTokenCounterReadyRevision.value;
     final enabledChars = params.enabledCharacterPrompts;
     final configKey = (
@@ -68,6 +72,7 @@ class PromptTokenUsageResolver {
     if (shouldDebounce) {
       _positiveDebounceTimer?.cancel();
       _positiveDebounceTimer = Timer(debounceDelay, () {
+        _positiveDebounceTimer = null;
         if (_disposed) return;
         _lastPositiveCountAt = null;
         tick.value++;
@@ -76,6 +81,7 @@ class PromptTokenUsageResolver {
     }
 
     _positiveDebounceTimer?.cancel();
+    _positiveDebounceTimer = null;
     final usage = viewModel.workbench.countPositivePromptTokens(params);
     _cachedPositiveUsage = usage;
     _cachedPositiveConfigKey = configKey;
@@ -89,7 +95,11 @@ class PromptTokenUsageResolver {
     NaiGenerationParams params, {
     bool disabled = false,
   }) {
-    if (disabled || viewModel.isComfyUiMode) return null;
+    if (disabled || viewModel.isComfyUiMode) {
+      _negativeDebounceTimer?.cancel();
+      _negativeDebounceTimer = null;
+      return null;
+    }
     final readyRev = viewModel.workbench.promptTokenCounterReadyRevision.value;
     final enabledChars = params.enabledCharacterPrompts;
     final hasNsfw = NovelAiPromptText.containsNsfwTag(params.prompt);
@@ -122,6 +132,7 @@ class PromptTokenUsageResolver {
     if (shouldDebounce) {
       _negativeDebounceTimer?.cancel();
       _negativeDebounceTimer = Timer(debounceDelay, () {
+        _negativeDebounceTimer = null;
         if (_disposed) return;
         _lastNegativeCountAt = null;
         tick.value++;
@@ -130,6 +141,7 @@ class PromptTokenUsageResolver {
     }
 
     _negativeDebounceTimer?.cancel();
+    _negativeDebounceTimer = null;
     final usage = viewModel.workbench.countNegativePromptTokens(params);
     _cachedNegativeUsage = usage;
     _cachedNegativeConfigKey = configKey;

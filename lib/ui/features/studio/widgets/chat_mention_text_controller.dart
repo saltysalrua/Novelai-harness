@@ -442,18 +442,35 @@ class ChatMentionTextController extends TextEditingController {
     );
   }
 
+  void _clearCaches() {
+    _cachedTextSpan = null;
+    _cachedSpanText = null;
+    _cachedSpanTokenVersion = -1;
+    _cachedSpanMentionIndex = null;
+    _cachedSpanEntries = null;
+    _cachedSpanStyle = null;
+    _cachedSpanComposing = TextRange.empty;
+    _cachedSpanLocaleName = null;
+    _metadataCache.clear();
+    _metadataCacheMentionIndex = null;
+    _metadataCacheEntries = null;
+    _metadataCacheLocaleName = null;
+  }
+
   /// 清空输入框并重置占位符映射表（发送完成后调用）
   void clearAll() {
     _tokenTitles.clear();
     _nextCodeUnit = _puaStart;
     _tokenVersion++;
-    _cachedTextSpan = null;
-    _cachedSpanText = null;
-    _metadataCache.clear();
-    _metadataCacheMentionIndex = null;
-    _metadataCacheEntries = null;
-    _metadataCacheLocaleName = null;
+    _clearCaches();
     clear();
+  }
+
+  @override
+  void dispose() {
+    _clearCaches();
+    _tokenTitles.clear();
+    super.dispose();
   }
 
   /// 在指定区间插入一个行内关联卡片，并在末尾可选追加空格

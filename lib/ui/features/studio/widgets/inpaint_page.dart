@@ -49,15 +49,14 @@ class _InpaintPageState extends State<InpaintPage> {
   Listenable _buildPageListenable() => Listenable.merge([
     widget.viewModel,
     widget.viewModel.workbench,
-    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.inpaint,
     widget.viewModel.canvas,
-    widget.viewModel.workbench.promptTokenCounterReadyRevision,
   ]);
 
   Listenable _buildTokenUsageListenable() => Listenable.merge([
     widget.viewModel.inpaint,
     widget.viewModel.workbench,
+    widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
     _tokenResolver.tick,
   ]);
@@ -517,10 +516,15 @@ class _InpaintPageState extends State<InpaintPage> {
                     },
                   ),
                 ] else ...[
-                  _buildReusedPromptPreview(
-                    context: context,
-                    label: l10n.inpaintMainPrompt,
-                    text: vm.params.prompt,
+                  ListenableBuilder(
+                    listenable: isVisible
+                        ? vm.workbench.promptTextNotifier
+                        : _emptyListenable,
+                    builder: (context, _) => _buildReusedPromptPreview(
+                      context: context,
+                      label: l10n.inpaintMainPrompt,
+                      text: vm.params.prompt,
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -588,10 +592,15 @@ class _InpaintPageState extends State<InpaintPage> {
                     },
                   ),
                 ] else ...[
-                  _buildReusedPromptPreview(
-                    context: context,
-                    label: l10n.inpaintMainNegativePrompt,
-                    text: vm.params.negativePrompt,
+                  ListenableBuilder(
+                    listenable: isVisible
+                        ? vm.workbench.promptTextNotifier
+                        : _emptyListenable,
+                    builder: (context, _) => _buildReusedPromptPreview(
+                      context: context,
+                      label: l10n.inpaintMainNegativePrompt,
+                      text: vm.params.negativePrompt,
+                    ),
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xl),
