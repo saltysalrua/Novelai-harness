@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart'
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -78,6 +80,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   static const double _maxScale = 10.0;
 
   late final TransformationController _transformationController;
+  final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
   late final AnimationController _zoomController;
   Matrix4Tween? _zoomTween;
   double? _wheelTargetScale;
@@ -85,17 +88,19 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   Offset _lastFocalPoint = Offset.zero;
   double _lastGestureScale = 1;
   int _gesturePointerCount = 0;
+  bool _isScalingGesture = false;
   Uint8List? _activeBytes;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _transformationController = TransformationController();
-    _zoomController = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.quick,
-    )..addListener(_handleZoomFrame);
+    _transformationController = TransformationController()
+      ..addListener(_onTransformChanged);
+    _zoomController =
+        AnimationController(vsync: this, duration: AppMotionDurations.quick)
+          ..addListener(_handleZoomFrame)
+          ..addStatusListener(_handleZoomStatus);
     _activeBytes = widget.bytes;
     if ((_activeBytes == null || _activeBytes!.isEmpty) &&
         widget.loader != null) {
@@ -115,9 +120,34 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   @override
   void dispose() {
+    _transformationController.removeListener(_onTransformChanged);
+    _zoomController.removeStatusListener(_handleZoomStatus);
     _zoomController.dispose();
     _transformationController.dispose();
+    _imageLodNotifier.dispose();
     super.dispose();
+  }
+
+  void _syncImageLod() {
+    final lod = computeHysteresisImageLod(
+      _currentScale,
+      currentLod: _imageLodNotifier.value,
+    );
+    if (_imageLodNotifier.value != lod) {
+      _imageLodNotifier.value = lod;
+    }
+  }
+
+  void _handleZoomStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _syncImageLod();
+    }
+  }
+
+  void _onTransformChanged() {
+    if (_zoomController.isAnimating || _isScalingGesture) return;
+    _syncImageLod();
   }
 
   // 此处只有二维等比缩放，Z 始终为 1。不能用 getMaxScaleOnAxis：
@@ -163,10 +193,14 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   void _stopZoom() {
     // 新手势从实际显示的位置接管，绝不让旧动画在下一帧写回旧平移量。
+    final wasAnimating = _zoomController.isAnimating;
     _zoomController.stop();
     _zoomTween = null;
     _wheelTargetScale = null;
     _wheelDirection = 0;
+    if (wasAnimating && !_isScalingGesture) {
+      _syncImageLod();
+    }
   }
 
   void _handlePointerSignal(PointerSignalEvent event, Size viewportSize) {
@@ -202,6 +236,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   }
 
   void _handleScaleStart(ScaleStartDetails details) {
+    _isScalingGesture = true;
     _stopZoom();
     _lastFocalPoint = details.localFocalPoint;
     _lastGestureScale = 1;
@@ -222,6 +257,11 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     _lastFocalPoint = details.localFocalPoint;
     _lastGestureScale = details.scale;
     _gesturePointerCount = details.pointerCount;
+  }
+
+  void _handleScaleEnd(ScaleEndDetails details) {
+    _isScalingGesture = false;
+    _syncImageLod();
   }
 
   void _handleDoubleTap(Size viewportSize) {
@@ -258,6 +298,15 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
               constraints.maxHeight,
             );
 
+            final isDesktop =
+                !kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.windows ||
+                    defaultTargetPlatform == TargetPlatform.linux ||
+                    defaultTargetPlatform == TargetPlatform.macOS);
+            final rawDpr = MediaQuery.devicePixelRatioOf(context);
+            final effectiveDpr = isDesktop ? rawDpr : math.min(rawDpr, 2.0);
+            final maxDecodeSide = isDesktop ? 4096 : 2048;
+
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -272,6 +321,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                       onDoubleTap: () => _handleDoubleTap(viewportSize),
                       onScaleStart: _handleScaleStart,
                       onScaleUpdate: _handleScaleUpdate,
+                      onScaleEnd: _handleScaleEnd,
                       // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
                       // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
                       child: ClipRect(
@@ -281,22 +331,48 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                               Transform(transform: matrix, child: child),
                           child: RepaintBoundary(
                             child: Center(
-                              child:
-                                  _activeBytes != null &&
-                                      _activeBytes!.isNotEmpty
-                                  ? Image.memory(
-                                      _activeBytes!,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true,
-                                    )
-                                  : widget.placeholderBytes != null &&
-                                        widget.placeholderBytes!.isNotEmpty
-                                  ? Image.memory(
-                                      widget.placeholderBytes!,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true,
-                                    )
-                                  : const SizedBox(width: 100, height: 100),
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _imageLodNotifier,
+                                builder: (context, lod, _) {
+                                  final displayBytes =
+                                      (_activeBytes != null &&
+                                          _activeBytes!.isNotEmpty)
+                                      ? _activeBytes
+                                      : (widget.placeholderBytes != null &&
+                                            widget.placeholderBytes!.isNotEmpty)
+                                      ? widget.placeholderBytes
+                                      : null;
+                                  if (displayBytes == null) {
+                                    return const SizedBox(
+                                      width: 100,
+                                      height: 100,
+                                    );
+                                  }
+
+                                  int quantizeSide(double logicalExtent) {
+                                    final rawPx =
+                                        logicalExtent * effectiveDpr * lod;
+                                    if (!rawPx.isFinite || rawPx <= 0) {
+                                      return 128;
+                                    }
+                                    return (((rawPx / 128.0).ceil() * 128)
+                                        .clamp(128, maxDecodeSide));
+                                  }
+
+                                  return AppBoundedImage(
+                                    bytes: displayBytes,
+                                    cacheWidth: quantizeSide(
+                                      viewportSize.width,
+                                    ),
+                                    cacheHeight: quantizeSide(
+                                      viewportSize.height,
+                                    ),
+                                    filterQuality: lod > 1.0
+                                        ? FilterQuality.medium
+                                        : FilterQuality.low,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),

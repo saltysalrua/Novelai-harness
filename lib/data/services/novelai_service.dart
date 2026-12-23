@@ -128,9 +128,10 @@ class NovelAiService {
         preparedVibeImages: preparedVibes,
         preparedImg2ImgImage: preparedImg2Img,
       );
+      final body = await jsonEncodeIsolated(payload);
       yield* _executeMsgpackStream(
         apiKey: apiKey,
-        body: jsonEncode(payload),
+        body: body,
         totalSteps: params.effectiveSteps,
         httpErrorPrefix: '流式生图请求失败',
         streamErrorFallback: '生图流异常中断',
@@ -165,7 +166,7 @@ class NovelAiService {
         preparedVibeImages: preparedVibes,
         preparedImg2ImgImage: preparedImg2Img,
       );
-      final body = jsonEncode(payload);
+      final body = await jsonEncodeIsolated(payload);
 
       http.Response response = await _postWithAuth(
         _generateEndpoint,
@@ -212,17 +213,38 @@ class NovelAiService {
     );
   }
 
+  static String _encodeVibeRequestWorker(
+    ({IsolateBytes imageBytes, String modelId, double informationExtracted})
+    args,
+  ) {
+    return jsonEncode({
+      'image': base64Encode(args.imageBytes.materialize()),
+      'model': args.modelId,
+      'information_extracted': args.informationExtracted,
+    });
+  }
+
   Future<String> _encodeVibeLocked({
     required String apiKey,
     required Uint8List imageBytes,
     required NaiModel model,
     required double informationExtracted,
   }) async {
-    final body = jsonEncode({
-      'image': base64Encode(imageBytes),
-      'model': model.id,
-      'information_extracted': informationExtracted.clamp(0.01, 1.0),
-    });
+    final clampedInfo = informationExtracted.clamp(0.01, 1.0);
+    final String body;
+    if (imageBytes.length < kIsolateBase64ThresholdBytes) {
+      body = jsonEncode({
+        'image': base64Encode(imageBytes),
+        'model': model.id,
+        'information_extracted': clampedInfo,
+      });
+    } else {
+      body = await runIsolated(_encodeVibeRequestWorker, (
+        imageBytes: IsolateBytes(imageBytes),
+        modelId: model.id,
+        informationExtracted: clampedInfo,
+      ));
+    }
 
     http.Response response = await _postWithAuth(
       _encodeVibeEndpoint,
@@ -242,7 +264,7 @@ class NovelAiService {
     if (response.bodyBytes.isEmpty) {
       throw Exception('Vibe 编码响应为空。');
     }
-    return base64Encode(response.bodyBytes);
+    return base64EncodeIsolated(response.bodyBytes);
   }
 
   /// 在并发互斥锁保护下为本次生成准备 Vibe Transfer 数据：
@@ -324,7 +346,7 @@ class NovelAiService {
         params,
         forInpaint: true,
       );
-      final payload = params.toInfillApiPayload(
+      final body = await params.encodeInfillApiBodyAsync(
         sourceBytes: sourceBytes,
         maskBytes: maskBytes,
         requestWidth: requestWidth,
@@ -336,7 +358,7 @@ class NovelAiService {
       );
       yield* _executeMsgpackStream(
         apiKey: apiKey,
-        body: jsonEncode(payload),
+        body: body,
         totalSteps: params.effectiveSteps,
         httpErrorPrefix: '流式重绘请求失败',
         streamErrorFallback: '重绘流异常中断',
@@ -554,7 +576,7 @@ class NovelAiService {
       params,
       forInpaint: true,
     );
-    final payload = params.toInfillApiPayload(
+    final body = await params.encodeInfillApiBodyAsync(
       sourceBytes: sourceBytes,
       maskBytes: maskBytes,
       requestWidth: requestWidth,
@@ -564,7 +586,6 @@ class NovelAiService {
       streaming: false,
       preparedReferenceImages: preparedRefs,
     );
-    final body = jsonEncode(payload);
 
     return _lock.runExclusive(() async {
       http.Response response = await _postWithAuth(

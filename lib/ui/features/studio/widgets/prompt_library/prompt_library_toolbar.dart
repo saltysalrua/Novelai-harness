@@ -500,74 +500,105 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         final vm = widget.viewModel;
         final colors = context.colors;
         final l10n = context.l10n;
-        if (_showOrganizerLogs) {
-          return PromptInboxOrganizerLogPanel(
-            viewModel: vm,
-            onClose: () => _mutateState(() => _showOrganizerLogs = false),
-          );
-        }
-        if (!vm.inboxOrganizer.isOrganizing) {
-          return const SizedBox.shrink();
-        }
-        return Container(
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: Center(
-                  child: AppMatrixDotLoader(
-                    variant: AppMatrixDotVariant.orbit,
-                    rounded: true,
-                    dotSize: 1.9,
-                    gap: 1.4,
-                    baseColor: colors.primary.withValues(alpha: 0.25),
-                    activeColor: colors.primary,
+        final showRunningBanner =
+            !_showOrganizerLogs && vm.inboxOrganizer.isOrganizing;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppPanelReveal(
+              visible: showRunningBanner,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              maintainState: false,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.elevatedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.35),
                   ),
                 ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: AppShimmerText(
-                  text:
-                      vm.inboxOrganizer.status ??
-                      l10n.libraryInboxRunningBanner,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  baseColor: colors.textSecondary,
-                  highlightColor: colors.textPrimary,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textPrimary,
-                  ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: Center(
+                        child: AppMatrixDotLoader(
+                          variant: AppMatrixDotVariant.orbit,
+                          rounded: true,
+                          dotSize: 1.9,
+                          gap: 1.4,
+                          baseColor: colors.primary.withValues(alpha: 0.25),
+                          activeColor: colors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: AppShimmerText(
+                        text:
+                            vm.inboxOrganizer.status ??
+                            l10n.libraryInboxRunningBanner,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        baseColor: colors.textSecondary,
+                        highlightColor: colors.textPrimary,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppActionButton(
+                      icon: Icons.notes_rounded,
+                      label: l10n.libraryInboxViewLogs,
+                      variant: AppActionButtonVariant.ghost,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      onPressed: () =>
+                          _mutateState(() => _showOrganizerLogs = true),
+                    ),
+                    const SizedBox(width: 4),
+                    AppActionButton(
+                      icon: Icons.stop_rounded,
+                      label: l10n.libraryInboxStopOrganizing,
+                      variant: AppActionButtonVariant.danger,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      onPressed: vm.inboxOrganizer.abort,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              AppActionButton(
-                icon: Icons.notes_rounded,
-                label: l10n.libraryInboxViewLogs,
-                variant: AppActionButtonVariant.ghost,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                onPressed: () => _mutateState(() => _showOrganizerLogs = true),
+            ),
+            AppPanelReveal(
+              visible: _showOrganizerLogs,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              maintainState: false,
+              child: PromptInboxOrganizerLogPanel(
+                viewModel: vm,
+                onClose: () => _mutateState(() => _showOrganizerLogs = false),
               ),
-              const SizedBox(width: 4),
-              AppActionButton(
-                icon: Icons.stop_rounded,
-                label: l10n.libraryInboxStopOrganizing,
-                variant: AppActionButtonVariant.danger,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                onPressed: vm.inboxOrganizer.abort,
-              ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
