@@ -250,6 +250,18 @@ Uint8List _samplePngBytes(int marker) {
   ]);
 }
 
+Future<void> _waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 3),
+  Duration pollInterval = const Duration(milliseconds: 20),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(pollInterval);
+  }
+}
+
 void main() {
   _registerSyncSecurityHardeningTests();
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1023,9 +1035,12 @@ void main() {
     test(
       'auto-sync config persists and automatically syncs on startup and debounced local edits',
       () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
         final server = _FakeCloudflareSyncServer(expectedToken: 'auto-tok');
         final dir = Directory.systemTemp.createTempSync('prompt_autosync_');
         addTearDown(() {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
           try {
             dir.deleteSync(recursive: true);
           } catch (_) {}
@@ -1083,7 +1098,9 @@ void main() {
 
         await vm.init();
         // Wait for startup background auto-sync to complete
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await _waitUntil(
+          () => vm.library.entries.any((e) => e.id == 'remote_seed'),
+        );
         expect(vm.library.entries.any((e) => e.id == 'remote_seed'), isTrue);
 
         // Rapid local mutations should debounce into automatic push
@@ -1109,7 +1126,13 @@ void main() {
           ),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 160));
+        await _waitUntil(
+          () =>
+              (server.entriesByNs['auto-ns']?.containsKey('local_auto_1') ??
+                  false) &&
+              (server.entriesByNs['auto-ns']?.containsKey('local_auto_2') ??
+                  false),
+        );
         expect(
           server.entriesByNs['auto-ns']?.containsKey('local_auto_1'),
           isTrue,
@@ -1211,10 +1234,12 @@ void main() {
     test(
       'background inbox organizer defers auto-sync until completion and enforces excluded categories',
       () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
         SharedPreferences.setMockInitialValues({});
         final server = _FakeCloudflareSyncServer(expectedToken: 'org-tok');
         final dir = Directory.systemTemp.createTempSync('prompt_org_sync_');
         addTearDown(() {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
           try {
             dir.deleteSync(recursive: true);
           } catch (_) {}
@@ -1391,7 +1416,7 @@ void main() {
         expect(midRunPushCountAfterTurn2, 0);
 
         // After completion, one consolidated debounce sync pushes both allowed entries
-        await Future<void>.delayed(const Duration(milliseconds: 140));
+        await _waitUntil(() => server.syncPushCount >= 1);
         expect(server.syncPushCount, 1);
 
         final remoteTitles = (server.entriesByNs['org-ns']?.values ?? const [])
