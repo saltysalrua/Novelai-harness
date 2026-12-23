@@ -138,6 +138,10 @@ class _ApplyPlanRunner {
       final w = scopeWarnings[scope];
       if (w != null) warnings.addAll(w);
     }
+    // 各作用域并发收集结束后统一剔除本轮即将上传的哈希，避免竞态重复下载
+    neededDownloadBlobs.removeWhere(
+      (h, _) => pendingUploadBlobs.containsKey(h),
+    );
     return _commitAndFinish();
   }
 
@@ -254,26 +258,54 @@ class _ApplyPlanRunner {
     if (nonConfigPostDownloadApplies.isNotEmpty ||
         configPostDownloadApplies.isNotEmpty) {
       status('正在应用云端同步数据...');
-      final nonConfigTasks = <Future<void> Function(Map<String, Uint8List>)>[
-        for (final scope in CloudSyncScope.orderedAll)
-          if (nonConfigPostDownloadApplies[scope] != null)
-            nonConfigPostDownloadApplies[scope]!,
-      ];
+      final availableBlobBytes = <String, Uint8List>{
+        for (final e in pendingUploadBlobs.entries) e.key: e.value.bytes,
+        ...downloadedBytesMap,
+      };
+      final nonConfigTasks = <Future<void> Function(Map<String, Uint8List>)>[];
+      final promptLibApply =
+          nonConfigPostDownloadApplies[CloudSyncScope.promptLibrary];
+      final promptInboxApply =
+          nonConfigPostDownloadApplies[CloudSyncScope.promptInbox];
+      if (promptLibApply != null || promptInboxApply != null) {
+        // promptLibrary 与 promptInbox 共用 prompt_previews/ 目录且各自落盘后均会清理孤儿图，
+        // 必须合并为同一串行任务，避免并发互相误删刚写入磁盘的托管图片
+        nonConfigTasks.add((blobBytes) async {
+          if (promptLibApply != null) await promptLibApply(blobBytes);
+          if (promptInboxApply != null) await promptInboxApply(blobBytes);
+        });
+      }
+      for (final scope in CloudSyncScope.orderedAll) {
+        if (scope == CloudSyncScope.promptLibrary ||
+            scope == CloudSyncScope.promptInbox) {
+          continue;
+        }
+        final apply = nonConfigPostDownloadApplies[scope];
+        if (apply != null) {
+          nonConfigTasks.add(apply);
+        }
+      }
       if (nonConfigTasks.isNotEmpty) {
         await CloudSyncTransport.runBounded<
           Future<void> Function(Map<String, Uint8List>),
           void
         >(
           nonConfigTasks,
-          (apply, _) => apply(downloadedBytesMap),
+          (apply, _) => apply(availableBlobBytes),
           concurrency: CloudSyncTransport.defaultFileIoConcurrency,
         );
       }
-      // 串行按规范作用域顺序应用会修改 workingConfig 的配置回调，避免并发覆写
-      for (final scope in CloudSyncScope.orderedAll) {
+      // 串行按固定依赖顺序应用会修改 workingConfig 的配置回调：
+      // preferences 必须在 agentBundle 之前执行，确保 agentBundle 合并/删预设后校验并修正悬空的 activePresetId
+      const configApplyOrder = <CloudSyncScope>[
+        CloudSyncScope.preferences,
+        CloudSyncScope.agentBundle,
+        CloudSyncScope.providerProfiles,
+      ];
+      for (final scope in configApplyOrder) {
         final apply = configPostDownloadApplies[scope];
         if (apply != null) {
-          await apply(downloadedBytesMap);
+          await apply(availableBlobBytes);
         }
       }
     }

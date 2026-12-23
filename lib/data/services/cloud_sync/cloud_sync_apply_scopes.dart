@@ -781,20 +781,21 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       }
 
       var pulledRecords = 0;
-      if (inlineToMerge.isNotEmpty ||
+      Map<String, Map<String, dynamic>> mergedBuckets;
+      if (mode == PromptLibrarySyncMode.forcePush) {
+        mergedBuckets = ul.localBuckets;
+      } else if (inlineToMerge.isNotEmpty ||
           (mode == PromptLibrarySyncMode.forcePull && remoteBlobDocs.isEmpty)) {
-        pulledRecords = await ledger.mergeMonthlyBuckets(
+        // 阶段一仅在内存中预演合并结果，避免并发阶段直接写盘留下部分落盘副作用
+        final previewed = ledger.previewMergeMonthlyBuckets(
           inlineToMerge,
           replaceAll: mode == PromptLibrarySyncMode.forcePull,
         );
-        if (pulledRecords > 0 || mode == PromptLibrarySyncMode.forcePull) {
-          ledgerChanged = true;
-        }
+        pulledRecords = previewed.changes;
+        mergedBuckets = previewed.buckets;
+      } else {
+        mergedBuckets = ledger.exportMonthlyBuckets();
       }
-
-      final mergedBuckets = mode == PromptLibrarySyncMode.forcePush
-          ? ul.localBuckets
-          : ledger.exportMonthlyBuckets();
       final toPushMonths = <CloudSyncDocumentRecord>[];
       final nextMonthDigests = Map<String, String>.from(ul.prevDigests);
 
@@ -848,8 +849,16 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         pendingPushDocs[scopeId] = toPushMonths;
       }
 
-      if (remoteBlobDocs.isNotEmpty) {
-        ledgerChanged = true;
+      final needsLedgerLocalApply =
+          inlineToMerge.isNotEmpty ||
+          remoteBlobDocs.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePull;
+      if (needsLedgerLocalApply) {
+        if (pulledRecords > 0 ||
+            remoteBlobDocs.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePull) {
+          ledgerChanged = true;
+        }
         nonConfigPostDownloadApplies[CloudSyncScope
             .usageLedger] = (downloadedMap) async {
           final unpackedBuckets = <String, Map<String, dynamic>>{};
@@ -862,17 +871,22 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
               unpackedBuckets[entry.key] = unpacked;
             }
           }
-          if (unpackedBuckets.isNotEmpty ||
+          if (inlineToMerge.isNotEmpty ||
+              unpackedBuckets.isNotEmpty ||
               mode == PromptLibrarySyncMode.forcePull) {
             await ledger.mergeMonthlyBuckets({
               ...inlineToMerge,
               ...unpackedBuckets,
             }, replaceAll: mode == PromptLibrarySyncMode.forcePull);
-            final finalBuckets = ledger.exportMonthlyBuckets();
-            nextDigests[scopeId] = {
-              for (final e in finalBuckets.entries)
-                'month:${e.key}': CloudSyncCodecs.stableJsonDigest(e.value),
-            };
+            if (unpackedBuckets.isNotEmpty ||
+                (remoteBlobDocs.isNotEmpty &&
+                    mode == PromptLibrarySyncMode.forcePull)) {
+              final finalBuckets = ledger.exportMonthlyBuckets();
+              nextDigests[scopeId] = {
+                for (final e in finalBuckets.entries)
+                  'month:${e.key}': CloudSyncCodecs.stableJsonDigest(e.value),
+              };
+            }
           }
         };
       }

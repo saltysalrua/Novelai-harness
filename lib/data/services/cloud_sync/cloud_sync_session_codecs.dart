@@ -207,24 +207,29 @@ abstract final class _CloudSyncSessionCodecs {
     });
   }
 
-  /// 在后台 Isolate 中还原会话 JSONL 图片引用，小负载直接同步执行
+  /// 在后台 Isolate 中还原会话 JSONL 图片引用，无引用时 O(1) 原样返回，仅拷贝实际引用的子集
   static Future<String> restoreSessionImagesAsync(
     String jsonl,
     Map<String, Uint8List> blobMap, {
     int isolateThresholdBytes = 32 * 1024,
   }) async {
-    if (blobMap.isEmpty) {
-      return restoreSessionImages(jsonl, blobMap);
+    final referencedHashes = extractSessionBlobHashes(jsonl);
+    if (referencedHashes.isEmpty) {
+      return jsonl;
     }
+    final neededBlobs = <String, Uint8List>{};
     var estimatedBytes = jsonl.length;
-    for (final bytes in blobMap.values) {
-      estimatedBytes += bytes.length;
-      if (estimatedBytes >= isolateThresholdBytes) break;
+    for (final hash in referencedHashes) {
+      final bytes = blobMap[hash];
+      if (bytes != null) {
+        neededBlobs[hash] = bytes;
+        estimatedBytes += bytes.length;
+      }
     }
     if (estimatedBytes < isolateThresholdBytes) {
-      return restoreSessionImages(jsonl, blobMap);
+      return restoreSessionImages(jsonl, neededBlobs);
     }
-    return Isolate.run(() => restoreSessionImages(jsonl, blobMap));
+    return Isolate.run(() => restoreSessionImages(jsonl, neededBlobs));
   }
 
   static Uint8List _gzipJsonRaw(Map<String, dynamic> json) {

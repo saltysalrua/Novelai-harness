@@ -268,9 +268,6 @@ export async function handleBlobGc(env) {
   const orphanHashes = (blobRowsRes?.results || [])
     .map((r) => String(r.hash).toLowerCase())
     .filter((h) => !referencedHashes.has(h));
-  if (orphanHashes.length === 0) {
-    return jsonResponse({ ok: true, deletedImages: 0, deletedBlobs: 0 });
-  }
 
   const statements = [];
   for (let i = 0; i < orphanHashes.length; i += SQL_IN_BATCH_SIZE) {
@@ -285,6 +282,15 @@ export async function handleBlobGc(env) {
       ).bind(...chunk),
     );
   }
+  // 回收多批上传中途失败遗留的无对应 sync_images 记录的孤儿分块行
+  statements.push(
+    env.DB.prepare(
+      `DELETE FROM sync_image_chunks
+       WHERE NOT EXISTS (
+         SELECT 1 FROM sync_images WHERE sync_images.hash = sync_image_chunks.hash
+       )`,
+    ).bind(),
+  );
   await executeBatches(env.DB, statements);
 
   return jsonResponse({

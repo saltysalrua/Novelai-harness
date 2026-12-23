@@ -93,6 +93,35 @@ test('chunked image upload, deduplication, download, and GC', async () => {
   assert.equal(afterGc.status, 404);
 });
 
+test('GC reclaims orphan sync_image_chunks left behind by interrupted multi-batch uploads', async () => {
+  const db = createD1Mock();
+  const env = makeEnv(db);
+
+  // Simulate an interrupted upload: chunks exist without a matching sync_images row
+  const orphanHash = 'a'.repeat(64);
+  db._sqlite
+    .prepare(
+      'INSERT INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
+    )
+    .run(orphanHash, 0, 'AAAA');
+  db._sqlite
+    .prepare(
+      'INSERT INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
+    )
+    .run(orphanHash, 1, 'BBBB');
+
+  const gcRes = await (
+    await handleRequest(authedRequest('/api/blobs/gc', { method: 'POST' }), env)
+  ).json();
+  assert.equal(gcRes.ok, true);
+  assert.equal(gcRes.deletedImages, 0);
+
+  const remaining = db._sqlite
+    .prepare('SELECT COUNT(*) AS cnt FROM sync_image_chunks WHERE hash = ?')
+    .get(orphanHash);
+  assert.equal(Number(remaining.cnt), 0);
+});
+
 test('enforces blob MIME allowlist and hardened download headers on write, read, and legacy D1 rows', async () => {
   const db = createD1Mock();
   const env = makeEnv(db);
