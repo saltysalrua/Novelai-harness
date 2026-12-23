@@ -128,9 +128,10 @@ class NovelAiService {
         preparedVibeImages: preparedVibes,
         preparedImg2ImgImage: preparedImg2Img,
       );
+      final body = await jsonEncodeIsolated(payload);
       yield* _executeMsgpackStream(
         apiKey: apiKey,
-        body: jsonEncode(payload),
+        body: body,
         totalSteps: params.effectiveSteps,
         httpErrorPrefix: '流式生图请求失败',
         streamErrorFallback: '生图流异常中断',
@@ -165,7 +166,7 @@ class NovelAiService {
         preparedVibeImages: preparedVibes,
         preparedImg2ImgImage: preparedImg2Img,
       );
-      final body = jsonEncode(payload);
+      final body = await jsonEncodeIsolated(payload);
 
       http.Response response = await _postWithAuth(
         _generateEndpoint,
@@ -218,8 +219,9 @@ class NovelAiService {
     required NaiModel model,
     required double informationExtracted,
   }) async {
-    final body = jsonEncode({
-      'image': base64Encode(imageBytes),
+    final encodedImage = await base64EncodeIsolated(imageBytes);
+    final body = await jsonEncodeIsolated({
+      'image': encodedImage,
       'model': model.id,
       'information_extracted': informationExtracted.clamp(0.01, 1.0),
     });
@@ -242,7 +244,7 @@ class NovelAiService {
     if (response.bodyBytes.isEmpty) {
       throw Exception('Vibe 编码响应为空。');
     }
-    return base64Encode(response.bodyBytes);
+    return base64EncodeIsolated(response.bodyBytes);
   }
 
   /// 在并发互斥锁保护下为本次生成准备 Vibe Transfer 数据：
@@ -324,7 +326,7 @@ class NovelAiService {
         params,
         forInpaint: true,
       );
-      final payload = params.toInfillApiPayload(
+      final payload = await params.toInfillApiPayloadAsync(
         sourceBytes: sourceBytes,
         maskBytes: maskBytes,
         requestWidth: requestWidth,
@@ -334,9 +336,10 @@ class NovelAiService {
         streaming: true,
         preparedReferenceImages: preparedRefs,
       );
+      final body = await jsonEncodeIsolated(payload);
       yield* _executeMsgpackStream(
         apiKey: apiKey,
-        body: jsonEncode(payload),
+        body: body,
         totalSteps: params.effectiveSteps,
         httpErrorPrefix: '流式重绘请求失败',
         streamErrorFallback: '重绘流异常中断',
@@ -554,7 +557,7 @@ class NovelAiService {
       params,
       forInpaint: true,
     );
-    final payload = params.toInfillApiPayload(
+    final payload = await params.toInfillApiPayloadAsync(
       sourceBytes: sourceBytes,
       maskBytes: maskBytes,
       requestWidth: requestWidth,
@@ -564,7 +567,7 @@ class NovelAiService {
       streaming: false,
       preparedReferenceImages: preparedRefs,
     );
-    final body = jsonEncode(payload);
+    final body = await jsonEncodeIsolated(payload);
 
     return _lock.runExclusive(() async {
       http.Response response = await _postWithAuth(

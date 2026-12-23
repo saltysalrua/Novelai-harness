@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -185,17 +186,29 @@ class ImageEditService {
   static bool looksLikeImage(Uint8List bytes) =>
       looksLikeSupportedRasterImage(bytes);
 
+  /// SVG 魔数探测时最多解码的头部 UTF-8 字节数 (覆盖 BOM、XML 声明、注释与 DOCTYPE)
+  static const int _svgSniffPrefixBytes = 4096;
+
+  /// 多图层 HTTP 并发下载上限 (避免顺序串行阻塞，同时避免瞬时连接风暴)
+  static const int _maxConcurrentDownloads = 4;
+
+  static final RegExp _svgRootPattern = RegExp(
+    r'^(?:<\?xml[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE[\s\S]*?>\s*)*<svg\b',
+    caseSensitive: false,
+  );
+
   /// 校验字节是否为有效的 SVG XML 文本
   static bool looksLikeSvg(Uint8List bytes) {
     if (bytes.length < 10) return false;
-    final text = utf8.decode(bytes, allowMalformed: true).trimLeft();
+    if (looksLikeImage(bytes)) return false;
+    final prefix = bytes.length <= _svgSniffPrefixBytes
+        ? bytes
+        : Uint8List.sublistView(bytes, 0, _svgSniffPrefixBytes);
+    final text = utf8.decode(prefix, allowMalformed: true).trimLeft();
     final cleaned = text.startsWith('\uFEFF')
         ? text.substring(1).trimLeft()
         : text;
-    return RegExp(
-      r'^(?:<\?xml[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE[\s\S]*?>\s*)*<svg\b',
-      caseSensitive: false,
-    ).hasMatch(cleaned);
+    return _svgRootPattern.hasMatch(cleaned);
   }
 
   /// 规范化 upscale 档位 (upscale 至少 2K，支持 2K / 4K / 8K)
@@ -596,6 +609,120 @@ class ImageEditService {
     };
   }
 
+  /// 在后台 Isolate 中构造并序列化请求 JSON，避免大图 Base64 与 JSON 编码阻塞 UI 线程。
+  static Future<String> _encodeEditRequestInIsolate({
+    required bool useInteractions,
+    required bool useImagesApi,
+    required String modelId,
+    required String prompt,
+    required Uint8List imageBytes,
+    required String aspectRatio,
+    required String imageResolution,
+    required AiImageEditTask task,
+    required bool transparentBackground,
+    required String thinkingLevel,
+    required String? previousInteractionId,
+  }) {
+    final transferableInput = TransferableTypedData.fromList([imageBytes]);
+    return Isolate.run(() {
+      final rawBytes = transferableInput.materialize().asUint8List();
+      final payload = useInteractions
+          ? buildInteractionsRequestBody(
+              modelId: modelId,
+              prompt: prompt,
+              imageBytes: rawBytes,
+              aspectRatio: aspectRatio,
+              imageResolution: imageResolution,
+              task: task,
+              transparentBackground: transparentBackground,
+              thinkingLevel: thinkingLevel,
+              previousInteractionId: previousInteractionId,
+            )
+          : useImagesApi
+          ? buildImagesGenerationsRequestBody(
+              modelId: modelId,
+              prompt: prompt,
+              imageBytes: rawBytes,
+              aspectRatio: aspectRatio,
+              imageResolution: imageResolution,
+              task: task,
+              transparentBackground: transparentBackground,
+            )
+          : buildChatCompletionsRequestBody(
+              modelId: modelId,
+              prompt: prompt,
+              imageBytes: rawBytes,
+              aspectRatio: aspectRatio,
+              imageResolution: imageResolution,
+              task: task,
+              transparentBackground: transparentBackground,
+              thinkingLevel: thinkingLevel,
+            );
+      return jsonEncode(payload);
+    });
+  }
+
+  /// 在后台 Isolate 中执行 UTF-8 解码、JSON 解析、候选提取与内联/data URL Base64 解码。
+  static Future<
+    ({
+      int totalCandidates,
+      List<({Uint8List bytes, bool isSvg})?> resolvedSlots,
+      List<({int index, _MediaCandidate candidate})> pendingDownloads,
+      String? textReply,
+      String? interactionId,
+    })
+  >
+  _parseEditResponseInIsolate({
+    required Uint8List responseBodyBytes,
+    required bool useInteractions,
+    required bool useImagesApi,
+  }) {
+    final transferableResp = TransferableTypedData.fromList([
+      responseBodyBytes,
+    ]);
+    return Isolate.run(() {
+      final respBytes = transferableResp.materialize().asUint8List();
+      final dynamic decoded;
+      try {
+        decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
+      } catch (e) {
+        throw Exception('响应不是有效的 JSON: $e');
+      }
+
+      final extracted = useInteractions
+          ? _ImageEditMediaResolverExt._extractInteractionsAssets(decoded)
+          : useImagesApi
+          ? _ImageEditMediaResolverExt._extractImagesGenerationsAssets(decoded)
+          : _ImageEditMediaResolverExt._extractChatAssets(decoded);
+
+      final resolvedSlots = List<({Uint8List bytes, bool isSvg})?>.filled(
+        extracted.candidates.length,
+        null,
+      );
+      final pendingDownloads = <({int index, _MediaCandidate candidate})>[];
+
+      for (var i = 0; i < extracted.candidates.length; i++) {
+        final candidate = extracted.candidates[i];
+        if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
+          resolvedSlots[i] = _ImageEditMediaResolverExt._resolveInlineCandidate(
+            candidate,
+          );
+        } else if (candidate.source.startsWith('http://') ||
+            candidate.source.startsWith('https://')) {
+          pendingDownloads.add((index: i, candidate: candidate));
+        }
+      }
+
+      return (
+        totalCandidates: extracted.candidates.length,
+        resolvedSlots: resolvedSlots,
+        pendingDownloads: pendingDownloads,
+        textReply: extracted.textReply,
+        interactionId: extracted.interactionId,
+      );
+    });
+  }
+
   /// 执行整图编辑 / 直接超分 / 图层拆分 / 分层 SVG 导出
   ///
   /// [protocol] 决定走 Google 原生 `/interactions`、OpenAI 兼容
@@ -633,39 +760,19 @@ class ImageEditService {
     }
 
     final endpointUri = Uri.parse(endpoint);
-    final payload = useInteractions
-        ? buildInteractionsRequestBody(
-            modelId: modelId,
-            prompt: prompt,
-            imageBytes: imageBytes,
-            aspectRatio: aspectRatio,
-            imageResolution: imageResolution,
-            task: task,
-            transparentBackground: transparentBackground,
-            thinkingLevel: thinkingLevel,
-            previousInteractionId: previousInteractionId,
-          )
-        : useImagesApi
-        ? buildImagesGenerationsRequestBody(
-            modelId: modelId,
-            prompt: prompt,
-            imageBytes: imageBytes,
-            aspectRatio: aspectRatio,
-            imageResolution: imageResolution,
-            task: task,
-            transparentBackground: transparentBackground,
-          )
-        : buildChatCompletionsRequestBody(
-            modelId: modelId,
-            prompt: prompt,
-            imageBytes: imageBytes,
-            aspectRatio: aspectRatio,
-            imageResolution: imageResolution,
-            task: task,
-            transparentBackground: transparentBackground,
-            thinkingLevel: thinkingLevel,
-          );
-    final body = jsonEncode(payload);
+    final body = await _encodeEditRequestInIsolate(
+      useInteractions: useInteractions,
+      useImagesApi: useImagesApi,
+      modelId: modelId,
+      prompt: prompt,
+      imageBytes: imageBytes,
+      aspectRatio: aspectRatio,
+      imageResolution: imageResolution,
+      task: task,
+      transparentBackground: transparentBackground,
+      thinkingLevel: thinkingLevel,
+      previousInteractionId: previousInteractionId,
+    );
 
     final headers = <String, String>{
       // 必须显式声明 utf-8：http 包对字符串请求体默认 Latin-1 编码，
@@ -719,38 +826,48 @@ class ImageEditService {
       throw Exception('服务端响应错误 (HTTP ${response.statusCode}): $detail');
     }
 
-    final dynamic decoded;
-    try {
-      decoded = jsonDecode(
-        utf8.decode(response.bodyBytes, allowMalformed: true),
-      );
-    } catch (e) {
-      throw Exception('响应不是有效的 JSON: $e');
-    }
+    final parsed = await _parseEditResponseInIsolate(
+      responseBodyBytes: response.bodyBytes,
+      useInteractions: useInteractions,
+      useImagesApi: useImagesApi,
+    );
 
-    final extracted = useInteractions
-        ? _ImageEditMediaResolverExt._extractInteractionsAssets(decoded)
-        : useImagesApi
-        ? _ImageEditMediaResolverExt._extractImagesGenerationsAssets(decoded)
-        : _ImageEditMediaResolverExt._extractChatAssets(decoded);
-
-    if (extracted.candidates.isEmpty) {
+    if (parsed.totalCandidates == 0) {
       throw Exception(
         '绘图模型未返回图片。请确认所选模型具备图像输出能力 (如 nano banana / gpt-image)，'
-        '或查看模型文字回复: ${extracted.textReply}',
+        '或查看模型文字回复: ${parsed.textReply}',
+      );
+    }
+
+    final resolvedSlots = parsed.resolvedSlots;
+    final pendingDownloads = parsed.pendingDownloads;
+    if (pendingDownloads.isNotEmpty) {
+      final workerCount = math.min(
+        _maxConcurrentDownloads,
+        pendingDownloads.length,
+      );
+      var nextCursor = 0;
+      await Future.wait(
+        List.generate(workerCount, (_) async {
+          while (true) {
+            final cursor = nextCursor;
+            if (cursor >= pendingDownloads.length) break;
+            nextCursor = cursor + 1;
+            final job = pendingDownloads[cursor];
+            resolvedSlots[job.index] = await _resolveMediaCandidate(
+              job.candidate,
+              sourceUri: endpointUri,
+              headers: headers,
+              timeout: timeout,
+            );
+          }
+        }),
       );
     }
 
     final rasterImages = <Uint8List>[];
     final svgOutputs = <Uint8List>[];
-
-    for (final candidate in extracted.candidates) {
-      final resolved = await _resolveMediaCandidate(
-        candidate,
-        sourceUri: endpointUri,
-        headers: headers,
-        timeout: timeout,
-      );
+    for (final resolved in resolvedSlots) {
       if (resolved == null) continue;
       if (resolved.isSvg) {
         svgOutputs.add(resolved.bytes);
@@ -766,8 +883,8 @@ class ImageEditService {
     return ImageEditResult(
       images: List<Uint8List>.unmodifiable(rasterImages),
       svgOutputs: List<Uint8List>.unmodifiable(svgOutputs),
-      textReply: extracted.textReply,
-      interactionId: extracted.interactionId,
+      textReply: parsed.textReply,
+      interactionId: parsed.interactionId,
     );
   }
 

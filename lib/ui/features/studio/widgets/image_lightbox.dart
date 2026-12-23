@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -78,6 +79,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   static const double _maxScale = 10.0;
 
   late final TransformationController _transformationController;
+  final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
   late final AnimationController _zoomController;
   Matrix4Tween? _zoomTween;
   double? _wheelTargetScale;
@@ -91,7 +93,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   @override
   void initState() {
     super.initState();
-    _transformationController = TransformationController();
+    _transformationController = TransformationController()
+      ..addListener(_onTransformChanged);
     _zoomController = AnimationController(
       vsync: this,
       duration: AppMotionDurations.quick,
@@ -115,9 +118,22 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   @override
   void dispose() {
+    _transformationController.removeListener(_onTransformChanged);
     _zoomController.dispose();
     _transformationController.dispose();
+    _imageLodNotifier.dispose();
     super.dispose();
+  }
+
+  void _onTransformChanged() {
+    final scale = _currentScale;
+    final lod = math
+        .pow(2, (math.log(math.max(1.0, scale)) / math.ln2).ceil())
+        .toDouble()
+        .clamp(1.0, 8.0);
+    if (_imageLodNotifier.value != lod) {
+      _imageLodNotifier.value = lod;
+    }
   }
 
   // 此处只有二维等比缩放，Z 始终为 1。不能用 getMaxScaleOnAxis：
@@ -258,6 +274,15 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
               constraints.maxHeight,
             );
 
+            final isDesktop =
+                !kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.windows ||
+                    defaultTargetPlatform == TargetPlatform.linux ||
+                    defaultTargetPlatform == TargetPlatform.macOS);
+            final rawDpr = MediaQuery.devicePixelRatioOf(context);
+            final effectiveDpr = isDesktop ? rawDpr : math.min(rawDpr, 2.0);
+            final maxDecodeSide = isDesktop ? 4096 : 2048;
+
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -281,22 +306,48 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                               Transform(transform: matrix, child: child),
                           child: RepaintBoundary(
                             child: Center(
-                              child:
-                                  _activeBytes != null &&
-                                      _activeBytes!.isNotEmpty
-                                  ? Image.memory(
-                                      _activeBytes!,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true,
-                                    )
-                                  : widget.placeholderBytes != null &&
-                                        widget.placeholderBytes!.isNotEmpty
-                                  ? Image.memory(
-                                      widget.placeholderBytes!,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true,
-                                    )
-                                  : const SizedBox(width: 100, height: 100),
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _imageLodNotifier,
+                                builder: (context, lod, _) {
+                                  final displayBytes =
+                                      (_activeBytes != null &&
+                                          _activeBytes!.isNotEmpty)
+                                      ? _activeBytes
+                                      : (widget.placeholderBytes != null &&
+                                            widget.placeholderBytes!.isNotEmpty)
+                                      ? widget.placeholderBytes
+                                      : null;
+                                  if (displayBytes == null) {
+                                    return const SizedBox(
+                                      width: 100,
+                                      height: 100,
+                                    );
+                                  }
+
+                                  int quantizeSide(double logicalExtent) {
+                                    final rawPx =
+                                        logicalExtent * effectiveDpr * lod;
+                                    if (!rawPx.isFinite || rawPx <= 0) {
+                                      return 128;
+                                    }
+                                    return (((rawPx / 128.0).ceil() * 128)
+                                        .clamp(128, maxDecodeSide));
+                                  }
+
+                                  return _BoundedMemoryImage(
+                                    bytes: displayBytes,
+                                    cacheWidth: quantizeSide(
+                                      viewportSize.width,
+                                    ),
+                                    cacheHeight: quantizeSide(
+                                      viewportSize.height,
+                                    ),
+                                    filterQuality: lod > 1.0
+                                        ? FilterQuality.medium
+                                        : FilterQuality.low,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -344,6 +395,93 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
           },
         ),
       ),
+    );
+  }
+}
+
+/// 受平台分辨率上限约束的内存图片组件：缩放档位变化、图片替换或弹窗关闭时
+/// 主动从全局 ImageCache 驱逐旧 ResizeImage 纹理，避免 4K/8K 图撑爆移动端 28 MiB 预算。
+class _BoundedMemoryImage extends StatefulWidget {
+  final Uint8List bytes;
+  final int cacheWidth;
+  final int cacheHeight;
+  final FilterQuality filterQuality;
+
+  const _BoundedMemoryImage({
+    required this.bytes,
+    required this.cacheWidth,
+    required this.cacheHeight,
+    required this.filterQuality,
+  });
+
+  @override
+  State<_BoundedMemoryImage> createState() => _BoundedMemoryImageState();
+}
+
+class _BoundedMemoryImageState extends State<_BoundedMemoryImage> {
+  late ImageProvider _provider;
+  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
+
+  ImageProvider _createProvider(
+    Uint8List bytes,
+    int cacheWidth,
+    int cacheHeight,
+  ) => ResizeImage(
+    MemoryImage(bytes),
+    width: cacheWidth,
+    height: cacheHeight,
+    policy: ResizeImagePolicy.fit,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = _createProvider(
+      widget.bytes,
+      widget.cacheWidth,
+      widget.cacheHeight,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _BoundedMemoryImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.bytes, widget.bytes) ||
+        oldWidget.cacheWidth != widget.cacheWidth ||
+        oldWidget.cacheHeight != widget.cacheHeight) {
+      final stale = _provider;
+      _provider = _createProvider(
+        widget.bytes,
+        widget.cacheWidth,
+        widget.cacheHeight,
+      );
+      _pendingEvictions.add(stale);
+      // 延迟至下一帧微任务驱逐旧纹理，避免与 gaplessPlayback 切换瞬间抢占
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_pendingEvictions.remove(stale)) {
+          PaintingBinding.instance.imageCache.evict(stale);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final stale in _pendingEvictions) {
+      PaintingBinding.instance.imageCache.evict(stale);
+    }
+    _pendingEvictions.clear();
+    PaintingBinding.instance.imageCache.evict(_provider);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: _provider,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      filterQuality: widget.filterQuality,
     );
   }
 }

@@ -174,7 +174,13 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                           image: image,
                                           imageRect: imageRect,
                                           srcW: srcW,
+                                          srcH: srcH,
                                           dpr: dpr,
+                                          isSplitCompare:
+                                              isReviewing &&
+                                              activeResult != null &&
+                                              compareMode ==
+                                                  InpaintCompareViewMode.split,
                                         ),
                                       ),
                                     ),
@@ -206,21 +212,24 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                             final aspectDiff =
                                                 ((resW / resH) - (srcW / srcH))
                                                     .abs();
-                                            final resultWidget =
-                                                RepaintBoundary(
-                                                  child:
-                                                      _buildResolvedImageWidget(
-                                                        context,
-                                                        vm,
-                                                        image: activeResult,
-                                                        imageRect: imageRect,
-                                                        srcW: resW,
-                                                        dpr: dpr,
-                                                        fit: aspectDiff > 0.02
-                                                            ? BoxFit.contain
-                                                            : BoxFit.fill,
-                                                      ),
-                                                );
+                                            final resultWidget = RepaintBoundary(
+                                              child: _buildResolvedImageWidget(
+                                                context,
+                                                vm,
+                                                image: activeResult,
+                                                imageRect: imageRect,
+                                                srcW: resW,
+                                                srcH: resH,
+                                                dpr: dpr,
+                                                isSplitCompare:
+                                                    compareMode ==
+                                                    InpaintCompareViewMode
+                                                        .split,
+                                                fit: aspectDiff > 0.02
+                                                    ? BoxFit.contain
+                                                    : BoxFit.fill,
+                                              ),
+                                            );
                                             if (compareMode ==
                                                 InpaintCompareViewMode.split) {
                                               return ValueListenableBuilder<
@@ -707,12 +716,23 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     required NaiGeneratedImage image,
     required Rect imageRect,
     required int srcW,
+    required int srcH,
     required double dpr,
+    required bool isSplitCompare,
     BoxFit fit = BoxFit.fill,
   }) {
     final diskPath = image.displayFilePath;
     final useDiskFirst =
         image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
+    final isDesktop =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    final effectiveDpr = isDesktop ? dpr : math.min(dpr, 2.0);
+    // 移动端全局 ImageCache 上限 28 MiB：单层 2048px (<=16 MiB)；
+    // 分屏双层同时挂载源图与结果图时单层降至 1536px (双层合计 <=18 MiB < 28 MiB)。
+    final maxDecodeSide = isDesktop ? 4096 : (isSplitCompare ? 1536 : 2048);
 
     Widget buildPlaceholder() {
       final thumb = image.thumbnailBytes;
@@ -743,21 +763,33 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     return ValueListenableBuilder<double>(
       valueListenable: _imageLodNotifier,
       builder: (context, lod, _) {
-        final desiredPx = imageRect.width * dpr * lod;
-        final int? cacheW = desiredPx >= srcW
-            ? null
-            : (((desiredPx / 128.0).ceil() * 128).clamp(128, 4096));
+        int computeBoundedSide(double logicalExtent, int nativePx) {
+          final upper = nativePx > 0
+              ? math.min(nativePx, maxDecodeSide)
+              : maxDecodeSide;
+          final rawPx = logicalExtent * effectiveDpr * lod;
+          if (!rawPx.isFinite || rawPx <= 0) {
+            return math.min(128, upper).clamp(1, maxDecodeSide);
+          }
+          final quantized = ((rawPx / 128.0).ceil() * 128);
+          return math
+              .min(math.max(128, quantized), upper)
+              .clamp(1, maxDecodeSide);
+        }
+
+        final cacheW = computeBoundedSide(imageRect.width, srcW);
+        final cacheH = computeBoundedSide(imageRect.height, srcH);
         final filterQuality = lod > 1.0
             ? FilterQuality.medium
             : FilterQuality.low;
 
         if (useDiskFirst) {
-          return Image.file(
-            File(diskPath),
-            fit: fit,
-            gaplessPlayback: true,
-            filterQuality: filterQuality,
+          return _TrackedResizedImage(
+            filePath: diskPath,
             cacheWidth: cacheW,
+            cacheHeight: cacheH,
+            fit: fit,
+            filterQuality: filterQuality,
             frameBuilder: (context, child, frame, wasSync) {
               if (wasSync || frame != null) return child;
               return buildPlaceholder();
@@ -772,12 +804,12 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 ? image.bytes
                 : bytesMap[image.id];
             if (fullBytes != null && fullBytes.isNotEmpty) {
-              return Image.memory(
-                fullBytes,
-                fit: fit,
-                gaplessPlayback: true,
-                filterQuality: filterQuality,
+              return _TrackedResizedImage(
+                bytes: fullBytes,
                 cacheWidth: cacheW,
+                cacheHeight: cacheH,
+                fit: fit,
+                filterQuality: filterQuality,
               );
             }
 
@@ -904,5 +936,94 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
       handle(2, selViewport.bottomRight),
       handle(3, selViewport.bottomLeft),
     ];
+  }
+}
+
+/// 局部修复图层解码组件：按平台/分屏预算包裹 [ResizeImage]，
+/// 在缩放 LOD 切换、切换图片或退出画布时主动从全局 ImageCache 驱逐旧纹理。
+class _TrackedResizedImage extends StatefulWidget {
+  final String? filePath;
+  final Uint8List? bytes;
+  final int cacheWidth;
+  final int cacheHeight;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+  final ImageFrameBuilder? frameBuilder;
+
+  const _TrackedResizedImage({
+    this.filePath,
+    this.bytes,
+    required this.cacheWidth,
+    required this.cacheHeight,
+    required this.fit,
+    required this.filterQuality,
+    this.frameBuilder,
+  }) : assert(filePath != null || bytes != null);
+
+  @override
+  State<_TrackedResizedImage> createState() => _TrackedResizedImageState();
+}
+
+class _TrackedResizedImageState extends State<_TrackedResizedImage> {
+  late ImageProvider _provider;
+  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
+
+  ImageProvider _createProvider() {
+    final path = widget.filePath;
+    final ImageProvider base = path != null
+        ? FileImage(File(path))
+        : MemoryImage(widget.bytes!);
+    return ResizeImage(
+      base,
+      width: widget.cacheWidth,
+      height: widget.cacheHeight,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = _createProvider();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrackedResizedImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filePath != widget.filePath ||
+        !identical(oldWidget.bytes, widget.bytes) ||
+        oldWidget.cacheWidth != widget.cacheWidth ||
+        oldWidget.cacheHeight != widget.cacheHeight) {
+      final stale = _provider;
+      _provider = _createProvider();
+      _pendingEvictions.add(stale);
+      // 延迟至下一帧微任务驱逐旧档位纹理，确保 gaplessPlayback 完成平滑替换
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_pendingEvictions.remove(stale)) {
+          PaintingBinding.instance.imageCache.evict(stale);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final stale in _pendingEvictions) {
+      PaintingBinding.instance.imageCache.evict(stale);
+    }
+    _pendingEvictions.clear();
+    PaintingBinding.instance.imageCache.evict(_provider);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: _provider,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      filterQuality: widget.filterQuality,
+      frameBuilder: widget.frameBuilder,
+    );
   }
 }

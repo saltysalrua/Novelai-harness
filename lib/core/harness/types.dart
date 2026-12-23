@@ -453,6 +453,22 @@ class AgentMessageImage {
     return image;
   }
 
+  /// 异步从原始字节构建：大字节块在后台 Isolate 编码 Base64 并写入共享字节预算 LRU 缓存
+  static Future<AgentMessageImage> fromBytesAsync({
+    required Uint8List bytes,
+    String mimeType = 'image/png',
+    String? filePath,
+  }) async {
+    final encoded = await base64EncodeIsolated(bytes);
+    final image = AgentMessageImage(
+      base64: encoded,
+      mimeType: mimeType,
+      filePath: filePath,
+    );
+    image.attachBytes(bytes);
+    return image;
+  }
+
   /// OpenAI 多模态 image_url 填充用 data URL
   String get dataUrl => 'data:$mimeType;base64,$base64';
 

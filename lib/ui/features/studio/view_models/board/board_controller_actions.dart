@@ -601,17 +601,20 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           maxDimension: kVisionImageMaxSide,
           whiteBackground: true,
         );
+        if (!isAlive) return;
+        final encodedOverlay = await base64EncodeIsolated(renderRes.bytes);
+        if (!isAlive) return;
         messageImages.add(
-          AgentMessageImage(
-            base64: base64Encode(renderRes.bytes),
-            mimeType: 'image/png',
-          ),
+          AgentMessageImage(base64: encodedOverlay, mimeType: 'image/png'),
         );
       } catch (_) {
         final payload = await compressVisionImage(mainBytes);
+        if (!isAlive) return;
+        final encodedFallback = await base64EncodeIsolated(payload.bytes);
+        if (!isAlive) return;
         messageImages.add(
           AgentMessageImage(
-            base64: base64Encode(payload.bytes),
+            base64: encodedFallback,
             mimeType: payload.mimeType,
           ),
         );
@@ -632,11 +635,11 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
           refNode.image.uint8Bytes;
       if (!isAlive) return;
       final payload = await compressVisionImage(refBytes);
+      if (!isAlive) return;
+      final encodedRef = await base64EncodeIsolated(payload.bytes);
+      if (!isAlive) return;
       messageImages.add(
-        AgentMessageImage(
-          base64: base64Encode(payload.bytes),
-          mimeType: payload.mimeType,
-        ),
+        AgentMessageImage(base64: encodedRef, mimeType: payload.mimeType),
       );
     }
 

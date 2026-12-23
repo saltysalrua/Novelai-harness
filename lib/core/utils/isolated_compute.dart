@@ -1,5 +1,12 @@
+import 'dart:convert';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
+
+/// Base64 后台 Isolate 编码字节阈值 (低于此值直接在当前线程同步编码，避免小消息 isolate 调度开销)
+const int kIsolateBase64ThresholdBytes = 64 * 1024;
+
+/// JSON 后台 Isolate 序列化估算字节阈值 (纯文本短消息同步序列化，含大图/多模态数据时切到后台线程)
+const int kIsolateJsonThresholdBytes = 64 * 1024;
 
 /// 统一的 compute isolate 编排入口
 ///
@@ -29,4 +36,70 @@ class IsolateBytes {
 
   /// 取回字节 (所有权一次性，只能调用一次)
   Uint8List materialize() => _data.materialize().asUint8List();
+}
+
+String _base64EncodeWorker(IsolateBytes payload) =>
+    base64Encode(payload.materialize());
+
+String _jsonEncodeWorker(Object? value) => jsonEncode(value);
+
+/// 按阈值决定同步或后台 Isolate 执行 Base64 编码，避免大图片阻塞 UI 帧。
+Future<String> base64EncodeIsolated(
+  Uint8List bytes, {
+  int thresholdBytes = kIsolateBase64ThresholdBytes,
+}) {
+  if (bytes.length < thresholdBytes) {
+    return Future<String>.value(base64Encode(bytes));
+  }
+  return runIsolated(_base64EncodeWorker, IsolateBytes(bytes));
+}
+
+/// 快速估算待序列化 JSON 对象的字节量，达到 [limit] 立即短路返回。
+int estimateJsonEncodedSize(Object? value, {required int limit}) {
+  if (limit <= 0) return 0;
+  var total = 0;
+
+  void visit(Object? node) {
+    if (total >= limit) return;
+    if (node == null || node is bool) {
+      total += 5;
+    } else if (node is num) {
+      total += 8;
+    } else if (node is String) {
+      total += node.length + 2;
+    } else if (node is List) {
+      total += 2;
+      for (var i = 0; i < node.length; i++) {
+        visit(node[i]);
+        if (total >= limit) return;
+      }
+    } else if (node is Map) {
+      total += 2;
+      for (final entry in node.entries) {
+        final key = entry.key;
+        total += (key is String ? key.length : 8) + 4;
+        if (total >= limit) return;
+        visit(entry.value);
+        if (total >= limit) return;
+      }
+    } else {
+      total += 16;
+    }
+  }
+
+  visit(value);
+  return total;
+}
+
+/// 按阈值决定同步或后台 Isolate 执行 JSON 序列化：
+/// 小型纯文本请求零 isolate 开销，含 Base64 图片等大载荷自动卸载到后台线程。
+Future<String> jsonEncodeIsolated(
+  Object? object, {
+  int thresholdBytes = kIsolateJsonThresholdBytes,
+}) {
+  if (thresholdBytes > 0 &&
+      estimateJsonEncodedSize(object, limit: thresholdBytes) < thresholdBytes) {
+    return Future<String>.value(jsonEncode(object));
+  }
+  return runIsolated(_jsonEncodeWorker, object);
 }

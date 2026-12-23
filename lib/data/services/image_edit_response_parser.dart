@@ -1,13 +1,30 @@
 part of 'image_edit_service.dart';
 
 extension _ImageEditMediaResolverExt on ImageEditService {
-  /// 下载或解码单个媒体候选 (data URL / http 链接 / 内联 SVG 文本)
-  Future<({Uint8List bytes, bool isSvg})?> _resolveMediaCandidate(
-    _MediaCandidate candidate, {
-    required Uri sourceUri,
-    required Map<String, String> headers,
-    required Duration timeout,
-  }) async {
+  /// 按位图优先规则分类已获取的原始字节：仅当元数据或 Content-Type 显式指向 SVG 时
+  /// 先走 SVG 校验；否则先做常数时间位图魔数探测，避免大图误触发 UTF-8 全量解码。
+  static ({Uint8List bytes, bool isSvg})? _classifyMediaBytes(
+    Uint8List bytes, {
+    required bool explicitSvg,
+  }) {
+    if (explicitSvg) {
+      return ImageEditService.looksLikeSvg(bytes)
+          ? (bytes: bytes, isSvg: true)
+          : null;
+    }
+    if (ImageEditService.looksLikeImage(bytes)) {
+      return (bytes: bytes, isSvg: false);
+    }
+    if (ImageEditService.looksLikeSvg(bytes)) {
+      return (bytes: bytes, isSvg: true);
+    }
+    return null;
+  }
+
+  /// 解码内联 SVG 文本或 data URL 候选 (供后台 Isolate 批量解码与单候选兜底共用)
+  static ({Uint8List bytes, bool isSvg})? _resolveInlineCandidate(
+    _MediaCandidate candidate,
+  ) {
     if (candidate.isInlineSvgText) {
       final bytes = Uint8List.fromList(utf8.encode(candidate.source.trim()));
       return ImageEditService.looksLikeSvg(bytes)
@@ -16,27 +33,36 @@ extension _ImageEditMediaResolverExt on ImageEditService {
     }
 
     final src = candidate.source;
-    if (src.startsWith('data:')) {
-      final commaIdx = src.indexOf(',');
-      if (commaIdx < 0) return null;
-      final header = src.substring(5, commaIdx).toLowerCase();
-      final payload = src.substring(commaIdx + 1);
-      final Uint8List? bytes;
-      if (header.contains(';base64')) {
-        bytes = ImageEditService.base64TryDecode(payload);
-      } else {
-        bytes = Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
-      }
-      if (bytes == null) return null;
-      if (candidate.isSvg || ImageEditService.looksLikeSvg(bytes)) {
-        return ImageEditService.looksLikeSvg(bytes)
-            ? (bytes: bytes, isSvg: true)
-            : null;
-      }
-      if (!ImageEditService.looksLikeImage(bytes)) return null;
-      return (bytes: bytes, isSvg: false);
+    if (!src.startsWith('data:')) return null;
+    final commaIdx = src.indexOf(',');
+    if (commaIdx < 0) return null;
+    final header = src.substring(5, commaIdx).toLowerCase();
+    final payload = src.substring(commaIdx + 1);
+    final Uint8List? bytes;
+    if (header.contains(';base64')) {
+      bytes = ImageEditService.base64TryDecode(payload);
+    } else {
+      bytes = Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
+    }
+    if (bytes == null) return null;
+    return _classifyMediaBytes(
+      bytes,
+      explicitSvg: candidate.isSvg || header.contains('svg'),
+    );
+  }
+
+  /// 下载或解码单个媒体候选 (data URL / http 链接 / 内联 SVG 文本)
+  Future<({Uint8List bytes, bool isSvg})?> _resolveMediaCandidate(
+    _MediaCandidate candidate, {
+    required Uri sourceUri,
+    required Map<String, String> headers,
+    required Duration timeout,
+  }) async {
+    if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
+      return Isolate.run(() => _resolveInlineCandidate(candidate));
     }
 
+    final src = candidate.source;
     if (src.startsWith('http://') || src.startsWith('https://')) {
       try {
         final targetUri = Uri.parse(src);
@@ -54,15 +80,10 @@ extension _ImageEditMediaResolverExt on ImageEditService {
         final bytes = resp.bodyBytes;
         final respContentType =
             resp.headers['content-type']?.toLowerCase() ?? '';
-        if (candidate.isSvg ||
-            respContentType.contains('svg') ||
-            ImageEditService.looksLikeSvg(bytes)) {
-          return ImageEditService.looksLikeSvg(bytes)
-              ? (bytes: bytes, isSvg: true)
-              : null;
-        }
-        if (!ImageEditService.looksLikeImage(bytes)) return null;
-        return (bytes: bytes, isSvg: false);
+        return _classifyMediaBytes(
+          bytes,
+          explicitSvg: candidate.isSvg || respContentType.contains('svg'),
+        );
       } catch (_) {
         return null;
       }

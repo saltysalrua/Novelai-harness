@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/banned_word_sanitizer.dart';
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 import 'package:novelai_harness/data/models/nai_character_prompt.dart';
@@ -589,6 +590,35 @@ class NaiGenerationParams {
     };
   }
 
+  /// 异步构建 Inpainting (局部重绘 / Infill) 请求体：大源图/蒙版在后台 Isolate 编码 Base64。
+  Future<Map<String, dynamic>> toInfillApiPayloadAsync({
+    required Uint8List sourceBytes,
+    required Uint8List maskBytes,
+    required int requestWidth,
+    required int requestHeight,
+    double strength = 0.70,
+    double noise = 0.00,
+    bool streaming = false,
+    List<String>? preparedReferenceImages,
+  }) async {
+    final encoded = await Future.wait<String>([
+      base64EncodeIsolated(sourceBytes),
+      base64EncodeIsolated(maskBytes),
+    ]);
+    return toInfillApiPayload(
+      sourceBytes: sourceBytes,
+      maskBytes: maskBytes,
+      requestWidth: requestWidth,
+      requestHeight: requestHeight,
+      strength: strength,
+      noise: noise,
+      streaming: streaming,
+      preparedReferenceImages: preparedReferenceImages,
+      preparedSourceBase64: encoded[0],
+      preparedMaskBase64: encoded[1],
+    );
+  }
+
   /// 构建发送给 NovelAI 官方的 Inpainting (局部重绘 / Infill) 请求体
   Map<String, dynamic> toInfillApiPayload({
     required Uint8List sourceBytes,
@@ -599,6 +629,8 @@ class NaiGenerationParams {
     double noise = 0.00,
     bool streaming = false,
     List<String>? preparedReferenceImages,
+    String? preparedSourceBase64,
+    String? preparedMaskBase64,
   }) {
     final apiPrompt = effectivePrompt;
     final apiNegative = requestNegativePrompt;
@@ -628,8 +660,8 @@ class NaiGenerationParams {
       'legacy': false,
       'add_original_image': false,
       'image_format': 'png',
-      'image': base64Encode(sourceBytes),
-      'mask': base64Encode(maskBytes),
+      'image': preparedSourceBase64 ?? base64Encode(sourceBytes),
+      'mask': preparedMaskBase64 ?? base64Encode(maskBytes),
       'strength': strength,
       'noise': noise,
       'extra_noise_seed': seed - 1,
