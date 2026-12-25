@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_card.dar
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_status_strip.dart';
 
 /// 桌面端 / 宽屏 (宽度 >= wideLayoutMinWidth)：经典三栏自适应工作台与无边框拖拽标题栏
 class StudioWideLayout extends StatelessWidget {
@@ -40,9 +41,17 @@ class StudioWideLayout extends StatelessWidget {
 
     return Column(
       children: [
-        // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽与三键控制)
+        // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽、账号/后端状态胶囊与三键控制)
         if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS)
-          CustomTitleBar(onCloseWindow: viewModel.closeWindow),
+          CustomTitleBar(
+            trailing: StudioStatusStrip(
+              viewModel: viewModel,
+              variant: StudioStatusStripVariant.titleBar,
+            ),
+            onCloseWindow: viewModel.closeWindow,
+          )
+        else
+          _MacOsTitleBarTrailingBridge(viewModel: viewModel),
 
         // 主体区域：最左侧导航栏 + 主工作台/全屏词库覆盖视图
         // 进入设置页时随路由 secondaryAnimation 与设置侧栏/卡片同频退让和归位，顶栏保持静止。
@@ -210,4 +219,66 @@ class _StudioWideSecondaryTransitionState
       },
     );
   }
+}
+
+/// macOS 宽屏标题栏状态胶囊同步桥
+///
+/// macOS 根级 [CustomTitleBar] 挂载在 [MaterialApp.builder] 中（位于 [StudioView] 之外），
+/// 此桥接件在宽屏挂载期间通过 [AppTitleBarTrailingController] 注入状态胶囊，卸载时自动清理。
+class _MacOsTitleBarTrailingBridge extends StatefulWidget {
+  final StudioViewModel viewModel;
+
+  const _MacOsTitleBarTrailingBridge({required this.viewModel});
+
+  @override
+  State<_MacOsTitleBarTrailingBridge> createState() =>
+      _MacOsTitleBarTrailingBridgeState();
+}
+
+class _MacOsTitleBarTrailingBridgeState
+    extends State<_MacOsTitleBarTrailingBridge> {
+  WidgetBuilder? _registeredBuilder;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _publishTrailing();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MacOsTitleBarTrailingBridge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _publishTrailing();
+    }
+  }
+
+  void _publishTrailing() {
+    final vm = widget.viewModel;
+    Widget builder(BuildContext _) => _disposed
+        ? const SizedBox.shrink()
+        : StudioStatusStrip(
+            viewModel: vm,
+            variant: StudioStatusStripVariant.titleBar,
+          );
+    _registeredBuilder = builder;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed || !identical(_registeredBuilder, builder)) return;
+      AppTitleBarTrailingController.instance.setTrailing(builder);
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    final previous = _registeredBuilder;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppTitleBarTrailingController.instance.clear(previous);
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

@@ -5,6 +5,33 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/window_controls.dart';
 
+/// 顶层壳层标题栏尾部插槽控制器
+///
+/// 供 macOS 根级 [CustomTitleBar] 在路由树之外动态挂载工作台状态条，
+/// 保持核心标题栏组件零业务耦合。
+class AppTitleBarTrailingController {
+  AppTitleBarTrailingController._();
+
+  static final AppTitleBarTrailingController instance =
+      AppTitleBarTrailingController._();
+
+  final ValueNotifier<WidgetBuilder?> trailing = ValueNotifier<WidgetBuilder?>(
+    null,
+  );
+
+  void setTrailing(WidgetBuilder? builder) {
+    if (!identical(trailing.value, builder)) {
+      trailing.value = builder;
+    }
+  }
+
+  void clear(WidgetBuilder? expected) {
+    if (expected == null || identical(trailing.value, expected)) {
+      trailing.value = null;
+    }
+  }
+}
+
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
 class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
   /// 标题栏背景色 (缺省跟随 [AppColorsExtension.canvasBackground])
@@ -13,6 +40,9 @@ class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
   /// 是否在底部绘制 1px 分隔线，默认 false 以与下方画布/页面自然融合
   final bool showBottomBorder;
 
+  /// 可选尾部插槽，渲染在窗口控制三键左侧 (macOS 无右侧三键时右贴齐)
+  final Widget? trailing;
+
   /// 可选窗口关闭回调（由壳层或 ViewModel 注入）
   final Future<void> Function()? onCloseWindow;
 
@@ -20,6 +50,7 @@ class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
     super.key,
     this.backgroundColor,
     this.showBottomBorder = false,
+    this.trailing,
     this.onCloseWindow,
   });
 
@@ -89,6 +120,15 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
             Expanded(
               child: buildWindowDragArea(child: const SizedBox.expand()),
             ),
+
+            // 可选尾部插槽：位于窗口三键左侧，点击交互独立于拖拽区
+            if (widget.trailing != null)
+              Padding(
+                padding: EdgeInsets.only(
+                  right: showCustomWindowControls ? 6 : 10,
+                ),
+                child: Center(child: widget.trailing),
+              ),
 
             // 右侧：窗口控制三键 (最小化、最大化/向下还原、关闭)
             if (showCustomWindowControls) ...[

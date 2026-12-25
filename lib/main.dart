@@ -387,9 +387,15 @@ class NovelAiHarnessApp extends StatelessWidget {
                       // keep window chrome outside application UI scaling.
                       content = Column(
                         children: [
-                          CustomTitleBar(
-                            onCloseWindow:
-                                WindowStateService.instance.closeWindow,
+                          ValueListenableBuilder<WidgetBuilder?>(
+                            valueListenable:
+                                AppTitleBarTrailingController.instance.trailing,
+                            builder: (context, trailingBuilder, _) =>
+                                CustomTitleBar(
+                                  trailing: trailingBuilder?.call(context),
+                                  onCloseWindow:
+                                      WindowStateService.instance.closeWindow,
+                                ),
                           ),
                           Expanded(child: content),
                         ],

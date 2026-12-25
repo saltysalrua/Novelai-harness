@@ -113,8 +113,12 @@ class ParameterCard extends StatelessWidget {
               ),
             ),
 
-            // 底部常驻操作面板 (账号/体力/免点/刷新 + 主操作按钮：生成图片/开始修复)
-            GenerateDock(viewModel: viewModel, compact: compact),
+            // 底部常驻操作面板 (宽屏仅保留主按钮，状态条已移至标题栏；窄屏保留内嵌状态条)
+            GenerateDock(
+              viewModel: viewModel,
+              compact: compact,
+              showStatusStrip: compact,
+            ),
           ],
         ),
       ),

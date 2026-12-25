@@ -1,0 +1,803 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+
+/// 账号 / 点数 / V5 体力 / ComfyUI 状态条呈现形态
+enum StudioStatusStripVariant {
+  /// 窄屏/生成坞内嵌卡片条（允许窄宽折行）
+  dock,
+
+  /// 桌面标题栏紧凑单行胶囊（位于窗口控制三键左侧）
+  titleBar,
+}
+
+/// 统一账号与后端状态条 (账号等级/Anlas/V5 体力 或 ComfyUI 连接状态 + 刷新按钮)
+class StudioStatusStrip extends StatefulWidget {
+  final StudioViewModel viewModel;
+  final StudioStatusStripVariant variant;
+  final bool compact;
+
+  const StudioStatusStrip({
+    super.key,
+    required this.viewModel,
+    this.variant = StudioStatusStripVariant.dock,
+    this.compact = false,
+  });
+
+  @override
+  State<StudioStatusStrip> createState() => _StudioStatusStripState();
+}
+
+class _StudioStatusStripState extends State<StudioStatusStrip> {
+  late Listenable _listenable;
+
+  Listenable _buildListenable() => Listenable.merge([
+    widget.viewModel,
+    widget.viewModel.workbench,
+    widget.viewModel.comfyUi,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = _buildListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant StudioStatusStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _listenable = _buildListenable();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _listenable,
+      builder: (context, _) {
+        final viewModel = widget.viewModel;
+        final info = viewModel.accountInfo;
+
+        return switch (widget.variant) {
+          StudioStatusStripVariant.titleBar =>
+            viewModel.isComfyUiMode
+                ? _TitleBarComfyChip(viewModel: viewModel)
+                : (info == null
+                      ? _TitleBarEmptyAccountChip(viewModel: viewModel)
+                      : _TitleBarAccountChip(viewModel: viewModel, info: info)),
+          StudioStatusStripVariant.dock => _DockStatusContainer(
+            child: viewModel.isComfyUiMode
+                ? _DockComfyStatusRow(
+                    viewModel: viewModel,
+                    compact: widget.compact,
+                  )
+                : (info == null
+                      ? _DockEmptyAccountRow(
+                          viewModel: viewModel,
+                          compact: widget.compact,
+                        )
+                      : _DockAccountStatusRow(
+                          viewModel: viewModel,
+                          info: info,
+                          compact: widget.compact,
+                        )),
+          ),
+        };
+      },
+    );
+  }
+}
+
+/// 桌面标题栏扁平可点交互热区（默认无边框融于顶栏，Hover 浮现柔和语义底色，整块点击即刷新）
+///
+/// 全部段内图文统一采用相同行高 (`12 * 1.5 = 18px`) 的 [Text.rich] 排布：
+/// 文本共享原生 alphabetic 基线，徽标/圆点/环形体力仪/刷新图标一律经
+/// `PlaceholderAlignment.middle` 锚定字体真实光学中轴，兼顾动态宽缩显隐与像素级对齐。
+class _TitleBarInteractiveChip extends StatefulWidget {
+  final Widget Function(BuildContext context, TextStyle baseStyle)
+  contentBuilder;
+  final bool isLoading;
+  final String tooltip;
+  final VoidCallback onRefresh;
+
+  const _TitleBarInteractiveChip({
+    required this.contentBuilder,
+    required this.isLoading,
+    required this.tooltip,
+    required this.onRefresh,
+  });
+
+  @override
+  State<_TitleBarInteractiveChip> createState() =>
+      _TitleBarInteractiveChipState();
+}
+
+class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isMacOs = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final refreshColor = _isHovered
+        ? colors.textPrimary
+        : colors.textMuted.withValues(alpha: 0.72);
+    final baseStyle = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: 12,
+      height: 1.5,
+      leadingDistribution: TextLeadingDistribution.even,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: colors.textPrimary,
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !widget.isLoading,
+      label: widget.tooltip,
+      child: Tooltip(
+        message: widget.tooltip,
+        waitDuration: const Duration(milliseconds: 500),
+        excludeFromSemantics: true,
+        child: MouseRegion(
+          cursor: widget.isLoading
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          onEnter: (_) {
+            if (!_isHovered) setState(() => _isHovered = true);
+          },
+          onExit: (_) {
+            if (_isHovered) setState(() => _isHovered = false);
+          },
+          child: AppTactilePressable(
+            tier: AppTactileTier.button,
+            hapticTier: AppHapticTier.light,
+            enabled: !widget.isLoading,
+            onTap: widget.isLoading ? null : widget.onRefresh,
+            child: AnimatedContainer(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.quick,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              height: isMacOs ? 26 : 30,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
+                color: _isHovered
+                    ? colors.mutedBackground
+                    : colors.mutedBackground.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  widget.contentBuilder(context, baseStyle),
+                  Text.rich(
+                    TextSpan(
+                      style: baseStyle,
+                      children: [
+                        const TextSpan(text: '\u200B'),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: Center(
+                                child: AppIconSwap(
+                                  swapKey: widget.isLoading
+                                      ? 'loading'
+                                      : 'refresh',
+                                  duration: AppMotionDurations.fast,
+                                  enableBlur: false,
+                                  child: widget.isLoading
+                                      ? SizedBox(
+                                          key: const ValueKey('loading'),
+                                          width: 12,
+                                          height: 12,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.8,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                  colors.primary,
+                                                ),
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.refresh_rounded,
+                                          key: const ValueKey('refresh'),
+                                          size: 13.5,
+                                          color: refreshColor,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 标题栏微点分隔符（替代生硬竖线）
+class _TitleBarDotSeparator extends StatelessWidget {
+  const _TitleBarDotSeparator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      child: Container(
+        width: 3,
+        height: 3,
+        decoration: BoxDecoration(
+          color: context.colors.textMuted.withValues(alpha: 0.5),
+          shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+/// 标题栏：扁平融合账号状态条（柔色无框等级标 + 等宽数字点数 + 动态显隐环形体力仪）
+class _TitleBarAccountChip extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final NaiAccountInfo info;
+
+  const _TitleBarAccountChip({required this.viewModel, required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final showStamina = viewModel.params.model.isV5;
+    final percent = (info.staminaPercent / 100.0).clamp(0.0, 1.0);
+    final staminaColor = info.staminaPercent >= 80
+        ? colors.success
+        : info.staminaPercent >= 30
+        ? colors.warning
+        : colors.error;
+
+    return _TitleBarInteractiveChip(
+      isLoading: viewModel.isLoadingAccount,
+      tooltip: context.l10n.dockRefreshTooltip,
+      onRefresh: () => viewModel.refreshAccountInfo(showError: true),
+      contentBuilder: (context, baseStyle) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text.rich(
+            TextSpan(
+              style: baseStyle,
+              children: [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        info.tierName,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                          height: 1.0,
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                TextSpan(
+                  text: '${info.totalAnlas}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                TextSpan(
+                  text: ' Anlas',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            softWrap: false,
+          ),
+          // V5 模型切入/切出时复用 AppMorphVisibility 动态宽缩显隐（同移动端条件下载键）
+          AppMorphVisibility(
+            visible: showStamina,
+            child: Text.rich(
+              TextSpan(
+                style: baseStyle,
+                children: [
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: _TitleBarDotSeparator(),
+                  ),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 5),
+                      child: SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: percent),
+                          duration: AppMotion.resolveDuration(
+                            context,
+                            AppMotionDurations.fast,
+                          ),
+                          curve: AppMotionCurves.smoothOut,
+                          builder: (context, animatedValue, _) =>
+                              CircularProgressIndicator(
+                                value: animatedValue,
+                                strokeWidth: 2.0,
+                                strokeCap: StrokeCap.round,
+                                backgroundColor: colors.borderDefault
+                                    .withValues(alpha: 0.6),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  staminaColor,
+                                ),
+                              ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  TextSpan(
+                    text: '${info.staminaPercent.toStringAsFixed(0)}%',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: staminaColor,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 标题栏：未获取账号信息时的扁平点击刷新入口
+class _TitleBarEmptyAccountChip extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const _TitleBarEmptyAccountChip({required this.viewModel});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return _TitleBarInteractiveChip(
+      isLoading: viewModel.isLoadingAccount,
+      tooltip: context.l10n.dockRefreshTooltip,
+      onRefresh: () => viewModel.refreshAccountInfo(showError: true),
+      contentBuilder: (context, baseStyle) => Text.rich(
+        TextSpan(
+          style: baseStyle,
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: colors.textMuted,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+            TextSpan(
+              text: context.l10n.dockNoAccountInfo,
+              style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
+}
+
+/// 标题栏：ComfyUI Bridge 扁平连接状态条
+class _TitleBarComfyChip extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const _TitleBarComfyChip({required this.viewModel});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final status = viewModel.comfyUi.connectionStatus;
+
+    final statusColor = switch (status) {
+      ComfyUiConnectionStatus.connected => colors.success,
+      ComfyUiConnectionStatus.connecting => colors.warning,
+      ComfyUiConnectionStatus.disconnected => colors.error,
+    };
+    final statusText = switch (status) {
+      ComfyUiConnectionStatus.connected => l10n.comfyStatusConnected,
+      ComfyUiConnectionStatus.connecting => l10n.comfyStatusConnecting,
+      ComfyUiConnectionStatus.disconnected => l10n.comfyStatusDisconnected,
+    };
+
+    return _TitleBarInteractiveChip(
+      isLoading: status == ComfyUiConnectionStatus.connecting,
+      tooltip: l10n.dockRefreshTooltip,
+      onRefresh: viewModel.comfyUi.refreshStatus,
+      contentBuilder: (context, baseStyle) => Text.rich(
+        TextSpan(
+          style: baseStyle,
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 7),
+                child: AnimatedContainer(
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+            TextSpan(
+              text: statusText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+            const WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: _TitleBarDotSeparator(),
+            ),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  viewModel.config.comfyUiBaseUrl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.5,
+                    leadingDistribution: TextLeadingDistribution.even,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
+}
+
+/// 底部操作坞顶部统一状态条容器 (对齐工作台微边框胶囊容器语言)
+class _DockStatusContainer extends StatelessWidget {
+  final Widget child;
+
+  const _DockStatusContainer({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: colors.mutedBackground.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// 未获取账号信息时的紧凑状态行
+class _DockEmptyAccountRow extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool compact;
+
+  const _DockEmptyAccountRow({required this.viewModel, required this.compact});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            context.l10n.dockNoAccountInfo,
+            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            overflow: compact ? null : TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 6),
+        _RefreshButton(viewModel: viewModel, compact: compact),
+      ],
+    );
+  }
+}
+
+/// 账号等级 / Anlas 点数 / V5 体力内联单行状态条 (极端窄宽自动折行)
+class _DockAccountStatusRow extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final NaiAccountInfo info;
+  final bool compact;
+
+  const _DockAccountStatusRow({
+    required this.viewModel,
+    required this.info,
+    required this.compact,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final showStamina = viewModel.params.model.isV5;
+    final percent = (info.staminaPercent / 100.0).clamp(0.0, 1.0);
+    final staminaColor = info.staminaPercent >= 80
+        ? colors.success
+        : info.staminaPercent >= 30
+        ? colors.warning
+        : colors.error;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppBadge(
+                    label: info.tierName,
+                    shape: AppBadgeShape.rounded,
+                    variant: AppBadgeVariant.primary,
+                    fontSize: 10.5,
+                  ),
+                  const SizedBox(width: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppNumberPopIn(
+                        value: '${info.totalAnlas}',
+                        enableBlur: false,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        ' Anlas',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (showStamina) ...[
+                Container(width: 1, height: 12, color: colors.borderDefault),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.v5Stamina,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 38,
+                      child: AppProgressBar(
+                        value: percent,
+                        color: staminaColor,
+                        backgroundColor: colors.borderDefault.withValues(
+                          alpha: 0.6,
+                        ),
+                        height: 4,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${info.staminaPercent.toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w600,
+                        color: staminaColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        _RefreshButton(viewModel: viewModel, compact: compact),
+      ],
+    );
+  }
+}
+
+/// 账号信息刷新按钮
+class _RefreshButton extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool compact;
+
+  const _RefreshButton({required this.viewModel, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppAsyncIconButton(
+      isLoading: viewModel.isLoadingAccount,
+      icon: Icons.refresh_rounded,
+      size: compact ? 36 : 24,
+      iconSize: compact ? 18 : 14,
+      loadingIndicatorSize: compact ? 15 : 12,
+      variant: AppIconButtonVariant.ghost,
+      tooltip: context.l10n.dockRefreshTooltip,
+      onPressed: () => viewModel.refreshAccountInfo(showError: true),
+    );
+  }
+}
+
+/// ComfyUI 模式状态行：连接状态点 + 文案 + 服务地址 + 刷新按钮
+class _DockComfyStatusRow extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool compact;
+
+  const _DockComfyStatusRow({required this.viewModel, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final status = viewModel.comfyUi.connectionStatus;
+
+    final statusColor = switch (status) {
+      ComfyUiConnectionStatus.connected => colors.success,
+      ComfyUiConnectionStatus.connecting => colors.warning,
+      ComfyUiConnectionStatus.disconnected => colors.error,
+    };
+    final statusText = switch (status) {
+      ComfyUiConnectionStatus.connected => l10n.comfyStatusConnected,
+      ComfyUiConnectionStatus.connecting => l10n.comfyStatusConnecting,
+      ComfyUiConnectionStatus.disconnected => l10n.comfyStatusDisconnected,
+    };
+
+    return Row(
+      children: [
+        AnimatedContainer(
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
+          curve: AppMotionCurves.smoothOut,
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppTextSwap(
+                text: statusText,
+                enableBlur: false,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+              Text(
+                viewModel.config.comfyUiBaseUrl,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontFamily: 'monospace',
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        AppAsyncIconButton(
+          isLoading: status == ComfyUiConnectionStatus.connecting,
+          icon: Icons.refresh_rounded,
+          size: compact ? 36 : 24,
+          iconSize: compact ? 18 : 14,
+          loadingIndicatorSize: compact ? 15 : 12,
+          variant: AppIconButtonVariant.ghost,
+          tooltip: l10n.dockRefreshTooltip,
+          onPressed: viewModel.comfyUi.refreshStatus,
+        ),
+      ],
+    );
+  }
+}
