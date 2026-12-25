@@ -13,6 +13,8 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_novelai_repository.dart';
+
 import 'helpers/test_png_fixtures.dart';
 
 Uint8List _png(int width, int height) => encodeSolidTestPng(
@@ -61,15 +63,6 @@ class _FakeRtx extends RtxUpscaleService {
       );
     }
   }
-}
-
-class _PendingReadRepository extends NovelAiRepository {
-  _PendingReadRepository(_FakeRtx service) : super(rtxUpscaleService: service);
-  final read = Completer<Uint8List?>();
-
-  @override
-  Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) =>
-      read.future;
 }
 
 void main() {
@@ -229,7 +222,11 @@ void main() {
   test(
     'cancellation during lazy loading never starts the GPU worker',
     () async {
-      final delayed = _PendingReadRepository(service);
+      final read = Completer<Uint8List?>();
+      final delayed = FakeNovelAiRepository(
+        rtxUpscaleService: service,
+        onLoadHistoryImageBytes: (_) => read.future,
+      );
       final operation = delayed.upscale(
         apiKey: '',
         sourceImage: _source(),
@@ -237,7 +234,7 @@ void main() {
         rtxScale: 2,
       );
       delayed.cancelRtxUpscale();
-      delayed.read.complete(_png(64, 64));
+      read.complete(_png(64, 64));
       await expectLater(
         operation,
         throwsA(

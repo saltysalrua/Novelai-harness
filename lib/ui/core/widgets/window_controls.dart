@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// 桌面窗口控制 (窗口移动 / 双击最大化 / 最小化、最大化、关闭) 共用状态机。
@@ -31,7 +34,7 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
     super.initState();
     if (isDesktopWindow) {
       windowManager.addListener(this);
-      _syncWindowMaximized();
+      unawaited(_syncWindowMaximized());
     }
   }
 
@@ -47,7 +50,14 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
     try {
       final maximized = await windowManager.isMaximized();
       if (mounted) setState(() => _windowIsMaximized = maximized);
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'WindowControlsState',
+        operation: 'syncWindowMaximized',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   @override
@@ -65,7 +75,14 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
     if (!isDesktopWindow) return;
     try {
       await windowManager.minimize();
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'WindowControlsState',
+        operation: 'minimizeWindow',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// 最大化 / 向下还原
@@ -78,7 +95,14 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
       } else {
         await windowManager.maximize();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'WindowControlsState',
+        operation: 'toggleMaximizeWindow',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// 可选窗口关闭回调（由壳层或 ViewModel 注入以执行保存/清理后再关窗）。
@@ -94,7 +118,14 @@ abstract class WindowControlsState<T extends StatefulWidget> extends State<T>
       } else {
         await windowManager.close();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'WindowControlsState',
+        operation: 'closeAppWindow',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// 窗口拖拽区：桌面端可拖动移动 + 双击最大化；移动端原样返回

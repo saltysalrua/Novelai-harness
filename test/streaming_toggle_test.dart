@@ -46,7 +46,7 @@ void main() {
 
     test('设置草稿按供应商保存，并写入配置', () async {
       SharedPreferences.setMockInitialValues({});
-      final on = const LlmProviderConfig(
+      const on = LlmProviderConfig(
         id: 'on',
         name: 'On',
         models: [LlmModelConfig(id: 'm', name: 'M')],

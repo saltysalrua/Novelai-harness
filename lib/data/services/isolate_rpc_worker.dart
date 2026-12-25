@@ -172,10 +172,7 @@ class IsolateRpcWorker {
       if (terminatedEarly) {
         final error =
             earlyError ?? StateError('$debugName exited during startup');
-        if (earlyStackTrace != null) {
-          Error.throwWithStackTrace(error, earlyStackTrace!);
-        }
-        throw error;
+        Error.throwWithStackTrace(error, earlyStackTrace ?? StackTrace.current);
       }
       worker = IsolateRpcWorker._(
         debugName,

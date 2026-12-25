@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+
+import 'helpers/localized_test_app.dart';
 
 void main() {
   testWidgets(
@@ -113,10 +114,8 @@ void main() {
 
       // Chinese verification
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: [
@@ -141,10 +140,8 @@ void main() {
 
       // English verification
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               children: [

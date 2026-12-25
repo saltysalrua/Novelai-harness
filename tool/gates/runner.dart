@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'gate_utils.dart';
 import 'static_gates.dart';
 
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
@@ -58,14 +59,14 @@ Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
 Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/4 · dart analyze',
+    _ => '门禁 1/6 · dart analyze',
   };
   final okAnalyze = await runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/4 · empty catch gate',
+    _ => '门禁 2/6 · empty catch gate',
   };
   final okEmptyCatch = runEmptyCatchGate(emptyCatchTitle, scriptStart);
   if (!okEmptyCatch) return false;
@@ -73,7 +74,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}c/$total · MVVM layer boundary',
-    _ => '门禁 3/4 · MVVM layer boundary',
+    _ => '门禁 3/6 · MVVM layer boundary',
   };
   final okBoundary = runLayerBoundaryGate(boundaryTitle, scriptStart);
   if (!okBoundary) return false;
@@ -81,17 +82,31 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final radiusTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}d/$total · AppRadius token guard',
-    _ => '门禁 4/4 · AppRadius token guard',
+    _ => '门禁 4/6 · AppRadius token guard',
   };
-  return runAppRadiusTokenGate(radiusTitle, scriptStart);
+  final okRadius = runAppRadiusTokenGate(radiusTitle, scriptStart);
+  if (!okRadius) return false;
+
+  final monoTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}e/$total · monospace token guard',
+    _ => '门禁 5/6 · monospace token guard',
+  };
+  final okMono = runMonospaceTokenGate(monoTitle, scriptStart);
+  if (!okMono) return false;
+
+  final l10nTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}f/$total · l10n hygiene guard',
+    _ => '门禁 6/6 · l10n hygiene guard',
+  };
+  return runL10nHygieneGate(l10nTitle, scriptStart);
 }
 
 /// 运行 `dart analyze --format=machine`，阻断所有 ERROR / WARNING 以及除
 /// `deprecated_member_use` 外的全部 INFO 诊断。
 Future<bool> runDartAnalyzeGate(String title) async {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+  final reporter = GateReporter(title, scriptStart);
 
   final process = await Process.start('dart', const [
     'analyze',
@@ -122,10 +137,7 @@ Future<bool> runDartAnalyzeGate(String title) async {
               ignoredDeprecations++;
               return;
             }
-            final rawFile = parts[3].replaceAll('\\', '/');
-            final relFile = rawFile.startsWith(cwdPrefix)
-                ? rawFile.substring(cwdPrefix.length)
-                : rawFile;
+            final relFile = normalizeRelPath(parts[3], rootPrefix: cwdPrefix);
             final lineNo = parts[4];
             final colNo = parts[5];
             final message = parts.sublist(7).join('|');
@@ -139,33 +151,25 @@ Future<bool> runDartAnalyzeGate(String title) async {
           .forEach(stderr.writeln),
     ]);
     final code = await process.exitCode;
-    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
 
     if (ignoredDeprecations > 0) {
-      stdout.writeln(
+      reporter.info(
         '[gates] 已忽略 $ignoredDeprecations 条 deprecated_member_use (info) 兼容提示。',
       );
     }
 
     if (blockingDiagnostics.isNotEmpty) {
       for (final diag in blockingDiagnostics) {
-        stderr.writeln('  $diag');
+        reporter.error('  $diag');
       }
-      stdout.writeln(
-        '❌ FAIL · $title · ${seconds}s · ${blockingDiagnostics.length} 处阻断诊断',
-      );
-      return false;
+      return reporter.fail('${blockingDiagnostics.length} 处阻断诊断');
     }
 
     if (code != 0) {
-      stdout.writeln('❌ FAIL · $title · ${seconds}s · 退出码 $code');
-      return false;
+      return reporter.fail('退出码 $code');
     }
 
-    stdout.writeln(
-      '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-    );
-    return true;
+    return reporter.pass();
   } finally {
     if (identical(activeProcess, process)) {
       activeProcess = null;
@@ -210,9 +214,7 @@ Future<bool> runGate(
   List<String> args, {
   String? workingDirectory,
 }) async {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+  final reporter = GateReporter(title, scriptStart);
 
   final process = await Process.start(
     executable,
@@ -235,14 +237,7 @@ Future<bool> runGate(
     ]);
     final code = await process.exitCode;
 
-    final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-    final ok = code == 0;
-    stdout.writeln(
-      ok
-          ? '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s'
-          : '❌ FAIL · $title · ${seconds}s · 退出码 $code',
-    );
-    return ok;
+    return code == 0 ? reporter.pass() : reporter.fail('退出码 $code');
   } finally {
     if (identical(activeProcess, process)) {
       activeProcess = null;

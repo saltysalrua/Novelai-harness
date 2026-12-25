@@ -475,7 +475,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                   'inpaint-crop-frame',
                                                 ),
                                                 rect: cropViewportRect,
-                                                child: Container(
+                                                child: DecoratedBox(
                                                   decoration: BoxDecoration(
                                                     border: Border.all(
                                                       color: context
@@ -822,7 +822,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
           if (!rawPx.isFinite || rawPx <= 0) {
             return math.min(128, upper).clamp(1, maxDecodeSide);
           }
-          final quantized = ((rawPx / 128.0).ceil() * 128);
+          final quantized = (rawPx / 128.0).ceil() * 128;
           return math
               .min(math.max(128, quantized), upper)
               .clamp(1, maxDecodeSide);
@@ -866,7 +866,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              vm.canvas.ensureImageLoaded(image);
+              unawaited(vm.canvas.ensureImageLoaded(image));
             });
 
             return buildPlaceholder();

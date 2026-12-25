@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -152,7 +153,9 @@ abstract class _NovelAiRepositoryCore {
     _imageReadTasks.add(task);
     return task.whenComplete(() {
       _imageReadTasks.remove(task);
-      if (identical(_imageLoads[image.id], task)) _imageLoads.remove(image.id);
+      if (identical(_imageLoads[image.id], task)) {
+        unawaited(_imageLoads.remove(image.id));
+      }
     });
   }
 

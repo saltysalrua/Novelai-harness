@@ -8,29 +8,26 @@ import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_config_service.dart';
 import 'helpers/fake_novelai_service.dart';
+import 'helpers/localized_test_app.dart';
 
 FakeNovelAiService _fakeAndroidNovelAiService() => FakeNovelAiService(
   responseBytes: img.encodePng(img.Image(width: 2, height: 2)),
 );
 
 /// 配置与文件仍走真实链路，仅禁用账号网络查询和词库在线更新。
-class _OfflineConfigService extends ConfigService {
-  _OfflineConfigService(ImageStorageDirectoryService directories)
-    : super(imageStorageDirectoryService: directories);
-
-  @override
-  Future<AppConfig> loadConfig() async => (await super.loadConfig()).copyWith(
-    novelAiKey: '',
-    enableTagDictionaryAutoUpdate: false,
-  );
-}
+ConfigService _offlineConfigService(ImageStorageDirectoryService directories) =>
+    FakeConfigService(
+      imageStorageDirectoryService: directories,
+      transformLoadedConfig: (loaded) =>
+          loaded.copyWith(novelAiKey: '', enableTagDictionaryAutoUpdate: false),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -158,7 +155,7 @@ void main() {
 
     test('运行时修改目录也先修正，再同步内存配置和磁盘配置', () async {
       final vm = StudioViewModel(
-        configService: _OfflineConfigService(directories),
+        configService: _offlineConfigService(directories),
         sessionLogBaseDir: p.join(temp.path, 'sessions'),
       );
       try {
@@ -177,7 +174,7 @@ void main() {
     test('修正安卓旧路径后生成、重启恢复、懒加载原图（自动保存=$autoSave）', () async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('novelai_save_dir', 'content://storage/tree/old');
-      final config = await _OfflineConfigService(directories).loadConfig();
+      final config = await _offlineConfigService(directories).loadConfig();
       final repo = NovelAiRepository(service: _fakeAndroidNovelAiService());
       final generated = (await repo.generate(
         apiKey: 'mock-only',
@@ -196,7 +193,7 @@ void main() {
 
       // 丢掉旧仓储/内存缓存：新 ViewModel 启动必须读配置和磁盘索引自行恢复。
       final vm = StudioViewModel(
-        configService: _OfflineConfigService(directories),
+        configService: _offlineConfigService(directories),
         repository: NovelAiRepository(service: _fakeAndroidNovelAiService()),
         sessionLogBaseDir: p.join(temp.path, 'sessions'),
       );
@@ -228,10 +225,8 @@ void main() {
       final draft = GeneralSettingsDraft(AppConfig(saveDirectory: defaultPath));
       addTearDown(draft.dispose);
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: GeneralSettingsTab(draft: draft)),
         ),
       );

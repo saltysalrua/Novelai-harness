@@ -745,7 +745,7 @@ class InboxOrganizerController extends ChangeNotifier {
     _harness?.abort();
     _harness?.dispose();
     _harness = null;
-    _sub?.cancel();
+    unawaited(_sub?.cancel());
     _sub = null;
     _logFlushTimer?.cancel();
     _logFlushTimer = null;

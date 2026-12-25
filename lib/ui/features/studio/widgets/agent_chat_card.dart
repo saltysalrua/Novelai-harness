@@ -615,7 +615,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 切换至历史时刻回溯视图 (流式中则先中断)
   void openRewindView() {
     if (widget.viewModel.chat.isChatStreaming) {
-      widget.viewModel.chat.abortChat();
+      unawaited(widget.viewModel.chat.abortChat());
     }
     _switchView(_AgentCardView.rewind);
   }
@@ -669,7 +669,7 @@ class AgentChatCardState extends State<AgentChatCard> {
       return;
     }
     if (widget.viewModel.chat.isChatStreaming) {
-      widget.viewModel.chat.abortChat();
+      unawaited(widget.viewModel.chat.abortChat());
     }
   }
 
@@ -784,6 +784,6 @@ class AgentChatCardState extends State<AgentChatCard> {
   }
 
   void _handleRewindMessage(String messageId) {
-    widget.viewModel.chat.rewindToMessage(messageId);
+    unawaited(widget.viewModel.chat.rewindToMessage(messageId));
   }
 }

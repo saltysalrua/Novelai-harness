@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -152,8 +153,14 @@ class NovelAiGenerateTool extends AgentTool {
           account = await repository.fetchAccountInfo(
             apiKey: config.novelAiKey,
           );
-        } catch (_) {
+        } catch (e, st) {
           // 拉取失败时按保守策略继续 (走参数区间判定)
+          DiagnosticLogger.logError(
+            scope: 'NovelAiTools',
+            operation: 'generateImage.fetchAccountInfo',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       final estimatedCost = account != null
@@ -418,8 +425,14 @@ class NovelAiUpscaleTool extends AgentTool {
           account = await _repository.fetchAccountInfo(
             apiKey: config.novelAiKey,
           );
-        } catch (_) {
+        } catch (e, st) {
           // 拉取失败时按非 Opus 保守估算
+          DiagnosticLogger.logError(
+            scope: 'NovelAiTools',
+            operation: 'upscaleImage.fetchAccountInfo',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       final upscaleCost = AnlasCalculator.estimateUpscaleCost(

@@ -21,7 +21,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
   @override
   void initState() {
     super.initState();
-    _refreshExportFolderName();
+    unawaited(_refreshExportFolderName());
   }
 
   Future<void> _refreshExportFolderName() async {
@@ -237,7 +237,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
   @override
   void initState() {
     super.initState();
-    _refreshDictInfo();
+    unawaited(_refreshDictInfo());
   }
 
   Future<void> _refreshDictInfo() async {

@@ -358,8 +358,8 @@ class ToolCallBlock extends StatelessWidget {
                       call.name,
                       style: TextStyle(
                         fontSize: 11,
-                        fontFamily: 'monospace',
-                        fontFamilyFallback: const [AppTheme.fontFamily],
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         color: colors.textMuted,
                       ),
                     ),
@@ -368,8 +368,8 @@ class ToolCallBlock extends StatelessWidget {
                   const JsonEncoder.withIndent('  ').convert(call.arguments),
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontFamily: 'monospace',
-                    fontFamilyFallback: const [AppTheme.fontFamily],
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: colors.textSecondary,
                     height: 1.45,
                   ),
@@ -382,8 +382,8 @@ class ToolCallBlock extends StatelessWidget {
                     maxHeight: 280,
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontFamily: 'monospace',
-                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                       color: isError ? colors.error : colors.textSecondary,
                       height: 1.45,
                     ),
@@ -507,8 +507,8 @@ class ToolResultBlock extends StatelessWidget {
                 maxHeight: 320,
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontFamily: 'monospace',
-                  fontFamilyFallback: const [AppTheme.fontFamily],
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   color: message.isError ? colors.error : colors.textSecondary,
                   height: 1.45,
                 ),

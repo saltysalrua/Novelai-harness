@@ -341,7 +341,10 @@ class OpenAiChatCompletionsExecutor {
     }
 
     if (choices == null || choices.isEmpty) return;
-    final delta = choices[0]['delta'] as Map<String, dynamic>?;
+    final first = choices[0];
+    final delta = first is Map<Object?, Object?>
+        ? first['delta'] as Map<String, dynamic>?
+        : null;
     if (delta == null) return;
 
     final deltaSig = ToolCallDeltaAccumulator.extractThoughtSignature(delta);

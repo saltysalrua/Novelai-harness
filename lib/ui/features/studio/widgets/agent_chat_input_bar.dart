@@ -566,10 +566,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       _implicitMatches = const [];
     });
     _syncComposerNotifiers(serialized: '');
-    widget.viewModel.chat.sendChatMessage(
-      text,
-      images: imagesPayload,
-      suppressedImplicitLibraryKeys: suppressed,
+    unawaited(
+      widget.viewModel.chat.sendChatMessage(
+        text,
+        images: imagesPayload,
+        suppressedImplicitLibraryKeys: suppressed,
+      ),
     );
     widget.onSent?.call();
   }
@@ -600,7 +602,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.keyV) {
-      _handlePaste();
+      unawaited(_handlePaste());
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX) {
@@ -609,7 +611,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
           !sel.isCollapsed &&
           _inputController.containsMentionInRange(sel.start, sel.end)) {
         final serialized = _inputController.serializeRange(sel.start, sel.end);
-        Clipboard.setData(ClipboardData(text: serialized));
+        unawaited(Clipboard.setData(ClipboardData(text: serialized)));
         if (key == LogicalKeyboardKey.keyX) {
           _insertTextAtSelection('');
         }

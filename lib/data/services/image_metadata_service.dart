@@ -630,10 +630,19 @@ class ImageMetadataService {
       final image = decoded['image'] as Map?;
       if (image == null) return null;
 
-      final promptList = image['prompt'] as List?;
+      final promptList = image['prompt'] as List<Object?>?;
       final pos =
-          promptList?.map((p) => p['prompt'] as String?).join(', ') ?? '';
-      final neg = image['negative_prompt']?['prompt'] as String? ?? '';
+          promptList
+              ?.map(
+                (p) =>
+                    p is Map<Object?, Object?> ? p['prompt'] as String? : null,
+              )
+              .join(', ') ??
+          '';
+      final negPromptMap = image['negative_prompt'];
+      final neg = negPromptMap is Map<Object?, Object?>
+          ? negPromptMap['prompt'] as String? ?? ''
+          : '';
 
       return ImageMetadataResult(
         prompt: pos,

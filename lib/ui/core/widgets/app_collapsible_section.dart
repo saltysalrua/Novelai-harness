@@ -172,7 +172,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    Widget header =
+    final Widget header =
         widget.headerWidget ??
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,7 +197,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           ],
         );
 
-    Widget headerRow = AppTactilePressable(
+    final Widget headerRow = AppTactilePressable(
       tier: AppTactileTier.row,
       maxTiltDeg: 0.0,
       hapticTier: AppHapticTier.selection,
@@ -231,7 +231,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       ),
     );
 
-    Widget body = ClipRect(
+    final Widget body = ClipRect(
       child: AnimatedBuilder(
         animation: _bodyCurved,
         builder: (context, child) {

@@ -78,7 +78,7 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 child: listBody,
               )
-            : Container(
+            : DecoratedBox(
                 key: const ValueKey('chat_queued_messages_strip'),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,

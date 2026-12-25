@@ -439,7 +439,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
               ? colors.primary.withValues(alpha: 0.65)
               : colors.borderHover);
 
-    Widget handle = showHandle
+    final Widget handle = showHandle
         ? Center(
             child: AnimatedContainer(
               // 悬停与拖拽反馈必须瞬时生效，不对手柄尺寸和颜色做补间。

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -16,14 +18,16 @@ void showSeedSettingsMenu(
   GlobalKey buttonKey,
 ) {
   final anchorContext = buttonKey.currentContext ?? context;
-  showAnchoredPopover<void>(
-    context: anchorContext,
-    preferAbove: false,
-    gap: 4,
-    minWidth: 248,
-    maxWidth: 248,
-    maxHeight: 380,
-    builder: (_) => _SeedSettingsOverlay(viewModel: viewModel),
+  unawaited(
+    showAnchoredPopover<void>(
+      context: anchorContext,
+      preferAbove: false,
+      gap: 4,
+      minWidth: 248,
+      maxWidth: 248,
+      maxHeight: 380,
+      builder: (_) => _SeedSettingsOverlay(viewModel: viewModel),
+    ),
   );
 }
 

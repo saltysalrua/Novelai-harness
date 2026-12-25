@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -9,6 +10,7 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -367,7 +369,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final json = McpServerConfig.encodeMcpServersJson(
       widget.viewModel.mcpServers,
     );
-    Clipboard.setData(ClipboardData(text: json));
+    unawaited(Clipboard.setData(ClipboardData(text: json)));
     showAppToast(
       context,
       message: context.l10n.mcpExportJsonCopied,
@@ -567,7 +569,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                 onDragDone: (detail) {
                   _isDraggingFileNotifier.value = false;
                   if (!canAcceptDrop) return;
-                  _handleDroppedPaths(detail.files.map((f) => f.path).toList());
+                  unawaited(
+                    _handleDroppedPaths(
+                      detail.files.map((f) => f.path).toList(),
+                    ),
+                  );
                 },
                 child: dropArea,
               );

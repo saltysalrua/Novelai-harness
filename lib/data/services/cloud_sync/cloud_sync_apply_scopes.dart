@@ -446,11 +446,12 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             pref.remoteDoc != null &&
             !pref.remoteDoc!.isDeleted) {
           final remoteDoc = pref.remoteDoc!;
-          final remoteWmHash = remoteDoc.payload['watermarkConfig'] is Map
-              ? (remoteDoc.payload['watermarkConfig']['imageHash'] as String?)
+          final watermarkConfig = remoteDoc.payload['watermarkConfig'];
+          final remoteWmHash = watermarkConfig is Map<Object?, Object?>
+              ? watermarkConfig['imageHash'] as String?
               : null;
-          final remoteWmExt = remoteDoc.payload['watermarkConfig'] is Map
-              ? (remoteDoc.payload['watermarkConfig']['imageExt'] as String?)
+          final remoteWmExt = watermarkConfig is Map<Object?, Object?>
+              ? watermarkConfig['imageExt'] as String?
               : null;
           if (remoteWmHash != null &&
               remoteWmHash.length == 64 &&

@@ -152,7 +152,7 @@ class ChatImageThumbnail extends StatelessWidget {
         .round()
         .clamp(32, 512);
     final path = filePath;
-    Widget thumb = SizedBox(
+    final Widget thumb = SizedBox(
       width: size,
       height: size,
       child: AppThumbnailCard(

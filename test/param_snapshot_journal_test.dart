@@ -7,7 +7,7 @@ void main() {
     test('reset 写入基线后 stateAt 返回基线', () {
       final journal = ParamSnapshotJournal();
       final t0 = DateTime(2026, 1, 1, 10, 0, 0);
-      final baseline = const NaiGenerationParams(prompt: 'base');
+      const baseline = NaiGenerationParams(prompt: 'base');
 
       expect(journal.isEmpty, isTrue);
       journal.reset(baseline, at: t0);
@@ -24,7 +24,7 @@ void main() {
       final t1 = t0.add(const Duration(minutes: 1));
       final t2 = t0.add(const Duration(minutes: 2));
 
-      final p0 = const NaiGenerationParams(prompt: 'p0');
+      const p0 = NaiGenerationParams(prompt: 'p0');
       final p1 = p0.copyWith(steps: 10);
       final p2 = p1.copyWith(steps: 20);
 
@@ -53,7 +53,7 @@ void main() {
       final t1 = t0.add(const Duration(minutes: 1));
       final t2 = t0.add(const Duration(minutes: 2));
 
-      final p0 = const NaiGenerationParams(prompt: 'p0');
+      const p0 = NaiGenerationParams(prompt: 'p0');
       final p1 = p0.copyWith(steps: 10);
       final p2 = p1.copyWith(steps: 20);
 

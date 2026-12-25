@@ -135,7 +135,8 @@ class PromptOrganizerLogItem extends StatelessWidget {
                   timeStr,
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: colors.textMuted,
                   ),
                 ),
@@ -209,7 +210,8 @@ class PromptOrganizerLogItem extends StatelessWidget {
               timeStr,
               style: TextStyle(
                 fontSize: 10.5,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 color: colors.textMuted.withValues(alpha: 0.75),
               ),
             ),
@@ -297,7 +299,8 @@ class PromptOrganizerLogItem extends StatelessWidget {
               timeStr,
               style: TextStyle(
                 fontSize: 10.5,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 color: colors.textMuted.withValues(alpha: 0.75),
               ),
             ),
@@ -315,8 +318,10 @@ class PromptOrganizerLogItem extends StatelessWidget {
             maxHeight: 180,
             style: TextStyle(
               fontSize: 11.5,
-              fontFamily: monoBody ? 'monospace' : null,
-              fontFamilyFallback: const [AppTheme.fontFamily],
+              fontFamily: monoBody ? AppTheme.monoFontFamily : null,
+              fontFamilyFallback: monoBody
+                  ? AppTheme.monoFontFamilyFallback
+                  : null,
               color: bodyColor,
               height: 1.45,
             ),
@@ -363,7 +368,8 @@ class PromptOrganizerLogItem extends StatelessWidget {
                   timeStr,
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: colors.textMuted.withValues(alpha: 0.75),
                   ),
                 ),
@@ -437,7 +443,8 @@ class PromptOrganizerLogItem extends StatelessWidget {
             timeStr,
             style: TextStyle(
               fontSize: 10.5,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               color: colors.textMuted.withValues(alpha: 0.75),
             ),
           ),

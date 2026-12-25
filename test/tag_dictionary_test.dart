@@ -847,7 +847,11 @@ void _testEchoRpcWorkerMain(IsolateRpcInit<int> init) {
         receivePort.close();
         Isolate.current.kill(priority: Isolate.immediate);
       case 'throwUncaught':
-        Future<void>.microtask(() => throw StateError('uncaught worker boom'));
+        unawaited(
+          Future<void>.microtask(
+            () => throw StateError('uncaught worker boom'),
+          ),
+        );
       case 'exitWithoutReply':
         receivePort.close();
       case 'shutdown':

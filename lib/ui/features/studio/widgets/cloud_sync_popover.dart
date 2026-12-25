@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
@@ -53,7 +55,7 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
     super.initState();
     // 仅从本地持久化文件刷新最近历史记录（零网络请求）
     if (widget.viewModel.cloudSync.history.isEmpty) {
-      widget.viewModel.cloudSync.loadHistory();
+      unawaited(widget.viewModel.cloudSync.loadHistory());
     }
   }
 
@@ -114,10 +116,12 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
 
   void _openSettings(BuildContext context) {
     Navigator.of(context).pop();
-    SettingsDialog.show(
-      context,
-      widget.viewModel,
-      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+    unawaited(
+      SettingsDialog.show(
+        context,
+        widget.viewModel,
+        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+      ),
     );
   }
 

@@ -582,8 +582,8 @@ class AppConfig {
     List<CustomAgentTool>? customTools,
     List<McpServerConfig>? mcpServers,
   }) {
-    var updatedProviders = llmProviders ?? this.llmProviders;
-    var targetActiveId = activeLlmProviderId ?? this.activeLlmProviderId;
+    final updatedProviders = llmProviders ?? this.llmProviders;
+    final targetActiveId = activeLlmProviderId ?? this.activeLlmProviderId;
 
     return AppConfig(
       novelAiKey: novelAiKey ?? this.novelAiKey,

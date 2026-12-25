@@ -4,6 +4,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
@@ -373,7 +374,8 @@ class _AccountStatusStrip extends StatelessWidget {
                         enableBlur: false,
                         style: TextStyle(
                           fontSize: 12,
-                          fontFamily: 'monospace',
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                           fontWeight: FontWeight.w600,
                           color: colors.textPrimary,
                         ),
@@ -382,7 +384,8 @@ class _AccountStatusStrip extends StatelessWidget {
                         ' Anlas',
                         style: TextStyle(
                           fontSize: 12,
-                          fontFamily: 'monospace',
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                           fontWeight: FontWeight.w600,
                           color: colors.textPrimary,
                         ),
@@ -421,7 +424,8 @@ class _AccountStatusStrip extends StatelessWidget {
                       '${info.staminaPercent.toStringAsFixed(0)}%',
                       style: TextStyle(
                         fontSize: 11.5,
-                        fontFamily: 'monospace',
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         fontWeight: FontWeight.w600,
                         color: staminaColor,
                       ),
@@ -519,7 +523,8 @@ class _ComfyStatusRow extends StatelessWidget {
                 viewModel.config.comfyUiBaseUrl,
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontFamily: 'monospace',
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   color: colors.textSecondary,
                 ),
               ),

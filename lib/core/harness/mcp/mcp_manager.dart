@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_client.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
@@ -47,8 +48,14 @@ class McpAgentTool extends AgentTool {
           final compressed = await compressVisionImage(rawBytes);
           imageBase64 = base64Encode(compressed.bytes);
           imageMimeType = compressed.mimeType;
-        } catch (_) {
+        } catch (e, st) {
           // 图片解码失败时保留纯文本，不阻断工具返回
+          DiagnosticLogger.logError(
+            scope: 'McpManager',
+            operation: 'invokeTool.decodeImage',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       return ToolResult(

@@ -85,7 +85,8 @@ class _McpServerCard extends StatelessWidget {
                       server.endpointSummary,
                       style: TextStyle(
                         fontSize: 11,
-                        fontFamily: 'monospace',
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         color: colors.textSecondary,
                       ),
                       maxLines: 1,
@@ -171,7 +172,9 @@ class _McpServerCard extends StatelessWidget {
                               tool.exposedName,
                               style: TextStyle(
                                 fontSize: 11,
-                                fontFamily: 'monospace',
+                                fontFamily: AppTheme.monoFontFamily,
+                                fontFamilyFallback:
+                                    AppTheme.monoFontFamilyFallback,
                                 fontWeight: FontWeight.w600,
                                 color: colors.primary,
                               ),
@@ -338,7 +341,9 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                                 skill.id,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontFamily: 'monospace',
+                                  fontFamily: AppTheme.monoFontFamily,
+                                  fontFamilyFallback:
+                                      AppTheme.monoFontFamilyFallback,
                                   color: colors.textSecondary,
                                 ),
                               ),

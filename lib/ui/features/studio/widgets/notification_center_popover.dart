@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -152,7 +154,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
   }
 
   void _copyText(BuildContext context, String text) {
-    Clipboard.setData(ClipboardData(text: text));
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
     showAppToast(
       context,
       message: context.l10n.notificationCenterCopied,

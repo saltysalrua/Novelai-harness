@@ -391,9 +391,11 @@ class PromptLibraryVectorService {
       onProgress: onProgress,
     );
     _activeSync = task;
-    task.whenComplete(() {
-      if (identical(_activeSync, task)) _activeSync = null;
-    });
+    unawaited(
+      task.whenComplete(() {
+        if (identical(_activeSync, task)) _activeSync = null;
+      }),
+    );
     return task;
   }
 
