@@ -232,6 +232,7 @@ class _GenerateDockState extends State<GenerateDock> {
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
                       hapticTier: AppHapticTier.medium,
+                      focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                       enabled: isEnabled,
                       onTap: onTap,
                       child: AnimatedContainer(

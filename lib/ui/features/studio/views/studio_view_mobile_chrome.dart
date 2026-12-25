@@ -344,6 +344,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
           child: AppTactilePressable(
             tier: AppTactileTier.button,
             hapticTier: AppHapticTier.light,
+            focusBorderRadius: BorderRadius.circular(AppRadius.pill),
             onTap: isComfy
                 ? viewModel.comfyUi.refreshStatus
                 : viewModel.refreshAccountInfo,

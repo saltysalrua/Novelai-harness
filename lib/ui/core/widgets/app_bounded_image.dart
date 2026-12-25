@@ -32,8 +32,8 @@ double computeHysteresisImageLod(
 class AppBoundedImage extends StatefulWidget {
   final String? filePath;
   final Uint8List? bytes;
-  final int cacheWidth;
-  final int cacheHeight;
+  final int? cacheWidth;
+  final int? cacheHeight;
   final BoxFit fit;
   final FilterQuality filterQuality;
   final ImageFrameBuilder? frameBuilder;
@@ -42,12 +42,13 @@ class AppBoundedImage extends StatefulWidget {
     super.key,
     this.filePath,
     this.bytes,
-    required this.cacheWidth,
-    required this.cacheHeight,
+    this.cacheWidth,
+    this.cacheHeight,
     this.fit = BoxFit.contain,
     this.filterQuality = FilterQuality.low,
     this.frameBuilder,
-  }) : assert(filePath != null || bytes != null);
+  }) : assert(filePath != null || bytes != null),
+       assert(cacheWidth != null || cacheHeight != null);
 
   @override
   State<AppBoundedImage> createState() => _AppBoundedImageState();
@@ -67,7 +68,9 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
       base,
       width: widget.cacheWidth,
       height: widget.cacheHeight,
-      policy: ResizeImagePolicy.fit,
+      policy: widget.cacheWidth != null && widget.cacheHeight != null
+          ? ResizeImagePolicy.fit
+          : ResizeImagePolicy.exact,
     );
   }
 

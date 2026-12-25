@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -161,54 +163,89 @@ Future<void> showMobileBoardHistoryReferenceSheet(
           ),
         );
       }
-      return GridView.builder(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 0.85,
-        ),
-        itemCount: gallery.length,
-        itemBuilder: (_, index) {
-          final item = gallery[index];
-          final isSelected = item.id == selectedId;
-          final thumb =
-              item.thumbnailBytes ??
-              (item.bytes.isNotEmpty ? item.bytes : null);
-          return AppTactileSurface(
-            tier: AppTactileTier.card,
-            onTap: () {
-              viewModel.board.addImageNodeToBoard(item);
-              Navigator.of(sheetContext).pop();
-              showCanvasSnackBar(context, l10n.annotHistoryAddedAsReference);
-            },
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Container(
-              padding: const EdgeInsets.all(1.0),
-              decoration: BoxDecoration(
-                color: colors.mutedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+      const crossAxisCount = 3;
+      const mainAxisSpacing = 8.0;
+      const crossAxisSpacing = 8.0;
+      const childAspectRatio = 0.85;
+      const gridPadding = EdgeInsets.fromLTRB(14, 6, 14, 14);
+      final rowCount = (gallery.length + crossAxisCount - 1) ~/ crossAxisCount;
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final contentWidth = math.max(
+            0.0,
+            constraints.maxWidth - gridPadding.horizontal,
+          );
+          final tileWidth = math.max(
+            0.0,
+            (contentWidth - crossAxisSpacing * (crossAxisCount - 1)) /
+                crossAxisCount,
+          );
+          final tileHeight = tileWidth / childAspectRatio;
+          final contentHeight =
+              rowCount * tileHeight +
+              math.max(0, rowCount - 1) * mainAxisSpacing +
+              gridPadding.vertical;
+          final targetHeight = constraints.hasBoundedHeight
+              ? math.min(contentHeight, constraints.maxHeight)
+              : contentHeight;
+          return SizedBox(
+            height: targetHeight,
+            child: GridView.builder(
+              shrinkWrap: false,
+              padding: gridPadding,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                mainAxisSpacing: mainAxisSpacing,
+                crossAxisSpacing: crossAxisSpacing,
+                childAspectRatio: childAspectRatio,
               ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: isSelected ? colors.primary : colors.borderDefault,
-                  width: isSelected ? 2 : 1,
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm - 1.0),
-                child: thumb != null && thumb.isNotEmpty
-                    ? Image.memory(
-                        thumb,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        cacheWidth: 240,
-                      )
-                    : Icon(Icons.image_outlined, color: colors.textMuted),
-              ),
+              itemCount: gallery.length,
+              itemBuilder: (_, index) {
+                final item = gallery[index];
+                final isSelected = item.id == selectedId;
+                final thumb =
+                    item.thumbnailBytes ??
+                    (item.bytes.isNotEmpty ? item.bytes : null);
+                return AppTactileSurface(
+                  tier: AppTactileTier.card,
+                  onTap: () {
+                    viewModel.board.addImageNodeToBoard(item);
+                    Navigator.of(sheetContext).pop();
+                    showCanvasSnackBar(
+                      context,
+                      l10n.annotHistoryAddedAsReference,
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Container(
+                    padding: const EdgeInsets.all(1.0),
+                    decoration: BoxDecoration(
+                      color: colors.mutedBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(
+                        color: isSelected
+                            ? colors.primary
+                            : colors.borderDefault,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.sm - 1.0),
+                      child: thumb != null && thumb.isNotEmpty
+                          ? Image.memory(
+                              thumb,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              cacheWidth: 240,
+                            )
+                          : Icon(Icons.image_outlined, color: colors.textMuted),
+                    ),
+                  ),
+                );
+              },
             ),
           );
         },

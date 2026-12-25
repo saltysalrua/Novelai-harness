@@ -767,7 +767,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
               ),
             ),
           ],
-          if (parentSeries != null) ...[
+          if (parentSeries case final series?) ...[
             const SizedBox(height: 10),
             Text(
               l10n.chatLibraryMentionSwitchForm,
@@ -780,40 +780,41 @@ class MentionChipPopoverSheet extends StatelessWidget {
             const SizedBox(height: 6),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 200),
-              child: ListView(
-                shrinkWrap: true,
+              child: AppPopoverListView(
                 padding: EdgeInsets.zero,
-                children: [
-                  _LibraryMentionRow(
-                    item: MentionSuggestionItem.series(parentSeries),
-                    isHighlighted: false,
-                    isChecked: seriesGroup != null,
-                    insideSeriesView: true,
-                    onHover: () {},
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      if (seriesGroup == null) {
-                        onSwapToken(
-                          formatSeriesMentionToken(parentSeries!.name),
-                        );
-                      }
-                    },
-                  ),
-                  for (final form in parentSeries.entries)
-                    _LibraryMentionRow(
-                      item: MentionSuggestionItem.entry(form),
+                itemExtent: CharacterMentionPanel.rowHeight,
+                itemCount: series.entries.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _LibraryMentionRow(
+                      item: MentionSuggestionItem.series(series),
                       isHighlighted: false,
-                      isChecked: entry?.id == form.id,
+                      isChecked: seriesGroup != null,
                       insideSeriesView: true,
                       onHover: () {},
                       onTap: () {
                         Navigator.of(context).pop();
-                        if (entry?.id != form.id) {
-                          onSwapToken(form.title);
+                        if (seriesGroup == null) {
+                          onSwapToken(formatSeriesMentionToken(series.name));
                         }
                       },
-                    ),
-                ],
+                    );
+                  }
+                  final form = series.entries[index - 1];
+                  return _LibraryMentionRow(
+                    item: MentionSuggestionItem.entry(form),
+                    isHighlighted: false,
+                    isChecked: entry?.id == form.id,
+                    insideSeriesView: true,
+                    onHover: () {},
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (entry?.id != form.id) {
+                        onSwapToken(form.title);
+                      }
+                    },
+                  );
+                },
               ),
             ),
           ],

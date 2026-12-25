@@ -415,10 +415,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                     BorderRadius.circular(
                                                       AppRadius.sm,
                                                     ),
-                                                child: Image.memory(
-                                                  bytes,
+                                                child: AppBoundedImage(
+                                                  bytes: bytes,
                                                   fit: BoxFit.contain,
-                                                  gaplessPlayback: true,
                                                   cacheWidth: 256,
                                                 ),
                                               ),

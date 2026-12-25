@@ -134,6 +134,13 @@ class DanbooruVectorIndexService {
     });
   }
 
+  /// 内存告警或切后台时立即取消空闲回收定时器并终止常驻向量 Worker Isolate。
+  Future<void> releaseMemoryCache() {
+    _idleEvictTimer?.cancel();
+    _idleEvictTimer = null;
+    return _terminateWorker();
+  }
+
   Future<void> _terminateWorker() async {
     _workerGeneration++;
     final starting = _workerStarting;

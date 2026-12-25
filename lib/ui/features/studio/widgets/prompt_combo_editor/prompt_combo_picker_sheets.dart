@@ -74,9 +74,8 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                       ),
                     ),
                   )
-                : ListView.builder(
+                : AppPopoverListView(
                     padding: EdgeInsets.zero,
-                    shrinkWrap: true,
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final group = filtered[index];
@@ -265,9 +264,8 @@ class _LinkedEntriesMultiPickerSheetState
                       ),
                     ),
                   )
-                : ListView.builder(
+                : AppPopoverListView(
                     padding: EdgeInsets.zero,
-                    shrinkWrap: true,
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final entry = filtered[index];
