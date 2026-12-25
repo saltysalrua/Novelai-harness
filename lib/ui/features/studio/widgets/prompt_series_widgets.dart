@@ -583,6 +583,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
       width: widget.singleEntryMode ? 440 : 560,
       maxHeight: widget.singleEntryMode ? 420 : 620,
       minimalChrome: true,
+      autofocus: currentName.isNotEmpty,
       body: widget.singleEntryMode
           ? SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),

@@ -130,23 +130,32 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
         }
         final raw = _controller.value;
         final isClosing = _controller.status == AnimationStatus.reverse;
-        final sizeT =
-            (isClosing
-                    ? AppMotionCurves.morphOut.transform(raw)
-                    : AppMotionCurves.smoothOut.transform(raw))
-                .clamp(0.0, 1.0);
-        final scaleCurve = isClosing
-            ? AppMotionCurves.morphOut
-            : AppMotionCurves.tactileBounce;
-        final scaleT = scaleCurve.transform(raw);
+        final sizeT = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.smoothOut,
+          exitCurve: AppMotionCurves.morphOutReverse,
+        ).clamp(0.0, 1.0);
+        final scaleT = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.tactileBounce,
+          exitCurve: AppMotionCurves.morphOutReverse,
+        );
         final scale = widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
-        final opacity = AppMotionCurves.smoothOut
-            .transform(raw)
-            .clamp(0.0, 1.0);
+        final opacity = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.smoothOut,
+          exitCurve: AppMotionCurves.smoothOutReverse,
+        ).clamp(0.0, 1.0);
+        final alignment = widget.axis == Axis.horizontal
+            ? Alignment(widget.axisAlignment, 0.0)
+            : Alignment(0.0, widget.axisAlignment);
 
         return ClipRect(
           child: Align(
-            alignment: Alignment.center,
+            alignment: alignment,
             widthFactor: widget.axis == Axis.horizontal ? sizeT : null,
             heightFactor: widget.axis == Axis.vertical ? sizeT : null,
             child: Opacity(

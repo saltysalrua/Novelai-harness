@@ -104,15 +104,15 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       value: initialCollapsedDock ? 1.0 : 0.0,
     );
 
-    _historyOpacityCurve = CurvedAnimation(
+    _historyOpacityCurve = AppMotion.curvedAnimation(
       parent: _historyController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase.flipped,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
-    _buttonCurve = CurvedAnimation(
+    _buttonCurve = AppMotion.curvedAnimation(
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
     _buttonRevealListenable = Listenable.merge([
       _buttonController,
@@ -120,10 +120,10 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     ]);
     // 收起左侧栏时前 45% 暂缓挂载毛玻璃浮条，避免与主滑动帧争抢 BackdropFilter 合成；
     // 展开左侧栏时 90ms 急速淡出让路。
-    _collapsedDockCurve = CurvedAnimation(
+    _collapsedDockCurve = AppMotion.curvedAnimation(
       parent: _collapsedDockController,
       curve: const Interval(0.45, 1.0, curve: AppMotionCurves.smoothOut),
-      reverseCurve: AppMotionCurves.closeEase.flipped,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
 
     _cardListenable = Listenable.merge([

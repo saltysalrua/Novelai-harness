@@ -118,6 +118,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
 
     return AppDialogScaffold(
       minimalChrome: true,
+      autofocus: false,
       title: widget.title,
       width: 420,
       barrierDismissible: widget.barrierDismissible,

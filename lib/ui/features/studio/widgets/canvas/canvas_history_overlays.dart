@@ -159,12 +159,13 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
         final isClosing =
             historyController.status == AnimationStatus.reverse ||
             !targetShowSidebar;
-        // 透明度使用合成层 FadeTransition (稳态零 saveLayer)；几何缩放展开采用 segmentSnap、收起采用 closeEase
-        final geoT =
-            (isClosing
-                    ? AppMotionCurves.closeEase
-                    : AppMotionCurves.segmentSnap)
-                .transform(raw);
+        // 透明度使用合成层 FadeTransition (稳态零 saveLayer)；几何缩放展开采用 segmentSnap、收起采用翻转 closeEase
+        final geoT = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.segmentSnap,
+          exitCurve: AppMotionCurves.closeEaseReverse,
+        );
         final startScale = isClosing ? 0.95 : 0.92;
         final scale = startScale + (1.0 - startScale) * geoT;
 

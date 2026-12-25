@@ -81,10 +81,14 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
             (isComfy && widget.activeComposerTab == StudioSidebarTab.reference)
             ? StudioSidebarTab.prompts
             : widget.activeComposerTab;
+        final dividerSlotIndex = _computeMobileDockDividerSlotIndex(
+          configuredItems,
+        );
         final dividerIndex = _computeMobileDockDividerIndex(
           configuredItems,
           selectedImage,
         );
+        final showDivider = dividerIndex != null;
         final hasAnyVisibleLeftItem = configuredItems.any(
           (item) => _isMobileDockItemVisible(item, selectedImage),
         );
@@ -96,16 +100,15 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
           padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
           child: SizedBox(
             height: 40,
-            child: AppCardResize(
-              duration: AppMotionDurations.fast,
-              curve: AppMotionCurves.smoothOut,
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < configuredItems.length; i++) ...[
-                    if (dividerIndex == i)
-                      Padding(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < configuredItems.length; i++) ...[
+                  if (dividerSlotIndex == i)
+                    AppMorphVisibility(
+                      visible: showDivider,
+                      hiddenScale: 1.0,
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Container(
                           width: 1,
@@ -113,26 +116,30 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                           color: colors.borderDefault,
                         ),
                       ),
-                    _MobileDockSlotWidget(
-                      item: configuredItems[i],
-                      leadingGap: (i == 0 || dividerIndex == i) ? 0 : 1,
-                      viewModel: viewModel,
-                      selectedImage: selectedImage,
-                      isComfy: isComfy,
-                      hasActiveRef: hasActiveRef,
-                      effectiveComposerTab: effectiveComposerTab,
-                      onOpenComposer: widget.onOpenComposer,
-                      onInpaintPressed: widget.onInpaintPressed,
                     ),
-                  ],
-                  if (hasAnyVisibleLeftItem) const SizedBox(width: 5),
-                  CanvasQuickGenerateButton(
+                  _MobileDockSlotWidget(
+                    item: configuredItems[i],
+                    leadingGap: (i == 0 || dividerIndex == i) ? 0 : 1,
+                    viewModel: viewModel,
+                    selectedImage: selectedImage,
+                    isComfy: isComfy,
+                    hasActiveRef: hasActiveRef,
+                    effectiveComposerTab: effectiveComposerTab,
+                    onOpenComposer: widget.onOpenComposer,
+                    onInpaintPressed: widget.onInpaintPressed,
+                  ),
+                ],
+                if (hasAnyVisibleLeftItem) const SizedBox(width: 5),
+                AppCardResize(
+                  duration: AppMotionDurations.quick,
+                  alignment: Alignment.center,
+                  child: CanvasQuickGenerateButton(
                     viewModel: viewModel,
                     compact: true,
                     pillEmbedded: true,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -150,10 +157,7 @@ bool _isMobileDockItemVisible(
   _ => true,
 };
 
-int? _computeMobileDockDividerIndex(
-  List<MobileDockItem> configuredItems,
-  NaiGeneratedImage? selectedImage,
-) {
+int? _computeMobileDockDividerSlotIndex(List<MobileDockItem> configuredItems) {
   if (configuredItems.length < 2) return null;
   var firstAction = -1;
   for (var i = 0; i < configuredItems.length; i++) {
@@ -166,15 +170,22 @@ int? _computeMobileDockDividerIndex(
   final isPureGrouped = configuredItems
       .skip(firstAction)
       .every((e) => !e.isComposerEntry);
+  return isPureGrouped ? firstAction : null;
+}
+
+int? _computeMobileDockDividerIndex(
+  List<MobileDockItem> configuredItems,
+  NaiGeneratedImage? selectedImage,
+) {
+  final firstAction = _computeMobileDockDividerSlotIndex(configuredItems);
+  if (firstAction == null) return null;
   final hasLeftVisible = configuredItems
       .take(firstAction)
       .any((item) => _isMobileDockItemVisible(item, selectedImage));
   final hasRightVisible = configuredItems
       .skip(firstAction)
       .any((item) => _isMobileDockItemVisible(item, selectedImage));
-  return (isPureGrouped && hasLeftVisible && hasRightVisible)
-      ? firstAction
-      : null;
+  return (hasLeftVisible && hasRightVisible) ? firstAction : null;
 }
 
 class _MobileDockSlotWidget extends StatelessWidget {

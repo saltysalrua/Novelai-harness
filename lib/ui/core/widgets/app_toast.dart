@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
 export 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
 
@@ -143,25 +144,25 @@ class AppToastCard extends StatelessWidget {
                 ),
                 if (actionLabel != null && onAction != null) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  AppTactilePressable(
+                  AppTactileSurface(
                     tier: AppTactileTier.button,
                     hapticTier: AppHapticTier.light,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    hoverColor: colors.primary.withValues(alpha: 0.12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
                     semanticContainer: true,
                     semanticButton: true,
                     semanticLabel: actionLabel,
                     onTap: onAction,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Text(
-                        actionLabel!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.primary,
-                        ),
+                    child: Text(
+                      actionLabel!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
                       ),
                     ),
                   ),
@@ -323,15 +324,21 @@ class _AppToastOverlay extends StatefulWidget {
 
 class _AppToastOverlayState extends State<_AppToastOverlay>
     with SingleTickerProviderStateMixin {
+  static const Duration _minResumeGrace = Duration(milliseconds: 600);
+
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
+  final Stopwatch _timerStopwatch = Stopwatch();
   Timer? _autoDismissTimer;
+  Duration _remainingDuration = Duration.zero;
+  bool _isHovered = false;
   bool _reduceMotion = false;
   bool _dismissing = false;
 
   @override
   void initState() {
     super.initState();
+    _remainingDuration = widget.duration;
     _controller = AnimationController(
       vsync: this,
       duration: AppMotionDurations.toastOpen,
@@ -340,7 +347,7 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
     _controller.addStatusListener(_handleStatus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -356,9 +363,42 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
 
   void _startAutoTimer() {
     _autoDismissTimer?.cancel();
-    if (widget.duration > Duration.zero) {
-      _autoDismissTimer = Timer(widget.duration, dismiss);
+    _autoDismissTimer = null;
+    if (_dismissing || _isHovered || _remainingDuration <= Duration.zero) {
+      return;
     }
+    _timerStopwatch
+      ..reset()
+      ..start();
+    _autoDismissTimer = Timer(_remainingDuration, dismiss);
+  }
+
+  void _pauseAutoTimer() {
+    if (_isHovered) return;
+    _isHovered = true;
+    if (_autoDismissTimer != null) {
+      _autoDismissTimer!.cancel();
+      _autoDismissTimer = null;
+      _timerStopwatch.stop();
+      final remaining = _remainingDuration - _timerStopwatch.elapsed;
+      _remainingDuration = remaining > Duration.zero
+          ? remaining
+          : Duration.zero;
+    }
+  }
+
+  void _resumeAutoTimer() {
+    if (!_isHovered) return;
+    _isHovered = false;
+    if (_dismissing || widget.duration <= Duration.zero) {
+      return;
+    }
+    if (_remainingDuration < _minResumeGrace) {
+      _remainingDuration = widget.duration < _minResumeGrace
+          ? widget.duration
+          : _minResumeGrace;
+    }
+    _startAutoTimer();
   }
 
   void _handleStatus(AnimationStatus status) {
@@ -371,6 +411,8 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
     if (_dismissing || !mounted) return;
     _dismissing = true;
     _autoDismissTimer?.cancel();
+    _autoDismissTimer = null;
+    _timerStopwatch.stop();
     if (_reduceMotion) {
       widget.onDismissed();
       return;
@@ -394,6 +436,7 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
   @override
   void dispose() {
     _autoDismissTimer?.cancel();
+    _timerStopwatch.stop();
     _controller.removeStatusListener(_handleStatus);
     _curved.dispose();
     _controller.dispose();
@@ -451,7 +494,14 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
         ignoring: false,
         child: Align(
           alignment: widget.alignment,
-          child: Padding(padding: widget.margin, child: animatedCard),
+          child: Padding(
+            padding: widget.margin,
+            child: MouseRegion(
+              onEnter: (_) => _pauseAutoTimer(),
+              onExit: (_) => _resumeAutoTimer(),
+              child: animatedCard,
+            ),
+          ),
         ),
       ),
     );
@@ -554,8 +604,13 @@ class _AppBannerStackState extends State<AppBannerStack> {
     }
     _lastVisible = List<AppBannerItem>.of(nextVisible);
     if (_lastVisible.isEmpty && _exitingBanners.isEmpty) {
-      _isSpread = false;
+      _setSpread(false);
     }
+  }
+
+  void _setSpread(bool spread) {
+    _isSpread = spread;
+    widget.controller?.setAutoDismissPaused(spread);
   }
 
   void _removeExiting(String id) {
@@ -563,7 +618,7 @@ class _AppBannerStackState extends State<AppBannerStack> {
     if (_exitingBanners.remove(id) != null) {
       setState(() {
         if (_lastVisible.isEmpty && _exitingBanners.isEmpty) {
-          _isSpread = false;
+          _setSpread(false);
         }
       });
     }
@@ -583,7 +638,7 @@ class _AppBannerStackState extends State<AppBannerStack> {
     if (_reduceMotion && _exitingBanners.isNotEmpty) {
       _exitingBanners.clear();
       if (_resolveVisibleItems().isEmpty) {
-        _isSpread = false;
+        _setSpread(false);
       }
     }
   }
@@ -592,14 +647,19 @@ class _AppBannerStackState extends State<AppBannerStack> {
   void didUpdateWidget(covariant AppBannerStack oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.setAutoDismissPaused(false);
       oldWidget.controller?.removeListener(_onControllerChanged);
       widget.controller?.addListener(_onControllerChanged);
+      if (_isSpread) {
+        widget.controller?.setAutoDismissPaused(true);
+      }
     }
     _syncVisibleSnapshot(_resolveVisibleItems());
   }
 
   @override
   void dispose() {
+    widget.controller?.setAutoDismissPaused(false);
     widget.controller?.removeListener(_onControllerChanged);
     super.dispose();
   }
@@ -631,7 +691,9 @@ class _AppBannerStackState extends State<AppBannerStack> {
       }
     }
     if (visible.isEmpty && _exitingBanners.isEmpty) {
-      _isSpread = false;
+      if (_isSpread) {
+        _setSpread(false);
+      }
       return const SizedBox.shrink();
     }
 
@@ -652,8 +714,8 @@ class _AppBannerStackState extends State<AppBannerStack> {
       ..sort((a, b) => b.depth.compareTo(a.depth));
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _isSpread = true),
-      onExit: (_) => setState(() => _isSpread = false),
+      onEnter: (_) => setState(() => _setSpread(true)),
+      onExit: (_) => setState(() => _setSpread(false)),
       child: AnimatedContainer(
         duration: animDuration,
         curve: AppMotionCurves.smoothOut,
