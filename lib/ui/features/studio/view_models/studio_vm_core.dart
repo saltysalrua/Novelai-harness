@@ -105,6 +105,17 @@ mixin _StudioCore on ChangeNotifier {
   /// 待整理区后台整理实时日志通知器 (直接指向 [inboxOrganizer])
   Listenable get inboxOrganizerNotifier => inboxOrganizer;
 
+  /// 待整理区后台整理粗粒度状态通知器（运行态、状态文案、模型名、有无日志）
+  Listenable get inboxOrganizerStatusNotifier =>
+      inboxOrganizer.statusListenable;
+
+  /// 待整理区后台整理已提交日志列表通知器
+  Listenable get inboxOrganizerLogsNotifier => inboxOrganizer.logsListenable;
+
+  /// 待整理区后台整理实时流式增量通知器（60ms 节流）
+  Listenable get inboxOrganizerLiveStreamNotifier =>
+      inboxOrganizer.liveStreamListenable;
+
   AppConfig _config = const AppConfig();
 
   /// 工作台参数、多角色与参考引导独立领域控制器

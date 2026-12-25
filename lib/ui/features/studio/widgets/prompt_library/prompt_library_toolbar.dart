@@ -494,19 +494,19 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
   }
 
   Widget _buildOrganizerStatusOrLogs(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.viewModel.inboxOrganizerNotifier,
-      builder: (context, _) {
-        final vm = widget.viewModel;
-        final colors = context.colors;
-        final l10n = context.l10n;
-        final showRunningBanner =
-            !_showOrganizerLogs && vm.inboxOrganizer.isOrganizing;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppPanelReveal(
+    final vm = widget.viewModel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListenableBuilder(
+          listenable: vm.inboxOrganizerStatusNotifier,
+          builder: (context, _) {
+            final colors = context.colors;
+            final l10n = context.l10n;
+            final showRunningBanner =
+                !_showOrganizerLogs && vm.inboxOrganizer.isOrganizing;
+            return AppPanelReveal(
               visible: showRunningBanner,
               openDuration: AppMotionDurations.fast,
               closeDuration: AppMotionDurations.quick,
@@ -585,22 +585,22 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   ],
                 ),
               ),
-            ),
-            AppPanelReveal(
-              visible: _showOrganizerLogs,
-              openDuration: AppMotionDurations.fast,
-              closeDuration: AppMotionDurations.quick,
-              slideOffset: AppMotionDistances.base,
-              enableBlur: false,
-              maintainState: false,
-              child: PromptInboxOrganizerLogPanel(
-                viewModel: vm,
-                onClose: () => _mutateState(() => _showOrganizerLogs = false),
-              ),
-            ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+        AppPanelReveal(
+          visible: _showOrganizerLogs,
+          openDuration: AppMotionDurations.fast,
+          closeDuration: AppMotionDurations.quick,
+          slideOffset: AppMotionDistances.base,
+          enableBlur: false,
+          maintainState: false,
+          child: PromptInboxOrganizerLogPanel(
+            viewModel: vm,
+            onClose: () => _mutateState(() => _showOrganizerLogs = false),
+          ),
+        ),
+      ],
     );
   }
 }
