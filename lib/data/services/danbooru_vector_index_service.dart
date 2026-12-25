@@ -476,9 +476,16 @@ class DanbooruVectorIndexService {
           )
         : math.max(limit, 20);
 
-    final queryVecs = <Float32List>[];
-    for (final seg in segments) {
-      final qVec = await _embeddingService.embedQuery(seg, config: config);
+    final queryVecs = await _embeddingService.embedQueries(
+      segments,
+      config: config,
+    );
+    if (queryVecs.length != segments.length) {
+      throw SemanticSearchException(
+        'Embedding 返回条数不匹配：期望 ${segments.length}，实际 ${queryVecs.length}',
+      );
+    }
+    for (final qVec in queryVecs) {
       if (qVec.length != info.dimensions) {
         throw SemanticSearchException(
           '向量维度不匹配：本地底包为 ${info.dimensions} 维'
@@ -486,7 +493,6 @@ class DanbooruVectorIndexService {
           '当前 Embedding 输出 ${qVec.length} 维',
         );
       }
-      queryVecs.add(qVec);
     }
 
     // 确保 worker 仍在运行（若期间发生意外退出或空闲淘汰则自动重新加载）
