@@ -38,12 +38,36 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
   late final SmoothWheelScrollController _detailScroll =
       SmoothWheelScrollController();
 
+  int _cachedRecordIndex = -1;
+  _DiffFilter? _cachedFilter;
+  ({int upload, int download, int delete, int skip}) _cachedCounts = (
+    upload: 0,
+    download: 0,
+    delete: 0,
+    skip: 0,
+  );
+  List<CloudSyncDiffItem> _cachedFiltered = const [];
+  List<CloudSyncDiffItem> _cachedExpandableFiltered = const [];
+  List<_DiffListRow> _cachedRows = const [];
+
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.history.isEmpty
         ? 0
         : widget.initialIndex.clamp(0, widget.history.length - 1);
+  }
+
+  @override
+  void didUpdateWidget(covariant CloudSyncHistoryDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.history != widget.history) {
+      _selectedIndex = widget.history.isEmpty
+          ? 0
+          : _selectedIndex.clamp(0, widget.history.length - 1);
+      _cachedRecordIndex = -1;
+      _cachedFilter = null;
+    }
   }
 
   @override
@@ -59,10 +83,96 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     setState(() {
       _selectedIndex = index;
       _filter = _DiffFilter.all;
+      _cachedRecordIndex = -1;
+      _cachedFilter = null;
     });
     if (_detailScroll.hasClients) {
       _detailScroll.jumpTo(0);
     }
+  }
+
+  void _ensureDetailCache(int safeIdx, CloudSyncHistoryRecord selected) {
+    if (_cachedRecordIndex == safeIdx && _cachedFilter == _filter) return;
+    final items = selected.items;
+    if (_cachedRecordIndex != safeIdx) {
+      var upload = 0;
+      var download = 0;
+      var delete = 0;
+      var skip = 0;
+      for (final i in items) {
+        final res = i.appliedResolution;
+        if (res == CloudSyncResolution.skip) {
+          skip++;
+        } else if (res == CloudSyncResolution.keepLocal) {
+          if (i.action == CloudSyncDiffAction.deleteRemote) {
+            delete++;
+          } else {
+            upload++;
+          }
+        } else if (res == CloudSyncResolution.keepRemote) {
+          if (i.action == CloudSyncDiffAction.deleteLocal) {
+            delete++;
+          } else {
+            download++;
+          }
+        }
+      }
+      _cachedCounts = (
+        upload: upload,
+        download: download,
+        delete: delete,
+        skip: skip,
+      );
+    }
+
+    final filtered = items
+        .where((item) {
+          final res = item.appliedResolution ?? item.defaultResolution;
+          return switch (_filter) {
+            _DiffFilter.all => true,
+            _DiffFilter.conflict => item.isConflict,
+            _DiffFilter.upload =>
+              res == CloudSyncResolution.keepLocal &&
+                  item.action != CloudSyncDiffAction.deleteRemote,
+            _DiffFilter.download =>
+              res == CloudSyncResolution.keepRemote &&
+                  item.action != CloudSyncDiffAction.deleteLocal,
+            _DiffFilter.delete =>
+              (res == CloudSyncResolution.keepLocal &&
+                      item.action == CloudSyncDiffAction.deleteRemote) ||
+                  (res == CloudSyncResolution.keepRemote &&
+                      item.action == CloudSyncDiffAction.deleteLocal),
+            _DiffFilter.skipped => res == CloudSyncResolution.skip,
+          };
+        })
+        .toList(growable: false);
+
+    final expandableFiltered = [
+      for (final item in filtered)
+        if (_itemHasDetails(item)) item,
+    ];
+
+    final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
+    for (final item in filtered) {
+      grouped.putIfAbsent(item.scope, () => []).add(item);
+    }
+
+    final rows = <_DiffListRow>[];
+    for (final scope in CloudSyncScope.orderedAll) {
+      final scopeItems = grouped[scope];
+      if (scopeItems == null || scopeItems.isEmpty) continue;
+      rows.add(_DiffScopeHeaderRow(scope, scopeItems.length));
+      for (final item in scopeItems) {
+        rows.add(_DiffItemRow('${selected.id}:${item.id}', item));
+      }
+      rows.add(_DiffSpacerRow('spacer:${selected.id}:${scope.id}'));
+    }
+
+    _cachedRecordIndex = safeIdx;
+    _cachedFilter = _filter;
+    _cachedFiltered = filtered;
+    _cachedExpandableFiltered = expandableFiltered;
+    _cachedRows = rows;
   }
 
   @override
@@ -110,7 +220,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
               border: Border.all(color: colors.borderSubtle),
             ),
             clipBehavior: Clip.antiAlias,
-            child: _buildDetailPane(context, selected),
+            child: _buildDetailPane(context, safeIdx, selected),
           );
 
           if (isNarrow) {
@@ -307,75 +417,25 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
 
   Widget _buildDetailPane(
     BuildContext context,
+    int safeIdx,
     CloudSyncHistoryRecord selected,
   ) {
     final l10n = context.l10n;
     final colors = context.colors;
     final items = selected.items;
+    _ensureDetailCache(safeIdx, selected);
 
-    final uploadCount = items
-        .where(
-          (i) =>
-              i.appliedResolution == CloudSyncResolution.keepLocal &&
-              i.action != CloudSyncDiffAction.deleteRemote,
-        )
-        .length;
-    final downloadCount = items
-        .where(
-          (i) =>
-              i.appliedResolution == CloudSyncResolution.keepRemote &&
-              i.action != CloudSyncDiffAction.deleteLocal,
-        )
-        .length;
-    final deleteCount = items
-        .where(
-          (i) =>
-              (i.appliedResolution == CloudSyncResolution.keepLocal &&
-                  i.action == CloudSyncDiffAction.deleteRemote) ||
-              (i.appliedResolution == CloudSyncResolution.keepRemote &&
-                  i.action == CloudSyncDiffAction.deleteLocal),
-        )
-        .length;
-    final skippedCount = items
-        .where((i) => i.appliedResolution == CloudSyncResolution.skip)
-        .length;
-
-    final filtered = items
-        .where((item) {
-          final res = item.appliedResolution ?? item.defaultResolution;
-          return switch (_filter) {
-            _DiffFilter.all => true,
-            _DiffFilter.conflict => item.isConflict,
-            _DiffFilter.upload =>
-              res == CloudSyncResolution.keepLocal &&
-                  item.action != CloudSyncDiffAction.deleteRemote,
-            _DiffFilter.download =>
-              res == CloudSyncResolution.keepRemote &&
-                  item.action != CloudSyncDiffAction.deleteLocal,
-            _DiffFilter.delete =>
-              (res == CloudSyncResolution.keepLocal &&
-                      item.action == CloudSyncDiffAction.deleteRemote) ||
-                  (res == CloudSyncResolution.keepRemote &&
-                      item.action == CloudSyncDiffAction.deleteLocal),
-            _DiffFilter.skipped => res == CloudSyncResolution.skip,
-          };
-        })
-        .toList(growable: false);
-
-    final expandableFiltered = [
-      for (final item in filtered)
-        if (_itemHasDetails(item)) item,
-    ];
+    final uploadCount = _cachedCounts.upload;
+    final downloadCount = _cachedCounts.download;
+    final deleteCount = _cachedCounts.delete;
+    final skippedCount = _cachedCounts.skip;
+    final filtered = _cachedFiltered;
+    final expandableFiltered = _cachedExpandableFiltered;
     final allExpanded =
         expandableFiltered.isNotEmpty &&
         expandableFiltered.every(
           (i) => _expandedIds.contains('${selected.id}:${i.id}'),
         );
-
-    final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
-    for (final item in filtered) {
-      grouped.putIfAbsent(item.scope, () => []).add(item);
-    }
 
     final totalDeleted =
         selected.deletedLocalCount + selected.deletedRemoteCount;
@@ -527,38 +587,47 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                         : l10n.cloudSyncDiffNoMatchingItems,
                   ),
                 )
-              : ListView(
+              : ListView.builder(
                   controller: _detailScroll,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  children: [
-                    for (final scope in CloudSyncScope.orderedAll)
-                      if (grouped.containsKey(scope)) ...[
+                  itemCount: _cachedRows.length,
+                  itemBuilder: (context, index) {
+                    final row = _cachedRows[index];
+                    return switch (row) {
+                      _DiffConflictHeaderRow(:final count) => _ScopeGroupHeader(
+                        key: ValueKey<String>(row.rowKey),
+                        title: l10n.cloudSyncDiffActionConflict,
+                        icon: Icons.warning_amber_rounded,
+                        accentColor: colors.warning,
+                        count: count,
+                      ),
+                      _DiffScopeHeaderRow(:final scope, :final count) =>
                         _ScopeGroupHeader(
+                          key: ValueKey<String>(row.rowKey),
                           title: cloudSyncScopeLabel(l10n, scope),
                           icon: cloudSyncScopeIcon(scope),
-                          count: grouped[scope]!.length,
+                          count: count,
                         ),
-                        for (final item in grouped[scope]!)
-                          _DiffItemCard(
-                            item: item,
-                            resolution:
-                                item.appliedResolution ??
-                                item.defaultResolution,
-                            expanded: _expandedIds.contains(
-                              '${selected.id}:${item.id}',
-                            ),
-                            interactive: false,
-                            onToggleExpand: () => setState(() {
-                              final key = '${selected.id}:${item.id}';
-                              if (!_expandedIds.remove(key)) {
-                                _expandedIds.add(key);
-                              }
-                            }),
-                            onResolutionChanged: (_) {},
-                          ),
-                        const SizedBox(height: 10),
-                      ],
-                  ],
+                      _DiffItemRow(:final item) => _DiffItemCard(
+                        key: ValueKey<String>(row.rowKey),
+                        item: item,
+                        resolution:
+                            item.appliedResolution ?? item.defaultResolution,
+                        expanded: _expandedIds.contains(row.rowKey),
+                        interactive: false,
+                        onToggleExpand: () => setState(() {
+                          if (!_expandedIds.remove(row.rowKey)) {
+                            _expandedIds.add(row.rowKey);
+                          }
+                        }),
+                        onResolutionChanged: (_) {},
+                      ),
+                      _DiffSpacerRow() => SizedBox(
+                        key: ValueKey<String>(row.rowKey),
+                        height: 10,
+                      ),
+                    };
+                  },
                 ),
         ),
       ],

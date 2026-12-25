@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
@@ -27,6 +28,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mcp_server_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
@@ -703,6 +705,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
       builder: (context, _, _) {
         final servers = widget.viewModel.mcpServers;
         final totalTools = widget.viewModel.discoveredMcpTools.length;
+        final isAnyConnecting = servers.any(
+          (server) =>
+              widget.viewModel.mcpServerState(server.id).status ==
+              McpConnectionStatus.connecting,
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,8 +744,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                       icon: Icons.refresh_rounded,
                       label: l10n.mcpReconnectAll,
                       height: SettingsMetrics.toolbarHeight,
-                      onPressed: () =>
-                          widget.viewModel.reconnectAllMcpServers(),
+                      isLoading: isAnyConnecting,
+                      onPressed: isAnyConnecting
+                          ? null
+                          : () => widget.viewModel.reconnectAllMcpServers(),
                     ),
                   ],
                 ],

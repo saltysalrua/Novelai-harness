@@ -9957,6 +9957,24 @@ abstract class AppLocalizations {
   /// **'放弃更改'**
   String get settingsDiscardChanges;
 
+  /// No description provided for @settingsUnsavedChangesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未保存的更改'**
+  String get settingsUnsavedChangesTitle;
+
+  /// No description provided for @settingsUnsavedChangesMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前有未保存的设置更改，确定放弃并关闭吗？'**
+  String get settingsUnsavedChangesMessage;
+
+  /// No description provided for @settingsKeepEditing.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续编辑'**
+  String get settingsKeepEditing;
+
   /// No description provided for @libraryInboxOrganizerThinkingEffortTitle.
   ///
   /// In zh, this message translates to:

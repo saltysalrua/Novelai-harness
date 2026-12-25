@@ -5796,6 +5796,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDiscardChanges => 'Discard';
 
   @override
+  String get settingsUnsavedChangesTitle => 'Unsaved Changes';
+
+  @override
+  String get settingsUnsavedChangesMessage =>
+      'You have unsaved settings changes. Discard them and close?';
+
+  @override
+  String get settingsKeepEditing => 'Keep Editing';
+
+  @override
   String get libraryInboxOrganizerThinkingEffortTitle => 'Thinking Effort';
 
   @override

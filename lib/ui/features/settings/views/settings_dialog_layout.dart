@@ -43,7 +43,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
               tooltip: l10n.close,
               onTap: () {
                 Tooltip.dismissAllToolTips();
-                Navigator.of(context).pop();
+                _handleExitRequest();
               },
             ),
           ),
@@ -110,7 +110,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 onTap: () {
                   Tooltip.dismissAllToolTips();
-                  Navigator.of(context).pop();
+                  _handleExitRequest();
                 },
               ),
             )
