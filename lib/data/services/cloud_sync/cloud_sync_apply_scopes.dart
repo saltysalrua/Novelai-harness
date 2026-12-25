@@ -26,9 +26,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         updatedDigests.addAll(pl.currentDigests);
       }
 
+      final scopeRecorded = _recordedItemsFor(CloudSyncScope.promptLibrary);
       for (final pItem in pl.items) {
         final res = resolveFor(pItem.diffItem);
-        recordedItems.add(pItem.diffItem.copyWith(appliedResolution: res));
+        scopeRecorded.add(pItem.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
           if (pItem.diffItem.isConflict) skippedConflicts++;
           if (pItem.remoteRecord != null) hadSkippedRemote = true;
@@ -150,7 +151,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             pl.repairPreviews.isNotEmpty ||
             deletedLocalIds.isNotEmpty ||
             mode == PromptLibrarySyncMode.forcePull;
-        postDownloadApplies.add((downloadedMap) async {
+        nonConfigPostDownloadApplies[CloudSyncScope
+            .promptLibrary] = (downloadedMap) async {
           final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
             pl.hashCache,
           );
@@ -231,33 +233,55 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                 hashToLocalPath: pathMap,
               );
           final finalEntries = [...prepended, ...merged];
-          final finalPathHashes = await service._collectLocalPathHashes(
-            finalEntries.expand((e) => e.managedImagePaths).toSet(),
-            hashCache,
-          );
+          final skippedEntryIds = <String>{
+            for (final i in pl.items)
+              if (resolveFor(i.diffItem) == CloudSyncResolution.skip) i.entryId,
+          };
+          final dirtyEntries = <PromptComboEntry>[];
           final recomputed = <String, String>{};
           for (final e in finalEntries) {
-            final wasSkipped = pl.items.any(
-              (i) =>
-                  i.entryId == e.id &&
-                  resolveFor(i.diffItem) == CloudSyncResolution.skip,
-            );
-            if (wasSkipped && pl.prevDigests.containsKey(e.id)) {
+            if (skippedEntryIds.contains(e.id) &&
+                pl.prevDigests.containsKey(e.id)) {
               recomputed[e.id] = pl.prevDigests[e.id]!;
               continue;
             }
-            recomputed[e.id] = CloudSyncCodecs.stableJsonDigest(
-              RemotePromptEntryRecord.fromLocalEntry(
-                e,
-                previewHash: e.previewImagePath != null
-                    ? finalPathHashes[e.previewImagePath!.trim()]?.hash
-                    : null,
-                previewExt: e.previewImagePath != null
-                    ? finalPathHashes[e.previewImagePath!.trim()]?.ext
-                    : null,
-                pathHashes: finalPathHashes,
-              ).toJson(),
-            );
+            final isModified =
+                pulledById.containsKey(e.id) || repairById.containsKey(e.id);
+            final cachedDigest = pl.currentDigests[e.id];
+            if (!isModified && cachedDigest != null) {
+              recomputed[e.id] = cachedDigest;
+              continue;
+            }
+            dirtyEntries.add(e);
+          }
+
+          if (dirtyEntries.isNotEmpty) {
+            final dirtyPaths = dirtyEntries
+                .expand((e) => e.managedImagePaths)
+                .toSet();
+            final dirtyPathHashes = dirtyPaths.isEmpty
+                ? const <String, LocalPreviewHashInfo>{}
+                : await service._collectLocalPathHashes(dirtyPaths, hashCache);
+            final mergedPathHashes = <String, LocalPreviewHashInfo>{
+              ...pl.localPathHashes,
+              ...dirtyPathHashes,
+            };
+            final dirtyPayloads = <String, Object?>{
+              for (final e in dirtyEntries)
+                e.id: RemotePromptEntryRecord.fromLocalEntry(
+                  e,
+                  previewHash: e.previewImagePath != null
+                      ? mergedPathHashes[e.previewImagePath!.trim()]?.hash
+                      : null,
+                  previewExt: e.previewImagePath != null
+                      ? mergedPathHashes[e.previewImagePath!.trim()]?.ext
+                      : null,
+                  pathHashes: mergedPathHashes,
+                ).toJson(),
+            };
+            final computedDirty =
+                await CloudSyncCodecs.stableJsonDigestBatchAsync(dirtyPayloads);
+            recomputed.addAll(computedDirty);
           }
           nextDigests[scopeId] = recomputed;
           await service._library.applySyncOutcome(
@@ -272,7 +296,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
               ),
             ),
           );
-        });
+        };
       } else if (toPush.isNotEmpty) {
         nextDigests[scopeId] = updatedDigests;
       }
@@ -289,7 +313,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         mode: mode,
         nowUtc: nowUtc,
         resolveFor: resolveFor,
-        recordedItems: recordedItems,
+        recordedItems: _recordedItemsFor(CloudSyncScope.promptInbox),
         onSkippedConflict: () => skippedConflicts++,
       );
       if (resolved.toPush.isNotEmpty ||
@@ -327,61 +351,62 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           resolved.deletedLocalKeys.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePull) {
         inboxChanged = true;
-        postDownloadApplies.add((downloadedMap) async {
-          final pathMap = Map<String, String>.from(ib.hashToLocalPath);
-          for (final doc in resolved.pulledActive) {
-            final h = doc.payload['imageHash'] as String?;
-            if (h == null || h.length != 64 || pathMap.containsKey(h)) {
-              continue;
-            }
-            final bytes = downloadedMap[h];
-            if (bytes == null || bytes.isEmpty) continue;
-            final ext = CloudSyncService._detectExt(
-              bytes,
-              neededDownloadBlobs[h],
-            );
-            final saved = await service._library.savePreviewImageBytes(
-              bytes,
-              extension: ext,
-              prefix: 'inbox',
-            );
-            if (saved != null) pathMap[h] = saved;
-          }
-          final pulledMap = {
-            for (final d in resolved.pulledActive) d.docKey: d,
-          };
-          final finalItems = <PromptInboxItem>[];
-          final seenIds = <String>{};
-          for (final local in ib.localInbox) {
-            if (resolved.deletedLocalKeys.contains(local.id)) continue;
-            seenIds.add(local.id);
-            final pulled = pulledMap[local.id];
-            if (pulled != null) {
-              final h = pulled.payload['imageHash'] as String?;
-              finalItems.add(
-                CloudSyncCodecs.decodeInboxItem(
-                  pulled.payload,
-                  resolvedImagePath: h != null ? pathMap[h] : null,
-                ),
-              );
-            } else {
-              finalItems.add(local);
-            }
-          }
-          for (final d in resolved.pulledActive) {
-            if (!seenIds.add(d.docKey)) continue;
-            final h = d.payload['imageHash'] as String?;
-            finalItems.insert(
-              0,
-              CloudSyncCodecs.decodeInboxItem(
-                d.payload,
-                resolvedImagePath: h != null ? pathMap[h] : null,
-              ),
-            );
-          }
-          await service._library.applyInboxSyncOutcome(finalItems);
-          nextDigests[scopeId] = resolved.nextDigests;
-        });
+        nonConfigPostDownloadApplies[CloudSyncScope.promptInbox] =
+            (downloadedMap) async {
+              final pathMap = Map<String, String>.from(ib.hashToLocalPath);
+              for (final doc in resolved.pulledActive) {
+                final h = doc.payload['imageHash'] as String?;
+                if (h == null || h.length != 64 || pathMap.containsKey(h)) {
+                  continue;
+                }
+                final bytes = downloadedMap[h];
+                if (bytes == null || bytes.isEmpty) continue;
+                final ext = CloudSyncService._detectExt(
+                  bytes,
+                  neededDownloadBlobs[h],
+                );
+                final saved = await service._library.savePreviewImageBytes(
+                  bytes,
+                  extension: ext,
+                  prefix: 'inbox',
+                );
+                if (saved != null) pathMap[h] = saved;
+              }
+              final pulledMap = {
+                for (final d in resolved.pulledActive) d.docKey: d,
+              };
+              final finalItems = <PromptInboxItem>[];
+              final seenIds = <String>{};
+              for (final local in ib.localInbox) {
+                if (resolved.deletedLocalKeys.contains(local.id)) continue;
+                seenIds.add(local.id);
+                final pulled = pulledMap[local.id];
+                if (pulled != null) {
+                  final h = pulled.payload['imageHash'] as String?;
+                  finalItems.add(
+                    CloudSyncCodecs.decodeInboxItem(
+                      pulled.payload,
+                      resolvedImagePath: h != null ? pathMap[h] : null,
+                    ),
+                  );
+                } else {
+                  finalItems.add(local);
+                }
+              }
+              for (final d in resolved.pulledActive) {
+                if (!seenIds.add(d.docKey)) continue;
+                final h = d.payload['imageHash'] as String?;
+                finalItems.insert(
+                  0,
+                  CloudSyncCodecs.decodeInboxItem(
+                    d.payload,
+                    resolvedImagePath: h != null ? pathMap[h] : null,
+                  ),
+                );
+              }
+              await service._library.applyInboxSyncOutcome(finalItems);
+              nextDigests[scopeId] = resolved.nextDigests;
+            };
       } else if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         nextDigests[scopeId] = resolved.nextDigests;
@@ -401,7 +426,9 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       if (pref.item != null) {
         final prefItem = pref.item!;
         final res = resolveFor(prefItem.diffItem);
-        recordedItems.add(prefItem.diffItem.copyWith(appliedResolution: res));
+        _recordedItemsFor(
+          CloudSyncScope.preferences,
+        ).add(prefItem.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
           if (prefItem.diffItem.isConflict) skippedConflicts++;
           if (pref.remoteDoc != null) hadSkippedRemote = true;
@@ -442,7 +469,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           configChanged = true;
           pushed = 1;
           pulled = 1;
-          postDownloadApplies.add((downloadedMap) async {
+          configPostDownloadApplies[CloudSyncScope
+              .preferences] = (downloadedMap) async {
             String? savedWmPath;
             Uint8List? savedWmBytes;
             if (mergedWmHash != null && mergedWmHash.length == 64) {
@@ -474,7 +502,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             };
             nextUpdatedAt['$scopeId:main'] = pushTs.toIso8601String();
             recordBaseDocPayload(scopeId, 'main', mergedPayload);
-          });
+          };
         } else if (res == CloudSyncResolution.keepLocal) {
           final pushTs = _ensurePushTimestampBeatsRemote(
             nowUtc,
@@ -515,7 +543,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           }
           configChanged = true;
           pulled = 1;
-          postDownloadApplies.add((downloadedMap) async {
+          configPostDownloadApplies[CloudSyncScope
+              .preferences] = (downloadedMap) async {
             String? savedWmPath;
             Uint8List? savedWmBytes;
             if (remoteWmHash != null && remoteWmHash.length == 64) {
@@ -548,7 +577,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             nextUpdatedAt['$scopeId:main'] = remoteDoc.updatedAt
                 .toIso8601String();
             recordBaseDocPayload(scopeId, 'main', remoteDoc.payload);
-          });
+          };
         }
       } else {
         recordBaseDocPayload(scopeId, 'main', pref.localPayload);
@@ -575,7 +604,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         mode: mode,
         nowUtc: nowUtc,
         resolveFor: resolveFor,
-        recordedItems: recordedItems,
+        recordedItems: _recordedItemsFor(CloudSyncScope.agentBundle),
         onSkippedConflict: () => skippedConflicts++,
       );
 
@@ -675,7 +704,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           resolved.deletedLocalKeys.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePull) {
         configChanged = true;
-        postDownloadApplies.add((downloadedMap) async {
+        configPostDownloadApplies[CloudSyncScope
+            .agentBundle] = (downloadedMap) async {
           final customPresetsMap = <String, AgentPreset>{
             for (final pItem in workingConfig.presets)
               if (!pItem.isBuiltin &&
@@ -804,7 +834,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             customSkills: customSkillsMap.values.toList(growable: false),
           );
           nextDigests[scopeId] = resolved.nextDigests;
-        });
+        };
       } else if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         nextDigests[scopeId] = resolved.nextDigests;
@@ -823,10 +853,14 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       final monthsToPush = <String>{};
       var hadSkippedRemote = false;
 
+      final scopeRecorded = _recordedItemsFor(CloudSyncScope.usageLedger);
+      final scopeWarnings = _warningsFor(CloudSyncScope.usageLedger);
+      final skippedMonths = <String>{};
       for (final mItem in ul.items) {
         final res = resolveFor(mItem.diffItem);
-        recordedItems.add(mItem.diffItem.copyWith(appliedResolution: res));
+        scopeRecorded.add(mItem.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
+          skippedMonths.add(mItem.month);
           if (mItem.remoteInlineBucket != null || mItem.remoteBlobDoc != null) {
             hadSkippedRemote = true;
           }
@@ -854,31 +888,28 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       }
 
       var pulledRecords = 0;
-      if (inlineToMerge.isNotEmpty ||
+      Map<String, Map<String, dynamic>> mergedBuckets;
+      if (mode == PromptLibrarySyncMode.forcePush) {
+        mergedBuckets = ul.localBuckets;
+      } else if (inlineToMerge.isNotEmpty ||
           (mode == PromptLibrarySyncMode.forcePull && remoteBlobDocs.isEmpty)) {
-        pulledRecords = await ledger.mergeMonthlyBuckets(
+        // 阶段一仅在内存中预演合并结果，避免并发阶段直接写盘留下部分落盘副作用
+        final previewed = ledger.previewMergeMonthlyBuckets(
           inlineToMerge,
           replaceAll: mode == PromptLibrarySyncMode.forcePull,
         );
-        if (pulledRecords > 0 || mode == PromptLibrarySyncMode.forcePull) {
-          ledgerChanged = true;
-        }
+        pulledRecords = previewed.changes;
+        mergedBuckets = previewed.buckets;
+      } else {
+        mergedBuckets = ledger.exportMonthlyBuckets();
       }
-
-      final mergedBuckets = mode == PromptLibrarySyncMode.forcePush
-          ? ul.localBuckets
-          : ledger.exportMonthlyBuckets();
       final toPushMonths = <CloudSyncDocumentRecord>[];
       final nextMonthDigests = Map<String, String>.from(ul.prevDigests);
 
       for (final entry in mergedBuckets.entries) {
         final key = 'month:${entry.key}';
         final digest = CloudSyncCodecs.stableJsonDigest(entry.value);
-        final wasSkipped = ul.items.any(
-          (i) =>
-              i.month == entry.key &&
-              resolveFor(i.diffItem) == CloudSyncResolution.skip,
-        );
+        final wasSkipped = skippedMonths.contains(entry.key);
         if (!wasSkipped) nextMonthDigests[key] = digest;
         if (mode == PromptLibrarySyncMode.forcePull) continue;
         if (mode == PromptLibrarySyncMode.forcePush ||
@@ -893,9 +924,9 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
               ),
             );
           } else {
-            final gzBytes = CloudSyncCodecs.gzipJson(entry.value);
+            final gzBytes = await CloudSyncCodecs.gzipJsonAsync(entry.value);
             if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-              warnings.add('账单月份 ${entry.key} 压缩后超过 8 MiB，已跳过云同步');
+              scopeWarnings.add('账单月份 ${entry.key} 压缩后超过 8 MiB，已跳过云同步');
               continue;
             }
             final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
@@ -925,32 +956,46 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         pendingPushDocs[scopeId] = toPushMonths;
       }
 
-      if (remoteBlobDocs.isNotEmpty) {
-        ledgerChanged = true;
-        postDownloadApplies.add((downloadedMap) async {
+      final needsLedgerLocalApply =
+          inlineToMerge.isNotEmpty ||
+          remoteBlobDocs.isNotEmpty ||
+          mode == PromptLibrarySyncMode.forcePull;
+      if (needsLedgerLocalApply) {
+        if (pulledRecords > 0 ||
+            remoteBlobDocs.isNotEmpty ||
+            mode == PromptLibrarySyncMode.forcePull) {
+          ledgerChanged = true;
+        }
+        nonConfigPostDownloadApplies[CloudSyncScope
+            .usageLedger] = (downloadedMap) async {
           final unpackedBuckets = <String, Map<String, dynamic>>{};
           for (final entry in remoteBlobDocs.entries) {
             final archHash = entry.value.payload['archiveBlobHash'] as String?;
             final gzBytes = archHash != null ? downloadedMap[archHash] : null;
             if (gzBytes == null) continue;
-            final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
+            final unpacked = await CloudSyncCodecs.gunzipJsonAsync(gzBytes);
             if (unpacked != null) {
               unpackedBuckets[entry.key] = unpacked;
             }
           }
-          if (unpackedBuckets.isNotEmpty ||
+          if (inlineToMerge.isNotEmpty ||
+              unpackedBuckets.isNotEmpty ||
               mode == PromptLibrarySyncMode.forcePull) {
             await ledger.mergeMonthlyBuckets({
               ...inlineToMerge,
               ...unpackedBuckets,
             }, replaceAll: mode == PromptLibrarySyncMode.forcePull);
-            final finalBuckets = ledger.exportMonthlyBuckets();
-            nextDigests[scopeId] = {
-              for (final e in finalBuckets.entries)
-                'month:${e.key}': CloudSyncCodecs.stableJsonDigest(e.value),
-            };
+            if (unpackedBuckets.isNotEmpty ||
+                (remoteBlobDocs.isNotEmpty &&
+                    mode == PromptLibrarySyncMode.forcePull)) {
+              final finalBuckets = ledger.exportMonthlyBuckets();
+              nextDigests[scopeId] = {
+                for (final e in finalBuckets.entries)
+                  'month:${e.key}': CloudSyncCodecs.stableJsonDigest(e.value),
+              };
+            }
           }
-        });
+        };
       }
 
       if (!hadSkippedRemote) nextRevisions[scopeId] = ul.remoteRev;

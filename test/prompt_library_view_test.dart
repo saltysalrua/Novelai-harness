@@ -15,7 +15,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.d
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'test_library_seeds.dart';
+import 'helpers/test_library_seeds.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

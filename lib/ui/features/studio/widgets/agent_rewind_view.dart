@@ -11,19 +11,17 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
-
-enum _CheckpointStage { kept, target, discarded }
+import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_docks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_rail_painter.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_row.dart';
 
 /// 对话历史时刻回溯视图 (桌面端无缝卡片 + 移动端 3-Shape 毛玻璃全出血时间线)
 ///
@@ -222,8 +220,6 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     );
   }
 
-  /// 移动端全出血 3-Shape 毛玻璃时间线：
-  /// 顶部无底悬浮毛玻璃返回栏 + 贯穿式时间线列表 + 底部毛玻璃回溯确认操作坞。
   Widget _buildCompactLayout(
     BuildContext context, {
     required List<ChatCheckpoint> checkpoints,
@@ -259,8 +255,6 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     ),
                   ),
           ),
-
-          // 顶部柔和渐隐遮罩 + 无底毛玻璃返回栏
           Positioned.fill(
             child: AppFloatingHeaderScrim(
               scrimHeight: topReserve + 10,
@@ -311,8 +305,6 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               ),
             ),
           ),
-
-          // 底部渐隐遮罩 + 毛玻璃回溯确认坞
           if (hasCheckpoints) ...[
             Positioned(
               left: 0,
@@ -344,10 +336,12 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildCompactFloatingDock(
-                    context,
+                  child: RewindCompactFloatingDock(
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
+                    confirming: _confirming,
+                    onCancel: widget.onBack,
+                    onConfirm: () => _confirmRewind(checkpoints),
                   ),
                 ),
               ),
@@ -358,85 +352,6 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     );
   }
 
-  Widget _buildCompactFloatingDock(
-    BuildContext context, {
-    required List<ChatCheckpoint> checkpoints,
-    required int? selectedIndex,
-  }) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-    final hasSelection = selectedIndex != null;
-    final discardedAfter = hasSelection
-        ? (checkpoints.length - 1 - selectedIndex)
-        : 0;
-
-    return AppFloatingDock(
-      surface: AppFloatingDockSurface.glassDock,
-      radius: AppRadius.xl,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppTextSwap(
-            text: hasSelection
-                ? l10n.rewindSelectedTurn(checkpoints[selectedIndex].index)
-                : l10n.rewindSelectPrompt,
-            enableBlur: false,
-            duration: AppMotionDurations.quick,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: hasSelection ? FontWeight.w700 : FontWeight.w500,
-              color: hasSelection ? colors.primary : colors.textMuted,
-            ),
-          ),
-          if (hasSelection) ...[
-            const SizedBox(height: 2),
-            Text(
-              discardedAfter > 0
-                  ? l10n.rewindDiscardSummary(discardedAfter)
-                  : l10n.rewindRestoreOnlySummary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              AppActionButton(
-                label: l10n.rewindCancelButton,
-                variant: AppActionButtonVariant.outlined,
-                height: 38,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                onPressed: _confirming ? null : widget.onBack,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: AppActionButton(
-                  icon: Icons.history_rounded,
-                  label: l10n.rewindConfirmButton,
-                  variant: AppActionButtonVariant.primary,
-                  height: 38,
-                  radius: AppRadius.pill,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  isLoading: _confirming,
-                  onPressed: hasSelection && !_confirming
-                      ? () => _confirmRewind(checkpoints)
-                      : null,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 桌面端卡片形态：无冗余顶部静态说明条，真实时间线 + 动态影响摘要底栏。
   Widget _buildDesktopLayout(
     BuildContext context, {
     required List<ChatCheckpoint> checkpoints,
@@ -444,12 +359,15 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final hasSelection = selectedIndex != null;
-    final discardedAfter = hasSelection
-        ? (checkpoints.length - 1 - selectedIndex)
-        : 0;
 
     final hasCheckpoints = checkpoints.isNotEmpty;
+    final hasSelection =
+        selectedIndex != null &&
+        selectedIndex >= 0 &&
+        selectedIndex < checkpoints.length;
+    final discardedAfter = hasSelection
+        ? checkpoints.length - 1 - selectedIndex
+        : 0;
     const double topReserve = 48.0;
     final double bottomReserve = hasSelection
         ? 104.0
@@ -484,7 +402,6 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     ),
                   ),
           ),
-
           // 顶部柔和渐隐遮罩 + 悬浮导航栏（无硬底线）
           Positioned.fill(
             child: AppFloatingHeaderScrim(
@@ -673,17 +590,21 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         final isFirst = index == 0;
         final isLast = index == checkpoints.length - 1;
         final stage = selectedIndex == null
-            ? _CheckpointStage.kept
+            ? RewindCheckpointStage.kept
             : (index < selectedIndex
-                  ? _CheckpointStage.kept
+                  ? RewindCheckpointStage.kept
                   : (index == selectedIndex
-                        ? _CheckpointStage.target
-                        : _CheckpointStage.discarded));
+                        ? RewindCheckpointStage.target
+                        : RewindCheckpointStage.discarded));
         final nextIsTarget =
             selectedIndex != null && index + 1 == selectedIndex;
         final itemKey = _itemKeys.putIfAbsent(index, GlobalKey.new);
+        final assistantRaw = cp.assistantMessage?.content ?? '';
+        final assistantText = assistantRaw.isEmpty
+            ? ''
+            : ReplyMarker.strip(assistantRaw).trim();
 
-        return _RewindTimelineRow(
+        return RewindTimelineRow(
           key: itemKey,
           checkpoint: cp,
           compact: widget.compact,
@@ -692,6 +613,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
           stage: stage,
           nextIsTarget: nextIsTarget,
           formattedTime: _formatTime(cp.userMessage.createdAt),
+          assistantText: assistantText,
           onTap: () => _handleCardTap(index, checkpoints),
         );
       },
@@ -708,391 +630,4 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       ),
     );
   }
-}
-
-/// 单条时间线轮次行：左侧自绘连续轨道节点 + 右侧柔底卡片，直观区分「保留 / 回溯目标 / 将撤回」三态。
-class _RewindTimelineRow extends StatelessWidget {
-  final ChatCheckpoint checkpoint;
-  final bool compact;
-  final bool isFirst;
-  final bool isLast;
-  final _CheckpointStage stage;
-  final bool nextIsTarget;
-  final String formattedTime;
-  final VoidCallback onTap;
-
-  const _RewindTimelineRow({
-    super.key,
-    required this.checkpoint,
-    required this.compact,
-    required this.isFirst,
-    required this.isLast,
-    required this.stage,
-    required this.nextIsTarget,
-    required this.formattedTime,
-    required this.onTap,
-  });
-
-  String _toolSummary(AppLocalizations l10n) {
-    final tools = checkpoint.toolMessages;
-    final uniqueNames = <String>[];
-    for (final msg in tools) {
-      final name = (msg.toolName ?? '').trim();
-      final label = name.isEmpty ? l10n.toolFallbackName : name;
-      if (!uniqueNames.contains(label)) {
-        uniqueNames.add(label);
-      }
-    }
-    if (uniqueNames.isEmpty) return l10n.rewindToolCallsCount(tools.length);
-    final preview = uniqueNames.take(2).join(' · ');
-    final overflow = uniqueNames.length > 2
-        ? ' +${uniqueNames.length - 2}'
-        : '';
-    return '${l10n.rewindToolCallsCount(tools.length)} · $preview$overflow';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-    final duration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
-    );
-    final isSelected = stage == _CheckpointStage.target;
-    final isDiscarded = stage == _CheckpointStage.discarded;
-    final cp = checkpoint;
-    final userText = cp.userMessage.content.trim();
-    final imageCount = cp.userMessage.images.length;
-    final assistantRaw = cp.assistantMessage?.content ?? '';
-    final assistantText = assistantRaw.isEmpty
-        ? ''
-        : ReplyMarker.strip(assistantRaw).trim();
-
-    final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
-
-    return Stack(
-      children: [
-        // 左侧时间线轨道（无需 IntrinsicHeight，零布局抖动）
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 22,
-          child: CustomPaint(
-            painter: _TimelineRailPainter(
-              isFirst: isFirst,
-              isLast: isLast,
-              stage: stage,
-              nextIsTarget: nextIsTarget,
-              primaryColor: colors.primary,
-              borderColor: colors.borderHover.withValues(alpha: 0.55),
-              mutedNodeColor: colors.textMuted.withValues(alpha: 0.55),
-              discardColor: colors.error.withValues(alpha: 0.50),
-              nodeCenterY: compact ? 21.0 : 19.0,
-            ),
-          ),
-        ),
-
-        // 右侧轮次卡片
-        Padding(
-          padding: EdgeInsets.only(left: 24, bottom: isLast ? 0 : 8),
-          child: AnimatedOpacity(
-            duration: duration,
-            curve: AppMotionCurves.smoothOut,
-            opacity: isDiscarded ? 0.48 : 1.0,
-            child: AppTactileSurface(
-              tier: AppTactileTier.card,
-              onTap: onTap,
-              borderRadius: radius,
-              focusBorderRadius: radius,
-              padding: EdgeInsets.all(compact ? 12 : 10),
-              backgroundColor: isSelected
-                  ? colors.primaryTint.withValues(alpha: 0.45)
-                  : colors.elevatedBackground,
-              hoverColor: isSelected
-                  ? colors.primaryTint.withValues(alpha: 0.45)
-                  : colors.mutedBackground.withValues(alpha: 0.72),
-              borderColor: isSelected
-                  ? colors.primary.withValues(alpha: 0.65)
-                  : colors.borderSubtle,
-              hoverBorderColor: isSelected
-                  ? colors.primary.withValues(alpha: 0.65)
-                  : colors.borderDefault,
-              borderWidth: isSelected ? 1.2 : 1.0,
-              semanticButton: true,
-              semanticSelected: isSelected,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 头部：轮次编号 + 最新标记 + 时间
-                  Row(
-                    children: [
-                      AppBadge.pill(
-                        label: '#${cp.index}',
-                        variant: isSelected
-                            ? AppBadgeVariant.primary
-                            : AppBadgeVariant.neutral,
-                        customBackgroundColor: isSelected
-                            ? colors.primary
-                            : colors.cardBackground,
-                        customForegroundColor: isSelected
-                            ? colors.onPrimary
-                            : null,
-                        fontSize: 10.5,
-                      ),
-                      if (isLast) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          l10n.rewindLatestBadge,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: colors.success,
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
-                      if (formattedTime.isNotEmpty)
-                        Text(
-                          formattedTime,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontFamily: 'monospace',
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: colors.textMuted,
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  // 用户输入文本（若存在）
-                  if (userText.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    Text(
-                      userText,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: compact ? 13 : 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                        height: 1.38,
-                      ),
-                    ),
-                  ],
-
-                  // 用户图片附件标记（纯发图轮次不再留空）
-                  if (imageCount > 0) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.cardBackground,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(color: colors.borderSubtle),
-                      ),
-                      child: AppIconLabel(
-                        leading: Icon(
-                          Icons.image_outlined,
-                          size: 12,
-                          color: colors.primary,
-                        ),
-                        label: l10n.rewindImageAttachments(imageCount),
-                        gap: 4,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // 助手回复摘要（已剥离内部 ReplyMarker）
-                  if (assistantText.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    Container(
-                      padding: const EdgeInsets.only(left: 8),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: isSelected
-                                ? colors.primary.withValues(alpha: 0.45)
-                                : colors.borderHover,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      child: Text(
-                        assistantText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 12 : 11.5,
-                          color: colors.textSecondary,
-                          height: 1.38,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  // 工具调用单行折叠摘要（彻底避免多工具徽章炸裂）
-                  if (cp.toolMessages.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    AppIconLabel(
-                      leading: Icon(
-                        Icons.build_outlined,
-                        size: 11.5,
-                        color: colors.textMuted,
-                      ),
-                      label: _toolSummary(l10n),
-                      gap: 4,
-                      style: TextStyle(fontSize: 11, color: colors.textMuted),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 时间线左轨自绘器：连接上下轮次、渲染高亮目标光晕及下游撤回虚线。
-class _TimelineRailPainter extends CustomPainter {
-  final bool isFirst;
-  final bool isLast;
-  final _CheckpointStage stage;
-  final bool nextIsTarget;
-  final Color primaryColor;
-  final Color borderColor;
-  final Color mutedNodeColor;
-  final Color discardColor;
-  final double nodeCenterY;
-
-  const _TimelineRailPainter({
-    required this.isFirst,
-    required this.isLast,
-    required this.stage,
-    required this.nextIsTarget,
-    required this.primaryColor,
-    required this.borderColor,
-    required this.mutedNodeColor,
-    required this.discardColor,
-    required this.nodeCenterY,
-  });
-
-  void _drawDashedLine(
-    Canvas canvas,
-    double x,
-    double startY,
-    double endY,
-    Paint paint,
-  ) {
-    const dash = 3.5;
-    const gap = 3.0;
-    var y = startY;
-    while (y < endY) {
-      final segEnd = (y + dash).clamp(startY, endY).toDouble();
-      canvas.drawLine(Offset(x, y), Offset(x, segEnd), paint);
-      y += dash + gap;
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = nodeCenterY.clamp(8.0, size.height - 8.0).toDouble();
-    final nodeRadius = stage == _CheckpointStage.target ? 4.2 : 3.2;
-    final gapFromNode = nodeRadius + 3.5;
-
-    // 1. 上半段连线
-    if (!isFirst && cy - gapFromNode > 0) {
-      final topPaint = Paint()
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..color = switch (stage) {
-          _CheckpointStage.kept => borderColor,
-          _CheckpointStage.target => primaryColor.withValues(alpha: 0.65),
-          _CheckpointStage.discarded => discardColor,
-        };
-      if (stage == _CheckpointStage.discarded) {
-        _drawDashedLine(canvas, cx, 0, cy - gapFromNode, topPaint);
-      } else {
-        canvas.drawLine(Offset(cx, 0), Offset(cx, cy - gapFromNode), topPaint);
-      }
-    }
-
-    // 2. 下半段连线
-    if (!isLast && cy + gapFromNode < size.height) {
-      final isCutBelow =
-          stage == _CheckpointStage.target ||
-          stage == _CheckpointStage.discarded;
-      final bottomPaint = Paint()
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..color = isCutBelow
-            ? discardColor
-            : (nextIsTarget
-                  ? primaryColor.withValues(alpha: 0.65)
-                  : borderColor);
-      if (isCutBelow) {
-        _drawDashedLine(canvas, cx, cy + gapFromNode, size.height, bottomPaint);
-      } else {
-        canvas.drawLine(
-          Offset(cx, cy + gapFromNode),
-          Offset(cx, size.height),
-          bottomPaint,
-        );
-      }
-    }
-
-    // 3. 节点圆点
-    switch (stage) {
-      case _CheckpointStage.kept:
-        canvas.drawCircle(
-          Offset(cx, cy),
-          nodeRadius,
-          Paint()..color = mutedNodeColor,
-        );
-      case _CheckpointStage.target:
-        canvas.drawCircle(
-          Offset(cx, cy),
-          8.0,
-          Paint()..color = primaryColor.withValues(alpha: 0.16),
-        );
-        canvas.drawCircle(
-          Offset(cx, cy),
-          nodeRadius,
-          Paint()..color = primaryColor,
-        );
-      case _CheckpointStage.discarded:
-        canvas.drawCircle(
-          Offset(cx, cy),
-          nodeRadius,
-          Paint()
-            ..color = discardColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TimelineRailPainter oldDelegate) =>
-      isFirst != oldDelegate.isFirst ||
-      isLast != oldDelegate.isLast ||
-      stage != oldDelegate.stage ||
-      nextIsTarget != oldDelegate.nextIsTarget ||
-      primaryColor != oldDelegate.primaryColor ||
-      borderColor != oldDelegate.borderColor ||
-      mutedNodeColor != oldDelegate.mutedNodeColor ||
-      discardColor != oldDelegate.discardColor ||
-      nodeCenterY != oldDelegate.nodeCenterY;
 }

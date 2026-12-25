@@ -20,12 +20,11 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync_shared.dart';
 
-part 'cloud_sync/cloud_sync_diff_cards.dart';
-part 'cloud_sync/cloud_sync_history_dialog.dart';
+part 'cloud_sync_diff_cards.dart';
+part 'cloud_sync_history_dialog.dart';
 
 /// 交互式两阶段云同步入口（供云同步设置页与轻量浮窗共用）：
 /// 1. 拉取预览计划（零写入、1 次请求）
@@ -34,16 +33,22 @@ part 'cloud_sync/cloud_sync_history_dialog.dart';
 /// 3. 用户取消返回 null；用户确认后按裁决结果提交，不重复 pull
 Future<CloudSyncResult?> runInteractiveCloudSync(
   BuildContext context, {
-  required CloudSyncController controller,
+  required Future<CloudSyncPlan> Function({
+    PromptLibrarySyncMode mode,
+    CloudSyncConfig? overrideConfig,
+  })
+  previewSync,
+  required Future<CloudSyncResult> Function(
+    CloudSyncPlan plan, {
+    Map<String, CloudSyncResolution> resolutions,
+  })
+  applySyncPlan,
   PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
   CloudSyncConfig? overrideConfig,
   bool confirmWithoutConflicts = false,
   VoidCallback? onBeforeShowDiffDialog,
 }) async {
-  final plan = await controller.previewSync(
-    mode: mode,
-    overrideConfig: overrideConfig,
-  );
+  final plan = await previewSync(mode: mode, overrideConfig: overrideConfig);
   if (!context.mounted) return null;
 
   final needsDialog =
@@ -53,7 +58,7 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
           mode != PromptLibrarySyncMode.merge ||
           confirmWithoutConflicts);
   if (!needsDialog) {
-    return controller.applySyncPlan(plan);
+    return applySyncPlan(plan);
   }
 
   onBeforeShowDiffDialog?.call();
@@ -64,7 +69,7 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
     return null;
   }
 
-  return controller.applySyncPlan(plan, resolutions: resolutions);
+  return applySyncPlan(plan, resolutions: resolutions);
 }
 
 enum _DiffFilter { all, conflict, upload, download, delete, skipped }

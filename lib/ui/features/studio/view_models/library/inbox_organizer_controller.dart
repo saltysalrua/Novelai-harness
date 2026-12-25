@@ -63,20 +63,40 @@ class InboxOrganizerController extends ChangeNotifier {
   String? _status;
   String? _modelLabel;
   final List<InboxOrganizerLogEntry> _logs = [];
+  List<InboxOrganizerLogEntry>? _cachedLogsView;
   final StringBuffer _liveThoughts = StringBuffer();
+  String? _cachedLiveThoughts;
   final StringBuffer _liveContent = StringBuffer();
+  String? _cachedLiveContent;
+  final ValueNotifier<int> _statusVersion = ValueNotifier<int>(0);
+  final ValueNotifier<int> _logsVersion = ValueNotifier<int>(0);
+  final ValueNotifier<int> _liveStreamVersion = ValueNotifier<int>(0);
+  bool _lastStatusIsOrganizing = false;
+  bool _lastStatusHasLogs = false;
+  String? _lastStatusText;
+  String? _lastStatusModelLabel;
   AgentHarness? _harness;
   StreamSubscription<HarnessEvent>? _sub;
   Timer? _logFlushTimer;
   bool _aborted = false;
   bool _alive = true;
 
+  /// 粗粒度状态通知器（仅在运行态、状态文案、模型名、有无日志或设置变化时通知）
+  Listenable get statusListenable => _statusVersion;
+
+  /// 已提交日志列表通知器（仅在 _logs 增删清空时通知）
+  Listenable get logsListenable => _logsVersion;
+
+  /// 实时流式增量通知器（60ms 节流，仅驱动实时思考/正文尾段刷新）
+  Listenable get liveStreamListenable => _liveStreamVersion;
+
   bool get isOrganizing => _isOrganizing;
   String? get status => _status;
   String? get modelLabel => _modelLabel;
-  List<InboxOrganizerLogEntry> get logs => List.unmodifiable(_logs);
-  String get liveThoughts => _liveThoughts.toString();
-  String get liveContent => _liveContent.toString();
+  List<InboxOrganizerLogEntry> get logs =>
+      _cachedLogsView ??= List<InboxOrganizerLogEntry>.unmodifiable(_logs);
+  String get liveThoughts => _cachedLiveThoughts ??= _liveThoughts.toString();
+  String get liveContent => _cachedLiveContent ??= _liveContent.toString();
   bool get hasLogs =>
       _logs.isNotEmpty || _liveThoughts.isNotEmpty || _liveContent.isNotEmpty;
 
@@ -150,34 +170,76 @@ class InboxOrganizerController extends ChangeNotifier {
     );
     if (!_alive) return;
     _library.notifyExternalChange();
-    _notifyNow();
+    _notifyState(forceStatus: true);
   }
 
-  void _notifyThrottled() {
+  bool _syncStatusNotifier({bool force = false}) {
+    final currentHasLogs = hasLogs;
+    final changed =
+        force ||
+        _lastStatusIsOrganizing != _isOrganizing ||
+        _lastStatusHasLogs != currentHasLogs ||
+        _lastStatusText != _status ||
+        _lastStatusModelLabel != _modelLabel;
+    if (!changed) return false;
+    _lastStatusIsOrganizing = _isOrganizing;
+    _lastStatusHasLogs = currentHasLogs;
+    _lastStatusText = _status;
+    _lastStatusModelLabel = _modelLabel;
+    _statusVersion.value++;
+    return true;
+  }
+
+  void _notifyLiveStreamThrottled() {
     if (!_alive) return;
+    if (!_lastStatusHasLogs && hasLogs) {
+      _syncStatusNotifier();
+    }
     if (_logFlushTimer != null) return;
     _logFlushTimer = Timer(const Duration(milliseconds: 60), () {
       _logFlushTimer = null;
-      if (_alive) super.notifyListeners();
+      if (!_alive) return;
+      _liveStreamVersion.value++;
+      if (hasListeners) {
+        super.notifyListeners();
+      }
     });
   }
 
-  void _notifyNow() {
-    _logFlushTimer?.cancel();
-    _logFlushTimer = null;
-    if (_alive) super.notifyListeners();
+  void _notifyState({
+    bool logsChanged = false,
+    bool liveChanged = false,
+    bool forceStatus = false,
+  }) {
+    if (!_alive) return;
+    if (liveChanged) {
+      _logFlushTimer?.cancel();
+      _logFlushTimer = null;
+    }
+    final statusChanged = _syncStatusNotifier(force: forceStatus);
+    if (logsChanged) {
+      _logsVersion.value++;
+    }
+    if (liveChanged) {
+      _liveStreamVersion.value++;
+    }
+    if ((statusChanged || logsChanged || liveChanged) && hasListeners) {
+      super.notifyListeners();
+    }
   }
 
-  void _appendLog(InboxOrganizerLogEntry entry) {
+  void _appendLog(InboxOrganizerLogEntry entry, {bool liveChanged = false}) {
     _logs.add(entry);
     if (_logs.length > 200) {
       _logs.removeRange(0, _logs.length - 200);
     }
-    _notifyNow();
+    _cachedLogsView = null;
+    _notifyState(logsChanged: true, liveChanged: liveChanged);
   }
 
-  void _flushLiveBuffers() {
-    final thoughts = _liveThoughts.toString().trim();
+  bool _flushLiveBuffers() {
+    var flushed = false;
+    final thoughts = liveThoughts.trim();
     if (thoughts.isNotEmpty) {
       _logs.add(
         InboxOrganizerLogEntry(
@@ -187,8 +249,10 @@ class InboxOrganizerController extends ChangeNotifier {
         ),
       );
       _liveThoughts.clear();
+      _cachedLiveThoughts = null;
+      flushed = true;
     }
-    final content = _liveContent.toString().trim();
+    final content = liveContent.trim();
     if (content.isNotEmpty) {
       _logs.add(
         InboxOrganizerLogEntry(
@@ -198,17 +262,31 @@ class InboxOrganizerController extends ChangeNotifier {
         ),
       );
       _liveContent.clear();
+      _cachedLiveContent = null;
+      flushed = true;
     }
+    if (flushed) {
+      if (_logs.length > 200) {
+        _logs.removeRange(0, _logs.length - 200);
+      }
+      _cachedLogsView = null;
+    }
+    return flushed;
   }
 
   /// 清空后台整理日志（运行中不清空）
   void clearLogs() {
     if (_isOrganizing) return;
+    final hadLogs = _logs.isNotEmpty;
+    final hadLive = _liveThoughts.isNotEmpty || _liveContent.isNotEmpty;
     _logs.clear();
+    _cachedLogsView = null;
     _liveThoughts.clear();
+    _cachedLiveThoughts = null;
     _liveContent.clear();
+    _cachedLiveContent = null;
     _status = null;
-    _notifyNow();
+    _notifyState(logsChanged: hadLogs, liveChanged: hadLive);
   }
 
   /// 中止正在进行的后台待整理区整理任务
@@ -217,7 +295,7 @@ class InboxOrganizerController extends ChangeNotifier {
     _aborted = true;
     _harness?.abort();
     _status = '已请求停止整理…';
-    _notifyNow();
+    _notifyState();
   }
 
   /// 为单个词库条目后台生成专属预览图（严格经由底层 AsyncLock 串行、受 Opus 免费保护、不修改工作台也不写入画板历史）
@@ -355,9 +433,15 @@ class InboxOrganizerController extends ChangeNotifier {
           providerCfg.fullEndpointUrl,
         );
 
+    final hadLogsBeforeClear = _logs.isNotEmpty;
+    final hadLiveBeforeClear =
+        _liveThoughts.isNotEmpty || _liveContent.isNotEmpty;
     _logs.clear();
+    _cachedLogsView = null;
     _liveThoughts.clear();
+    _cachedLiveThoughts = null;
     _liveContent.clear();
+    _cachedLiveContent = null;
     _aborted = false;
 
     final providerDisplayName = providerCfg.name.isNotEmpty
@@ -375,6 +459,7 @@ class InboxOrganizerController extends ChangeNotifier {
           text: '请先在设置中为「$_modelLabel」填写 API Key，或切换为已配置的模型。',
           isError: true,
         ),
+        liveChanged: hadLiveBeforeClear,
       );
       return;
     }
@@ -385,7 +470,10 @@ class InboxOrganizerController extends ChangeNotifier {
         ? '正在后台整理条目 $inboxItemId…'
         : '正在后台整理全部 ${_library.inboxItems.length} 项…';
     _library.notifyExternalChange();
-    _notifyNow();
+    _notifyState(
+      logsChanged: hadLogsBeforeClear,
+      liveChanged: hadLiveBeforeClear,
+    );
 
     final cfg = _host.config;
     final autoRerun = cfg.inboxAutoRerunPreview;
@@ -517,15 +605,19 @@ class InboxOrganizerController extends ChangeNotifier {
           switch (event) {
             case ThoughtDeltaEvent(:final delta):
               _liveThoughts.write(delta);
-              _notifyThrottled();
+              _cachedLiveThoughts = null;
+              _notifyLiveStreamThrottled();
             case ContentDeltaEvent(:final delta):
               _liveContent.write(delta);
-              _notifyThrottled();
+              _cachedLiveContent = null;
+              _notifyLiveStreamThrottled();
             case TurnStartEvent():
-              _flushLiveBuffers();
-              _notifyNow();
+              final flushed = _flushLiveBuffers();
+              if (flushed) {
+                _notifyState(logsChanged: true, liveChanged: true);
+              }
             case ToolCallEvent(:final toolCall):
-              _flushLiveBuffers();
+              final flushed = _flushLiveBuffers();
               var argsPreview = '';
               try {
                 argsPreview = jsonEncode(toolCall.arguments);
@@ -543,6 +635,7 @@ class InboxOrganizerController extends ChangeNotifier {
                   title: toolCall.name,
                   text: argsPreview,
                 ),
+                liveChanged: flushed,
               );
             case ToolResultEvent(:final result):
               var text = result.content.trim();
@@ -580,7 +673,7 @@ class InboxOrganizerController extends ChangeNotifier {
               );
             case ErrorEvent(:final error):
               hadError = true;
-              _flushLiveBuffers();
+              final flushed = _flushLiveBuffers();
               _appendLog(
                 InboxOrganizerLogEntry(
                   timestamp: DateTime.now(),
@@ -589,6 +682,7 @@ class InboxOrganizerController extends ChangeNotifier {
                   text: error,
                   isError: true,
                 ),
+                liveChanged: flushed,
               );
             case TurnEndEvent():
             case ThoughtSignatureEvent():
@@ -600,7 +694,7 @@ class InboxOrganizerController extends ChangeNotifier {
         },
         onError: (Object e) {
           hadError = true;
-          _flushLiveBuffers();
+          final flushed = _flushLiveBuffers();
           _appendLog(
             InboxOrganizerLogEntry(
               timestamp: DateTime.now(),
@@ -609,6 +703,7 @@ class InboxOrganizerController extends ChangeNotifier {
               text: '$e',
               isError: true,
             ),
+            liveChanged: flushed,
           );
           if (!completer.isCompleted) completer.complete();
         },
@@ -621,7 +716,7 @@ class InboxOrganizerController extends ChangeNotifier {
       await completer.future;
     } catch (e) {
       hadError = true;
-      _flushLiveBuffers();
+      final flushed = _flushLiveBuffers();
       _appendLog(
         InboxOrganizerLogEntry(
           timestamp: DateTime.now(),
@@ -630,9 +725,10 @@ class InboxOrganizerController extends ChangeNotifier {
           text: '$e',
           isError: true,
         ),
+        liveChanged: flushed,
       );
     } finally {
-      _flushLiveBuffers();
+      final flushed = _flushLiveBuffers();
       await _sub?.cancel();
       _sub = null;
       harness.dispose();
@@ -650,10 +746,10 @@ class InboxOrganizerController extends ChangeNotifier {
           text:
               '剩余待整理 ${_library.inboxItems.length} 项 · 词库共 ${_library.entries.length} 条。',
         ),
+        liveChanged: flushed,
       );
       if (_alive) {
         _library.notifyExternalChange();
-        _notifyNow();
       }
       // 后台整理期间暂缓的自动云同步：无论是否已销毁都配对释放抑制计数，存活时合并上传一次
       _library.endAutoSyncSuppression();
@@ -749,6 +845,9 @@ class InboxOrganizerController extends ChangeNotifier {
     _sub = null;
     _logFlushTimer?.cancel();
     _logFlushTimer = null;
+    _statusVersion.dispose();
+    _logsVersion.dispose();
+    _liveStreamVersion.dispose();
     super.dispose();
   }
 }

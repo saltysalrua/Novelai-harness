@@ -459,76 +459,79 @@ class _BoardImageCardHeader extends StatelessWidget {
         ? colors.onPrimary
         : (isDark ? colors.textPrimary : Colors.white);
 
-    return GestureDetector(
-      onPanStart: (_) => onPanStart(),
-      onPanUpdate: (details) => onPanUpdate(details.delta),
-      onPanEnd: (_) => onPanEnd(),
-      onPanCancel: onPanEnd,
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: isMain
-              ? colors.primary
-              : (isDark
-                    ? colors.elevatedBackground
-                    : _lightReferenceChromeColor),
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadius.md),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+    return MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: GestureDetector(
+        onPanStart: (_) => onPanStart(),
+        onPanUpdate: (details) => onPanUpdate(details.delta),
+        onPanEnd: (_) => onPanEnd(),
+        onPanCancel: onPanEnd,
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: isMain
+                ? colors.primary
+                : (isDark
+                      ? colors.elevatedBackground
+                      : _lightReferenceChromeColor),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.md),
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            if (!isMain) ...[
-              BoardWireSourcePort(
-                color: colors.primary,
-                onPanStart: onStartWire,
-                onPanUpdate: onUpdateWire,
-                onPanEnd: onEndWire,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
               ),
-              const SizedBox(width: 6),
             ],
-            Icon(
-              isMain ? Icons.star_rounded : Icons.image_outlined,
-              size: 13,
-              color: headerForeground,
-            ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                isMain
-                    ? context.l10n.boardImageCardMainTitle
-                    : context.l10n.boardImageCardRefTitle(
-                        imageNode.image.params.width,
-                        imageNode.image.params.height,
-                      ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: headerForeground,
+          ),
+          child: Row(
+            children: [
+              if (!isMain) ...[
+                BoardWireSourcePort(
+                  color: colors.primary,
+                  onPanStart: onStartWire,
+                  onPanUpdate: onUpdateWire,
+                  onPanEnd: onEndWire,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Icon(
+                isMain ? Icons.star_rounded : Icons.image_outlined,
+                size: 13,
+                color: headerForeground,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  isMain
+                      ? context.l10n.boardImageCardMainTitle
+                      : context.l10n.boardImageCardRefTitle(
+                          imageNode.image.params.width,
+                          imageNode.image.params.height,
+                        ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: headerForeground,
+                  ),
                 ),
               ),
-            ),
-            if (!isMain)
-              AppIconButton(
-                icon: Icons.close_rounded,
-                tooltip: context.l10n.boardImageCardRemoveTooltip,
-                size: 24,
-                iconSize: 14,
-                variant: AppIconButtonVariant.ghost,
-                iconColor: isDark ? colors.textSecondary : Colors.white70,
-                onPressed: onRemove,
-              ),
-          ],
+              if (!isMain)
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: context.l10n.boardImageCardRemoveTooltip,
+                  size: 24,
+                  iconSize: 14,
+                  variant: AppIconButtonVariant.ghost,
+                  iconColor: isDark ? colors.textSecondary : Colors.white70,
+                  onPressed: onRemove,
+                ),
+            ],
+          ),
         ),
       ),
     );

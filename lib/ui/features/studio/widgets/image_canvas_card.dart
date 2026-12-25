@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_bottom_overlays.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_history_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sidebar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
@@ -62,6 +62,9 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late Listenable _cardListenable;
 
   late final CanvasStreamController _stream = CanvasStreamController();
+  final BackdropKey _backdropKey = BackdropKey();
+  final AppFloatingDockMotionController _blurMotionController =
+      AppFloatingDockMotionController();
   late final AnimationController _historyController;
   late final AnimationController _buttonController;
   late final AnimationController _collapsedDockController;
@@ -101,15 +104,15 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       value: initialCollapsedDock ? 1.0 : 0.0,
     );
 
-    _historyOpacityCurve = CurvedAnimation(
+    _historyOpacityCurve = AppMotion.curvedAnimation(
       parent: _historyController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase.flipped,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
-    _buttonCurve = CurvedAnimation(
+    _buttonCurve = AppMotion.curvedAnimation(
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
     _buttonRevealListenable = Listenable.merge([
       _buttonController,
@@ -117,10 +120,10 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     ]);
     // 收起左侧栏时前 45% 暂缓挂载毛玻璃浮条，避免与主滑动帧争抢 BackdropFilter 合成；
     // 展开左侧栏时 90ms 急速淡出让路。
-    _collapsedDockCurve = CurvedAnimation(
+    _collapsedDockCurve = AppMotion.curvedAnimation(
       parent: _collapsedDockController,
       curve: const Interval(0.45, 1.0, curve: AppMotionCurves.smoothOut),
-      reverseCurve: AppMotionCurves.closeEase.flipped,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
 
     _cardListenable = Listenable.merge([
@@ -181,6 +184,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _historyController.dispose();
     _buttonController.dispose();
     _collapsedDockController.dispose();
+    _blurMotionController.dispose();
     _stream.dispose();
     super.dispose();
   }
@@ -319,6 +323,15 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     _syncAnimations();
   }
 
+  bool _handleOverlayScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta != 0) {
+      _blurMotionController.pulseMotion();
+    }
+    return false;
+  }
+
   void _viewLatest() {
     widget.viewModel.canvas.selectLatestImage();
     _stream.scrollToTop();
@@ -359,76 +372,126 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
           _lastVmHistoryOpen = viewModel.layout.canvasHistoryOpen;
           _isHistoryOpen = _lastVmHistoryOpen;
         }
-        final gallery = viewModel.canvas.gallery;
-        final isGenerating = viewModel.isGenerating;
-        final isEditingPositions =
-            viewModel.workbench.isEditingCharacterPositions ||
-            viewModel.canvas.isEditingWatermarkPosition;
-        final isAnnotating = viewModel.board.isAnnotatingImage;
-        final isInpaintTab =
-            !widget.compact &&
-            viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
-            !isEditingPositions;
-        final selectedImage =
-            viewModel.canvas.selectedImage ??
-            (gallery.isNotEmpty ? gallery.first : null);
-
-        final showEmptyState =
-            gallery.isEmpty &&
-            !isGenerating &&
-            !isEditingPositions &&
-            !isAnnotating;
-
-        final states = _computeHistoryStates();
-        final showButton = states.showButton;
-
         final canAcceptDrop =
             (ModalRoute.of(context)?.isCurrent ?? true) &&
             TickerMode.valuesOf(context).enabled;
-        final mediaPadding = MediaQuery.paddingOf(context);
-        final compactTopReserve = mediaPadding.top + 60.0;
-        final compactTrayTop = widget.topOverlay != null
-            ? mediaPadding.top + 8.0
-            : compactTopReserve;
-        final compactBottomSafe = mediaPadding.bottom;
+        final canvasBody = _buildCanvasBody(context, viewModel);
 
-        final canvasBody = Container(
-          color: context.colors.canvasBackground, // Notion 统一暖纸本底色
-          child: LayoutBuilder(
-            builder: (context, canvasConstraints) {
-              final trayWidth = widget.compact
-                  ? math.min(
-                      268.0,
-                      math.max(200.0, canvasConstraints.maxWidth - 24.0),
-                    )
-                  : math.min(
-                      _historyTrayWidth,
-                      math.max(200.0, canvasConstraints.maxWidth - 36.0),
-                    );
-              final trayMaxHeight = widget.compact
-                  ? math.min(
-                      480.0,
-                      math.max(
-                        160.0,
-                        canvasConstraints.maxHeight -
-                            compactTrayTop -
-                            compactBottomSafe -
-                            108.0,
-                      ),
-                    )
-                  : math.min(
-                      _historyTrayMaxHeight,
-                      math.max(160.0, canvasConstraints.maxHeight - 92.0),
-                    );
-              final sidebarChild = CanvasHistorySidebar(
-                viewModel: viewModel,
-                selectedImage: selectedImage,
-                stream: _stream,
-                maxHeight: trayMaxHeight,
-                onClose: () => _setHistoryOpen(false),
-              );
+        return DropTarget(
+          enable: canAcceptDrop,
+          onDragEntered: (_) {
+            if (!canAcceptDrop) return;
+            setState(() => _isDraggingOver = true);
+          },
+          onDragExited: (_) => setState(() => _isDraggingOver = false),
+          onDragDone: (details) =>
+              _handleDropDone(context, details, canAcceptDrop),
+          // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
+          // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
+          child: widget.compact
+              ? canvasBody
+              : Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  clipBehavior: Clip.antiAlias,
+                  child: canvasBody,
+                ),
+        );
+      },
+    );
+  }
 
-              return Stack(
+  Future<void> _handleDropDone(
+    BuildContext context,
+    DropDoneDetails details,
+    bool canAcceptDrop,
+  ) async {
+    setState(() => _isDraggingOver = false);
+    if (!canAcceptDrop) return;
+    for (final file in details.files) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isNotEmpty) {
+        if (context.mounted) {
+          await _inspectOrImportImage(bytes, file.name);
+        }
+        break;
+      }
+    }
+  }
+
+  Widget _buildCanvasBody(BuildContext context, StudioViewModel viewModel) {
+    final gallery = viewModel.canvas.gallery;
+    final isGenerating = viewModel.isGenerating;
+    final isEditingPositions =
+        viewModel.workbench.isEditingCharacterPositions ||
+        viewModel.canvas.isEditingWatermarkPosition;
+    final isAnnotating = viewModel.board.isAnnotatingImage;
+    final isInpaintTab =
+        !widget.compact &&
+        viewModel.layout.activeSidebarTab == StudioSidebarTab.inpaint &&
+        !isEditingPositions;
+    final selectedImage =
+        viewModel.canvas.selectedImage ??
+        (gallery.isNotEmpty ? gallery.first : null);
+    final showEmptyState =
+        gallery.isEmpty &&
+        !isGenerating &&
+        !isEditingPositions &&
+        !isAnnotating;
+    final showButton = _computeHistoryStates().showButton;
+
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final compactTopReserve = mediaPadding.top + 60.0;
+    final compactTrayTop = widget.topOverlay != null
+        ? mediaPadding.top + 8.0
+        : compactTopReserve;
+    final compactBottomSafe = mediaPadding.bottom;
+
+    return Container(
+      color: context.colors.canvasBackground, // Notion 统一暖纸本底色
+      child: LayoutBuilder(
+        builder: (context, canvasConstraints) {
+          final trayWidth = widget.compact
+              ? math.min(
+                  268.0,
+                  math.max(200.0, canvasConstraints.maxWidth - 24.0),
+                )
+              : math.min(
+                  _historyTrayWidth,
+                  math.max(200.0, canvasConstraints.maxWidth - 36.0),
+                );
+          final trayMaxHeight = widget.compact
+              ? math.min(
+                  480.0,
+                  math.max(
+                    160.0,
+                    canvasConstraints.maxHeight -
+                        compactTrayTop -
+                        compactBottomSafe -
+                        108.0,
+                  ),
+                )
+              : math.min(
+                  _historyTrayMaxHeight,
+                  math.max(160.0, canvasConstraints.maxHeight - 92.0),
+                );
+          final sidebarChild = NotificationListener<ScrollNotification>(
+            onNotification: _handleOverlayScrollNotification,
+            child: CanvasHistorySidebar(
+              viewModel: viewModel,
+              selectedImage: selectedImage,
+              stream: _stream,
+              maxHeight: trayMaxHeight,
+              onClose: () => _setHistoryOpen(false),
+            ),
+          );
+
+          return BackdropGroup(
+            backdropKey: _backdropKey,
+            child: AppFloatingDockBlurScope(
+              suspendBlur: _blurMotionController,
+              controller: _blurMotionController,
+              child: Stack(
                 fit: StackFit.expand,
                 children: [
                   // 1. 主画布及其附属浮层 (历史浮岛悬浮其上，不挤压画布宽度、零重排抖动)
@@ -442,201 +505,66 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                                   ? InpaintRepairCanvas(viewModel: viewModel)
                                   : (showEmptyState
                                         ? CanvasEmptyState(viewModel: viewModel)
-                                        : ImageStreamView(
-                                            viewModel: viewModel,
-                                            controller: _stream,
-                                            compact: widget.compact,
+                                        : NotificationListener<
+                                            ScrollNotification
+                                          >(
+                                            onNotification:
+                                                _handleOverlayScrollNotification,
+                                            child: ImageStreamView(
+                                              viewModel: viewModel,
+                                              controller: _stream,
+                                              compact: widget.compact,
+                                            ),
                                           ))),
-
-                        // 角色位置编辑模式下的悬浮浮动操作层
                         if (isEditingPositions)
                           Positioned.fill(
                             child: CanvasPositionFloatingControls(
                               viewModel: viewModel,
                             ),
                           ),
-
-                        // 底部操作浮层：窄屏单一居中毛玻璃融合胶囊 (创作直达 + 单图修复/保存 + 更多 + 生成)；
-                        // 宽屏保持左下参数胶囊 + 右下保存/快捷生成胶囊。
                         if (!isEditingPositions &&
                             !isAnnotating &&
                             !isInpaintTab)
-                          if (widget.compact) ...[
-                            Positioned(
-                              bottom: compactBottomSafe + 26,
-                              left: 12,
-                              right: 12,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: MobileStudioFloatingDock(
-                                    viewModel: viewModel,
-                                    selectedImage: selectedImage,
-                                    activeComposerTab: widget.activeComposerTab,
-                                    onOpenComposer: widget.onOpenComposer,
-                                    onInpaintPressed: widget.onSentToInpaint,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ] else ...[
-                            if (selectedImage != null)
-                              Positioned(
-                                bottom: 18,
-                                left: 18,
-                                child: CanvasParamBadges(
-                                  image: selectedImage,
-                                  viewModel: viewModel,
-                                ),
-                              ),
-                            Positioned(
-                              bottom: 18,
-                              right: 18,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (selectedImage != null)
-                                    IgnorePointer(
-                                      ignoring: !selectedImage.isUnsaved,
-                                      child: AppPanelReveal(
-                                        visible: selectedImage.isUnsaved,
-                                        animateSize: false,
-                                        enableBlur: false,
-                                        slideOffset: AppMotionDistances.base,
-                                        child: Padding(
-                                          padding: EdgeInsets.only(
-                                            right:
-                                                viewModel
-                                                    .layout
-                                                    .isLeftSidebarCollapsed
-                                                ? 8
-                                                : 0,
-                                          ),
-                                          child: CanvasSaveButton(
-                                            viewModel: viewModel,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  AppPanelReveal(
-                                    visible:
-                                        viewModel.layout.isLeftSidebarCollapsed,
-                                    axis: Axis.horizontal,
-                                    alignment: Alignment.centerRight,
-                                    openDuration: AppMotionDurations.fast,
-                                    closeDuration: AppMotionDurations.quick,
-                                    slideOffset: 0.0,
-                                    enableBlur: false,
-                                    child: CanvasQuickGenerateButton(
-                                      viewModel: viewModel,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-
-                        // 左上角浮动操作栏 (与画板四角悬浮件同享 inset=18、外高=38px 镜像对齐)
+                          CanvasBottomOverlays(
+                            viewModel: viewModel,
+                            selectedImage: selectedImage,
+                            compact: widget.compact,
+                            compactBottomSafe: compactBottomSafe,
+                            activeComposerTab: widget.activeComposerTab,
+                            onOpenComposer: widget.onOpenComposer,
+                            onSentToInpaint: widget.onSentToInpaint,
+                          ),
                         if (!widget.compact)
                           Positioned(
                             top: 18,
                             left: 18,
-                            child: AnimatedBuilder(
-                              animation: _collapsedDockController,
-                              builder: (context, innerChild) {
-                                final t = _collapsedDockCurve.value.clamp(
-                                  0.0,
-                                  1.0,
-                                );
-                                if (t <= 0.001) {
-                                  return const SizedBox.shrink();
-                                }
-                                final isCollapsed =
-                                    viewModel.layout.isLeftSidebarCollapsed;
-                                final interactive =
-                                    isCollapsed &&
-                                    _collapsedDockController.isCompleted;
-                                return IgnorePointer(
-                                  ignoring: !isCollapsed,
-                                  child: TooltipVisibility(
-                                    visible: interactive,
-                                    child: Opacity(
-                                      opacity: t,
-                                      child: Transform.translate(
-                                        offset: Offset(-8.0 * (1.0 - t), 0),
-                                        child: Transform.scale(
-                                          scale: 0.94 + 0.06 * t,
-                                          alignment: Alignment.centerLeft,
-                                          child: innerChild!,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                              child:
-                                  (isInpaintTab ||
-                                      isEditingPositions ||
-                                      isAnnotating)
-                                  ? AppIconButton(
-                                      key: const Key(
-                                        'canvas_expand_sidebar_button',
-                                      ),
-                                      icon: Icons
-                                          .keyboard_double_arrow_right_rounded,
-                                      size: 36,
-                                      iconSize: 19,
-                                      radius: AppRadius.pill,
-                                      variant: AppIconButtonVariant.glass,
-                                      tooltip:
-                                          context.l10n.sidebarExpandTooltip,
-                                      onPressed: () {
-                                        Tooltip.dismissAllToolTips();
-                                        viewModel.layout
-                                            .toggleLeftSidebarCollapsed();
-                                      },
-                                    )
-                                  : CanvasCollapsedQuickDock(
-                                      viewModel: viewModel,
-                                    ),
+                            child: CanvasCollapsedLeftOverlay(
+                              viewModel: viewModel,
+                              collapsedDockController: _collapsedDockController,
+                              collapsedDockCurve: _collapsedDockCurve,
+                              showExpandOnly:
+                                  isInpaintTab ||
+                                  isEditingPositions ||
+                                  isAnnotating,
                             ),
                           ),
-
-                        // 顶部浮动：新图片生成提示气泡
                         Positioned(
                           top: widget.compact ? compactTopReserve : 18,
                           left: 0,
                           right: 0,
-                          child: IgnorePointer(
-                            ignoring:
-                                !viewModel.canvas.hasUnseenLatest ||
-                                gallery.isEmpty ||
-                                isEditingPositions ||
-                                isAnnotating,
-                            child: Center(
-                              child: AppPanelReveal(
-                                visible:
-                                    viewModel.canvas.hasUnseenLatest &&
-                                    gallery.isNotEmpty &&
-                                    !isEditingPositions &&
-                                    !isAnnotating,
-                                animateSize: false,
-                                enableBlur: false,
-                                slideOffset: -AppMotionDistances.base,
-                                child: UnseenLatestBanner(
-                                  onViewLatest: _viewLatest,
-                                  onDismiss:
-                                      viewModel.canvas.dismissUnseenBanner,
-                                ),
-                              ),
-                            ),
+                          child: CanvasUnseenLatestOverlay(
+                            visible:
+                                viewModel.canvas.hasUnseenLatest &&
+                                gallery.isNotEmpty &&
+                                !isEditingPositions &&
+                                !isAnnotating,
+                            onViewLatest: _viewLatest,
+                            onDismiss: viewModel.canvas.dismissUnseenBanner,
                           ),
                         ),
                       ],
                     ),
                   ),
-
-                  // 1.5 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
                   if (widget.topOverlay != null &&
                       !isEditingPositions &&
                       !isAnnotating &&
@@ -645,176 +573,57 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       top: 0,
                       left: 0,
                       right: 0,
-                      child: AnimatedBuilder(
-                        animation: _historyController,
-                        builder: (context, child) {
-                          final t = widget.compact
-                              ? AppMotionCurves.smoothOut
-                                    .transform(_historyController.value)
-                                    .clamp(0.0, 1.0)
-                              : 0.0;
-                          return IgnorePointer(
-                            ignoring: t > 0.05,
-                            child: Opacity(
-                              opacity: (1.0 - t).clamp(0.0, 1.0),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: widget.topOverlay,
+                      child: CanvasTopOverlayWrapper(
+                        historyController: _historyController,
+                        compact: widget.compact,
+                        child: widget.topOverlay!,
                       ),
                     ),
-
-                  // 2. 右上角浮动 History 展开按键 (与浮岛同点锚定：点击 90ms 急速退场让位给浮岛原位绽放)
                   Positioned(
                     top: widget.compact ? compactTopReserve : 18,
                     right: widget.compact ? 12 : 18,
-                    child: AnimatedBuilder(
-                      animation: _buttonRevealListenable,
-                      builder: (context, innerChild) {
-                        final canReveal =
-                            showButton &&
-                            (_reduceMotion ||
-                                !_tickerEnabled ||
-                                _historyController.value <=
-                                    _buttonRevealThreshold);
-                        if (_buttonController.isDismissed && !canReveal) {
-                          return const SizedBox.shrink();
-                        }
-                        final t = _buttonCurve.value.clamp(0.0, 1.0);
-                        final interactive =
-                            showButton && _historyController.isDismissed;
-                        return IgnorePointer(
-                          ignoring: !interactive,
-                          child: TooltipVisibility(
-                            visible: interactive,
-                            child: Opacity(
-                              opacity: t,
-                              child: Transform.scale(
-                                scale: 0.88 + 0.12 * t,
-                                alignment: Alignment.topRight,
-                                child: innerChild!,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                      child: HistoryToggleButton(
-                        onTap: () => _setHistoryOpen(true),
-                      ),
+                    child: CanvasHistoryButtonOverlay(
+                      revealListenable: _buttonRevealListenable,
+                      historyController: _historyController,
+                      buttonController: _buttonController,
+                      buttonCurve: _buttonCurve,
+                      showButton: showButton,
+                      reduceMotion: _reduceMotion,
+                      tickerEnabled: _tickerEnabled,
+                      buttonRevealThreshold: _buttonRevealThreshold,
+                      onOpenHistory: () => _setHistoryOpen(true),
                     ),
                   ),
-
-                  // 2.5 移动端历史浮岛展开时的轻暗遮罩 (点击外部任意空白一键收起)
                   if (widget.compact)
                     Positioned.fill(
-                      child: AnimatedBuilder(
-                        animation: _historyController,
-                        builder: (context, _) {
-                          final t = AppMotionCurves.smoothOut
-                              .transform(_historyController.value)
-                              .clamp(0.0, 1.0);
-                          if (t <= 0.001) return const SizedBox.shrink();
-                          return GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _setHistoryOpen(false),
-                            child: ColoredBox(
-                              color: Colors.black.withValues(alpha: 0.18 * t),
-                            ),
-                          );
-                        },
+                      child: CanvasHistoryScrimOverlay(
+                        historyController: _historyController,
+                        onDismiss: () => _setHistoryOpen(false),
                       ),
                     ),
-
-                  // 3. 右上角悬浮毛玻璃历史速览浮岛 (从右上按钮/顶栏合并胶囊同点原点弹性绽放/收拢)
                   Positioned(
                     top: widget.compact ? compactTrayTop : 18,
                     right: widget.compact ? 12 : 18,
                     width: trayWidth,
-                    child: AnimatedBuilder(
-                      animation: _historyController,
-                      builder: (context, innerChild) {
-                        final raw = _historyController.value;
-                        if (raw <= 0.001 && !_targetShowSidebar) {
-                          return const SizedBox.shrink();
-                        }
-                        if (_reduceMotion || !_tickerEnabled) {
-                          return _targetShowSidebar
-                              ? innerChild!
-                              : const SizedBox.shrink();
-                        }
-                        final isClosing =
-                            _historyController.status ==
-                                AnimationStatus.reverse ||
-                            !_targetShowSidebar;
-                        // 透明度使用合成层 FadeTransition (稳态零 saveLayer)；几何缩放展开采用 segmentSnap、收起采用 closeEase
-                        final geoT =
-                            (isClosing
-                                    ? AppMotionCurves.closeEase
-                                    : AppMotionCurves.segmentSnap)
-                                .transform(raw);
-                        final startScale = isClosing ? 0.95 : 0.92;
-                        final scale = startScale + (1.0 - startScale) * geoT;
-
-                        return IgnorePointer(
-                          ignoring: !_targetShowSidebar,
-                          child: FadeTransition(
-                            opacity: _historyOpacityCurve,
-                            child: Transform.scale(
-                              scale: scale,
-                              alignment: Alignment.topRight,
-                              child: innerChild!,
-                            ),
-                          ),
-                        );
-                      },
-                      child: RepaintBoundary(child: sidebarChild),
+                    child: CanvasHistoryTrayOverlay(
+                      historyController: _historyController,
+                      historyOpacityCurve: _historyOpacityCurve,
+                      targetShowSidebar: _targetShowSidebar,
+                      reduceMotion: _reduceMotion,
+                      tickerEnabled: _tickerEnabled,
+                      sidebarChild: sidebarChild,
                     ),
                   ),
-
-                  // 4. 外部拖入高亮指示层
                   AppDropTargetOverlay(
                     isDragging: _isDraggingOver,
                     title: context.l10n.canvasDropTargetTitle,
                   ),
                 ],
-              );
-            },
-          ),
-        );
-
-        return DropTarget(
-          enable: canAcceptDrop,
-          onDragEntered: (_) {
-            if (!canAcceptDrop) return;
-            setState(() => _isDraggingOver = true);
-          },
-          onDragExited: (_) => setState(() => _isDraggingOver = false),
-          onDragDone: (details) async {
-            setState(() => _isDraggingOver = false);
-            if (!canAcceptDrop) return;
-            for (final file in details.files) {
-              final bytes = await file.readAsBytes();
-              if (bytes.isNotEmpty) {
-                if (context.mounted) {
-                  await _inspectOrImportImage(bytes, file.name);
-                }
-                break;
-              }
-            }
-          },
-          // 注：全局 Ctrl+V 粘贴由 StudioView 的 HardwareKeyboard 处理器接管
-          // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
-          child: widget.compact
-              ? canvasBody
-              : Card(
-                  margin: EdgeInsets.zero,
-                  elevation: 0,
-                  clipBehavior: Clip.antiAlias,
-                  child: canvasBody,
-                ),
-        );
-      },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';

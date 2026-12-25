@@ -690,7 +690,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
   }
 
   Future<void> _pickDirectory() async {
-    final selected = await FilePicker.platform.getDirectoryPath();
+    final selected = await widget.controller.pickLocalDirectory();
     if (selected != null && selected.isNotEmpty && mounted) {
       setState(() => _draft.saveDirController.text = selected);
     }

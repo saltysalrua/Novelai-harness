@@ -45,6 +45,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   void _scheduleLocalConfigTimestampRecord() {
+    if (!syncConfig.isConfigured) return;
     _localConfigTrackTimer?.cancel();
     _localConfigTrackTimer = Timer(const Duration(milliseconds: 400), () {
       if (!isAlive || _isApplyingRemote) return;

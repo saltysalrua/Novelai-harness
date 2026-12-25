@@ -129,6 +129,81 @@ export function detectBlobFormat(
   };
 }
 
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function sanitizeTrimmedString(
+  raw,
+  { maxLength = Infinity, fallback = '' } = {},
+) {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : fallback;
+}
+
+function sanitizeOptionalString(raw, maxLength = Infinity) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : null;
+}
+
+function sanitizeFiniteNumber(raw, fallback, { min, max } = {}) {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  let clamped = num;
+  if (min !== undefined) clamped = Math.max(min, clamped);
+  if (max !== undefined) clamped = Math.min(max, clamped);
+  return clamped;
+}
+
+function sanitizeOptionalDeletedAt(raw, fallbackIso) {
+  if (raw === null || raw === undefined || String(raw).trim() === '') {
+    return null;
+  }
+  return normalizeIsoString(raw, fallbackIso);
+}
+
+function sanitizeDeduplicatedList(rawList, { maxItems, normalize }) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  const seen = new Set();
+  for (let i = 0; i < rawList.length && out.length < maxItems; i++) {
+    const value = normalize(rawList[i]);
+    if (value && !seen.has(value)) {
+      seen.add(value);
+      out.push(value);
+    }
+  }
+  return out;
+}
+
+function sanitizeRecord(rawObj, normalizeValue) {
+  const out = {};
+  if (!isPlainObject(rawObj)) return out;
+  for (const [k, v] of Object.entries(rawObj)) {
+    const key = String(k).trim();
+    if (!key) continue;
+    const value = normalizeValue(v);
+    if (value !== null) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function validateAndDeduplicateItems(rawItems, { validate, getKey }) {
+  const dedupByKey = new Map();
+  for (const item of rawItems) {
+    const checked = validate(item);
+    if (checked.error) {
+      return { error: checked.error };
+    }
+    dedupByKey.set(getKey(checked.value), checked.value);
+  }
+  return { items: Array.from(dedupByKey.values()) };
+}
+
 export function parseJsonArrayField(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   try {
@@ -143,9 +218,7 @@ export function parseJsonObjectField(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return {};
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed
-      : {};
+    return isPlainObject(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -164,17 +237,10 @@ export function sanitizeOptionalExt(raw, hasHash) {
 }
 
 export function sanitizeBlobHashes(rawList) {
-  if (!Array.isArray(rawList)) return [];
-  const out = [];
-  const seen = new Set();
-  for (let i = 0; i < rawList.length && out.length < 512; i++) {
-    const h = sanitizeOptionalHash(rawList[i]);
-    if (h && !seen.has(h)) {
-      seen.add(h);
-      out.push(h);
-    }
-  }
-  return out;
+  return sanitizeDeduplicatedList(rawList, {
+    maxItems: 512,
+    normalize: sanitizeOptionalHash,
+  });
 }
 
 export function sanitizePreciseReferences(rawList) {
@@ -193,33 +259,20 @@ export function sanitizePreciseReferences(rawList) {
     const imageHash = sanitizeOptionalHash(item.imageHash);
     if (!imageHash) continue;
     const imageExt = sanitizeOptionalExt(item.imageExt, true) || 'png';
-    const rawType =
-      typeof item.type === 'string' ? item.type.trim() : 'character&style';
+    const rawType = sanitizeTrimmedString(item.type, {
+      fallback: 'character&style',
+    });
     const type =
       rawType === 'outfit'
         ? 'costume'
         : allowedTypes.has(rawType)
           ? rawType
           : 'character&style';
-    const id =
-      typeof item.id === 'string' && item.id.trim()
-        ? item.id.trim().slice(0, 128)
-        : `ref_${i}`;
-    const fileName =
-      typeof item.fileName === 'string' && item.fileName.trim()
-        ? item.fileName.trim().slice(0, 200)
-        : null;
-    const strength = Number.isFinite(Number(item.strength))
-      ? Number(item.strength)
-      : 1.0;
-    const fidelity = Number.isFinite(Number(item.fidelity))
-      ? Number(item.fidelity)
-      : 1.0;
-    const informationExtracted = Number.isFinite(
-      Number(item.informationExtracted),
-    )
-      ? Number(item.informationExtracted)
-      : 1.0;
+    const id = sanitizeTrimmedString(item.id, {
+      maxLength: 128,
+      fallback: `ref_${i}`,
+    });
+    const fileName = sanitizeOptionalString(item.fileName, 200);
     out.push({
       id,
       imageHash,
@@ -230,9 +283,12 @@ export function sanitizePreciseReferences(rawList) {
         typeof item.preferSameOutfit === 'boolean'
           ? item.preferSameOutfit
           : type === 'character&style',
-      strength,
-      fidelity,
-      informationExtracted,
+      strength: sanitizeFiniteNumber(item.strength, 1.0),
+      fidelity: sanitizeFiniteNumber(item.fidelity, 1.0),
+      informationExtracted: sanitizeFiniteNumber(
+        item.informationExtracted,
+        1.0,
+      ),
       enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
     });
   }
@@ -261,56 +317,30 @@ export function sanitizeVibeReferences(rawList) {
       item.thumbnailExt,
       Boolean(thumbnailHash),
     );
-    const encodingsByModel = {};
-    if (
-      item.encodingsByModel &&
-      typeof item.encodingsByModel === 'object' &&
-      !Array.isArray(item.encodingsByModel)
-    ) {
-      for (const [k, v] of Object.entries(item.encodingsByModel)) {
-        const key = String(k).trim();
-        const val = typeof v === 'string' ? v.trim() : '';
-        if (key && val) {
-          encodingsByModel[key] = val;
-        }
-      }
-    }
-    const encodedInfoExtractedByModel = {};
-    if (
-      item.encodedInfoExtractedByModel &&
-      typeof item.encodedInfoExtractedByModel === 'object' &&
-      !Array.isArray(item.encodedInfoExtractedByModel)
-    ) {
-      for (const [k, v] of Object.entries(item.encodedInfoExtractedByModel)) {
-        const key = String(k).trim();
+    const encodingsByModel = sanitizeRecord(item.encodingsByModel, (v) =>
+      sanitizeOptionalString(v),
+    );
+    const encodedInfoExtractedByModel = sanitizeRecord(
+      item.encodedInfoExtractedByModel,
+      (v) => {
         const num = Number(v);
-        if (key && Number.isFinite(num)) {
-          encodedInfoExtractedByModel[key] = num;
-        }
-      }
-    }
+        return Number.isFinite(num) ? num : null;
+      },
+    );
     if (!rawImageHash && Object.keys(encodingsByModel).length === 0) continue;
-    const id =
-      typeof item.id === 'string' && item.id.trim()
-        ? item.id.trim().slice(0, 128)
-        : `vibe_${i}`;
-    const displayName =
-      typeof item.displayName === 'string' && item.displayName.trim()
-        ? item.displayName.trim().slice(0, 200)
-        : 'Vibe';
-    const rawSource =
-      typeof item.sourceType === 'string' ? item.sourceType.trim() : 'rawImage';
+    const rawSource = sanitizeTrimmedString(item.sourceType, {
+      fallback: 'rawImage',
+    });
     const sourceType = allowedSources.has(rawSource) ? rawSource : 'rawImage';
-    const strength = Number.isFinite(Number(item.strength))
-      ? Number(item.strength)
-      : 0.6;
-    const rawInfo = Number(item.informationExtracted);
-    const informationExtracted = Number.isFinite(rawInfo)
-      ? Math.min(1.0, Math.max(0.01, rawInfo))
-      : 1.0;
     out.push({
-      id,
-      displayName,
+      id: sanitizeTrimmedString(item.id, {
+        maxLength: 128,
+        fallback: `vibe_${i}`,
+      }),
+      displayName: sanitizeTrimmedString(item.displayName, {
+        maxLength: 200,
+        fallback: 'Vibe',
+      }),
       sourceType,
       ...(rawImageHash
         ? { rawImageHash, rawImageExt: rawImageExt || 'png' }
@@ -322,8 +352,12 @@ export function sanitizeVibeReferences(rawList) {
       ...(Object.keys(encodedInfoExtractedByModel).length > 0
         ? { encodedInfoExtractedByModel }
         : {}),
-      strength,
-      informationExtracted,
+      strength: sanitizeFiniteNumber(item.strength, 0.6),
+      informationExtracted: sanitizeFiniteNumber(
+        item.informationExtracted,
+        1.0,
+        { min: 0.01, max: 1.0 },
+      ),
       enabled: typeof item.enabled === 'boolean' ? item.enabled : true,
     });
   }
@@ -336,12 +370,10 @@ export function sanitizeCharacterPrompts(rawList) {
   for (let i = 0; i < rawList.length && out.length < 24; i++) {
     const item = rawList[i];
     if (!item || typeof item !== 'object') continue;
-    const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : '';
+    const prompt = sanitizeTrimmedString(item.prompt);
     if (!prompt) continue;
-    const name =
-      typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
-    const negativePrompt =
-      typeof item.negativePrompt === 'string' ? item.negativePrompt.trim() : '';
+    const name = sanitizeTrimmedString(item.name, { maxLength: 120 });
+    const negativePrompt = sanitizeTrimmedString(item.negativePrompt);
     out.push({
       ...(name ? { name } : {}),
       prompt,
@@ -352,44 +384,27 @@ export function sanitizeCharacterPrompts(rawList) {
 }
 
 export function sanitizeLinkedEntryIds(rawList) {
-  if (!Array.isArray(rawList)) return [];
-  const out = [];
-  const seen = new Set();
-  for (let i = 0; i < rawList.length && out.length < 64; i++) {
-    const raw = rawList[i];
-    if (typeof raw !== 'string') continue;
-    const id = raw.trim().slice(0, 200);
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      out.push(id);
-    }
-  }
-  return out;
+  return sanitizeDeduplicatedList(rawList, {
+    maxItems: 64,
+    normalize: (raw) => sanitizeOptionalString(raw, 200),
+  });
 }
 
 export function validatePushEntry(raw, fallbackIso) {
   if (!raw || typeof raw !== 'object') {
     return { error: '条目必须是 JSON 对象' };
   }
-  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const id = sanitizeTrimmedString(raw.id);
   if (!id || id.length > 200) {
     return { error: '条目 id 无效' };
   }
-  const deletedAt =
-    raw.deletedAt !== null &&
-    raw.deletedAt !== undefined &&
-    String(raw.deletedAt).trim() !== ''
-      ? normalizeIsoString(raw.deletedAt, fallbackIso)
-      : null;
+  const deletedAt = sanitizeOptionalDeletedAt(raw.deletedAt, fallbackIso);
 
   const title = typeof raw.title === 'string' ? raw.title : '';
-  const category =
-    typeof raw.category === 'string' && raw.category.trim()
-      ? raw.category.trim()
-      : '其他';
+  const category = sanitizeTrimmedString(raw.category, { fallback: '其他' });
   const series =
-    deletedAt === null && typeof raw.series === 'string'
-      ? raw.series.trim().slice(0, 120)
+    deletedAt === null
+      ? sanitizeTrimmedString(raw.series, { maxLength: 120 })
       : '';
   const prompt = typeof raw.prompt === 'string' ? raw.prompt : '';
 
@@ -487,24 +502,14 @@ export function validatePushDocument(raw, fallbackIso, scope = '') {
   if (!raw || typeof raw !== 'object') {
     return { error: '文档条目必须是 JSON 对象' };
   }
-  const docKey = typeof raw.docKey === 'string' ? raw.docKey.trim() : '';
+  const docKey = sanitizeTrimmedString(raw.docKey);
   if (!docKey || docKey.length > 200) {
     return { error: '文档 docKey 无效' };
   }
-  const deletedAt =
-    raw.deletedAt !== null &&
-    raw.deletedAt !== undefined &&
-    String(raw.deletedAt).trim() !== ''
-      ? normalizeIsoString(raw.deletedAt, fallbackIso)
-      : null;
+  const deletedAt = sanitizeOptionalDeletedAt(raw.deletedAt, fallbackIso);
   const updatedAt = normalizeIsoString(raw.updatedAt, fallbackIso);
   const payloadObj =
-    deletedAt === null &&
-    raw.payload &&
-    typeof raw.payload === 'object' &&
-    !Array.isArray(raw.payload)
-      ? raw.payload
-      : {};
+    deletedAt === null && isPlainObject(raw.payload) ? raw.payload : {};
   if (scope === 'sessions') {
     const keySessionId = docKey.startsWith('session:')
       ? docKey.slice('session:'.length)
@@ -540,25 +545,25 @@ export function validatePushDocument(raw, fallbackIso, scope = '') {
 }
 
 export function validateAndNormalizePromptEntries(rawEntries, serverNow) {
-  const dedupById = new Map();
-  for (const item of rawEntries) {
-    const checked = validatePushEntry(item, serverNow);
-    if (checked.error) {
-      return { error: checked.error };
-    }
-    dedupById.set(checked.entry.id, checked.entry);
-  }
-  return { entries: Array.from(dedupById.values()) };
+  const result = validateAndDeduplicateItems(rawEntries, {
+    validate: (item) => {
+      const checked = validatePushEntry(item, serverNow);
+      return checked.error
+        ? { error: checked.error }
+        : { value: checked.entry };
+    },
+    getKey: (entry) => entry.id,
+  });
+  return result.error ? { error: result.error } : { entries: result.items };
 }
 
 export function validateAndNormalizeDocuments(rawDocs, serverNow, scope = '') {
-  const dedupByKey = new Map();
-  for (const item of rawDocs) {
-    const checked = validatePushDocument(item, serverNow, scope);
-    if (checked.error) {
-      return { error: checked.error };
-    }
-    dedupByKey.set(checked.doc.docKey, checked.doc);
-  }
-  return { docs: Array.from(dedupByKey.values()) };
+  const result = validateAndDeduplicateItems(rawDocs, {
+    validate: (item) => {
+      const checked = validatePushDocument(item, serverNow, scope);
+      return checked.error ? { error: checked.error } : { value: checked.doc };
+    },
+    getKey: (doc) => doc.docKey,
+  });
+  return result.error ? { error: result.error } : { docs: result.items };
 }

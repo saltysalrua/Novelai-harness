@@ -247,6 +247,17 @@ abstract final class AppMotionCurves {
 
   /// 宽缩收起与手风琴高度平滑过渡 (`cubic-bezier(0.20, 0.90, 0.30, 1.0)`)
   static const Curve morphOut = Cubic(0.20, 0.90, 0.30, 1.0);
+
+  // --- 反向退场翻转曲线令牌 (Compile-time FlippedCurve Tokens) ---
+
+  /// [smoothOut] 的翻转退场曲线；用于反向播放时立即启动退场，避免开局停滞。
+  static const Curve smoothOutReverse = FlippedCurve(smoothOut);
+
+  /// [closeEase] 的翻转退场曲线；用于弹窗、菜单与历史浮岛的反向缩放/淡出。
+  static const Curve closeEaseReverse = FlippedCurve(closeEase);
+
+  /// [morphOut] 的翻转退场曲线；用于宽缩与手风琴收起过渡。
+  static const Curve morphOutReverse = FlippedCurve(morphOut);
 }
 
 /// 全局动效位移动距令牌 (Motion Distance Tokens, 逻辑像素 dp)
@@ -357,6 +368,43 @@ abstract final class AppMotion {
   /// 在减弱动态效果开启时退回线性曲线，否则返回原始 [curve]
   static Curve resolveCurve(BuildContext context, Curve curve) {
     return shouldReduceMotion(context) ? Curves.linear : curve;
+  }
+
+  /// 按动画播放方向评估缓动曲线进度，在反向退场时自动应用翻转后的 [exitCurve]。
+  ///
+  /// 当 [isClosing] 为 true 时，对 [exitCurve]（缺省复用 [forwardCurve]）应用
+  /// 翻转极性（若已传入 [FlippedCurve] 则直接评估，避免二次翻转），
+  /// 确保不对称缓出曲线在值从 `1.0 -> 0.0` 递减时立刻启动退场而不停滞。
+  static double evaluateDirectionalCurve(
+    double value, {
+    required bool isClosing,
+    required Curve forwardCurve,
+    Curve? exitCurve,
+  }) {
+    if (!isClosing) {
+      return forwardCurve.transform(value);
+    }
+    final resolvedExit = exitCurve ?? forwardCurve;
+    final effectiveExit = resolvedExit is FlippedCurve
+        ? resolvedExit
+        : resolvedExit.flipped;
+    return effectiveExit.transform(value);
+  }
+
+  /// 创建默认带翻转退场曲线的 [CurvedAnimation]，防止调用方遗漏 `reverseCurve` 极性翻转。
+  ///
+  /// 未显式传入 [reverseCurve] 时自动使用 `curve.flipped`；调用方仍需在生命周期结束时
+  /// 调用 `dispose()` 释放监听器。
+  static CurvedAnimation curvedAnimation({
+    required Animation<double> parent,
+    required Curve curve,
+    Curve? reverseCurve,
+  }) {
+    return CurvedAnimation(
+      parent: parent,
+      curve: curve,
+      reverseCurve: reverseCurve ?? curve.flipped,
+    );
   }
 
   /// 根据减弱动态效果偏好滚动到目标偏移量 [offset]。

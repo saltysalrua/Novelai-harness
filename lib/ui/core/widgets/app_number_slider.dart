@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 
 /// 统一双向绑定微调数值滑块组件
 ///
@@ -84,6 +87,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   double? _dragValue;
+  bool _isFocused = false;
 
   String _format(double v) => v.toStringAsFixed(widget.fractionDigits);
 
@@ -97,7 +101,12 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   }
 
   void _handleFocusChange() {
-    if (!_focusNode.hasFocus && mounted) {
+    if (!mounted) return;
+    final hasFocus = _focusNode.hasFocus;
+    if (_isFocused != hasFocus) {
+      setState(() => _isFocused = hasFocus);
+    }
+    if (!hasFocus) {
       _submit(_controller.text);
     }
   }
@@ -179,7 +188,9 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
+                    color: widget.enabled
+                        ? colors.textPrimary
+                        : colors.textMuted,
                   ),
                 ),
               ),
@@ -199,16 +210,13 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
         Row(
           children: [
             // 左侧单层平整微调输入框
-            Container(
+            AppNumericInputFrame(
               width: 64,
               height: 36,
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderDefault),
-              ),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 4),
+              enabled: widget.enabled,
+              isFocused: _isFocused,
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
@@ -222,7 +230,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+                  color: widget.enabled ? colors.textPrimary : colors.textMuted,
                 ),
                 decoration: const InputDecoration(
                   border: InputBorder.none,
@@ -242,60 +250,375 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
             const SizedBox(width: AppSpacing.md),
 
             // 右侧连续滑块 (手柄 radius 8 + 白色浮起)
+            // macOS 下绕开 Flutter 3.47 Material Slider 无条件挂载 OverlayPortal
+            // 触发的孤立语义节点问题 (Flutter #182444)，保持视觉、交互与无障碍等价。
             Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: colors.primary,
-                  inactiveTrackColor: colors.mutedBackground,
-                  thumbColor: Colors.white,
-                  overlayColor: colors.primary.withValues(alpha: 0.12),
-                  trackHeight: 4,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 8,
-                    elevation: 2,
-                  ),
-                ),
-                child: Slider(
-                  value: sliderValue,
-                  min: widget.min,
-                  max: widget.max,
-                  onChanged: widget.enabled
-                      ? (v) {
-                          final snapped = _snapToStep(v);
-                          final rounded = double.parse(
-                            snapped.toStringAsFixed(widget.fractionDigits),
-                          );
-                          if (_dragValue == rounded) return;
-                          AppHaptics.selection();
-                          setState(() => _dragValue = rounded);
-                          _controller.text = _format(rounded);
-                        }
-                      : null,
-                  onChangeEnd: widget.enabled
-                      ? (_) {
-                          final committed = _dragValue;
-                          if (committed == null) return;
-                          AppHaptics.light();
-                          if (committed != widget.value) {
-                            widget.onChanged(committed);
-                            // 延后至帧末清理：若父级同步回传新 value，didUpdateWidget 会无缝清掉 _dragValue；
-                            // 若父级拒绝变更，则在帧末自动回正到真实 widget.value，避免松手瞬间闪回旧值。
-                            SchedulerBinding.instance.addPostFrameCallback((_) {
-                              if (!mounted || _dragValue != committed) return;
-                              setState(() => _dragValue = null);
-                              _controller.text = _format(widget.value);
-                            });
-                          } else {
+              child: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+                  ? _MacOsTrackSlider(
+                      value: sliderValue,
+                      min: widget.min,
+                      max: widget.max,
+                      step: widget.step,
+                      enabled: widget.enabled,
+                      formattedValue: _format(sliderValue),
+                      formatValue: _format,
+                      activeColor: colors.primary,
+                      inactiveColor: colors.mutedBackground,
+                      overlayColor: colors.primary.withValues(alpha: 0.12),
+                      onChanged: (v) {
+                        final snapped = _snapToStep(v);
+                        final rounded = double.parse(
+                          snapped.toStringAsFixed(widget.fractionDigits),
+                        );
+                        if (_dragValue == rounded) return;
+                        AppHaptics.selection();
+                        setState(() => _dragValue = rounded);
+                        _controller.text = _format(rounded);
+                      },
+                      onChangeEnd: () {
+                        final committed = _dragValue;
+                        if (committed == null) return;
+                        AppHaptics.light();
+                        if (committed != widget.value) {
+                          widget.onChanged(committed);
+                          SchedulerBinding.instance.addPostFrameCallback((_) {
+                            if (!mounted || _dragValue != committed) return;
                             setState(() => _dragValue = null);
-                          }
+                            _controller.text = _format(widget.value);
+                          });
+                        } else {
+                          setState(() => _dragValue = null);
                         }
-                      : null,
-                ),
-              ),
+                      },
+                    )
+                  : SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: colors.primary,
+                        inactiveTrackColor: colors.mutedBackground,
+                        thumbColor: Colors.white,
+                        overlayColor: colors.primary.withValues(alpha: 0.12),
+                        trackHeight: 4,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 8,
+                          elevation: 2,
+                        ),
+                      ),
+                      child: Slider(
+                        value: sliderValue,
+                        min: widget.min,
+                        max: widget.max,
+                        onChanged: widget.enabled
+                            ? (v) {
+                                final snapped = _snapToStep(v);
+                                final rounded = double.parse(
+                                  snapped.toStringAsFixed(
+                                    widget.fractionDigits,
+                                  ),
+                                );
+                                if (_dragValue == rounded) return;
+                                AppHaptics.selection();
+                                setState(() => _dragValue = rounded);
+                                _controller.text = _format(rounded);
+                              }
+                            : null,
+                        onChangeEnd: widget.enabled
+                            ? (_) {
+                                final committed = _dragValue;
+                                if (committed == null) return;
+                                AppHaptics.light();
+                                if (committed != widget.value) {
+                                  widget.onChanged(committed);
+                                  // 延后至帧末清理：若父级同步回传新 value，didUpdateWidget 会无缝清掉 _dragValue；
+                                  // 若父级拒绝变更，则在帧末自动回正到真实 widget.value，避免松手瞬间闪回旧值。
+                                  SchedulerBinding.instance
+                                      .addPostFrameCallback((_) {
+                                        if (!mounted ||
+                                            _dragValue != committed) {
+                                          return;
+                                        }
+                                        setState(() => _dragValue = null);
+                                        _controller.text = _format(
+                                          widget.value,
+                                        );
+                                      });
+                                } else {
+                                  setState(() => _dragValue = null);
+                                }
+                              }
+                            : null,
+                      ),
+                    ),
             ),
           ],
         ),
       ],
     );
   }
+}
+
+/// 零 [OverlayPortal] 的 macOS 轻量连续滑块：复刻 4px 轨道与 8px 白色浮起手柄，
+/// 避免 Material [Slider] 内部的常驻 ValueIndicator [OverlayPortal] 在推送路由时
+/// 向 macOS AccessibilityBridge 发送孤立语义节点 (Flutter #182444)。
+class _MacOsTrackSlider extends StatefulWidget {
+  const _MacOsTrackSlider({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.enabled,
+    required this.formattedValue,
+    required this.formatValue,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.overlayColor,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final double value;
+  final double min;
+  final double max;
+  final double? step;
+  final bool enabled;
+  final String formattedValue;
+  final String Function(double) formatValue;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color overlayColor;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onChangeEnd;
+
+  @override
+  State<_MacOsTrackSlider> createState() => _MacOsTrackSliderState();
+}
+
+class _MacOsTrackSliderState extends State<_MacOsTrackSlider> {
+  static const double _thumbRadius = 8.0;
+  static const double _overlayRadius = 16.0;
+  static const double _trackHeight = 4.0;
+
+  bool _hovered = false;
+  bool _dragging = false;
+
+  double get _delta => widget.step != null && widget.step! > 0
+      ? widget.step!
+      : ((widget.max - widget.min) / 20.0);
+
+  double _valueForLocalX(double dx, double width) {
+    final trackSpan = (width - _overlayRadius * 2).clamp(1.0, double.infinity);
+    final fraction = ((dx - _overlayRadius) / trackSpan).clamp(0.0, 1.0);
+    return widget.min + (widget.max - widget.min) * fraction;
+  }
+
+  void _stepBy(double delta) {
+    if (!widget.enabled) return;
+    final next = (widget.value + delta).clamp(widget.min, widget.max);
+    widget.onChanged(next);
+    widget.onChangeEnd();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final span = (widget.max - widget.min).abs();
+    final fraction = span > 0
+        ? ((widget.value - widget.min) / span).clamp(0.0, 1.0)
+        : 0.0;
+
+    final increased = (widget.value + _delta).clamp(widget.min, widget.max);
+    final decreased = (widget.value - _delta).clamp(widget.min, widget.max);
+
+    return Semantics(
+      slider: true,
+      enabled: widget.enabled,
+      value: widget.formattedValue,
+      increasedValue: widget.formatValue(increased),
+      decreasedValue: widget.formatValue(decreased),
+      onIncrease: widget.enabled ? () => _stepBy(_delta) : null,
+      onDecrease: widget.enabled ? () => _stepBy(-_delta) : null,
+      child: Focus(
+        canRequestFocus: widget.enabled,
+        onKeyEvent: (_, event) {
+          if (!widget.enabled || event is! KeyDownEvent) {
+            return KeyEventResult.ignored;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight ||
+              event.logicalKey == LogicalKeyboardKey.arrowUp) {
+            _stepBy(_delta);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+              event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            _stepBy(-_delta);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: MouseRegion(
+          cursor: widget.enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          onEnter: (_) {
+            if (!_hovered) setState(() => _hovered = true);
+          },
+          onExit: (_) {
+            if (_hovered) setState(() => _hovered = false);
+          },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : 160.0;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: widget.enabled
+                    ? (d) {
+                        widget.onChanged(
+                          _valueForLocalX(d.localPosition.dx, width),
+                        );
+                        widget.onChangeEnd();
+                      }
+                    : null,
+                onHorizontalDragStart: widget.enabled
+                    ? (d) {
+                        setState(() => _dragging = true);
+                        widget.onChanged(
+                          _valueForLocalX(d.localPosition.dx, width),
+                        );
+                      }
+                    : null,
+                onHorizontalDragUpdate: widget.enabled
+                    ? (d) => widget.onChanged(
+                        _valueForLocalX(d.localPosition.dx, width),
+                      )
+                    : null,
+                onHorizontalDragEnd: widget.enabled
+                    ? (_) {
+                        setState(() => _dragging = false);
+                        widget.onChangeEnd();
+                      }
+                    : null,
+                onHorizontalDragCancel: widget.enabled
+                    ? () {
+                        setState(() => _dragging = false);
+                        widget.onChangeEnd();
+                      }
+                    : null,
+                child: SizedBox(
+                  height: 40,
+                  width: width,
+                  child: CustomPaint(
+                    painter: _MacOsTrackSliderPainter(
+                      fraction: fraction,
+                      enabled: widget.enabled,
+                      showOverlay: widget.enabled && (_hovered || _dragging),
+                      activeColor: widget.activeColor,
+                      inactiveColor: widget.inactiveColor,
+                      overlayColor: widget.overlayColor,
+                      thumbRadius: _thumbRadius,
+                      overlayRadius: _overlayRadius,
+                      trackHeight: _trackHeight,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MacOsTrackSliderPainter extends CustomPainter {
+  const _MacOsTrackSliderPainter({
+    required this.fraction,
+    required this.enabled,
+    required this.showOverlay,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.overlayColor,
+    required this.thumbRadius,
+    required this.overlayRadius,
+    required this.trackHeight,
+  });
+
+  final double fraction;
+  final bool enabled;
+  final bool showOverlay;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color overlayColor;
+  final double thumbRadius;
+  final double overlayRadius;
+  final double trackHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final trackLeft = overlayRadius;
+    final trackRight = (size.width - overlayRadius).clamp(
+      trackLeft,
+      size.width,
+    );
+    final thumbX = trackLeft + (trackRight - trackLeft) * fraction;
+    final trackRadius = Radius.circular(trackHeight / 2);
+
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        trackLeft,
+        cy - trackHeight / 2,
+        trackRight,
+        cy + trackHeight / 2,
+        trackRadius,
+      ),
+      Paint()..color = inactiveColor,
+    );
+
+    if (thumbX > trackLeft) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(
+          trackLeft,
+          cy - trackHeight / 2,
+          thumbX,
+          cy + trackHeight / 2,
+          trackRadius,
+        ),
+        Paint()
+          ..color = enabled ? activeColor : activeColor.withValues(alpha: 0.38),
+      );
+    }
+
+    final thumbCenter = Offset(thumbX, cy);
+    if (showOverlay) {
+      canvas.drawCircle(
+        thumbCenter,
+        overlayRadius,
+        Paint()..color = overlayColor,
+      );
+    }
+
+    final thumbPath = Path()
+      ..addOval(Rect.fromCircle(center: thumbCenter, radius: thumbRadius));
+    canvas.drawShadow(
+      thumbPath,
+      Colors.black.withValues(alpha: 0.25),
+      2.0,
+      true,
+    );
+    canvas.drawCircle(
+      thumbCenter,
+      thumbRadius,
+      Paint()
+        ..color = enabled ? Colors.white : Colors.white.withValues(alpha: 0.6),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MacOsTrackSliderPainter oldDelegate) =>
+      oldDelegate.fraction != fraction ||
+      oldDelegate.enabled != enabled ||
+      oldDelegate.showOverlay != showOverlay ||
+      oldDelegate.activeColor != activeColor ||
+      oldDelegate.inactiveColor != inactiveColor ||
+      oldDelegate.overlayColor != overlayColor;
 }

@@ -467,6 +467,7 @@ class _CompactInpaintAccountChipState
           child: AppTactilePressable(
             tier: AppTactileTier.micro,
             hapticTier: AppHapticTier.light,
+            focusBorderRadius: BorderRadius.circular(AppRadius.pill),
             onTap: () => viewModel.refreshAccountInfo(showError: true),
             child: AppBadge.pill(
               label: text,

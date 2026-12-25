@@ -156,6 +156,26 @@ export async function ensureSchema(db) {
     )
     .run();
 
+  // 3. 兼容旧版 sync_image_chunks 补齐 created_at 列与覆盖索引（用于孤儿分块回收宽限期与避免全表扫描）
+  const { results: chunkColsRes } = await db
+    .prepare('PRAGMA table_info(sync_image_chunks)')
+    .all();
+  const chunkCols = new Set((chunkColsRes || []).map((r) => r.name));
+  if (chunkCols.size > 0) {
+    if (!chunkCols.has('created_at')) {
+      await addColumnIfMissing(
+        db,
+        "ALTER TABLE sync_image_chunks ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
+      );
+    }
+    await db
+      .prepare(
+        `CREATE INDEX IF NOT EXISTS idx_sync_image_chunks_created_at_hash
+           ON sync_image_chunks (created_at, hash)`,
+      )
+      .run();
+  }
+
   migratedSchemaDbs.add(db);
 }
 
@@ -228,14 +248,67 @@ export async function allocateNamespaceRevision(db, namespace, serverNow) {
   return Number(updated?.revision ?? 1);
 }
 
-export async function allocateScopeRevision(db, namespace, scope, serverNow) {
-  const updated = await prepareAllocateScopeRevision(
-    db,
-    namespace,
-    scope,
-    serverNow,
-  ).first();
-  return Number(updated?.revision ?? 1);
+export function forEachSqlInChunk(
+  items,
+  onChunk,
+  batchSize = SQL_IN_BATCH_SIZE,
+) {
+  if (!items || items.length === 0) return;
+  for (let i = 0; i < items.length; i += batchSize) {
+    const chunk = items.slice(i, i + batchSize);
+    const placeholders = chunk.map(() => '?').join(', ');
+    onChunk(chunk, placeholders);
+  }
+}
+
+function prepareMultiRowUpsert(
+  db,
+  items,
+  {
+    maxBatchSize,
+    maxPayloadBytes,
+    estimateBytes,
+    rowPlaceholders,
+    appendBindParams,
+    buildSql,
+  },
+) {
+  const statements = [];
+  const byteSizes = [];
+  if (!items || items.length === 0) {
+    return { statements, byteSizes };
+  }
+
+  let chunk = [];
+  let chunkBytes = 0;
+
+  function flushChunk() {
+    if (chunk.length === 0) return;
+    const placeholders = chunk.map(() => rowPlaceholders).join(', ');
+    const params = [];
+    for (const item of chunk) {
+      appendBindParams(params, item);
+    }
+    statements.push(db.prepare(buildSql(placeholders)).bind(...params));
+    byteSizes.push(chunkBytes);
+    chunk = [];
+    chunkBytes = 0;
+  }
+
+  for (const item of items) {
+    const rowBytes = estimateBytes(item);
+    if (
+      chunk.length >= maxBatchSize ||
+      (chunk.length > 0 && chunkBytes + rowBytes > maxPayloadBytes)
+    ) {
+      flushChunk();
+    }
+    chunk.push(item);
+    chunkBytes += rowBytes;
+  }
+  flushChunk();
+
+  return { statements, byteSizes };
 }
 
 const ENTRY_ROW_PLACEHOLDERS =
@@ -319,74 +392,27 @@ function appendEntryBindParams(params, namespace, e, nextRevision) {
   );
 }
 
-export function prepareUpsertEntry(db, namespace, e, nextRevision) {
-  const params = [];
-  appendEntryBindParams(params, namespace, e, nextRevision);
-  return db
-    .prepare(
-      `INSERT INTO sync_entries (
-         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
-         is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
-         created_at, updated_at, deleted_at, revision
-       ) VALUES ${ENTRY_ROW_PLACEHOLDERS}
-       ${ENTRY_UPSERT_CONFLICT}`,
-    )
-    .bind(...params);
-}
-
 export function prepareUpsertEntriesMultiRow(
   db,
   namespace,
   entries,
   nextRevision,
 ) {
-  const statements = [];
-  const byteSizes = [];
-  if (!entries || entries.length === 0) {
-    return { statements, byteSizes };
-  }
-
-  let chunk = [];
-  let chunkBytes = 0;
-
-  function flushChunk() {
-    if (chunk.length === 0) return;
-    const placeholders = chunk.map(() => ENTRY_ROW_PLACEHOLDERS).join(', ');
-    const params = [];
-    for (const e of chunk) {
-      appendEntryBindParams(params, namespace, e, nextRevision);
-    }
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO sync_entries (
-             namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
-             is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
-             created_at, updated_at, deleted_at, revision
-           ) VALUES ${placeholders}
-           ${ENTRY_UPSERT_CONFLICT}`,
-        )
-        .bind(...params),
-    );
-    byteSizes.push(chunkBytes);
-    chunk = [];
-    chunkBytes = 0;
-  }
-
-  for (const e of entries) {
-    const rowBytes = estimateEntryBytes(e);
-    if (
-      chunk.length >= MULTI_ROW_ENTRY_BATCH_SIZE ||
-      (chunk.length > 0 && chunkBytes + rowBytes > MAX_DOC_PAYLOAD_BYTES)
-    ) {
-      flushChunk();
-    }
-    chunk.push(e);
-    chunkBytes += rowBytes;
-  }
-  flushChunk();
-
-  return { statements, byteSizes };
+  return prepareMultiRowUpsert(db, entries, {
+    maxBatchSize: MULTI_ROW_ENTRY_BATCH_SIZE,
+    maxPayloadBytes: MAX_DOC_PAYLOAD_BYTES,
+    estimateBytes: estimateEntryBytes,
+    rowPlaceholders: ENTRY_ROW_PLACEHOLDERS,
+    appendBindParams: (params, entry) =>
+      appendEntryBindParams(params, namespace, entry, nextRevision),
+    buildSql: (placeholders) =>
+      `INSERT INTO sync_entries (
+         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
+         is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
+         created_at, updated_at, deleted_at, revision
+       ) VALUES ${placeholders}
+       ${ENTRY_UPSERT_CONFLICT}`,
+  });
 }
 
 const DOC_ROW_PLACEHOLDERS = '(?, ?, ?, ?, ?, ?, ?, ?)';
@@ -407,26 +433,6 @@ function estimateDocBytes(doc) {
   );
 }
 
-export function prepareUpsertDocument(db, namespace, scope, doc, nextRevision) {
-  return db
-    .prepare(
-      `INSERT INTO sync_documents (
-         namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision
-       ) VALUES ${DOC_ROW_PLACEHOLDERS}
-       ${DOC_UPSERT_CONFLICT}`,
-    )
-    .bind(
-      namespace,
-      scope,
-      doc.docKey,
-      doc.payloadJson,
-      doc.blobHashesJson,
-      doc.updatedAt,
-      doc.deletedAt,
-      nextRevision,
-    );
-}
-
 export function prepareUpsertDocumentsMultiRow(
   db,
   namespace,
@@ -434,20 +440,12 @@ export function prepareUpsertDocumentsMultiRow(
   docs,
   nextRevision,
 ) {
-  const statements = [];
-  const byteSizes = [];
-  if (!docs || docs.length === 0) {
-    return { statements, byteSizes };
-  }
-
-  let chunk = [];
-  let chunkBytes = 0;
-
-  function flushChunk() {
-    if (chunk.length === 0) return;
-    const placeholders = chunk.map(() => DOC_ROW_PLACEHOLDERS).join(', ');
-    const params = [];
-    for (const doc of chunk) {
+  return prepareMultiRowUpsert(db, docs, {
+    maxBatchSize: MULTI_ROW_DOC_BATCH_SIZE,
+    maxPayloadBytes: MAX_DOC_PAYLOAD_BYTES,
+    estimateBytes: estimateDocBytes,
+    rowPlaceholders: DOC_ROW_PLACEHOLDERS,
+    appendBindParams: (params, doc) =>
       params.push(
         namespace,
         scope,
@@ -457,45 +455,18 @@ export function prepareUpsertDocumentsMultiRow(
         doc.updatedAt,
         doc.deletedAt,
         nextRevision,
-      );
-    }
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO sync_documents (
-             namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision
-           ) VALUES ${placeholders}
-           ${DOC_UPSERT_CONFLICT}`,
-        )
-        .bind(...params),
-    );
-    byteSizes.push(chunkBytes);
-    chunk = [];
-    chunkBytes = 0;
-  }
-
-  for (const doc of docs) {
-    const rowBytes = estimateDocBytes(doc);
-    if (
-      chunk.length >= MULTI_ROW_DOC_BATCH_SIZE ||
-      (chunk.length > 0 && chunkBytes + rowBytes > MAX_DOC_PAYLOAD_BYTES)
-    ) {
-      flushChunk();
-    }
-    chunk.push(doc);
-    chunkBytes += rowBytes;
-  }
-  flushChunk();
-
-  return { statements, byteSizes };
+      ),
+    buildSql: (placeholders) =>
+      `INSERT INTO sync_documents (
+         namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision
+       ) VALUES ${placeholders}
+       ${DOC_UPSERT_CONFLICT}`,
+  });
 }
 
 export function prepareFetchExistingTimestampsStatements(db, namespace, ids) {
   const statements = [];
-  if (!ids || ids.length === 0) return statements;
-  for (let i = 0; i < ids.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = ids.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(ids, (chunk, placeholders) => {
     statements.push(
       db
         .prepare(
@@ -503,7 +474,7 @@ export function prepareFetchExistingTimestampsStatements(db, namespace, ids) {
         )
         .bind(namespace, ...chunk),
     );
-  }
+  });
   return statements;
 }
 
@@ -514,10 +485,7 @@ export function prepareFetchExistingDocumentTimestampsStatements(
   docKeys,
 ) {
   const statements = [];
-  if (!docKeys || docKeys.length === 0) return statements;
-  for (let i = 0; i < docKeys.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = docKeys.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(docKeys, (chunk, placeholders) => {
     statements.push(
       db
         .prepare(
@@ -526,7 +494,7 @@ export function prepareFetchExistingDocumentTimestampsStatements(
         )
         .bind(namespace, scope, ...chunk),
     );
-  }
+  });
   return statements;
 }
 
@@ -551,21 +519,4 @@ export async function fetchExistingTimestamps(db, namespace, ids) {
   if (statements.length === 0) return new Map();
   const batchResults = await executeBatches(db, statements);
   return parseTimestampMapFromBatchResults(batchResults, 'id');
-}
-
-export async function fetchExistingDocumentTimestamps(
-  db,
-  namespace,
-  scope,
-  docKeys,
-) {
-  const statements = prepareFetchExistingDocumentTimestampsStatements(
-    db,
-    namespace,
-    scope,
-    docKeys,
-  );
-  if (statements.length === 0) return new Map();
-  const batchResults = await executeBatches(db, statements);
-  return parseTimestampMapFromBatchResults(batchResults, 'doc_key');
 }

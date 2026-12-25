@@ -231,7 +231,14 @@ class WindowStateService with WindowListener {
       await Future<void>.sync(
         () => beforeDestroy?.call(),
       ).timeout(const Duration(milliseconds: 250));
-    } catch (_) {}
+    } catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'WindowStateService',
+        operation: 'beforeDestroy',
+        error: e,
+        stackTrace: st,
+      );
+    }
     // 主动销毁常驻检索 Isolate，减少 Dart VM 退出等待。
     TagDictionaryService.instance.disposeWorker();
     await windowManager.destroy();

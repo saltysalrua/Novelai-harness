@@ -89,9 +89,10 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     with SingleTickerProviderStateMixin {
   late bool _expanded;
   late final AnimationController _controller;
-  late final Animation<double> _bodyCurved;
-  late final Animation<double> _arrowCurved;
+  late final CurvedAnimation _bodyCurved;
+  late final CurvedAnimation _arrowCurved;
   bool _reduceMotion = false;
+  bool _isHeaderHovered = false;
 
   bool get _isEffectiveExpanded => widget.isExpanded ?? _expanded;
 
@@ -103,11 +104,15 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       duration: AppMotionDurations.avatarHover,
       vsync: this,
     );
-    _bodyCurved = _controller.drive(
-      CurveTween(curve: AppMotionCurves.morphOut),
+    _bodyCurved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.morphOut,
+      reverseCurve: AppMotionCurves.morphOut.flipped,
     );
-    _arrowCurved = _controller.drive(
-      CurveTween(curve: AppMotionCurves.segmentSnap),
+    _arrowCurved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotionCurves.segmentSnap,
+      reverseCurve: AppMotionCurves.smoothOut.flipped,
     );
 
     if (_isEffectiveExpanded) {
@@ -141,6 +146,8 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
   @override
   void dispose() {
+    _bodyCurved.dispose();
+    _arrowCurved.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -191,36 +198,61 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           ],
         );
 
-    Widget headerRow = AppTactilePressable(
-      tier: AppTactileTier.row,
-      maxTiltDeg: 0.0,
-      hapticTier: AppHapticTier.selection,
-      onTap: _handleToggle,
-      child: Padding(
-        padding: widget.headerPadding,
-        child: Row(
-          children: [
-            Expanded(child: header),
-            if (widget.trailing != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              widget.trailing!,
-            ],
-            const SizedBox(width: AppSpacing.xs),
-            AnimatedBuilder(
-              animation: _arrowCurved,
-              builder: (context, child) {
-                return Transform.rotate(
-                  angle: math.pi * _arrowCurved.value,
-                  child: child,
-                );
-              },
-              child: Icon(
-                Icons.expand_more_rounded,
-                size: 18,
-                color: colors.textSecondary,
+    final hoverDuration = _reduceMotion
+        ? Duration.zero
+        : AppMotionDurations.quick;
+
+    Widget headerRow = MouseRegion(
+      onEnter: (_) {
+        if (!_isHeaderHovered) setState(() => _isHeaderHovered = true);
+      },
+      onExit: (_) {
+        if (_isHeaderHovered) setState(() => _isHeaderHovered = false);
+      },
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        maxTiltDeg: 0.0,
+        hapticTier: AppHapticTier.selection,
+        focusBorderRadius: BorderRadius.circular(widget.radius),
+        semanticButton: true,
+        semanticExpanded: _isEffectiveExpanded,
+        onTap: _handleToggle,
+        child: AnimatedContainer(
+          duration: hoverDuration,
+          curve: AppMotionCurves.smoothOut,
+          padding: widget.headerPadding,
+          decoration: BoxDecoration(
+            color: _isHeaderHovered
+                ? colors.mutedBackground.withValues(alpha: 0.55)
+                : Colors.transparent,
+            borderRadius: widget.isCard
+                ? null
+                : BorderRadius.circular(widget.radius),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: header),
+              if (widget.trailing != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                widget.trailing!,
+              ],
+              const SizedBox(width: AppSpacing.xs),
+              AnimatedBuilder(
+                animation: _arrowCurved,
+                builder: (context, child) {
+                  return Transform.rotate(
+                    angle: math.pi * _arrowCurved.value,
+                    child: child,
+                  );
+                },
+                child: Icon(
+                  Icons.expand_more_rounded,
+                  size: 18,
+                  color: colors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

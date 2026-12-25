@@ -5,7 +5,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
   Widget _buildInboxToolbar(BuildContext context, int inboxCount) {
     final l10n = context.l10n;
     return ListenableBuilder(
-      listenable: widget.viewModel.inboxOrganizerNotifier,
+      listenable: widget.viewModel.inboxOrganizerStatusNotifier,
       builder: (context, _) {
         final vm = widget.viewModel;
         final running = vm.inboxOrganizer.isOrganizing;
@@ -112,7 +112,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     required bool compact,
   }) {
     return ListenableBuilder(
-      listenable: widget.viewModel.inboxOrganizerNotifier,
+      listenable: widget.viewModel.inboxOrganizerStatusNotifier,
       builder: (context, _) {
         final vm = widget.viewModel;
         final running = vm.inboxOrganizer.isOrganizing;

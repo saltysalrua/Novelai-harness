@@ -2,16 +2,17 @@ import {
   BLOB_CHUNK_BYTES,
   CORS_HEADERS,
   MAX_BLOB_BYTES,
+  ORPHAN_CHUNK_GRACE_MS,
   SAFE_INLINE_IMAGE_MIME_TYPES,
-  SQL_IN_BATCH_SIZE,
 } from './constants.js';
-import { ensureSchema, executeBatches } from './db.js';
+import { ensureSchema, executeBatches, forEachSqlInChunk } from './db.js';
 import {
   base64ToBytes,
   bytesToBase64,
   errorResponse,
   isValidSha256,
   jsonResponse,
+  readJsonBody,
   sha256Hex,
 } from './http.js';
 import {
@@ -21,12 +22,8 @@ import {
 } from './sanitizers.js';
 
 export async function handleBlobCheck(request, env) {
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse('请求体必须是合法 JSON', 400, 'INVALID_JSON');
-  }
+  const { body, error } = await readJsonBody(request);
+  if (error) return error;
 
   const rawHashes = Array.isArray(body?.hashes) ? body.hashes : null;
   if (!rawHashes) {
@@ -53,15 +50,13 @@ export async function handleBlobCheck(request, env) {
   const existingSet = new Set();
   if (uniqueHashes.length > 0) {
     const statements = [];
-    for (let i = 0; i < uniqueHashes.length; i += SQL_IN_BATCH_SIZE) {
-      const chunk = uniqueHashes.slice(i, i + SQL_IN_BATCH_SIZE);
-      const placeholders = chunk.map(() => '?').join(', ');
+    forEachSqlInChunk(uniqueHashes, (chunk, placeholders) => {
       statements.push(
         env.DB.prepare(
           `SELECT hash FROM sync_images WHERE hash IN (${placeholders})`,
         ).bind(...chunk),
       );
-    }
+    });
     const batchResults = await executeBatches(env.DB, statements);
     for (const res of batchResults) {
       for (const row of res?.results || []) {
@@ -90,6 +85,8 @@ export async function handleBlobPut(
   if (!isValidSha256(hash)) {
     return errorResponse('无效的 SHA-256 哈希', 400, 'INVALID_HASH');
   }
+
+  await ensureSchema(env.DB);
 
   const existing = await env.DB.prepare(
     'SELECT hash, size_bytes FROM sync_images WHERE hash = ?',
@@ -133,26 +130,50 @@ export async function handleBlobPut(
   const createdAt = new Date().toISOString();
 
   const statements = [];
+  const statementBytes = [];
   for (let i = 0; i < chunkCount; i++) {
     const start = i * BLOB_CHUNK_BYTES;
     const end = Math.min(start + BLOB_CHUNK_BYTES, bytes.length);
     const b64 = bytesToBase64(bytes.subarray(start, end));
     statements.push(
       env.DB.prepare(
-        'INSERT OR REPLACE INTO sync_image_chunks (hash, chunk_index, data_b64) VALUES (?, ?, ?)',
-      ).bind(hash, i, b64),
+        'INSERT OR REPLACE INTO sync_image_chunks (hash, chunk_index, data_b64, created_at) VALUES (?, ?, ?, ?)',
+      ).bind(hash, i, b64, createdAt),
     );
+    statementBytes.push(b64.length + hash.length + createdAt.length + 128);
   }
 
-  // 元信息最后写入，防止未写完分块时被并发判定为已存在
+  // 元信息最后写入，且仅在已落盘分块数完整等于 chunkCount 时提交，防止并发 GC 或中途中断留下残缺元数据
   statements.push(
     env.DB.prepare(
       `INSERT OR REPLACE INTO sync_images (hash, mime_type, ext, size_bytes, chunk_count, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(hash, mimeType, ext, bytes.length, chunkCount, createdAt),
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE (SELECT COUNT(*) FROM sync_image_chunks WHERE hash = ?) = ?
+       RETURNING hash`,
+    ).bind(
+      hash,
+      mimeType,
+      ext,
+      bytes.length,
+      chunkCount,
+      createdAt,
+      hash,
+      chunkCount,
+    ),
+  );
+  statementBytes.push(
+    hash.length * 2 + mimeType.length + ext.length + createdAt.length + 192,
   );
 
-  await executeBatches(env.DB, statements);
+  const batchResults = await executeBatches(env.DB, statements, statementBytes);
+  const commitResult = batchResults.at(-1);
+  if (!commitResult?.results?.length) {
+    return errorResponse(
+      '文件分块写入中断，请重试上传',
+      409,
+      'UPLOAD_INTERRUPTED',
+    );
+  }
 
   return jsonResponse({
     ok: true,
@@ -223,11 +244,14 @@ export async function handleBlobGc(env) {
   const [entryRowsRes, docRowsRes, blobRowsRes] = await Promise.all([
     env.DB.prepare(
       `SELECT preview_hash, references_json, vibes_json FROM sync_entries
-       WHERE deleted_at IS NULL`,
+       WHERE deleted_at IS NULL
+         AND (preview_hash IS NOT NULL OR references_json != '[]' OR vibes_json != '[]')`,
     ).all(),
     env.DB.prepare(
       `SELECT blob_hashes_json FROM sync_documents
-       WHERE deleted_at IS NULL`,
+       WHERE deleted_at IS NULL
+         AND blob_hashes_json != '[]'
+         AND blob_hashes_json != ''`,
     ).all(),
     env.DB.prepare('SELECT hash FROM sync_images').all(),
   ]);
@@ -266,14 +290,9 @@ export async function handleBlobGc(env) {
   const orphanHashes = (blobRowsRes?.results || [])
     .map((r) => String(r.hash).toLowerCase())
     .filter((h) => !referencedHashes.has(h));
-  if (orphanHashes.length === 0) {
-    return jsonResponse({ ok: true, deletedImages: 0, deletedBlobs: 0 });
-  }
 
   const statements = [];
-  for (let i = 0; i < orphanHashes.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = orphanHashes.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(orphanHashes, (chunk, placeholders) => {
     statements.push(
       env.DB.prepare(
         `DELETE FROM sync_image_chunks WHERE hash IN (${placeholders})`,
@@ -282,7 +301,20 @@ export async function handleBlobGc(env) {
         `DELETE FROM sync_images WHERE hash IN (${placeholders})`,
       ).bind(...chunk),
     );
-  }
+  });
+  // 仅回收超过宽限期（默认 15 分钟）且无对应 sync_images 记录的孤儿分块行，避免误删在途多批大文件上传
+  const orphanCutoffIso = new Date(
+    Date.now() - ORPHAN_CHUNK_GRACE_MS,
+  ).toISOString();
+  statements.push(
+    env.DB.prepare(
+      `DELETE FROM sync_image_chunks
+       WHERE created_at < ?
+         AND NOT EXISTS (
+           SELECT 1 FROM sync_images WHERE sync_images.hash = sync_image_chunks.hash
+         )`,
+    ).bind(orphanCutoffIso),
+  );
   await executeBatches(env.DB, statements);
 
   return jsonResponse({

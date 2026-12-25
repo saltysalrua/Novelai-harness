@@ -104,9 +104,14 @@ class _ApplyPlanRunner {
   List<RemotePromptEntryRecord>? pendingPromptPushEntries;
   bool promptPushRequested = false;
 
+  final Map<CloudSyncScope, List<CloudSyncDiffItem>> scopeRecordedItems = {};
+  final Map<CloudSyncScope, List<String>> scopeWarnings = {};
+
   final Map<String, String> neededDownloadBlobs = {};
-  final List<Future<void> Function(Map<String, Uint8List>)>
-  postDownloadApplies = [];
+  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  nonConfigPostDownloadApplies = {};
+  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  configPostDownloadApplies = {};
   AppConfig workingConfig;
   bool configChanged = false;
   bool promptLibraryChanged = false;
@@ -114,6 +119,12 @@ class _ApplyPlanRunner {
   bool sessionsChanged = false;
   bool ledgerChanged = false;
   bool vectorsChanged = false;
+
+  List<CloudSyncDiffItem> _recordedItemsFor(CloudSyncScope scope) =>
+      scopeRecordedItems.putIfAbsent(scope, () => <CloudSyncDiffItem>[]);
+
+  List<String> _warningsFor(CloudSyncScope scope) =>
+      scopeWarnings.putIfAbsent(scope, () => <String>[]);
 
   CloudSyncResolution resolveFor(CloudSyncDiffItem item) {
     final explicit = resolutions[item.id];
@@ -130,14 +141,40 @@ class _ApplyPlanRunner {
   }
 
   Future<CloudSyncResult> execute() async {
-    await _applyPromptLibraryScope();
-    await _applyInboxScope();
-    _applyPreferencesScope();
-    await _applyAgentBundleScope();
-    await _applyUsageLedgerScope();
-    await _applyProviderProfilesScope();
-    await _applySessionsScope();
-    await _applyVectorsScope();
+    await CloudSyncTransport.runBounded<CloudSyncScope, void>(
+      CloudSyncScope.orderedAll,
+      (scope, _) async {
+        switch (scope) {
+          case CloudSyncScope.promptLibrary:
+            await _applyPromptLibraryScope();
+          case CloudSyncScope.promptInbox:
+            await _applyInboxScope();
+          case CloudSyncScope.agentBundle:
+            await _applyAgentBundleScope();
+          case CloudSyncScope.preferences:
+            _applyPreferencesScope();
+          case CloudSyncScope.usageLedger:
+            await _applyUsageLedgerScope();
+          case CloudSyncScope.providerProfiles:
+            await _applyProviderProfilesScope();
+          case CloudSyncScope.sessions:
+            await _applySessionsScope();
+          case CloudSyncScope.libraryVectors:
+            await _applyVectorsScope();
+        }
+      },
+      concurrency: CloudSyncTransport.defaultFileIoConcurrency,
+    );
+    for (final scope in CloudSyncScope.orderedAll) {
+      final items = scopeRecordedItems[scope];
+      if (items != null) recordedItems.addAll(items);
+      final w = scopeWarnings[scope];
+      if (w != null) warnings.addAll(w);
+    }
+    // 各作用域并发收集结束后统一剔除本轮即将上传的哈希，避免竞态重复下载
+    neededDownloadBlobs.removeWhere(
+      (h, _) => pendingUploadBlobs.containsKey(h),
+    );
     return _commitAndFinish();
   }
 
@@ -251,10 +288,58 @@ class _ApplyPlanRunner {
     }
 
     // -------------------- 5. 统一落盘并回调刷新宿主状态 --------------------
-    if (postDownloadApplies.isNotEmpty) {
+    if (nonConfigPostDownloadApplies.isNotEmpty ||
+        configPostDownloadApplies.isNotEmpty) {
       status('正在应用云端同步数据...');
-      for (final apply in postDownloadApplies) {
-        await apply(downloadedBytesMap);
+      final availableBlobBytes = <String, Uint8List>{
+        for (final e in pendingUploadBlobs.entries) e.key: e.value.bytes,
+        ...downloadedBytesMap,
+      };
+      final nonConfigTasks = <Future<void> Function(Map<String, Uint8List>)>[];
+      final promptLibApply =
+          nonConfigPostDownloadApplies[CloudSyncScope.promptLibrary];
+      final promptInboxApply =
+          nonConfigPostDownloadApplies[CloudSyncScope.promptInbox];
+      if (promptLibApply != null || promptInboxApply != null) {
+        // promptLibrary 与 promptInbox 共用 prompt_previews/ 目录且各自落盘后均会清理孤儿图，
+        // 必须合并为同一串行任务，避免并发互相误删刚写入磁盘的托管图片
+        nonConfigTasks.add((blobBytes) async {
+          if (promptLibApply != null) await promptLibApply(blobBytes);
+          if (promptInboxApply != null) await promptInboxApply(blobBytes);
+        });
+      }
+      for (final scope in CloudSyncScope.orderedAll) {
+        if (scope == CloudSyncScope.promptLibrary ||
+            scope == CloudSyncScope.promptInbox) {
+          continue;
+        }
+        final apply = nonConfigPostDownloadApplies[scope];
+        if (apply != null) {
+          nonConfigTasks.add(apply);
+        }
+      }
+      if (nonConfigTasks.isNotEmpty) {
+        await CloudSyncTransport.runBounded<
+          Future<void> Function(Map<String, Uint8List>),
+          void
+        >(
+          nonConfigTasks,
+          (apply, _) => apply(availableBlobBytes),
+          concurrency: CloudSyncTransport.defaultFileIoConcurrency,
+        );
+      }
+      // 串行按固定依赖顺序应用会修改 workingConfig 的配置回调：
+      // preferences 必须在 agentBundle 之前执行，确保 agentBundle 合并/删预设后校验并修正悬空的 activePresetId
+      const configApplyOrder = <CloudSyncScope>[
+        CloudSyncScope.preferences,
+        CloudSyncScope.agentBundle,
+        CloudSyncScope.providerProfiles,
+      ];
+      for (final scope in configApplyOrder) {
+        final apply = configPostDownloadApplies[scope];
+        if (apply != null) {
+          await apply(availableBlobBytes);
+        }
       }
     }
     if (configChanged) {

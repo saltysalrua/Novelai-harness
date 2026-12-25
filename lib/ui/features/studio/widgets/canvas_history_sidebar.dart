@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -664,11 +665,10 @@ class _GeneratingHistoryThumb extends StatelessWidget {
         builder: (context, _) {
           final previewBytes = viewModel.livePreviewBytes;
           return previewBytes != null
-              ? Image.memory(
-                  previewBytes,
+              ? AppBoundedImage(
+                  bytes: previewBytes,
                   fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  // 预览帧每步全量重解码，按缩略图尺寸解码降低 UI 线程压力
+                  // 预览帧每步全量重解码，按缩略图尺寸解码降低 UI 线程压力并在新帧落地后驱逐旧帧
                   cacheWidth: 280,
                 )
               : Center(

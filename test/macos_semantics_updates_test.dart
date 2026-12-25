@@ -203,6 +203,8 @@ void main() {
 
         await tester.tap(settingsButton);
         await tester.pumpAndSettle();
+        await tester.tap(find.text('外观与界面'));
+        await tester.pumpAndSettle();
         final language = find.byType(AppDropdown<AppLocalePreference>);
         await tester.ensureVisible(language);
         await tester.tap(language);
@@ -249,12 +251,21 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        for (final (language, zoom, settingsLabel, saveLabel) in [
-          (AppLocalePreference.en, 1.25, '设置', '保存设置'),
-          (AppLocalePreference.zh, 1.0, 'Settings', 'Save Settings'),
-        ]) {
+        for (final (language, zoom, settingsLabel, appearanceLabel, saveLabel)
+            in [
+              (AppLocalePreference.en, 1.25, '设置', '外观与界面', '保存设置'),
+              (
+                AppLocalePreference.zh,
+                1.0,
+                'Settings',
+                'Appearance',
+                'Save Settings',
+              ),
+            ]) {
           expect(tester.getSemantics(settingsButton).label, settingsLabel);
           await tester.tap(settingsButton);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(appearanceLabel));
           await tester.pumpAndSettle();
           await choose(language);
           await choose(zoom);

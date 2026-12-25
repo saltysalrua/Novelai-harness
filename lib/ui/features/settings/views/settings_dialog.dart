@@ -1,6 +1,3 @@
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +22,8 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog_morph_body.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_morph_page_route.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/appearance_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/assistant_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_settings_tab.dart';
@@ -38,6 +37,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_ta
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
+part 'settings_dialog_dirty_checks.dart';
 part 'settings_dialog_layout.dart';
 
 /// 全局设置整页视图：柔和圆润画布 + 左侧无框分组导航 + 右侧圆角卡片详情 + 按需悬浮保存坞
@@ -98,7 +98,7 @@ class SettingsDialog extends StatefulWidget {
       from: context,
       to: navigator.context,
     );
-    final route = _SettingsMorphPageRoute<AppConfig>(
+    final route = SettingsMorphPageRoute<AppConfig>(
       builder: (ctx, animation) => capturedThemes.wrap(
         SettingsDialog(
           viewModel: viewModel,
@@ -117,65 +117,6 @@ class SettingsDialog extends StatefulWidget {
 
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
-}
-
-/// 设置页专属同构形变路由：不缩放或淡化顶部标题栏，把动画进度直接交给 [SettingsDialog]
-/// 驱动标题栏下方的画布底幕、左侧导航展开与右侧圆角卡片同步形变。
-class _SettingsMorphPageRoute<T> extends PageRoute<T> {
-  static const Duration _openDuration = AppMotionDurations.segmentGlide;
-  static const Duration _closeDuration = AppMotionDurations.cardResize;
-
-  final Widget Function(BuildContext context, Animation<double> animation)
-  builder;
-
-  _SettingsMorphPageRoute({required this.builder});
-
-  bool get _reduceMotion {
-    final navContext = navigator?.context;
-    return navContext != null && MediaQuery.disableAnimationsOf(navContext);
-  }
-
-  @override
-  bool get opaque => true;
-
-  @override
-  bool get barrierDismissible => false;
-
-  @override
-  Color? get barrierColor => null;
-
-  @override
-  String? get barrierLabel => null;
-
-  @override
-  bool get maintainState => true;
-
-  @override
-  Duration get transitionDuration =>
-      _reduceMotion ? Duration.zero : _openDuration;
-
-  @override
-  Duration get reverseTransitionDuration =>
-      _reduceMotion ? Duration.zero : _closeDuration;
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    return builder(context, animation);
-  }
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    return child;
-  }
 }
 
 class _SettingsNavGroup {
@@ -574,213 +515,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
     setState(() {});
   }
 
-  void _ensureBaseCache(AppConfig base) {
-    if (identical(_cachedBaseConfig, base)) return;
-    _cachedBaseConfig = base;
-    _cachedBaseProviders = base.llmProviders.isNotEmpty
-        ? base.llmProviders
-        : LlmProviderConfig.defaultProviders;
-    _cachedBaseActiveProviderId =
-        _cachedBaseProviders.any((p) => p.id == base.activeLlmProviderId)
-        ? base.activeLlmProviderId
-        : _cachedBaseProviders.first.id;
-    _cachedBasePresets = base.presets.isNotEmpty
-        ? base.presets
-        : BuiltinPresets.all;
-    _cachedBaseActivePresetId =
-        _cachedBasePresets.any((p) => p.id == base.activePresetId)
-        ? base.activePresetId
-        : _cachedBasePresets.first.id;
-  }
-
-  bool _isDrawingDirty(AppConfig base) {
-    return _drawingDraft.isNovelAiKeysDirty(base) ||
-        _drawingDraft.saveDirController.text.trim() !=
-            base.saveDirectory.trim() ||
-        _drawingDraft.saveTemplateController.text.trim() !=
-            base.imageSaveTemplate.trim() ||
-        _drawingDraft.opusFreeMode != base.opusFreeMode ||
-        _drawingDraft.enableStreamPreview != base.enableStreamPreview ||
-        _drawingDraft.model != base.defaultModel ||
-        _drawingDraft.sampler != base.defaultSampler ||
-        _drawingDraft.noiseSchedule != base.defaultNoiseSchedule ||
-        _drawingDraft.steps != base.defaultSteps ||
-        _drawingDraft.scale != base.defaultScale ||
-        _drawingDraft.enableImagePersistence != base.enableImagePersistence ||
-        _drawingDraft.maxPersistentImages != base.maxPersistentImages ||
-        _drawingDraft.autoSaveImages != base.autoSaveImages ||
-        _drawingDraft.androidGalleryExport != base.androidGalleryExport ||
-        _drawingDraft.androidExportTreeUri != base.androidExportTreeUri ||
-        _drawingDraft.rtxUpscaleScale != base.rtxUpscaleScale ||
-        _drawingDraft.comfyUiEnabled != base.comfyUiEnabled ||
-        _drawingDraft.comfyBaseUrlController.text.trim() !=
-            base.comfyUiBaseUrl.trim() ||
-        _drawingDraft.comfyPromptNodeController.text.trim() !=
-            base.comfyUiPromptNodeId.trim() ||
-        _drawingDraft.comfyResolutionNodeController.text.trim() !=
-            base.comfyUiResolutionNodeId.trim() ||
-        _drawingDraft.comfyParamsNodeController.text.trim() !=
-            base.comfyUiParamsNodeId.trim();
-  }
-
-  bool _isLibrarySearchDirty(AppConfig base) {
-    return _librarySearchDraft.enableTagAutocomplete !=
-            base.enableTagAutocomplete ||
-        _librarySearchDraft.showTagTranslations != base.showTagTranslations ||
-        _librarySearchDraft.showTagCategoryColors !=
-            base.showTagCategoryColors ||
-        _librarySearchDraft.enableTagDictionaryAutoUpdate !=
-            base.enableTagDictionaryAutoUpdate ||
-        _librarySearchDraft.semanticSearch.toConfig() != base.semanticSearch ||
-        _librarySearchDraft.inboxOrganizerProviderId !=
-            base.inboxOrganizerProviderId ||
-        _librarySearchDraft.inboxOrganizerModelId !=
-            base.inboxOrganizerModelId ||
-        _librarySearchDraft.inboxOrganizerThinkingEffort !=
-            base.inboxOrganizerThinkingEffort ||
-        _librarySearchDraft.inboxAutoRerunPreview !=
-            base.inboxAutoRerunPreview ||
-        !listEquals(
-          _librarySearchDraft.inboxOrganizerExcludedCategories,
-          base.inboxOrganizerExcludedCategories,
-        ) ||
-        _librarySearchDraft.inboxOrganizerPresetId !=
-            base.inboxOrganizerPresetId ||
-        _librarySearchDraft.inboxOrganizerCustomInstructions !=
-            base.inboxOrganizerCustomInstructions;
-  }
-
-  bool _isAssistantRuntimeDirty(AppConfig base) {
-    return _assistantRuntimeDraft.agentMaxTurns.clamp(1, 100) !=
-            base.agentMaxTurns.clamp(1, 100) ||
-        _assistantRuntimeDraft.compactionEnabled !=
-            base.agentCompactionEnabled ||
-        _assistantRuntimeDraft.backgroundCompaction !=
-            base.agentBackgroundCompaction ||
-        _assistantRuntimeDraft.persistentImages != base.agentPersistentImages ||
-        _assistantRuntimeDraft.retainedHistoryImages.clamp(0, 10) !=
-            base.agentRetainedHistoryImages.clamp(0, 10) ||
-        _assistantRuntimeDraft.compactionProviderId !=
-            base.compactionProviderId ||
-        _assistantRuntimeDraft.compactionModelId != base.compactionModelId ||
-        _assistantRuntimeDraft.anySearchKeyController.text.trim() !=
-            base.anySearchApiKey.trim();
-  }
-
-  bool _isAppearanceDirty(AppConfig base) {
-    return _appearanceDraft.themeMode != base.themeMode ||
-        _appearanceDraft.accentMode != base.accentMode ||
-        _appearanceDraft.accentVariant != base.accentVariant ||
-        (_appearanceDraft.accentSeedColor ?? base.accentSeedColor) !=
-            base.accentSeedColor ||
-        _appearanceDraft.backgroundMode != base.backgroundMode ||
-        _appearanceDraft.customLightBackgroundColor !=
-            base.customLightBackgroundColor ||
-        _appearanceDraft.customDarkBackgroundColor !=
-            base.customDarkBackgroundColor ||
-        _appearanceDraft.localePreference != base.localePreference ||
-        _appearanceDraft.uiZoom != base.uiZoom ||
-        _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||
-        _appearanceDraft.maxFrameRate != base.maxFrameRate;
-  }
-
-  bool _isModelsDirty(AppConfig base) {
-    _ensureBaseCache(base);
-    if (_modelsDraft.selectedProviderId != _cachedBaseActiveProviderId ||
-        _modelsDraft.imageEditProviderId != base.imageEditProviderId ||
-        _modelsDraft.imageEditModelId != base.imageEditModelId) {
-      return true;
-    }
-    return !_providersEqual(
-      _modelsDraft.snapshotProviders(),
-      _cachedBaseProviders,
-    );
-  }
-
-  bool _isPresetsDirty(AppConfig base) {
-    _ensureBaseCache(base);
-    if (_presetsDraft.activePresetId != _cachedBaseActivePresetId) {
-      return true;
-    }
-    return !_presetsEqual(_presetsDraft.snapshotPresets(), _cachedBasePresets);
-  }
-
-  static bool _modelsEqual(List<LlmModelConfig> a, List<LlmModelConfig> b) {
-    if (identical(a, b)) return true;
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      final ma = a[i];
-      final mb = b[i];
-      if (identical(ma, mb)) continue;
-      if (ma.id != mb.id ||
-          ma.name != mb.name ||
-          ma.reasoning != mb.reasoning ||
-          ma.preferredThinkingEffort != mb.preferredThinkingEffort ||
-          ma.supportsThinkingOff != mb.supportsThinkingOff ||
-          ma.contextWindow != mb.contextWindow ||
-          ma.maxTokens != mb.maxTokens ||
-          ma.temperature != mb.temperature ||
-          ma.imageOutput != mb.imageOutput ||
-          ma.cacheConfig != mb.cacheConfig ||
-          ma.pricing != mb.pricing ||
-          !listEquals(ma.input, mb.input) ||
-          !listEquals(ma.supportedThinkingLevels, mb.supportedThinkingLevels)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static bool _providersEqual(
-    List<LlmProviderConfig> a,
-    List<LlmProviderConfig> b,
-  ) {
-    if (identical(a, b)) return true;
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      final pa = a[i];
-      final pb = b[i];
-      if (identical(pa, pb)) continue;
-      if (pa.id != pb.id ||
-          pa.name != pb.name ||
-          pa.baseUrl != pb.baseUrl ||
-          pa.protocol != pb.protocol ||
-          pa.apiKey != pb.apiKey ||
-          pa.activeModelId != pb.activeModelId ||
-          pa.thinkingParamFormat != pb.thinkingParamFormat ||
-          pa.promptToolUse != pb.promptToolUse ||
-          pa.streaming != pb.streaming ||
-          pa.defaultCacheConfig != pb.defaultCacheConfig ||
-          !_modelsEqual(pa.models, pb.models)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static bool _presetsEqual(List<AgentPreset> a, List<AgentPreset> b) {
-    if (identical(a, b)) return true;
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      final pa = a[i];
-      final pb = b[i];
-      if (identical(pa, pb)) continue;
-      if (pa.id != pb.id ||
-          pa.name != pb.name ||
-          pa.description != pb.description ||
-          pa.systemPrompt != pb.systemPrompt ||
-          pa.allowMcpTools != pb.allowMcpTools ||
-          pa.isBuiltin != pb.isBuiltin ||
-          !listEquals(pa.enabledSkillIds, pb.enabledSkillIds) ||
-          !listEquals(pa.pinnedSkillIds, pb.pinnedSkillIds) ||
-          !listEquals(pa.enabledToolNames, pb.enabledToolNames) ||
-          !listEquals(pa.allowedModifiableParams, pb.allowedModifiableParams)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   @override
   void didUpdateWidget(covariant SettingsDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -915,6 +649,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Navigator.of(context).pop(newConfig);
   }
 
+  KeyEventResult _handleEscapeKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    final primaryContext = primary?.context;
+    final editingText =
+        primaryContext?.findAncestorStateOfType<EditableTextState>() != null;
+    if (editingText) {
+      node.requestFocus();
+      return KeyEventResult.handled;
+    }
+    Navigator.of(context).pop();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -1027,203 +780,26 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     return Focus(
       autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event.logicalKey != LogicalKeyboardKey.escape) {
-          return KeyEventResult.ignored;
-        }
-        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        // 内部输入框聚焦时首次 ESC 只退焦，不直接退出丢草稿
-        final primary = FocusManager.instance.primaryFocus;
-        final primaryContext = primary?.context;
-        final bool editingText =
-            primaryContext?.findAncestorStateOfType<EditableTextState>() !=
-            null;
-        if (editingText) {
-          // 将焦点收回设置页根 Focus，既退出文本输入又保证再次按 ESC 可稳定返回
-          node.requestFocus();
-          return KeyEventResult.handled;
-        }
-        Navigator.of(context).pop();
-        return KeyEventResult.handled;
-      },
+      onKeyEvent: _handleEscapeKey,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 顶部共享窗口标题栏纹丝不动，不参与页面形变或缩放
             if (showCustomTitleBar)
               CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // 锁定宽屏右侧卡片最终内宽 (扣除 212px 导航、右侧 8px 边距与左右各 1px 描边)，
-                  // 让卡片外壳形变期间内部设置表单零重排零重绘。
-                  final finalCardInnerWidth = math.max(
-                    0.0,
-                    constraints.maxWidth - _desktopSidebarWidth - 8.0 - 2.0,
-                  );
-
-                  return AnimatedBuilder(
-                    animation: routeAnimation,
-                    builder: (context, _) {
-                      final t = reduceMotion
-                          ? 1.0
-                          : routeAnimation.value.clamp(0.0, 1.0);
-                      final isClosing =
-                          !reduceMotion &&
-                          widget.transitionAnimation?.status ==
-                              AnimationStatus.reverse;
-                      final backdropOpacity = isNarrow
-                          ? const Interval(
-                              0.0,
-                              0.60,
-                              curve: AppMotionCurves.out,
-                            ).transform(t)
-                          : (isClosing
-                                ? const Interval(
-                                    0.0,
-                                    0.42,
-                                    curve: AppMotionCurves.inEase,
-                                  ).transform(t)
-                                : const Interval(
-                                    0.0,
-                                    0.28,
-                                    curve: AppMotionCurves.out,
-                                  ).transform(t));
-
-                      final Widget foreground;
-                      if (isNarrow) {
-                        foreground = Opacity(
-                          opacity: t,
-                          child: Transform.translate(
-                            offset: Offset(18.0 * (1.0 - t), 0),
-                            child: narrowBody!,
-                          ),
-                        );
-                      } else {
-                        final sidebarSlotWidth = ui.lerpDouble(
-                          widget.startLeftInset,
-                          _desktopSidebarWidth,
-                          t,
-                        )!;
-                        // 打开时：卡片实体壳极速成型并被左侧栏稳稳推挤形变，内容原地浮现不飘移；
-                        // 关闭时：卡片内文字先安静收走，保留 100% 实体白卡片壳向左铺展回主界面再无缝交棒。
-                        final sidebarOpacity = isClosing
-                            ? const Interval(
-                                0.28,
-                                0.85,
-                                curve: AppMotionCurves.out,
-                              ).transform(t)
-                            : const Interval(
-                                0.14,
-                                0.78,
-                                curve: AppMotionCurves.out,
-                              ).transform(t);
-                        final cardOpacity = isClosing
-                            ? const Interval(
-                                0.0,
-                                0.36,
-                                curve: AppMotionCurves.inEase,
-                              ).transform(t)
-                            : const Interval(
-                                0.0,
-                                0.24,
-                                curve: AppMotionCurves.out,
-                              ).transform(t);
-                        final contentOpacity = isClosing
-                            ? const Interval(
-                                0.52,
-                                0.96,
-                                curve: AppMotionCurves.out,
-                              ).transform(t)
-                            : const Interval(
-                                0.26,
-                                0.88,
-                                curve: AppMotionCurves.out,
-                              ).transform(t);
-                        final cardRadius = ui.lerpDouble(
-                          AppRadius.lg,
-                          AppRadius.xl,
-                          t,
-                        )!;
-                        final cardBorderColor = Color.lerp(
-                          colors.borderDefault,
-                          colors.borderSubtle,
-                          t,
-                        )!;
-
-                        foreground = Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // 1. 左侧无框画布导航栏：从主界面窄轨宽平滑展开到 212px
-                            SizedBox(
-                              width: sidebarSlotWidth,
-                              child: ClipRect(
-                                child: OverflowBox(
-                                  minWidth: _desktopSidebarWidth,
-                                  maxWidth: _desktopSidebarWidth,
-                                  alignment: Alignment.centerRight,
-                                  child: Opacity(
-                                    opacity: sidebarOpacity,
-                                    child: wideSidebar!,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // 2. 右侧圆角主卡片：右缘锚定不动、左缘随左侧导航栏物理推挤伸缩；
-                            //    内部表单以 topRight 锁定最终坐标，彻底消除文字随左缘左右漂移的错觉。
-                            Expanded(
-                              child: Opacity(
-                                opacity: cardOpacity,
-                                child: Container(
-                                  margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
-                                  decoration: BoxDecoration(
-                                    color: colors.cardBackground,
-                                    borderRadius: BorderRadius.circular(
-                                      cardRadius,
-                                    ),
-                                    border: Border.all(color: cardBorderColor),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: OverflowBox(
-                                    minWidth: finalCardInnerWidth,
-                                    maxWidth: finalCardInnerWidth,
-                                    alignment: Alignment.topRight,
-                                    child: Opacity(
-                                      opacity: contentOpacity,
-                                      child: wideCardContent!,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: Opacity(
-                              opacity: backdropOpacity,
-                              child: ColoredBox(color: colors.canvasBackground),
-                            ),
-                          ),
-                          SafeArea(
-                            top: !showCustomTitleBar,
-                            bottom: isNarrow,
-                            child: foreground,
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
+              child: SettingsDialogMorphBody(
+                routeAnimation: routeAnimation,
+                transitionAnimation: widget.transitionAnimation,
+                reduceMotion: reduceMotion,
+                isNarrow: isNarrow,
+                showCustomTitleBar: showCustomTitleBar,
+                desktopSidebarWidth: _desktopSidebarWidth,
+                startLeftInset: widget.startLeftInset,
+                narrowBody: narrowBody,
+                wideSidebar: wideSidebar,
+                wideCardContent: wideCardContent,
               ),
             ),
           ],

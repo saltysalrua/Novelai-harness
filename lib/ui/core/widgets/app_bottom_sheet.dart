@@ -22,6 +22,7 @@ Future<T?> showAppBottomSheet<T>({
           duration: AppMotionDurations.panelOpen,
           reverseDuration: AppMotionDurations.panelClose,
           curve: AppMotionCurves.smoothOut,
+          reverseCurve: AppMotionCurves.smoothOutReverse,
         );
   return showModalBottomSheet<T>(
     context: context,

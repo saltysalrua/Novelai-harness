@@ -859,5 +859,47 @@ void _registerBoundedDecompressionTests() {
         );
       },
     );
+
+    test(
+      'malformed ComfyUI and InvokeAI PNG metadata log via DiagnosticLogger and return null',
+      () {
+        final logged = <({String scope, String operation})>[];
+        DiagnosticLogger.setSink((
+          message, {
+          required scope,
+          required operation,
+          required sanitizedError,
+          stackTrace,
+        }) {
+          logged.add((scope: scope, operation: operation));
+        });
+        addTearDown(() => DiagnosticLogger.setSink(null));
+
+        final comfyImg = img.Image(width: 8, height: 8)
+          ..textData = {'prompt': '{invalid json'};
+        final badComfyPng = Uint8List.fromList(img.encodePng(comfyImg));
+        expect(ImageMetadataService.parseMetadata(badComfyPng), isNull);
+        expect(
+          logged,
+          contains((
+            scope: 'ImageMetadataService',
+            operation: 'parseComfyUiMetadata',
+          )),
+        );
+
+        logged.clear();
+        final invokeImg = img.Image(width: 8, height: 8)
+          ..textData = {'sd-metadata': '{invalid json'};
+        final badInvokePng = Uint8List.fromList(img.encodePng(invokeImg));
+        expect(ImageMetadataService.parseMetadata(badInvokePng), isNull);
+        expect(
+          logged,
+          contains((
+            scope: 'ImageMetadataService',
+            operation: 'parseInvokeAiMetadata',
+          )),
+        );
+      },
+    );
   });
 }

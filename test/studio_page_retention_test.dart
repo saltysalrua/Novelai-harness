@@ -117,9 +117,9 @@ void main() {
               .first,
         )
         .position;
-    parameterScroll.jumpTo(250);
+    parameterScroll.jumpTo(180);
     await tester.pumpAndSettle();
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
     vm.layout.setActiveSidebarTab(StudioSidebarTab.library);
     await tester.pumpAndSettle();
     expect(find.byType(AgentChatCard), findsNothing);
@@ -142,7 +142,7 @@ void main() {
     expect(tester.state(find.byType(ImageCanvasCard)), same(canvas));
     expect(scroll.offset, closeTo(offset, 1));
     expect(tester.state(find.byType(ParametersPage)), same(parameters));
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
     expect(
       tester
           .widget<ListView>(
@@ -179,9 +179,9 @@ void main() {
               .first,
         )
         .position;
-    parameterScroll.jumpTo(250);
+    parameterScroll.jumpTo(180);
     await tester.pumpAndSettle();
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
 
     expect(find.byKey(const Key('canvas_expand_sidebar_button')), findsNothing);
     await tester.tap(find.byKey(const Key('sidebar_collapse_button')));
@@ -207,7 +207,7 @@ void main() {
     expect(vm.layout.isLeftSidebarCollapsed, isFalse);
     expect(find.byType(ParametersPage), findsOneWidget);
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
     expect(find.byKey(const Key('canvas_expand_sidebar_button')), findsNothing);
 
     // 切换到词库页后收起左侧栏，顶栏显示展开入口，点击恢复
@@ -260,9 +260,9 @@ void main() {
               .first,
         )
         .position;
-    parameterScroll.jumpTo(250);
+    parameterScroll.jumpTo(180);
     await tester.pumpAndSettle();
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
 
     // 关闭创作页切往 Stage B (助手) 再返回打开创作页：参数页必须保活且滚动位置不变
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
@@ -278,7 +278,7 @@ void main() {
     await tester.tap(find.byKey(const Key('mobile_open_composer_button')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
 
     // 退出后长按三合一入口呼出子页浮层并点击切换到提示词页
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
@@ -305,7 +305,7 @@ void main() {
     await tester.tap(find.byKey(const Key('mobile_nav_parameters')));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ParametersPage)), same(parametersState));
-    expect(parameterScroll.pixels, 250);
+    expect(parameterScroll.pixels, 180);
 
     // 返回 Stage A 与 Stage B 往返同样保持 State 不重建
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));

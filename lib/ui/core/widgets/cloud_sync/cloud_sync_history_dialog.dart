@@ -1,4 +1,4 @@
-part of '../cloud_sync_diff_dialog.dart';
+part of 'cloud_sync_diff_dialog.dart';
 
 /// 可复用的云同步历史与 Diff 回看视图（零弹窗嵌套核心组件）。
 ///

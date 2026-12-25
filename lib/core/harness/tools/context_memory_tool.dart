@@ -120,11 +120,10 @@ class ContextMemoryTool extends AgentTool {
         content: content,
       );
     } catch (error) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         toolName: name,
         content: '$error',
-        isError: true,
       );
     }
   }

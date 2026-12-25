@@ -1,10 +1,11 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -35,12 +36,11 @@ Future<Uint8List?> resolveCanvasImageBytes(
 
 /// 不允许空图片编码成空字符串后假报“图片已作为附件返回”。
 ToolResult unavailableCanvasImageResult(String toolCallId, int index) =>
-    ToolResult(
+    ToolResult.error(
       toolCallId: toolCallId,
       content:
           '无法读取历史图片 (索引: $index) 的原图数据。文件可能已被移走、删除或无法访问；'
           '本次没有图片附件，请用户重新导入图片后再查看。',
-      isError: true,
     );
 
 /// 视觉能力检查器 (当前对话模型是否支持图像输入)
@@ -100,11 +100,10 @@ class ViewCanvasImageTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     if (!isModelMultimodal()) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '当前对话模型不支持图像输入，无法查看图片。请提示用户在设置中切换到具备视觉能力的多模态模型 (如 GPT-4o、Gemini、Claude)。',
-        isError: true,
       );
     }
 
@@ -130,12 +129,8 @@ class ViewCanvasImageTool extends AgentTool {
     }
 
     final params = targetImage.params;
-    final withOverlay = args['with_overlay'] is bool
-        ? args['with_overlay'] as bool
-        : true;
-    final fullResolution = args['full_resolution'] is bool
-        ? args['full_resolution'] as bool
-        : false;
+    final withOverlay = parseBoolArg(args['with_overlay'], true);
+    final fullResolution = parseBoolArg(args['full_resolution'], false);
 
     final enabledCharacters = params.characterPrompts
         .where((c) => c.enabled)
@@ -210,7 +205,7 @@ class ViewCanvasImageTool extends AgentTool {
     return ToolResult(
       toolCallId: toolCallId,
       content: lines.join('\n'),
-      imageBase64: base64Encode(finalBytes),
+      imageBase64: await base64EncodeIsolated(finalBytes),
       imageMimeType: mime,
     );
   }

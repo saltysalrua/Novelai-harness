@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';

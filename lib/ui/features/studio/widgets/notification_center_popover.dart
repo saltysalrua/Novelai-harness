@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
@@ -256,9 +257,8 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
 
           return Stack(
             children: [
-              ListView.separated(
+              AppPopoverListView(
                 controller: _scrollController,
-                shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(
                   10,
                   topHeaderReserve + 6,
@@ -266,10 +266,9 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                   12,
                 ),
                 itemCount: records.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final record = records[index];
-                  return _NotificationRecordCard(
+                  final card = _NotificationRecordCard(
                     record: record,
                     sourceLabel: _sourceLabel(l10n, record.source),
                     timestampLabel: _formatTimestamp(record.timestamp),
@@ -277,6 +276,13 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                         _copyText(context, _formatRecordLine(l10n, record)),
                     onDelete: () => viewModel.removeNotification(record.id),
                   );
+                  if (index < records.length - 1) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: card,
+                    );
+                  }
+                  return card;
                 },
               ),
               Positioned.fill(

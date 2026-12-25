@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -129,6 +130,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
   late List<GlobalKey> _itemKeys;
 
   List<Rect> _itemRects = const [];
+  int? _hoveredIndex;
 
   @override
   void initState() {
@@ -180,6 +182,13 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     if (widget.items.length != _itemKeys.length) {
       _itemKeys = List.generate(widget.items.length, (_) => GlobalKey());
       _itemRects = const [];
+      _hoveredIndex = null;
+    } else if (widget.onValueChanged == null) {
+      _hoveredIndex = null;
+    } else if (_hoveredIndex != null &&
+        (_hoveredIndex! >= widget.items.length ||
+            widget.items[_hoveredIndex!].value == widget.selectedValue)) {
+      _hoveredIndex = null;
     }
 
     if (widget.selectedValue != oldWidget.selectedValue) {
@@ -256,11 +265,19 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
           colors,
           disableAnimations,
           hasMeasured,
+          i,
           widget.items[i],
           _itemKeys[i],
         ),
       ],
     ];
+
+    final effectiveHoveredIndex =
+        (widget.onValueChanged != null &&
+            _hoveredIndex != null &&
+            _hoveredIndex != selectedIndex)
+        ? _hoveredIndex
+        : null;
 
     final Widget stack = NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
@@ -281,6 +298,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                       radius: widget.radius,
                       fillColor: colors.cardBackground,
                       borderColor: colors.borderDefault,
+                      hoveredIndex: effectiveHoveredIndex,
+                      hoverFillColor: colors.mutedBackground,
+                      hoverBorderColor: colors.borderHover,
                     ),
                   ),
                 ),
@@ -332,20 +352,22 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
+    Widget result = stack;
     if (widget.scrollable) {
-      return _DesktopHorizontalScroller(child: stack);
-    }
-
-    if (widget.onValueChanged != null && widget.items.length > 1) {
-      return GestureDetector(
+      result = _DesktopHorizontalScroller(child: result);
+    } else if (widget.onValueChanged != null && widget.items.length > 1) {
+      result = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragUpdate: _handleHorizontalDragUpdate,
         onHorizontalDragEnd: _handleHorizontalDragEnd,
-        child: stack,
+        child: result,
       );
     }
 
-    return stack;
+    if (widget.onValueChanged == null) {
+      return Opacity(opacity: 0.58, child: result);
+    }
+    return result;
   }
 
   /// expand 模式下用 Expanded 均分
@@ -354,6 +376,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     AppColorsExtension colors,
     bool disableAnimations,
     bool hasMeasured,
+    int index,
     AppSegmentedItem<T> item,
     GlobalKey itemKey,
   ) {
@@ -362,6 +385,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       colors,
       disableAnimations,
       hasMeasured,
+      index,
       item,
       itemKey,
     );
@@ -374,10 +398,13 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     AppColorsExtension colors,
     bool disableAnimations,
     bool hasMeasured,
+    int index,
     AppSegmentedItem<T> item,
     GlobalKey itemKey,
   ) {
     final isSelected = item.value == widget.selectedValue;
+    final isEnabled = widget.onValueChanged != null;
+    final isHovered = isEnabled && !isSelected && _hoveredIndex == index;
     final accent = item.activeColor ?? colors.primary;
     final activeBackground = item.activeColor == null
         ? colors.primaryTint
@@ -385,21 +412,35 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
 
     final (Color bg, Color border, Color fg) = switch (widget.variant) {
       AppPillVariant.solid => (
-        isSelected ? accent : colors.cardBackground,
-        isSelected ? accent : colors.borderDefault,
         isSelected
-            ? (item.activeColor == null ? colors.onPrimary : Colors.white)
-            : colors.textSecondary,
+            ? accent
+            : (isHovered ? colors.mutedBackground : colors.cardBackground),
+        isSelected
+            ? accent
+            : (isHovered ? colors.borderHover : colors.borderDefault),
+        isSelected
+            ? (item.activeColor == null
+                  ? colors.onPrimary
+                  : resolveOnPrimary(item.activeColor!))
+            : (isHovered ? colors.textPrimary : colors.textSecondary),
       ),
       AppPillVariant.soft => (
-        isSelected ? activeBackground : colors.cardBackground,
-        isSelected ? accent.withValues(alpha: 0.35) : colors.borderDefault,
-        isSelected ? accent : colors.textSecondary,
+        isSelected
+            ? activeBackground
+            : (isHovered ? colors.mutedBackground : colors.cardBackground),
+        isSelected
+            ? accent.withValues(alpha: 0.35)
+            : (isHovered ? colors.borderHover : colors.borderDefault),
+        isSelected
+            ? accent
+            : (isHovered ? colors.textPrimary : colors.textSecondary),
       ),
       AppPillVariant.underline => (
         Colors.transparent,
         isSelected ? accent : Colors.transparent,
-        isSelected ? colors.textPrimary : colors.textMuted,
+        isSelected
+            ? colors.textPrimary
+            : (isHovered ? colors.textSecondary : colors.textMuted),
       ),
     };
 
@@ -413,11 +454,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       pressScale: 0.95,
       maxTiltDeg: 5.0,
       hapticTier: AppHapticTier.light,
-      enabled: widget.onValueChanged != null,
+      enabled: isEnabled,
       focusBorderRadius: BorderRadius.circular(widget.radius),
-      onTap: widget.onValueChanged != null
-          ? () => widget.onValueChanged!(item.value)
-          : null,
+      onTap: isEnabled ? () => widget.onValueChanged!(item.value) : null,
       child: Container(
         key: itemKey,
         constraints: BoxConstraints(minHeight: widget.minHeight),
@@ -510,11 +549,32 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
+    if (isEnabled) {
+      pill = MouseRegion(
+        onEnter: (_) {
+          if (!isSelected && _hoveredIndex != index) {
+            setState(() => _hoveredIndex = index);
+          }
+        },
+        onExit: (_) {
+          if (_hoveredIndex == index) {
+            setState(() => _hoveredIndex = null);
+          }
+        },
+        child: pill,
+      );
+    }
+
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
       pill = Tooltip(message: item.tooltip!, child: pill);
     }
 
-    return Semantics(selected: isSelected, button: true, child: pill);
+    return Semantics(
+      selected: isSelected,
+      enabled: isEnabled,
+      button: true,
+      child: pill,
+    );
   }
 }
 
@@ -523,26 +583,32 @@ class _PillSlotsBackgroundPainter extends CustomPainter {
   final double radius;
   final Color fillColor;
   final Color borderColor;
+  final int? hoveredIndex;
+  final Color hoverFillColor;
+  final Color hoverBorderColor;
 
   const _PillSlotsBackgroundPainter({
     required this.rects,
     required this.radius,
     required this.fillColor,
     required this.borderColor,
+    this.hoveredIndex,
+    required this.hoverFillColor,
+    required this.hoverBorderColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final fillPaint = Paint()
-      ..color = fillColor
-      ..style = PaintingStyle.fill;
+    final fillPaint = Paint()..style = PaintingStyle.fill;
     final borderPaint = Paint()
-      ..color = borderColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    for (final rect in rects) {
-      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    for (var i = 0; i < rects.length; i++) {
+      final isHovered = hoveredIndex == i;
+      fillPaint.color = isHovered ? hoverFillColor : fillColor;
+      borderPaint.color = isHovered ? hoverBorderColor : borderColor;
+      final rrect = RRect.fromRectAndRadius(rects[i], Radius.circular(radius));
       canvas.drawRRect(rrect, fillPaint);
       canvas.drawRRect(rrect.deflate(0.5), borderPaint);
     }
@@ -553,6 +619,9 @@ class _PillSlotsBackgroundPainter extends CustomPainter {
     if (oldDelegate.radius != radius ||
         oldDelegate.fillColor != fillColor ||
         oldDelegate.borderColor != borderColor ||
+        oldDelegate.hoveredIndex != hoveredIndex ||
+        oldDelegate.hoverFillColor != hoverFillColor ||
+        oldDelegate.hoverBorderColor != hoverBorderColor ||
         oldDelegate.rects.length != rects.length) {
       return true;
     }

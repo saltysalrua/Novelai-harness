@@ -112,11 +112,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
     final effectiveExpanded = _expanded || widget.forceExpanded;
     final summaryText = _buildSummaryLabel(context, isZh);
-    final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
-    final hasPendingTool = toolSteps.any((s) => s.result == null);
-    final errorCount = toolSteps
-        .where((s) => s.result?.isError ?? false)
-        .length;
     final shimmerHeader = widget.isActiveTurn && !effectiveExpanded;
 
     return CollapsibleTile(
@@ -183,29 +178,36 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
           ],
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < widget.steps.length; i++)
-            Padding(
-              // Key 必须挂在 Column 的直接子级 Padding 上，前插思考步骤或追加工具时才能保活各节点折叠态
-              key: _stepKey(widget.steps[i], i),
-              padding: EdgeInsets.only(
-                bottom: i == widget.steps.length - 1 ? 0 : 10,
+      bodyBuilder: (context) {
+        final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
+        final hasPendingTool = toolSteps.any((s) => s.result == null);
+        final errorCount = toolSteps
+            .where((s) => s.result?.isError ?? false)
+            .length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < widget.steps.length; i++)
+              Padding(
+                // Key 必须挂在 Column 的直接子级 Padding 上，前插思考步骤或追加工具时才能保活各节点折叠态
+                key: _stepKey(widget.steps[i], i),
+                padding: EdgeInsets.only(
+                  bottom: i == widget.steps.length - 1 ? 0 : 10,
+                ),
+                child: _buildStepNode(context, widget.steps[i]),
               ),
-              child: _buildStepNode(context, widget.steps[i]),
-            ),
-          if (toolSteps.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _TimelineFooterNode(
-                isRunning: widget.isActiveTurn && hasPendingTool,
-                errorCount: errorCount,
-                isZh: isZh,
+            if (toolSteps.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _TimelineFooterNode(
+                  isRunning: widget.isActiveTurn && hasPendingTool,
+                  errorCount: errorCount,
+                  isZh: isZh,
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -254,20 +256,42 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
   static const int _collapseCharThreshold = 420;
   static const int _collapsedMaxLines = 6;
   bool _showAll = false;
+  late String _cleanedText;
+  late int _lineCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _recomputeTextCache();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TimelineThoughtNode oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _recomputeTextCache();
+    }
+  }
+
+  void _recomputeTextCache() {
+    _cleanedText = sanitizeThoughtParagraphs(widget.text);
+    _lineCount = _cleanedText.isEmpty
+        ? 0
+        : '\n'.allMatches(_cleanedText).length + 1;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
-    final cleaned = sanitizeThoughtParagraphs(widget.text);
+    final cleaned = _cleanedText;
     if (cleaned.isEmpty) return const SizedBox.shrink();
 
-    final lineCount = '\n'.allMatches(cleaned).length + 1;
     final needsTruncate =
         !widget.forceFullText &&
         !_showAll &&
         (cleaned.length > _collapseCharThreshold ||
-            lineCount > _collapsedMaxLines);
+            _lineCount > _collapsedMaxLines);
 
     return Container(
       width: double.infinity,

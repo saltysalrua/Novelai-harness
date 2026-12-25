@@ -39,7 +39,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_d
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'symlink_test_helper.dart';
+import 'helpers/symlink_test_helper.dart';
 
 /// 模拟 Cloudflare Worker + D1 内存服务端，用于多端同步端到端测试
 class _FakeCloudflareSyncServer {
@@ -249,6 +249,18 @@ Uint8List _samplePngBytes(int marker) {
     0x00,
     marker,
   ]);
+}
+
+Future<void> _waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 3),
+  Duration pollInterval = const Duration(milliseconds: 20),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(pollInterval);
+  }
 }
 
 void main() {
@@ -1024,9 +1036,12 @@ void main() {
     test(
       'auto-sync config persists and automatically syncs on startup and debounced local edits',
       () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        SharedPreferences.setMockInitialValues({});
         final server = _FakeCloudflareSyncServer(expectedToken: 'auto-tok');
         final dir = Directory.systemTemp.createTempSync('prompt_autosync_');
         addTearDown(() {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
           try {
             dir.deleteSync(recursive: true);
           } catch (_) {}
@@ -1084,7 +1099,9 @@ void main() {
 
         await vm.init();
         // Wait for startup background auto-sync to complete
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await _waitUntil(
+          () => vm.library.entries.any((e) => e.id == 'remote_seed'),
+        );
         expect(vm.library.entries.any((e) => e.id == 'remote_seed'), isTrue);
 
         // Rapid local mutations should debounce into automatic push
@@ -1110,7 +1127,13 @@ void main() {
           ),
         );
 
-        await Future<void>.delayed(const Duration(milliseconds: 160));
+        await _waitUntil(
+          () =>
+              (server.entriesByNs['auto-ns']?.containsKey('local_auto_1') ??
+                  false) &&
+              (server.entriesByNs['auto-ns']?.containsKey('local_auto_2') ??
+                  false),
+        );
         expect(
           server.entriesByNs['auto-ns']?.containsKey('local_auto_1'),
           isTrue,
@@ -1212,10 +1235,12 @@ void main() {
     test(
       'background inbox organizer defers auto-sync until completion and enforces excluded categories',
       () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
         SharedPreferences.setMockInitialValues({});
         final server = _FakeCloudflareSyncServer(expectedToken: 'org-tok');
         final dir = Directory.systemTemp.createTempSync('prompt_org_sync_');
         addTearDown(() {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
           try {
             dir.deleteSync(recursive: true);
           } catch (_) {}
@@ -1392,7 +1417,7 @@ void main() {
         expect(midRunPushCountAfterTurn2, 0);
 
         // After completion, one consolidated debounce sync pushes both allowed entries
-        await Future<void>.delayed(const Duration(milliseconds: 140));
+        await _waitUntil(() => server.syncPushCount >= 1);
         expect(server.syncPushCount, 1);
 
         final remoteTitles = (server.entriesByNs['org-ns']?.values ?? const [])
@@ -3639,6 +3664,562 @@ void main() {
         ]);
         expect(merged.last.previewImagePath, '/tmp/repaired.png');
         expect(merged.last.series, 'Arc 1');
+      },
+    );
+
+    test(
+      'CloudSyncCodecs async isolate helpers match sync outputs, track debugGzipJsonCallCount, and enforce bounded decompression',
+      () async {
+        final payload = <String, dynamic>{
+          'scope': 'sessions',
+          'items': List<Map<String, dynamic>>.generate(
+            20,
+            (i) => {'id': 'item_$i', 'text': 'payload_$i'},
+          ),
+        };
+        CloudSyncCodecs.debugGzipJsonCallCount = 0;
+        final syncGz = CloudSyncCodecs.gzipJson(payload);
+        final asyncGz = await CloudSyncCodecs.gzipJsonAsync(payload);
+        expect(CloudSyncCodecs.debugGzipJsonCallCount, 2);
+        expect(asyncGz, equals(syncGz));
+
+        final asyncDecoded = await CloudSyncCodecs.gunzipJsonAsync(
+          asyncGz,
+          isolateThresholdBytes: 0,
+        );
+        expect(asyncDecoded, equals(payload));
+
+        // Oversized payload beyond maxBytes returns null safely in isolate path
+        final rejected = await CloudSyncCodecs.gunzipJsonAsync(
+          asyncGz,
+          maxBytes: 16,
+          isolateThresholdBytes: 0,
+        );
+        expect(rejected, isNull);
+
+        // Session image extraction and restoration in background isolate match sync
+        final imgBytes = Uint8List.fromList([
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          ...List<int>.generate(256, (i) => i % 251),
+        ]);
+        final imgB64 = base64Encode(imgBytes);
+        final jsonl = [
+          jsonEncode({
+            'type': 'message',
+            'id': 'm1',
+            'message': {
+              'role': 'user',
+              'content': [
+                {'type': 'image', 'mimeType': 'image/png', 'data': imgB64},
+                {'type': 'text', 'text': 'data:image/png;base64,$imgB64'},
+              ],
+            },
+          }),
+        ].join('\n');
+
+        final syncExtract = CloudSyncCodecs.processSessionImages(
+          jsonl,
+          includeImages: true,
+        );
+        final asyncExtract = await CloudSyncCodecs.processSessionImagesAsync(
+          jsonl,
+          includeImages: true,
+          isolateThresholdChars: 0,
+        );
+        expect(asyncExtract.jsonl, equals(syncExtract.jsonl));
+        expect(asyncExtract.blobs.length, equals(syncExtract.blobs.length));
+        expect(
+          asyncExtract.blobs.single.hash,
+          equals(syncExtract.blobs.single.hash),
+        );
+
+        final blobMap = {for (final b in asyncExtract.blobs) b.hash: b.bytes};
+        final syncRestored = CloudSyncCodecs.restoreSessionImages(
+          asyncExtract.jsonl,
+          blobMap,
+        );
+        final asyncRestored = await CloudSyncCodecs.restoreSessionImagesAsync(
+          asyncExtract.jsonl,
+          blobMap,
+          isolateThresholdBytes: 0,
+        );
+        expect(asyncRestored, equals(syncRestored));
+
+        // Text-only session with large unrelated blobMap short-circuits without touching unrelated blobs
+        final unrelatedLargeMap = <String, Uint8List>{
+          ...blobMap,
+          'f'.padLeft(64, 'f'): Uint8List(64 * 1024),
+        };
+        const textOnlyJsonl =
+            '{"type":"message","id":"m_txt","message":{"role":"user","content":"plain text"}}';
+        expect(
+          await CloudSyncCodecs.restoreSessionImagesAsync(
+            textOnlyJsonl,
+            unrelatedLargeMap,
+            isolateThresholdBytes: 16,
+          ),
+          equals(textOnlyJsonl),
+        );
+        expect(
+          await CloudSyncCodecs.restoreSessionImagesAsync(
+            asyncExtract.jsonl,
+            unrelatedLargeMap,
+            isolateThresholdBytes: 0,
+          ),
+          equals(syncRestored),
+        );
+
+        // Batch stableJsonDigest matches sync stableJsonDigest
+        final batchInput = <String, Object?>{
+          'a': {'z': 1, 'a': 2},
+          'b': [
+            {'k2': 'v2', 'k1': 'v1'},
+          ],
+        };
+        final batchDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync(
+          batchInput,
+          isolateThresholdCount: 1,
+        );
+        expect(
+          batchDigests['a'],
+          equals(CloudSyncCodecs.stableJsonDigest(batchInput['a'])),
+        );
+        expect(
+          batchDigests['b'],
+          equals(CloudSyncCodecs.stableJsonDigest(batchInput['b'])),
+        );
+      },
+    );
+
+    test(
+      'concurrent preview and apply preserves CloudSyncScope.orderedAll diff order and merges config scopes without clobbering',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('conc_scope_a_');
+        final rootB = await Directory.systemTemp.createTemp('conc_scope_b_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await rootA.delete(recursive: true);
+          await rootB.delete(recursive: true);
+        });
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'scope-tok');
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'scope-tok',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.preferences,
+            CloudSyncScope.providerProfiles,
+            CloudSyncScope.agentBundle,
+          },
+        );
+
+        // Device A seeds promptLibrary + preferences + providerProfiles + agentBundle
+        lib.setCustomStorageDirectory(rootA.path);
+        final now = DateTime.utc(2026, 3, 1, 12);
+        await lib.saveEntries([
+          PromptComboEntry(
+            id: 'p1',
+            title: 'Entry One',
+            category: '角色',
+            prompt: '1girl, solo',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+        final customPreset = AgentPreset(
+          id: 'custom_preset_conc',
+          name: 'Concurrent Preset',
+          description: 'Synced preset',
+          systemPrompt: 'be helpful',
+          isBuiltin: false,
+        );
+        final configA = AppConfig(
+          themeMode: AppThemeModePreference.dark,
+          llmProviders: [
+            LlmProviderConfig.defaultDeepSeekProvider.copyWith(
+              id: 'prov_conc',
+              name: 'Concurrent Provider',
+            ),
+          ],
+          activeLlmProviderId: 'prov_conc',
+          presets: [...BuiltinPresets.all, customPreset],
+        );
+
+        final serviceA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+        await serviceA.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: configA),
+        );
+
+        // Device B previews and applies all 4 scopes concurrently
+        lib.setCustomStorageDirectory(rootB.path);
+        final adapterB = _TestCloudSyncAdapter(
+          config: const AppConfig(themeMode: AppThemeModePreference.light),
+        );
+        final serviceB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootB.path}/cache',
+        );
+
+        final plan = await serviceB.previewSync(syncCfg, adapter: adapterB);
+        final orderIndex = {
+          for (var i = 0; i < CloudSyncScope.orderedAll.length; i++)
+            CloudSyncScope.orderedAll[i]: i,
+        };
+        for (var i = 1; i < plan.items.length; i++) {
+          expect(
+            orderIndex[plan.items[i].scope]!,
+            greaterThanOrEqualTo(orderIndex[plan.items[i - 1].scope]!),
+            reason:
+                'Preview diff items must stay in CloudSyncScope.orderedAll order',
+          );
+        }
+
+        final applied = await serviceB.applySyncPlan(plan, adapter: adapterB);
+        expect(applied.scopes[CloudSyncScope.promptLibrary]?.pulled, 1);
+        expect(adapterB.config.themeMode, AppThemeModePreference.dark);
+        expect(
+          adapterB.config.llmProviders.any((p) => p.id == 'prov_conc'),
+          isTrue,
+        );
+        expect(
+          adapterB.config.presets.any((p) => p.id == 'custom_preset_conc'),
+          isTrue,
+        );
+
+        // Regression: preferences must apply BEFORE agentBundle so deleting a preset
+        // still repairs a dangling activePresetId carried by preferences.
+        lib.setCustomStorageDirectory(rootA.path);
+        final stalePreset = AgentPreset(
+          id: 'preset_to_delete',
+          name: 'Temp Preset',
+          description: 'Will be deleted',
+          systemPrompt: 'temp',
+          isBuiltin: false,
+        );
+        final configAWithStale = configA.copyWith(
+          presets: [...BuiltinPresets.all, customPreset, stalePreset],
+          activePresetId: stalePreset.id,
+        );
+        await serviceA.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: configAWithStale),
+        );
+
+        // Device B pulls the preset and activePresetId first
+        lib.setCustomStorageDirectory(rootB.path);
+        await serviceB.sync(syncCfg, adapter: adapterB);
+        expect(adapterB.config.activePresetId, stalePreset.id);
+
+        // Device A deletes stalePreset from agentBundle (recording tombstone) while
+        // preferences on remote still carries activePresetId = stalePreset.id
+        lib.setCustomStorageDirectory(rootA.path);
+        await lib.recordScopeTombstones(CloudSyncScope.agentBundle.id, [
+          'preset:${stalePreset.id}',
+        ]);
+        final configADeleted = configA.copyWith(
+          themeMode: AppThemeModePreference.light,
+          presets: [...BuiltinPresets.all, customPreset],
+          activePresetId: stalePreset.id,
+        );
+        await serviceA.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: configADeleted),
+        );
+
+        // Device B pulls both updated preferences (dangling activePresetId) and
+        // agentBundle (preset tombstone); agentBundle must run after preferences and repair it
+        lib.setCustomStorageDirectory(rootB.path);
+        await serviceB.sync(syncCfg, adapter: adapterB);
+        expect(
+          adapterB.config.presets.any((p) => p.id == stalePreset.id),
+          isFalse,
+        );
+        expect(adapterB.config.activePresetId, isNot(stalePreset.id));
+        expect(
+          adapterB.config.presets.any(
+            (p) => p.id == adapterB.config.activePresetId,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'concurrent sync of promptLibrary and promptInbox with images never race-deletes freshly downloaded managed previews',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('pl_ib_img_a_');
+        final rootB = await Directory.systemTemp.createTemp('pl_ib_img_b_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await rootA.delete(recursive: true);
+          await rootB.delete(recursive: true);
+        });
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'img-race-tok');
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'img-race-tok',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          },
+        );
+
+        // Device A creates promptLibrary entries with preview images AND promptInbox items with images
+        lib.setCustomStorageDirectory(rootA.path);
+        final now = DateTime.utc(2026, 4, 2, 10);
+        final libImg1 = await lib.savePreviewImageBytes(
+          _samplePngBytes(0x11),
+          prefix: 'preview',
+        );
+        final libImg2 = await lib.savePreviewImageBytes(
+          _samplePngBytes(0x22),
+          prefix: 'preview',
+        );
+        final inboxImg1 = await lib.savePreviewImageBytes(
+          _samplePngBytes(0x33),
+          prefix: 'inbox',
+        );
+        final inboxImg2 = await lib.savePreviewImageBytes(
+          _samplePngBytes(0x44),
+          prefix: 'inbox',
+        );
+        await lib.saveEntries([
+          PromptComboEntry(
+            id: 'lib_img_1',
+            title: 'Lib Img 1',
+            category: '角色',
+            prompt: '1girl, blue_eyes',
+            previewImagePath: libImg1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptComboEntry(
+            id: 'lib_img_2',
+            title: 'Lib Img 2',
+            category: '角色',
+            prompt: '1girl, red_eyes',
+            previewImagePath: libImg2,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+        await lib.saveInboxItems([
+          PromptInboxItem(
+            id: 'inbox_img_1',
+            prompt: 'inbox prompt 1',
+            imagePath: inboxImg1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptInboxItem(
+            id: 'inbox_img_2',
+            prompt: 'inbox prompt 2',
+            imagePath: inboxImg2,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+
+        final serviceA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+        final pushRes = await serviceA.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(pushRes.uploadedBlobs, 4);
+
+        // Device B pulls both promptLibrary and promptInbox simultaneously
+        lib.setCustomStorageDirectory(rootB.path);
+        final serviceB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootB.path}/cache',
+        );
+        final pullRes = await serviceB.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(pullRes.scopes[CloudSyncScope.promptLibrary]?.pulled, 2);
+        expect(pullRes.scopes[CloudSyncScope.promptInbox]?.pulled, 2);
+        expect(pullRes.downloadedBlobs, 4);
+
+        // Every pulled promptLibrary preview and promptInbox image must survive on disk
+        final entriesB = await lib.loadEntries();
+        final inboxB = await lib.loadInboxItems();
+        expect(entriesB.length, 2);
+        expect(inboxB.length, 2);
+        for (final entry in entriesB) {
+          expect(entry.previewImagePath, isNotNull);
+          final f = File(entry.previewImagePath!);
+          expect(
+            f.existsSync(),
+            isTrue,
+            reason:
+                'promptLibrary preview ${entry.previewImagePath} must not be pruned by promptInbox',
+          );
+          expect(f.lengthSync(), greaterThan(0));
+        }
+        for (final item in inboxB) {
+          expect(item.imagePath, isNotNull);
+          final f = File(item.imagePath!);
+          expect(
+            f.existsSync(),
+            isTrue,
+            reason:
+                'promptInbox image ${item.imagePath} must not be pruned by promptLibrary',
+          );
+          expect(f.lengthSync(), greaterThan(0));
+        }
+
+        // Subsequent sync must short-circuit with zero re-uploads or missing hashes
+        final nextRes = await serviceB.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(nextRes.httpRequests, 1);
+        expect(nextRes.scopes[CloudSyncScope.promptLibrary]?.pushed, 0);
+        expect(nextRes.scopes[CloudSyncScope.promptInbox]?.pushed, 0);
+      },
+    );
+
+    test(
+      'prompt_library incremental apply memoizes unchanged entry digests on remote pull and short-circuits subsequent sync',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('pl_memo_a_');
+        final rootB = await Directory.systemTemp.createTemp('pl_memo_b_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          await rootA.delete(recursive: true);
+          await rootB.delete(recursive: true);
+        });
+        lib.setCustomStorageDirectory(rootA.path);
+
+        final t0 = DateTime.utc(2026, 4, 1);
+        final entries = List<PromptComboEntry>.generate(
+          8,
+          (i) => PromptComboEntry(
+            id: 'memo_$i',
+            title: 'Memo $i',
+            category: '角色',
+            prompt: 'tag_$i',
+            createdAt: t0,
+            updatedAt: t0,
+          ),
+        );
+        await lib.saveEntries(entries);
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'memo-tok');
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'memo-tok',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.promptLibrary},
+        );
+        final adapter = _TestCloudSyncAdapter(config: const AppConfig());
+        final serviceA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+
+        final first = await serviceA.sync(cfg, adapter: adapter);
+        expect(first.scopes[CloudSyncScope.promptLibrary]?.pushed, 8);
+
+        final beforePullState = await lib.loadCloudSyncState();
+        final beforeDigests = Map<String, String>.from(
+          beforePullState.pushedDocDigests[CloudSyncScope.promptLibrary.id] ??
+              const {},
+        );
+        expect(beforeDigests.length, 8);
+
+        // Device B pulls all 8 entries, modifies memo_2, and adds memo_remote_new
+        lib.setCustomStorageDirectory(rootB.path);
+        final serviceB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootB.path}/cache',
+        );
+        await serviceB.sync(cfg, adapter: adapter);
+        final entriesB = await lib.loadEntries();
+        final mutatedB = <PromptComboEntry>[
+          for (final e in entriesB)
+            e.id == 'memo_2'
+                ? e.copyWith(
+                    prompt: 'tag_2_remote_updated',
+                    updatedAt: t0.add(const Duration(minutes: 10)),
+                  )
+                : e,
+          PromptComboEntry(
+            id: 'memo_remote_new',
+            title: 'Remote New',
+            category: '角色',
+            prompt: 'tag_remote_new',
+            createdAt: t0.add(const Duration(minutes: 10)),
+            updatedAt: t0.add(const Duration(minutes: 10)),
+          ),
+        ];
+        await lib.saveEntries(mutatedB);
+        final pushB = await serviceB.sync(cfg, adapter: adapter);
+        expect(pushB.scopes[CloudSyncScope.promptLibrary]?.pushed, 2);
+
+        // Device A syncs and hits needsLocalApply == true (pulling memo_2 + memo_remote_new
+        // while memoizing the 7 untouched local entries and batch-recomputing dirty entries)
+        lib.setCustomStorageDirectory(rootA.path);
+        final second = await serviceA.sync(cfg, adapter: adapter);
+        expect(second.scopes[CloudSyncScope.promptLibrary]?.pulled, 2);
+        expect(second.scopes[CloudSyncScope.promptLibrary]?.pushed, 0);
+
+        final localAfterPull = await lib.loadEntries();
+        expect(localAfterPull.length, 9);
+        expect(
+          localAfterPull.firstWhere((e) => e.id == 'memo_2').prompt,
+          'tag_2_remote_updated',
+        );
+        expect(localAfterPull.any((e) => e.id == 'memo_remote_new'), isTrue);
+
+        // Verify persisted pushedDocDigests contains all 9 digests, preserves untouched digests,
+        // and updates dirty/new digests
+        final persistedState = await lib.loadCloudSyncState();
+        final savedDigests =
+            persistedState.pushedDocDigests[CloudSyncScope.promptLibrary.id] ??
+            const {};
+        expect(savedDigests.length, 9);
+        for (final entry in localAfterPull) {
+          expect(savedDigests[entry.id], isNotNull);
+          expect(savedDigests[entry.id], hasLength(64));
+        }
+        expect(savedDigests['memo_0'], equals(beforeDigests['memo_0']));
+        expect(savedDigests['memo_7'], equals(beforeDigests['memo_7']));
+        expect(savedDigests['memo_2'], isNot(equals(beforeDigests['memo_2'])));
+
+        // Next sync with no changes short-circuits to 1 pull request
+        final third = await serviceA.sync(cfg, adapter: adapter);
+        expect(third.httpRequests, 1);
+        expect(third.scopes[CloudSyncScope.promptLibrary]?.pushed, 0);
+        expect(third.scopes[CloudSyncScope.promptLibrary]?.pulled, 0);
       },
     );
   });

@@ -30,7 +30,7 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
       maxSide: kChatImageMaxSide,
     );
     if (compressed.bytes.isNotEmpty) {
-      return AgentMessageImage.fromBytes(
+      return AgentMessageImage.fromBytesAsync(
         bytes: compressed.bytes,
         mimeType: compressed.mimeType,
       );
@@ -94,7 +94,7 @@ Future<AgentMessageImage?> processImageAttachment(Uint8List rawBytes) async {
       pngBytes,
       maxSide: kChatImageMaxSide,
     );
-    return AgentMessageImage.fromBytes(
+    return await AgentMessageImage.fromBytesAsync(
       bytes: compressed.bytes,
       mimeType: compressed.mimeType,
     );

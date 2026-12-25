@@ -362,6 +362,11 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
                       hapticTier: AppHapticTier.light,
+                      focusBorderRadius: isComfy
+                          ? BorderRadius.circular(AppRadius.pill)
+                          : const BorderRadius.horizontal(
+                              left: Radius.circular(AppRadius.pill),
+                            ),
                       onTap: isComfy
                           ? viewModel.comfyUi.refreshStatus
                           : viewModel.refreshAccountInfo,
@@ -422,6 +427,9 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
                       hapticTier: AppHapticTier.light,
+                      focusBorderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(AppRadius.pill),
+                      ),
                       onTap: () => showNovelAiKeySwitcher(
                         context,
                         viewModel: viewModel,
@@ -515,6 +523,7 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
   static const double _hitHeight = 22.0;
 
   late Listenable _animationListenable;
+  bool _isPressed = false;
 
   @override
   void initState() {
@@ -554,38 +563,46 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
         alignment: Alignment.center,
         children: [
           IgnorePointer(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _animationListenable,
-                builder: (context, _) {
-                  final rawPage =
-                      (controller.hasClients &&
-                          controller.positions.length == 1)
-                      ? (controller.page ??
-                            pageIndexListenable.value.toDouble())
-                      : pageIndexListenable.value.toDouble();
-                  final effectivePage = reduceMotion
-                      ? rawPage.round().toDouble()
-                      : rawPage;
-                  return CustomPaint(
-                    size: const Size(_canvasWidth, _hitHeight),
-                    painter: _StageIndicatorPainter(
-                      page: effectivePage,
-                      dotSize: _dotSize,
-                      activeWidth: _activeWidth,
-                      trackWidth: _trackWidth,
-                      activeColor: colors.primary,
-                      leftDotColor: widget.isGenerating
-                          ? activityColor
-                          : inactiveColor,
-                      rightDotColor: widget.hasPendingAgentPrompt
-                          ? colors.warning
-                          : (widget.isChatStreaming
-                                ? activityColor
-                                : inactiveColor),
-                    ),
-                  );
-                },
+            child: AnimatedScale(
+              scale: (_isPressed && !reduceMotion) ? 0.94 : 1.0,
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.micro,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _animationListenable,
+                  builder: (context, _) {
+                    final rawPage =
+                        (controller.hasClients &&
+                            controller.positions.length == 1)
+                        ? (controller.page ??
+                              pageIndexListenable.value.toDouble())
+                        : pageIndexListenable.value.toDouble();
+                    final effectivePage = reduceMotion
+                        ? rawPage.round().toDouble()
+                        : rawPage;
+                    return CustomPaint(
+                      size: const Size(_canvasWidth, _hitHeight),
+                      painter: _StageIndicatorPainter(
+                        page: effectivePage,
+                        dotSize: _dotSize,
+                        activeWidth: _activeWidth,
+                        trackWidth: _trackWidth,
+                        activeColor: colors.primary,
+                        leftDotColor: widget.isGenerating
+                            ? activityColor
+                            : inactiveColor,
+                        rightDotColor: widget.hasPendingAgentPrompt
+                            ? colors.warning
+                            : (widget.isChatStreaming
+                                  ? activityColor
+                                  : inactiveColor),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -594,9 +611,17 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
               Expanded(
                 child: Tooltip(
                   message: l10n.mobileTabCanvas,
-                  child: GestureDetector(
+                  child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_0'),
-                    behavior: HitTestBehavior.opaque,
+                    tier: AppTactileTier.micro,
+                    pressScale: 1.0,
+                    maxTiltDeg: 0.0,
+                    hapticTier: AppHapticTier.selection,
+                    onPressedChanged: (pressed) {
+                      if (mounted && _isPressed != pressed) {
+                        setState(() => _isPressed = pressed);
+                      }
+                    },
                     onTap: () => widget.onSelectStage(0),
                     child: const SizedBox.expand(),
                   ),
@@ -605,9 +630,17 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
               Expanded(
                 child: Tooltip(
                   message: l10n.mobileTabChat,
-                  child: GestureDetector(
+                  child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_1'),
-                    behavior: HitTestBehavior.opaque,
+                    tier: AppTactileTier.micro,
+                    pressScale: 1.0,
+                    maxTiltDeg: 0.0,
+                    hapticTier: AppHapticTier.selection,
+                    onPressedChanged: (pressed) {
+                      if (mounted && _isPressed != pressed) {
+                        setState(() => _isPressed = pressed);
+                      }
+                    },
                     onTap: () => widget.onSelectStage(1),
                     child: const SizedBox.expand(),
                   ),

@@ -15,7 +15,9 @@ import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
+import 'package:novelai_harness/data/services/top_k_min_heap.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -130,6 +132,13 @@ class DanbooruVectorIndexService {
     _idleEvictTimer = Timer(_idleEvictDelay, () {
       unawaited(_terminateWorker());
     });
+  }
+
+  /// 内存告警或切后台时立即取消空闲回收定时器并终止常驻向量 Worker Isolate。
+  Future<void> releaseMemoryCache() {
+    _idleEvictTimer?.cancel();
+    _idleEvictTimer = null;
+    return _terminateWorker();
   }
 
   Future<void> _terminateWorker() async {
@@ -474,9 +483,16 @@ class DanbooruVectorIndexService {
           )
         : math.max(limit, 20);
 
-    final queryVecs = <Float32List>[];
-    for (final seg in segments) {
-      final qVec = await _embeddingService.embedQuery(seg, config: config);
+    final queryVecs = await _embeddingService.embedQueries(
+      segments,
+      config: config,
+    );
+    if (queryVecs.length != segments.length) {
+      throw SemanticSearchException(
+        'Embedding 返回条数不匹配：期望 ${segments.length}，实际 ${queryVecs.length}',
+      );
+    }
+    for (final qVec in queryVecs) {
       if (qVec.length != info.dimensions) {
         throw SemanticSearchException(
           '向量维度不匹配：本地底包为 ${info.dimensions} 维'
@@ -484,7 +500,6 @@ class DanbooruVectorIndexService {
           '当前 Embedding 输出 ${qVec.length} 维',
         );
       }
-      queryVecs.add(qVec);
     }
 
     // 确保 worker 仍在运行（若期间发生意外退出或空闲淘汰则自动重新加载）
@@ -626,7 +641,10 @@ class DanbooruVectorIndexService {
         : null;
 
     // 维护容量为 topK 的小顶堆
-    final heap = <_ScanCandidate>[];
+    final heap = TopKMinHeap<_ScanCandidate>(
+      capacity: topK,
+      scoreOf: (c) => c.finalScore,
+    );
     for (var i = 0; i < n; i++) {
       final cat = cats[i];
       if (cat < 31) {
@@ -667,47 +685,12 @@ class DanbooruVectorIndexService {
       // 轻微热度加权（已于解码阶段预计算 log 压缩），避免生僻低频词盖过常见标准标签
       final score = rawSim + popBoosts[i];
 
-      if (heap.length < topK) {
-        _heapPush(heap, _ScanCandidate(i, rawSim, score));
-      } else if (score > heap[0].finalScore) {
-        _heapReplaceRoot(heap, _ScanCandidate(i, rawSim, score));
+      if (heap.accepts(score)) {
+        heap.add(_ScanCandidate(i, rawSim, score));
       }
     }
 
-    heap.sort((a, b) => b.finalScore.compareTo(a.finalScore));
-    return heap;
-  }
-
-  static void _heapPush(List<_ScanCandidate> heap, _ScanCandidate item) {
-    var i = heap.length;
-    heap.add(item);
-    while (i > 0) {
-      final p = (i - 1) >> 1;
-      if (heap[i].finalScore >= heap[p].finalScore) break;
-      final tmp = heap[i];
-      heap[i] = heap[p];
-      heap[p] = tmp;
-      i = p;
-    }
-  }
-
-  static void _heapReplaceRoot(List<_ScanCandidate> heap, _ScanCandidate item) {
-    heap[0] = item;
-    final len = heap.length;
-    var i = 0;
-    while (true) {
-      final l = (i << 1) + 1;
-      if (l >= len) break;
-      final r = l + 1;
-      final smallest = (r < len && heap[r].finalScore < heap[l].finalScore)
-          ? r
-          : l;
-      if (heap[smallest].finalScore >= heap[i].finalScore) break;
-      final tmp = heap[i];
-      heap[i] = heap[smallest];
-      heap[smallest] = tmp;
-      i = smallest;
-    }
+    return heap.toSortedDescending();
   }
 
   void dispose() {
@@ -723,146 +706,47 @@ class DanbooruVectorIndexService {
 
 /// 常驻 Danbooru 量化向量扫描 Worker Isolate 封装
 class _DanbooruVectorWorker {
-  _DanbooruVectorWorker._(
-    this._isolate,
-    this._sendPort,
-    this._receivePort,
-    this._exitPort,
-    this._errorPort,
-  );
+  _DanbooruVectorWorker._(this._rpc);
 
-  final Isolate _isolate;
-  final SendPort _sendPort;
-  final ReceivePort _receivePort;
-  final ReceivePort _exitPort;
-  final ReceivePort _errorPort;
-  final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
-  int _nextId = 1;
-  bool _closed = false;
+  final IsolateRpcWorker _rpc;
 
-  bool get isClosed => _closed;
+  bool get isClosed => _rpc.isClosed;
 
   static Future<_DanbooruVectorWorker> spawn({
     void Function()? onUnexpectedExit,
   }) async {
-    final receivePort = ReceivePort();
-    final exitPort = ReceivePort();
-    final errorPort = ReceivePort();
-    final readyCompleter = Completer<SendPort>();
+    final rpc = await IsolateRpcWorker.spawn<void>(
+      entryPoint: _danbooruVectorWorkerMain,
+      args: null,
+      debugName: 'DanbooruVectorWorker',
+      onUnexpectedExit: onUnexpectedExit,
+    );
+    return _DanbooruVectorWorker._(rpc);
+  }
 
-    _DanbooruVectorWorker? worker;
-    var terminatedEarly = false;
-    Object? earlyError;
-
-    void handleTermination([Object? err]) {
-      final error =
-          err ?? StateError('DanbooruVectorWorker exited unexpectedly');
-      if (!readyCompleter.isCompleted) {
-        readyCompleter.completeError(error);
-      }
-      final active = worker;
-      if (active == null) {
-        terminatedEarly = true;
-        earlyError ??= error;
-        return;
-      }
-      if (!active._closed) {
-        active._closeInternal(error: error);
-        onUnexpectedExit?.call();
-      }
-    }
-
-    receivePort.listen((message) {
-      if (!readyCompleter.isCompleted && message is SendPort) {
-        readyCompleter.complete(message);
-        return;
-      }
-      if (worker != null && message is List && message.length == 3) {
-        final id = message[0] as int;
-        final ok = message[1] as bool;
-        final payload = message[2];
-        final completer = worker._pending.remove(id);
-        if (completer != null && !completer.isCompleted) {
-          if (ok) {
-            completer.complete(payload);
-          } else {
-            completer.completeError(
-              payload is Object ? payload : StateError('Worker request failed'),
-            );
-          }
-        }
-      }
+  Future<DanbooruVectorIndexInfo> loadFromFile(String path) {
+    return _rpc.call<DanbooruVectorIndexInfo>(<String, Object?>{
+      'op': 'loadFile',
+      'path': path,
     });
-    exitPort.listen((_) => handleTermination());
-    errorPort.listen(handleTermination);
-
-    Isolate? isolate;
-    try {
-      isolate = await Isolate.spawn<SendPort>(
-        _danbooruVectorWorkerMain,
-        receivePort.sendPort,
-        onExit: exitPort.sendPort,
-        onError: errorPort.sendPort,
-        debugName: 'DanbooruVectorWorker',
-      );
-      final sendPort = await readyCompleter.future;
-      if (terminatedEarly) {
-        throw earlyError ??
-            StateError('DanbooruVectorWorker exited during startup');
-      }
-      worker = _DanbooruVectorWorker._(
-        isolate,
-        sendPort,
-        receivePort,
-        exitPort,
-        errorPort,
-      );
-      return worker;
-    } catch (_) {
-      receivePort.close();
-      exitPort.close();
-      errorPort.close();
-      isolate?.kill(priority: Isolate.immediate);
-      rethrow;
-    }
   }
 
-  Future<Object?> _send(Map<String, Object?> request) {
-    if (_closed) {
-      return Future<Object?>.error(
-        StateError('DanbooruVectorWorker is closed'),
-      );
-    }
-    final id = _nextId++;
-    final completer = Completer<Object?>();
-    _pending[id] = completer;
-    _sendPort.send(<Object?>[id, request]);
-    return completer.future;
-  }
-
-  Future<DanbooruVectorIndexInfo> loadFromFile(String path) async {
-    final res = await _send(<String, Object?>{'op': 'loadFile', 'path': path});
-    return res as DanbooruVectorIndexInfo;
-  }
-
-  Future<DanbooruVectorIndexInfo> loadFromBytes(Uint8List bytes) async {
-    final res = await _send(<String, Object?>{
+  Future<DanbooruVectorIndexInfo> loadFromBytes(Uint8List bytes) {
+    return _rpc.call<DanbooruVectorIndexInfo>(<String, Object?>{
       'op': 'loadBytes',
       'bytes': TransferableTypedData.fromList([bytes]),
     });
-    return res as DanbooruVectorIndexInfo;
   }
 
   Future<DanbooruVectorIndexInfo> installFromFile({
     required String sourcePath,
     required String targetPath,
-  }) async {
-    final res = await _send(<String, Object?>{
+  }) {
+    return _rpc.call<DanbooruVectorIndexInfo>(<String, Object?>{
       'op': 'installFile',
       'sourcePath': sourcePath,
       'targetPath': targetPath,
     });
-    return res as DanbooruVectorIndexInfo;
   }
 
   Future<List<List<_WorkerScanHit>>> scan({
@@ -871,83 +755,39 @@ class _DanbooruVectorWorker {
     required List<int>? extraCatCodes,
     required int topK,
   }) async {
-    final res = await _send(<String, Object?>{
+    final res = await _rpc.call<List<Object?>>(<String, Object?>{
       'op': 'scan',
       'queryVecs': queryVecs,
       'catBitmask': catBitmask,
       'extraCatCodes': extraCatCodes,
       'topK': topK,
     });
-    return (res as List<Object?>)
+    return res
         .map((seg) => (seg as List<Object?>).cast<_WorkerScanHit>())
         .toList(growable: false);
   }
 
-  Future<void> shutdown() async {
-    if (_closed) return;
-    try {
-      _sendPort.send(const <Object?>[
-        -1,
-        <String, Object?>{'op': 'shutdown'},
-      ]);
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'DanbooruVectorWorker',
-        operation: 'send shutdown',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _closeInternal(error: StateError('DanbooruVectorWorker shut down'));
-    _isolate.kill(priority: Isolate.immediate);
-  }
-
-  void _closeInternal({required Object error}) {
-    if (_closed) return;
-    _closed = true;
-    _receivePort.close();
-    _exitPort.close();
-    _errorPort.close();
-    final pending = List<Completer<Object?>>.of(_pending.values);
-    _pending.clear();
-    for (final c in pending) {
-      if (!c.isCompleted) {
-        c.completeError(error);
-      }
-    }
-  }
+  Future<void> shutdown() => _rpc.shutdown();
 }
 
-void _danbooruVectorWorkerMain(SendPort mainSendPort) {
-  final workerReceivePort = ReceivePort();
-  mainSendPort.send(workerReceivePort.sendPort);
-
+void _danbooruVectorWorkerMain(IsolateRpcInit<void> init) {
   _LoadedDanbooruIndex? loaded;
 
-  workerReceivePort.listen((message) {
-    if (message is! List || message.length != 2) return;
-    final id = message[0] as int;
-    final req = message[1] as Map<Object?, Object?>;
-    final op = req['op'] as String?;
-
-    if (op == 'shutdown') {
-      loaded = null;
-      workerReceivePort.close();
-      return;
-    }
-
-    try {
+  IsolateRpcWorker.runWorkerLoop<void>(
+    init: init,
+    onShutdown: () => loaded = null,
+    onRequest: (op, req) {
       switch (op) {
         case 'loadFile':
           final path = req['path'] as String;
           final raw = File(path).readAsBytesSync();
           loaded = NhvecCodec._decode(raw, fileSizeBytes: raw.length);
-          mainSendPort.send(<Object?>[id, true, loaded!.info]);
+          return loaded!.info;
         case 'loadBytes':
           final ttd = req['bytes'] as TransferableTypedData;
           final raw = ttd.materialize().asUint8List();
           loaded = NhvecCodec._decode(raw, fileSizeBytes: raw.length);
-          mainSendPort.send(<Object?>[id, true, loaded!.info]);
+          return loaded!.info;
         case 'installFile':
           final sourcePath = req['sourcePath'] as String;
           final targetPath = req['targetPath'] as String;
@@ -981,7 +821,7 @@ void _danbooruVectorWorkerMain(SendPort mainSendPort) {
             rethrow;
           }
           loaded = decoded;
-          mainSendPort.send(<Object?>[id, true, decoded.info]);
+          return decoded.info;
         case 'scan':
           final index = loaded;
           if (index == null) {
@@ -1018,16 +858,10 @@ void _danbooruVectorWorkerMain(SendPort mainSendPort) {
                 ),
             ]);
           }
-          mainSendPort.send(<Object?>[id, true, results]);
+          return results;
         default:
-          mainSendPort.send(<Object?>[
-            id,
-            false,
-            ArgumentError('Unknown op: $op'),
-          ]);
+          throw ArgumentError('Unknown op: $op');
       }
-    } catch (e) {
-      mainSendPort.send(<Object?>[id, false, e]);
-    }
-  });
+    },
+  );
 }

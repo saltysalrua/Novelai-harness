@@ -73,30 +73,28 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 
   Future<void> _importPresets() async {
+    final controller = widget.controller ?? SettingsController();
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        withData: true,
+      final file = await controller.pickLocalFile(
+        type: PickedFileKind.custom,
+        allowedExtensions: const ['json'],
+        loadBytes: true,
       );
-      if (picked == null || !mounted) return;
-      final file = picked.files.single;
+      if (file == null || !mounted) return;
       final source = file.bytes != null
           ? utf8.decode(file.bytes!)
           : file.path != null
-          ? await File(file.path!).readAsString()
+          ? await controller.readLocalFileString(file.path!)
           : null;
       if (!mounted) return;
       if (source == null) {
         throw const PresetImportException(PresetImportError.invalidJson);
       }
-      final controller = widget.controller ?? SettingsController();
       final imported = controller.decodePresets(
         source,
         existing: _draft.presets,
         availableToolNames: widget.viewModel.availableTools.map((t) => t.name),
       );
-      if (widget.controller == null) controller.dispose();
       _mutateState(
         () => _draft.appendImportedPresets(
           imported,
@@ -110,27 +108,29 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
       );
     } catch (error) {
       _showPresetError(error);
+    } finally {
+      if (widget.controller == null) controller.dispose();
     }
   }
 
   Future<void> _exportPreset() async {
+    final controller = widget.controller ?? SettingsController();
     try {
       _draft.syncFromForm(context.l10n.presetDefaultCustomName);
-      final controller = widget.controller ?? SettingsController();
       final encoded = controller.encodePreset(_draft.currentPreset);
-      if (widget.controller == null) controller.dispose();
       final bytes = Uint8List.fromList(utf8.encode(encoded));
-      final path = await FilePicker.platform.saveFile(
+      await controller.saveLocalFileBytes(
         dialogTitle: context.l10n.presetExportButton,
         fileName: 'agent-preset.json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        bytes: _isMobile ? bytes : null,
+        type: PickedFileKind.custom,
+        allowedExtensions: const ['json'],
+        bytes: bytes,
+        isMobile: _isMobile,
       );
-      if (path == null) return;
-      if (!_isMobile) await File(path).writeAsBytes(bytes);
     } catch (error) {
       _showPresetError(error);
+    } finally {
+      if (widget.controller == null) controller.dispose();
     }
   }
 
@@ -185,13 +185,12 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
       SkillPackage? package;
       if (source == _SkillImportSource.file) {
         // 移动端 .skill 无标准 MIME，且部分 SAF 文档不暴露本地路径，需同时拉取 bytes 并保留原始文件名。
-        final picked = await FilePicker.platform.pickFiles(
-          type: _isMobile ? FileType.any : FileType.custom,
+        final file = await widget.viewModel.pickLocalFile(
+          type: _isMobile ? PickedFileKind.any : PickedFileKind.custom,
           allowedExtensions: _isMobile ? null : const ['zip', 'skill', 'md'],
-          withData: _isMobile,
+          loadBytes: _isMobile,
         );
-        if (picked == null || !mounted) return;
-        final file = picked.files.single;
+        if (file == null || !mounted) return;
         final bytes = file.bytes;
         if (bytes != null && bytes.isNotEmpty) {
           package = await widget.viewModel.readSkillImportBytes(
@@ -209,7 +208,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
           );
         }
       } else if (source == _SkillImportSource.folder) {
-        final path = await FilePicker.platform.getDirectoryPath();
+        final path = await widget.viewModel.pickLocalDirectory();
         if (path == null || !mounted) return;
         package = await widget.viewModel.readSkillImportDirectory(path);
       }

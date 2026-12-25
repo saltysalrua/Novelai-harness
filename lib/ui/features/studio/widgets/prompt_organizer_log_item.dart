@@ -25,8 +25,16 @@ class PromptOrganizerLogItem extends StatelessWidget {
   static const double _trackGap = 8.0;
   static const double _contentIndent = _trackWidth + _trackGap;
 
+  static final DateFormat _timeFormat = DateFormat('HH:mm:ss');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static const JsonEncoder _prettyJsonEncoder = JsonEncoder.withIndent('  ');
+
+  static String _formatTime(DateTime timestamp) {
+    return _timeFormat.format(timestamp.toLocal());
+  }
+
   static String _singleLinePreview(String raw) {
-    return raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return raw.replaceAll(_whitespaceRegex, ' ').trim();
   }
 
   static String _prettyBodyText(String raw) {
@@ -35,12 +43,24 @@ class PromptOrganizerLogItem extends StatelessWidget {
         (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
       try {
         final decoded = jsonDecode(trimmed);
-        return const JsonEncoder.withIndent('  ').convert(decoded);
+        return _prettyJsonEncoder.convert(decoded);
       } catch (_) {
         return trimmed;
       }
     }
     return trimmed;
+  }
+
+  String _resolvedSingleLinePreview() {
+    return isLive
+        ? _singleLinePreview(entry.text)
+        : entry.singleLinePreview(_singleLinePreview);
+  }
+
+  String _resolvedPrettyBodyText() {
+    return isLive
+        ? _prettyBodyText(entry.text)
+        : entry.prettyBodyText(_prettyBodyText);
   }
 
   static IconData _toolIcon(String? title) {
@@ -55,7 +75,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final timeStr = DateFormat('HH:mm:ss').format(entry.timestamp.toLocal());
+    final timeStr = isLive
+        ? _formatTime(entry.timestamp)
+        : entry.formattedTime(_formatTime);
 
     return switch (entry.kind) {
       InboxOrganizerLogKind.error => _buildErrorCard(context, timeStr),
@@ -66,9 +88,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
         iconColor: colors.textSecondary,
         title: entry.title?.isNotEmpty == true ? entry.title! : '调用工具',
         titleColor: colors.textPrimary.withValues(alpha: 0.88),
-        summary: _singleLinePreview(entry.text),
+        summary: _resolvedSingleLinePreview(),
         summaryColor: colors.textMuted,
-        bodyText: _prettyBodyText(entry.text),
+        bodyTextBuilder: _resolvedPrettyBodyText,
         bodyColor: colors.textSecondary,
         monoBody: true,
         timeStr: timeStr,
@@ -83,11 +105,11 @@ class PromptOrganizerLogItem extends StatelessWidget {
         titleColor: entry.isError
             ? colors.error
             : colors.textPrimary.withValues(alpha: 0.85),
-        summary: _singleLinePreview(entry.text),
+        summary: _resolvedSingleLinePreview(),
         summaryColor: entry.isError
             ? colors.error.withValues(alpha: 0.85)
             : colors.textMuted,
-        bodyText: entry.text.trim(),
+        bodyTextBuilder: entry.text.trim,
         bodyColor: entry.isError ? colors.error : colors.textSecondary,
         monoBody: false,
         timeStr: timeStr,
@@ -159,7 +181,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
 
   Widget _buildThoughtRow(BuildContext context, String timeStr) {
     final colors = context.colors;
-    final preview = _singleLinePreview(entry.text);
+    final preview = isLive ? '' : _resolvedSingleLinePreview();
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: CollapsibleTile(
@@ -244,7 +266,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
     required Color titleColor,
     required String summary,
     required Color summaryColor,
-    required String bodyText,
+    required String Function() bodyTextBuilder,
     required Color bodyColor,
     required bool monoBody,
     required String timeStr,
@@ -311,7 +333,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: BoundedSelectableText(
-            text: bodyText,
+            text: bodyTextBuilder(),
             maxHeight: 180,
             style: TextStyle(
               fontSize: 11.5,

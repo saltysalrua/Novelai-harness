@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/usage_ledger_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+
+/// 桌面端生图统计明细表格
+class BillImageTable extends StatelessWidget {
+  final List<BillImageUsageRow> rows;
+  final int totalCount;
+  final int totalOpusFree;
+  final String Function(AppLocalizations l10n, String source) sourceLabel;
+
+  const BillImageTable({
+    super.key,
+    required this.rows,
+    required this.totalCount,
+    required this.totalOpusFree,
+    required this.sourceLabel,
+  });
+
+  static const _tabular = [FontFeature.tabularFigures()];
+
+  TextStyle _headerStyle(AppColorsExtension colors) => TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    color: colors.textMuted,
+  );
+
+  TextStyle _cellStyle(
+    AppColorsExtension colors, {
+    Color? color,
+    FontWeight? weight,
+  }) => TextStyle(
+    fontSize: 12,
+    fontWeight: weight,
+    color: color ?? colors.textPrimary,
+    fontFeatures: _tabular,
+  );
+
+  Widget _textCell(
+    AppColorsExtension colors,
+    String text, {
+    TextAlign align = TextAlign.center,
+    TextStyle? style,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Text(
+        text,
+        textAlign: align,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style ?? _cellStyle(colors),
+      ),
+    );
+  }
+
+  TableRow _buildHeaderRow(AppColorsExtension colors, AppLocalizations l10n) {
+    final style = _headerStyle(colors);
+    return TableRow(
+      decoration: BoxDecoration(color: colors.mutedBackground),
+      children: [
+        _textCell(
+          colors,
+          l10n.billTableHeaderModel,
+          align: TextAlign.left,
+          style: style,
+        ),
+        _textCell(
+          colors,
+          l10n.billTableHeaderSource,
+          align: TextAlign.left,
+          style: style,
+        ),
+        _textCell(colors, l10n.billTableHeaderCount, style: style),
+        _textCell(colors, l10n.billMetricImageOpusFree, style: style),
+        _textCell(colors, l10n.billTableHeaderShare, style: style),
+      ],
+    );
+  }
+
+  TableRow _buildDataRow(
+    AppColorsExtension colors,
+    AppLocalizations l10n,
+    BillImageUsageRow row,
+  ) {
+    return TableRow(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.borderSubtle, width: 0.5)),
+      ),
+      children: [
+        _textCell(
+          colors,
+          row.model,
+          align: TextAlign.left,
+          style: _cellStyle(colors, weight: FontWeight.w600),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AppBadge(
+              label: sourceLabel(l10n, row.source),
+              variant: billBadgeVariantForImageSource(row.source),
+              shape: AppBadgeShape.pill,
+              fontSize: 10.5,
+              animate: false,
+            ),
+          ),
+        ),
+        _textCell(
+          colors,
+          row.count.toString(),
+          style: _cellStyle(colors, weight: FontWeight.w700),
+        ),
+        _textCell(colors, row.opusFreeCount > 0 ? '${row.opusFreeCount}' : '-'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: _ShareBarCell(
+            share: totalCount > 0 ? row.count / totalCount : 0,
+          ),
+        ),
+      ],
+    );
+  }
+
+  TableRow _buildTotalRow(AppColorsExtension colors, AppLocalizations l10n) {
+    final bold = _cellStyle(colors, weight: FontWeight.w700);
+    return TableRow(
+      decoration: BoxDecoration(
+        color: colors.mutedBackground,
+        border: Border(top: BorderSide(color: colors.borderDefault)),
+      ),
+      children: [
+        _textCell(
+          colors,
+          l10n.billTableTotalRow,
+          align: TextAlign.left,
+          style: bold,
+        ),
+        _textCell(colors, '', align: TextAlign.left),
+        _textCell(colors, totalCount.toString(), style: bold),
+        _textCell(
+          colors,
+          totalOpusFree > 0 ? '$totalOpusFree' : '-',
+          style: bold,
+        ),
+        _textCell(colors, totalCount > 0 ? '100%' : '-', style: bold),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.borderDefault),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {
+          0: FlexColumnWidth(2.4),
+          1: FlexColumnWidth(1.2),
+          2: FlexColumnWidth(0.9),
+          3: FlexColumnWidth(1.0),
+          4: FlexColumnWidth(1.3),
+        },
+        children: [
+          _buildHeaderRow(colors, l10n),
+          for (final row in rows) _buildDataRow(colors, l10n, row),
+          _buildTotalRow(colors, l10n),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareBarCell extends StatelessWidget {
+  final double share;
+
+  const _ShareBarCell({required this.share});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final pct = '${(share * 100).toStringAsFixed(1)}%';
+    return Row(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: Container(
+              height: 5,
+              color: colors.mutedBackground,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: share.clamp(0.0, 1.0),
+                child: Container(color: colors.primary),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 42,
+          child: Text(
+            pct,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: colors.textSecondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+AppBadgeVariant billBadgeVariantForImageSource(String source) =>
+    switch (source) {
+      ImageGenSource.novelai => AppBadgeVariant.primary,
+      ImageGenSource.inpaint => AppBadgeVariant.warning,
+      ImageGenSource.upscale => AppBadgeVariant.success,
+      ImageGenSource.comfyui => AppBadgeVariant.neutral,
+      ImageGenSource.aiEdit => AppBadgeVariant.primary,
+      ImageGenSource.preview => AppBadgeVariant.neutral,
+      _ => AppBadgeVariant.neutral,
+    };

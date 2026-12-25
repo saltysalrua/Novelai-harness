@@ -14,6 +14,8 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
+import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -31,8 +33,11 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_con
 import 'package:novelai_harness/ui/features/studio/widgets/slash_command_overlay.dart';
 import 'package:pasteboard/pasteboard.dart';
 
+part 'chat/agent_chat_composer_action_morph.dart';
 part 'chat/agent_chat_input_suggestions.dart';
 part 'chat/agent_chat_model_picker.dart';
+part 'chat/agent_chat_model_picker_lists.dart';
+part 'chat/agent_chat_model_picker_sheet.dart';
 
 /// 思考等级档位本地化展示名
 String _localizedEffortLabel(AppLocalizations l10n, ThinkingEffort effort) =>

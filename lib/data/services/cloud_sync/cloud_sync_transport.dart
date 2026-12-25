@@ -24,6 +24,9 @@ abstract final class CloudSyncTransport {
   /// 分批 Push 默认并发上限（降低 D1 写入竞争）
   static const int defaultPushBatchConcurrency = 2;
 
+  /// 本地文件 stat/读取/哈希与作用域并发默认上限
+  static const int defaultFileIoConcurrency = 6;
+
   /// 以有界并发度 [concurrency] 执行异步任务列表，保持结果与输入同序。
   /// 首个任务抛出异常后立即停止领取新任务，等待已在途任务结束后抛出首个异常。
   static Future<List<R>> runBounded<T, R>(
@@ -238,6 +241,7 @@ abstract final class CloudSyncTransport {
     Set<String> uniquePaths,
     Map<String, PromptPreviewHashCacheEntry> hashCache, {
     Iterable<String>? allowedRoots,
+    int concurrency = defaultFileIoConcurrency,
   }) async {
     final canonicalRoots = allowedRoots != null
         ? PathConfinement.canonicalizeExistingDirs(allowedRoots)
@@ -247,49 +251,78 @@ abstract final class CloudSyncTransport {
       return const <String, LocalPreviewHashInfo>{};
     }
 
+    final pathList = uniquePaths.toList(growable: false);
+    if (pathList.isEmpty) {
+      return const <String, LocalPreviewHashInfo>{};
+    }
+
+    final entries =
+        await runBounded<
+          String,
+          ({
+            String rawPath,
+            LocalPreviewHashInfo info,
+            PromptPreviewHashCacheEntry? updatedCache,
+          })?
+        >(pathList, (rawPath, _) async {
+          final File file;
+          if (canonicalRoots != null) {
+            final confined = PathConfinement.resolveConfinedFile(
+              rawPath,
+              canonicalRoots,
+            );
+            if (confined == null) return null;
+            file = confined;
+          } else {
+            file = File(rawPath);
+            if (!file.existsSync()) return null;
+          }
+          try {
+            final stat = await file.stat();
+            final modMs = stat.modified.millisecondsSinceEpoch;
+            final cached = hashCache[rawPath];
+            if (cached != null &&
+                cached.sizeBytes == stat.size &&
+                cached.modifiedMs == modMs) {
+              return (
+                rawPath: rawPath,
+                info: (hash: cached.sha256, ext: cached.ext),
+                updatedCache: null,
+              );
+            }
+            final bytes = await file.readAsBytes();
+            if (bytes.isEmpty) return null;
+            final digest = sha256.convert(bytes).toString();
+            final ext = detectExt(bytes, rawPath);
+            final cacheEntry = PromptPreviewHashCacheEntry(
+              sha256: digest,
+              ext: ext,
+              sizeBytes: stat.size,
+              modifiedMs: modMs,
+            );
+            return (
+              rawPath: rawPath,
+              info: (hash: digest, ext: ext),
+              updatedCache: cacheEntry,
+            );
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'CloudSyncTransport',
+              operation: 'collectLocalPathHash',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return null;
+          }
+        }, concurrency: concurrency);
+
     final result = <String, LocalPreviewHashInfo>{};
-    for (final rawPath in uniquePaths) {
-      final File file;
-      if (canonicalRoots != null) {
-        final confined = PathConfinement.resolveConfinedFile(
-          rawPath,
-          canonicalRoots,
-        );
-        if (confined == null) continue;
-        file = confined;
-      } else {
-        file = File(rawPath);
-        if (!file.existsSync()) continue;
+    for (final entry in entries) {
+      if (entry == null) continue;
+      if (entry.updatedCache != null) {
+        hashCache[entry.rawPath] = entry.updatedCache!;
       }
-      try {
-        final stat = await file.stat();
-        final modMs = stat.modified.millisecondsSinceEpoch;
-        final cached = hashCache[rawPath];
-        if (cached != null &&
-            cached.sizeBytes == stat.size &&
-            cached.modifiedMs == modMs) {
-          result[rawPath] = (hash: cached.sha256, ext: cached.ext);
-          continue;
-        }
-        final bytes = await file.readAsBytes();
-        if (bytes.isEmpty) continue;
-        final digest = sha256.convert(bytes).toString();
-        final ext = detectExt(bytes, rawPath);
-        hashCache[rawPath] = PromptPreviewHashCacheEntry(
-          sha256: digest,
-          ext: ext,
-          sizeBytes: stat.size,
-          modifiedMs: modMs,
-        );
-        result[rawPath] = (hash: digest, ext: ext);
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'CloudSyncTransport',
-          operation: 'collectLocalPathHash',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
+      result[entry.rawPath] = entry.info;
     }
     return result;
   }

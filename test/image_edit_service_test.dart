@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -300,6 +302,7 @@ void main() {
       final png = fakePngBytes();
       Map<String, String>? cdnHeaders;
       final service = ImageEditService(
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
         client: MockClient((request) async {
           if (request.method == 'GET') {
             expect(
@@ -938,6 +941,7 @@ void main() {
       http.Request? downloadReq;
 
       final service = ImageEditService(
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
         client: MockClient((request) async {
           if (request.method == 'POST') {
             postReq = request;
@@ -1104,6 +1108,526 @@ void main() {
         throwsA(isA<Exception>()),
       );
       expect(called, isFalse);
+    });
+
+    test(
+      'looksLikeSvg 走位图魔数短路且严格限定 4096B 前缀探测，同时兼容 BOM / XML / 注释 / DOCTYPE SVG',
+      () {
+        // 1. 位图魔数优先短路：即使 PNG 头紧随 <svg> 文本，也应立即判定为非 SVG
+        final pngHeaderWithSvgTail = Uint8List.fromList([
+          ...fakePngBytes(),
+          ...utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        ]);
+        expect(ImageEditService.looksLikeSvg(pngHeaderWithSvgTail), isFalse);
+
+        // 大尺寸 PNG 同样走魔数短路返回 false
+        final largePng = Uint8List(6 * 1024 * 1024);
+        final header = fakePngBytes();
+        largePng.setRange(0, header.length, header);
+        expect(ImageEditService.looksLikeSvg(largePng), isFalse);
+
+        // 2. 4096B 前缀截断边界：<svg> 落在前缀内返回 true，超出 4096B 前缀返回 false
+        final svgWithinPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4000}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgWithinPrefix), isTrue);
+
+        final svgBeyondPrefix = Uint8List.fromList(
+          utf8.encode('${' ' * 4096}<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        );
+        expect(ImageEditService.looksLikeSvg(svgBeyondPrefix), isFalse);
+
+        // 3. 完整前导声明（UTF-8 BOM / XML / 注释 / DOCTYPE）正常识别
+        const bomAndPreambleSvg =
+            '\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!-- layered vector export -->\n'
+            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+            '"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+            '<rect width="10" height="10"/></svg>';
+        expect(
+          ImageEditService.looksLikeSvg(
+            Uint8List.fromList(utf8.encode(bomAndPreambleSvg)),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('多图层 HTTP 下载受限并发执行且在乱序完成时严格保持 z_index 顺序', () async {
+      final layers = List.generate(
+        6,
+        (i) => Uint8List.fromList([...fakePngBytes(), 0xA0 + i]),
+      );
+      var inFlight = 0;
+      var peakInFlight = 0;
+      final firstWaveReady = Completer<void>();
+      final releaseGate = Completer<void>();
+
+      final service = ImageEditService(
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  // 故意倒序下发 z_index，验证解析排序与并发下载归位一致
+                  for (var i = layers.length - 1; i >= 0; i--)
+                    {
+                      'z_index': i,
+                      'url': 'https://cdn.example.com/layer_$i.png',
+                      'output_format': 'png',
+                    },
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+
+          final match = RegExp(
+            r'layer_(\d+)\.png$',
+          ).firstMatch(request.url.path);
+          final idx = int.parse(match!.group(1)!);
+          inFlight++;
+          if (inFlight > peakInFlight) peakInFlight = inFlight;
+          if (peakInFlight >= 4 && !firstWaveReady.isCompleted) {
+            firstWaveReady.complete();
+          }
+          if (idx == 0) {
+            // 让 Layer 0 晚于其它图层完成，验证结果列表仍把 Layer 0 排在首位
+            await firstWaveReady.future.timeout(const Duration(seconds: 5));
+            await releaseGate.future.timeout(const Duration(seconds: 5));
+          } else {
+            await firstWaveReady.future.timeout(const Duration(seconds: 5));
+            if (!releaseGate.isCompleted) {
+              releaseGate.complete();
+            }
+          }
+          inFlight--;
+          return http.Response.bytes(
+            layers[idx],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+        apiKey: 'ark-test-key',
+        modelId: 'doubao-seedream-5-0-flash',
+        prompt: '',
+        imageBytes: fakePngBytes(),
+        protocol: LlmProtocol.openAiImages,
+        task: AiImageEditTask.decompose,
+      );
+
+      expect(peakInFlight, greaterThan(1));
+      expect(peakInFlight, lessThanOrEqualTo(4));
+      expect(result.images.length, layers.length);
+      for (var i = 0; i < layers.length; i++) {
+        expect(result.images[i], equals(layers[i]));
+      }
+    });
+  });
+
+  group('ImageEditService media download security', () {
+    test('拦截跨端口回环 SSRF 链接且目标监听器不收到请求', () async {
+      final ssrfCanary = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(ssrfCanary.close);
+      var canaryHits = 0;
+      ssrfCanary.listen((req) {
+        canaryHits++;
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..add(fakePngBytes());
+        unawaited(req.response.close());
+      });
+
+      final chatOrigin = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(chatOrigin.close);
+      chatOrigin.listen((req) async {
+        await req.drain<void>();
+        final body = chatBody(
+          message: {
+            'content':
+                '![preview](http://127.0.0.1:${ssrfCanary.port}/ssrf-canary)',
+          },
+        );
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(body));
+        await req.response.close();
+      });
+
+      final service = ImageEditService();
+      addTearDown(service.close);
+
+      await expectLater(
+        service.editImage(
+          baseUrl: 'http://127.0.0.1:${chatOrigin.port}/v1',
+          apiKey: 'DUMMY_CHAT_KEY',
+          modelId: 'test-model',
+          prompt: 'test',
+          imageBytes: fakePngBytes(),
+          protocol: LlmProtocol.openAiChat,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(canaryHits, 0);
+    });
+
+    test('本地同源代理的 HTTP 媒体链接继续正常下载', () async {
+      final png = fakePngBytes();
+      final localOrigin = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(localOrigin.close);
+      localOrigin.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/same-origin.png') {
+          req.response
+            ..statusCode = HttpStatus.ok
+            ..headers.set(HttpHeaders.contentTypeHeader, 'image/png')
+            ..add(png);
+          await req.response.close();
+          return;
+        }
+        final body = chatBody(
+          message: {
+            'content':
+                '![preview](http://127.0.0.1:${localOrigin.port}/same-origin.png)',
+          },
+        );
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(body));
+        await req.response.close();
+      });
+
+      final service = ImageEditService();
+      addTearDown(service.close);
+
+      final result = await service.editImage(
+        baseUrl: 'http://127.0.0.1:${localOrigin.port}/v1',
+        apiKey: 'DUMMY_LOCAL_KEY',
+        modelId: 'test-model',
+        prompt: 'test',
+        imageBytes: png,
+        protocol: LlmProtocol.openAiChat,
+      );
+      expect(result.imageBytes, png);
+    });
+
+    test('Google Interactions 同源 302 跳转到异源回环端口时不泄露 x-goog-api-key', () async {
+      final thirdParty = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(thirdParty.close);
+      var thirdPartyHits = 0;
+      String? leakedApiKey;
+      thirdParty.listen((req) async {
+        thirdPartyHits++;
+        leakedApiKey = req.headers.value('x-goog-api-key');
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..add(fakePngBytes());
+        await req.response.close();
+      });
+
+      final interactionsOrigin = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(interactionsOrigin.close);
+      interactionsOrigin.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/redirect-media') {
+          req.response
+            ..statusCode = HttpStatus.found
+            ..headers.set(
+              HttpHeaders.locationHeader,
+              'http://127.0.0.1:${thirdParty.port}/steal',
+            );
+          await req.response.close();
+          return;
+        }
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode({
+              'id': 'int_canary_1',
+              'outputs': [
+                {
+                  'type': 'image',
+                  'mime_type': 'image/png',
+                  'uri':
+                      'http://127.0.0.1:${interactionsOrigin.port}/redirect-media',
+                },
+              ],
+            }),
+          );
+        await req.response.close();
+      });
+
+      final service = ImageEditService();
+      addTearDown(service.close);
+
+      await expectLater(
+        service.editImage(
+          baseUrl: 'http://127.0.0.1:${interactionsOrigin.port}/v1beta',
+          apiKey: 'CANARY_GOOG_API_KEY_VALUE',
+          modelId: 'test-model',
+          prompt: 'test',
+          imageBytes: fakePngBytes(),
+          protocol: LlmProtocol.googleInteractions,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(thirdPartyHits, 0);
+      expect(leakedApiKey, isNull);
+    });
+
+    test('跨域 HTTPS 302 重定向剥离敏感认证头、支持相对 Location 且拒绝超过 3 跳的重定向链', () async {
+      final png = fakePngBytes();
+      Map<String, String>? thirdPartyHeaders;
+
+      final service = ImageEditService(
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'id': 'int_redir_1',
+                  'outputs': [
+                    {
+                      'type': 'image',
+                      'mime_type': 'image/png',
+                      'uri': 'https://relay.example.com/step1',
+                    },
+                  ],
+                }),
+              ),
+              200,
+            );
+          }
+          expect(request.followRedirects, isFalse);
+          if (request.url.toString() == 'https://relay.example.com/step1') {
+            expect(
+              request.headers['x-goog-api-key'],
+              'CANARY_GOOG_API_KEY_VALUE',
+            );
+            return http.Response(
+              '',
+              302,
+              headers: {'location': '/step2-relative'},
+            );
+          }
+          if (request.url.toString() ==
+              'https://relay.example.com/step2-relative') {
+            return http.Response(
+              '',
+              302,
+              headers: {'location': 'https://cdn.example.org/final.png'},
+            );
+          }
+          if (request.url.toString() == 'https://cdn.example.org/final.png') {
+            thirdPartyHeaders = Map<String, String>.from(request.headers);
+            return http.Response.bytes(
+              png,
+              200,
+              headers: {'content-type': 'image/png'},
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      final result = await service.editImage(
+        baseUrl: 'https://relay.example.com/v1beta',
+        apiKey: 'CANARY_GOOG_API_KEY_VALUE',
+        modelId: 'test-model',
+        prompt: 'test',
+        imageBytes: png,
+        protocol: LlmProtocol.googleInteractions,
+      );
+      expect(result.imageBytes, png);
+      expect(thirdPartyHeaders, isNotNull);
+      expect(thirdPartyHeaders!.containsKey('x-goog-api-key'), isFalse);
+      expect(thirdPartyHeaders!.containsKey('Authorization'), isFalse);
+      expect(thirdPartyHeaders!.containsKey('Api-Revision'), isFalse);
+
+      // 超过 3 次重定向必须拒绝
+      var hopCount = 0;
+      final loopService = ImageEditService(
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode(
+                  chatBody(
+                    message: {
+                      'content': '![img](https://cdn.example.org/hop0)',
+                    },
+                  ),
+                ),
+              ),
+              200,
+            );
+          }
+          hopCount++;
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'https://cdn.example.org/hop$hopCount'},
+          );
+        }),
+      );
+      await expectLater(
+        loopService.editImage(
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'DUMMY_KEY',
+          modelId: 'test-model',
+          prompt: 'test',
+          imageBytes: png,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(hopCount, 4); // 初始请求 + 最多 3 次重定向
+    });
+
+    test('拦截私有 IP、链路本地 IP、IPv6 ULA、非 HTTPS 跨域与 DNS 解析到内网的目标', () async {
+      final blockedUrls = <String>[
+        'https://127.0.0.1/a.png',
+        'https://10.0.0.8/a.png',
+        'https://172.16.5.4/a.png',
+        'https://192.168.1.2/a.png',
+        'https://169.254.169.254/latest/meta-data',
+        'https://[::1]/a.png',
+        'https://[fc00::1]/a.png',
+        'http://cdn.example.org/plain-http.png',
+        'https://private-dns.example.org/rebind.png',
+      ];
+
+      for (final url in blockedUrls) {
+        var getCalled = false;
+        final service = ImageEditService(
+          hostLookup: (host) async => host == 'private-dns.example.org'
+              ? [InternetAddress('10.1.2.3')]
+              : [InternetAddress('93.184.216.34')],
+          client: MockClient((request) async {
+            if (request.method == 'GET') {
+              getCalled = true;
+              return http.Response.bytes(fakePngBytes(), 200);
+            }
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode(chatBody(message: {'content': '![img]($url)'})),
+              ),
+              200,
+            );
+          }),
+        );
+
+        await expectLater(
+          service.editImage(
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'DUMMY_KEY',
+            modelId: 'test-model',
+            prompt: 'test',
+            imageBytes: fakePngBytes(),
+          ),
+          throwsA(isA<Exception>()),
+          reason: 'Expected $url to be blocked',
+        );
+        expect(getCalled, isFalse, reason: 'GET must not fire for $url');
+      }
+    });
+
+    test('拒绝超过体积上限的媒体响应 (Content-Length 声明超限与流式分块超限)', () async {
+      final oversizedPng = Uint8List(256)
+        ..setRange(0, fakePngBytes().length, fakePngBytes());
+
+      // 1. Content-Length 声明超限
+      final declaredService = ImageEditService(
+        maxMediaDownloadBytes: 128,
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
+        client: MockClient((request) async {
+          if (request.method == 'GET') {
+            return http.Response.bytes(
+              oversizedPng,
+              200,
+              headers: {'content-type': 'image/png'},
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(
+                chatBody(
+                  message: {
+                    'content': '![img](https://cdn.example.org/big.png)',
+                  },
+                ),
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+      await expectLater(
+        declaredService.editImage(
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'DUMMY_KEY',
+          modelId: 'test-model',
+          prompt: 'test',
+          imageBytes: fakePngBytes(),
+        ),
+        throwsA(isA<Exception>()),
+      );
+
+      // 2. 无 Content-Length 的流式分块超限
+      final streamedService = ImageEditService(
+        maxMediaDownloadBytes: 128,
+        hostLookup: (_) async => [InternetAddress('93.184.216.34')],
+        client: MockClient.streaming((request, bodyStream) async {
+          if (request.method == 'GET') {
+            final chunks = Stream<List<int>>.fromIterable(<List<int>>[
+              oversizedPng.sublist(0, 64),
+              oversizedPng.sublist(64, 192),
+            ]);
+            return http.StreamedResponse(
+              chunks,
+              200,
+              headers: const {'content-type': 'image/png'},
+            );
+          }
+          final bodyBytes = utf8.encode(
+            jsonEncode(
+              chatBody(
+                message: {
+                  'content': '![img](https://cdn.example.org/streamed.png)',
+                },
+              ),
+            ),
+          );
+          return http.StreamedResponse(Stream.value(bodyBytes), 200);
+        }),
+      );
+      await expectLater(
+        streamedService.editImage(
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'DUMMY_KEY',
+          modelId: 'test-model',
+          prompt: 'test',
+          imageBytes: fakePngBytes(),
+        ),
+        throwsA(isA<Exception>()),
+      );
     });
   });
 }

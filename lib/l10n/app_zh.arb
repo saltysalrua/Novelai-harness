@@ -1739,6 +1739,7 @@
   "commonInputHint": "请输入内容…",
   "commonDropImage": "松开鼠标导入图片",
   "commonUnrecognizedOption": "未识别",
+  "commonNoMatchingOptions": "无匹配选项",
   "commonResizeWidth": "左右拖动调整宽度（双击重置）",
   "inpaintSelectionLabel": "修复选区",
   "promptsTransparentBackground": "透明背景",

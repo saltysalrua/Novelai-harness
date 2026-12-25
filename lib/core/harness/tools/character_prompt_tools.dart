@@ -1,4 +1,5 @@
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
@@ -59,7 +60,7 @@ String buildCharacterPromptsReport(
 
 /// 工具参数错误结果
 ToolResult _toolError(String toolCallId, String message) =>
-    ToolResult(toolCallId: toolCallId, content: message, isError: true);
+    ToolResult.error(toolCallId: toolCallId, content: message);
 
 /// 解析批量参数：未传数组时退化为「当前顶层参数即单条规格」
 ({List<Map<String, dynamic>> specs, String? error}) _resolveSpecs(
@@ -358,7 +359,7 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
     final specs = resolved.specs;
 
     if (!batch) {
-      final id = (args['id'] as String?)?.trim() ?? '';
+      final id = parseTextArg(args['id']);
       if (id.isEmpty) {
         return _toolError(toolCallId, '错误：必须传入目标角色的 id (8 位十六进制)。');
       }
@@ -512,7 +513,7 @@ class NovelAiRemoveCharacterPromptTool extends AgentTool {
   ) async {
     final characters = getCharacterPrompts();
     final ids = <String>{};
-    final single = (args['id'] as String?)?.trim() ?? '';
+    final single = parseTextArg(args['id']);
     if (single.isNotEmpty) ids.add(single);
     final many = args['ids'];
     if (many != null) {
@@ -658,7 +659,7 @@ class CharacterPromptsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
+    final action = parseTextArg(args['action']).toLowerCase();
     return switch (action) {
       'list' ||
       'get' ||
@@ -667,11 +668,10 @@ class CharacterPromptsTool extends AgentTool {
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
       'remove' || 'delete' => _removeTool.execute(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：character_prompts 的 action 必须是 list / add / update / remove。',
-        isError: true,
       ),
     };
   }

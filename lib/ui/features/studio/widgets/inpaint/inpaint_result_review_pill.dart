@@ -108,6 +108,7 @@ class InpaintResultReviewPill extends StatelessWidget {
         key: key,
         tier: AppTactileTier.micro,
         hapticTier: AppHapticTier.light,
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: () => onSelectCompareMode(mode),
         child: AnimatedContainer(
           duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),

@@ -74,9 +74,8 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                       ),
                     ),
                   )
-                : ListView.builder(
+                : AppPopoverListView(
                     padding: EdgeInsets.zero,
-                    shrinkWrap: true,
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final group = filtered[index];
@@ -265,9 +264,8 @@ class _LinkedEntriesMultiPickerSheetState
                       ),
                     ),
                   )
-                : ListView.builder(
+                : AppPopoverListView(
                     padding: EdgeInsets.zero,
-                    shrinkWrap: true,
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final entry = filtered[index];
@@ -305,7 +303,7 @@ class _LinkedEntriesMultiPickerSheetState
                                   height: 24,
                                   child: Image(
                                     image: ResizeImage(
-                                      FileImage(File(path)),
+                                      localFileImageProvider(path),
                                       width: 64,
                                       height: 64,
                                       policy: ResizeImagePolicy.fit,

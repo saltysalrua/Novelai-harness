@@ -226,10 +226,13 @@ class _AppToolChipState extends State<AppToolChip> {
           pressScale: 0.92,
           maxTiltDeg: 9.0,
           hapticTier: widget.hapticTier,
+          focusBorderRadius: BorderRadius.circular(widget.radius),
           onTap: _handleTap,
           child: content,
         ),
       );
+    } else if (isSelected) {
+      content = Opacity(opacity: 0.58, child: content);
     }
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {

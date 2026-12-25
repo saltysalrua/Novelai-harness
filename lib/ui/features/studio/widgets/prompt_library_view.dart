@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -81,6 +83,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   bool _showOrganizerLogs = false;
   bool _groupBySeries = true;
   String? _activeSeriesFilter;
+  String? _lastSeriesBannerName;
+  int _lastSeriesBannerCount = 0;
 
   bool get _isInboxSelected => _selectedCategory == _inboxCategorySentinel;
 
@@ -190,7 +194,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
               .toList(growable: false);
           _cachedQueryFilter = null;
         });
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryView',
+          operation: 'hybridSemanticSearchRefresh',
+          error: e,
+          stackTrace: st,
+        );
+      }
     });
   }
 
@@ -815,6 +826,15 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         final filteredInbox = _isInboxSelected
             ? _filterInboxItems(allInboxItems)
             : const <PromptInboxItem>[];
+        final showSeriesBanner =
+            !_isInboxSelected && _activeSeriesFilter != null;
+        if (showSeriesBanner) {
+          _lastSeriesBannerName = _activeSeriesFilter!;
+          _lastSeriesBannerCount = resolveSeriesEntries(
+            _activeSeriesFilter!,
+            allEntries,
+          ).length;
+        }
 
         return Container(
           margin: widget.compact
@@ -845,14 +865,28 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                 counts,
                 inboxCount: allInboxItems.length,
               ),
-              if (!_isInboxSelected && _activeSeriesFilter != null)
-                _buildActiveSeriesBanner(
-                  context,
-                  _activeSeriesFilter!,
-                  resolveSeriesEntries(_activeSeriesFilter!, allEntries).length,
-                ),
-              if (_isInboxSelected)
-                _buildInboxToolbar(context, allInboxItems.length),
+              AppPanelReveal(
+                visible: showSeriesBanner,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: _lastSeriesBannerName != null
+                    ? _buildActiveSeriesBanner(
+                        context,
+                        _lastSeriesBannerName!,
+                        _lastSeriesBannerCount,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              AppPanelReveal(
+                visible: _isInboxSelected,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: _buildInboxToolbar(context, allInboxItems.length),
+              ),
               _buildOrganizerStatusOrLogs(context),
 
               // 2. 瀑布流画廊主体

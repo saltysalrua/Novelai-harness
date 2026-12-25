@@ -93,51 +93,22 @@ class OpenAiChatCompletionsExecutor {
     );
 
     final abortTrigger = Completer<void>();
-    http.StreamedResponse streamedResponse;
-    String? badRequestBody;
-    try {
-      final initialResponse = await ProviderHttpTransport.sendJsonPost(
-        client: client,
-        endpoint: endpoint,
-        apiKey: apiKey,
-        requestBody: prepared.body,
-        cacheHeaders: prepared.cacheHeaders,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      final (
-        response,
-        errBody,
-      ) = await ProviderHttpTransport.drainRejectedCacheFields(
-        initialResponse: initialResponse,
-        client: client,
-        apiKey: apiKey,
-        model: model,
-        endpoint: endpoint,
-        requestBody: prepared.body,
-        cacheHeaders: prepared.cacheHeaders,
-        capabilityCache: capabilityCache,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      streamedResponse = response;
-      badRequestBody = errBody;
-    } catch (e) {
-      yield ErrorEvent('网络请求异常: $e', transient: true);
+    final result = await ProviderHttpTransport.sendJsonPostWithCacheDrain(
+      client: client,
+      endpoint: endpoint,
+      apiKey: apiKey,
+      model: model,
+      requestBody: prepared.body,
+      cacheHeaders: prepared.cacheHeaders,
+      capabilityCache: capabilityCache,
+      timeout: requestStartupTimeout,
+      abortTrigger: abortTrigger,
+    );
+    if (result.error != null) {
+      yield result.error!;
       return;
     }
-    if (badRequestBody != null) {
-      yield ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody');
-      return;
-    }
-    if (streamedResponse.statusCode != 200) {
-      yield await ProviderHttpTransport.readHttpErrorEvent(
-        streamedResponse,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      return;
-    }
+    final streamedResponse = result.response!;
 
     if (!streaming) {
       yield* _handleNonStreamingResponse(
@@ -266,21 +237,11 @@ class OpenAiChatCompletionsExecutor {
     final state = _ChatStreamState(promptParser: promptParser);
 
     try {
-      final lineStream = streamedResponse.stream
-          .timeout(streamIdleTimeout)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter());
-
-      await for (final line in lineStream) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty || trimmed.startsWith(':')) continue;
-        if (!trimmed.startsWith('data:')) continue;
-
-        final data = trimmed.substring(5).trim();
-        if (data == '[DONE]') {
-          state.streamCompleted = true;
-          break;
-        }
+      await for (final data in ProviderHttpTransport.readSseDataPayloads(
+        streamedResponse,
+        streamIdleTimeout: streamIdleTimeout,
+        onDone: () => state.streamCompleted = true,
+      )) {
         await for (final evt in _processSseDataPayload(data, state)) {
           yield evt;
         }

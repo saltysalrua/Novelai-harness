@@ -64,6 +64,73 @@ class EmbeddingService {
     return vec;
   }
 
+  /// 批量将多条查询转为 L2 归一化向量（复用 LRU 缓存并对未命中项去重后单次批量请求）
+  Future<List<Float32List>> embedQueries(
+    List<String> queries, {
+    required SemanticSearchConfig config,
+  }) async {
+    if (queries.isEmpty) return const [];
+
+    final trimmed = List<String>.generate(queries.length, (i) {
+      final q = queries[i].trim();
+      if (q.isEmpty) {
+        throw const SemanticSearchException('查询内容不能为空');
+      }
+      return q;
+    }, growable: false);
+
+    final results = List<Float32List?>.filled(trimmed.length, null);
+    final missedQueries = <String>[];
+    final missedIndices = <String, List<int>>{};
+
+    for (var i = 0; i < trimmed.length; i++) {
+      final q = trimmed[i];
+      final cacheKey = '${config.embeddingModelKey}|$q';
+      final cached = _queryCache.remove(cacheKey);
+      if (cached != null) {
+        _queryCache[cacheKey] = cached;
+        results[i] = cached;
+      } else {
+        final indices = missedIndices.putIfAbsent(q, () {
+          missedQueries.add(q);
+          return <int>[];
+        });
+        indices.add(i);
+      }
+    }
+
+    if (missedQueries.isNotEmpty) {
+      final vectors = await embedTexts(
+        missedQueries,
+        config: config,
+        inputType: EmbeddingInputType.query,
+      );
+      if (vectors.length != missedQueries.length) {
+        throw SemanticSearchException(
+          'Embedding 返回条数不匹配：期望 ${missedQueries.length}，实际 ${vectors.length}',
+        );
+      }
+      for (var i = 0; i < missedQueries.length; i++) {
+        final q = missedQueries[i];
+        final vec = vectors[i];
+        if (vec.isEmpty) {
+          throw const SemanticSearchException('Embedding 服务未返回向量');
+        }
+        final cacheKey = '${config.embeddingModelKey}|$q';
+        _queryCache.remove(cacheKey);
+        _queryCache[cacheKey] = vec;
+        while (_queryCache.length > _queryCacheCapacity) {
+          _queryCache.remove(_queryCache.keys.first);
+        }
+        for (final targetIdx in missedIndices[q]!) {
+          results[targetIdx] = vec;
+        }
+      }
+    }
+
+    return [for (final vec in results) vec!];
+  }
+
   /// 批量将文本列表转为 L2 归一化向量（自动按协议分批串行发送，防止触发免费 RPM 限流）
   Future<List<Float32List>> embedTexts(
     List<String> texts, {

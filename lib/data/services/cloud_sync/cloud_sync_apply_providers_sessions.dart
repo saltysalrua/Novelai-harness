@@ -27,12 +27,13 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         ..addAll(pp.passiveRemoteTombstones);
 
       // 对未变更项保持最新摘要与 3-Way 祖先基线（避免新迁移设备重复推送或缺少 base）
+      final scopeRecorded = _recordedItemsFor(CloudSyncScope.providerProfiles);
       if (mode != PromptLibrarySyncMode.forcePull) {
+        final profileItemKeys = <String>{
+          for (final i in pp.profileItems) i.docKey,
+        };
         for (final entry in pp.currentDigests.entries) {
-          final hasPendingDiff = pp.profileItems.any(
-            (i) => i.docKey == entry.key,
-          );
-          if (!hasPendingDiff) {
+          if (!profileItemKeys.contains(entry.key)) {
             nextScopeDigests[entry.key] = entry.value;
             final localDoc = pp.localDocs[entry.key];
             if (localDoc != null) {
@@ -63,7 +64,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       // 1) 逐项应用供应商/MCP/语义搜索/激活选择
       for (final item in pp.profileItems) {
         final res = resolveFor(item.diffItem);
-        recordedItems.add(item.diffItem.copyWith(appliedResolution: res));
+        scopeRecorded.add(item.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
           if (item.diffItem.isConflict) skippedConflicts++;
           if (item.remoteDoc != null) hadSkippedRemote = true;
@@ -192,7 +193,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       if (pp.e2eeEnabled) {
         for (final sItem in pp.secretItems) {
           final res = resolveFor(sItem.diffItem);
-          recordedItems.add(sItem.diffItem.copyWith(appliedResolution: res));
+          scopeRecorded.add(sItem.diffItem.copyWith(appliedResolution: res));
           if (res == CloudSyncResolution.skip) {
             if (sItem.diffItem.isConflict) skippedConflicts++;
             if (sItem.remoteValue != null) hadSkippedRemote = true;
@@ -227,9 +228,12 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
         }
 
         // 将未发生变化的共同密钥也写入摘要基线
+        final secretItemKeys = <String>{
+          for (final i in pp.secretItems) i.slotKey,
+        };
         for (final entry in finalLocalSlots.entries) {
-          final hasItem = pp.secretItems.any((i) => i.slotKey == entry.key);
-          if (!hasItem && pp.remoteSecretSlots[entry.key] == entry.value) {
+          if (!secretItemKeys.contains(entry.key) &&
+              pp.remoteSecretSlots[entry.key] == entry.value) {
             nextScopeDigests['secret_slot:${entry.key}'] =
                 CloudSyncCodecs.stableJsonDigest(entry.value);
           }
@@ -276,7 +280,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
 
       if (needsProfileLocalApply) {
         configChanged = true;
-        postDownloadApplies.add((_) async {
+        configPostDownloadApplies[CloudSyncScope.providerProfiles] = (_) async {
           if (pulledProviders.isNotEmpty ||
               deletedProviderIds.isNotEmpty ||
               pulledHttpMcp.isNotEmpty ||
@@ -300,7 +304,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               CloudSyncCodecs.buildSecretsBundleFromSlots(finalLocalSlots),
             );
           }
-        });
+        };
       }
 
       if (docsToPush.isNotEmpty || mode == PromptLibrarySyncMode.forcePush) {
@@ -331,12 +335,14 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       final ss = ctx.sessions!;
       final scopeId = CloudSyncScope.sessions.id;
       final sessionLog = adapter.sessionLog!;
+      final scopeRecorded = _recordedItemsFor(CloudSyncScope.sessions);
+      final scopeWarnings = _warningsFor(CloudSyncScope.sessions);
       final resolved = service._resolveDocScope(
         scope: ss,
         mode: mode,
         nowUtc: nowUtc,
         resolveFor: resolveFor,
-        recordedItems: recordedItems,
+        recordedItems: scopeRecorded,
         onSkippedConflict: () => skippedConflicts++,
       );
 
@@ -383,7 +389,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 : null,
           );
           if (exported == null) continue;
-          final processed = CloudSyncCodecs.processSessionImages(
+          final processed = await CloudSyncCodecs.processSessionImagesAsync(
             exported.jsonl,
             includeImages: config.includeSessionImages,
             collectBlobs: true,
@@ -444,14 +450,10 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               'archive': archiveContent,
               'blobs': blobHashes,
             });
-            final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
+            final gzBytes = await CloudSyncCodecs.gzipJsonAsync(archiveContent);
             if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-              warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
-              recordedItems.removeWhere(
-                (r) =>
-                    r.scope == CloudSyncScope.sessions &&
-                    r.itemKey == doc.docKey,
-              );
+              scopeWarnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
+              scopeRecorded.removeWhere((r) => r.itemKey == doc.docKey);
               final prev = ss.prevDigests[doc.docKey];
               if (prev != null) {
                 finalNextDigests[doc.docKey] = prev;
@@ -538,7 +540,8 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           resolved.deletedLocalKeys.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePull) {
         sessionsChanged = true;
-        postDownloadApplies.add((downloadedMap) async {
+        nonConfigPostDownloadApplies[CloudSyncScope
+            .sessions] = (downloadedMap) async {
           if (resolved.deletedLocalKeys.isNotEmpty) {
             await sessionLog.deleteSessions(
               resolved.deletedLocalKeys.map(
@@ -569,7 +572,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               final archHash = doc.payload['archiveBlobHash'] as String?;
               final gzBytes = archHash != null ? allBlobs[archHash] : null;
               if (gzBytes != null) {
-                final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
+                final unpacked = await CloudSyncCodecs.gunzipJsonAsync(gzBytes);
                 if (unpacked != null) {
                   fileName ??= unpacked['fileName'] as String?;
                   jsonl = unpacked['jsonl'] as String?;
@@ -578,7 +581,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               }
             }
             if (jsonl == null) continue;
-            final restored = CloudSyncCodecs.restoreSessionImages(
+            final restored = await CloudSyncCodecs.restoreSessionImagesAsync(
               jsonl,
               allBlobs,
             );
@@ -591,7 +594,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             nextSessionFingerprints.remove(doc.docKey);
           }
           nextDigests[scopeId] = finalNextDigests;
-        });
+        };
       } else if (finalToPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         nextDigests[scopeId] = finalNextDigests;
@@ -605,12 +608,14 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       final lv = ctx.libraryVectors!;
       final scopeId = CloudSyncScope.libraryVectors.id;
       final vectorSvc = adapter.vectorService!;
+      final scopeRecorded = _recordedItemsFor(CloudSyncScope.libraryVectors);
+      final scopeWarnings = _warningsFor(CloudSyncScope.libraryVectors);
       final resolved = service._resolveDocScope(
         scope: lv,
         mode: mode,
         nowUtc: nowUtc,
         resolveFor: resolveFor,
-        recordedItems: recordedItems,
+        recordedItems: scopeRecorded,
         onSkippedConflict: () => skippedConflicts++,
       );
 
@@ -633,17 +638,13 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           final records = await vectorSvc.exportModelVectors(modelKey);
           if (records.isEmpty) continue;
 
-          final gzBytes = CloudSyncCodecs.gzipJson({
+          final gzBytes = await CloudSyncCodecs.gzipJsonAsync({
             'modelKey': modelKey,
             'records': records,
           });
           if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-            warnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
-            recordedItems.removeWhere(
-              (r) =>
-                  r.scope == CloudSyncScope.libraryVectors &&
-                  r.itemKey == doc.docKey,
-            );
+            scopeWarnings.add('向量索引 $modelKey 压缩后超过 8 MiB，已跳过云同步');
+            scopeRecorded.removeWhere((r) => r.itemKey == doc.docKey);
             final prev = lv.prevDigests[doc.docKey];
             if (prev != null) {
               finalNextDigests[doc.docKey] = prev;
@@ -719,7 +720,8 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
 
       if (resolved.pulledActive.isNotEmpty) {
         vectorsChanged = true;
-        postDownloadApplies.add((downloadedMap) async {
+        nonConfigPostDownloadApplies[CloudSyncScope
+            .libraryVectors] = (downloadedMap) async {
           for (final doc in resolved.pulledActive) {
             final modelKey = doc.payload['modelKey'] as String? ?? '';
             final h = doc.payload['blobHash'] as String?;
@@ -729,12 +731,12 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
                 lv.localBlobs[h]?.bytes ??
                 pendingUploadBlobs[h]?.bytes;
             if (gzBytes == null) continue;
-            final unpacked = CloudSyncCodecs.gunzipJson(gzBytes);
+            final unpacked = await CloudSyncCodecs.gunzipJsonAsync(gzBytes);
             final rawRecs = unpacked?['records'];
             if (rawRecs is! List) continue;
             final recs = [
               for (final r in rawRecs)
-                if (r is Map) Map<String, dynamic>.from(r),
+                if (r is Map<Object?, Object?>) Map<String, dynamic>.from(r),
             ];
             await vectorSvc.importModelVectors(
               modelKey,
@@ -744,7 +746,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             nextVectorFingerprints.remove(doc.docKey);
           }
           nextDigests[scopeId] = finalNextDigests;
-        });
+        };
       } else if (finalToPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         nextDigests[scopeId] = finalNextDigests;

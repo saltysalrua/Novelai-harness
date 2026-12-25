@@ -74,6 +74,7 @@ Future<T?> showAnchoredPopover<T>({
   double gap = 8,
   double viewportMargin = 8,
   bool preferAbove = true,
+  bool autofocus = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final anchorRect = _computeAnchorRect(context);
@@ -96,6 +97,7 @@ Future<T?> showAnchoredPopover<T>({
       gap: gap,
       viewportMargin: viewportMargin,
       preferAbove: preferAbove,
+      autofocus: autofocus,
     ),
   );
 }
@@ -111,6 +113,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
   final double gap;
   final double viewportMargin;
   final bool preferAbove;
+  final bool autofocus;
 
   _AnchoredPopoverRoute({
     required this.anchorContext,
@@ -124,6 +127,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     required this.gap,
     required this.viewportMargin,
     required this.preferAbove,
+    required this.autofocus,
   });
 
   Rect? _resolveAnchorRect() => _computeAnchorRect(anchorContext) ?? anchorRect;
@@ -164,12 +168,18 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
       builder: (context, innerChild) {
         final isClosing = animation.status == AnimationStatus.reverse;
         final raw = animation.value;
-        final opacity = AppMotionCurves.smoothOut
-            .transform(raw)
-            .clamp(0.0, 1.0);
-        final geoT = isClosing
-            ? AppMotionCurves.closeEase.transform(raw)
-            : AppMotionCurves.segmentSnap.transform(raw);
+        final opacity = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.smoothOut,
+          exitCurve: AppMotionCurves.smoothOutReverse,
+        ).clamp(0.0, 1.0);
+        final geoT = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.segmentSnap,
+          exitCurve: AppMotionCurves.closeEaseReverse,
+        );
         final startScale = isClosing ? 0.96 : 0.94;
         final scale = startScale + (1.0 - startScale) * geoT;
         final dy = isClosing
@@ -225,7 +235,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
 
         final colors = layoutContext.colors;
         final panelChild = Focus(
-          autofocus: true,
+          autofocus: autofocus,
           onKeyEvent: (node, event) {
             if (event.logicalKey != LogicalKeyboardKey.escape) {
               return KeyEventResult.ignored;

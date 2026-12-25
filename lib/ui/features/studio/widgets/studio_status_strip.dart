@@ -164,104 +164,103 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
       color: colors.textPrimary,
     );
 
+    final chip = MouseRegion(
+      cursor: widget.isLoading
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      onEnter: (_) {
+        if (!_isHovered) setState(() => _isHovered = true);
+      },
+      onExit: (_) {
+        if (_isHovered) setState(() => _isHovered = false);
+      },
+      child: AppTactilePressable(
+        tier: AppTactileTier.button,
+        hapticTier: AppHapticTier.light,
+        enabled: !widget.isLoading,
+        onTap: widget.isLoading ? null : widget.onRefresh,
+        child: AnimatedContainer(
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
+          curve: AppMotionCurves.smoothOut,
+          height: isMacOs ? 26 : 30,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
+            color: _isHovered
+                ? colors.mutedBackground
+                : colors.mutedBackground.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              widget.contentBuilder(context, baseStyle),
+              Text.rich(
+                TextSpan(
+                  style: baseStyle,
+                  children: [
+                    const TextSpan(text: '\u200B'),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: Center(
+                            child: AppIconSwap(
+                              swapKey: widget.isLoading ? 'loading' : 'refresh',
+                              duration: AppMotionDurations.fast,
+                              enableBlur: false,
+                              child: widget.isLoading
+                                  ? SizedBox(
+                                      key: const ValueKey('loading'),
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              colors.primary,
+                                            ),
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.refresh_rounded,
+                                      key: const ValueKey('refresh'),
+                                      size: 13.5,
+                                      color: refreshColor,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Semantics(
       container: true,
       button: true,
       enabled: !widget.isLoading,
       label: widget.tooltip,
-      child: Tooltip(
+      child: _wrapTooltipIfOverlayPresent(
+        context,
         message: widget.tooltip,
-        waitDuration: const Duration(milliseconds: 500),
-        excludeFromSemantics: true,
-        child: MouseRegion(
-          cursor: widget.isLoading
-              ? SystemMouseCursors.basic
-              : SystemMouseCursors.click,
-          onEnter: (_) {
-            if (!_isHovered) setState(() => _isHovered = true);
-          },
-          onExit: (_) {
-            if (_isHovered) setState(() => _isHovered = false);
-          },
-          child: AppTactilePressable(
-            tier: AppTactileTier.button,
-            hapticTier: AppHapticTier.light,
-            enabled: !widget.isLoading,
-            onTap: widget.isLoading ? null : widget.onRefresh,
-            child: AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              height: isMacOs ? 26 : 30,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
-                color: _isHovered
-                    ? colors.mutedBackground
-                    : colors.mutedBackground.withValues(alpha: 0),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  widget.contentBuilder(context, baseStyle),
-                  Text.rich(
-                    TextSpan(
-                      style: baseStyle,
-                      children: [
-                        const TextSpan(text: '\u200B'),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: Center(
-                                child: AppIconSwap(
-                                  swapKey: widget.isLoading
-                                      ? 'loading'
-                                      : 'refresh',
-                                  duration: AppMotionDurations.fast,
-                                  enableBlur: false,
-                                  child: widget.isLoading
-                                      ? SizedBox(
-                                          key: const ValueKey('loading'),
-                                          width: 12,
-                                          height: 12,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.8,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                                  colors.primary,
-                                                ),
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.refresh_rounded,
-                                          key: const ValueKey('refresh'),
-                                          size: 13.5,
-                                          color: refreshColor,
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        child: chip,
       ),
     );
   }
@@ -311,93 +310,109 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
     final fgColor = _isHovered ? colors.textPrimary : colors.textSecondary;
 
     return Builder(
-      builder: (triggerContext) => Semantics(
-        container: true,
-        button: true,
-        label: l10n.dockSwitchApiKeyTooltip,
-        child: Tooltip(
-          message: l10n.dockSwitchApiKeyTooltip,
-          waitDuration: const Duration(milliseconds: 500),
-          excludeFromSemantics: true,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) {
-              if (!_isHovered) setState(() => _isHovered = true);
-            },
-            onExit: (_) {
-              if (_isHovered) setState(() => _isHovered = false);
-            },
-            child: AppTactilePressable(
-              tier: AppTactileTier.button,
-              hapticTier: AppHapticTier.light,
-              onTap: () => showNovelAiKeySwitcher(
+      builder: (triggerContext) {
+        final chip = MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) {
+            if (!_isHovered) setState(() => _isHovered = true);
+          },
+          onExit: (_) {
+            if (_isHovered) setState(() => _isHovered = false);
+          },
+          child: AppTactilePressable(
+            tier: AppTactileTier.button,
+            hapticTier: AppHapticTier.light,
+            onTap: () => showNovelAiKeySwitcher(
+              triggerContext,
+              viewModel: widget.viewModel,
+              onManageApiKeys: widget.onOpenApiKeySettings,
+            ),
+            child: AnimatedContainer(
+              key: const Key('titlebar_nai_key_switch_button'),
+              duration: AppMotion.resolveDuration(
                 triggerContext,
-                viewModel: widget.viewModel,
-                onManageApiKeys: widget.onOpenApiKeySettings,
+                AppMotionDurations.quick,
               ),
-              child: AnimatedContainer(
-                key: const Key('titlebar_nai_key_switch_button'),
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                height: isMacOs ? 26 : 30,
-                padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _isHovered
-                      ? colors.mutedBackground
-                      : colors.mutedBackground.withValues(alpha: 0),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: showLabel
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.swap_horiz_rounded,
-                            size: 14,
-                            color: fgColor,
-                          ),
-                          const SizedBox(width: 4),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 92),
-                            child: Text(
-                              labelText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1.4,
-                                leadingDistribution:
-                                    TextLeadingDistribution.even,
-                                color: fgColor,
-                              ),
+              curve: AppMotionCurves.smoothOut,
+              height: isMacOs ? 26 : 30,
+              padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _isHovered
+                    ? colors.mutedBackground
+                    : colors.mutedBackground.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: showLabel
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 14,
+                          color: fgColor,
+                        ),
+                        const SizedBox(width: 4),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 92),
+                          child: Text(
+                            labelText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              height: 1.4,
+                              leadingDistribution: TextLeadingDistribution.even,
+                              color: fgColor,
                             ),
                           ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 14,
-                            color: colors.textMuted,
-                          ),
-                        ],
-                      )
-                    : Icon(
-                        Icons.swap_horiz_rounded,
-                        size: 14.5,
-                        color: fgColor,
-                      ),
-              ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: colors.textMuted,
+                        ),
+                      ],
+                    )
+                  : Icon(Icons.swap_horiz_rounded, size: 14.5, color: fgColor),
             ),
           ),
-        ),
-      ),
+        );
+
+        return Semantics(
+          container: true,
+          button: true,
+          label: l10n.dockSwitchApiKeyTooltip,
+          child: _wrapTooltipIfOverlayPresent(
+            triggerContext,
+            message: l10n.dockSwitchApiKeyTooltip,
+            child: chip,
+          ),
+        );
+      },
     );
   }
+}
+
+/// 仅当存在祖先 [Overlay] 时包裹 [Tooltip]（macOS 根级标题栏挂载在 Navigator 之外，
+/// 无 Overlay 祖先，避免触发 `No Overlay widget found` 且不引入双层嵌套 Overlay）。
+Widget _wrapTooltipIfOverlayPresent(
+  BuildContext context, {
+  required String message,
+  required Widget child,
+}) {
+  if (Overlay.maybeOf(context) == null) {
+    return child;
+  }
+  return Tooltip(
+    message: message,
+    waitDuration: const Duration(milliseconds: 500),
+    excludeFromSemantics: true,
+    child: child,
+  );
 }
 
 /// 标题栏微点分隔符（替代生硬竖线）

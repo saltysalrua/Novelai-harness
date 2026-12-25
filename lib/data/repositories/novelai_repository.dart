@@ -97,6 +97,10 @@ abstract class _NovelAiRepositoryCore {
     imageBytesNotifier.dispose();
   }
 
+  /// 内存告警或切后台时清空内存原图 LRU 缓存并推进代次，丢弃晚到读图回填；
+  /// 不删除未落盘历史项的内存字节，也不影响进行中的生图并发锁。
+  void evictImageCache() => _clearImageCache();
+
   void _clearImageCache() {
     _cacheEpoch++;
     _lruImageCache.clear();

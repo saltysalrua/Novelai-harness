@@ -11,6 +11,7 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     required SessionLogService sessionLog,
     required CloudSyncState state,
     required List<String> warnings,
+    int concurrency = CloudSyncTransport.defaultFileIoConcurrency,
   }) async {
     final scopeId = CloudSyncScope.sessions.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
@@ -26,194 +27,273 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     final preparedFingerprints = <String, SessionSyncFingerprint>{};
     final remoteMap = {for (final d in remoteDocs) d.docKey: d};
 
-    for (final info in sessions) {
-      final key = 'session:${info.id}';
-      sessionTitles[key] = info.title;
-      sessionInfoByDocKey[key] = info;
-
-      final jsonlFile = File(info.filePath);
-      final jsonlStat = await jsonlFile.stat();
-      if (jsonlStat.type != FileSystemEntityType.file) continue;
-      final jsonlSize = jsonlStat.size;
-      final jsonlModifiedMs = jsonlStat.modified.toUtc().millisecondsSinceEpoch;
-
-      int? ctxSize;
-      int? ctxModifiedMs;
-      final ctxFile = File('${info.filePath}.context.json');
-      final ctxStat = await ctxFile.stat();
-      if (ctxStat.type == FileSystemEntityType.file) {
-        ctxSize = ctxStat.size;
-        ctxModifiedMs = ctxStat.modified.toUtc().millisecondsSinceEpoch;
-      }
-
-      final cached = state.sessionFingerprints[key];
-      if (cached != null &&
-          cached.matches(
-            jsonlSize: jsonlSize,
-            jsonlModifiedMs: jsonlModifiedMs,
-            contextSize: ctxSize,
-            contextModifiedMs: ctxModifiedMs,
-            includeSessionImages: config.includeSessionImages,
-          ) &&
-          prevDigests[key] == cached.digest) {
-        preparedFingerprints[key] = cached;
-        localDocs[key] = CloudSyncDocumentRecord(
-          docKey: key,
-          payload: {
-            'sessionId': info.id,
-            'fileName': cached.fileName,
-            '_deferred': true,
-          },
-          updatedAt: jsonlStat.modified.toUtc(),
-        );
-        currentDigests[key] = cached.digest;
-        continue;
-      }
-
-      final extAtts = <SessionExternalAttachmentMeta>[];
-      final exported = await sessionLog.exportSessionFiles(
-        info.id,
-        filePath: info.filePath,
-        includeImages: config.includeSessionImages,
-        externalAttachmentsOut: config.includeSessionImages ? extAtts : null,
-      );
-      if (exported == null) continue;
-      final processed = CloudSyncCodecs.processSessionImages(
-        exported.jsonl,
-        includeImages: config.includeSessionImages,
-        collectBlobs: false,
-      );
-      final blobHashes = <String>[];
-      for (final meta in extAtts) {
-        if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
-          blobHashes.add(meta.hash);
-        }
-      }
-      for (final meta in processed.blobMetas) {
-        if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
-          blobHashes.add(meta.hash);
-        }
-      }
-      final archiveContent = <String, dynamic>{
-        'fileName': exported.fileName,
-        'jsonl': processed.jsonl,
-        if (exported.contextJson != null) 'contextJson': exported.contextJson,
-      };
-      final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
-      if (rawJsonLen <= CloudSyncService._inlineSessionLimitBytes) {
-        final payload = <String, dynamic>{
-          'sessionId': info.id,
-          'fileName': exported.fileName,
-          'inline': true,
-          'jsonl': processed.jsonl,
-          if (exported.contextJson != null) 'contextJson': exported.contextJson,
-        };
-        final digest = CloudSyncCodecs.stableJsonDigest({
-          'payload': payload,
-          'blobs': blobHashes,
-        });
-        localDocs[key] = CloudSyncDocumentRecord(
-          docKey: key,
-          payload: payload,
-          blobHashes: blobHashes.toSet().toList(growable: false),
-          updatedAt: exported.modifiedAt,
-        );
-        currentDigests[key] = digest;
-        preparedFingerprints[key] = SessionSyncFingerprint(
-          jsonlSize: jsonlSize,
-          jsonlModifiedMs: jsonlModifiedMs,
-          contextSize: ctxSize,
-          contextModifiedMs: ctxModifiedMs,
-          includeSessionImages: config.includeSessionImages,
-          digest: digest,
-          fileName: exported.fileName,
-        );
-      } else {
-        final contentDigest = CloudSyncCodecs.stableJsonDigest({
-          'archive': archiveContent,
-          'blobs': blobHashes,
-        });
-        if (cached != null &&
-            cached.includeSessionImages == config.includeSessionImages &&
-            cached.contentDigest == contentDigest &&
-            prevDigests[key] == cached.digest) {
-          preparedFingerprints[key] = SessionSyncFingerprint(
-            jsonlSize: jsonlSize,
-            jsonlModifiedMs: jsonlModifiedMs,
-            contextSize: ctxSize,
-            contextModifiedMs: ctxModifiedMs,
-            includeSessionImages: config.includeSessionImages,
-            digest: cached.digest,
-            fileName: exported.fileName,
-            contentDigest: contentDigest,
-          );
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: {
-              'sessionId': info.id,
-              'fileName': exported.fileName,
-              'inline': false,
-              '_deferred': true,
-            },
-            updatedAt: exported.modifiedAt,
-          );
-          currentDigests[key] = cached.digest;
-          continue;
-        }
-
-        final remoteDoc = remoteMap[key];
-        if (remoteDoc != null &&
-            !remoteDoc.isDeleted &&
-            remoteDoc.payload['inline'] == false) {
-          // 远端也返回了非内联归档文档时，需计算精确 gzHash 以做等价判定（仍不滞留字节缓冲）
-          final gzBytes = CloudSyncCodecs.gzipJson(archiveContent);
-          if (gzBytes.length > CloudSyncService._maxBlobBytes) {
-            warnings.add('会话 ${info.title} 体积超过 8 MiB，已跳过云同步');
-            continue;
+    final preparedSessions =
+        await CloudSyncTransport.runBounded<
+          SessionInfo,
+          ({
+            String key,
+            SessionInfo info,
+            CloudSyncDocumentRecord? localDoc,
+            String? digest,
+            SessionSyncFingerprint? fingerprint,
+            String? warning,
+          })
+        >(sessions, (info, _) async {
+          final key = 'session:${info.id}';
+          final jsonlFile = File(info.filePath);
+          final jsonlStat = await jsonlFile.stat();
+          if (jsonlStat.type != FileSystemEntityType.file) {
+            return (
+              key: key,
+              info: info,
+              localDoc: null,
+              digest: null,
+              fingerprint: null,
+              warning: null,
+            );
           }
-          final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
-          final allBlobHashes = [...blobHashes, gzHash];
-          final payload = <String, dynamic>{
-            'sessionId': info.id,
+          final jsonlSize = jsonlStat.size;
+          final jsonlModifiedMs = jsonlStat.modified
+              .toUtc()
+              .millisecondsSinceEpoch;
+
+          int? ctxSize;
+          int? ctxModifiedMs;
+          final ctxFile = File('${info.filePath}.context.json');
+          final ctxStat = await ctxFile.stat();
+          if (ctxStat.type == FileSystemEntityType.file) {
+            ctxSize = ctxStat.size;
+            ctxModifiedMs = ctxStat.modified.toUtc().millisecondsSinceEpoch;
+          }
+
+          final cached = state.sessionFingerprints[key];
+          if (cached != null &&
+              cached.matches(
+                jsonlSize: jsonlSize,
+                jsonlModifiedMs: jsonlModifiedMs,
+                contextSize: ctxSize,
+                contextModifiedMs: ctxModifiedMs,
+                includeSessionImages: config.includeSessionImages,
+              ) &&
+              prevDigests[key] == cached.digest) {
+            return (
+              key: key,
+              info: info,
+              localDoc: CloudSyncDocumentRecord(
+                docKey: key,
+                payload: {
+                  'sessionId': info.id,
+                  'fileName': cached.fileName,
+                  '_deferred': true,
+                },
+                updatedAt: jsonlStat.modified.toUtc(),
+              ),
+              digest: cached.digest,
+              fingerprint: cached,
+              warning: null,
+            );
+          }
+
+          final extAtts = <SessionExternalAttachmentMeta>[];
+          final exported = await sessionLog.exportSessionFiles(
+            info.id,
+            filePath: info.filePath,
+            includeImages: config.includeSessionImages,
+            externalAttachmentsOut: config.includeSessionImages
+                ? extAtts
+                : null,
+          );
+          if (exported == null) {
+            return (
+              key: key,
+              info: info,
+              localDoc: null,
+              digest: null,
+              fingerprint: null,
+              warning: null,
+            );
+          }
+          final processed = await CloudSyncCodecs.processSessionImagesAsync(
+            exported.jsonl,
+            includeImages: config.includeSessionImages,
+            collectBlobs: false,
+          );
+          final blobHashes = <String>[];
+          for (final meta in extAtts) {
+            if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
+              blobHashes.add(meta.hash);
+            }
+          }
+          for (final meta in processed.blobMetas) {
+            if (meta.sizeBytes <= CloudSyncService._maxBlobBytes) {
+              blobHashes.add(meta.hash);
+            }
+          }
+          final archiveContent = <String, dynamic>{
             'fileName': exported.fileName,
-            'inline': false,
-            'archiveBlobHash': gzHash,
+            'jsonl': processed.jsonl,
+            if (exported.contextJson != null)
+              'contextJson': exported.contextJson,
           };
-          final digest = CloudSyncCodecs.stableJsonDigest({
-            'payload': payload,
-            'blobs': allBlobHashes,
+          final rawJsonLen = utf8.encode(jsonEncode(archiveContent)).length;
+          if (rawJsonLen <= CloudSyncService._inlineSessionLimitBytes) {
+            final payload = <String, dynamic>{
+              'sessionId': info.id,
+              'fileName': exported.fileName,
+              'inline': true,
+              'jsonl': processed.jsonl,
+              if (exported.contextJson != null)
+                'contextJson': exported.contextJson,
+            };
+            final digest = CloudSyncCodecs.stableJsonDigest({
+              'payload': payload,
+              'blobs': blobHashes,
+            });
+            return (
+              key: key,
+              info: info,
+              localDoc: CloudSyncDocumentRecord(
+                docKey: key,
+                payload: payload,
+                blobHashes: blobHashes.toSet().toList(growable: false),
+                updatedAt: exported.modifiedAt,
+              ),
+              digest: digest,
+              fingerprint: SessionSyncFingerprint(
+                jsonlSize: jsonlSize,
+                jsonlModifiedMs: jsonlModifiedMs,
+                contextSize: ctxSize,
+                contextModifiedMs: ctxModifiedMs,
+                includeSessionImages: config.includeSessionImages,
+                digest: digest,
+                fileName: exported.fileName,
+              ),
+              warning: null,
+            );
+          }
+
+          final contentDigest = CloudSyncCodecs.stableJsonDigest({
+            'archive': archiveContent,
+            'blobs': blobHashes,
           });
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: {...payload, '_deferred': true},
-            blobHashes: allBlobHashes.toSet().toList(growable: false),
-            updatedAt: exported.modifiedAt,
-          );
-          currentDigests[key] = digest;
-          preparedFingerprints[key] = SessionSyncFingerprint(
-            jsonlSize: jsonlSize,
-            jsonlModifiedMs: jsonlModifiedMs,
-            contextSize: ctxSize,
-            contextModifiedMs: ctxModifiedMs,
-            includeSessionImages: config.includeSessionImages,
-            digest: digest,
-            fileName: exported.fileName,
-            contentDigest: contentDigest,
-          );
-        } else {
-          // 推迟 GZIP 压缩至阶段二 applySyncPlan，仅在确认推送时执行
-          localDocs[key] = CloudSyncDocumentRecord(
-            docKey: key,
-            payload: {
+          if (cached != null &&
+              cached.includeSessionImages == config.includeSessionImages &&
+              cached.contentDigest == contentDigest &&
+              prevDigests[key] == cached.digest) {
+            return (
+              key: key,
+              info: info,
+              localDoc: CloudSyncDocumentRecord(
+                docKey: key,
+                payload: {
+                  'sessionId': info.id,
+                  'fileName': exported.fileName,
+                  'inline': false,
+                  '_deferred': true,
+                },
+                updatedAt: exported.modifiedAt,
+              ),
+              digest: cached.digest,
+              fingerprint: SessionSyncFingerprint(
+                jsonlSize: jsonlSize,
+                jsonlModifiedMs: jsonlModifiedMs,
+                contextSize: ctxSize,
+                contextModifiedMs: ctxModifiedMs,
+                includeSessionImages: config.includeSessionImages,
+                digest: cached.digest,
+                fileName: exported.fileName,
+                contentDigest: contentDigest,
+              ),
+              warning: null,
+            );
+          }
+
+          final remoteDoc = remoteMap[key];
+          if (remoteDoc != null &&
+              !remoteDoc.isDeleted &&
+              remoteDoc.payload['inline'] == false) {
+            // 远端也返回了非内联归档文档时，需计算精确 gzHash 以做等价判定（仍不滞留字节缓冲）
+            final gzBytes = await CloudSyncCodecs.gzipJsonAsync(archiveContent);
+            if (gzBytes.length > CloudSyncService._maxBlobBytes) {
+              return (
+                key: key,
+                info: info,
+                localDoc: null,
+                digest: null,
+                fingerprint: null,
+                warning: '会话 ${info.title} 体积超过 8 MiB，已跳过云同步',
+              );
+            }
+            final gzHash = CloudSyncCodecs.sha256Bytes(gzBytes);
+            final allBlobHashes = [...blobHashes, gzHash];
+            final payload = <String, dynamic>{
               'sessionId': info.id,
               'fileName': exported.fileName,
               'inline': false,
-              '_deferred': true,
-            },
-            updatedAt: exported.modifiedAt,
+              'archiveBlobHash': gzHash,
+            };
+            final digest = CloudSyncCodecs.stableJsonDigest({
+              'payload': payload,
+              'blobs': allBlobHashes,
+            });
+            return (
+              key: key,
+              info: info,
+              localDoc: CloudSyncDocumentRecord(
+                docKey: key,
+                payload: {...payload, '_deferred': true},
+                blobHashes: allBlobHashes.toSet().toList(growable: false),
+                updatedAt: exported.modifiedAt,
+              ),
+              digest: digest,
+              fingerprint: SessionSyncFingerprint(
+                jsonlSize: jsonlSize,
+                jsonlModifiedMs: jsonlModifiedMs,
+                contextSize: ctxSize,
+                contextModifiedMs: ctxModifiedMs,
+                includeSessionImages: config.includeSessionImages,
+                digest: digest,
+                fileName: exported.fileName,
+                contentDigest: contentDigest,
+              ),
+              warning: null,
+            );
+          }
+
+          // 推迟 GZIP 压缩至阶段二 applySyncPlan，仅在确认推送时执行
+          return (
+            key: key,
+            info: info,
+            localDoc: CloudSyncDocumentRecord(
+              docKey: key,
+              payload: {
+                'sessionId': info.id,
+                'fileName': exported.fileName,
+                'inline': false,
+                '_deferred': true,
+              },
+              updatedAt: exported.modifiedAt,
+            ),
+            digest: 'deferred:$contentDigest',
+            fingerprint: null,
+            warning: null,
           );
-          currentDigests[key] = 'deferred:$contentDigest';
-        }
+        }, concurrency: concurrency);
+
+    for (final prepared in preparedSessions) {
+      sessionTitles[prepared.key] = prepared.info.title;
+      sessionInfoByDocKey[prepared.key] = prepared.info;
+      if (prepared.warning != null) {
+        warnings.add(prepared.warning!);
+      }
+      if (prepared.localDoc != null) {
+        localDocs[prepared.key] = prepared.localDoc!;
+      }
+      if (prepared.digest != null) {
+        currentDigests[prepared.key] = prepared.digest!;
+      }
+      if (prepared.fingerprint != null) {
+        preparedFingerprints[prepared.key] = prepared.fingerprint!;
       }
     }
 
@@ -588,9 +668,11 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
           : scope.prevDigests,
     );
     if (mode != PromptLibrarySyncMode.forcePull) {
+      final itemDocKeys = <String>{for (final i in scope.items) i.docKey};
       for (final entry in scope.currentDigests.entries) {
-        final hasItem = scope.items.any((i) => i.docKey == entry.key);
-        if (!hasItem) nextDigests[entry.key] = entry.value;
+        if (!itemDocKeys.contains(entry.key)) {
+          nextDigests[entry.key] = entry.value;
+        }
       }
     }
 

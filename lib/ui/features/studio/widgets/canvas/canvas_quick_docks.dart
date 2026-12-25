@@ -106,6 +106,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
               key: const Key('canvas_quick_generate_button'),
               tier: iconOnly ? AppTactileTier.micro : AppTactileTier.button,
               hapticTier: AppHapticTier.medium,
+              focusBorderRadius: BorderRadius.circular(AppRadius.pill),
               onTap: isGenerating
                   ? viewModel.abortGeneration
                   : viewModel.generateImage,

@@ -81,20 +81,30 @@ class MockSessionRecorder implements SessionRecorder {
 
 class TestEchoTool extends AgentTool {
   int executionCount = 0;
+  final String Function(Map<String, dynamic> args)? responseBuilder;
 
-  TestEchoTool()
-    : super(
-        name: 'echo_test',
-        label: 'Echo Test',
-        description: 'Echoes back the input',
-        parameters: {
-          'type': 'object',
-          'properties': {
-            'text': {'type': 'string'},
-          },
-          'required': ['text'],
-        },
-      );
+  TestEchoTool({
+    super.name = 'echo_test',
+    super.label = 'Echo Test',
+    super.description = 'Echoes back the input',
+    bool requireText = true,
+    this.responseBuilder,
+  }) : super(
+         parameters: requireText
+             ? const {
+                 'type': 'object',
+                 'properties': {
+                   'text': {'type': 'string'},
+                 },
+                 'required': ['text'],
+               }
+             : const {
+                 'type': 'object',
+                 'properties': {
+                   'text': {'type': 'string'},
+                 },
+               },
+       );
 
   @override
   Future<ToolResult> execute(
@@ -102,7 +112,10 @@ class TestEchoTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     executionCount++;
-    return ToolResult(toolCallId: toolCallId, content: 'Echo: ${args['text']}');
+    final content = responseBuilder != null
+        ? responseBuilder!(args)
+        : 'Echo: ${args['text']}';
+    return ToolResult(toolCallId: toolCallId, content: content);
   }
 }
 

@@ -14,6 +14,7 @@ import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 part 'google_interactions_parser.dart';
 
@@ -211,7 +212,7 @@ class GoogleInteractionsProvider
       request.headers['Authorization'] = 'Bearer $trimmedKey';
       request.headers.addAll(cachePolicy.headers(promptCacheKey));
     }
-    request.body = jsonEncode(requestBody);
+    request.body = await jsonEncodeIsolated(requestBody);
 
     try {
       final response = await ProviderHttpTransport.sendAbortable(
@@ -278,10 +279,8 @@ class GoogleInteractionsProvider
     final supportsMidSystem = supportsMidConversationSystemInputForModel(
       modelId,
     );
-
     final systemSegments = <String>[];
     final inputSteps = <Map<String, dynamic>>[];
-    final toolNameByCallId = <String, String>{};
     final effectiveTopTools = <String, Map<String, dynamic>>{
       for (final t in tools)
         t.name: <String, dynamic>{
@@ -293,332 +292,23 @@ class GoogleInteractionsProvider
     };
 
     if (promptToolUse) {
-      final serialized = PromptToolCodec.serialize(
-        normalizedMessages,
-        tools,
+      _appendPromptToolSteps(
+        normalizedMessages: normalizedMessages,
+        tools: tools,
         preloadedBase64: preloadedBase64,
+        supportsMidSystem: supportsMidSystem,
+        systemSegments: systemSegments,
+        inputSteps: inputSteps,
       );
-      var sawConversationStep = false;
-      final pendingPromptSystemTexts = <String>[];
-
-      void flushPromptSystem({required bool beforeUserInput}) {
-        if (pendingPromptSystemTexts.isEmpty) return;
-        final prevType = inputSteps.isEmpty
-            ? null
-            : inputSteps.last['type'] as String?;
-        final canEmit =
-            beforeUserInput &&
-            supportsMidSystem &&
-            (prevType == null || prevType == 'model_output');
-        final joined = pendingPromptSystemTexts.join('\n\n');
-        if (canEmit) {
-          inputSteps.add({
-            'type': 'system_input',
-            'content': [
-              {'type': 'text', 'text': joined},
-            ],
-          });
-        } else {
-          systemSegments.add(joined);
-        }
-        pendingPromptSystemTexts.clear();
-      }
-
-      for (final item in serialized) {
-        final role = item['role'] as String? ?? '';
-        final content = item['content'];
-        if (role == 'system') {
-          if (content is String && content.trim().isNotEmpty) {
-            if (!sawConversationStep && systemSegments.isEmpty) {
-              systemSegments.add(content);
-            } else {
-              pendingPromptSystemTexts.add(content.trim());
-            }
-          }
-        } else if (role == 'assistant') {
-          sawConversationStep = true;
-          final text = content is String ? content : '';
-          if (text.isNotEmpty) {
-            inputSteps.add({
-              'type': 'model_output',
-              'content': [
-                {'type': 'text', 'text': text},
-              ],
-            });
-          }
-        } else if (role == 'user') {
-          sawConversationStep = true;
-          final parts = <Map<String, dynamic>>[];
-          if (content is String) {
-            parts.add({'type': 'text', 'text': content});
-          } else if (content is List) {
-            for (final block in content) {
-              if (block is! Map) continue;
-              if (block['type'] == 'text') {
-                parts.add({'type': 'text', 'text': block['text'] ?? ''});
-              } else if (block['type'] == 'image_url') {
-                final imageUrl = block['image_url'];
-                final url = imageUrl is Map ? imageUrl['url'] as String? : null;
-                final parsed = _parseDataUrl(url);
-                if (parsed != null) {
-                  parts.add({
-                    'type': 'image',
-                    'data': parsed.base64,
-                    'mime_type': parsed.mimeType,
-                  });
-                }
-              }
-            }
-          }
-          if (parts.isNotEmpty) {
-            flushPromptSystem(beforeUserInput: true);
-            inputSteps.add({'type': 'user_input', 'content': parts});
-          }
-        }
-      }
-      flushPromptSystem(beforeUserInput: false);
     } else {
-      final pendingCallIds = <String>[];
-      final pendingToolImageParts = <Map<String, dynamic>>[];
-      var sawConversationStep = false;
-      final pendingSystemTexts = <String>[];
-      final pendingRemovedTools = <String>[];
-      final pendingAddedTools = <String, Map<String, dynamic>>{};
-
-      void absorbMidSystem(AgentMessage msg) {
-        final trimmed = msg.content.trim();
-        if (trimmed.isNotEmpty) {
-          pendingSystemTexts.add(trimmed);
-        }
-        for (final rawName in msg.removedToolNames) {
-          final name = rawName.trim();
-          if (name.isEmpty) continue;
-          pendingAddedTools.remove(name);
-          if (!pendingRemovedTools.contains(name)) {
-            pendingRemovedTools.add(name);
-          }
-        }
-        for (final spec in msg.addedTools) {
-          pendingAddedTools[spec.name] = spec.toInteractionsJson();
-        }
-      }
-
-      // 探针实证 (2026-12-05, gemini-4-hydrogen / gemini-4-argon):
-      // system_input 必须紧贴在 user_input 之前，且绝不能紧跟 function_result
-      // (否则返回 HTTP 400 invalid_request)。不满足前置条件或旧模型时安全折叠到顶层。
-      void flushPendingMidSystem({required bool beforeUserInput}) {
-        if (pendingSystemTexts.isEmpty &&
-            pendingRemovedTools.isEmpty &&
-            pendingAddedTools.isEmpty) {
-          return;
-        }
-        final prevType = inputSteps.isEmpty
-            ? null
-            : inputSteps.last['type'] as String?;
-        final canEmitInlineStep =
-            beforeUserInput &&
-            supportsMidSystem &&
-            (prevType == null || prevType == 'model_output');
-        if (canEmitInlineStep) {
-          final step = <String, dynamic>{'type': 'system_input'};
-          if (pendingSystemTexts.isNotEmpty) {
-            step['content'] = [
-              {'type': 'text', 'text': pendingSystemTexts.join('\n\n')},
-            ];
-          }
-          if (pendingRemovedTools.isNotEmpty) {
-            step['removed_tools'] = [
-              for (final name in pendingRemovedTools)
-                {'type': 'function', 'name': name},
-            ];
-          }
-          if (pendingAddedTools.isNotEmpty) {
-            step['added_tools'] = pendingAddedTools.values.toList();
-          }
-          inputSteps.add(step);
-        } else {
-          if (pendingSystemTexts.isNotEmpty) {
-            systemSegments.add(pendingSystemTexts.join('\n\n'));
-          }
-          for (final name in pendingRemovedTools) {
-            effectiveTopTools.remove(name);
-          }
-          for (final entry in pendingAddedTools.entries) {
-            effectiveTopTools[entry.key] = entry.value;
-          }
-        }
-        pendingSystemTexts.clear();
-        pendingRemovedTools.clear();
-        pendingAddedTools.clear();
-      }
-
-      void flushToolImages() {
-        if (pendingToolImageParts.isEmpty) return;
-        inputSteps.add({
-          'type': 'user_input',
-          'content': [
-            {'type': 'text', 'text': '以下是前面工具结果附带的图片，请直接查看。'},
-            ...pendingToolImageParts,
-          ],
-        });
-        pendingToolImageParts.clear();
-      }
-
-      for (final msg in normalizedMessages) {
-        if (msg.role != AgentRole.tool) {
-          flushToolImages();
-        }
-        switch (msg.role) {
-          case AgentRole.system:
-            if (!sawConversationStep &&
-                !msg.hasMidConversationTools &&
-                !msg.isUserSystemInstruction) {
-              if (msg.content.trim().isNotEmpty) {
-                systemSegments.add(msg.content);
-              }
-            } else {
-              absorbMidSystem(msg);
-            }
-
-          case AgentRole.user:
-            sawConversationStep = true;
-            flushPendingMidSystem(beforeUserInput: true);
-            final contentParts = <Map<String, dynamic>>[
-              if (msg.content.isNotEmpty || msg.images.isEmpty)
-                {'type': 'text', 'text': msg.content},
-            ];
-            for (final img in msg.images) {
-              final b64 = preloadedBase64?[img] ?? img.base64;
-              if (b64.isEmpty) continue;
-              contentParts.add({
-                'type': 'image',
-                'data': b64,
-                'mime_type': img.mimeType,
-              });
-            }
-            if (contentParts.isEmpty) {
-              contentParts.add({'type': 'text', 'text': ''});
-            }
-            inputSteps.add({'type': 'user_input', 'content': contentParts});
-
-          case AgentRole.assistant:
-            sawConversationStep = true;
-            final signature = _resolveAssistantThoughtSignature(msg);
-            final hasToolCalls = msg.toolCalls?.isNotEmpty ?? false;
-            // Interactions API 无状态模式契约 (探针实证 2026-12):
-            // 签名只能放在 thought 步的 signature 字段里;
-            // function_call 步携带 thought_signature 会被 400 拒绝
-            // (Unknown parameter 'thought_signature' at 'input[N]')。
-            // 含函数调用的回复必须有带签名的 thought 步;
-            // 未捕获到真实签名时回传官方 dummy 值跳过校验。
-            final effectiveSignature =
-                (signature != null && signature.isNotEmpty)
-                ? signature
-                : (hasToolCalls ? _kSkipThoughtSignatureValidator : null);
-            if (msg.thoughts.isNotEmpty ||
-                (effectiveSignature != null && effectiveSignature.isNotEmpty)) {
-              inputSteps.add({
-                'type': 'thought',
-                'signature': ?effectiveSignature,
-                if (msg.thoughts.isNotEmpty)
-                  'summary': [
-                    {'type': 'text', 'text': msg.thoughts},
-                  ],
-              });
-            }
-
-            if (msg.content.isNotEmpty) {
-              inputSteps.add({
-                'type': 'model_output',
-                'content': [
-                  {'type': 'text', 'text': msg.content},
-                ],
-              });
-            }
-            if (hasToolCalls) {
-              final calls = msg.toolCalls!;
-              for (final tc in calls) {
-                toolNameByCallId[tc.id] = tc.name;
-                pendingCallIds.add(tc.id);
-                inputSteps.add({
-                  'type': 'function_call',
-                  'id': tc.id,
-                  'name': tc.name,
-                  'arguments': tc.arguments,
-                });
-              }
-            }
-
-          case AgentRole.tool:
-            sawConversationStep = true;
-            var callId = msg.toolCallId?.trim() ?? '';
-            if (callId.isEmpty && pendingCallIds.isNotEmpty) {
-              callId = pendingCallIds.removeAt(0);
-            } else if (callId.isNotEmpty) {
-              pendingCallIds.remove(callId);
-            }
-            final resolvedName =
-                (msg.toolName != null && msg.toolName!.isNotEmpty)
-                ? msg.toolName!
-                : (toolNameByCallId[callId] ?? 'tool');
-            final toolImgB64 = msg.hasToolImage
-                ? (preloadedBase64?[msg] ?? msg.imageBase64)
-                : null;
-            final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
-            if (callId.isEmpty) {
-              // 孤立工具结果无法配对 call_id，降级为 user_input 避免空 call_id 触发 400
-              final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'
-                  .trim();
-              inputSteps.add({
-                'type': 'user_input',
-                'content': [
-                  {'type': 'text', 'text': fallbackText},
-                  if (hasImage)
-                    {
-                      'type': 'image',
-                      'data': toolImgB64,
-                      'mime_type': msg.imageMimeType,
-                    },
-                ],
-              });
-              break;
-            }
-            // Interactions API 规范允许 FunctionResultStep.result 为 object / string / array；
-            // 统一使用 JSON 对象 ({result: ...} / {error: ...}) 映射底层 Gemini
-            // FunctionResponse.response (google.protobuf.Struct)，避免传数组在非多模态
-            // 后端或兼容网关上触发「Proto field is not repeating, cannot start list」400。
-            final resultText = msg.content.isEmpty && hasImage
-                ? '图片见随后的附件。'
-                : msg.content;
-            inputSteps.add({
-              'type': 'function_result',
-              'call_id': callId,
-              'name': resolvedName,
-              'result': msg.isError
-                  ? <String, dynamic>{'error': resultText}
-                  : <String, dynamic>{'result': resultText},
-              if (msg.isError) 'is_error': true,
-            });
-            if (hasImage) {
-              pendingToolImageParts.addAll([
-                {
-                  'type': 'text',
-                  'text': jsonEncode({
-                    'tool_name': resolvedName,
-                    'tool_call_id': callId,
-                  }),
-                },
-                {
-                  'type': 'image',
-                  'data': toolImgB64,
-                  'mime_type': msg.imageMimeType,
-                },
-              ]);
-            }
-        }
-      }
-      flushToolImages();
-      flushPendingMidSystem(beforeUserInput: false);
+      _appendNativeSteps(
+        normalizedMessages: normalizedMessages,
+        preloadedBase64: preloadedBase64,
+        supportsMidSystem: supportsMidSystem,
+        systemSegments: systemSegments,
+        inputSteps: inputSteps,
+        effectiveTopTools: effectiveTopTools,
+      );
     }
 
     final resolvedTools = effectiveTopTools.values.toList();
@@ -643,6 +333,428 @@ class GoogleInteractionsProvider
       'generation_config': generationConfig,
       'stream': stream,
     };
+  }
+
+  static bool _canEmitInlineMidSystem(
+    List<Map<String, dynamic>> inputSteps, {
+    required bool beforeUserInput,
+    required bool supportsMidSystem,
+  }) {
+    final prevType = inputSteps.isEmpty
+        ? null
+        : inputSteps.last['type'] as String?;
+    return beforeUserInput &&
+        supportsMidSystem &&
+        (prevType == null || prevType == 'model_output');
+  }
+
+  static void _appendPromptToolSteps({
+    required List<AgentMessage> normalizedMessages,
+    required List<AgentTool> tools,
+    required Map<Object, String>? preloadedBase64,
+    required bool supportsMidSystem,
+    required List<String> systemSegments,
+    required List<Map<String, dynamic>> inputSteps,
+  }) {
+    final serialized = PromptToolCodec.serialize(
+      normalizedMessages,
+      tools,
+      preloadedBase64: preloadedBase64,
+    );
+    var sawConversationStep = false;
+    final pendingPromptSystemTexts = <String>[];
+
+    void flushPromptSystem({required bool beforeUserInput}) {
+      if (pendingPromptSystemTexts.isEmpty) return;
+      final joined = pendingPromptSystemTexts.join('\n\n');
+      if (_canEmitInlineMidSystem(
+        inputSteps,
+        beforeUserInput: beforeUserInput,
+        supportsMidSystem: supportsMidSystem,
+      )) {
+        inputSteps.add({
+          'type': 'system_input',
+          'content': [
+            {'type': 'text', 'text': joined},
+          ],
+        });
+      } else {
+        systemSegments.add(joined);
+      }
+      pendingPromptSystemTexts.clear();
+    }
+
+    for (final item in serialized) {
+      final role = item['role'] as String? ?? '';
+      final content = item['content'];
+      if (role == 'system') {
+        if (content is String && content.trim().isNotEmpty) {
+          if (!sawConversationStep && systemSegments.isEmpty) {
+            systemSegments.add(content);
+          } else {
+            pendingPromptSystemTexts.add(content.trim());
+          }
+        }
+      } else if (role == 'assistant') {
+        sawConversationStep = true;
+        final text = content is String ? content : '';
+        if (text.isNotEmpty) {
+          inputSteps.add({
+            'type': 'model_output',
+            'content': [
+              {'type': 'text', 'text': text},
+            ],
+          });
+        }
+      } else if (role == 'user') {
+        sawConversationStep = true;
+        final parts = _extractPromptUserParts(content);
+        if (parts.isNotEmpty) {
+          flushPromptSystem(beforeUserInput: true);
+          inputSteps.add({'type': 'user_input', 'content': parts});
+        }
+      }
+    }
+    flushPromptSystem(beforeUserInput: false);
+  }
+
+  static List<Map<String, dynamic>> _extractPromptUserParts(Object? content) {
+    final parts = <Map<String, dynamic>>[];
+    if (content is String) {
+      parts.add({'type': 'text', 'text': content});
+      return parts;
+    }
+    if (content is! List) return parts;
+    for (final block in content) {
+      if (block is! Map) continue;
+      if (block['type'] == 'text') {
+        parts.add({'type': 'text', 'text': block['text'] ?? ''});
+      } else if (block['type'] == 'image_url') {
+        final imageUrl = block['image_url'];
+        final url = imageUrl is Map ? imageUrl['url'] as String? : null;
+        final parsed = _parseDataUrl(url);
+        if (parsed != null) {
+          parts.add({
+            'type': 'image',
+            'data': parsed.base64,
+            'mime_type': parsed.mimeType,
+          });
+        }
+      }
+    }
+    return parts;
+  }
+
+  static void _appendNativeSteps({
+    required List<AgentMessage> normalizedMessages,
+    required Map<Object, String>? preloadedBase64,
+    required bool supportsMidSystem,
+    required List<String> systemSegments,
+    required List<Map<String, dynamic>> inputSteps,
+    required Map<String, Map<String, dynamic>> effectiveTopTools,
+  }) {
+    final toolNameByCallId = <String, String>{};
+    final pendingCallIds = <String>[];
+    final pendingToolImageParts = <Map<String, dynamic>>[];
+    final pendingSystemTexts = <String>[];
+    final pendingRemovedTools = <String>[];
+    final pendingAddedTools = <String, Map<String, dynamic>>{};
+    var sawConversationStep = false;
+
+    void flushPendingMidSystem({required bool beforeUserInput}) {
+      _flushNativeMidSystem(
+        beforeUserInput: beforeUserInput,
+        supportsMidSystem: supportsMidSystem,
+        inputSteps: inputSteps,
+        systemSegments: systemSegments,
+        effectiveTopTools: effectiveTopTools,
+        pendingSystemTexts: pendingSystemTexts,
+        pendingRemovedTools: pendingRemovedTools,
+        pendingAddedTools: pendingAddedTools,
+      );
+    }
+
+    void flushToolImages() {
+      if (pendingToolImageParts.isEmpty) return;
+      inputSteps.add({
+        'type': 'user_input',
+        'content': [
+          {'type': 'text', 'text': '以下是前面工具结果附带的图片，请直接查看。'},
+          ...pendingToolImageParts,
+        ],
+      });
+      pendingToolImageParts.clear();
+    }
+
+    for (final msg in normalizedMessages) {
+      if (msg.role != AgentRole.tool) {
+        flushToolImages();
+      }
+      switch (msg.role) {
+        case AgentRole.system:
+          if (!sawConversationStep &&
+              !msg.hasMidConversationTools &&
+              !msg.isUserSystemInstruction) {
+            if (msg.content.trim().isNotEmpty) {
+              systemSegments.add(msg.content);
+            }
+          } else {
+            _absorbNativeMidSystem(
+              msg,
+              pendingSystemTexts: pendingSystemTexts,
+              pendingRemovedTools: pendingRemovedTools,
+              pendingAddedTools: pendingAddedTools,
+            );
+          }
+
+        case AgentRole.user:
+          sawConversationStep = true;
+          flushPendingMidSystem(beforeUserInput: true);
+          inputSteps.add(_buildUserInputStep(msg, preloadedBase64));
+
+        case AgentRole.assistant:
+          sawConversationStep = true;
+          _appendAssistantSteps(
+            msg,
+            inputSteps: inputSteps,
+            toolNameByCallId: toolNameByCallId,
+            pendingCallIds: pendingCallIds,
+          );
+
+        case AgentRole.tool:
+          sawConversationStep = true;
+          _appendToolResultStep(
+            msg,
+            preloadedBase64: preloadedBase64,
+            inputSteps: inputSteps,
+            toolNameByCallId: toolNameByCallId,
+            pendingCallIds: pendingCallIds,
+            pendingToolImageParts: pendingToolImageParts,
+          );
+      }
+    }
+    flushToolImages();
+    flushPendingMidSystem(beforeUserInput: false);
+  }
+
+  static void _absorbNativeMidSystem(
+    AgentMessage msg, {
+    required List<String> pendingSystemTexts,
+    required List<String> pendingRemovedTools,
+    required Map<String, Map<String, dynamic>> pendingAddedTools,
+  }) {
+    final trimmed = msg.content.trim();
+    if (trimmed.isNotEmpty) {
+      pendingSystemTexts.add(trimmed);
+    }
+    for (final rawName in msg.removedToolNames) {
+      final name = rawName.trim();
+      if (name.isEmpty) continue;
+      pendingAddedTools.remove(name);
+      if (!pendingRemovedTools.contains(name)) {
+        pendingRemovedTools.add(name);
+      }
+    }
+    for (final spec in msg.addedTools) {
+      pendingAddedTools[spec.name] = spec.toInteractionsJson();
+    }
+  }
+
+  // 探针实证 (2026-12-05, gemini-4-hydrogen / gemini-4-argon):
+  // system_input 必须紧贴在 user_input 之前，且绝不能紧跟 function_result
+  // (否则返回 HTTP 400 invalid_request)。不满足前置条件或旧模型时安全折叠到顶层。
+  static void _flushNativeMidSystem({
+    required bool beforeUserInput,
+    required bool supportsMidSystem,
+    required List<Map<String, dynamic>> inputSteps,
+    required List<String> systemSegments,
+    required Map<String, Map<String, dynamic>> effectiveTopTools,
+    required List<String> pendingSystemTexts,
+    required List<String> pendingRemovedTools,
+    required Map<String, Map<String, dynamic>> pendingAddedTools,
+  }) {
+    if (pendingSystemTexts.isEmpty &&
+        pendingRemovedTools.isEmpty &&
+        pendingAddedTools.isEmpty) {
+      return;
+    }
+    if (_canEmitInlineMidSystem(
+      inputSteps,
+      beforeUserInput: beforeUserInput,
+      supportsMidSystem: supportsMidSystem,
+    )) {
+      final step = <String, dynamic>{'type': 'system_input'};
+      if (pendingSystemTexts.isNotEmpty) {
+        step['content'] = [
+          {'type': 'text', 'text': pendingSystemTexts.join('\n\n')},
+        ];
+      }
+      if (pendingRemovedTools.isNotEmpty) {
+        step['removed_tools'] = [
+          for (final name in pendingRemovedTools)
+            {'type': 'function', 'name': name},
+        ];
+      }
+      if (pendingAddedTools.isNotEmpty) {
+        step['added_tools'] = pendingAddedTools.values.toList();
+      }
+      inputSteps.add(step);
+    } else {
+      if (pendingSystemTexts.isNotEmpty) {
+        systemSegments.add(pendingSystemTexts.join('\n\n'));
+      }
+      for (final name in pendingRemovedTools) {
+        effectiveTopTools.remove(name);
+      }
+      for (final entry in pendingAddedTools.entries) {
+        effectiveTopTools[entry.key] = entry.value;
+      }
+    }
+    pendingSystemTexts.clear();
+    pendingRemovedTools.clear();
+    pendingAddedTools.clear();
+  }
+
+  static Map<String, dynamic> _buildUserInputStep(
+    AgentMessage msg,
+    Map<Object, String>? preloadedBase64,
+  ) {
+    final contentParts = <Map<String, dynamic>>[
+      if (msg.content.isNotEmpty || msg.images.isEmpty)
+        {'type': 'text', 'text': msg.content},
+    ];
+    for (final img in msg.images) {
+      final b64 = preloadedBase64?[img] ?? img.base64;
+      if (b64.isEmpty) continue;
+      contentParts.add({
+        'type': 'image',
+        'data': b64,
+        'mime_type': img.mimeType,
+      });
+    }
+    if (contentParts.isEmpty) {
+      contentParts.add({'type': 'text', 'text': ''});
+    }
+    return {'type': 'user_input', 'content': contentParts};
+  }
+
+  static void _appendAssistantSteps(
+    AgentMessage msg, {
+    required List<Map<String, dynamic>> inputSteps,
+    required Map<String, String> toolNameByCallId,
+    required List<String> pendingCallIds,
+  }) {
+    final signature = _resolveAssistantThoughtSignature(msg);
+    final hasToolCalls = msg.toolCalls?.isNotEmpty ?? false;
+    // Interactions API 无状态模式契约 (探针实证 2026-12):
+    // 签名只能放在 thought 步的 signature 字段里;
+    // function_call 步携带 thought_signature 会被 400 拒绝
+    // (Unknown parameter 'thought_signature' at 'input[N]')。
+    // 含函数调用的回复必须有带签名的 thought 步;
+    // 未捕获到真实签名时回传官方 dummy 值跳过校验。
+    final effectiveSignature = (signature != null && signature.isNotEmpty)
+        ? signature
+        : (hasToolCalls ? _kSkipThoughtSignatureValidator : null);
+    if (msg.thoughts.isNotEmpty ||
+        (effectiveSignature != null && effectiveSignature.isNotEmpty)) {
+      inputSteps.add({
+        'type': 'thought',
+        'signature': ?effectiveSignature,
+        if (msg.thoughts.isNotEmpty)
+          'summary': [
+            {'type': 'text', 'text': msg.thoughts},
+          ],
+      });
+    }
+
+    if (msg.content.isNotEmpty) {
+      inputSteps.add({
+        'type': 'model_output',
+        'content': [
+          {'type': 'text', 'text': msg.content},
+        ],
+      });
+    }
+    if (hasToolCalls) {
+      for (final tc in msg.toolCalls!) {
+        toolNameByCallId[tc.id] = tc.name;
+        pendingCallIds.add(tc.id);
+        inputSteps.add({
+          'type': 'function_call',
+          'id': tc.id,
+          'name': tc.name,
+          'arguments': tc.arguments,
+        });
+      }
+    }
+  }
+
+  static void _appendToolResultStep(
+    AgentMessage msg, {
+    required Map<Object, String>? preloadedBase64,
+    required List<Map<String, dynamic>> inputSteps,
+    required Map<String, String> toolNameByCallId,
+    required List<String> pendingCallIds,
+    required List<Map<String, dynamic>> pendingToolImageParts,
+  }) {
+    var callId = msg.toolCallId?.trim() ?? '';
+    if (callId.isEmpty && pendingCallIds.isNotEmpty) {
+      callId = pendingCallIds.removeAt(0);
+    } else if (callId.isNotEmpty) {
+      pendingCallIds.remove(callId);
+    }
+    final resolvedName = (msg.toolName != null && msg.toolName!.isNotEmpty)
+        ? msg.toolName!
+        : (toolNameByCallId[callId] ?? 'tool');
+    final toolImgB64 = msg.hasToolImage
+        ? (preloadedBase64?[msg] ?? msg.imageBase64)
+        : null;
+    final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
+    if (callId.isEmpty) {
+      // 孤立工具结果无法配对 call_id，降级为 user_input 避免空 call_id 触发 400
+      final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'.trim();
+      inputSteps.add({
+        'type': 'user_input',
+        'content': [
+          {'type': 'text', 'text': fallbackText},
+          if (hasImage)
+            {
+              'type': 'image',
+              'data': toolImgB64,
+              'mime_type': msg.imageMimeType,
+            },
+        ],
+      });
+      return;
+    }
+    // Interactions API 规范允许 FunctionResultStep.result 为 object / string / array；
+    // 统一使用 JSON 对象 ({result: ...} / {error: ...}) 映射底层 Gemini
+    // FunctionResponse.response (google.protobuf.Struct)，避免传数组在非多模态
+    // 后端或兼容网关上触发「Proto field is not repeating, cannot start list」400。
+    final resultText = msg.content.isEmpty && hasImage
+        ? '图片见随后的附件。'
+        : msg.content;
+    inputSteps.add({
+      'type': 'function_result',
+      'call_id': callId,
+      'name': resolvedName,
+      'result': msg.isError
+          ? <String, dynamic>{'error': resultText}
+          : <String, dynamic>{'result': resultText},
+      if (msg.isError) 'is_error': true,
+    });
+    if (hasImage) {
+      pendingToolImageParts.addAll([
+        {
+          'type': 'text',
+          'text': jsonEncode({
+            'tool_name': resolvedName,
+            'tool_call_id': callId,
+          }),
+        },
+        {'type': 'image', 'data': toolImgB64, 'mime_type': msg.imageMimeType},
+      ]);
+    }
   }
 
   static ({String mimeType, String base64})? _parseDataUrl(String? url) {

@@ -8,6 +8,10 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
+const double _kNoteBadgeCornerRadius = 5.0;
+const double _kGlobalBannerCornerRadius = 6.0;
+const double _kCharacterLabelCornerRadius = 4.0;
+
 /// 将批注覆盖层 (选区边框、锚点、编号徽章与标签) 离屏绘制到图像字节上。
 Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
   Uint8List imageBytes,
@@ -250,7 +254,7 @@ void _drawNoteLabelBadge(
 
     final rrect = ui.RRect.fromRectAndRadius(
       ui.Rect.fromLTWH(clampedL, clampedT, badgeW, badgeH),
-      const ui.Radius.circular(5),
+      const ui.Radius.circular(_kNoteBadgeCornerRadius),
     );
     canvas.drawRRect(rrect, ui.Paint()..color = const ui.Color(0xEB1E1E24));
     canvas.drawRRect(
@@ -307,7 +311,7 @@ void _drawGlobalBanner(
 
     final rrect = ui.RRect.fromRectAndRadius(
       ui.Rect.fromLTWH(left, top, badgeW, badgeH),
-      const ui.Radius.circular(6),
+      const ui.Radius.circular(_kGlobalBannerCornerRadius),
     );
     canvas.drawRRect(rrect, ui.Paint()..color = const ui.Color(0xF018181B));
     canvas.drawRRect(
@@ -590,7 +594,7 @@ void _paintLabelBadge(
 
     final rrect = ui.RRect.fromRectAndRadius(
       ui.Rect.fromLTWH(left, top, badgeW, badgeH),
-      const ui.Radius.circular(4),
+      const ui.Radius.circular(_kCharacterLabelCornerRadius),
     );
     canvas.drawRRect(rrect, ui.Paint()..color = const ui.Color(0xD9000000));
     canvas.drawRRect(

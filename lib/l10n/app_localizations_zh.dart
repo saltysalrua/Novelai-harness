@@ -3954,6 +3954,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonUnrecognizedOption => '未识别';
 
   @override
+  String get commonNoMatchingOptions => '无匹配选项';
+
+  @override
   String get commonResizeWidth => '左右拖动调整宽度（双击重置）';
 
   @override

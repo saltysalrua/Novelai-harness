@@ -41,13 +41,43 @@ class _PromptInboxOrganizerLogPanelState
   void initState() {
     super.initState();
     _scrollController.addListener(_onScrollChanged);
+    _attachOrganizerListeners(widget.viewModel);
+    if (widget.viewModel.inboxOrganizer.isOrganizing) {
+      _scrollToBottomIfNeeded();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PromptInboxOrganizerLogPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      _detachOrganizerListeners(oldWidget.viewModel);
+      _attachOrganizerListeners(widget.viewModel);
+    }
   }
 
   @override
   void dispose() {
+    _detachOrganizerListeners(widget.viewModel);
     _scrollController.removeListener(_onScrollChanged);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _attachOrganizerListeners(StudioViewModel vm) {
+    vm.inboxOrganizerLogsNotifier.addListener(_onOrganizerLogActivity);
+    vm.inboxOrganizerLiveStreamNotifier.addListener(_onOrganizerLogActivity);
+  }
+
+  void _detachOrganizerListeners(StudioViewModel vm) {
+    vm.inboxOrganizerLogsNotifier.removeListener(_onOrganizerLogActivity);
+    vm.inboxOrganizerLiveStreamNotifier.removeListener(_onOrganizerLogActivity);
+  }
+
+  void _onOrganizerLogActivity() {
+    if (widget.viewModel.inboxOrganizer.isOrganizing) {
+      _scrollToBottomIfNeeded();
+    }
   }
 
   void _onScrollChanged() {
@@ -72,25 +102,97 @@ class _PromptInboxOrganizerLogPanelState
     });
   }
 
+  Widget _buildLogScrollView(StudioViewModel vm) {
+    return SelectionArea(
+      child: CustomScrollView(
+        controller: _scrollController,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            sliver: ListenableBuilder(
+              listenable: vm.inboxOrganizerLogsNotifier,
+              builder: (context, _) {
+                final logs = vm.inboxOrganizer.logs;
+                return SliverList.builder(
+                  itemCount: logs.length,
+                  addRepaintBoundaries: false,
+                  itemBuilder: (context, index) {
+                    final entry = logs[index];
+                    return RepaintBoundary(
+                      key: ObjectKey(entry),
+                      child: PromptOrganizerLogItem(entry: entry),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            sliver: SliverToBoxAdapter(
+              child: ListenableBuilder(
+                listenable: vm.inboxOrganizerLiveStreamNotifier,
+                builder: (context, _) {
+                  final liveThoughts = vm.inboxOrganizer.liveThoughts;
+                  final liveContent = vm.inboxOrganizer.liveContent;
+                  if (liveThoughts.isEmpty && liveContent.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return RepaintBoundary(
+                    key: const ValueKey('inbox_organizer_live_tail'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (liveThoughts.isNotEmpty)
+                          PromptOrganizerLogItem(
+                            key: const ValueKey(
+                              'inbox_organizer_live_thoughts',
+                            ),
+                            entry: InboxOrganizerLogEntry(
+                              timestamp: DateTime.now(),
+                              kind: InboxOrganizerLogKind.thought,
+                              text: liveThoughts,
+                            ),
+                            isLive: true,
+                          ),
+                        if (liveContent.isNotEmpty)
+                          PromptOrganizerLogItem(
+                            key: const ValueKey('inbox_organizer_live_content'),
+                            entry: InboxOrganizerLogEntry(
+                              timestamp: DateTime.now(),
+                              kind: InboxOrganizerLogKind.content,
+                              text: liveContent,
+                            ),
+                            isLive: true,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final vm = widget.viewModel;
+    final logScrollView = _buildLogScrollView(vm);
 
     return ListenableBuilder(
-      listenable: widget.viewModel.inboxOrganizerNotifier,
-      builder: (context, _) {
-        final vm = widget.viewModel;
+      listenable: vm.inboxOrganizerStatusNotifier,
+      child: logScrollView,
+      builder: (context, scrollChild) {
         final running = vm.inboxOrganizer.isOrganizing;
-        final logs = vm.inboxOrganizer.logs;
-        final liveThoughts = vm.inboxOrganizer.liveThoughts;
-        final liveContent = vm.inboxOrganizer.liveContent;
+        final hasLogs = vm.inboxOrganizer.hasLogs;
         final status = vm.inboxOrganizer.status ?? l10n.libraryInboxLogsTitle;
         final modelLabel = vm.inboxOrganizer.modelLabel;
-
-        if (running) {
-          _scrollToBottomIfNeeded();
-        }
 
         final panelRadius = BorderRadius.circular(AppRadius.lg);
         return Container(
@@ -242,7 +344,7 @@ class _PromptInboxOrganizerLogPanelState
                         ),
                         onPressed: () => vm.inboxOrganizer.abort(),
                       ),
-                    ] else if (logs.isNotEmpty) ...[
+                    ] else if (hasLogs) ...[
                       const SizedBox(width: 4),
                       AppIconButton(
                         icon: Icons.delete_sweep_outlined,
@@ -269,14 +371,13 @@ class _PromptInboxOrganizerLogPanelState
                 ),
               ),
 
-              // 日志正文区（统一 Agent 时间线风格）
+              // 日志正文区（统一 Agent 时间线风格，虚拟化滚动 + 实时流式尾段隔离）
               ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: 92,
                   maxHeight: 260,
                 ),
-                child:
-                    logs.isEmpty && liveThoughts.isEmpty && liveContent.isEmpty
+                child: !hasLogs
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(18),
@@ -289,37 +390,7 @@ class _PromptInboxOrganizerLogPanelState
                           ),
                         ),
                       )
-                    : SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                        child: SelectionArea(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final entry in logs)
-                                PromptOrganizerLogItem(entry: entry),
-                              if (liveThoughts.isNotEmpty)
-                                PromptOrganizerLogItem(
-                                  entry: InboxOrganizerLogEntry(
-                                    timestamp: DateTime.now(),
-                                    kind: InboxOrganizerLogKind.thought,
-                                    text: liveThoughts,
-                                  ),
-                                  isLive: true,
-                                ),
-                              if (liveContent.isNotEmpty)
-                                PromptOrganizerLogItem(
-                                  entry: InboxOrganizerLogEntry(
-                                    timestamp: DateTime.now(),
-                                    kind: InboxOrganizerLogKind.content,
-                                    text: liveContent,
-                                  ),
-                                  isLive: true,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    : scrollChild!,
               ),
             ],
           ),

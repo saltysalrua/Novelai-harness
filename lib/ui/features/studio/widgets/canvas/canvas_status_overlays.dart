@@ -96,6 +96,7 @@ class CanvasParamBadges extends StatelessWidget {
               child: AppTactilePressable(
                 tier: AppTactileTier.button,
                 hapticTier: AppHapticTier.light,
+                focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                 onTap: () => viewModel!.board.setAnnotatingImage(
                   true,
                   targetImageId: image.id,
@@ -221,6 +222,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
         child: AppTactilePressable(
           tier: AppTactileTier.button,
           hapticTier: AppHapticTier.light,
+          focusBorderRadius: BorderRadius.circular(AppRadius.pill),
           onTap: _handleCopy,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -239,6 +241,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
       child: AppTactilePressable(
         tier: AppTactileTier.button,
         hapticTier: AppHapticTier.light,
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: _handleCopy,
         child: AppFloatingDock(
           surface: AppFloatingDockSurface.glassPill,
@@ -270,6 +273,7 @@ class CanvasSaveButton extends StatelessWidget {
       child: AppTactilePressable(
         tier: AppTactileTier.button,
         hapticTier: AppHapticTier.light,
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
         child: AppFloatingDock(
           surface: AppFloatingDockSurface.glassPill,
@@ -317,6 +321,7 @@ class UnseenLatestBanner extends StatelessWidget {
     return AppTactilePressable(
       tier: AppTactileTier.button,
       hapticTier: AppHapticTier.light,
+      focusBorderRadius: BorderRadius.circular(AppRadius.pill),
       onTap: onViewLatest,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),

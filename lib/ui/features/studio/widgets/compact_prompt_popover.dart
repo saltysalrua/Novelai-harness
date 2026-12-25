@@ -52,20 +52,28 @@ class CompactPromptPopover extends StatefulWidget {
 class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
+  final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
   late Listenable _popoverListenable;
+  late Listenable _tokenUsageListenable;
   int _activeTab = 0; // 0: 正向提示词, 1: 负向提示词
 
-  Listenable _buildPopoverListenable() => Listenable.merge([
-    widget.viewModel,
-    widget.viewModel.workbench,
+  Listenable _buildPopoverListenable() =>
+      Listenable.merge([widget.viewModel, widget.viewModel.workbench]);
+
+  Listenable _buildTokenUsageListenable() => Listenable.merge([
     widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
+    _tokenResolver.tick,
   ]);
 
   @override
   void initState() {
     super.initState();
     _popoverListenable = _buildPopoverListenable();
+    _tokenUsageListenable = _buildTokenUsageListenable();
+    widget.viewModel.workbench.promptTextNotifier.addListener(
+      _syncFromViewModel,
+    );
     final params = widget.viewModel.params;
     _promptController = RichPromptTextController(text: params.prompt);
     _negativeController = RichPromptTextController(text: params.negativePrompt);
@@ -75,7 +83,14 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   void didUpdateWidget(covariant CompactPromptPopover oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      oldWidget.viewModel.workbench.promptTextNotifier.removeListener(
+        _syncFromViewModel,
+      );
       _popoverListenable = _buildPopoverListenable();
+      _tokenUsageListenable = _buildTokenUsageListenable();
+      widget.viewModel.workbench.promptTextNotifier.addListener(
+        _syncFromViewModel,
+      );
     }
     _syncFromViewModel();
   }
@@ -92,6 +107,10 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
 
   @override
   void dispose() {
+    widget.viewModel.workbench.promptTextNotifier.removeListener(
+      _syncFromViewModel,
+    );
+    _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
     super.dispose();
@@ -137,10 +156,6 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
           );
 
           final isPromptTab = _activeTab == 0;
-          final hasClearableText = isPromptTab
-              ? params.prompt.trim().isNotEmpty
-              : (!params.isMediumEffort &&
-                    params.negativePrompt.trim().isNotEmpty);
 
           const double topHeaderReserve = 46.0;
           final header = Padding(
@@ -170,18 +185,30 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (hasClearableText)
-                      ClearTextLink(
-                        onTap: () {
-                          if (isPromptTab) {
-                            _promptController.clear();
-                            _updatePrompt('');
-                          } else {
-                            _negativeController.clear();
-                            _updateNegative('');
-                          }
-                        },
-                      ),
+                    ListenableBuilder(
+                      listenable: viewModel.workbench.promptTextNotifier,
+                      builder: (context, _) {
+                        final current = viewModel.params;
+                        final hasClearableText = isPromptTab
+                            ? current.prompt.trim().isNotEmpty
+                            : (!current.isMediumEffort &&
+                                  current.negativePrompt.trim().isNotEmpty);
+                        if (!hasClearableText) {
+                          return const SizedBox.shrink();
+                        }
+                        return ClearTextLink(
+                          onTap: () {
+                            if (isPromptTab) {
+                              _promptController.clear();
+                              _updatePrompt('');
+                            } else {
+                              _negativeController.clear();
+                              _updateNegative('');
+                            }
+                          },
+                        );
+                      },
+                    ),
                     const SizedBox(width: 4),
                     AppIconButton(
                       key: const Key('compact_prompt_open_full_button'),
@@ -236,10 +263,9 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                   viewModel.config.enableTagAutocomplete,
                               showTranslation:
                                   viewModel.config.showTagTranslations,
-                              tokenUsage: isComfyUi
-                                  ? null
-                                  : viewModel.workbench
-                                        .countPositivePromptTokens(params),
+                              tokenUsageListenable: _tokenUsageListenable,
+                              tokenUsageBuilder: () => _tokenResolver
+                                  .resolvePositive(viewModel, viewModel.params),
                             )
                           : PromptEditorCard(
                               key: const Key('compact_prompt_negative_card'),
@@ -262,10 +288,9 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                   viewModel.config.enableTagAutocomplete,
                               showTranslation:
                                   viewModel.config.showTagTranslations,
-                              tokenUsage: isComfyUi
-                                  ? null
-                                  : viewModel.workbench
-                                        .countNegativePromptTokens(params),
+                              tokenUsageListenable: _tokenUsageListenable,
+                              tokenUsageBuilder: () => _tokenResolver
+                                  .resolveNegative(viewModel, viewModel.params),
                             ),
                     ),
 

@@ -476,6 +476,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
           Expanded(
             child: AppTactilePressable(
               tier: AppTactileTier.micro,
+              focusBorderRadius: BorderRadius.circular(AppRadius.pill),
               onTap: () => _goToPage(i),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),

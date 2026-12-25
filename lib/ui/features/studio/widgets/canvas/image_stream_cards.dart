@@ -27,77 +27,81 @@ class CanvasGeneratingCard extends StatelessWidget {
         .clamp(128, 4096);
 
     return Center(
-      child: GestureDetector(
-        onTap: () => viewModel.canvas.selectLatestImage(),
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: maxCardWidth,
-            maxHeight: maxCardHeight,
-          ),
-          padding: const EdgeInsets.all(1.0),
-          decoration: _canvasCardDecoration(context, isSelected),
-          foregroundDecoration: _canvasCardForegroundDecoration(
-            context,
-            isSelected,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
-            child: AspectRatio(
-              aspectRatio: aspectRatio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 去噪中间帧仅在本占位卡内部局部重绘，
-                  // 生图期间主工作台零重建
-                  ListenableBuilder(
-                    listenable: viewModel.liveProgressController,
-                    builder: (context, _) {
-                      final previewBytes = viewModel.livePreviewBytes;
-                      if (previewBytes != null) {
-                        return _LivePreviewFrameImage(
-                          bytes: previewBytes,
-                          cacheWidth: previewCacheWidth,
-                        );
-                      }
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          const AppSkeletonBox(
-                            width: double.infinity,
-                            height: double.infinity,
-                            radius: 0,
-                          ),
-                          Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppMatrixDotLoader(
-                                  dotSize: 4.0,
-                                  gap: 3.0,
-                                  variant: AppMatrixDotVariant.orbit,
-                                  activeColor: context.colors.primary,
-                                ),
-                                if (viewModel.liveTotalSteps > 0 &&
-                                    viewModel.liveCurrentStep > 0) ...[
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    '${viewModel.liveCurrentStep} / ${viewModel.liveTotalSteps}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.colors.textSecondary,
-                                      fontFamily: 'monospace',
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => viewModel.canvas.selectLatestImage(),
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: maxCardWidth,
+              maxHeight: maxCardHeight,
+            ),
+            padding: const EdgeInsets.all(1.0),
+            decoration: _canvasCardDecoration(context, isSelected),
+            foregroundDecoration: _canvasCardForegroundDecoration(
+              context,
+              isSelected,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 去噪中间帧仅在本占位卡内部局部重绘，
+                    // 生图期间主工作台零重建
+                    ListenableBuilder(
+                      listenable: viewModel.liveProgressController,
+                      builder: (context, _) {
+                        final previewBytes = viewModel.livePreviewBytes;
+                        if (previewBytes != null) {
+                          return AppBoundedImage(
+                            bytes: previewBytes,
+                            cacheWidth: previewCacheWidth,
+                            fit: BoxFit.contain,
+                          );
+                        }
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            const AppSkeletonBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                              radius: 0,
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AppMatrixDotLoader(
+                                    dotSize: 4.0,
+                                    gap: 3.0,
+                                    variant: AppMatrixDotVariant.orbit,
+                                    activeColor: context.colors.primary,
+                                  ),
+                                  if (viewModel.liveTotalSteps > 0 &&
+                                      viewModel.liveCurrentStep > 0) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      '${viewModel.liveCurrentStep} / ${viewModel.liveTotalSteps}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: context.colors.textSecondary,
+                                        fontFamily: 'monospace',
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -175,143 +179,153 @@ class CanvasImageCard extends StatelessWidget {
                     );
                   }
                 },
-          child: GestureDetector(
-            onTap: () => viewModel.canvas.selectImage(item),
-            onDoubleTap: isPositionOverlayActive
-                ? null
-                : () => showImageLightbox(
-                    context,
-                    item,
-                    loader: () => viewModel.canvas.ensureImageLoaded(item),
-                  ),
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: maxCardWidth,
-                maxHeight: maxCardHeight,
-              ),
-              padding: const EdgeInsets.all(1.0),
-              decoration: _canvasCardDecoration(
-                context,
-                isSelected,
-                compact: compact,
-              ),
-              foregroundDecoration: _canvasCardForegroundDecoration(
-                context,
-                isSelected,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
-                child: AspectRatio(
-                  aspectRatio: imageAspectRatioOf(item.params),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (useDiskFirst)
-                        SizedBox.expand(
-                          child: Image.file(
-                            File(diskPath),
-                            fit: BoxFit.contain,
-                            gaplessPlayback: true,
-                            cacheWidth: cacheWidth,
-                            frameBuilder: (context, child, frame, wasSync) {
-                              if (wasSync || frame != null) return child;
+          child: MouseRegion(
+            cursor: isPositionOverlayActive
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => viewModel.canvas.selectImage(item),
+              onDoubleTap: isPositionOverlayActive
+                  ? null
+                  : () => showImageLightbox(
+                      context,
+                      item,
+                      loader: () => viewModel.canvas.ensureImageLoaded(item),
+                    ),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxWidth: maxCardWidth,
+                  maxHeight: maxCardHeight,
+                ),
+                padding: const EdgeInsets.all(1.0),
+                decoration: _canvasCardDecoration(
+                  context,
+                  isSelected,
+                  compact: compact,
+                ),
+                foregroundDecoration: _canvasCardForegroundDecoration(
+                  context,
+                  isSelected,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md - 1.0),
+                  child: AspectRatio(
+                    aspectRatio: imageAspectRatioOf(item.params),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (useDiskFirst)
+                          SizedBox.expand(
+                            child: Image.file(
+                              File(diskPath),
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                              cacheWidth: cacheWidth,
+                              frameBuilder: (context, child, frame, wasSync) {
+                                if (wasSync || frame != null) return child;
+                                final thumb = item.thumbnailBytes;
+                                if (thumb != null && thumb.isNotEmpty) {
+                                  return Image.memory(
+                                    thumb,
+                                    fit: BoxFit.contain,
+                                    gaplessPlayback: true,
+                                  );
+                                }
+                                return const AppSkeletonBox(
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  radius: 0,
+                                );
+                              },
+                            ),
+                          )
+                        else
+                          ValueListenableBuilder<Map<String, Uint8List>>(
+                            valueListenable:
+                                viewModel.canvas.imageBytesNotifier,
+                            builder: (context, bytesMap, _) {
+                              final fullBytes = item.bytes.isNotEmpty
+                                  ? item.bytes
+                                  : bytesMap[item.id];
                               final thumb = item.thumbnailBytes;
-                              if (thumb != null && thumb.isNotEmpty) {
-                                return Image.memory(
-                                  thumb,
-                                  fit: BoxFit.contain,
-                                  gaplessPlayback: true,
+                              final displayBytes =
+                                  (fullBytes != null && fullBytes.isNotEmpty)
+                                  ? fullBytes
+                                  : ((thumb != null && thumb.isNotEmpty)
+                                        ? thumb
+                                        : null);
+
+                              final canLoadFromDisk =
+                                  diskPath != null && diskPath.isNotEmpty;
+                              if (isSelected &&
+                                  canLoadFromDisk &&
+                                  (fullBytes == null || fullBytes.isEmpty)) {
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
+                                  viewModel.canvas.ensureImageLoaded(item);
+                                });
+                              }
+
+                              final hasImage = displayBytes != null;
+                              if (!hasImage && !canLoadFromDisk) {
+                                return ColoredBox(
+                                  color: context.colors.cardBackground,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      size: 28,
+                                      color: context.colors.textSecondary
+                                          .withValues(alpha: 0.4),
+                                    ),
+                                  ),
                                 );
                               }
-                              return const AppSkeletonBox(
-                                width: double.infinity,
-                                height: double.infinity,
-                                radius: 0,
+                              return AppSkeletonReveal(
+                                isLoaded: hasImage,
+                                enableBlur: false,
+                                skeleton: SizedBox.expand(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      const AppSkeletonBox(
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        radius: 0,
+                                      ),
+                                      Center(
+                                        child: AppMatrixDotLoader(
+                                          dotSize: 3.5,
+                                          gap: 2.5,
+                                          variant: AppMatrixDotVariant.pulse,
+                                          activeColor: context.colors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                child: hasImage
+                                    ? SizedBox.expand(
+                                        child: Image.memory(
+                                          displayBytes,
+                                          fit: BoxFit.contain,
+                                          gaplessPlayback: true,
+                                          cacheWidth: cacheWidth,
+                                        ),
+                                      )
+                                    : const SizedBox.expand(),
                               );
                             },
                           ),
-                        )
-                      else
-                        ValueListenableBuilder<Map<String, Uint8List>>(
-                          valueListenable: viewModel.canvas.imageBytesNotifier,
-                          builder: (context, bytesMap, _) {
-                            final fullBytes = item.bytes.isNotEmpty
-                                ? item.bytes
-                                : bytesMap[item.id];
-                            final thumb = item.thumbnailBytes;
-                            final displayBytes =
-                                (fullBytes != null && fullBytes.isNotEmpty)
-                                ? fullBytes
-                                : ((thumb != null && thumb.isNotEmpty)
-                                      ? thumb
-                                      : null);
-
-                            final canLoadFromDisk =
-                                diskPath != null && diskPath.isNotEmpty;
-                            if (isSelected &&
-                                canLoadFromDisk &&
-                                (fullBytes == null || fullBytes.isEmpty)) {
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                viewModel.canvas.ensureImageLoaded(item);
-                              });
-                            }
-
-                            final hasImage = displayBytes != null;
-                            if (!hasImage && !canLoadFromDisk) {
-                              return ColoredBox(
-                                color: context.colors.cardBackground,
-                                child: Center(
-                                  child: Icon(
-                                    Icons.image_outlined,
-                                    size: 28,
-                                    color: context.colors.textSecondary
-                                        .withValues(alpha: 0.4),
-                                  ),
-                                ),
-                              );
-                            }
-                            return AppSkeletonReveal(
-                              isLoaded: hasImage,
-                              enableBlur: false,
-                              skeleton: SizedBox.expand(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    const AppSkeletonBox(
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      radius: 0,
-                                    ),
-                                    Center(
-                                      child: AppMatrixDotLoader(
-                                        dotSize: 3.5,
-                                        gap: 2.5,
-                                        variant: AppMatrixDotVariant.pulse,
-                                        activeColor: context.colors.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              child: hasImage
-                                  ? SizedBox.expand(
-                                      child: Image.memory(
-                                        displayBytes,
-                                        fit: BoxFit.contain,
-                                        gaplessPlayback: true,
-                                        cacheWidth: cacheWidth,
-                                      ),
-                                    )
-                                  : const SizedBox.expand(),
-                            );
-                          },
-                        ),
-                      if (isPositionOverlayActive)
-                        if (viewModel.canvas.isEditingWatermarkPosition)
-                          WatermarkPositionOverlay(controller: viewModel.canvas)
-                        else
-                          CharacterPositionOverlay(viewModel: viewModel),
-                    ],
+                        if (isPositionOverlayActive)
+                          if (viewModel.canvas.isEditingWatermarkPosition)
+                            WatermarkPositionOverlay(
+                              controller: viewModel.canvas,
+                            )
+                          else
+                            CharacterPositionOverlay(viewModel: viewModel),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -370,54 +384,4 @@ BoxDecoration _canvasCardForegroundDecoration(
       width: isSelected ? 2.0 : 1.0,
     ),
   );
-}
-
-/// 去噪流式预览帧展示组件：新帧到达或卸载时主动从全局 ImageCache 驱逐旧帧，
-/// 防止单次生图 5~14 张中间帧长期占据内存预算。
-class _LivePreviewFrameImage extends StatefulWidget {
-  final Uint8List bytes;
-  final int cacheWidth;
-
-  const _LivePreviewFrameImage({required this.bytes, required this.cacheWidth});
-
-  @override
-  State<_LivePreviewFrameImage> createState() => _LivePreviewFrameImageState();
-}
-
-class _LivePreviewFrameImageState extends State<_LivePreviewFrameImage> {
-  late ImageProvider _provider;
-
-  ImageProvider _createProvider(Uint8List bytes, int cacheWidth) =>
-      ResizeImage(MemoryImage(bytes), width: cacheWidth);
-
-  @override
-  void initState() {
-    super.initState();
-    _provider = _createProvider(widget.bytes, widget.cacheWidth);
-  }
-
-  @override
-  void didUpdateWidget(covariant _LivePreviewFrameImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.bytes, widget.bytes) ||
-        oldWidget.cacheWidth != widget.cacheWidth) {
-      final stale = _provider;
-      _provider = _createProvider(widget.bytes, widget.cacheWidth);
-      // 延迟至下一帧微任务驱逐旧帧，避免与 gaplessPlayback 切换瞬间抢占
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        PaintingBinding.instance.imageCache.evict(stale);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    PaintingBinding.instance.imageCache.evict(_provider);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Image(image: _provider, fit: BoxFit.contain, gaplessPlayback: true);
-  }
 }

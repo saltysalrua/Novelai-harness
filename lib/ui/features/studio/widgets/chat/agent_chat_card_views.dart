@@ -335,7 +335,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+      padding: const EdgeInsets.fromLTRB(10, 8, 16, 2),
       child: Row(
         children: [
           AppIconButton(

@@ -380,9 +380,43 @@ class AppTheme {
   }
 }
 
+/// 无状态双向缓动曲线补间：不向父级 [Animation] 注册持久化状态监听器，
+/// 避免在 `PageTransitionsBuilder.buildTransitions` 每次重建时泄漏监听器，
+/// 同时在反向退场时自动应用翻转后的 [reverseCurve]。
+class _DirectionalCurveTween extends Animatable<double> {
+  final Curve curve;
+  final Curve reverseCurve;
+
+  const _DirectionalCurveTween({
+    required this.curve,
+    required this.reverseCurve,
+  });
+
+  @override
+  double transform(double t) {
+    if (t == 0.0 || t == 1.0) return t;
+    return curve.transform(t);
+  }
+
+  @override
+  double evaluate(Animation<double> animation) {
+    final t = animation.value;
+    if (t == 0.0 || t == 1.0) return t;
+    final isClosing =
+        animation.status == AnimationStatus.reverse ||
+        animation.status == AnimationStatus.dismissed;
+    return (isClosing ? reverseCurve : curve).transform(t);
+  }
+}
+
 /// 统一平滑页面过渡构建器 (`08-page-side-by-side` 轻量位移 + 淡入)
 class _AppPageTransitionsBuilder extends PageTransitionsBuilder {
   const _AppPageTransitionsBuilder();
+
+  static const _curveTween = _DirectionalCurveTween(
+    curve: AppMotionCurves.smoothOut,
+    reverseCurve: AppMotionCurves.smoothOutReverse,
+  );
 
   @override
   Widget buildTransitions<T>(
@@ -395,10 +429,7 @@ class _AppPageTransitionsBuilder extends PageTransitionsBuilder {
     if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: AppMotionCurves.smoothOut,
-    );
+    final curved = animation.drive(_curveTween);
     return FadeTransition(
       opacity: curved,
       child: AnimatedBuilder(

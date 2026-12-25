@@ -10,8 +10,8 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 
+import 'helpers/symlink_test_helper.dart';
 import 'helpers/test_png_fixtures.dart';
-import 'symlink_test_helper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

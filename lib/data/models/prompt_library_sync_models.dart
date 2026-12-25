@@ -1,5 +1,6 @@
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/prompt_library_codec_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 
 /// 词库云同步模式
@@ -263,39 +264,39 @@ class RemotePreciseRefRecord {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
+    ...PromptLibraryCodecHelpers.buildPreciseRefSharedJson(
+      id: id,
+      fileName: fileName,
+      type: type,
+      preferSameOutfit: preferSameOutfit,
+      strength: strength,
+      fidelity: fidelity,
+      informationExtracted: informationExtracted,
+      enabled: enabled,
+    ),
     'imageHash': imageHash,
     'imageExt': imageExt,
-    if (fileName != null && fileName!.trim().isNotEmpty) 'fileName': fileName,
-    'type': type.id,
-    'preferSameOutfit': preferSameOutfit,
-    'strength': strength,
-    'fidelity': fidelity,
-    'informationExtracted': informationExtracted,
-    'enabled': enabled,
   };
 
   static RemotePreciseRefRecord? fromJson(Map<String, dynamic> json) {
     final rawHash = (json['imageHash'] as String?)?.trim().toLowerCase() ?? '';
     if (rawHash.length != 64) return null;
     final rawExt = (json['imageExt'] as String?)?.trim().toLowerCase() ?? 'png';
-    final type = NaiPreciseRefType.fromId(json['type'] as String?);
+    final shared = PromptLibraryCodecHelpers.parsePreciseRefSharedFields(
+      json,
+      fallbackId: 'ref_${rawHash.substring(0, 8)}',
+    );
     return RemotePreciseRefRecord(
-      id: (json['id'] as String?)?.trim().isNotEmpty == true
-          ? (json['id'] as String).trim()
-          : 'ref_${rawHash.substring(0, 8)}',
+      id: shared.id,
       imageHash: rawHash,
       imageExt: rawExt.isNotEmpty ? rawExt : 'png',
-      fileName: (json['fileName'] as String?)?.trim(),
-      type: type,
-      preferSameOutfit: json['preferSameOutfit'] is bool
-          ? json['preferSameOutfit'] as bool
-          : type == NaiPreciseRefType.characterAndStyle,
-      strength: (json['strength'] as num?)?.toDouble() ?? 1.0,
-      fidelity: (json['fidelity'] as num?)?.toDouble() ?? 1.0,
-      informationExtracted:
-          (json['informationExtracted'] as num?)?.toDouble() ?? 1.0,
-      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      fileName: shared.fileName,
+      type: shared.type,
+      preferSameOutfit: shared.preferSameOutfit,
+      strength: shared.strength,
+      fidelity: shared.fidelity,
+      informationExtracted: shared.informationExtracted,
+      enabled: shared.enabled,
     );
   }
 }
@@ -353,30 +354,22 @@ class RemoteVibeRefRecord {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'displayName': displayName,
-    'sourceType': sourceType.name,
+    ...PromptLibraryCodecHelpers.buildVibeRefSharedJson(
+      id: id,
+      displayName: displayName,
+      sourceType: sourceType,
+      encodingsByModel: encodingsByModel,
+      encodedInfoExtractedByModel: encodedInfoExtractedByModel,
+      strength: strength,
+      informationExtracted: informationExtracted,
+      enabled: enabled,
+    ),
     if (rawImageHash != null) 'rawImageHash': rawImageHash,
     if (rawImageHash != null && rawImageExt != null) 'rawImageExt': rawImageExt,
     if (thumbnailHash != null) 'thumbnailHash': thumbnailHash,
     if (thumbnailHash != null && thumbnailExt != null)
       'thumbnailExt': thumbnailExt,
-    if (encodingsByModel.isNotEmpty) 'encodingsByModel': encodingsByModel,
-    if (encodedInfoExtractedByModel.isNotEmpty)
-      'encodedInfoExtractedByModel': encodedInfoExtractedByModel,
-    'strength': strength,
-    'informationExtracted': informationExtracted,
-    'enabled': enabled,
   };
-
-  static NaiVibeSourceType _parseSourceType(String? raw) {
-    return switch (raw?.trim()) {
-      'naiv4vibe' => NaiVibeSourceType.naiv4vibe,
-      'naiv4vibebundle' => NaiVibeSourceType.naiv4vibebundle,
-      'pngEmbedded' => NaiVibeSourceType.pngEmbedded,
-      _ => NaiVibeSourceType.rawImage,
-    };
-  }
 
   static RemoteVibeRefRecord? fromJson(Map<String, dynamic> json) {
     final rawHashRaw = (json['rawImageHash'] as String?)?.trim().toLowerCase();
@@ -390,36 +383,18 @@ class RemoteVibeRefRecord {
         ? thumbHashRaw
         : null;
 
-    final encodings = <String, String>{};
-    final rawEnc = json['encodingsByModel'];
-    if (rawEnc is Map) {
-      for (final e in rawEnc.entries) {
-        final k = e.key.toString().trim();
-        final v = e.value?.toString().trim() ?? '';
-        if (k.isNotEmpty && v.isNotEmpty) encodings[k] = v;
-      }
-    }
-    final infoMap = <String, double>{};
-    final rawInfo = json['encodedInfoExtractedByModel'];
-    if (rawInfo is Map) {
-      for (final e in rawInfo.entries) {
-        final k = e.key.toString().trim();
-        final v = e.value;
-        if (k.isNotEmpty && v is num) infoMap[k] = v.toDouble();
-      }
-    }
-    if (rawImageHash == null && encodings.isEmpty) return null;
+    final shared = PromptLibraryCodecHelpers.parseVibeRefSharedFields(
+      json,
+      fallbackId: 'vibe_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    if (rawImageHash == null && shared.encodingsByModel.isEmpty) return null;
 
     final rawExt = (json['rawImageExt'] as String?)?.trim().toLowerCase();
     final thumbExt = (json['thumbnailExt'] as String?)?.trim().toLowerCase();
     return RemoteVibeRefRecord(
-      id: (json['id'] as String?)?.trim().isNotEmpty == true
-          ? (json['id'] as String).trim()
-          : 'vibe_${DateTime.now().microsecondsSinceEpoch}',
-      displayName: (json['displayName'] as String?)?.trim().isNotEmpty == true
-          ? (json['displayName'] as String).trim()
-          : 'Vibe',
-      sourceType: _parseSourceType(json['sourceType'] as String?),
+      id: shared.id,
+      displayName: shared.displayName,
+      sourceType: shared.sourceType,
       rawImageHash: rawImageHash,
       rawImageExt: rawImageHash != null
           ? (rawExt != null && rawExt.isNotEmpty ? rawExt : 'png')
@@ -428,17 +403,11 @@ class RemoteVibeRefRecord {
       thumbnailExt: thumbnailHash != null
           ? (thumbExt != null && thumbExt.isNotEmpty ? thumbExt : 'png')
           : null,
-      encodingsByModel: encodings,
-      encodedInfoExtractedByModel: infoMap,
-      strength:
-          (json['strength'] as num?)?.toDouble() ??
-          NaiVibeReference.defaultStrength,
-      informationExtracted:
-          ((json['informationExtracted'] as num?)?.toDouble() ??
-                  NaiVibeReference.defaultInfoExtracted)
-              .clamp(0.01, 1.0)
-              .toDouble(),
-      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      encodingsByModel: shared.encodingsByModel,
+      encodedInfoExtractedByModel: shared.encodedInfoExtractedByModel,
+      strength: shared.strength,
+      informationExtracted: shared.informationExtracted,
+      enabled: shared.enabled,
     );
   }
 }
@@ -658,26 +627,23 @@ class RemotePromptEntryRecord {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    'category': category,
-    if (series.trim().isNotEmpty) 'series': series.trim(),
-    'prompt': prompt,
-    'negativePrompt': PromptComboEntry.supportsNegativePrompt(category)
-        ? negativePrompt
-        : '',
-    if (PromptComboEntry.isStyleCategory(category) && prefixPrompt.isNotEmpty)
-      'prefixPrompt': prefixPrompt,
-    if (PromptComboEntry.isStyleCategory(category) && suffixPrompt.isNotEmpty)
-      'suffixPrompt': suffixPrompt,
-    'tags': tags,
-    'isFavorite': isFavorite,
-    'isBuiltin': isBuiltin,
+    ...PromptLibraryCodecHelpers.buildEntrySharedJson(
+      id: id,
+      title: title,
+      category: category,
+      series: series,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      prefixPrompt: prefixPrompt,
+      suffixPrompt: suffixPrompt,
+      characterPromptsJson: characterPrompts.map((c) => c.toJson()).toList(),
+      linkedEntryIds: linkedEntryIds,
+      isFavorite: isFavorite,
+      isBuiltin: isBuiltin,
+      tags: tags,
+    ),
     'previewHash': previewHash,
     'previewExt': previewExt,
-    if (characterPrompts.isNotEmpty)
-      'characterPrompts': characterPrompts.map((c) => c.toJson()).toList(),
-    if (linkedEntryIds.isNotEmpty) 'linkedEntryIds': linkedEntryIds,
     if (preciseReferences.isNotEmpty)
       'preciseReferences': preciseReferences.map((r) => r.toJson()).toList(),
     if (vibeReferences.isNotEmpty)
@@ -700,9 +666,11 @@ class RemotePromptEntryRecord {
     final deletedAt = deletedRaw is String && deletedRaw.trim().isNotEmpty
         ? DateTime.tryParse(deletedRaw)?.toUtc()
         : null;
-    final cat = json['category'] as String? ?? PromptComboCategories.other;
-    final allowNeg = PromptComboEntry.supportsNegativePrompt(cat);
-    final allowStyle = PromptComboEntry.isStyleCategory(cat);
+    final shared = PromptLibraryCodecHelpers.parseEntrySharedFields(
+      json,
+      defaultTitle: '',
+      defaultCategory: PromptComboCategories.other,
+    );
     final rawHash = json['previewHash'];
     final previewHash = rawHash is String && rawHash.trim().isNotEmpty
         ? rawHash.trim().toLowerCase()
@@ -713,67 +681,38 @@ class RemotePromptEntryRecord {
         ? rawExt.trim().toLowerCase()
         : null;
 
-    final charPrompts = <PromptInboxCharacter>[];
-    final rawChars = json['characterPrompts'];
-    if (rawChars is List) {
-      for (final item in rawChars) {
-        if (item is Map<String, dynamic>) {
-          final parsed = PromptInboxCharacter.fromJson(item);
-          if (parsed.prompt.isNotEmpty) charPrompts.add(parsed);
-        }
-      }
-    }
-
-    final linkedIds = <String>[];
-    final rawLinked = json['linkedEntryIds'];
-    if (rawLinked is List) {
-      final seen = <String>{};
-      for (final item in rawLinked) {
-        final v = item.toString().trim();
-        if (v.isNotEmpty && seen.add(v)) linkedIds.add(v);
-      }
-    }
-
-    final preciseRefs = <RemotePreciseRefRecord>[];
-    final rawRefs = json['preciseReferences'];
-    if (rawRefs is List) {
-      for (final item in rawRefs) {
-        if (item is Map<String, dynamic>) {
-          final parsed = RemotePreciseRefRecord.fromJson(item);
-          if (parsed != null) preciseRefs.add(parsed);
-        }
-      }
-    }
-
-    final vibeRefs = <RemoteVibeRefRecord>[];
-    final rawVibes = json['vibeReferences'];
-    if (rawVibes is List) {
-      for (final item in rawVibes) {
-        if (item is Map<String, dynamic>) {
-          final parsed = RemoteVibeRefRecord.fromJson(item);
-          if (parsed != null) vibeRefs.add(parsed);
-        }
-      }
-    }
+    final charPrompts = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['characterPrompts'],
+      (item) {
+        final parsed = PromptInboxCharacter.fromJson(item);
+        return parsed.prompt.isNotEmpty ? parsed : null;
+      },
+    );
+    final preciseRefs = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['preciseReferences'],
+      RemotePreciseRefRecord.fromJson,
+    );
+    final vibeRefs = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['vibeReferences'],
+      RemoteVibeRefRecord.fromJson,
+    );
 
     return RemotePromptEntryRecord(
-      id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      category: cat,
-      series: (json['series'] as String?)?.trim() ?? '',
-      prompt: json['prompt'] as String? ?? '',
-      negativePrompt: allowNeg ? (json['negativePrompt'] as String? ?? '') : '',
-      prefixPrompt: allowStyle ? (json['prefixPrompt'] as String? ?? '') : '',
-      suffixPrompt: allowStyle ? (json['suffixPrompt'] as String? ?? '') : '',
-      tags:
-          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
-          const [],
-      isFavorite: json['isFavorite'] as bool? ?? false,
-      isBuiltin: json['isBuiltin'] as bool? ?? false,
+      id: shared.id,
+      title: shared.title,
+      category: shared.category,
+      series: shared.series,
+      prompt: shared.prompt,
+      negativePrompt: shared.negativePrompt,
+      prefixPrompt: shared.prefixPrompt,
+      suffixPrompt: shared.suffixPrompt,
+      tags: shared.tags,
+      isFavorite: shared.isFavorite,
+      isBuiltin: shared.isBuiltin,
       previewHash: previewHash,
       previewExt: previewExt,
       characterPrompts: charPrompts,
-      linkedEntryIds: linkedIds,
+      linkedEntryIds: shared.linkedEntryIds,
       preciseReferences: preciseRefs,
       vibeReferences: vibeRefs,
       createdAt: createdAt,

@@ -1,13 +1,30 @@
 part of 'image_edit_service.dart';
 
 extension _ImageEditMediaResolverExt on ImageEditService {
-  /// 下载或解码单个媒体候选 (data URL / http 链接 / 内联 SVG 文本)
-  Future<({Uint8List bytes, bool isSvg})?> _resolveMediaCandidate(
-    _MediaCandidate candidate, {
-    required Uri sourceUri,
-    required Map<String, String> headers,
-    required Duration timeout,
-  }) async {
+  /// 按位图优先规则分类已获取的原始字节：仅当元数据或 Content-Type 显式指向 SVG 时
+  /// 先走 SVG 校验；否则先做常数时间位图魔数探测，避免大图误触发 UTF-8 全量解码。
+  static ({Uint8List bytes, bool isSvg})? _classifyMediaBytes(
+    Uint8List bytes, {
+    required bool explicitSvg,
+  }) {
+    if (explicitSvg) {
+      return ImageEditService.looksLikeSvg(bytes)
+          ? (bytes: bytes, isSvg: true)
+          : null;
+    }
+    if (ImageEditService.looksLikeImage(bytes)) {
+      return (bytes: bytes, isSvg: false);
+    }
+    if (ImageEditService.looksLikeSvg(bytes)) {
+      return (bytes: bytes, isSvg: true);
+    }
+    return null;
+  }
+
+  /// 解码内联 SVG 文本或 data URL 候选 (供后台 Isolate 批量解码与单候选兜底共用)
+  static ({Uint8List bytes, bool isSvg})? _resolveInlineCandidate(
+    _MediaCandidate candidate,
+  ) {
     if (candidate.isInlineSvgText) {
       final bytes = Uint8List.fromList(utf8.encode(candidate.source.trim()));
       return ImageEditService.looksLikeSvg(bytes)
@@ -16,53 +33,258 @@ extension _ImageEditMediaResolverExt on ImageEditService {
     }
 
     final src = candidate.source;
-    if (src.startsWith('data:')) {
-      final commaIdx = src.indexOf(',');
-      if (commaIdx < 0) return null;
-      final header = src.substring(5, commaIdx).toLowerCase();
-      final payload = src.substring(commaIdx + 1);
-      final Uint8List? bytes;
-      if (header.contains(';base64')) {
-        bytes = ImageEditService.base64TryDecode(payload);
-      } else {
-        bytes = Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
+    if (!src.startsWith('data:')) return null;
+    final commaIdx = src.indexOf(',');
+    if (commaIdx < 0) return null;
+    final header = src.substring(5, commaIdx).toLowerCase();
+    final payload = src.substring(commaIdx + 1);
+    final Uint8List? bytes;
+    if (header.contains(';base64')) {
+      bytes = ImageEditService.base64TryDecode(payload);
+    } else {
+      bytes = Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
+    }
+    if (bytes == null) return null;
+    return _classifyMediaBytes(
+      bytes,
+      explicitSvg: candidate.isSvg || header.contains('svg'),
+    );
+  }
+
+  static const int _maxMediaRedirects = 3;
+
+  static const Set<String> _sensitiveRedirectHeaders = {
+    'x-goog-api-key',
+    'authorization',
+    'api-revision',
+    'content-type',
+    'accept',
+  };
+
+  static bool _isSameOrigin(Uri a, Uri b) {
+    return a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+        a.host.toLowerCase() == b.host.toLowerCase() &&
+        a.port == b.port;
+  }
+
+  static bool _isBlockedIpv4Bytes(List<int> raw) {
+    if (raw.length != 4) return true;
+    final b0 = raw[0];
+    final b1 = raw[1];
+    // 0.0.0.0/8 (unspecified / this network)
+    if (b0 == 0) return true;
+    // 10.0.0.0/8 (RFC 1918)
+    if (b0 == 10) return true;
+    // 100.64.0.0/10 (RFC 6598 CGNAT)
+    if (b0 == 100 && (b1 & 0xC0) == 64) return true;
+    // 127.0.0.0/8 (loopback)
+    if (b0 == 127) return true;
+    // 169.254.0.0/16 (link-local / cloud metadata)
+    if (b0 == 169 && b1 == 254) return true;
+    // 172.16.0.0/12 (RFC 1918)
+    if (b0 == 172 && b1 >= 16 && b1 <= 31) return true;
+    // 192.168.0.0/16 (RFC 1918)
+    if (b0 == 192 && b1 == 168) return true;
+    // 224.0.0.0/4 (multicast) & 240.0.0.0/4 (reserved / broadcast)
+    if (b0 >= 224) return true;
+    return false;
+  }
+
+  static bool _isBlockedAddress(InternetAddress address) {
+    if (address.isLoopback || address.isLinkLocal || address.isMulticast) {
+      return true;
+    }
+    final raw = address.rawAddress;
+    if (address.type == InternetAddressType.IPv4 || raw.length == 4) {
+      return _isBlockedIpv4Bytes(raw);
+    }
+    if (raw.length == 16) {
+      // Unspecified ::
+      var allZero = true;
+      for (final b in raw) {
+        if (b != 0) {
+          allZero = false;
+          break;
+        }
       }
-      if (bytes == null) return null;
-      if (candidate.isSvg || ImageEditService.looksLikeSvg(bytes)) {
-        return ImageEditService.looksLikeSvg(bytes)
-            ? (bytes: bytes, isSvg: true)
-            : null;
+      if (allZero) return true;
+      // Loopback ::1
+      var isV6Loopback = raw[15] == 1;
+      for (var i = 0; i < 15 && isV6Loopback; i++) {
+        if (raw[i] != 0) isV6Loopback = false;
       }
-      if (!ImageEditService.looksLikeImage(bytes)) return null;
-      return (bytes: bytes, isSvg: false);
+      if (isV6Loopback) return true;
+      // Unique-local fc00::/7
+      if ((raw[0] & 0xFE) == 0xFC) return true;
+      // Link-local fe80::/10
+      if (raw[0] == 0xFE && (raw[1] & 0xC0) == 0x80) return true;
+      // Multicast ff00::/8
+      if (raw[0] == 0xFF) return true;
+      // IPv4-mapped IPv6 ::ffff:a.b.c.d
+      var isIpv4Mapped = raw[10] == 0xFF && raw[11] == 0xFF;
+      for (var i = 0; i < 10 && isIpv4Mapped; i++) {
+        if (raw[i] != 0) isIpv4Mapped = false;
+      }
+      if (isIpv4Mapped) {
+        return _isBlockedIpv4Bytes(raw.sublist(12, 16));
+      }
+      return false;
+    }
+    return true;
+  }
+
+  Future<bool> _isAllowedMediaUri(
+    Uri uri,
+    Uri sourceUri, {
+    required Duration timeout,
+  }) async {
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return false;
+    if (uri.host.isEmpty) return false;
+
+    final sameOrigin = _isSameOrigin(uri, sourceUri);
+    if (scheme != 'https' && !sameOrigin) {
+      return false;
+    }
+    if (sameOrigin) {
+      return true;
     }
 
+    final literalIp = InternetAddress.tryParse(uri.host);
+    final List<InternetAddress> resolved;
+    if (literalIp != null) {
+      resolved = <InternetAddress>[literalIp];
+    } else {
+      try {
+        resolved = await _hostLookup(uri.host).timeout(timeout);
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'ImageEditService',
+          operation: 'hostLookup(${uri.host})',
+          error: e,
+          stackTrace: st,
+        );
+        return false;
+      }
+    }
+    if (resolved.isEmpty) return false;
+    for (final addr in resolved) {
+      if (_isBlockedAddress(addr)) return false;
+    }
+    return true;
+  }
+
+  static Future<void> _discardStream(http.ByteStream stream) async {
+    final sub = stream.listen((_) {}, onError: (_, _) {});
+    await sub.cancel();
+  }
+
+  static Map<String, String> _stripSensitiveHeaders(
+    Map<String, String> headers,
+  ) {
+    final cleaned = <String, String>{};
+    headers.forEach((key, value) {
+      if (!_sensitiveRedirectHeaders.contains(key.toLowerCase())) {
+        cleaned[key] = value;
+      }
+    });
+    cleaned['Accept'] = 'image/*, image/svg+xml';
+    return cleaned;
+  }
+
+  static bool _isRedirectStatus(int statusCode) =>
+      statusCode == HttpStatus.movedPermanently ||
+      statusCode == HttpStatus.found ||
+      statusCode == HttpStatus.seeOther ||
+      statusCode == HttpStatus.temporaryRedirect ||
+      statusCode == HttpStatus.permanentRedirect;
+
+  /// 下载或解码单个媒体候选 (data URL / http 链接 / 内联 SVG 文本)
+  Future<({Uint8List bytes, bool isSvg})?> _resolveMediaCandidate(
+    _MediaCandidate candidate, {
+    required Uri sourceUri,
+    required Map<String, String> headers,
+    required Duration timeout,
+  }) async {
+    if (candidate.isInlineSvgText || candidate.source.startsWith('data:')) {
+      return runIsolated(_resolveInlineCandidate, candidate);
+    }
+
+    final src = candidate.source;
     if (src.startsWith('http://') || src.startsWith('https://')) {
       try {
-        final targetUri = Uri.parse(src);
-        final sameOrigin =
-            targetUri.scheme == sourceUri.scheme &&
-            targetUri.host.toLowerCase() == sourceUri.host.toLowerCase() &&
-            targetUri.port == sourceUri.port;
-        final downloadHeaders = sameOrigin
-            ? headers
-            : const {'Accept': 'image/*, image/svg+xml'};
-        final resp = await _client
-            .get(targetUri, headers: downloadHeaders)
-            .timeout(timeout);
-        if (resp.statusCode != 200) return null;
-        final bytes = resp.bodyBytes;
-        final respContentType =
-            resp.headers['content-type']?.toLowerCase() ?? '';
-        if (candidate.isSvg ||
-            respContentType.contains('svg') ||
-            ImageEditService.looksLikeSvg(bytes)) {
-          return ImageEditService.looksLikeSvg(bytes)
-              ? (bytes: bytes, isSvg: true)
-              : null;
+        final initialUri = Uri.tryParse(src);
+        if (initialUri == null) return null;
+        var currentUri = initialUri;
+
+        var currentHeaders = _isSameOrigin(currentUri, sourceUri)
+            ? Map<String, String>.from(headers)
+            : const <String, String>{'Accept': 'image/*, image/svg+xml'};
+
+        for (var redirectCount = 0; ; redirectCount++) {
+          if (!await _isAllowedMediaUri(
+            currentUri,
+            sourceUri,
+            timeout: timeout,
+          )) {
+            return null;
+          }
+
+          final request = http.Request('GET', currentUri)
+            ..followRedirects = false
+            ..headers.addAll(currentHeaders);
+
+          final streamedResp = await _client.send(request).timeout(timeout);
+          final statusCode = streamedResp.statusCode;
+
+          if (_isRedirectStatus(statusCode)) {
+            await _discardStream(streamedResp.stream);
+            if (redirectCount >= _maxMediaRedirects) {
+              return null;
+            }
+            final location = streamedResp.headers['location']?.trim();
+            if (location == null || location.isEmpty) {
+              return null;
+            }
+            final nextUri = currentUri.resolve(location);
+            if (!_isSameOrigin(nextUri, currentUri) ||
+                !_isSameOrigin(nextUri, sourceUri)) {
+              currentHeaders = _stripSensitiveHeaders(currentHeaders);
+            }
+            currentUri = nextUri;
+            continue;
+          }
+
+          if (statusCode != HttpStatus.ok) {
+            await _discardStream(streamedResp.stream);
+            return null;
+          }
+
+          final declaredLength = streamedResp.contentLength;
+          if (declaredLength != null &&
+              declaredLength > maxMediaDownloadBytes) {
+            await _discardStream(streamedResp.stream);
+            return null;
+          }
+
+          final builder = BytesBuilder(copy: false);
+          var receivedBytes = 0;
+          await for (final chunk in streamedResp.stream.timeout(timeout)) {
+            receivedBytes += chunk.length;
+            if (receivedBytes > maxMediaDownloadBytes) {
+              return null;
+            }
+            builder.add(chunk);
+          }
+
+          final bytes = builder.takeBytes();
+          final respContentType =
+              streamedResp.headers['content-type']?.toLowerCase() ?? '';
+          return _classifyMediaBytes(
+            bytes,
+            explicitSvg: candidate.isSvg || respContentType.contains('svg'),
+          );
         }
-        if (!ImageEditService.looksLikeImage(bytes)) return null;
-        return (bytes: bytes, isSvg: false);
       } catch (_) {
         return null;
       }
