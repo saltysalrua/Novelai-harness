@@ -60,7 +60,6 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/watermark_service.dart': 2,
   'lib/data/services/window_state_service.dart': 3,
   'lib/ui/core/widgets/window_controls.dart': 4,
-  'lib/ui/features/settings/widgets/general/general_settings_sections.dart': 1,
   'lib/ui/features/settings/widgets/semantic_search_settings_section.dart': 2,
   'lib/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart': 1,
   'lib/ui/features/studio/view_models/library/prompt_library_sync_vectors.dart':
@@ -514,7 +513,6 @@ const Map<String, int> kUiToCoreHarnessBaseline = {
   'lib/ui/features/settings/views/settings_dialog.dart': 1,
   'lib/ui/features/settings/widgets/bill_metric_widgets.dart': 1,
   'lib/ui/features/settings/widgets/bill_settings_tab.dart': 1,
-  'lib/ui/features/settings/widgets/defaults_settings_tab.dart': 1,
   'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 2,
   'lib/ui/features/settings/widgets/mcp_server_editor_dialog.dart': 1,
   'lib/ui/features/settings/widgets/presets_settings_tab.dart': 3,
@@ -547,7 +545,6 @@ const Map<String, int> kSettingsStudioCrossFeatureBaseline = {
   'lib/ui/features/settings/views/settings_dialog.dart': 1,
   'lib/ui/features/settings/widgets/bill_settings_tab.dart': 1,
   'lib/ui/features/settings/widgets/cloud_sync_settings_tab.dart': 3,
-  'lib/ui/features/settings/widgets/defaults_settings_tab.dart': 1,
   'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 1,
   'lib/ui/features/settings/widgets/models_settings_tab.dart': 1,
   'lib/ui/features/settings/widgets/presets_settings_tab.dart': 1,

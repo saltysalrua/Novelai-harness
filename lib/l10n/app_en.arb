@@ -2831,5 +2831,18 @@
   "resizeResetTooltip": "Reset size",
   "resizeIncreaseTooltip": "Increase size",
   "settingsKeyFieldShowTooltip": "Show key",
-  "settingsKeyFieldHideTooltip": "Hide key"
+  "settingsKeyFieldHideTooltip": "Hide key",
+  "settingsGroupCreation": "Creation",
+  "settingsGroupAssistant": "Assistant",
+  "settingsGroupApp": "App",
+  "settingsTabDrawing": "Drawing",
+  "settingsTabLibrarySearch": "Library & Search",
+  "settingsTabAssistant": "Assistant",
+  "settingsTabAppearance": "Appearance",
+  "drawingSegmentEngine": "Engine & Params",
+  "drawingSegmentStorage": "Storage & Export",
+  "librarySegmentTagsAndSemantic": "Tags & Semantic",
+  "librarySegmentOrganizer": "Inbox Organizer",
+  "assistantSegmentPresets": "Presets",
+  "assistantSegmentRuntime": "Runtime & Context"
 }

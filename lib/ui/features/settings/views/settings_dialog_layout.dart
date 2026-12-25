@@ -28,16 +28,17 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     );
   }
 
-  /// 左侧导航栏 (融入 canvasBackground，无硬分隔线与边框)
+  /// 左侧导航栏 (融入 canvasBackground，按业务域轻量分组，无硬分隔线与边框)
   Widget _buildSidebar(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
     return SizedBox(
       width: _SettingsDialogState._desktopSidebarWidth,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 8),
             child: _SettingsBackBar(
               title: l10n.settings,
               tooltip: l10n.close,
@@ -48,17 +49,50 @@ extension _SettingsDialogLayout on _SettingsDialogState {
             ),
           ),
 
-          // 导航选项卡 (与窄屏顶部胶囊栏共用同一份分类清单)
-          for (
-            var i = 0;
-            i < _SettingsDialogState._settingsTabIcons.length;
-            i++
-          )
-            _buildSidebarItem(
-              index: i,
-              icon: _SettingsDialogState._settingsTabIcons[i],
-              label: _SettingsDialogState._settingsTabLabel(l10n, i),
+          // 分组导航选项卡 (与窄屏顶部胶囊栏共用同一份分类索引源)
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (
+                    var groupIndex = 0;
+                    groupIndex < _SettingsDialogState._desktopNavGroups.length;
+                    groupIndex++
+                  ) ...[
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        22,
+                        groupIndex == 0 ? 6 : 14,
+                        16,
+                        4,
+                      ),
+                      child: Text(
+                        _SettingsDialogState._desktopNavGroups[groupIndex]
+                            .labelOf(l10n),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textMuted,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                    for (final i
+                        in _SettingsDialogState
+                            ._desktopNavGroups[groupIndex]
+                            .tabIndices)
+                      _buildSidebarItem(
+                        index: i,
+                        icon: _SettingsDialogState._settingsTabIcons[i],
+                        label: _SettingsDialogState._settingsTabLabel(l10n, i),
+                      ),
+                  ],
+                ],
+              ),
             ),
+          ),
         ],
       ),
     );
@@ -85,50 +119,180 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     );
   }
 
-  /// 右侧顶部开放式标头 (零底部分隔线，移除重复的右上角关闭按钮)
+  /// 当前分页若有二级分段，返回紧凑分段胶囊（宽屏置于标头同行右侧，窄屏置于白卡顶部）
+  Widget? _buildHeaderSegmentBar(BuildContext context) {
+    final l10n = context.l10n;
+    const itemPadding = EdgeInsets.symmetric(horizontal: 11, vertical: 5);
+
+    return switch (_activeTabIndex) {
+      SettingsDialog.drawingTabIndex =>
+        ValueListenableBuilder<DrawingSettingsSegment>(
+          valueListenable: _drawingSegmentNotifier,
+          builder: (context, segment, _) =>
+              AppSegmentedCardBar<DrawingSettingsSegment>(
+                highlightSelectedIcon: true,
+                scrollable: true,
+                fontSize: 12.5,
+                itemPadding: itemPadding,
+                items: [
+                  AppSegmentedItem(
+                    value: DrawingSettingsSegment.engine,
+                    icon: Icons.brush_outlined,
+                    label: l10n.drawingSegmentEngine,
+                  ),
+                  AppSegmentedItem(
+                    value: DrawingSettingsSegment.storage,
+                    icon: Icons.folder_outlined,
+                    label: l10n.drawingSegmentStorage,
+                  ),
+                ],
+                selectedValue: segment,
+                onValueChanged: (next) => _drawingSegmentNotifier.value = next,
+              ),
+        ),
+      SettingsDialog.librarySearchTabIndex =>
+        ValueListenableBuilder<LibrarySearchSettingsSegment>(
+          valueListenable: _librarySegmentNotifier,
+          builder: (context, segment, _) =>
+              AppSegmentedCardBar<LibrarySearchSettingsSegment>(
+                highlightSelectedIcon: true,
+                scrollable: true,
+                fontSize: 12.5,
+                itemPadding: itemPadding,
+                items: [
+                  AppSegmentedItem(
+                    value: LibrarySearchSettingsSegment.tagsAndSemantic,
+                    icon: Icons.manage_search_rounded,
+                    label: l10n.librarySegmentTagsAndSemantic,
+                  ),
+                  AppSegmentedItem(
+                    value: LibrarySearchSettingsSegment.organizer,
+                    icon: Icons.auto_awesome_mosaic_outlined,
+                    label: l10n.librarySegmentOrganizer,
+                  ),
+                ],
+                selectedValue: segment,
+                onValueChanged: (next) => _librarySegmentNotifier.value = next,
+              ),
+        ),
+      SettingsDialog.assistantTabIndex =>
+        ValueListenableBuilder<AssistantSettingsSegment>(
+          valueListenable: _assistantSegmentNotifier,
+          builder: (context, segment, _) =>
+              AppSegmentedCardBar<AssistantSettingsSegment>(
+                highlightSelectedIcon: true,
+                scrollable: true,
+                fontSize: 12.5,
+                itemPadding: itemPadding,
+                items: [
+                  AppSegmentedItem(
+                    value: AssistantSettingsSegment.presets,
+                    icon: Icons.psychology_outlined,
+                    label: l10n.assistantSegmentPresets,
+                  ),
+                  AppSegmentedItem(
+                    value: AssistantSettingsSegment.runtime,
+                    icon: Icons.settings_suggest_outlined,
+                    label: l10n.assistantSegmentRuntime,
+                  ),
+                ],
+                selectedValue: segment,
+                onValueChanged: (next) =>
+                    _assistantSegmentNotifier.value = next,
+              ),
+        ),
+      SettingsDialog.extensionsTabIndex => ListenableBuilder(
+        listenable: Listenable.merge([
+          widget.viewModel,
+          _extensionsSegmentNotifier,
+        ]),
+        builder: (context, _) {
+          final skillCount = widget.viewModel.availableSkills.length;
+          final mcpCount = widget.viewModel.mcpServers.length;
+          return AppSegmentedCardBar<ExtensionsSettingsSegment>(
+            highlightSelectedIcon: true,
+            scrollable: true,
+            fontSize: 12.5,
+            itemPadding: itemPadding,
+            items: [
+              AppSegmentedItem(
+                value: ExtensionsSettingsSegment.skills,
+                icon: Icons.auto_stories_outlined,
+                label: l10n.extensionsSegmentSkills,
+                badgeLabel: '$skillCount',
+              ),
+              AppSegmentedItem(
+                value: ExtensionsSettingsSegment.mcp,
+                icon: Icons.hub_outlined,
+                label: l10n.extensionsSegmentMcp,
+                badgeLabel: '$mcpCount',
+              ),
+            ],
+            selectedValue: _extensionsSegmentNotifier.value,
+            onValueChanged: (next) => _extensionsSegmentNotifier.value = next,
+          );
+        },
+      ),
+      _ => null,
+    };
+  }
+
+  /// 右侧顶部开放式标头 (宽屏将二级分段胶囊并入同行右侧以节省垂直高度，零底部分隔线)
   Widget _buildContentHeader(BuildContext context, {required bool isNarrow}) {
     final colors = context.colors;
     final l10n = context.l10n;
     final title = _SettingsDialogState._settingsTabLabel(l10n, _activeTabIndex);
+    final trailingSegment = isNarrow ? null : _buildHeaderSegmentBar(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
         isNarrow ? 12 : 32,
-        isNarrow ? 10 : 22,
+        isNarrow ? 10 : 16,
         isNarrow ? 12 : 32,
-        isNarrow ? 8 : 10,
+        isNarrow ? 8 : 8,
       ),
-      child: Row(
-        children: [
-          if (isNarrow)
-            Expanded(
-              child: _SettingsBackBar(
-                title: title,
-                tooltip: l10n.close,
-                fontSize: 18,
-                iconSize: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                onTap: () {
-                  Tooltip.dismissAllToolTips();
-                  Navigator.of(context).pop();
-                },
-              ),
-            )
-          else
-            Expanded(
-              child: AppTextSwap(
-                text: title,
-                distance: AppMotionDistances.micro,
-                enableBlur: false,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
-                  letterSpacing: -0.3,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: isNarrow ? 0 : 36),
+        child: Row(
+          children: [
+            if (isNarrow)
+              Expanded(
+                child: _SettingsBackBar(
+                  title: title,
+                  tooltip: l10n.close,
+                  fontSize: 18,
+                  iconSize: 18,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                  onTap: () {
+                    Tooltip.dismissAllToolTips();
+                    Navigator.of(context).pop();
+                  },
+                ),
+              )
+            else ...[
+              Expanded(
+                child: AppTextSwap(
+                  text: title,
+                  distance: AppMotionDistances.micro,
+                  enableBlur: false,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
-            ),
-        ],
+              if (trailingSegment != null) ...[
+                const SizedBox(width: 16),
+                Flexible(flex: 0, child: trailingSegment),
+              ],
+            ],
+          ],
+        ),
       ),
     );
   }

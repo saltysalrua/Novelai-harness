@@ -377,7 +377,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
               children: [
                 // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
                 Padding(
-                  padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 8),
+                  padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
                   child: Wrap(
                     spacing: 10,
                     runSpacing: 8,

@@ -11357,6 +11357,84 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'隐藏密钥'**
   String get settingsKeyFieldHideTooltip;
+
+  /// No description provided for @settingsGroupCreation.
+  ///
+  /// In zh, this message translates to:
+  /// **'创作'**
+  String get settingsGroupCreation;
+
+  /// No description provided for @settingsGroupAssistant.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手'**
+  String get settingsGroupAssistant;
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsTabDrawing.
+  ///
+  /// In zh, this message translates to:
+  /// **'绘画'**
+  String get settingsTabDrawing;
+
+  /// No description provided for @settingsTabLibrarySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库与检索'**
+  String get settingsTabLibrarySearch;
+
+  /// No description provided for @settingsTabAssistant.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手'**
+  String get settingsTabAssistant;
+
+  /// No description provided for @settingsTabAppearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与界面'**
+  String get settingsTabAppearance;
+
+  /// No description provided for @drawingSegmentEngine.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎与参数'**
+  String get drawingSegmentEngine;
+
+  /// No description provided for @drawingSegmentStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'存储与导出'**
+  String get drawingSegmentStorage;
+
+  /// No description provided for @librarySegmentTagsAndSemantic.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签与语义'**
+  String get librarySegmentTagsAndSemantic;
+
+  /// No description provided for @librarySegmentOrganizer.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库整理'**
+  String get librarySegmentOrganizer;
+
+  /// No description provided for @assistantSegmentPresets.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设'**
+  String get assistantSegmentPresets;
+
+  /// No description provided for @assistantSegmentRuntime.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行与上下文'**
+  String get assistantSegmentRuntime;
 }
 
 class _AppLocalizationsDelegate

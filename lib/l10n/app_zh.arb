@@ -2831,5 +2831,18 @@
   "resizeResetTooltip": "重置尺寸",
   "resizeIncreaseTooltip": "增大尺寸",
   "settingsKeyFieldShowTooltip": "显示密钥",
-  "settingsKeyFieldHideTooltip": "隐藏密钥"
+  "settingsKeyFieldHideTooltip": "隐藏密钥",
+  "settingsGroupCreation": "创作",
+  "settingsGroupAssistant": "助手",
+  "settingsGroupApp": "应用",
+  "settingsTabDrawing": "绘画",
+  "settingsTabLibrarySearch": "词库与检索",
+  "settingsTabAssistant": "助手",
+  "settingsTabAppearance": "外观与界面",
+  "drawingSegmentEngine": "引擎与参数",
+  "drawingSegmentStorage": "存储与导出",
+  "librarySegmentTagsAndSemantic": "标签与语义",
+  "librarySegmentOrganizer": "词库整理",
+  "assistantSegmentPresets": "预设",
+  "assistantSegmentRuntime": "运行与上下文"
 }

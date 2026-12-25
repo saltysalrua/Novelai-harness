@@ -12,6 +12,9 @@ class AppEdgeScrim extends StatelessWidget {
   final double height;
   final List<double> stops;
   final double midStopAlpha;
+
+  /// 可选多段不透明度序列（长度需与 [stops] 一致），用于更平滑的非线性渐隐、消除马赫带拐折线。
+  final List<double>? alphas;
   final Color? scrimColor;
 
   const AppEdgeScrim({
@@ -20,6 +23,7 @@ class AppEdgeScrim extends StatelessWidget {
     this.height = 20,
     this.stops = const [0.0, 0.55, 1.0],
     this.midStopAlpha = 0.84,
+    this.alphas,
     this.scrimColor,
   });
 
@@ -27,6 +31,16 @@ class AppEdgeScrim extends StatelessWidget {
   Widget build(BuildContext context) {
     final baseColor = scrimColor ?? context.colors.cardBackground;
     final isTop = side == AppEdgeScrimSide.top;
+    final resolvedColors = alphas != null && alphas!.length == stops.length
+        ? [
+            for (final alpha in alphas!)
+              alpha >= 1.0 ? baseColor : baseColor.withValues(alpha: alpha),
+          ]
+        : [
+            baseColor,
+            baseColor.withValues(alpha: midStopAlpha),
+            baseColor.withValues(alpha: 0.0),
+          ];
     return IgnorePointer(
       child: SizedBox(
         height: height,
@@ -36,11 +50,7 @@ class AppEdgeScrim extends StatelessWidget {
               begin: isTop ? Alignment.topCenter : Alignment.bottomCenter,
               end: isTop ? Alignment.bottomCenter : Alignment.topCenter,
               stops: stops,
-              colors: [
-                baseColor,
-                baseColor.withValues(alpha: midStopAlpha),
-                baseColor.withValues(alpha: 0.0),
-              ],
+              colors: resolvedColors,
             ),
           ),
         ),

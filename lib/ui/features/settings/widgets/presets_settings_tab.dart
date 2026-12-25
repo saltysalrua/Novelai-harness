@@ -49,6 +49,7 @@ class PresetsSettingsTab extends StatefulWidget {
   final PresetsSettingsDraft draft;
   final SettingsController? controller;
   final VoidCallback? onOpenExtensionsTab;
+  final double topPadding;
 
   const PresetsSettingsTab({
     super.key,
@@ -56,6 +57,7 @@ class PresetsSettingsTab extends StatefulWidget {
     required this.draft,
     this.controller,
     this.onOpenExtensionsTab,
+    this.topPadding = 16,
   });
 
   @override
@@ -134,7 +136,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
             : (outerConstraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
+          padding: EdgeInsets.fromLTRB(hPad, widget.topPadding, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -38,7 +38,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 
 part 'extensions/extensions_cards_and_dialogs.dart';
 
-enum _ExtensionsSegment { skills, mcp }
+enum ExtensionsSettingsSegment { skills, mcp }
 
 enum _SkillFilterMode { all, builtin, custom, packaged }
 
@@ -48,11 +48,15 @@ enum _SkillFilterMode { all, builtin, custom, packaged }
 class ExtensionsSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final PresetsSettingsDraft presetsDraft;
+  final ValueNotifier<ExtensionsSettingsSegment>? segmentNotifier;
+  final bool showSegmentBar;
 
   const ExtensionsSettingsTab({
     super.key,
     required this.viewModel,
     required this.presetsDraft,
+    this.segmentNotifier,
+    this.showSegmentBar = true,
   });
 
   @override
@@ -69,7 +73,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
   final ValueNotifier<bool> _isDraggingFileNotifier = ValueNotifier<bool>(
     false,
   );
-  _ExtensionsSegment _segment = _ExtensionsSegment.skills;
+  late ExtensionsSettingsSegment _segment;
   _SkillFilterMode _skillFilter = _SkillFilterMode.all;
 
   bool get _isDesktop => SkillSettingsActions.isDesktop;
@@ -81,10 +85,41 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     super.initState();
     _skillsScrollController = SmoothWheelScrollController();
     _mcpScrollController = SmoothWheelScrollController();
+    _segment =
+        widget.segmentNotifier?.value ?? ExtensionsSettingsSegment.skills;
+    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ExtensionsSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
+      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
+      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
+      if (widget.segmentNotifier != null) {
+        _segment = widget.segmentNotifier!.value;
+      }
+    }
+  }
+
+  void _onExternalSegmentChanged() {
+    final next = widget.segmentNotifier?.value;
+    if (next == null || next == _segment || !mounted) return;
+    setState(() => _segment = next);
+  }
+
+  void _selectSegment(ExtensionsSettingsSegment seg) {
+    if (_segment == seg) return;
+    setState(() => _segment = seg);
+    if (widget.segmentNotifier != null &&
+        widget.segmentNotifier!.value != seg) {
+      widget.segmentNotifier!.value = seg;
+    }
   }
 
   @override
   void dispose() {
+    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _skillsScrollController.dispose();
     _mcpScrollController.dispose();
     _skillSearchController.dispose();
@@ -400,31 +435,33 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
         final hPad = constraints.maxWidth > 1264
             ? (constraints.maxWidth - 1200) / 2
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 14),
-              child: AppSegmentedCardBar<_ExtensionsSegment>(
-                highlightSelectedIcon: true,
-                items: [
-                  AppSegmentedItem(
-                    value: _ExtensionsSegment.skills,
-                    icon: Icons.auto_stories_outlined,
-                    label: l10n.extensionsSegmentSkills,
-                    badgeLabel: '$skillCount',
-                  ),
-                  AppSegmentedItem(
-                    value: _ExtensionsSegment.mcp,
-                    icon: Icons.hub_outlined,
-                    label: l10n.extensionsSegmentMcp,
-                    badgeLabel: '$mcpCount',
-                  ),
-                ],
-                selectedValue: _segment,
-                onValueChanged: (seg) => setState(() => _segment = seg),
+            if (widget.showSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 14),
+                child: AppSegmentedCardBar<ExtensionsSettingsSegment>(
+                  highlightSelectedIcon: true,
+                  items: [
+                    AppSegmentedItem(
+                      value: ExtensionsSettingsSegment.skills,
+                      icon: Icons.auto_stories_outlined,
+                      label: l10n.extensionsSegmentSkills,
+                      badgeLabel: '$skillCount',
+                    ),
+                    AppSegmentedItem(
+                      value: ExtensionsSettingsSegment.mcp,
+                      icon: Icons.hub_outlined,
+                      label: l10n.extensionsSegmentMcp,
+                      badgeLabel: '$mcpCount',
+                    ),
+                  ],
+                  selectedValue: _segment,
+                  onValueChanged: _selectSegment,
+                ),
               ),
-            ),
             Expanded(
               child: AppPageStack(
                 index: _segment.index,
@@ -433,7 +470,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                   controller: index == 0
                       ? _skillsScrollController
                       : _mcpScrollController,
-                  padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 76),
+                  padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
                   child: index == 0
                       ? _buildSkillsSection(context)
                       : _buildMcpSection(context),

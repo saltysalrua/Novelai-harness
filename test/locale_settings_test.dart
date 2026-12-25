@@ -5,7 +5,8 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/appearance_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/drawing_settings_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -110,17 +111,14 @@ void main() {
     });
   });
 
-  group('GeneralSettingsTab 双语试点 (阶段 4A)', () {
-    // 页面较长，放大测试表面避免 DropdownButton 菜单超默认视口
-    Future<void> pumpTab(
-      WidgetTester tester, {
+  group('设置分页双语试点 (阶段 4A)', () {
+    Future<void> pumpBody(
+      WidgetTester tester,
+      Widget body, {
       Locale locale = const Locale('zh'),
-      AppConfig config = const AppConfig(),
     }) async {
       await tester.binding.setSurfaceSize(const Size(900, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final draft = GeneralSettingsDraft(config);
-      addTearDown(draft.dispose);
       await tester.pumpWidget(
         MaterialApp(
           locale: locale,
@@ -131,59 +129,57 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: GeneralSettingsTab(draft: draft),
-            ),
-          ),
+          home: Scaffold(body: body),
         ),
       );
       await tester.pumpAndSettle();
     }
 
     testWidgets('zh locale 渲染中文文案', (tester) async {
-      await pumpTab(tester);
+      final appearanceDraft = AppearanceSettingsDraft(const AppConfig());
+      await pumpBody(tester, AppearanceSettingsTab(draft: appearanceDraft));
       expect(find.text('主题模式'), findsOneWidget);
       expect(find.text('外观'), findsOneWidget);
-      expect(find.text('保护'), findsOneWidget);
       expect(find.text('语言'), findsOneWidget);
-      expect(find.text('本地存储目录'), findsOneWidget);
+
+      final drawingDraft = DrawingSettingsDraft(const AppConfig());
+      addTearDown(drawingDraft.dispose);
+      await pumpBody(tester, DrawingSettingsTab(draft: drawingDraft));
+      expect(find.text('保护'), findsOneWidget);
       expect(find.text('Opus 免点数保护'), findsOneWidget);
+
+      await tester.tap(find.text('存储与导出'));
+      await tester.pumpAndSettle();
+      expect(find.text('本地存储目录'), findsOneWidget);
     });
 
     testWidgets('en locale 渲染英文文案 (长英文布局不溢出)', (tester) async {
-      await pumpTab(tester, locale: const Locale('en'));
+      final appearanceDraft = AppearanceSettingsDraft(const AppConfig());
+      await pumpBody(
+        tester,
+        AppearanceSettingsTab(draft: appearanceDraft),
+        locale: const Locale('en'),
+      );
       expect(find.text('Theme Mode'), findsOneWidget);
       expect(find.text('Language'), findsOneWidget);
-      expect(find.text('Local Storage Directory'), findsOneWidget);
+
+      final drawingDraft = DrawingSettingsDraft(const AppConfig());
+      addTearDown(drawingDraft.dispose);
+      await pumpBody(
+        tester,
+        DrawingSettingsTab(draft: drawingDraft),
+        locale: const Locale('en'),
+      );
       expect(find.text('Opus Free-Tier Protection'), findsOneWidget);
-      // 通用 Material 组件文案随 locale 切换 (证明 delegates 生效)
+
+      await tester.tap(find.text('Storage & Export'));
+      await tester.pumpAndSettle();
+      expect(find.text('Local Storage Directory'), findsOneWidget);
     });
 
     testWidgets('语言下拉切换更新草稿值', (tester) async {
-      final draft = GeneralSettingsDraft(const AppConfig());
-      addTearDown(draft.dispose);
-      await tester.binding.setSurfaceSize(const Size(900, 1400));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: GeneralSettingsTab(draft: draft),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+      final draft = AppearanceSettingsDraft(const AppConfig());
+      await pumpBody(tester, AppearanceSettingsTab(draft: draft));
 
       expect(draft.localePreference, AppLocalePreference.system);
 

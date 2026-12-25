@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
@@ -24,12 +25,14 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/appearance_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/assistant_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/cloud_sync_settings_tab.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/defaults_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/drawing_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/extensions_settings_tab.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/image_save_template_settings.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/library_search_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -37,13 +40,21 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 
 part 'settings_dialog_layout.dart';
 
-/// 全局设置整页视图：柔和圆润画布 + 左侧无框导航 + 右侧圆角卡片详情 + 按需悬浮保存坞
+/// 全局设置整页视图：柔和圆润画布 + 左侧无框分组导航 + 右侧圆角卡片详情 + 按需悬浮保存坞
 ///
-/// 各标签页持有独立的草稿状态 (Draft)，由本壳统一创建、装配与聚合保存；
+/// 各领域标签页持有独立的草稿状态 (Draft)，由本壳统一创建、装配与聚合保存；
 /// AppPageStack 首次激活时懒构建标签页，轻量过渡并保留输入与滚动状态；
 /// 仅在检测到未保存更改时于右下角浮现「放弃更改 / 保存设置」胶囊条。
 class SettingsDialog extends StatefulWidget {
-  static const int cloudSyncTabIndex = 6;
+  static const int drawingTabIndex = 0;
+  static const int librarySearchTabIndex = 1;
+  static const int modelsTabIndex = 2;
+  static const int assistantTabIndex = 3;
+  static const int extensionsTabIndex = 4;
+  static const int appearanceTabIndex = 5;
+  static const int billTabIndex = 6;
+  static const int cloudSyncTabIndex = 7;
+
   static const double _expandedStudioCardLeftInset = 68.0;
   static const double _collapsedStudioCardLeftInset = 8.0;
 
@@ -60,7 +71,7 @@ class SettingsDialog extends StatefulWidget {
   const SettingsDialog({
     super.key,
     required this.viewModel,
-    this.initialTabIndex = 0,
+    this.initialTabIndex = drawingTabIndex,
     this.controller,
     this.transitionAnimation,
     this.startLeftInset = _expandedStudioCardLeftInset,
@@ -69,7 +80,7 @@ class SettingsDialog extends StatefulWidget {
   static Future<void> show(
     BuildContext context,
     StudioViewModel viewModel, {
-    int initialTabIndex = 0,
+    int initialTabIndex = drawingTabIndex,
   }) async {
     Tooltip.dismissAllToolTips();
     bool isStudioLeftCollapsed = false;
@@ -167,6 +178,13 @@ class _SettingsMorphPageRoute<T> extends PageRoute<T> {
   }
 }
 
+class _SettingsNavGroup {
+  final String Function(AppLocalizations l10n) labelOf;
+  final List<int> tabIndices;
+
+  const _SettingsNavGroup({required this.labelOf, required this.tabIndices});
+}
+
 class _SettingsDialogState extends State<SettingsDialog> {
   static const double _desktopSidebarWidth = 212.0;
 
@@ -177,32 +195,61 @@ class _SettingsDialogState extends State<SettingsDialog> {
   /// 设置分类单一事实源 (图标)：桌面侧栏与窄屏顶部胶囊栏共用，
   /// 避免两处各抄一份导致新增分类漏改；文案经 [_settingsTabLabel] 接入 l10n。
   static const List<IconData> _settingsTabIcons = [
-    Icons.tune_outlined,
+    Icons.brush_outlined,
+    Icons.manage_search_rounded,
     Icons.smart_toy_outlined,
     Icons.psychology_outlined,
     Icons.extension_outlined,
-    Icons.layers_outlined,
+    Icons.palette_outlined,
     Icons.receipt_long_outlined,
     Icons.cloud_sync_outlined,
+  ];
+
+  /// 桌面侧栏视觉分组 (2 / 3 / 3)，与 [_settingsTabIcons] 顺序严格一致
+  static final List<_SettingsNavGroup> _desktopNavGroups = [
+    _SettingsNavGroup(
+      labelOf: (l10n) => l10n.settingsGroupCreation,
+      tabIndices: const [
+        SettingsDialog.drawingTabIndex,
+        SettingsDialog.librarySearchTabIndex,
+      ],
+    ),
+    _SettingsNavGroup(
+      labelOf: (l10n) => l10n.settingsGroupAssistant,
+      tabIndices: const [
+        SettingsDialog.modelsTabIndex,
+        SettingsDialog.assistantTabIndex,
+        SettingsDialog.extensionsTabIndex,
+      ],
+    ),
+    _SettingsNavGroup(
+      labelOf: (l10n) => l10n.settingsGroupApp,
+      tabIndices: const [
+        SettingsDialog.appearanceTabIndex,
+        SettingsDialog.billTabIndex,
+        SettingsDialog.cloudSyncTabIndex,
+      ],
+    ),
   ];
 
   /// 分类文案 l10n 取词 (索引与 [_settingsTabIcons] 严格对齐)
   static String _settingsTabLabel(AppLocalizations l10n, int index) =>
       switch (index) {
-        0 => l10n.settingsTabGeneral,
-        1 => l10n.settingsTabModels,
-        2 => l10n.settingsTabPresets,
-        3 => l10n.settingsTabExtensions,
-        4 => l10n.settingsTabDefaults,
-        5 => l10n.settingsTabBill,
-        6 => l10n.settingsTabCloudSync,
+        SettingsDialog.drawingTabIndex => l10n.settingsTabDrawing,
+        SettingsDialog.librarySearchTabIndex => l10n.settingsTabLibrarySearch,
+        SettingsDialog.modelsTabIndex => l10n.settingsTabModels,
+        SettingsDialog.assistantTabIndex => l10n.settingsTabAssistant,
+        SettingsDialog.extensionsTabIndex => l10n.settingsTabExtensions,
+        SettingsDialog.appearanceTabIndex => l10n.settingsTabAppearance,
+        SettingsDialog.billTabIndex => l10n.settingsTabBill,
+        SettingsDialog.cloudSyncTabIndex => l10n.settingsTabCloudSync,
         _ => l10n.settings,
       };
 
   late final SettingsController _settingsController;
   late final bool _ownsSettingsController;
 
-  int _activeTabIndex = 0;
+  int _activeTabIndex = SettingsDialog.drawingTabIndex;
   int _draftGeneration = 0;
   int _syncedDraftGeneration = 0;
   int _lastSyncedConfigEpoch = 0;
@@ -212,11 +259,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
   final ValueNotifier<bool> _hasUnsavedChangesNotifier = ValueNotifier<bool>(
     false,
   );
+  final ValueNotifier<DrawingSettingsSegment> _drawingSegmentNotifier =
+      ValueNotifier<DrawingSettingsSegment>(DrawingSettingsSegment.engine);
+  final ValueNotifier<LibrarySearchSettingsSegment> _librarySegmentNotifier =
+      ValueNotifier<LibrarySearchSettingsSegment>(
+        LibrarySearchSettingsSegment.tagsAndSemantic,
+      );
+  final ValueNotifier<AssistantSettingsSegment> _assistantSegmentNotifier =
+      ValueNotifier<AssistantSettingsSegment>(AssistantSettingsSegment.presets);
+  final ValueNotifier<ExtensionsSettingsSegment> _extensionsSegmentNotifier =
+      ValueNotifier<ExtensionsSettingsSegment>(
+        ExtensionsSettingsSegment.skills,
+      );
 
-  late GeneralSettingsDraft _generalDraft;
+  late DrawingSettingsDraft _drawingDraft;
+  late LibrarySearchSettingsDraft _librarySearchDraft;
   late ModelsSettingsDraft _modelsDraft;
   late PresetsSettingsDraft _presetsDraft;
-  late DefaultsSettingsDraft _defaultsDraft;
+  late AssistantRuntimeDraft _assistantRuntimeDraft;
+  late AppearanceSettingsDraft _appearanceDraft;
   late CloudSyncSettingsDraft _cloudSyncDraft;
 
   /// 页面缓存、隐藏页焦点/Ticker 隔离统一由 AppPageStack 管理。
@@ -228,10 +289,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
   String _cachedBaseActiveProviderId = '';
   String _cachedBaseActivePresetId = '';
 
-  bool _generalDirty = false;
+  bool _drawingDirty = false;
+  bool _librarySearchDirty = false;
   bool _modelsDirty = false;
   bool _presetsDirty = false;
-  bool _defaultsDirty = false;
+  bool _assistantRuntimeDirty = false;
+  bool _appearanceDirty = false;
   bool _cloudSyncDirty = false;
 
   void _bindRouteCurve(Animation<double>? animation) {
@@ -268,7 +331,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   /// 云同步拉取远端配置落盘后，立即刷新其余设置页草稿，
-  /// 防止切回“模型/预设/常规”页仍看到同步前的旧缓存，或在点击“保存设置”时用旧草稿覆盖同步产物。
+  /// 防止切回其他设置页仍看到同步前的旧缓存，或在点击“保存设置”时用旧草稿覆盖同步产物。
   void _onCloudSyncStateChanged() {
     if (!mounted) return;
     final epoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
@@ -282,30 +345,44 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final cfg = widget.viewModel.config;
     _ensureBaseCache(cfg);
     // 隐藏在 IndexedStack 中的旧页签仍可能持有旧 TextEditingController 引用，延后至弹窗关闭时统一释放
-    final oldGeneral = _generalDraft;
+    final oldDrawing = _drawingDraft;
+    final oldLibrarySearch = _librarySearchDraft;
     final oldModels = _modelsDraft;
     final oldPresets = _presetsDraft;
+    final oldAssistantRuntime = _assistantRuntimeDraft;
     _deferredDisposers.add(() {
-      oldGeneral.dispose();
+      oldDrawing.dispose();
+      oldLibrarySearch.dispose();
       oldModels.dispose();
       oldPresets.dispose();
+      oldAssistantRuntime.dispose();
     });
-    _generalDirty = false;
+    _drawingDirty = false;
+    _librarySearchDirty = false;
     _modelsDirty = false;
     _presetsDirty = false;
-    _defaultsDirty = false;
-    _generalDraft = GeneralSettingsDraft(
+    _assistantRuntimeDirty = false;
+    _appearanceDirty = false;
+    _drawingDraft = DrawingSettingsDraft(
       cfg,
-      onChanged: _onGeneralDraftChanged,
+      onChanged: _onDrawingDraftChanged,
+    );
+    _librarySearchDraft = LibrarySearchSettingsDraft(
+      cfg,
+      onChanged: _onLibrarySearchDraftChanged,
     );
     _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
     _presetsDraft = PresetsSettingsDraft(
       cfg,
       onChanged: _onPresetsDraftChanged,
     );
-    _defaultsDraft = DefaultsSettingsDraft(
+    _assistantRuntimeDraft = AssistantRuntimeDraft(
       cfg,
-      onChanged: _onDefaultsDraftChanged,
+      onChanged: _onAssistantRuntimeDraftChanged,
+    );
+    _appearanceDraft = AppearanceSettingsDraft(
+      cfg,
+      onChanged: _onAppearanceDraftChanged,
     );
     _cloudSyncDirty = _cloudSyncDraft.isDirtyAgainst(cfg);
     _syncUnsavedNotifier();
@@ -316,23 +393,33 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void _initDrafts() {
     final cfg = widget.viewModel.config;
     _ensureBaseCache(cfg);
-    _generalDirty = false;
+    _drawingDirty = false;
+    _librarySearchDirty = false;
     _modelsDirty = false;
     _presetsDirty = false;
-    _defaultsDirty = false;
+    _assistantRuntimeDirty = false;
+    _appearanceDirty = false;
     _cloudSyncDirty = false;
-    _generalDraft = GeneralSettingsDraft(
+    _drawingDraft = DrawingSettingsDraft(
       cfg,
-      onChanged: _onGeneralDraftChanged,
+      onChanged: _onDrawingDraftChanged,
+    );
+    _librarySearchDraft = LibrarySearchSettingsDraft(
+      cfg,
+      onChanged: _onLibrarySearchDraftChanged,
     );
     _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
     _presetsDraft = PresetsSettingsDraft(
       cfg,
       onChanged: _onPresetsDraftChanged,
     );
-    _defaultsDraft = DefaultsSettingsDraft(
+    _assistantRuntimeDraft = AssistantRuntimeDraft(
       cfg,
-      onChanged: _onDefaultsDraftChanged,
+      onChanged: _onAssistantRuntimeDraftChanged,
+    );
+    _appearanceDraft = AppearanceSettingsDraft(
+      cfg,
+      onChanged: _onAppearanceDraftChanged,
     );
     _cloudSyncDraft = CloudSyncSettingsDraft(
       cfg,
@@ -342,14 +429,28 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     // 每页自行包裹滚动容器，弹窗壳不再统一包 SingleChildScrollView
     _tabBuilders = [
-      () => GeneralSettingsTab(
+      () => DrawingSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
-        draft: _generalDraft,
+        draft: _drawingDraft,
+        controller: _settingsController,
+        segmentNotifier: _drawingSegmentNotifier,
+        showSegmentBar: false,
+      ),
+      () => LibrarySearchSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
+        draft: _librarySearchDraft,
         controller: _settingsController,
         loadLibraryVectorStats: (cfg) =>
             widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
         syncLibraryVectors: (cfg, onProgress) => widget.viewModel.library
             .syncVectorIndexNow(overrideConfig: cfg, onProgress: onProgress),
+        getProviders: () => _modelsDraft.providers,
+        getActiveProviderId: () => _modelsDraft.selectedProviderId,
+        getPresetOptions: () => _presetsDraft.presets
+            .map((p) => (id: p.id, name: p.name))
+            .toList(growable: false),
+        segmentNotifier: _librarySegmentNotifier,
+        showSegmentBar: false,
       ),
       () => ModelsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
@@ -357,24 +458,33 @@ class _SettingsDialogState extends State<SettingsDialog> {
         draft: _modelsDraft,
         controller: _settingsController,
       ),
-      () => PresetsSettingsTab(
+      () => AssistantSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
-        viewModel: widget.viewModel,
-        draft: _presetsDraft,
-        controller: _settingsController,
-        onOpenExtensionsTab: () => setState(() => _activeTabIndex = 3),
+        runtimeDraft: _assistantRuntimeDraft,
+        getProviders: () => _modelsDraft.providers,
+        segmentNotifier: _assistantSegmentNotifier,
+        showSegmentBar: false,
+        presetsTabBuilder: (_) => PresetsSettingsTab(
+          key: ValueKey<int>(_syncedDraftGeneration),
+          viewModel: widget.viewModel,
+          draft: _presetsDraft,
+          controller: _settingsController,
+          topPadding: 16,
+          onOpenExtensionsTab: () => setState(
+            () => _activeTabIndex = SettingsDialog.extensionsTabIndex,
+          ),
+        ),
       ),
       () => ExtensionsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
         presetsDraft: _presetsDraft,
+        segmentNotifier: _extensionsSegmentNotifier,
+        showSegmentBar: false,
       ),
-      () => DefaultsSettingsTab(
+      () => AppearanceSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
-        draft: _defaultsDraft,
-        getProviders: () => _modelsDraft.providers,
-        getActiveProviderId: () => _modelsDraft.selectedProviderId,
-        getPresets: () => _presetsDraft.presets,
+        draft: _appearanceDraft,
       ),
       () => BillSettingsTab(
         viewModel: widget.viewModel,
@@ -388,9 +498,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   void _disposeDrafts() {
-    _generalDraft.dispose();
+    _drawingDraft.dispose();
+    _librarySearchDraft.dispose();
     _modelsDraft.dispose();
     _presetsDraft.dispose();
+    _assistantRuntimeDraft.dispose();
     _cloudSyncDraft.dispose();
     for (final fn in _deferredDisposers) {
       fn();
@@ -400,19 +512,27 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   void _syncUnsavedNotifier() {
     final next =
-        _generalDirty ||
+        _drawingDirty ||
+        _librarySearchDirty ||
         _modelsDirty ||
         _presetsDirty ||
-        _defaultsDirty ||
+        _assistantRuntimeDirty ||
+        _appearanceDirty ||
         _cloudSyncDirty;
     if (_hasUnsavedChangesNotifier.value != next) {
       _hasUnsavedChangesNotifier.value = next;
     }
   }
 
-  void _onGeneralDraftChanged() {
+  void _onDrawingDraftChanged() {
     if (!mounted) return;
-    _generalDirty = _isGeneralDirty(widget.viewModel.config);
+    _drawingDirty = _isDrawingDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onLibrarySearchDraftChanged() {
+    if (!mounted) return;
+    _librarySearchDirty = _isLibrarySearchDirty(widget.viewModel.config);
     _syncUnsavedNotifier();
   }
 
@@ -428,9 +548,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _syncUnsavedNotifier();
   }
 
-  void _onDefaultsDraftChanged() {
+  void _onAssistantRuntimeDraftChanged() {
     if (!mounted) return;
-    _defaultsDirty = _isDefaultsDirty(widget.viewModel.config);
+    _assistantRuntimeDirty = _isAssistantRuntimeDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onAppearanceDraftChanged() {
+    if (!mounted) return;
+    _appearanceDirty = _isAppearanceDirty(widget.viewModel.config);
     _syncUnsavedNotifier();
   }
 
@@ -467,82 +593,96 @@ class _SettingsDialogState extends State<SettingsDialog> {
         : _cachedBasePresets.first.id;
   }
 
-  bool _isGeneralDirty(AppConfig base) {
-    return _generalDraft.naiKeyController.text.trim() !=
+  bool _isDrawingDirty(AppConfig base) {
+    return _drawingDraft.naiKeyController.text.trim() !=
             base.novelAiKey.trim() ||
-        _generalDraft.anySearchKeyController.text.trim() !=
-            base.anySearchApiKey.trim() ||
-        _generalDraft.saveDirController.text.trim() !=
+        _drawingDraft.saveDirController.text.trim() !=
             base.saveDirectory.trim() ||
-        _generalDraft.saveTemplateController.text.trim() !=
+        _drawingDraft.saveTemplateController.text.trim() !=
             base.imageSaveTemplate.trim() ||
-        _generalDraft.opusFreeMode != base.opusFreeMode ||
-        _generalDraft.themeMode != base.themeMode ||
-        _generalDraft.accentMode != base.accentMode ||
-        _generalDraft.accentVariant != base.accentVariant ||
-        (_generalDraft.accentSeedColor ?? base.accentSeedColor) !=
-            base.accentSeedColor ||
-        _generalDraft.backgroundMode != base.backgroundMode ||
-        _generalDraft.customLightBackgroundColor !=
-            base.customLightBackgroundColor ||
-        _generalDraft.customDarkBackgroundColor !=
-            base.customDarkBackgroundColor ||
-        _generalDraft.localePreference != base.localePreference ||
-        _generalDraft.uiZoom != base.uiZoom ||
-        _generalDraft.mobileDockConfig != base.mobileDockConfig ||
-        _generalDraft.maxFrameRate != base.maxFrameRate ||
-        _generalDraft.enableStreamPreview != base.enableStreamPreview ||
-        _generalDraft.enableTagAutocomplete != base.enableTagAutocomplete ||
-        _generalDraft.showTagTranslations != base.showTagTranslations ||
-        _generalDraft.showTagCategoryColors != base.showTagCategoryColors ||
-        _generalDraft.enableTagDictionaryAutoUpdate !=
-            base.enableTagDictionaryAutoUpdate ||
-        _generalDraft.enableImagePersistence != base.enableImagePersistence ||
-        _generalDraft.maxPersistentImages != base.maxPersistentImages ||
-        _generalDraft.autoSaveImages != base.autoSaveImages ||
-        _generalDraft.androidGalleryExport != base.androidGalleryExport ||
-        _generalDraft.androidExportTreeUri != base.androidExportTreeUri ||
-        _generalDraft.rtxUpscaleScale != base.rtxUpscaleScale ||
-        _generalDraft.comfyUiEnabled != base.comfyUiEnabled ||
-        _generalDraft.comfyBaseUrlController.text.trim() !=
+        _drawingDraft.opusFreeMode != base.opusFreeMode ||
+        _drawingDraft.enableStreamPreview != base.enableStreamPreview ||
+        _drawingDraft.model != base.defaultModel ||
+        _drawingDraft.sampler != base.defaultSampler ||
+        _drawingDraft.noiseSchedule != base.defaultNoiseSchedule ||
+        _drawingDraft.steps != base.defaultSteps ||
+        _drawingDraft.scale != base.defaultScale ||
+        _drawingDraft.enableImagePersistence != base.enableImagePersistence ||
+        _drawingDraft.maxPersistentImages != base.maxPersistentImages ||
+        _drawingDraft.autoSaveImages != base.autoSaveImages ||
+        _drawingDraft.androidGalleryExport != base.androidGalleryExport ||
+        _drawingDraft.androidExportTreeUri != base.androidExportTreeUri ||
+        _drawingDraft.rtxUpscaleScale != base.rtxUpscaleScale ||
+        _drawingDraft.comfyUiEnabled != base.comfyUiEnabled ||
+        _drawingDraft.comfyBaseUrlController.text.trim() !=
             base.comfyUiBaseUrl.trim() ||
-        _generalDraft.comfyPromptNodeController.text.trim() !=
+        _drawingDraft.comfyPromptNodeController.text.trim() !=
             base.comfyUiPromptNodeId.trim() ||
-        _generalDraft.comfyResolutionNodeController.text.trim() !=
+        _drawingDraft.comfyResolutionNodeController.text.trim() !=
             base.comfyUiResolutionNodeId.trim() ||
-        _generalDraft.comfyParamsNodeController.text.trim() !=
-            base.comfyUiParamsNodeId.trim() ||
-        _generalDraft.semanticSearch.toConfig() != base.semanticSearch;
+        _drawingDraft.comfyParamsNodeController.text.trim() !=
+            base.comfyUiParamsNodeId.trim();
   }
 
-  bool _isDefaultsDirty(AppConfig base) {
-    return _defaultsDraft.model != base.defaultModel ||
-        _defaultsDraft.sampler != base.defaultSampler ||
-        _defaultsDraft.noiseSchedule != base.defaultNoiseSchedule ||
-        _defaultsDraft.steps != base.defaultSteps ||
-        _defaultsDraft.scale != base.defaultScale ||
-        _defaultsDraft.agentMaxTurns.clamp(1, 100) !=
-            base.agentMaxTurns.clamp(1, 100) ||
-        _defaultsDraft.compactionEnabled != base.agentCompactionEnabled ||
-        _defaultsDraft.backgroundCompaction != base.agentBackgroundCompaction ||
-        _defaultsDraft.persistentImages != base.agentPersistentImages ||
-        _defaultsDraft.retainedHistoryImages.clamp(0, 10) !=
-            base.agentRetainedHistoryImages.clamp(0, 10) ||
-        _defaultsDraft.compactionProviderId != base.compactionProviderId ||
-        _defaultsDraft.compactionModelId != base.compactionModelId ||
-        _defaultsDraft.inboxOrganizerProviderId !=
+  bool _isLibrarySearchDirty(AppConfig base) {
+    return _librarySearchDraft.enableTagAutocomplete !=
+            base.enableTagAutocomplete ||
+        _librarySearchDraft.showTagTranslations != base.showTagTranslations ||
+        _librarySearchDraft.showTagCategoryColors !=
+            base.showTagCategoryColors ||
+        _librarySearchDraft.enableTagDictionaryAutoUpdate !=
+            base.enableTagDictionaryAutoUpdate ||
+        _librarySearchDraft.semanticSearch.toConfig() != base.semanticSearch ||
+        _librarySearchDraft.inboxOrganizerProviderId !=
             base.inboxOrganizerProviderId ||
-        _defaultsDraft.inboxOrganizerModelId != base.inboxOrganizerModelId ||
-        _defaultsDraft.inboxOrganizerThinkingEffort !=
+        _librarySearchDraft.inboxOrganizerModelId !=
+            base.inboxOrganizerModelId ||
+        _librarySearchDraft.inboxOrganizerThinkingEffort !=
             base.inboxOrganizerThinkingEffort ||
-        _defaultsDraft.inboxAutoRerunPreview != base.inboxAutoRerunPreview ||
+        _librarySearchDraft.inboxAutoRerunPreview !=
+            base.inboxAutoRerunPreview ||
         !listEquals(
-          _defaultsDraft.inboxOrganizerExcludedCategories,
+          _librarySearchDraft.inboxOrganizerExcludedCategories,
           base.inboxOrganizerExcludedCategories,
         ) ||
-        _defaultsDraft.inboxOrganizerPresetId != base.inboxOrganizerPresetId ||
-        _defaultsDraft.inboxOrganizerCustomInstructions !=
+        _librarySearchDraft.inboxOrganizerPresetId !=
+            base.inboxOrganizerPresetId ||
+        _librarySearchDraft.inboxOrganizerCustomInstructions !=
             base.inboxOrganizerCustomInstructions;
+  }
+
+  bool _isAssistantRuntimeDirty(AppConfig base) {
+    return _assistantRuntimeDraft.agentMaxTurns.clamp(1, 100) !=
+            base.agentMaxTurns.clamp(1, 100) ||
+        _assistantRuntimeDraft.compactionEnabled !=
+            base.agentCompactionEnabled ||
+        _assistantRuntimeDraft.backgroundCompaction !=
+            base.agentBackgroundCompaction ||
+        _assistantRuntimeDraft.persistentImages != base.agentPersistentImages ||
+        _assistantRuntimeDraft.retainedHistoryImages.clamp(0, 10) !=
+            base.agentRetainedHistoryImages.clamp(0, 10) ||
+        _assistantRuntimeDraft.compactionProviderId !=
+            base.compactionProviderId ||
+        _assistantRuntimeDraft.compactionModelId != base.compactionModelId ||
+        _assistantRuntimeDraft.anySearchKeyController.text.trim() !=
+            base.anySearchApiKey.trim();
+  }
+
+  bool _isAppearanceDirty(AppConfig base) {
+    return _appearanceDraft.themeMode != base.themeMode ||
+        _appearanceDraft.accentMode != base.accentMode ||
+        _appearanceDraft.accentVariant != base.accentVariant ||
+        (_appearanceDraft.accentSeedColor ?? base.accentSeedColor) !=
+            base.accentSeedColor ||
+        _appearanceDraft.backgroundMode != base.backgroundMode ||
+        _appearanceDraft.customLightBackgroundColor !=
+            base.customLightBackgroundColor ||
+        _appearanceDraft.customDarkBackgroundColor !=
+            base.customDarkBackgroundColor ||
+        _appearanceDraft.localePreference != base.localePreference ||
+        _appearanceDraft.uiZoom != base.uiZoom ||
+        _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||
+        _appearanceDraft.maxFrameRate != base.maxFrameRate;
   }
 
   bool _isModelsDirty(AppConfig base) {
@@ -655,6 +795,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _routeCurve?.dispose();
     _attachedCloudSyncNotifier?.removeListener(_onCloudSyncStateChanged);
     _hasUnsavedChangesNotifier.dispose();
+    _drawingSegmentNotifier.dispose();
+    _librarySegmentNotifier.dispose();
+    _assistantSegmentNotifier.dispose();
+    _extensionsSegmentNotifier.dispose();
     _disposeDrafts();
     if (_ownsSettingsController) {
       _settingsController.dispose();
@@ -665,10 +809,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void _handleSave() {
     final templateError = ImageSaveTemplateSettings.errorTextOf(
       context,
-      _generalDraft.saveTemplateError,
+      _drawingDraft.saveTemplateError,
     );
     if (templateError != null) {
-      setState(() => _activeTabIndex = 0);
+      _drawingSegmentNotifier.value = DrawingSettingsSegment.storage;
+      setState(() => _activeTabIndex = SettingsDialog.drawingTabIndex);
       showAppToast(context, message: templateError, tone: AppToastTone.error);
       return;
     }
@@ -676,46 +821,47 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _presetsDraft.syncFromForm();
 
     final newConfig = widget.viewModel.config.copyWith(
-      novelAiKey: _generalDraft.naiKeyController.text.trim(),
-      anySearchApiKey: _generalDraft.anySearchKeyController.text.trim(),
-      saveDirectory: _generalDraft.saveDirController.text.trim(),
-      imageSaveTemplate: _generalDraft.saveTemplateController.text.trim(),
-      opusFreeMode: _generalDraft.opusFreeMode,
-      themeMode: _generalDraft.themeMode,
-      accentMode: _generalDraft.accentMode,
-      accentVariant: _generalDraft.accentVariant,
-      accentSeedColor:
-          _generalDraft.accentSeedColor ??
-          widget.viewModel.config.accentSeedColor,
-      backgroundMode: _generalDraft.backgroundMode,
-      customLightBackgroundColor: _generalDraft.customLightBackgroundColor,
-      clearCustomLightBackgroundColor:
-          _generalDraft.customLightBackgroundColor == null,
-      customDarkBackgroundColor: _generalDraft.customDarkBackgroundColor,
-      clearCustomDarkBackgroundColor:
-          _generalDraft.customDarkBackgroundColor == null,
-      localePreference: _generalDraft.localePreference,
-      uiZoom: _generalDraft.uiZoom,
-      mobileDockConfig: _generalDraft.mobileDockConfig,
-      maxFrameRate: _generalDraft.maxFrameRate,
-      enableStreamPreview: _generalDraft.enableStreamPreview,
-      enableTagAutocomplete: _generalDraft.enableTagAutocomplete,
-      showTagTranslations: _generalDraft.showTagTranslations,
-      showTagCategoryColors: _generalDraft.showTagCategoryColors,
-      enableTagDictionaryAutoUpdate:
-          _generalDraft.enableTagDictionaryAutoUpdate,
-      enableImagePersistence: _generalDraft.enableImagePersistence,
-      maxPersistentImages: _generalDraft.maxPersistentImages,
-      autoSaveImages: _generalDraft.autoSaveImages,
-      androidGalleryExport: _generalDraft.androidGalleryExport,
-      androidExportTreeUri: _generalDraft.androidExportTreeUri,
-      rtxUpscaleScale: _generalDraft.rtxUpscaleScale,
-      comfyUiEnabled: _generalDraft.comfyUiEnabled,
-      comfyUiBaseUrl: _generalDraft.comfyBaseUrlController.text.trim(),
-      comfyUiPromptNodeId: _generalDraft.comfyPromptNodeController.text.trim(),
-      comfyUiResolutionNodeId: _generalDraft.comfyResolutionNodeController.text
+      novelAiKey: _drawingDraft.naiKeyController.text.trim(),
+      anySearchApiKey: _assistantRuntimeDraft.anySearchKeyController.text
           .trim(),
-      comfyUiParamsNodeId: _generalDraft.comfyParamsNodeController.text.trim(),
+      saveDirectory: _drawingDraft.saveDirController.text.trim(),
+      imageSaveTemplate: _drawingDraft.saveTemplateController.text.trim(),
+      opusFreeMode: _drawingDraft.opusFreeMode,
+      themeMode: _appearanceDraft.themeMode,
+      accentMode: _appearanceDraft.accentMode,
+      accentVariant: _appearanceDraft.accentVariant,
+      accentSeedColor:
+          _appearanceDraft.accentSeedColor ??
+          widget.viewModel.config.accentSeedColor,
+      backgroundMode: _appearanceDraft.backgroundMode,
+      customLightBackgroundColor: _appearanceDraft.customLightBackgroundColor,
+      clearCustomLightBackgroundColor:
+          _appearanceDraft.customLightBackgroundColor == null,
+      customDarkBackgroundColor: _appearanceDraft.customDarkBackgroundColor,
+      clearCustomDarkBackgroundColor:
+          _appearanceDraft.customDarkBackgroundColor == null,
+      localePreference: _appearanceDraft.localePreference,
+      uiZoom: _appearanceDraft.uiZoom,
+      mobileDockConfig: _appearanceDraft.mobileDockConfig,
+      maxFrameRate: _appearanceDraft.maxFrameRate,
+      enableStreamPreview: _drawingDraft.enableStreamPreview,
+      enableTagAutocomplete: _librarySearchDraft.enableTagAutocomplete,
+      showTagTranslations: _librarySearchDraft.showTagTranslations,
+      showTagCategoryColors: _librarySearchDraft.showTagCategoryColors,
+      enableTagDictionaryAutoUpdate:
+          _librarySearchDraft.enableTagDictionaryAutoUpdate,
+      enableImagePersistence: _drawingDraft.enableImagePersistence,
+      maxPersistentImages: _drawingDraft.maxPersistentImages,
+      autoSaveImages: _drawingDraft.autoSaveImages,
+      androidGalleryExport: _drawingDraft.androidGalleryExport,
+      androidExportTreeUri: _drawingDraft.androidExportTreeUri,
+      rtxUpscaleScale: _drawingDraft.rtxUpscaleScale,
+      comfyUiEnabled: _drawingDraft.comfyUiEnabled,
+      comfyUiBaseUrl: _drawingDraft.comfyBaseUrlController.text.trim(),
+      comfyUiPromptNodeId: _drawingDraft.comfyPromptNodeController.text.trim(),
+      comfyUiResolutionNodeId: _drawingDraft.comfyResolutionNodeController.text
+          .trim(),
+      comfyUiParamsNodeId: _drawingDraft.comfyParamsNodeController.text.trim(),
       promptSyncEndpoint: _cloudSyncDraft.endpointController.text.trim(),
       promptSyncToken: _cloudSyncDraft.tokenController.text.trim(),
       promptSyncNamespace:
@@ -732,37 +878,36 @@ class _SettingsDialogState extends State<SettingsDialog> {
           .trim(),
       cloudSyncIncludeSessionImages: _cloudSyncDraft.includeSessionImages,
       cloudSyncDailyRequestBudget: _cloudSyncDraft.dailyRequestBudget,
-      semanticSearch: _generalDraft.semanticSearch.toConfig(),
+      semanticSearch: _librarySearchDraft.semanticSearch.toConfig(),
       llmProviders: _modelsDraft.providers,
       activeLlmProviderId: _modelsDraft.selectedProviderId,
       imageEditProviderId: _modelsDraft.imageEditProviderId,
       imageEditModelId: _modelsDraft.imageEditModelId,
       presets: _presetsDraft.presets,
       activePresetId: _presetsDraft.activePresetId,
-      defaultModel: _defaultsDraft.model,
-      defaultSampler: _defaultsDraft.sampler,
-      defaultNoiseSchedule: _defaultsDraft.noiseSchedule,
-      defaultSteps: _defaultsDraft.steps,
-      defaultScale: _defaultsDraft.scale,
-      agentMaxTurns: _defaultsDraft.agentMaxTurns.clamp(1, 100),
-      agentCompactionEnabled: _defaultsDraft.compactionEnabled,
-      agentBackgroundCompaction: _defaultsDraft.backgroundCompaction,
-      agentPersistentImages: _defaultsDraft.persistentImages,
-      agentRetainedHistoryImages: _defaultsDraft.retainedHistoryImages.clamp(
-        0,
-        10,
-      ),
-      compactionProviderId: _defaultsDraft.compactionProviderId,
-      compactionModelId: _defaultsDraft.compactionModelId,
-      inboxOrganizerProviderId: _defaultsDraft.inboxOrganizerProviderId,
-      inboxOrganizerModelId: _defaultsDraft.inboxOrganizerModelId,
-      inboxOrganizerThinkingEffort: _defaultsDraft.inboxOrganizerThinkingEffort,
-      inboxAutoRerunPreview: _defaultsDraft.inboxAutoRerunPreview,
+      defaultModel: _drawingDraft.model,
+      defaultSampler: _drawingDraft.sampler,
+      defaultNoiseSchedule: _drawingDraft.noiseSchedule,
+      defaultSteps: _drawingDraft.steps,
+      defaultScale: _drawingDraft.scale,
+      agentMaxTurns: _assistantRuntimeDraft.agentMaxTurns.clamp(1, 100),
+      agentCompactionEnabled: _assistantRuntimeDraft.compactionEnabled,
+      agentBackgroundCompaction: _assistantRuntimeDraft.backgroundCompaction,
+      agentPersistentImages: _assistantRuntimeDraft.persistentImages,
+      agentRetainedHistoryImages: _assistantRuntimeDraft.retainedHistoryImages
+          .clamp(0, 10),
+      compactionProviderId: _assistantRuntimeDraft.compactionProviderId,
+      compactionModelId: _assistantRuntimeDraft.compactionModelId,
+      inboxOrganizerProviderId: _librarySearchDraft.inboxOrganizerProviderId,
+      inboxOrganizerModelId: _librarySearchDraft.inboxOrganizerModelId,
+      inboxOrganizerThinkingEffort:
+          _librarySearchDraft.inboxOrganizerThinkingEffort,
+      inboxAutoRerunPreview: _librarySearchDraft.inboxAutoRerunPreview,
       inboxOrganizerExcludedCategories:
-          _defaultsDraft.inboxOrganizerExcludedCategories,
-      inboxOrganizerPresetId: _defaultsDraft.inboxOrganizerPresetId,
+          _librarySearchDraft.inboxOrganizerExcludedCategories,
+      inboxOrganizerPresetId: _librarySearchDraft.inboxOrganizerPresetId,
       inboxOrganizerCustomInstructions:
-          _defaultsDraft.inboxOrganizerCustomInstructions,
+          _librarySearchDraft.inboxOrganizerCustomInstructions,
     );
 
     Navigator.of(context).pop(newConfig);
@@ -780,6 +925,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final routeAnimation = _routeCurve ?? kAlwaysCompleteAnimation;
 
+    const topScrollFadeScrim = Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: AppEdgeScrim(
+        side: AppEdgeScrimSide.top,
+        height: 20,
+        stops: [0.0, 0.25, 0.55, 0.82, 1.0],
+        alphas: [1.0, 0.72, 0.35, 0.10, 0.0],
+      ),
+    );
+    final narrowSegmentBar = isNarrow ? _buildHeaderSegmentBar(context) : null;
     final Widget? narrowBody = isNarrow
         ? Stack(
             children: [
@@ -797,11 +954,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         border: Border.all(color: colors.borderSubtle),
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: AppPageStack(
-                        key: ValueKey<int>(_draftGeneration),
-                        index: _activeTabIndex,
-                        itemCount: _tabBuilders.length,
-                        itemBuilder: (context, index) => _tabBuilders[index](),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (narrowSegmentBar != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: narrowSegmentBar,
+                              ),
+                            ),
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                AppPageStack(
+                                  key: ValueKey<int>(_draftGeneration),
+                                  index: _activeTabIndex,
+                                  itemCount: _tabBuilders.length,
+                                  itemBuilder: (context, index) =>
+                                      _tabBuilders[index](),
+                                ),
+                                topScrollFadeScrim,
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -825,11 +1003,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   children: [
                     _buildContentHeader(context, isNarrow: false),
                     Expanded(
-                      child: AppPageStack(
-                        key: ValueKey<int>(_draftGeneration),
-                        index: _activeTabIndex,
-                        itemCount: _tabBuilders.length,
-                        itemBuilder: (context, index) => _tabBuilders[index](),
+                      child: Stack(
+                        children: [
+                          AppPageStack(
+                            key: ValueKey<int>(_draftGeneration),
+                            index: _activeTabIndex,
+                            itemCount: _tabBuilders.length,
+                            itemBuilder: (context, index) =>
+                                _tabBuilders[index](),
+                          ),
+                          topScrollFadeScrim,
+                        ],
                       ),
                     ),
                   ],

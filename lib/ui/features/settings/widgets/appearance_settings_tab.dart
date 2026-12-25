@@ -1,22 +1,11 @@
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
-import 'package:novelai_harness/data/models/image_save_path_models.dart';
-import 'package:novelai_harness/data/models/media_store_models.dart';
-import 'package:novelai_harness/data/models/nai_generation_params.dart';
-import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
-import 'package:novelai_harness/data/models/semantic_search_models.dart';
-import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -26,53 +15,13 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/image_save_template_settings.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/semantic_search_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
-part 'general/general_settings_sections.dart';
-
-/// General 页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
-class GeneralSettingsDraft implements NotifiableSettingsDraft {
-  GeneralSettingsDraft(AppConfig config, {this.onChanged})
-    : naiKeyController = TextEditingController(text: config.novelAiKey),
-      anySearchKeyController = TextEditingController(
-        text: config.anySearchApiKey,
-      ),
-      saveDirController = TextEditingController(text: config.saveDirectory),
-      saveTemplateController = TextEditingController(
-        text: config.imageSaveTemplate,
-      ),
-      _savePreviewContext = ImageSaveContext(
-        params: NaiGenerationParams(
-          prompt: 'sample',
-          model: config.defaultModel,
-          width: config.customWidth,
-          height: config.customHeight,
-          steps: config.defaultSteps,
-          scale: config.defaultScale,
-          sampler: config.defaultSampler,
-          noiseSchedule: config.defaultNoiseSchedule,
-        ),
-        createdAt: DateTime.now(),
-        seed: 123456,
-      ),
-      comfyBaseUrlController = TextEditingController(
-        text: config.comfyUiBaseUrl,
-      ),
-      comfyPromptNodeController = TextEditingController(
-        text: config.comfyUiPromptNodeId,
-      ),
-      comfyResolutionNodeController = TextEditingController(
-        text: config.comfyUiResolutionNodeId,
-      ),
-      comfyParamsNodeController = TextEditingController(
-        text: config.comfyUiParamsNodeId,
-      ),
-      opusFreeMode = config.opusFreeMode,
-      themeMode = config.themeMode,
+/// 外观与界面页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
+class AppearanceSettingsDraft implements NotifiableSettingsDraft {
+  AppearanceSettingsDraft(AppConfig config, {this.onChanged})
+    : themeMode = config.themeMode,
       accentMode = config.accentMode,
       accentVariant = config.accentVariant,
       accentSeedColor = config.accentSeedColor,
@@ -82,192 +31,45 @@ class GeneralSettingsDraft implements NotifiableSettingsDraft {
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
       mobileDockConfig = config.mobileDockConfig,
-      maxFrameRate = config.maxFrameRate,
-      enableStreamPreview = config.enableStreamPreview,
-      enableTagAutocomplete = config.enableTagAutocomplete,
-      showTagTranslations = config.showTagTranslations,
-      showTagCategoryColors = config.showTagCategoryColors,
-      enableTagDictionaryAutoUpdate = config.enableTagDictionaryAutoUpdate,
-      enableImagePersistence = config.enableImagePersistence,
-      maxPersistentImages = config.maxPersistentImages,
-      autoSaveImages = config.autoSaveImages,
-      androidGalleryExport = config.androidGalleryExport,
-      androidExportTreeUri = config.androidExportTreeUri,
-      androidExportFolderName = '',
-      comfyUiEnabled = config.comfyUiEnabled,
-      rtxUpscaleScale = config.rtxUpscaleScale,
-      semanticSearch = SemanticSearchDraft(
-        config.semanticSearch,
-        onChanged: onChanged,
-      ) {
-    for (final controller in _textControllers) {
-      controller.addListener(notifyChanged);
-    }
-  }
+      maxFrameRate = config.maxFrameRate;
 
   final VoidCallback? onChanged;
 
   @override
   void notifyChanged() => onChanged?.call();
 
-  List<TextEditingController> get _textControllers => [
-    naiKeyController,
-    anySearchKeyController,
-    saveDirController,
-    saveTemplateController,
-    comfyBaseUrlController,
-    comfyPromptNodeController,
-    comfyResolutionNodeController,
-    comfyParamsNodeController,
-  ];
-
-  final TextEditingController naiKeyController;
-
-  /// AnySearch 网络搜索 API Key (可选，空 = 匿名访问)
-  final TextEditingController anySearchKeyController;
-  final TextEditingController saveDirController;
-  final TextEditingController saveTemplateController;
-  final ImageSaveContext _savePreviewContext;
-
-  ImageSaveTemplateError? get saveTemplateError =>
-      ImageSavePathService.validate(saveTemplateController.text);
-
-  String get saveTemplatePreview => ImageSavePathService.resolve(
-    saveTemplateController.text,
-    _savePreviewContext,
-  );
-
-  void insertSaveMacro(String macro) {
-    if (macro.isEmpty) return;
-    final value = saveTemplateController.value;
-    final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : value.text.length;
-    saveTemplateController.value = TextEditingValue(
-      text: value.text.replaceRange(start, end, '{$macro}'),
-      selection: TextSelection.collapsed(offset: start + macro.length + 2),
-    );
-  }
-
-  bool opusFreeMode;
-
-  /// ComfyUI 模式：服务地址与目标节点 ID (保存时由 SettingsDialog 聚合)
-  final TextEditingController comfyBaseUrlController;
-  final TextEditingController comfyPromptNodeController;
-  final TextEditingController comfyResolutionNodeController;
-  final TextEditingController comfyParamsNodeController;
-  bool comfyUiEnabled;
-  int rtxUpscaleScale;
-  final SemanticSearchDraft semanticSearch;
-
-  /// 主题模式偏好 (跟随系统/亮色/深色)，保存时由 SettingsDialog 聚合进 AppConfig
   AppThemeModePreference themeMode;
-
-  /// 主题强调色来源 (默认蓝/跟随图片/手动种子)，保存时聚合进 AppConfig
   AppAccentMode accentMode;
-
-  /// MD3 取色方案 (强调色非默认时生效)，保存时聚合进 AppConfig
   AppAccentVariant accentVariant;
-
-  /// 手动模式种子色 (#RRGGBB 文本，null = 未指定)，保存时聚合进 AppConfig
   String? accentSeedColor;
-
-  /// 背景色来源 (默认 Notion / 跟随强调色 / 自定义)，保存时聚合进 AppConfig
   AppBackgroundMode backgroundMode;
-
-  /// 自定义亮色模式背景色 (#RRGGBB，null = 默认暖纸)
   String? customLightBackgroundColor;
-
-  /// 自定义深色模式背景色 (#RRGGBB，null = 默认暗灰)
   String? customDarkBackgroundColor;
-
-  /// 语言偏好 (跟随系统/中文/English)，保存时由 SettingsDialog 聚合进 AppConfig
   AppLocalePreference localePreference;
-
-  /// 全局 UI 缩放 (浏览器式整体缩放)，保存时聚合进 AppConfig
   double uiZoom;
-
-  /// 移动端底部悬浮栏自定义配置（创作入口行为、图标位置与显隐）
   MobileDockConfig mobileDockConfig;
-
-  /// 最大渲染帧率上限 (`0` = 不限制)，保存时聚合进 AppConfig
   int maxFrameRate;
-  bool enableStreamPreview;
-  bool enableTagAutocomplete;
-  bool showTagTranslations;
-  bool showTagCategoryColors;
-  bool enableTagDictionaryAutoUpdate;
-  bool enableImagePersistence;
-  int maxPersistentImages;
-  bool autoSaveImages;
-
-  /// 安卓专用：自动保存的成品同步写入公共图片库 (MediaStore Pictures/NovelAI)
-  bool androidGalleryExport;
-
-  /// 安卓自选导出目录 SAF 树 URI (空 = 未选择，默认 Pictures/NovelAI)
-  String androidExportTreeUri;
-
-  /// 自选目录显示名 (选择器返回后填充，不入库、不持久化)
-  String androidExportFolderName;
-
-  void dispose() {
-    semanticSearch.dispose();
-    for (final controller in _textControllers) {
-      controller.removeListener(notifyChanged);
-      controller.dispose();
-    }
-  }
 }
 
-/// General 页：按逻辑域拆分为独立状态子区块，既梳理选项因果顺序又隔离局部重建：
-/// 1. 外观 (主题 -> 强调色及其子项 -> 背景色及其子项 -> 语言/缩放/帧率)
-/// 2. NovelAI 服务与保护 (凭证 / 流式预览 / Opus 免点保护)
-/// 3. 图片存储与导出 (目录 / 命名模板 / 自动保存 / 持久化上限 / Windows RTX 倍率)
-/// 4. Danbooru 标签补全 (补全开关及其在线语义子项 / 显示偏好 / 词库更新)
-/// 5. 语义检索与重排 (Embedding / Rerank)
-/// 6. 外部服务与同步 (ComfyUI 模式 / 词库云同步 / 网络搜索)
-class GeneralSettingsTab extends StatefulWidget {
-  final GeneralSettingsDraft draft;
-  final SettingsController? controller;
-  final Future<PromptLibraryVectorStats> Function(SemanticSearchConfig config)?
-  loadLibraryVectorStats;
-  final Future<PromptLibraryVectorSyncResult> Function(
-    SemanticSearchConfig config,
-    void Function(int completed, int total) onProgress,
-  )?
-  syncLibraryVectors;
+/// 外观与界面设置页：
+/// 1. 外观与显示 (主题 -> 强调色 -> 背景色 -> 语言 / 界面缩放 / 帧率上限)
+/// 2. 移动端底部栏定制
+class AppearanceSettingsTab extends StatefulWidget {
+  final AppearanceSettingsDraft draft;
 
-  const GeneralSettingsTab({
-    super.key,
-    required this.draft,
-    this.controller,
-    this.loadLibraryVectorStats,
-    this.syncLibraryVectors,
-  });
+  const AppearanceSettingsTab({super.key, required this.draft});
 
   @override
-  State<GeneralSettingsTab> createState() => _GeneralSettingsTabState();
+  State<AppearanceSettingsTab> createState() => _AppearanceSettingsTabState();
 }
 
-class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
-  late final SettingsController _controller;
-  late final bool _ownsController;
+class _AppearanceSettingsTabState extends State<AppearanceSettingsTab> {
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
 
   @override
-  void initState() {
-    super.initState();
-    _ownsController = widget.controller == null;
-    _controller = widget.controller ?? SettingsController();
-  }
-
-  @override
   void dispose() {
     _scrollController.dispose();
-    if (_ownsController) {
-      _controller.dispose();
-    }
     super.dispose();
   }
 
@@ -281,7 +83,7 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 76),
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -294,23 +96,6 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
                   draft.notifyChanged();
                 },
               ),
-              const SizedBox(height: AppSpacing.lg),
-              _NovelAiSection(draft: draft),
-              const SizedBox(height: AppSpacing.lg),
-              _ImageStorageSection(draft: draft, controller: _controller),
-              const SizedBox(height: AppSpacing.lg),
-              _TagAutocompleteSection(draft: draft, controller: _controller),
-              const SizedBox(height: AppSpacing.lg),
-              SemanticSearchSettingsSection(
-                draft: draft.semanticSearch,
-                controller: _controller,
-                loadVectorStats: widget.loadLibraryVectorStats,
-                syncLibraryVectors: widget.syncLibraryVectors,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _ComfyUiSection(draft: draft),
-              const SizedBox(height: AppSpacing.lg),
-              _WebSearchSection(draft: draft),
             ],
           ),
         );
@@ -319,10 +104,9 @@ class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
   }
 }
 
-/// 1. 外观与显示区块：先主题 -> 再强调色(含种子色/方案) -> 再背景色(含跟随强调色/自定义)，
-/// 最后排列语言、界面缩放与帧率上限。
+/// 1. 外观与显示区块
 class _AppearanceSection extends StatefulWidget {
-  final GeneralSettingsDraft draft;
+  final AppearanceSettingsDraft draft;
 
   const _AppearanceSection({required this.draft});
 
@@ -332,7 +116,7 @@ class _AppearanceSection extends StatefulWidget {
 
 class _AppearanceSectionState extends State<_AppearanceSection>
     with SettingsDraftMutateMixin<_AppearanceSection> {
-  GeneralSettingsDraft get _draft => widget.draft;
+  AppearanceSettingsDraft get _draft => widget.draft;
 
   @override
   NotifiableSettingsDraft get settingsDraft => _draft;
@@ -612,52 +396,152 @@ class _AppearanceSectionState extends State<_AppearanceSection>
   }
 }
 
-/// 2. NovelAI 服务与保护区块：凭证、流式预览与 Opus 免点数保护就近聚合
-class _NovelAiSection extends StatefulWidget {
-  final GeneralSettingsDraft draft;
-
-  const _NovelAiSection({required this.draft});
-
-  @override
-  State<_NovelAiSection> createState() => _NovelAiSectionState();
+/// 存储文本 (#RRGGBB) → Color；null/非法返回 null
+Color? _seedColorOf(String? text) {
+  final argb = parseSeedColorText(text);
+  return argb == null ? null : Color(argb);
 }
 
-class _NovelAiSectionState extends State<_NovelAiSection>
-    with SettingsDraftMutateMixin<_NovelAiSection> {
-  GeneralSettingsDraft get _draft => widget.draft;
+/// 种子色色块控件 (点击打开取色器)
+class _AccentSeedSwatch extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  final String? tooltip;
 
-  @override
-  NotifiableSettingsDraft get settingsDraft => _draft;
+  const _AccentSeedSwatch({
+    required this.color,
+    required this.onTap,
+    this.tooltip,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppSectionHeader(title: l10n.settingsSectionNovelaiService),
-        AppSettingTile(
-          title: l10n.settingsApiKeyTitle,
-          control: SettingsKeyField(
-            controller: _draft.naiKeyController,
-            hintText: 'pst-...',
-            fillColor: colors.cardBackground,
+    return Tooltip(
+      message: tooltip ?? context.l10n.settingsAccentSeed,
+      child: AppHoverLift(
+        lift: -1.5,
+        cursor: SystemMouseCursors.click,
+        child: AppTactilePressable(
+          tier: AppTactileTier.micro,
+          onTap: onTap,
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
+          semanticButton: true,
+          child: AnimatedContainer(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.quick,
+            ),
+            curve: AppMotionCurves.smoothOut,
+            width: SettingsMetrics.controlHeight,
+            height: SettingsMetrics.controlHeight,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.borderDefault),
+            ),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: colors.borderDefault),
+                ),
+                child: Icon(
+                  Icons.colorize,
+                  size: 10,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
           ),
         ),
-        AppSettingTile.switchTile(
-          title: l10n.settingsStreamPreviewTitle,
-          value: _draft.enableStreamPreview,
-          onChanged: (val) =>
-              mutateDraft(() => _draft.enableStreamPreview = val),
+      ),
+    );
+  }
+}
+
+/// 自定义背景色行控件：精选预设小色块 + 自定义取色器色块 + 恢复默认按钮
+class _BackgroundColorRow extends StatelessWidget {
+  final Color currentColor;
+  final Color defaultColor;
+  final List<Color> presets;
+  final bool hasCustomValue;
+  final String tooltip;
+  final String resetTooltip;
+  final ValueChanged<Color> onSelectPreset;
+  final VoidCallback onPickCustom;
+  final VoidCallback onReset;
+
+  const _BackgroundColorRow({
+    required this.currentColor,
+    required this.defaultColor,
+    required this.presets,
+    required this.hasCustomValue,
+    required this.tooltip,
+    required this.resetTooltip,
+    required this.onSelectPreset,
+    required this.onPickCustom,
+    required this.onReset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.end,
+      children: [
+        for (final preset in presets)
+          AppTactilePressable(
+            tier: AppTactileTier.micro,
+            onTap: () => onSelectPreset(preset),
+            focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+            semanticButton: true,
+            semanticSelected: currentColor.toARGB32() == preset.toARGB32(),
+            child: AnimatedContainer(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.quick,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: preset,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(
+                  color: currentColor.toARGB32() == preset.toARGB32()
+                      ? colors.primary
+                      : colors.borderDefault,
+                  width: currentColor.toARGB32() == preset.toARGB32()
+                      ? 2.0
+                      : 1.0,
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(width: 2),
+        _AccentSeedSwatch(
+          color: currentColor,
+          tooltip: tooltip,
+          onTap: onPickCustom,
         ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(title: l10n.settingsSectionProtection),
-        AppSettingTile.switchTile(
-          title: l10n.settingsOpusTitle,
-          value: _draft.opusFreeMode,
-          onChanged: (val) => mutateDraft(() => _draft.opusFreeMode = val),
-        ),
+        if (hasCustomValue &&
+            currentColor.toARGB32() != defaultColor.toARGB32())
+          AppIconButton(
+            icon: Icons.refresh_rounded,
+            size: SettingsMetrics.controlHeight,
+            iconSize: 16,
+            radius: AppRadius.md,
+            variant: AppIconButtonVariant.ghost,
+            tooltip: resetTooltip,
+            onPressed: onReset,
+          ),
       ],
     );
   }

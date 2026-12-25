@@ -6595,4 +6595,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeyFieldHideTooltip => 'Hide key';
+
+  @override
+  String get settingsGroupCreation => 'Creation';
+
+  @override
+  String get settingsGroupAssistant => 'Assistant';
+
+  @override
+  String get settingsGroupApp => 'App';
+
+  @override
+  String get settingsTabDrawing => 'Drawing';
+
+  @override
+  String get settingsTabLibrarySearch => 'Library & Search';
+
+  @override
+  String get settingsTabAssistant => 'Assistant';
+
+  @override
+  String get settingsTabAppearance => 'Appearance';
+
+  @override
+  String get drawingSegmentEngine => 'Engine & Params';
+
+  @override
+  String get drawingSegmentStorage => 'Storage & Export';
+
+  @override
+  String get librarySegmentTagsAndSemantic => 'Tags & Semantic';
+
+  @override
+  String get librarySegmentOrganizer => 'Inbox Organizer';
+
+  @override
+  String get assistantSegmentPresets => 'Presets';
+
+  @override
+  String get assistantSegmentRuntime => 'Runtime & Context';
 }

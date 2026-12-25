@@ -77,7 +77,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
           controller: _scrollController,
           slivers: [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 0),
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
               sliver: SliverToBoxAdapter(child: _buildHeaderSections(l10n)),
             ),
             SliverPadding(

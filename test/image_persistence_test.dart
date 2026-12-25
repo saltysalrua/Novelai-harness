@@ -8,7 +8,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/drawing_settings_tab.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -359,22 +359,21 @@ void main() {
     );
   });
 
-  group('GeneralSettingsTab & SettingsDialog UI Tests', () {
+  group('DrawingSettingsTab & SettingsDialog UI Tests', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    testWidgets('GeneralSettingsTab renders persistence switch and dropdown', (
+    testWidgets('DrawingSettingsTab renders persistence switch and dropdown', (
       tester,
     ) async {
-      // 设置页新增「主题模式」分组后页面更长，放大测试表面避免
-      // DropdownButton 菜单超出 600px 默认视口 (menuLimits 断言崩溃)
       await tester.binding.setSurfaceSize(const Size(900, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final draft = GeneralSettingsDraft(
+      final draft = DrawingSettingsDraft(
         const AppConfig(enableImagePersistence: true, maxPersistentImages: 50),
       );
+      addTearDown(draft.dispose);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -387,8 +386,9 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: GeneralSettingsTab(draft: draft),
+            body: DrawingSettingsTab(
+              draft: draft,
+              initialSegment: DrawingSettingsSegment.storage,
             ),
           ),
         ),
@@ -420,8 +420,9 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: GeneralSettingsTab(draft: draft),
+            body: DrawingSettingsTab(
+              draft: draft,
+              initialSegment: DrawingSettingsSegment.storage,
             ),
           ),
         ),
@@ -432,13 +433,14 @@ void main() {
     });
 
     testWidgets(
-      'GeneralSettingsDraft and SettingsDialog save persistence settings',
+      'DrawingSettingsDraft and SettingsDialog save persistence settings',
       (tester) async {
         final config = const AppConfig(
           enableImagePersistence: true,
           maxPersistentImages: 50,
         );
-        final draft = GeneralSettingsDraft(config);
+        final draft = DrawingSettingsDraft(config);
+        addTearDown(draft.dispose);
         expect(draft.enableImagePersistence, isTrue);
         expect(draft.maxPersistentImages, equals(50));
 

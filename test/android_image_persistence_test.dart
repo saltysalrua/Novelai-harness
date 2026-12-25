@@ -9,7 +9,7 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/general_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/drawing_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -225,14 +225,19 @@ void main() {
 
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets('设置页目录入口遵循平台存储能力（$platform）', (tester) async {
-      final draft = GeneralSettingsDraft(AppConfig(saveDirectory: defaultPath));
+      final draft = DrawingSettingsDraft(AppConfig(saveDirectory: defaultPath));
       addTearDown(draft.dispose);
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: GeneralSettingsTab(draft: draft)),
+          home: Scaffold(
+            body: DrawingSettingsTab(
+              draft: draft,
+              initialSegment: DrawingSettingsSegment.storage,
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();

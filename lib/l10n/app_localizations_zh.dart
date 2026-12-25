@@ -6201,4 +6201,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsKeyFieldHideTooltip => '隐藏密钥';
+
+  @override
+  String get settingsGroupCreation => '创作';
+
+  @override
+  String get settingsGroupAssistant => '助手';
+
+  @override
+  String get settingsGroupApp => '应用';
+
+  @override
+  String get settingsTabDrawing => '绘画';
+
+  @override
+  String get settingsTabLibrarySearch => '词库与检索';
+
+  @override
+  String get settingsTabAssistant => '助手';
+
+  @override
+  String get settingsTabAppearance => '外观与界面';
+
+  @override
+  String get drawingSegmentEngine => '引擎与参数';
+
+  @override
+  String get drawingSegmentStorage => '存储与导出';
+
+  @override
+  String get librarySegmentTagsAndSemantic => '标签与语义';
+
+  @override
+  String get librarySegmentOrganizer => '词库整理';
+
+  @override
+  String get assistantSegmentPresets => '预设';
+
+  @override
+  String get assistantSegmentRuntime => '运行与上下文';
 }
