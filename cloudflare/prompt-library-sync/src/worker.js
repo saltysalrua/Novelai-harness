@@ -66,27 +66,17 @@ export async function handleRequest(request, env) {
     return handleBlobGc(env);
   }
 
-  const imageMatch = path.match(/^\/api\/images\/([a-fA-F0-9]{64})$/);
-  if (imageMatch) {
+  const blobRouteMatch = path.match(
+    /^\/api\/(images|blobs)\/([a-fA-F0-9]{64})$/,
+  );
+  if (blobRouteMatch) {
+    const isImageEndpoint = blobRouteMatch[1] === 'images';
+    const hash = blobRouteMatch[2];
     if (request.method === 'PUT') {
-      return handleBlobPut(imageMatch[1], request, env, {
-        isImageEndpoint: true,
-      });
+      return handleBlobPut(hash, request, env, { isImageEndpoint });
     }
     if (request.method === 'GET') {
-      return handleBlobGet(imageMatch[1], env);
-    }
-  }
-
-  const blobMatch = path.match(/^\/api\/blobs\/([a-fA-F0-9]{64})$/);
-  if (blobMatch) {
-    if (request.method === 'PUT') {
-      return handleBlobPut(blobMatch[1], request, env, {
-        isImageEndpoint: false,
-      });
-    }
-    if (request.method === 'GET') {
-      return handleBlobGet(blobMatch[1], env);
+      return handleBlobGet(hash, env);
     }
   }
 

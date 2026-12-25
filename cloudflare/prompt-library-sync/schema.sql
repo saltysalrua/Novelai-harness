@@ -86,3 +86,6 @@ CREATE TABLE IF NOT EXISTS sync_image_chunks (
   created_at TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (hash, chunk_index)
 );
+
+CREATE INDEX IF NOT EXISTS idx_sync_image_chunks_created_at_hash
+  ON sync_image_chunks (created_at, hash);

@@ -240,14 +240,20 @@ test('multi-batch blob PUT survives concurrent GC and rejects incomplete commit 
   assert.equal(getRes2.status, 404);
 });
 
-test('ensureSchema auto-migrates legacy sync_image_chunks tables missing created_at', async () => {
-  const legacySchemaSql = schemaSql.replace(
-    "  created_at TEXT NOT NULL DEFAULT '',\n",
-    '',
-  );
+test('ensureSchema auto-migrates legacy sync_image_chunks tables missing created_at and covering index', async () => {
+  const legacySchemaSql = schemaSql
+    .replace("  created_at TEXT NOT NULL DEFAULT '',\n", '')
+    .replace(
+      /\nCREATE INDEX IF NOT EXISTS idx_sync_image_chunks_created_at_hash\n\s+ON sync_image_chunks \(created_at, hash\);\n?/,
+      '\n',
+    );
   assert.ok(
     !legacySchemaSql.includes("created_at TEXT NOT NULL DEFAULT ''"),
     'expected legacy schema fixture without sync_image_chunks.created_at',
+  );
+  assert.ok(
+    !legacySchemaSql.includes('idx_sync_image_chunks_created_at_hash'),
+    'expected legacy schema fixture without idx_sync_image_chunks_created_at_hash',
   );
   const db = createD1Mock(legacySchemaSql);
   const env = makeEnv(db);
@@ -274,6 +280,150 @@ test('ensureSchema auto-migrates legacy sync_image_chunks tables missing created
     )
     .get(hash);
   assert.ok(typeof row?.created_at === 'string' && row.created_at.length > 0);
+
+  const indexes = db._sqlite
+    .prepare('PRAGMA index_list(sync_image_chunks)')
+    .all();
+  assert.ok(
+    indexes.some((idx) => idx.name === 'idx_sync_image_chunks_created_at_hash'),
+    'expected ensureSchema to create idx_sync_image_chunks_created_at_hash',
+  );
+});
+
+test('GC orphan chunk DELETE uses covering index and filtered GC skips non-blob rows while keeping referenced blobs', async () => {
+  const db = createD1Mock();
+  const env = makeEnv(db);
+
+  const planRows = db._sqlite
+    .prepare(
+      `EXPLAIN QUERY PLAN
+       DELETE FROM sync_image_chunks
+        WHERE created_at < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM sync_images WHERE sync_images.hash = sync_image_chunks.hash
+          )`,
+    )
+    .all('2026-01-01T00:00:00.000Z');
+  const planText = planRows.map((r) => String(r.detail || '')).join('\n');
+  assert.ok(
+    planText.includes(
+      'USING COVERING INDEX idx_sync_image_chunks_created_at_hash',
+    ),
+    `expected covering index in EXPLAIN QUERY PLAN, got:\n${planText}`,
+  );
+
+  // Upload 3 blobs: one referenced by an entry, one referenced by a document, one unreferenced
+  const entryBlob = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 10, 20,
+  ]);
+  const docBlob = new TextEncoder().encode('{"doc":"blob"}');
+  const orphanBlob = new TextEncoder().encode('orphan-blob');
+  const entryHash = await sha256Hex(entryBlob);
+  const docHash = await sha256Hex(docBlob);
+  const orphanHash = await sha256Hex(orphanBlob);
+
+  for (const [hash, body, contentType] of [
+    [entryHash, entryBlob, 'image/png'],
+    [docHash, docBlob, 'application/json'],
+    [orphanHash, orphanBlob, 'application/octet-stream'],
+  ]) {
+    const res = await handleRequest(
+      authedRequest(`/api/blobs/${hash}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body,
+      }),
+      env,
+    );
+    assert.equal(res.status, 200);
+  }
+
+  // Push both blob-bearing and non-blob entries/documents
+  const pushRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'gc-filter',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'entry_with_blob',
+              title: 'With Preview',
+              category: '角色',
+              prompt: '1girl',
+              previewHash: entryHash,
+              previewExt: 'png',
+              createdAt: '2026-12-10T00:00:00.000Z',
+              updatedAt: '2026-12-10T00:00:00.000Z',
+            },
+            {
+              id: 'entry_without_blob',
+              title: 'No Blob',
+              category: '角色',
+              prompt: '1boy',
+              createdAt: '2026-12-10T00:00:00.000Z',
+              updatedAt: '2026-12-10T00:00:00.000Z',
+            },
+          ],
+        },
+        documents: {
+          preferences: [
+            {
+              docKey: 'doc_with_blob',
+              payload: { ok: true },
+              blobHashes: [docHash],
+              updatedAt: '2026-12-10T00:00:00.000Z',
+            },
+            {
+              docKey: 'doc_without_blob',
+              payload: { ok: true },
+              blobHashes: [],
+              updatedAt: '2026-12-10T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(pushRes.status, 200);
+
+  // Also insert a legacy document row with empty blob_hashes_json
+  db._sqlite
+    .prepare(
+      `INSERT INTO sync_documents (namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, 1)`,
+    )
+    .run(
+      'gc-filter',
+      'preferences',
+      'doc_empty_blob_json',
+      '{}',
+      '',
+      '2026-12-10T00:00:00.000Z',
+    );
+
+  const gcRes = await (
+    await handleRequest(authedRequest('/api/blobs/gc', { method: 'POST' }), env)
+  ).json();
+  assert.equal(gcRes.ok, true);
+  assert.equal(gcRes.deletedBlobs, 1);
+
+  assert.equal(
+    (await handleRequest(authedRequest(`/api/blobs/${entryHash}`), env)).status,
+    200,
+  );
+  assert.equal(
+    (await handleRequest(authedRequest(`/api/blobs/${docHash}`), env)).status,
+    200,
+  );
+  assert.equal(
+    (await handleRequest(authedRequest(`/api/blobs/${orphanHash}`), env))
+      .status,
+    404,
+  );
 });
 
 test('enforces blob MIME allowlist and hardened download headers on write, read, and legacy D1 rows', async () => {

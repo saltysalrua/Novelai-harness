@@ -8,9 +8,9 @@
     "deploy": "wrangler deploy",
     "db:init:local": "wrangler d1 execute prompt_library_sync --local --file=./schema.sql",
     "db:init:remote": "wrangler d1 execute prompt_library_sync --remote --file=./schema.sql",
-    "format": "biome format --write src test",
-    "format:check": "biome format src test",
-    "check": "biome check src test",
+    "format": "biome format --write src test biome.json package.json",
+    "format:check": "biome format src test biome.json package.json",
+    "check": "biome check src test biome.json package.json",
     "test": "node --test"
   },
   "devDependencies": {
