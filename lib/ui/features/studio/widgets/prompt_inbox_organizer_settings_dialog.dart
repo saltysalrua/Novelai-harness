@@ -13,8 +13,8 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/prompt_organizer_category_selector.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_category_selector.dart';
 
 /// 待整理区后台整理配置弹窗（模型选择 + 分离后自动重跑预览图开关）
 class PromptInboxOrganizerSettingsDialog extends StatefulWidget {

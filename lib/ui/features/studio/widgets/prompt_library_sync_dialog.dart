@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -16,7 +17,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 格式化一次词库云同步的结果摘要文案
@@ -84,10 +84,14 @@ class PromptLibrarySyncDialog extends StatefulWidget {
     BuildContext context, {
     required StudioViewModel viewModel,
   }) {
+    final settingsLauncher = SettingsLauncherScope.maybeOf(context);
     return AppDialogScaffold.show<void>(
       context: context,
       barrierDismissible: !viewModel.library.isSyncing,
-      builder: (ctx) => PromptLibrarySyncDialog(viewModel: viewModel),
+      builder: (ctx) => SettingsLauncherScope(
+        launcher: settingsLauncher,
+        child: PromptLibrarySyncDialog(viewModel: viewModel),
+      ),
     );
   }
 
@@ -485,11 +489,12 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             onPressed: syncing
                 ? null
                 : () {
+                    final launcher = SettingsLauncherScope.maybeOf(context);
                     Navigator.of(context).pop();
-                    SettingsDialog.show(
+                    launcher?.call(
                       context,
-                      widget.viewModel,
-                      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                      widget.viewModel.settingsHost,
+                      initialTabIndex: kCloudSyncSettingsTabIndex,
                     );
                   },
           ),

@@ -5,6 +5,7 @@ import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -19,7 +20,6 @@ import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_diff_dialo
 import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'cloud_sync/cloud_sync_maintenance_section.dart';
 part 'cloud_sync/cloud_sync_scopes_section.dart';
@@ -27,7 +27,7 @@ part 'cloud_sync/cloud_sync_settings_draft.dart';
 
 /// 设置 → 云同步 独立页面 (Cloudflare Workers + D1 全域批量同步中心)
 class CloudSyncSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final CloudSyncSettingsDraft draft;
 
   const CloudSyncSettingsTab({

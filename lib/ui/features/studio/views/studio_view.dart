@@ -7,6 +7,7 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -20,7 +21,6 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_narrow_layout.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_pending_prompt_coordinator.dart';
@@ -38,10 +38,13 @@ part 'studio_view_mobile_chrome.dart';
 part 'studio_view_shortcuts.dart';
 
 class StudioView extends StatefulWidget {
-  const StudioView({super.key, this.initialConfig});
+  const StudioView({super.key, this.initialConfig, this.settingsLauncher});
 
   /// 由 main() 预加载好的全局配置，透传给 ViewModel 避免冷启动重复反序列化。
   final AppConfig? initialConfig;
+
+  /// 由应用根部注入的设置页启动器（隔离 studio 对 settings_dialog.dart 的直接依赖）。
+  final SettingsLauncher? settingsLauncher;
 
   /// 宽屏三栏工作台的最小可用宽度 (窄屏双层布局与宽屏三栏布局的唯一切换断点)。
   ///
@@ -218,83 +221,89 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     final isLibraryTab =
         _viewModel.layout.activeSidebarTab == StudioSidebarTab.library;
 
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.escape): _handleGlobalEsc,
-        // Ctrl+O 改由 _handleGlobalKeyEvents (HardwareKeyboard 优先分发)
-        // 统一处理，避免焦点链漏派
-      },
-      child: Focus(
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow =
-                constraints.maxWidth < StudioView.wideLayoutMinWidth;
-            _isNarrowViewport = isNarrow;
-            // 仅在宽窄断点切换或外层 Shell 重建时重新构建三栏/窄屏骨架，
-            // 窗口拖动缩放时不于 LAYOUT 阶段同步重建整棵工作台树。
-            if (_cachedLayoutBody != null &&
-                _cachedIsNarrow == isNarrow &&
-                _cachedOuterBuildSeq == _outerBuildSeq) {
-              return _cachedLayoutBody!;
-            }
-            _cachedIsNarrow = isNarrow;
-            _cachedOuterBuildSeq = _outerBuildSeq;
-            // 系统返回键 (Android 手势/物理键) 先在层内消费，无可消费层时交还系统。
-            // canPop 由判态驱动：无层内动作时保持 true，交由系统正常退出/回桌面。
-            final showCustomTitleBar =
-                kIsWeb || defaultTargetPlatform != TargetPlatform.macOS;
-            final isDesktop =
-                !kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.windows ||
-                    defaultTargetPlatform == TargetPlatform.linux ||
-                    defaultTargetPlatform == TargetPlatform.macOS);
-            final bannerTop = !isNarrow
-                ? (showCustomTitleBar ? 46.0 : 12.0)
-                : (isDesktop ? 42.0 : 50.0);
-            final bannerWidth = math.min(
-              360.0,
-              (constraints.maxWidth - 24).clamp(220.0, 360.0).toDouble(),
-            );
+    return SettingsLauncherScope(
+      launcher: widget.settingsLauncher,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): _handleGlobalEsc,
+          // Ctrl+O 改由 _handleGlobalKeyEvents (HardwareKeyboard 优先分发)
+          // 统一处理，避免焦点链漏派
+        },
+        child: Focus(
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow =
+                  constraints.maxWidth < StudioView.wideLayoutMinWidth;
+              _isNarrowViewport = isNarrow;
+              // 仅在宽窄断点切换或外层 Shell 重建时重新构建三栏/窄屏骨架，
+              // 窗口拖动缩放时不于 LAYOUT 阶段同步重建整棵工作台树。
+              if (_cachedLayoutBody != null &&
+                  _cachedIsNarrow == isNarrow &&
+                  _cachedOuterBuildSeq == _outerBuildSeq) {
+                return _cachedLayoutBody!;
+              }
+              _cachedIsNarrow = isNarrow;
+              _cachedOuterBuildSeq = _outerBuildSeq;
+              // 系统返回键 (Android 手势/物理键) 先在层内消费，无可消费层时交还系统。
+              // canPop 由判态驱动：无层内动作时保持 true，交由系统正常退出/回桌面。
+              final showCustomTitleBar =
+                  kIsWeb || defaultTargetPlatform != TargetPlatform.macOS;
+              final isDesktop =
+                  !kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.windows ||
+                      defaultTargetPlatform == TargetPlatform.linux ||
+                      defaultTargetPlatform == TargetPlatform.macOS);
+              final bannerTop = !isNarrow
+                  ? (showCustomTitleBar ? 46.0 : 12.0)
+                  : (isDesktop ? 42.0 : 50.0);
+              final bannerWidth = math.min(
+                360.0,
+                (constraints.maxWidth - 24).clamp(220.0, 360.0).toDouble(),
+              );
 
-            return _cachedLayoutBody = PopScope(
-              canPop: !_hasSystemBackAction(isNarrow: isNarrow),
-              onPopInvokedWithResult: (didPop, _) {
-                if (didPop) return;
-                _handleSystemBack(isNarrow: isNarrow);
-              },
-              child: Scaffold(
-                // 不在此处读取 context.colors 写死到 _cachedLayoutBody，
-                // 直接沿用 ThemeData.scaffoldBackgroundColor，切换配色时随主题同步刷新。
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    isNarrow
-                        ? _buildNarrowLayout(
-                            context,
-                            isLibraryTab: isLibraryTab,
-                          )
-                        : _buildWideLayout(context, isLibraryTab: isLibraryTab),
-                    Positioned(
-                      top: bannerTop,
-                      right: 12,
-                      child: SafeArea(
-                        bottom: false,
-                        left: false,
-                        child: AppBannerStack(
-                          key: const Key('studio_floating_banner_stack'),
-                          controller: _viewModel.bannerController,
-                          stackFromTop: true,
-                          width: bannerWidth,
-                          itemExtent: 76.0,
+              return _cachedLayoutBody = PopScope(
+                canPop: !_hasSystemBackAction(isNarrow: isNarrow),
+                onPopInvokedWithResult: (didPop, _) {
+                  if (didPop) return;
+                  _handleSystemBack(isNarrow: isNarrow);
+                },
+                child: Scaffold(
+                  // 不在此处读取 context.colors 写死到 _cachedLayoutBody，
+                  // 直接沿用 ThemeData.scaffoldBackgroundColor，切换配色时随主题同步刷新。
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      isNarrow
+                          ? _buildNarrowLayout(
+                              context,
+                              isLibraryTab: isLibraryTab,
+                            )
+                          : _buildWideLayout(
+                              context,
+                              isLibraryTab: isLibraryTab,
+                            ),
+                      Positioned(
+                        top: bannerTop,
+                        right: 12,
+                        child: SafeArea(
+                          bottom: false,
+                          left: false,
+                          child: AppBannerStack(
+                            key: const Key('studio_floating_banner_stack'),
+                            controller: _viewModel.bannerController,
+                            stackFromTop: true,
+                            width: bannerWidth,
+                            itemExtent: 76.0,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -362,7 +371,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
         ),
         onOpenCloudSync: () =>
             CloudSyncQuickDialog.show(context, viewModel: _viewModel),
-        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+        onOpenSettings: () =>
+            SettingsLauncherScope.open(context, _viewModel.settingsHost),
       ),
       stageIndicator: _MobileStageIndicator(
         controller: _mobilePageController,
@@ -385,7 +395,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       ),
       libraryHeader: _MobileLibraryOverlayHeader(
         onBack: _closeMobileLibrary,
-        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+        onOpenSettings: () =>
+            SettingsLauncherScope.open(context, _viewModel.settingsHost),
       ),
       onMobilePageSettled: _onMobilePageSettled,
       onOpenMobileInpaintFromStage: _openMobileInpaintFromStage,

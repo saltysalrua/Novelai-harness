@@ -7,6 +7,8 @@ import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -32,7 +34,6 @@ import 'package:novelai_harness/ui/features/settings/widgets/image_save_template
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'settings_dialog_dirty_checks.dart';
 part 'settings_dialog_layout.dart';
@@ -43,11 +44,11 @@ part 'settings_dialog_layout.dart';
 /// AppPageStack 首次激活时懒构建标签页，轻量过渡并保留输入与滚动状态；
 /// 仅在检测到未保存更改时于右下角浮现「放弃更改 / 保存设置」胶囊条。
 class SettingsDialog extends StatefulWidget {
-  static const int cloudSyncTabIndex = 6;
+  static const int cloudSyncTabIndex = kCloudSyncSettingsTabIndex;
   static const double _expandedStudioCardLeftInset = 68.0;
   static const double _collapsedStudioCardLeftInset = 8.0;
 
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final int initialTabIndex;
   final SettingsController? controller;
 
@@ -68,13 +69,13 @@ class SettingsDialog extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context,
-    StudioViewModel viewModel, {
+    SettingsHost viewModel, {
     int initialTabIndex = 0,
   }) async {
     Tooltip.dismissAllToolTips();
     bool isStudioLeftCollapsed = false;
     try {
-      isStudioLeftCollapsed = viewModel.layout.isLeftSidebarCollapsed;
+      isStudioLeftCollapsed = viewModel.isStudioLeftSidebarCollapsed;
     } on NoSuchMethodError {
       // 极简测试替身未实现 layout 时保持默认展开位置
     }
@@ -288,9 +289,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
         draft: _generalDraft,
         controller: _settingsController,
         loadLibraryVectorStats: (cfg) =>
-            widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
-        syncLibraryVectors: (cfg, onProgress) => widget.viewModel.library
-            .syncVectorIndexNow(overrideConfig: cfg, onProgress: onProgress),
+            widget.viewModel.getLibraryVectorIndexStats(overrideConfig: cfg),
+        syncLibraryVectors: (cfg, onProgress) =>
+            widget.viewModel.syncLibraryVectorIndexNow(
+              overrideConfig: cfg,
+              onProgress: onProgress,
+            ),
       ),
       () => ModelsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),

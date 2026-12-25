@@ -181,6 +181,47 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     return '$ratioText · ${mp.toStringAsFixed(2)}MP';
   }
 
+  void _handlePadTapUp(TapUpDetails details, Offset origin, double side) {
+    final pos = details.localPosition;
+    final handles = _getHandles(origin, side);
+    if (_hit(pos, handles.corner, 18) ||
+        _hit(pos, handles.top, 16) ||
+        _hit(pos, handles.right, 16)) {
+      return;
+    }
+    _handlePos(pos, origin, side, 'corner');
+  }
+
+  void _handlePadPanDown(DragDownDetails details, Offset origin, double side) {
+    final pos = details.localPosition;
+    final hd = _getHandles(origin, side);
+    if (_hit(pos, hd.corner, 18)) {
+      _dragMode = 'corner';
+      _previewNotifier.value = (
+        width: _width,
+        height: _height,
+        isDragging: true,
+      );
+    } else if (_hit(pos, hd.top, 16)) {
+      _dragMode = 'top';
+      _previewNotifier.value = (
+        width: _width,
+        height: _height,
+        isDragging: true,
+      );
+    } else if (_hit(pos, hd.right, 16)) {
+      _dragMode = 'right';
+      _previewNotifier.value = (
+        width: _width,
+        height: _height,
+        isDragging: true,
+      );
+    } else {
+      _dragMode = 'corner';
+      _handlePos(pos, origin, side, _dragMode!);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -189,7 +230,6 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 标题行与 Opus 免费徽章
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -210,337 +250,43 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
           ],
         ),
         const SizedBox(height: 8),
-
-        // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮 (仅在预览尺寸变化时局部刷新)
-        ValueListenableBuilder<({int width, int height, bool isDragging})>(
-          valueListenable: _previewNotifier,
-          builder: (context, preview, _) {
-            final category = ResolutionCategory.fromDimensions(
-              preview.width,
-              preview.height,
-            );
-            final orientation = ResolutionOrientation.fromDimensions(
-              preview.width,
-              preview.height,
-            );
-            return Row(
-              children: [
-                // 官方预设分类下拉框
-                Expanded(
-                  child: AppDropdown<ResolutionCategory>.simple(
-                    value: category,
-                    items: ResolutionCategory.values,
-                    labelOf: (cat) => cat.label,
-                    iconOf: (cat) => Icons.aspect_ratio_rounded,
-                    onChanged: (cat) {
-                      if (cat != ResolutionCategory.custom) {
-                        var targetOrientation = orientation;
-                        if (!ResolutionPresetHelper.supportsSquare(cat) &&
-                            targetOrientation == ResolutionOrientation.square) {
-                          targetOrientation = ResolutionOrientation.landscape;
-                        }
-                        final (w, h) = ResolutionPresetHelper.getDimensions(
-                          cat,
-                          targetOrientation,
-                        );
-                        _applyDimensions(w, h);
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 6),
-
-                // 方向按键组：横屏 / 竖屏 / 正方形 (38x38 舒适可点击尺寸)
-                _buildOrientationButton(
-                  icon: Icons.crop_landscape_rounded,
-                  tooltip: l10n.resolutionOrientationLandscape,
-                  isSelected: orientation == ResolutionOrientation.landscape,
-                  onTap: () {
-                    final cat = category == ResolutionCategory.custom
-                        ? ResolutionCategory.normal
-                        : category;
-                    final (w, h) = ResolutionPresetHelper.getDimensions(
-                      cat,
-                      ResolutionOrientation.landscape,
-                    );
-                    _applyDimensions(w, h);
-                  },
-                ),
-                const SizedBox(width: 4),
-                _buildOrientationButton(
-                  icon: Icons.crop_portrait_rounded,
-                  tooltip: l10n.resolutionOrientationPortrait,
-                  isSelected: orientation == ResolutionOrientation.portrait,
-                  onTap: () {
-                    final cat = category == ResolutionCategory.custom
-                        ? ResolutionCategory.normal
-                        : category;
-                    final (w, h) = ResolutionPresetHelper.getDimensions(
-                      cat,
-                      ResolutionOrientation.portrait,
-                    );
-                    _applyDimensions(w, h);
-                  },
-                ),
-                const SizedBox(width: 4),
-                _buildOrientationButton(
-                  icon: Icons.crop_square_rounded,
-                  tooltip: ResolutionPresetHelper.supportsSquare(category)
-                      ? l10n.resolutionOrientationSquare
-                      : l10n.resolutionOrientationSquareDisabled,
-                  isSelected: orientation == ResolutionOrientation.square,
-                  onTap: ResolutionPresetHelper.supportsSquare(category)
-                      ? () {
-                          final cat = category == ResolutionCategory.custom
-                              ? ResolutionCategory.normal
-                              : category;
-                          final (w, h) = ResolutionPresetHelper.getDimensions(
-                            cat,
-                            ResolutionOrientation.square,
-                          );
-                          _applyDimensions(w, h);
-                        }
-                      : null,
-                ),
-                const SizedBox(width: 4),
-
-                // 宽高快速交换按钮
-                AppIconButton(
-                  icon: Icons.swap_horiz_rounded,
-                  tooltip: l10n.resolutionSwapTooltip,
-                  size: 38,
-                  iconSize: 18,
-                  onPressed: _swapDimensions,
-                ),
-              ],
-            );
-          },
+        _ResolutionPresetBar(
+          previewNotifier: _previewNotifier,
+          onApplyDimensions: _applyDimensions,
+          onSwapDimensions: _swapDimensions,
         ),
         const SizedBox(height: 8),
-
-        // 控制块 2：与控制块 1 紧邻放置的直接数值输入行 (高度 36，填满整行)
-        Row(
-          children: [
-            // 宽度输入框 (带前缀 'W')
-            Expanded(
-              child: _DimensionInputField(
-                prefix: 'W',
-                controller: _widthController,
-                focusNode: _widthFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.width;
-                  _applyDimensions(parsed, widget.height);
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                '×',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            // 高度输入框 (带前缀 'H')
-            Expanded(
-              child: _DimensionInputField(
-                prefix: 'H',
-                controller: _heightController,
-                focusNode: _heightFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.height;
-                  _applyDimensions(widget.width, parsed);
-                },
-              ),
-            ),
-            const SizedBox(width: 6),
-
-            // 比例与像素总量徽章 (独立监听预览尺寸，避免拖拽重建整行输入框)
-            AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.mutedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderDefault),
-              ),
-              child:
-                  ValueListenableBuilder<
-                    ({int width, int height, bool isDragging})
-                  >(
-                    valueListenable: _previewNotifier,
-                    builder: (context, preview, _) {
-                      final label = _computeRatioAndMp(
-                        preview.width,
-                        preview.height,
-                      );
-                      final style = TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                        fontFamily: 'monospace',
-                      );
-                      if (preview.isDragging) {
-                        return Text(label, style: style);
-                      }
-                      return AppTextSwap(
-                        text: label,
-                        enableBlur: false,
-                        alignment: Alignment.center,
-                        style: style,
-                      );
-                    },
-                  ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // 3. 位于两个控制行下方的完整 2D 交互画板 (1:1 正方形开阔画布)
-        AspectRatio(
-          aspectRatio: 1.0,
-          child: Container(
-            decoration: BoxDecoration(
-              color: colors.mutedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.borderDefault),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = constraints.biggest;
-                const margin = 6.0;
-                final side = min(
-                  size.width - margin * 2,
-                  size.height - margin * 2,
-                );
-                final origin = Offset(
-                  (size.width - side) / 2,
-                  size.height - (size.height - side) / 2,
-                );
-
-                return AppPanGestureRegion(
-                  key: const ValueKey('resolution_pan_surface'),
-                  onTapUp: (details) {
-                    final pos = details.localPosition;
-                    final handles = _getHandles(origin, side);
-                    if (_hit(pos, handles.corner, 18) ||
-                        _hit(pos, handles.top, 16) ||
-                        _hit(pos, handles.right, 16)) {
-                      return;
-                    }
-                    _handlePos(pos, origin, side, 'corner');
-                  },
-                  onPanDown: (details) {
-                    final pos = details.localPosition;
-                    final hd = _getHandles(origin, side);
-                    if (_hit(pos, hd.corner, 18)) {
-                      _dragMode = 'corner';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else if (_hit(pos, hd.top, 16)) {
-                      _dragMode = 'top';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else if (_hit(pos, hd.right, 16)) {
-                      _dragMode = 'right';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else {
-                      _dragMode = 'corner';
-                      _handlePos(pos, origin, side, _dragMode!);
-                    }
-                  },
-                  onPanUpdate: (details) {
-                    if (_dragMode != null) {
-                      _handlePos(
-                        details.localPosition,
-                        origin,
-                        side,
-                        _dragMode!,
-                      );
-                    }
-                  },
-                  onPanEnd: (_) => _finishDrag(),
-                  onPanCancel: () => _finishDrag(cancelled: true),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          size: size,
-                          isComplex: true,
-                          painter: _ResolutionPadGridPainter(
-                            padMax: _padMax,
-                            origin: origin,
-                            side: side,
-                            colors: colors,
-                          ),
-                        ),
-                      ),
-                      // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          size: size,
-                          painter: _ResolutionPadSelectionPainter(
-                            previewListenable: _previewNotifier,
-                            padMax: _padMax,
-                            origin: origin,
-                            side: side,
-                            colors: colors,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+        _ResolutionDimensionRow(
+          widthController: _widthController,
+          heightController: _heightController,
+          widthFocusNode: _widthFocusNode,
+          heightFocusNode: _heightFocusNode,
+          previewNotifier: _previewNotifier,
+          computeRatioAndMp: _computeRatioAndMp,
+          onSubmitWidth: (val) => _applyDimensions(
+            int.tryParse(val) ?? widget.width,
+            widget.height,
+          ),
+          onSubmitHeight: (val) => _applyDimensions(
+            widget.width,
+            int.tryParse(val) ?? widget.height,
           ),
         ),
+        const SizedBox(height: 10),
+        _ResolutionInteractivePad(
+          previewNotifier: _previewNotifier,
+          padMax: _padMax,
+          onTapUp: _handlePadTapUp,
+          onPanDown: _handlePadPanDown,
+          onPanUpdate: (details, origin, side) {
+            if (_dragMode != null) {
+              _handlePos(details.localPosition, origin, side, _dragMode!);
+            }
+          },
+          onPanEnd: (_) => _finishDrag(),
+          onPanCancel: () => _finishDrag(cancelled: true),
+        ),
       ],
-    );
-  }
-
-  Widget _buildOrientationButton({
-    required IconData icon,
-    required String tooltip,
-    required bool isSelected,
-    required VoidCallback? onTap,
-  }) {
-    final colors = context.colors;
-    final isEnabled = onTap != null;
-    return AppIconButton(
-      icon: icon,
-      tooltip: tooltip,
-      size: 38,
-      iconSize: 18,
-      enabled: isEnabled,
-      onPressed: onTap,
-      backgroundColor: isEnabled && isSelected ? colors.primaryTint : null,
-      borderColor: isEnabled && isSelected ? colors.primary : null,
-      iconColor: isEnabled
-          ? (isSelected ? colors.primary : colors.textSecondary)
-          : null,
     );
   }
 
@@ -581,6 +327,333 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     } else {
       _applyDimensions(targetW, targetH);
     }
+  }
+}
+
+class _ResolutionPresetBar extends StatelessWidget {
+  final ValueListenable<({int width, int height, bool isDragging})>
+  previewNotifier;
+  final void Function(int width, int height) onApplyDimensions;
+  final VoidCallback onSwapDimensions;
+
+  const _ResolutionPresetBar({
+    required this.previewNotifier,
+    required this.onApplyDimensions,
+    required this.onSwapDimensions,
+  });
+
+  void _selectOrientation(
+    ResolutionCategory category,
+    ResolutionOrientation orientation,
+  ) {
+    final cat = category == ResolutionCategory.custom
+        ? ResolutionCategory.normal
+        : category;
+    final (w, h) = ResolutionPresetHelper.getDimensions(cat, orientation);
+    onApplyDimensions(w, h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder<({int width, int height, bool isDragging})>(
+      valueListenable: previewNotifier,
+      builder: (context, preview, _) {
+        final category = ResolutionCategory.fromDimensions(
+          preview.width,
+          preview.height,
+        );
+        final orientation = ResolutionOrientation.fromDimensions(
+          preview.width,
+          preview.height,
+        );
+        final supportsSquare = ResolutionPresetHelper.supportsSquare(category);
+        return Row(
+          children: [
+            Expanded(
+              child: AppDropdown<ResolutionCategory>.simple(
+                value: category,
+                items: ResolutionCategory.values,
+                labelOf: (cat) => cat.label,
+                iconOf: (cat) => Icons.aspect_ratio_rounded,
+                onChanged: (cat) {
+                  if (cat != ResolutionCategory.custom) {
+                    var targetOrientation = orientation;
+                    if (!ResolutionPresetHelper.supportsSquare(cat) &&
+                        targetOrientation == ResolutionOrientation.square) {
+                      targetOrientation = ResolutionOrientation.landscape;
+                    }
+                    final (w, h) = ResolutionPresetHelper.getDimensions(
+                      cat,
+                      targetOrientation,
+                    );
+                    onApplyDimensions(w, h);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            _OrientationToggleButton(
+              icon: Icons.crop_landscape_rounded,
+              tooltip: l10n.resolutionOrientationLandscape,
+              isSelected: orientation == ResolutionOrientation.landscape,
+              onTap: () =>
+                  _selectOrientation(category, ResolutionOrientation.landscape),
+            ),
+            const SizedBox(width: 4),
+            _OrientationToggleButton(
+              icon: Icons.crop_portrait_rounded,
+              tooltip: l10n.resolutionOrientationPortrait,
+              isSelected: orientation == ResolutionOrientation.portrait,
+              onTap: () =>
+                  _selectOrientation(category, ResolutionOrientation.portrait),
+            ),
+            const SizedBox(width: 4),
+            _OrientationToggleButton(
+              icon: Icons.crop_square_rounded,
+              tooltip: supportsSquare
+                  ? l10n.resolutionOrientationSquare
+                  : l10n.resolutionOrientationSquareDisabled,
+              isSelected: orientation == ResolutionOrientation.square,
+              onTap: supportsSquare
+                  ? () => _selectOrientation(
+                      category,
+                      ResolutionOrientation.square,
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 4),
+            AppIconButton(
+              icon: Icons.swap_horiz_rounded,
+              tooltip: l10n.resolutionSwapTooltip,
+              size: 38,
+              iconSize: 18,
+              onPressed: onSwapDimensions,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _OrientationToggleButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  const _OrientationToggleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isEnabled = onTap != null;
+    return AppIconButton(
+      icon: icon,
+      tooltip: tooltip,
+      size: 38,
+      iconSize: 18,
+      enabled: isEnabled,
+      onPressed: onTap,
+      backgroundColor: isEnabled && isSelected ? colors.primaryTint : null,
+      borderColor: isEnabled && isSelected ? colors.primary : null,
+      iconColor: isEnabled
+          ? (isSelected ? colors.primary : colors.textSecondary)
+          : null,
+    );
+  }
+}
+
+class _ResolutionDimensionRow extends StatelessWidget {
+  final TextEditingController widthController;
+  final TextEditingController heightController;
+  final FocusNode widthFocusNode;
+  final FocusNode heightFocusNode;
+  final ValueListenable<({int width, int height, bool isDragging})>
+  previewNotifier;
+  final String Function(int width, int height) computeRatioAndMp;
+  final ValueChanged<String> onSubmitWidth;
+  final ValueChanged<String> onSubmitHeight;
+
+  const _ResolutionDimensionRow({
+    required this.widthController,
+    required this.heightController,
+    required this.widthFocusNode,
+    required this.heightFocusNode,
+    required this.previewNotifier,
+    required this.computeRatioAndMp,
+    required this.onSubmitWidth,
+    required this.onSubmitHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      children: [
+        Expanded(
+          child: _DimensionInputField(
+            prefix: 'W',
+            controller: widthController,
+            focusNode: widthFocusNode,
+            onSubmitted: onSubmitWidth,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            '×',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: _DimensionInputField(
+            prefix: 'H',
+            controller: heightController,
+            focusNode: heightFocusNode,
+            onSubmitted: onSubmitHeight,
+          ),
+        ),
+        const SizedBox(width: 6),
+        AnimatedContainer(
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.quick,
+          ),
+          curve: AppMotionCurves.smoothOut,
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.mutedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderDefault),
+          ),
+          child:
+              ValueListenableBuilder<
+                ({int width, int height, bool isDragging})
+              >(
+                valueListenable: previewNotifier,
+                builder: (context, preview, _) {
+                  final label = computeRatioAndMp(
+                    preview.width,
+                    preview.height,
+                  );
+                  final style = TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                    fontFamily: 'monospace',
+                  );
+                  if (preview.isDragging) return Text(label, style: style);
+                  return AppTextSwap(
+                    text: label,
+                    enableBlur: false,
+                    alignment: Alignment.center,
+                    style: style,
+                  );
+                },
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResolutionInteractivePad extends StatelessWidget {
+  final ValueListenable<({int width, int height, bool isDragging})>
+  previewNotifier;
+  final int padMax;
+  final void Function(TapUpDetails details, Offset origin, double side) onTapUp;
+  final void Function(DragDownDetails details, Offset origin, double side)
+  onPanDown;
+  final void Function(DragUpdateDetails details, Offset origin, double side)
+  onPanUpdate;
+  final GestureDragEndCallback onPanEnd;
+  final VoidCallback onPanCancel;
+
+  const _ResolutionInteractivePad({
+    required this.previewNotifier,
+    required this.padMax,
+    required this.onTapUp,
+    required this.onPanDown,
+    required this.onPanUpdate,
+    required this.onPanEnd,
+    required this.onPanCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AspectRatio(
+      aspectRatio: 1.0,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.mutedBackground,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: colors.borderDefault),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            const margin = 6.0;
+            final side = min(size.width - margin * 2, size.height - margin * 2);
+            final origin = Offset(
+              (size.width - side) / 2,
+              size.height - (size.height - side) / 2,
+            );
+            return AppPanGestureRegion(
+              key: const ValueKey('resolution_pan_surface'),
+              onTapUp: (d) => onTapUp(d, origin, side),
+              onPanDown: (d) => onPanDown(d, origin, side),
+              onPanUpdate: (d) => onPanUpdate(d, origin, side),
+              onPanEnd: onPanEnd,
+              onPanCancel: onPanCancel,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      isComplex: true,
+                      painter: _ResolutionPadGridPainter(
+                        padMax: padMax,
+                        origin: origin,
+                        side: side,
+                        colors: colors,
+                      ),
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      painter: _ResolutionPadSelectionPainter(
+                        previewListenable: previewNotifier,
+                        padMax: padMax,
+                        origin: origin,
+                        side: side,
+                        colors: colors,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

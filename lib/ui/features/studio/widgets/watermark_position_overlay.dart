@@ -78,10 +78,109 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
         .catchError((_) {});
   }
 
+  void _handleCanvasTapUp(
+    TapUpDetails details,
+    WatermarkConfig config,
+    _WatermarkOverlayMetrics metrics,
+  ) {
+    if (metrics.availW <= 0 && metrics.availH <= 0) return;
+    final clickX =
+        details.localPosition.dx - metrics.marginPx - metrics.targetWmW / 2;
+    final clickY =
+        details.localPosition.dy - metrics.marginPx - metrics.targetWmH / 2;
+    final newX = metrics.availW > 0
+        ? (clickX / metrics.availW).clamp(0.0, 1.0)
+        : config.posX;
+    final newY = metrics.availH > 0
+        ? (clickY / metrics.availH).clamp(0.0, 1.0)
+        : config.posY;
+    widget.controller.updateWatermarkConfig(
+      config.copyWith(posX: newX, posY: newY),
+    );
+  }
+
+  void _handleScrollZoom(
+    PointerScrollEvent event,
+    WatermarkConfig config,
+    _WatermarkOverlayMetrics metrics,
+  ) {
+    final delta = event.scrollDelta.dy > 0 ? -1.0 : 1.0;
+    final newScale = (config.scalePercent + delta).clamp(1.0, 50.0);
+    final aspect = _imageAspectRatio > 0 ? _imageAspectRatio : 1.0;
+    final newTargetWmW = (metrics.shortSide * (newScale / 100.0)).clamp(
+      24.0,
+      metrics.canvasSize.width,
+    );
+    final newTargetWmH = (newTargetWmW / aspect).clamp(
+      16.0,
+      metrics.canvasSize.height,
+    );
+    final newAvailW = math.max(
+      0.0,
+      metrics.canvasSize.width - 2 * metrics.marginPx - newTargetWmW,
+    );
+    final newAvailH = math.max(
+      0.0,
+      metrics.canvasSize.height - 2 * metrics.marginPx - newTargetWmH,
+    );
+    final newX = newAvailW > 0
+        ? ((metrics.left - metrics.marginPx) / newAvailW).clamp(0.0, 1.0)
+        : config.posX;
+    final newY = newAvailH > 0
+        ? ((metrics.top - metrics.marginPx) / newAvailH).clamp(0.0, 1.0)
+        : config.posY;
+    widget.controller.updateWatermarkConfig(
+      config.copyWith(scalePercent: newScale, posX: newX, posY: newY),
+    );
+  }
+
+  void _handleMoveUpdate(
+    DragUpdateDetails details,
+    _WatermarkOverlayMetrics metrics,
+  ) {
+    if (metrics.availW <= 0 && metrics.availH <= 0) return;
+    setState(() {
+      if (metrics.availW > 0) {
+        _dragX = (_dragX + details.delta.dx / metrics.availW).clamp(0.0, 1.0);
+      }
+      if (metrics.availH > 0) {
+        _dragY = (_dragY + details.delta.dy / metrics.availH).clamp(0.0, 1.0);
+      }
+    });
+  }
+
+  void _handleResizeUpdate(
+    DragUpdateDetails details,
+    _WatermarkOverlayMetrics metrics,
+  ) {
+    setState(() {
+      final delta = (details.delta.dx / metrics.shortSide) * 100.0;
+      _dragScale = (_dragScale + delta).clamp(1.0, 50.0);
+      final aspect = _imageAspectRatio > 0 ? _imageAspectRatio : 1.0;
+      final newW = (metrics.shortSide * (_dragScale / 100.0)).clamp(
+        24.0,
+        metrics.canvasSize.width,
+      );
+      final newH = (newW / aspect).clamp(16.0, metrics.canvasSize.height);
+      final newAvailW = math.max(
+        0.0,
+        metrics.canvasSize.width - 2 * metrics.marginPx - newW,
+      );
+      final newAvailH = math.max(
+        0.0,
+        metrics.canvasSize.height - 2 * metrics.marginPx - newH,
+      );
+      _dragX = newAvailW > 0
+          ? ((_resizePinLeft - metrics.marginPx) / newAvailW).clamp(0.0, 1.0)
+          : 0.0;
+      _dragY = newAvailH > 0
+          ? ((_resizePinTop - metrics.marginPx) / newAvailH).clamp(0.0, 1.0)
+          : 0.0;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
     final controller = widget.controller;
 
     return ValueListenableBuilder<WatermarkConfig>(
@@ -99,370 +198,51 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
             if (canvasSize.width <= 0 || canvasSize.height <= 0) {
               return const SizedBox.shrink();
             }
-
-            final shortSide = math.min(canvasSize.width, canvasSize.height);
-            final marginPx = (shortSide * config.marginPercent) / 100.0;
-            final currentScale = _isResizing ? _dragScale : config.scalePercent;
-
-            // 目标水印尺寸与长宽比适配 (与实际合成算法完全一致)
-            final targetWmW = (shortSide * (currentScale / 100.0)).clamp(
-              24.0,
-              canvasSize.width,
+            final metrics = _WatermarkOverlayMetrics.compute(
+              canvasSize: canvasSize,
+              config: config,
+              imageAspectRatio: _imageAspectRatio,
+              isDragging: _isDragging,
+              isResizing: _isResizing,
+              dragX: _dragX,
+              dragY: _dragY,
+              dragScale: _dragScale,
             );
-            final targetWmH =
-                (targetWmW / (_imageAspectRatio > 0 ? _imageAspectRatio : 1.0))
-                    .clamp(16.0, canvasSize.height);
-
-            final availW = math.max(
-              0.0,
-              canvasSize.width - 2 * marginPx - targetWmW,
-            );
-            final availH = math.max(
-              0.0,
-              canvasSize.height - 2 * marginPx - targetWmH,
-            );
-
-            final posX = (_isDragging || _isResizing)
-                ? _dragX
-                : config.posX.clamp(0.0, 1.0);
-            final posY = (_isDragging || _isResizing)
-                ? _dragY
-                : config.posY.clamp(0.0, 1.0);
-
-            final left = marginPx + availW * posX;
-            final top = marginPx + availH * posY;
-
             return Stack(
               fit: StackFit.expand,
               children: [
-                // 1. 半透明暗化背景层
                 const ColoredBox(color: Color(0x38000000)),
-
-                // 2. 九宫格辅助参考线
                 CustomPaint(painter: _WatermarkGridGuidePainter()),
-
-                // 3. 画布空白处点击直接定位
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTapUp: (details) {
-                    if (availW <= 0 && availH <= 0) return;
-                    final clickX =
-                        details.localPosition.dx - marginPx - targetWmW / 2;
-                    final clickY =
-                        details.localPosition.dy - marginPx - targetWmH / 2;
-                    final newX = availW > 0
-                        ? (clickX / availW).clamp(0.0, 1.0)
-                        : config.posX;
-                    final newY = availH > 0
-                        ? (clickY / availH).clamp(0.0, 1.0)
-                        : config.posY;
-                    controller.updateWatermarkConfig(
-                      config.copyWith(posX: newX, posY: newY),
-                    );
-                  },
+                  onTapUp: (d) => _handleCanvasTapUp(d, config, metrics),
                 ),
-
-                // 4. 水印实体与拖拽/缩放控制器
                 Positioned(
-                  left: left,
-                  top: top,
-                  width: targetWmW,
-                  height: targetWmH,
-                  child: Listener(
-                    // 滚轮悬停缩放
-                    onPointerSignal: (event) {
-                      if (event is PointerScrollEvent) {
-                        final delta = event.scrollDelta.dy > 0 ? -1.0 : 1.0;
-                        final newScale = (config.scalePercent + delta).clamp(
-                          1.0,
-                          50.0,
-                        );
-                        final newTargetWmW = (shortSide * (newScale / 100.0))
-                            .clamp(24.0, canvasSize.width);
-                        final newTargetWmH =
-                            (newTargetWmW /
-                                    (_imageAspectRatio > 0
-                                        ? _imageAspectRatio
-                                        : 1.0))
-                                .clamp(16.0, canvasSize.height);
-                        final newAvailW = math.max(
-                          0.0,
-                          canvasSize.width - 2 * marginPx - newTargetWmW,
-                        );
-                        final newAvailH = math.max(
-                          0.0,
-                          canvasSize.height - 2 * marginPx - newTargetWmH,
-                        );
-                        final newX = newAvailW > 0
-                            ? ((left - marginPx) / newAvailW).clamp(0.0, 1.0)
-                            : config.posX;
-                        final newY = newAvailH > 0
-                            ? ((top - marginPx) / newAvailH).clamp(0.0, 1.0)
-                            : config.posY;
-                        controller.updateWatermarkConfig(
-                          config.copyWith(
-                            scalePercent: newScale,
-                            posX: newX,
-                            posY: newY,
-                          ),
-                        );
-                      }
-                    },
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // 水印图像主体 (拖拽移动位置，拖拽中仅本地 setState，拖拽结束统一提交)
-                        Positioned.fill(
-                          child: AppPanGestureRegion(
-                            key: const ValueKey('watermark_move_surface'),
-                            behavior: HitTestBehavior.opaque,
-                            onPanStart: (details) {
-                              setState(() {
-                                _isDragging = true;
-                                _dragX = config.posX;
-                                _dragY = config.posY;
-                              });
-                            },
-                            onPanUpdate: (details) {
-                              if (availW <= 0 && availH <= 0) return;
-                              setState(() {
-                                if (availW > 0) {
-                                  _dragX = (_dragX + details.delta.dx / availW)
-                                      .clamp(0.0, 1.0);
-                                }
-                                if (availH > 0) {
-                                  _dragY = (_dragY + details.delta.dy / availH)
-                                      .clamp(0.0, 1.0);
-                                }
-                              });
-                            },
-                            onPanEnd: (_) {
-                              setState(() => _isDragging = false);
-                              controller.updateWatermarkConfig(
-                                config.copyWith(posX: _dragX, posY: _dragY),
-                              );
-                            },
-                            onPanCancel: () {
-                              setState(() => _isDragging = false);
-                            },
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.move,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: colors.primary,
-                                    width: 1.5,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
-                                  ),
-                                  boxShadow: context.isDarkMode
-                                      ? context.shadowSubtle
-                                      : [
-                                          BoxShadow(
-                                            color: colors.primary.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
-                                ),
-                                child: RepaintBoundary(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.xs,
-                                    ),
-                                    child: Opacity(
-                                      opacity: config.opacity.clamp(0.1, 1.0),
-                                      child:
-                                          config.imageBytes != null &&
-                                              config.imageBytes!.isNotEmpty
-                                          ? Image.memory(
-                                              config.imageBytes!,
-                                              fit: BoxFit.contain,
-                                              gaplessPlayback: true,
-                                              cacheWidth:
-                                                  (canvasSize.width *
-                                                          MediaQuery.devicePixelRatioOf(
-                                                            context,
-                                                          ))
-                                                      .round()
-                                                      .clamp(128, 1024),
-                                            )
-                                          : Container(
-                                              color: colors.cardBackground,
-                                              child: Center(
-                                                child: Icon(
-                                                  Icons.branding_watermark,
-                                                  size: 28,
-                                                  color: colors.primary,
-                                                ),
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // 右下角自由缩放控制手柄 (拖向右下时左上角锁定不动，本地流畅放大)
-                        Positioned(
-                          // 手柄必须位于父盒命中范围内，不能露出半边却点不到。
-                          right: 0,
-                          bottom: 0,
-                          child: AppPanGestureRegion(
-                            key: const ValueKey('watermark_resize_surface'),
-                            behavior: HitTestBehavior.opaque,
-                            onPanStart: (details) {
-                              setState(() {
-                                _isResizing = true;
-                                _dragScale = config.scalePercent;
-                                _dragX = config.posX;
-                                _dragY = config.posY;
-                                _resizePinLeft = left;
-                                _resizePinTop = top;
-                              });
-                            },
-                            onPanUpdate: (details) {
-                              setState(() {
-                                final delta =
-                                    (details.delta.dx / shortSide) * 100.0;
-                                _dragScale = (_dragScale + delta).clamp(
-                                  1.0,
-                                  50.0,
-                                );
-
-                                final newW = (shortSide * (_dragScale / 100.0))
-                                    .clamp(24.0, canvasSize.width);
-                                final newH =
-                                    (newW /
-                                            (_imageAspectRatio > 0
-                                                ? _imageAspectRatio
-                                                : 1.0))
-                                        .clamp(16.0, canvasSize.height);
-
-                                final newAvailW = math.max(
-                                  0.0,
-                                  canvasSize.width - 2 * marginPx - newW,
-                                );
-                                final newAvailH = math.max(
-                                  0.0,
-                                  canvasSize.height - 2 * marginPx - newH,
-                                );
-
-                                _dragX = newAvailW > 0
-                                    ? ((_resizePinLeft - marginPx) / newAvailW)
-                                          .clamp(0.0, 1.0)
-                                    : 0.0;
-                                _dragY = newAvailH > 0
-                                    ? ((_resizePinTop - marginPx) / newAvailH)
-                                          .clamp(0.0, 1.0)
-                                    : 0.0;
-                              });
-                            },
-                            onPanEnd: (_) {
-                              setState(() => _isResizing = false);
-                              controller.updateWatermarkConfig(
-                                config.copyWith(
-                                  scalePercent: _dragScale,
-                                  posX: _dragX,
-                                  posY: _dragY,
-                                ),
-                              );
-                            },
-                            onPanCancel: () {
-                              setState(() => _isResizing = false);
-                            },
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.resizeDownRight,
-                              child: Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: colors.cardBackground,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: colors.primary,
-                                    width: 2.0,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x33000000),
-                                      blurRadius: 4,
-                                      offset: Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: Icon(
-                                    Icons.aspect_ratio_rounded,
-                                    size: 10,
-                                    color: colors.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // 4 个角的定位装饰微锚点
-                        _buildCornerGrip(-3, -3),
-                        _buildCornerGrip(null, -3, right: -3),
-                        _buildCornerGrip(-3, null, bottom: -3),
-                      ],
-                    ),
+                  left: metrics.left,
+                  top: metrics.top,
+                  width: metrics.targetWmW,
+                  height: metrics.targetWmH,
+                  child: _buildEntityHandle(
+                    config: config,
+                    canvasSize: canvasSize,
+                    metrics: metrics,
                   ),
                 ),
-
-                // 5. 拖动或缩放时的实时浮动信息标签
                 if (_isDragging || _isResizing)
                   Positioned(
-                    left: (left + targetWmW / 2 - 50).clamp(
+                    left: (metrics.left + metrics.targetWmW / 2 - 50).clamp(
                       8.0,
                       math.max(8.0, canvasSize.width - 108),
                     ),
-                    top: (top - 36).clamp(
+                    top: (metrics.top - 36).clamp(
                       8.0,
                       math.max(8.0, canvasSize.height - 36),
                     ),
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xEE1A1A1A),
-                          borderRadius: BorderRadius.circular(AppRadius.smMd),
-                          border: Border.all(color: Colors.white24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x33000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          _isResizing
-                              ? l10n.watermarkOverlayScale(
-                                  currentScale.toStringAsFixed(1),
-                                )
-                              : l10n.watermarkOverlayPosition(
-                                  (posX * 100).toInt(),
-                                  (posY * 100).toInt(),
-                                ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                    child: _WatermarkHudBadge(
+                      isResizing: _isResizing,
+                      currentScale: metrics.currentScale,
+                      posX: metrics.posX,
+                      posY: metrics.posY,
                     ),
                   ),
               ],
@@ -473,12 +253,329 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
     );
   }
 
-  Widget _buildCornerGrip(
-    double? top,
-    double? left, {
-    double? right,
-    double? bottom,
+  Widget _buildEntityHandle({
+    required WatermarkConfig config,
+    required Size canvasSize,
+    required _WatermarkOverlayMetrics metrics,
   }) {
+    final controller = widget.controller;
+    return _WatermarkEntityHandle(
+      config: config,
+      canvasWidth: canvasSize.width,
+      onScrollZoom: (e) => _handleScrollZoom(e, config, metrics),
+      onMoveStart: (_) => setState(() {
+        _isDragging = true;
+        _dragX = config.posX;
+        _dragY = config.posY;
+      }),
+      onMoveUpdate: (d) => _handleMoveUpdate(d, metrics),
+      onMoveEnd: (_) {
+        setState(() => _isDragging = false);
+        controller.updateWatermarkConfig(
+          config.copyWith(posX: _dragX, posY: _dragY),
+        );
+      },
+      onMoveCancel: () => setState(() => _isDragging = false),
+      onResizeStart: (_) => setState(() {
+        _isResizing = true;
+        _dragScale = config.scalePercent;
+        _dragX = config.posX;
+        _dragY = config.posY;
+        _resizePinLeft = metrics.left;
+        _resizePinTop = metrics.top;
+      }),
+      onResizeUpdate: (d) => _handleResizeUpdate(d, metrics),
+      onResizeEnd: (_) {
+        setState(() => _isResizing = false);
+        controller.updateWatermarkConfig(
+          config.copyWith(scalePercent: _dragScale, posX: _dragX, posY: _dragY),
+        );
+      },
+      onResizeCancel: () => setState(() => _isResizing = false),
+    );
+  }
+}
+
+class _WatermarkOverlayMetrics {
+  final Size canvasSize;
+  final double shortSide;
+  final double marginPx;
+  final double currentScale;
+  final double targetWmW;
+  final double targetWmH;
+  final double availW;
+  final double availH;
+  final double posX;
+  final double posY;
+  final double left;
+  final double top;
+
+  const _WatermarkOverlayMetrics({
+    required this.canvasSize,
+    required this.shortSide,
+    required this.marginPx,
+    required this.currentScale,
+    required this.targetWmW,
+    required this.targetWmH,
+    required this.availW,
+    required this.availH,
+    required this.posX,
+    required this.posY,
+    required this.left,
+    required this.top,
+  });
+
+  factory _WatermarkOverlayMetrics.compute({
+    required Size canvasSize,
+    required WatermarkConfig config,
+    required double imageAspectRatio,
+    required bool isDragging,
+    required bool isResizing,
+    required double dragX,
+    required double dragY,
+    required double dragScale,
+  }) {
+    final shortSide = math.min(canvasSize.width, canvasSize.height);
+    final marginPx = (shortSide * config.marginPercent) / 100.0;
+    final currentScale = isResizing ? dragScale : config.scalePercent;
+    final aspect = imageAspectRatio > 0 ? imageAspectRatio : 1.0;
+    final targetWmW = (shortSide * (currentScale / 100.0)).clamp(
+      24.0,
+      canvasSize.width,
+    );
+    final targetWmH = (targetWmW / aspect).clamp(16.0, canvasSize.height);
+    final availW = math.max(0.0, canvasSize.width - 2 * marginPx - targetWmW);
+    final availH = math.max(0.0, canvasSize.height - 2 * marginPx - targetWmH);
+    final posX = (isDragging || isResizing)
+        ? dragX
+        : config.posX.clamp(0.0, 1.0);
+    final posY = (isDragging || isResizing)
+        ? dragY
+        : config.posY.clamp(0.0, 1.0);
+    return _WatermarkOverlayMetrics(
+      canvasSize: canvasSize,
+      shortSide: shortSide,
+      marginPx: marginPx,
+      currentScale: currentScale,
+      targetWmW: targetWmW,
+      targetWmH: targetWmH,
+      availW: availW,
+      availH: availH,
+      posX: posX,
+      posY: posY,
+      left: marginPx + availW * posX,
+      top: marginPx + availH * posY,
+    );
+  }
+}
+
+class _WatermarkEntityHandle extends StatelessWidget {
+  final WatermarkConfig config;
+  final double canvasWidth;
+  final ValueChanged<PointerScrollEvent> onScrollZoom;
+  final GestureDragStartCallback onMoveStart;
+  final GestureDragUpdateCallback onMoveUpdate;
+  final GestureDragEndCallback onMoveEnd;
+  final VoidCallback onMoveCancel;
+  final GestureDragStartCallback onResizeStart;
+  final GestureDragUpdateCallback onResizeUpdate;
+  final GestureDragEndCallback onResizeEnd;
+  final VoidCallback onResizeCancel;
+
+  const _WatermarkEntityHandle({
+    required this.config,
+    required this.canvasWidth,
+    required this.onScrollZoom,
+    required this.onMoveStart,
+    required this.onMoveUpdate,
+    required this.onMoveEnd,
+    required this.onMoveCancel,
+    required this.onResizeStart,
+    required this.onResizeUpdate,
+    required this.onResizeEnd,
+    required this.onResizeCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) onScrollZoom(event);
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: _WatermarkMoveSurface(
+              config: config,
+              canvasWidth: canvasWidth,
+              onPanStart: onMoveStart,
+              onPanUpdate: onMoveUpdate,
+              onPanEnd: onMoveEnd,
+              onPanCancel: onMoveCancel,
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: _WatermarkResizeHandle(
+              onPanStart: onResizeStart,
+              onPanUpdate: onResizeUpdate,
+              onPanEnd: onResizeEnd,
+              onPanCancel: onResizeCancel,
+            ),
+          ),
+          const _WatermarkCornerGrip(top: -3, left: -3),
+          const _WatermarkCornerGrip(left: -3, right: -3),
+          const _WatermarkCornerGrip(top: -3, bottom: -3),
+        ],
+      ),
+    );
+  }
+}
+
+class _WatermarkMoveSurface extends StatelessWidget {
+  final WatermarkConfig config;
+  final double canvasWidth;
+  final GestureDragStartCallback onPanStart;
+  final GestureDragUpdateCallback onPanUpdate;
+  final GestureDragEndCallback onPanEnd;
+  final VoidCallback onPanCancel;
+
+  const _WatermarkMoveSurface({
+    required this.config,
+    required this.canvasWidth,
+    required this.onPanStart,
+    required this.onPanUpdate,
+    required this.onPanEnd,
+    required this.onPanCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppPanGestureRegion(
+      key: const ValueKey('watermark_move_surface'),
+      behavior: HitTestBehavior.opaque,
+      onPanStart: onPanStart,
+      onPanUpdate: onPanUpdate,
+      onPanEnd: onPanEnd,
+      onPanCancel: onPanCancel,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.move,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.primary, width: 1.5),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            boxShadow: context.isDarkMode
+                ? context.shadowSubtle
+                : [
+                    BoxShadow(
+                      color: colors.primary.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          child: RepaintBoundary(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xs),
+              child: Opacity(
+                opacity: config.opacity.clamp(0.1, 1.0),
+                child:
+                    config.imageBytes != null && config.imageBytes!.isNotEmpty
+                    ? Image.memory(
+                        config.imageBytes!,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                        cacheWidth:
+                            (canvasWidth *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round()
+                                .clamp(128, 1024),
+                      )
+                    : Container(
+                        color: colors.cardBackground,
+                        child: Center(
+                          child: Icon(
+                            Icons.branding_watermark,
+                            size: 28,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WatermarkResizeHandle extends StatelessWidget {
+  final GestureDragStartCallback onPanStart;
+  final GestureDragUpdateCallback onPanUpdate;
+  final GestureDragEndCallback onPanEnd;
+  final VoidCallback onPanCancel;
+
+  const _WatermarkResizeHandle({
+    required this.onPanStart,
+    required this.onPanUpdate,
+    required this.onPanEnd,
+    required this.onPanCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppPanGestureRegion(
+      key: const ValueKey('watermark_resize_surface'),
+      behavior: HitTestBehavior.opaque,
+      onPanStart: onPanStart,
+      onPanUpdate: onPanUpdate,
+      onPanEnd: onPanEnd,
+      onPanCancel: onPanCancel,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeDownRight,
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: colors.cardBackground,
+            shape: BoxShape.circle,
+            border: Border.all(color: colors.primary, width: 2.0),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                blurRadius: 4,
+                offset: Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(
+              Icons.aspect_ratio_rounded,
+              size: 10,
+              color: colors.primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WatermarkCornerGrip extends StatelessWidget {
+  final double? top;
+  final double? left;
+  final double? right;
+  final double? bottom;
+
+  const _WatermarkCornerGrip({this.top, this.left, this.right, this.bottom});
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
     return Positioned(
       top: top,
@@ -493,6 +590,56 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
             color: colors.primary,
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 1.0),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WatermarkHudBadge extends StatelessWidget {
+  final bool isResizing;
+  final double currentScale;
+  final double posX;
+  final double posY;
+
+  const _WatermarkHudBadge({
+    required this.isResizing,
+    required this.currentScale,
+    required this.posX,
+    required this.posY,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return IgnorePointer(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xEE1A1A1A),
+          borderRadius: BorderRadius.circular(AppRadius.smMd),
+          border: Border.all(color: Colors.white24),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          isResizing
+              ? l10n.watermarkOverlayScale(currentScale.toStringAsFixed(1))
+              : l10n.watermarkOverlayPosition(
+                  (posX * 100).toInt(),
+                  (posY * 100).toInt(),
+                ),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

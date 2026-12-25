@@ -5,6 +5,7 @@ import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -31,14 +32,14 @@ import 'package:novelai_harness/ui/features/settings/widgets/model_cache_setting
 import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
+part 'models/models_header_sections.dart';
 part 'models/models_settings_draft.dart';
 part 'models/models_settings_sections.dart';
 
 /// Models 页：多供应商管理、端点配置与模型卡片网格
 class ModelsSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final ModelsSettingsDraft draft;
   final SettingsController? controller;
 
@@ -213,25 +214,8 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     }
   }
 
-  /// 计算完整接口地址预览
-  String _calculateFullEndpoint(
-    String baseUrl,
-    LlmProtocol protocol,
-    String emptyLabel,
-  ) {
-    var base = baseUrl.trim();
-    if (base.isEmpty) return emptyLabel;
-    if (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    final path = protocol.defaultPath;
-    if (base.endsWith(path)) return base;
-    return '$base$path';
-  }
-
   /// 头部：供应商快捷切换条 / 统一配置卡片 / 整图编辑 / 模型列表工具栏
   Widget _buildHeaderSections(AppLocalizations l10n) {
-    final colors = context.colors;
     if (_draft.fetchStatusMessage != null) {
       _cachedFetchStatus = _draft.fetchStatusMessage!;
       _cachedFetchSuccess = _draft.isFetchSuccess;
@@ -240,562 +224,73 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. 供应商快捷选择条 (一键切换 + 新建)
-        AppSectionHeader(
-          title: l10n.settingsSectionProviderSelection,
-          trailing: AppActionButton(
-            icon: Icons.add_rounded,
-            label: l10n.settingsNewProviderButton,
-            height: SettingsMetrics.toolbarHeight,
-            onPressed: () => setState(
-              () => _draft.addNewProvider(
-                defaultName: l10n.settingsNewProviderDefaultName(
-                  _draft.providers.length + 1,
-                ),
-                fallbackName: l10n.settingsCustomProviderDefaultName,
+        _ProviderSelectionSection(
+          draft: _draft,
+          onAddProvider: () => setState(
+            () => _draft.addNewProvider(
+              defaultName: l10n.settingsNewProviderDefaultName(
+                _draft.providers.length + 1,
               ),
+              fallbackName: l10n.settingsCustomProviderDefaultName,
+            ),
+          ),
+          onSwitchProvider: (id) => setState(
+            () => _draft.switchProvider(
+              id,
+              l10n.settingsCustomProviderDefaultName,
             ),
           ),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _draft.providers.map((p) {
-            final isSelected = p.id == _draft.selectedProviderId;
-            if (!isSelected) {
-              return _ProviderPill(
-                name: p.name,
-                modelCount: p.models.length,
-                isSelected: false,
-                onTap: () => setState(
-                  () => _draft.switchProvider(
-                    p.id,
-                    l10n.settingsCustomProviderDefaultName,
-                  ),
-                ),
+        const SizedBox(height: 18),
+        _ProviderProfileSection(
+          draft: _draft,
+          onDeleteProvider: _confirmDeleteProvider,
+          onProtocolChanged: (val) => setState(() {
+            _draft.protocol = val;
+            _draft.notifyChanged();
+          }),
+          onThinkingFormatChanged: (val) => setState(() {
+            _draft.thinkingParamFormat = val;
+            _draft.notifyChanged();
+          }),
+          onStreamingChanged: (value) => setState(() {
+            _draft.streaming = value;
+            _draft.notifyChanged();
+          }),
+          onPromptToolUseChanged: (value) => setState(() {
+            _draft.promptToolUse = value;
+            _draft.notifyChanged();
+          }),
+          onDefaultCacheChanged: (value) => setState(() {
+            _draft.updateDefaultCacheConfig(
+              value,
+              l10n.settingsCustomProviderDefaultName,
+            );
+          }),
+          onSyncAllCache: () {
+            final count = _draft.applyDefaultCacheToAllModels(
+              l10n.settingsCustomProviderDefaultName,
+            );
+            setState(() {});
+            if (count > 0) {
+              showAppToast(
+                context,
+                message: l10n.settingsProviderApplyCacheDone(count),
+                tone: AppToastTone.success,
               );
             }
-            return ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _draft.nameController,
-              builder: (context, value, _) {
-                final liveName = value.text.trim().isEmpty
-                    ? l10n.settingsCustomProviderDefaultName
-                    : value.text.trim();
-                return _ProviderPill(
-                  name: liveName,
-                  modelCount: p.models.length,
-                  isSelected: true,
-                  onTap: () {},
-                );
-              },
-            );
-          }).toList(),
+          },
         ),
-
         const SizedBox(height: 18),
-
-        // 2. 当前供应商信息与连接配置 (收拢进单一 Notion 轻噪卡片)
-        AppSectionHeader(
-          title: l10n.settingsSectionProviderProfile,
-          trailing: _draft.providers.length > 1
-              ? AppIconButton(
-                  icon: Icons.delete_outline_rounded,
-                  iconSize: 17,
-                  size: SettingsMetrics.toolbarHeight,
-                  variant: AppIconButtonVariant.ghost,
-                  iconColor: colors.error,
-                  tooltip: l10n.settingsDeleteCurrentProviderTooltip,
-                  onPressed: _confirmDeleteProvider,
-                )
-              : null,
-        ),
-        AppCard(
-          padding: const EdgeInsets.all(16),
-          radius: AppRadius.lg,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final twoCol = constraints.maxWidth >= 480;
-
-              final nameField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.settingsProviderName),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _draft.nameController,
-                    hintText: l10n.settingsProviderNameHint,
-                  ),
-                ],
-              );
-
-              final keyField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.settingsLlmApiKeyTitle),
-                  const SizedBox(height: 6),
-                  SettingsKeyField(
-                    controller: _draft.apiKeyController,
-                    hintText: 'sk-...',
-                    width: null,
-                  ),
-                ],
-              );
-
-              final urlField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(
-                    label: l10n.settingsApiEndpointAndProtocol,
-                  ),
-                  const SizedBox(height: 6),
-                  SettingsTextField(
-                    controller: _draft.baseUrlController,
-                    hintText: 'https://api.deepseek.com/v1',
-                    monospace: true,
-                  ),
-                ],
-              );
-
-              final protocolField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SettingsFieldLabel(label: l10n.settingsThinkingParamFormat),
-                  const SizedBox(height: 6),
-                  AppDropdown<ThinkingParamFormat>(
-                    value: _draft.thinkingParamFormat,
-                    height: SettingsMetrics.controlHeight,
-                    isExpanded: true,
-                    items: ThinkingParamFormat.values
-                        .map(
-                          (f) => AppDropdownItem(
-                            value: f,
-                            label: thinkingParamFormatLabelOf(l10n, f),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) => setState(() {
-                      _draft.thinkingParamFormat = val;
-                      _draft.notifyChanged();
-                    }),
-                  ),
-                ],
-              );
-
-              final protocolSelect = AppDropdown<LlmProtocol>(
-                value: _draft.protocol,
-                height: SettingsMetrics.controlHeight,
-                isExpanded: true,
-                items: LlmProtocol.values
-                    .map(
-                      (protocol) => AppDropdownItem(
-                        value: protocol,
-                        label: llmProtocolLabelOf(l10n, protocol),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (val) => setState(() {
-                  _draft.protocol = val;
-                  _draft.notifyChanged();
-                }),
-              );
-
-              final behaviorToggles = SettingsSoftContainer(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                child: twoCol
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: _InlineSwitchItem(
-                              key: const ValueKey('streaming_toggle'),
-                              label: l10n.settingsStreaming,
-                              value: _draft.streaming,
-                              onChanged: (value) => setState(() {
-                                _draft.streaming = value;
-                                _draft.notifyChanged();
-                              }),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _InlineSwitchItem(
-                              key: const ValueKey('prompt_tool_use_toggle'),
-                              label: l10n.settingsPromptToolUse,
-                              value: _draft.promptToolUse,
-                              onChanged: (value) => setState(() {
-                                _draft.promptToolUse = value;
-                                _draft.notifyChanged();
-                              }),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          _InlineSwitchItem(
-                            key: const ValueKey('streaming_toggle'),
-                            label: l10n.settingsStreaming,
-                            value: _draft.streaming,
-                            onChanged: (value) => setState(() {
-                              _draft.streaming = value;
-                              _draft.notifyChanged();
-                            }),
-                          ),
-                          const SizedBox(height: 8),
-                          _InlineSwitchItem(
-                            key: const ValueKey('prompt_tool_use_toggle'),
-                            label: l10n.settingsPromptToolUse,
-                            value: _draft.promptToolUse,
-                            onChanged: (value) => setState(() {
-                              _draft.promptToolUse = value;
-                              _draft.notifyChanged();
-                            }),
-                          ),
-                        ],
-                      ),
-              );
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (twoCol) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: nameField),
-                        const SizedBox(width: 12),
-                        Expanded(child: keyField),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(flex: 6, child: urlField),
-                        const SizedBox(width: 12),
-                        Expanded(flex: 4, child: protocolSelect),
-                      ],
-                    ),
-                  ] else ...[
-                    nameField,
-                    const SizedBox(height: 10),
-                    keyField,
-                    const SizedBox(height: 10),
-                    urlField,
-                    const SizedBox(height: 8),
-                    protocolSelect,
-                  ],
-                  const SizedBox(height: 8),
-
-                  // 完整接口地址实时预览条 (局部监听，零表单重建)
-                  ListenableBuilder(
-                    listenable: _draft.baseUrlController,
-                    builder: (context, _) {
-                      final hasUrl = _draft.baseUrlController.text
-                          .trim()
-                          .isNotEmpty;
-                      final fullEndpoint = _calculateFullEndpoint(
-                        _draft.baseUrlController.text,
-                        _draft.protocol,
-                        l10n.settingsEndpointUrlNotConfigured,
-                      );
-                      return SettingsSoftContainer(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.link_rounded,
-                              size: 14,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                l10n.settingsFullEndpoint(fullEndpoint),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontFamily: 'monospace',
-                                  color: colors.textSecondary,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (hasUrl)
-                              AppTactileSurface(
-                                tier: AppTactileTier.micro,
-                                onTap: () {
-                                  Clipboard.setData(
-                                    ClipboardData(text: fullEndpoint),
-                                  );
-                                  showAppToast(
-                                    context,
-                                    message: l10n.settingsEndpointCopied,
-                                    tone: AppToastTone.success,
-                                    duration: const Duration(
-                                      milliseconds: 1400,
-                                    ),
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
-                                ),
-                                padding: const EdgeInsets.all(4),
-                                semanticButton: true,
-                                child: Icon(
-                                  Icons.copy_rounded,
-                                  size: 13,
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (twoCol)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(flex: 4, child: protocolField),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 6,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SettingsFieldLabel(
-                                label: l10n.settingsSectionProviderBehavior,
-                              ),
-                              const SizedBox(height: 6),
-                              behaviorToggles,
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                  else ...[
-                    protocolField,
-                    const SizedBox(height: 10),
-                    SettingsFieldLabel(
-                      label: l10n.settingsSectionProviderBehavior,
-                    ),
-                    const SizedBox(height: 6),
-                    behaviorToggles,
-                  ],
-                  const SizedBox(height: 12),
-                  Builder(
-                    builder: (context) {
-                      final totalModels = _draft.currentProvider.models.length;
-                      final divergentCount = _draft.divergentCacheModelCount;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SettingsFieldLabel(
-                            label: l10n.settingsProviderDefaultCache,
-                            trailing: totalModels > 0 && divergentCount == 0
-                                ? Text(
-                                    l10n.settingsProviderCacheAllSynced(
-                                      totalModels,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: colors.textMuted,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(height: 6),
-                          ModelCacheSettings(
-                            value: _draft.defaultCacheConfig,
-                            embedded: true,
-                            onChanged: (value) {
-                              setState(() {
-                                _draft.updateDefaultCacheConfig(
-                                  value,
-                                  l10n.settingsCustomProviderDefaultName,
-                                );
-                              });
-                            },
-                          ),
-                          AppPanelReveal(
-                            visible: divergentCount > 0,
-                            enableBlur: false,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.primaryTint.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.lg,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.sync_problem_rounded,
-                                      size: 15,
-                                      color: colors.primary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.settingsProviderCacheDivergedHint(
-                                          divergentCount,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    AppActionButton(
-                                      label: l10n.settingsProviderCacheSyncAll,
-                                      icon: Icons.done_all_rounded,
-                                      iconSize: 14,
-                                      height: SettingsMetrics.toolbarHeight,
-                                      variant: AppActionButtonVariant.primary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                      ),
-                                      onPressed: () {
-                                        final count = _draft
-                                            .applyDefaultCacheToAllModels(
-                                              l10n.settingsCustomProviderDefaultName,
-                                            );
-                                        setState(() {});
-                                        if (count > 0) {
-                                          showAppToast(
-                                            context,
-                                            message: l10n
-                                                .settingsProviderApplyCacheDone(
-                                                  count,
-                                                ),
-                                            tone: AppToastTone.success,
-                                          );
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // 3. 当前供应商模型列表与在线拉取 (与上方当前供应商配置保持连续)
-        AppSectionHeader(
-          title: l10n.settingsSectionModels,
-          trailing: AppControlFlow(
-            children: [
-              AppActionButton(
-                icon: Icons.cloud_download_outlined,
-                label: _draft.isFetchingModels
-                    ? l10n.settingsFetchingModels
-                    : l10n.settingsFetchModelsOnline,
-                iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
-                isLoading: _draft.isFetchingModels,
-                onPressed: _draft.isFetchingModels
-                    ? null
-                    : _fetchRemoteModelsOnline,
-              ),
-              AppActionButton(
-                icon: Icons.add_rounded,
-                label: l10n.settingsAddModel,
-                iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
-                onPressed: _addModel,
-              ),
-            ],
-          ),
-        ),
-        AppPanelReveal(
-          visible: _draft.isFetchingModels || _draft.fetchStatusMessage != null,
-          enableBlur: false,
-          child: AppErrorShake(
-            trigger: _fetchErrorShakeTrigger,
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: _draft.isFetchingModels
-                    ? colors.primaryTint
-                    : (_cachedFetchSuccess
-                          ? colors.success.withValues(alpha: 0.1)
-                          : colors.errorSurface),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Row(
-                children: [
-                  if (_draft.isFetchingModels) ...[
-                    const AppMatrixDotLoader(
-                      dotSize: 2.0,
-                      gap: 1.5,
-                      variant: AppMatrixDotVariant.scan,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppShimmerText(
-                        text: l10n.settingsFetchingModels,
-                        style: TextStyle(fontSize: 12, color: colors.primary),
-                      ),
-                    ),
-                  ] else ...[
-                    if (_cachedFetchSuccess)
-                      AppSuccessCheck(
-                        key: ValueKey<String>('ok_$_cachedFetchStatus'),
-                        size: 14,
-                        color: colors.success,
-                      )
-                    else
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 14,
-                        color: colors.error,
-                      ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _cachedFetchStatus,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _cachedFetchSuccess
-                              ? colors.success
-                              : colors.error,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+        _ModelsListHeaderSection(
+          isFetchingModels: _draft.isFetchingModels,
+          showStatusBanner:
+              _draft.isFetchingModels || _draft.fetchStatusMessage != null,
+          cachedFetchSuccess: _cachedFetchSuccess,
+          cachedFetchStatus: _cachedFetchStatus,
+          fetchErrorShakeTrigger: _fetchErrorShakeTrigger,
+          onFetchOnline: _fetchRemoteModelsOnline,
+          onAddModel: _addModel,
         ),
         const SizedBox(height: 4),
       ],

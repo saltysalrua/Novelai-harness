@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +6,7 @@ import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -34,7 +33,6 @@ import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dar
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'extensions/extensions_cards_and_dialogs.dart';
 
@@ -46,7 +44,7 @@ enum _SkillFilterMode { all, builtin, custom, packaged }
 /// - 技能库：拖拽导入压缩包/文件夹、多技能批量导入、筛选搜索、编辑与资源预览、内置恢复默认
 /// - MCP 服务：HTTP/SSE 与 Stdio 配置、mcpServers JSON 一键导入、状态监控与 CodeMode 工具清单
 class ExtensionsSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final PresetsSettingsDraft presetsDraft;
 
   const ExtensionsSettingsTab({
@@ -263,16 +261,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final allPackages = <SkillPackage>[];
     for (final path in paths) {
       try {
-        final type = await FileSystemEntity.type(path, followLinks: false);
-        if (type == FileSystemEntityType.directory) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportDirectoryAll(path),
-          );
-        } else if (type == FileSystemEntityType.file) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportFileAll(path),
-          );
-        }
+        allPackages.addAll(await widget.viewModel.readSkillImportPathAll(path));
       } catch (error) {
         _showSkillError(error);
       }

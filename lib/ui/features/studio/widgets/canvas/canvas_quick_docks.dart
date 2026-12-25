@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -9,7 +10,6 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/compact_prompt_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
@@ -288,7 +288,8 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.settings,
-            onPressed: () => SettingsDialog.show(context, viewModel),
+            onPressed: () =>
+                SettingsLauncherScope.open(context, viewModel.settingsHost),
           ),
         ],
       ),

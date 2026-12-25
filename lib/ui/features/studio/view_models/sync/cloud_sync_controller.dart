@@ -10,6 +10,7 @@ import 'package:novelai_harness/data/services/prompt_library_vector_service.dart
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
@@ -20,7 +21,9 @@ import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_
 /// - 作为独立 [ChangeNotifier]，仅驱动云同步状态按钮/浮窗/设置页局部刷新，不触发全工作台重建
 /// - 内置防抖 (8s)、最小冷却间隔 (30s)、连续失败指数退避与每日请求预算软熔断，保护免费额度
 /// - 统一调度全部 8 个用户可选模块的批量同步与远端配置应用防回环保护
-class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
+class CloudSyncController extends ChangeNotifier
+    with SafeChangeNotifierMixin
+    implements SettingsCloudSyncHost {
   CloudSyncController({
     required this._adapter,
     required this._libraryService,
@@ -65,23 +68,35 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   Duration _minAutoCooldown = const Duration(seconds: 30);
 
   CloudSyncConfig get syncConfig => _adapter.readConfig().cloudSyncConfig;
+  @override
   bool get isSyncing => _isSyncing;
+  @override
   bool get isTesting => _isTesting;
+  @override
   bool get isCleaningUp => _isCleaningUp;
   bool get isApplyingRemoteConfig => _isApplyingRemote;
+  @override
   String? get syncStage => _syncStage;
+  @override
   DateTime? get lastSyncAt => _lastSyncAt;
+  @override
   CloudSyncResult? get lastSyncResult => _lastSyncResult;
   CloudSyncHealth? get lastHealth => _lastHealth;
+  @override
   String? get lastSyncError => _lastSyncError;
+  @override
   int get dailyRequestsUsed => _dailyRequestsUsed;
   int get dailyRequestBudget => syncConfig.normalizedDailyRequestBudget;
+  @override
   int get lastWorkerProtocolVersion => _lastWorkerProtocolVersion;
+  @override
   int get pendingConflictCount => _pendingConflictCount;
   bool get hasPendingConflicts => _pendingConflictCount > 0;
+  @override
   int get remoteConfigApplyEpoch => _remoteConfigApplyEpoch;
   List<CloudSyncHistoryRecord> get history => List.unmodifiable(_history);
   bool get isBudgetExhausted => _dailyRequestsUsed >= dailyRequestBudget;
+  @override
   bool get isAutoPausedByFailures => _consecutiveAutoFailures >= 3;
 
   bool get canRunAutoSync {
@@ -121,6 +136,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
   }
 
+  @override
   Future<List<CloudSyncHistoryRecord>> loadHistory() async {
     try {
       final history = await _libraryService.loadCloudSyncHistory();
@@ -134,6 +150,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
   }
 
+  @override
   Future<void> saveConfig(CloudSyncConfig config) async {
     final cur = _adapter.readConfig();
     await _adapter.applyConfig(
@@ -153,6 +170,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     notifyListeners();
   }
 
+  @override
   Future<CloudSyncHealth> testConnection([
     CloudSyncConfig? overrideConfig,
   ]) async {
@@ -182,6 +200,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
   }
 
+  @override
   Future<int> runGarbageCollection([CloudSyncConfig? overrideConfig]) async {
     final cfg = overrideConfig ?? syncConfig;
     _isCleaningUp = true;
@@ -202,6 +221,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   /// 阶段一：预览云端变更与冲突，返回供 Diff 界面展示与裁决的 [CloudSyncPlan]
+  @override
   Future<CloudSyncPlan> previewSync({
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     CloudSyncConfig? overrideConfig,
@@ -250,6 +270,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   /// 阶段二：按用户在 Diff 界面裁决的 [resolutions] 应用同步计划（零重复 pull）
+  @override
   Future<CloudSyncResult> applySyncPlan(
     CloudSyncPlan plan, {
     Map<String, CloudSyncResolution> resolutions = const {},

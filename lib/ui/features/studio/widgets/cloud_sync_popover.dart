@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -17,7 +18,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 全局云同步快捷弹窗（从侧边栏 / 移动端顶栏打开）
@@ -32,11 +32,15 @@ class CloudSyncQuickDialog extends StatefulWidget {
     BuildContext context, {
     required StudioViewModel viewModel,
   }) {
+    final settingsLauncher = SettingsLauncherScope.maybeOf(context);
     return AppDialogScaffold.show<void>(
       context: context,
       barrierDismissible:
           !(viewModel.cloudSync.isSyncing || viewModel.library.isSyncing),
-      builder: (_) => CloudSyncQuickDialog(viewModel: viewModel),
+      builder: (_) => SettingsLauncherScope(
+        launcher: settingsLauncher,
+        child: CloudSyncQuickDialog(viewModel: viewModel),
+      ),
     );
   }
 
@@ -113,11 +117,12 @@ class _CloudSyncQuickDialogState extends State<CloudSyncQuickDialog> {
   }
 
   void _openSettings(BuildContext context) {
+    final launcher = SettingsLauncherScope.maybeOf(context);
     Navigator.of(context).pop();
-    SettingsDialog.show(
+    launcher?.call(
       context,
-      widget.viewModel,
-      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+      widget.viewModel.settingsHost,
+      initialTabIndex: kCloudSyncSettingsTabIndex,
     );
   }
 

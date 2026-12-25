@@ -17,6 +17,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   /// 预览图字节落盘器
   final PromptLibraryPreviewBytesSaver? savePreviewBytes;
 
+  /// 预览图字节降采样器（未注入时原样落盘）
+  final PromptLibraryPreviewDownscaler? downscalePreview;
+
   /// 外部图片路径复制器
   final PromptLibraryPreviewPathCopier? copyPreviewFromPath;
 
@@ -30,6 +33,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     this.getHistory,
     this.loadImageBytes,
     this.savePreviewBytes,
+    this.downscalePreview,
     this.copyPreviewFromPath,
     this.getAllowedImageDirs,
   }) : super(
@@ -238,7 +242,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       );
     }
 
-    final scaled = await downscalePreviewBytes(bytes);
+    final scaled = downscalePreview != null
+        ? await downscalePreview!(bytes)
+        : bytes;
     final savedPath = await saver(scaled);
     if (savedPath == null) {
       return ToolResult(
@@ -294,7 +300,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
 
     final String? savedPath;
     if (saver != null) {
-      final scaled = await downscalePreviewBytes(loaded.bytes!);
+      final scaled = downscalePreview != null
+          ? await downscalePreview!(loaded.bytes!)
+          : loaded.bytes!;
       savedPath = await saver(scaled);
     } else {
       savedPath = await copier!(loaded.canonicalPath!);

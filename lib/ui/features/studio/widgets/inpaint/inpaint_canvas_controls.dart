@@ -46,18 +46,19 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       maxBrushRadius: _InpaintRepairCanvasState._maxBrushRadius,
       minSide: math.min(srcW, srcH),
       btnSize: btnSize,
-      isPanModeListenable: _isPanModeNotifier,
-      brushPreviewListenable: _brushSliderPreviewNotifier,
+      isPanModeListenable: _pointer.isPanModeNotifier,
+      brushPreviewListenable: _pointer.brushSliderPreviewNotifier,
       onTogglePanMode: () =>
-          _isPanModeNotifier.value = !_isPanModeNotifier.value,
+          _pointer.isPanModeNotifier.value = !_pointer.isPanModeNotifier.value,
       onSelectTool: (tool) {
-        _isPanModeNotifier.value = false;
+        _pointer.isPanModeNotifier.value = false;
         vm.inpaint.setTool(tool);
       },
       onClearMask: vm.inpaint.clearMask,
-      onBrushPreviewChanged: (v) => _brushSliderPreviewNotifier.value = v,
+      onBrushPreviewChanged: (v) =>
+          _pointer.brushSliderPreviewNotifier.value = v,
       onBrushCommit: (v) {
-        _brushSliderPreviewNotifier.value = null;
+        _pointer.brushSliderPreviewNotifier.value = null;
         vm.inpaint.setBrushRadius(v);
       },
     );
@@ -112,8 +113,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       canRedoMask: vm.inpaint.canRedoMask,
       minZoom: _InpaintRepairCanvasState._minZoom,
       maxZoom: _InpaintRepairCanvasState._maxZoom,
-      transformListenable: _transformController,
-      maskVisibleListenable: _maskVisibleNotifier,
+      transformListenable: _viewport.transformController,
+      maskVisibleListenable: _pointer.maskVisibleNotifier,
       resultReviewPill: !isExecuting && vm.inpaint.hasResults
           ? _buildResultReviewPill(
               context,
@@ -126,8 +127,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       onResetViewport: _resetViewport,
       onUndoMask: vm.inpaint.undoMask,
       onRedoMask: vm.inpaint.redoMask,
-      onToggleMaskVisibility: () =>
-          _maskVisibleNotifier.value = !_maskVisibleNotifier.value,
+      onToggleMaskVisibility: () => _pointer.maskVisibleNotifier.value =
+          !_pointer.maskVisibleNotifier.value,
       onExit: _resolveExitCallback(vm),
       onExecute: () => vm.inpaint.executeInpaint(),
     );
@@ -167,7 +168,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     final canSaveActiveResult = activeResult != null && activeResult.isUnsaved;
 
     return InpaintCompactTopBar(
-      topSafeInset: _topSafeInset,
+      topSafeInset: _viewport.topSafeInset,
       mode: inpaint.mode,
       isAiEdit: isAiEdit,
       isFree: !isAiEdit && _isCurrentOpusFree(vm, inpaint),
@@ -178,13 +179,13 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       hasMask: hasMask,
       canUndoMask: vm.inpaint.canUndoMask,
       canRedoMask: vm.inpaint.canRedoMask,
-      maskVisibleListenable: _maskVisibleNotifier,
+      maskVisibleListenable: _pointer.maskVisibleNotifier,
       onExit: _resolveExitCallback(vm),
       onToggleParams: widget.onToggleParams,
       onUndoMask: vm.inpaint.undoMask,
       onRedoMask: vm.inpaint.redoMask,
-      onToggleMaskVisibility: () =>
-          _maskVisibleNotifier.value = !_maskVisibleNotifier.value,
+      onToggleMaskVisibility: () => _pointer.maskVisibleNotifier.value =
+          !_pointer.maskVisibleNotifier.value,
       onClearMask: vm.inpaint.clearMask,
       onSaveActiveResult: canSaveActiveResult
           ? () {
@@ -199,8 +200,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
 
   Widget _buildCompactZoomResetPill(BuildContext context) {
     return InpaintCompactZoomResetPill(
-      topSafeInset: _topSafeInset,
-      transformListenable: _transformController,
+      topSafeInset: _viewport.topSafeInset,
+      transformListenable: _viewport.transformController,
       onResetViewport: _resetViewport,
     );
   }
@@ -216,7 +217,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     required bool hasImage,
   }) {
     return InpaintCompactBottomStack(
-      bottomSafeInset: _bottomSafeInset,
+      bottomSafeInset: _viewport.bottomSafeInset,
       activeTool: vm.inpaint.tool,
       brushRadius: inpaint.brushRadius,
       minBrushRadius: _InpaintRepairCanvasState._minBrushRadius,
@@ -229,23 +230,24 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
       hasResults: vm.inpaint.hasResults,
       isReviewingResult: vm.inpaint.isReviewingResult,
       paramsExpanded: widget.paramsExpanded,
-      isPanModeListenable: _isPanModeNotifier,
-      brushPreviewListenable: _brushSliderPreviewNotifier,
+      isPanModeListenable: _pointer.isPanModeNotifier,
+      brushPreviewListenable: _pointer.brushSliderPreviewNotifier,
       resultReviewPill: !isExecuting && hasImage && vm.inpaint.hasResults
           ? _buildResultReviewPill(context, vm, isAiEdit: isAiEdit, glass: true)
           : null,
       onTogglePanMode: () =>
-          _isPanModeNotifier.value = !_isPanModeNotifier.value,
+          _pointer.isPanModeNotifier.value = !_pointer.isPanModeNotifier.value,
       onSelectTool: (tool) {
-        _isPanModeNotifier.value = false;
+        _pointer.isPanModeNotifier.value = false;
         vm.inpaint.setTool(tool);
       },
       onImportImage: () => pickAndImportImageForInpaint(context, vm),
       onToggleParams: widget.onToggleParams,
       onExecute: () => vm.inpaint.executeInpaint(),
-      onBrushPreviewChanged: (v) => _brushSliderPreviewNotifier.value = v,
+      onBrushPreviewChanged: (v) =>
+          _pointer.brushSliderPreviewNotifier.value = v,
       onBrushCommit: (v) {
-        _brushSliderPreviewNotifier.value = null;
+        _pointer.brushSliderPreviewNotifier.value = null;
         vm.inpaint.setBrushRadius(v);
       },
     );

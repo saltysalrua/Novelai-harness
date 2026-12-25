@@ -39,6 +39,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_series_widgets
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 part 'prompt_library/prompt_library_galleries.dart';
+part 'prompt_library/prompt_library_state_helpers.dart';
 
 /// 词库全屏沉浸式管理器视图：
 /// 单一开放画布 + 顶部内联分类筛选 + 原始比例瀑布流，彻底消除冗余框与分割线。
@@ -76,7 +77,6 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   final TextEditingController _searchController = TextEditingController();
   late final SmoothWheelScrollController _gridScrollController;
-  final ValueNotifier<int> _scrollBucket = ValueNotifier<int>(0);
 
   String _selectedCategory = '全部';
   String _searchQuery = '';
@@ -88,55 +88,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
   bool get _isInboxSelected => _selectedCategory == _inboxCategorySentinel;
 
-  // 派生状态缓存：避免每次 build 对全量词库重复统计与过滤
-  List<PromptComboEntry>? _cachedSourceEntries;
-  String? _cachedCategoryFilter;
-  String? _cachedQueryFilter;
-  String? _cachedSeriesFilter;
-  PromptLibrarySortMode? _cachedSortMode;
-  List<String> _cachedCategories = const [];
-  Map<String, int> _cachedCategoryCounts = const {};
-  List<PromptComboEntry> _cachedFilteredEntries = const [];
-  Map<String, PromptComboEntry> _cachedEntryById = const {};
+  // 派生过滤缓存与瀑布流虚拟化高度追踪器 (由本 State 持有并在 dispose 中释放)
+  final _PromptLibraryFilterCache _filterCache = _PromptLibraryFilterCache();
+  final _PromptLibraryMasonryTracker _masonry = _PromptLibraryMasonryTracker();
 
-  // 画廊分组与关联词条映射缓存
-  List<PromptComboEntry>? _cachedGalleryFilteredRef;
-  Map<String, PromptComboEntry>? _cachedGalleryEntryByIdRef;
-  bool? _cachedGroupBySeries;
-  String? _cachedGalleryActiveSeries;
-  PromptLibrarySortMode? _cachedGallerySortMode;
-  String? _cachedGallerySearchQuery;
-  List<_GalleryCardItem> _cachedGalleryItems = const [];
-  Map<String, List<PromptComboEntry>> _cachedLinkedEntriesById = const {};
-
-  // 待整理区过滤缓存
-  List<PromptInboxItem>? _cachedInboxSourceRef;
-  String? _cachedInboxQuery;
-  List<PromptInboxItem> _cachedFilteredInbox = const [];
-
-  // 瀑布流分列几何缓存与实测卡片高度表
-  bool _isVirtualizationActive = false;
-  final _MasonryLayoutCache<_GalleryCardItem> _galleryLayoutCache =
-      _MasonryLayoutCache<_GalleryCardItem>();
-  final _MasonryLayoutCache<PromptInboxItem> _inboxLayoutCache =
-      _MasonryLayoutCache<PromptInboxItem>();
-  double _measuredColumnWidth = -1.0;
-  final Map<String, _MeasuredCardHeightEntry> _measuredCardHeights =
-      <String, _MeasuredCardHeightEntry>{};
-  final ValueNotifier<int> _masonryHeightVersion = ValueNotifier<int>(0);
-  late final Listenable _virtualizedGridListenable = Listenable.merge([
-    _scrollBucket,
-    _masonryHeightVersion,
-  ]);
-  bool _masonryRelayoutScheduled = false;
-
-  // 语义+重排防抖异步增强状态（先立即展示本地词法命中，停顿后平滑升级排序）
+  // 语义+重排防抖异步增强定时器
   Timer? _semanticDebounceTimer;
   int _semanticSearchEpoch = 0;
-  String? _semanticMatchedQuery;
-  String? _semanticMatchedCategory;
-  String? _semanticMatchedSeries;
-  List<PromptComboEntry>? _semanticEntries;
 
   @override
   void initState() {
@@ -145,21 +103,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       ..addListener(_onGridScrolled);
   }
 
-  void _onGridScrolled() {
-    if (!_isVirtualizationActive || !_gridScrollController.hasClients) return;
-    final nextBucket = (_gridScrollController.offset / 320.0).floor();
-    if (nextBucket != _scrollBucket.value) {
-      _scrollBucket.value = nextBucket;
-    }
-  }
+  void _onGridScrolled() => _masonry.onGridScrolled(_gridScrollController);
 
   void _applySearchQuery(String raw) {
     final q = raw.trim();
     if (q != _searchQuery) {
       _semanticDebounceTimer?.cancel();
       _semanticSearchEpoch++;
-      _semanticEntries = null;
-      _semanticMatchedQuery = null;
+      _filterCache.clearSemanticMatches();
       setState(() => _searchQuery = q);
       _scheduleSemanticSearch(q);
     }
@@ -186,13 +137,12 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         if (!mounted || epoch != _semanticSearchEpoch) return;
         if (!result.usedVector && !result.usedRerank) return;
         setState(() {
-          _semanticMatchedQuery = q;
-          _semanticMatchedCategory = category;
-          _semanticMatchedSeries = series;
-          _semanticEntries = result.hits
-              .map((h) => h.entry)
-              .toList(growable: false);
-          _cachedQueryFilter = null;
+          _filterCache.setSemanticMatches(
+            query: q,
+            category: category,
+            series: series,
+            entries: result.hits.map((h) => h.entry).toList(growable: false),
+          );
         });
       } catch (e, st) {
         DiagnosticLogger.logError(
@@ -210,88 +160,22 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     _semanticDebounceTimer?.cancel();
     _gridScrollController.removeListener(_onGridScrolled);
     _gridScrollController.dispose();
-    _scrollBucket.dispose();
-    _masonryHeightVersion.dispose();
+    _masonry.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   void _ensureDerivedData(List<PromptComboEntry> entries) {
-    final entriesChanged = !identical(_cachedSourceEntries, entries);
-    if (entriesChanged) {
-      final counts = <String, int>{'全部': entries.length};
-      final catSet = <String>{'全部', ...PromptComboCategories.defaults};
-      for (final entry in entries) {
-        final cat = entry.category.trim();
-        if (cat.isNotEmpty) {
-          catSet.add(cat);
-          counts[cat] = (counts[cat] ?? 0) + 1;
-        }
-      }
-      _cachedCategories = catSet.toList(growable: false);
-      _cachedCategoryCounts = counts;
-      _cachedEntryById = <String, PromptComboEntry>{
-        for (final e in entries)
-          if (e.id.isNotEmpty) e.id: e,
-      };
-      _pruneDeletedComboMeasuredHeights();
-    }
-
-    final sortMode = widget.viewModel.library.sortMode;
-    if (entriesChanged ||
-        _cachedCategoryFilter != _selectedCategory ||
-        _cachedQueryFilter != _searchQuery ||
-        _cachedSeriesFilter != _activeSeriesFilter ||
-        _cachedSortMode != sortMode) {
-      final q = _searchQuery.trim();
-      final filterByCategory = _selectedCategory != '全部';
-      final filterByQuery = q.isNotEmpty;
-      final filterBySeries =
-          _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
-
-      List<PromptComboEntry> filtered;
-      final currentCat = filterByCategory ? _selectedCategory : '';
-      final currentSeries = filterBySeries ? _activeSeriesFilter!.trim() : '';
-      final hasMatchingSemantic =
-          filterByQuery &&
-          _semanticEntries != null &&
-          _semanticMatchedQuery == q &&
-          _semanticMatchedCategory == currentCat &&
-          _semanticMatchedSeries == currentSeries;
-
-      if (!filterByCategory && !filterByQuery && !filterBySeries) {
-        filtered = entries;
-      } else if (hasMatchingSemantic) {
-        final liveById = {for (final e in entries) e.id: e};
-        filtered = [
-          for (final item in _semanticEntries!)
-            if (liveById.containsKey(item.id)) liveById[item.id]!,
-        ];
-      } else {
-        filtered = widget.viewModel.library
-            .searchEntries(
-              entries,
-              query: q,
-              category: currentCat,
-              series: currentSeries,
-            )
-            .map((hit) => hit.entry)
-            .toList(growable: false);
-      }
-
-      // 搜索词非空且处于默认排序时保留相关性排位；其余情况按用户选定排序方式重排
-      final keepSearchRelevance =
-          filterByQuery && sortMode == PromptLibrarySortMode.newest;
-      _cachedFilteredEntries = keepSearchRelevance
-          ? filtered
-          : widget.viewModel.library.sortEntries(filtered, sortMode);
-
-      _cachedSourceEntries = entries;
-      _cachedCategoryFilter = _selectedCategory;
-      _cachedQueryFilter = _searchQuery;
-      _cachedSeriesFilter = _activeSeriesFilter;
-      _cachedSortMode = sortMode;
-    }
+    _filterCache.ensureDerivedData(
+      entries,
+      selectedCategory: _selectedCategory,
+      searchQuery: _searchQuery,
+      activeSeriesFilter: _activeSeriesFilter,
+      sortMode: widget.viewModel.library.sortMode,
+      viewModel: widget.viewModel,
+      onEntriesChanged: () =>
+          _masonry.pruneDeletedComboMeasuredHeights(_filterCache.entryById),
+    );
   }
 
   Future<void> _handleExport() async {
@@ -780,33 +664,11 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   }
 
   List<PromptInboxItem> _filterInboxItems(List<PromptInboxItem> items) {
-    final sourceChanged = !identical(_cachedInboxSourceRef, items);
-    if (!sourceChanged && _cachedInboxQuery == _searchQuery) {
-      return _cachedFilteredInbox;
-    }
-    if (sourceChanged) {
-      _pruneInboxMeasuredHeights(items);
-    }
-    final q = _searchQuery.toLowerCase();
-    final filtered = q.isEmpty
-        ? items
-        : items
-              .where((item) {
-                if (item.prompt.toLowerCase().contains(q)) return true;
-                if (item.negativePrompt.toLowerCase().contains(q)) return true;
-                if (item.note?.toLowerCase().contains(q) == true) return true;
-                return item.characterPrompts.any(
-                  (c) =>
-                      c.name.toLowerCase().contains(q) ||
-                      c.prompt.toLowerCase().contains(q) ||
-                      c.negativePrompt.toLowerCase().contains(q),
-                );
-              })
-              .toList(growable: false);
-    _cachedInboxSourceRef = items;
-    _cachedInboxQuery = _searchQuery;
-    _cachedFilteredInbox = filtered;
-    return filtered;
+    return _filterCache.filterInboxItems(
+      items,
+      searchQuery: _searchQuery,
+      onSourceChanged: _masonry.pruneInboxMeasuredHeights,
+    );
   }
 
   @override
@@ -820,9 +682,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         final allEntries = widget.viewModel.library.entries;
         final allInboxItems = widget.viewModel.library.inboxItems;
         _ensureDerivedData(allEntries);
-        final categories = _cachedCategories;
-        final counts = _cachedCategoryCounts;
-        final filtered = _cachedFilteredEntries;
+        final categories = _filterCache.categories;
+        final counts = _filterCache.categoryCounts;
+        final filtered = _filterCache.filteredEntries;
         final filteredInbox = _isInboxSelected
             ? _filterInboxItems(allInboxItems)
             : const <PromptInboxItem>[];
@@ -891,31 +753,40 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
               // 2. 瀑布流画廊主体
               Expanded(
-                child: _isInboxSelected
-                    ? (filteredInbox.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildInboxEmptyState(
-                                context,
-                                allInboxItems.isEmpty,
-                              );
-                            }()
-                          : _buildInboxMasonryGallery(filteredInbox))
-                    : (filtered.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildEmptyState(
-                                context,
-                                allEntries.isEmpty,
-                              );
-                            }()
-                          : _buildMasonryGallery(filtered)),
+                child: _buildGalleryContent(
+                  context,
+                  allEntries: allEntries,
+                  allInboxItems: allInboxItems,
+                  filtered: filtered,
+                  filteredInbox: filteredInbox,
+                ),
               ),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _buildGalleryContent(
+    BuildContext context, {
+    required List<PromptComboEntry> allEntries,
+    required List<PromptInboxItem> allInboxItems,
+    required List<PromptComboEntry> filtered,
+    required List<PromptInboxItem> filteredInbox,
+  }) {
+    if (_isInboxSelected) {
+      if (filteredInbox.isEmpty) {
+        _masonry.isVirtualizationActive = false;
+        return _buildInboxEmptyState(context, allInboxItems.isEmpty);
+      }
+      return _buildInboxMasonryGallery(filteredInbox);
+    }
+    if (filtered.isEmpty) {
+      _masonry.isVirtualizationActive = false;
+      return _buildEmptyState(context, allEntries.isEmpty);
+    }
+    return _buildMasonryGallery(filtered);
   }
 
   void _mutateState(VoidCallback fn) => setState(fn);

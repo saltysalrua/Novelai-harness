@@ -9,6 +9,8 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -23,7 +25,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeStudioViewModel implements StudioViewModel {
+class _FakeStudioViewModel implements SettingsHost {
   final Map<BillPeriod, BillSummary> billSummaries;
   final List<AppConfig> savedConfigs = [];
   VoidCallback? onUpdateConfig;
@@ -678,6 +680,90 @@ void main() {
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  });
+
+  group('SettingsLauncherScope & StudioViewModel.settingsHost decoupling', () {
+    testWidgets(
+      'SettingsLauncherScope.open invokes injected launcher with host and tab index',
+      (tester) async {
+        final fakeHost = _FakeStudioViewModel();
+        SettingsHost? capturedHost;
+        int? capturedTabIndex;
+
+        await tester.pumpWidget(
+          SettingsLauncherScope(
+            launcher: (context, host, {int initialTabIndex = 0}) async {
+              capturedHost = host;
+              capturedTabIndex = initialTabIndex;
+            },
+            child: _wrapApp(
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => SettingsLauncherScope.open(
+                    context,
+                    fakeHost,
+                    initialTabIndex: kCloudSyncSettingsTabIndex,
+                  ),
+                  child: const Text('open_cloud_sync'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('open_cloud_sync'));
+        await tester.pump();
+
+        expect(capturedHost, same(fakeHost));
+        expect(capturedTabIndex, kCloudSyncSettingsTabIndex);
+      },
+    );
+
+    testWidgets(
+      'SettingsLauncherScope.open is a safe no-op when no scope is mounted',
+      (tester) async {
+        final fakeHost = _FakeStudioViewModel();
+
+        await tester.pumpWidget(
+          _wrapApp(
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => SettingsLauncherScope.open(context, fakeHost),
+                child: const Text('open_without_scope'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('open_without_scope'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    test(
+      'StudioViewModel.settingsHost delegates config and sidebar state',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final vm = StudioViewModel();
+        addTearDown(vm.dispose);
+        await vm.init();
+
+        final host = vm.settingsHost;
+        expect(host.config, equals(vm.config));
+        expect(host.cloudSync, same(vm.cloudSync));
+        expect(
+          host.isStudioLeftSidebarCollapsed,
+          vm.layout.isLeftSidebarCollapsed,
+        );
+
+        vm.layout.toggleLeftSidebarCollapsed();
+        expect(
+          host.isStudioLeftSidebarCollapsed,
+          vm.layout.isLeftSidebarCollapsed,
+        );
+      },
     );
   });
 }

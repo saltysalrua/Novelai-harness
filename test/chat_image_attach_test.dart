@@ -11,8 +11,8 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 
 import 'helpers/fake_agent_harness.dart';
 import 'helpers/test_png_fixtures.dart';

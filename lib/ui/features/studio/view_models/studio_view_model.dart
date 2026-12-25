@@ -41,6 +41,7 @@ import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
@@ -240,7 +241,11 @@ class StudioViewModel extends ChangeNotifier
       initialWatermarkConfig: _config.watermarkConfig,
       canvasMode: canvasMode,
     );
+    settingsHost = _StudioSettingsHost(this);
   }
+
+  /// 全局设置模块窄宿主适配器（隔离 settings 特性与 StudioViewModel 全貌）
+  late final SettingsHost settingsHost;
 
   /// 安卓公共图库导出钩子
   void _syncGalleryExportHook() {

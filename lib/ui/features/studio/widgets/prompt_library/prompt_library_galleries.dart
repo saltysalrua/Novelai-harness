@@ -2,502 +2,36 @@ part of '../prompt_library_view.dart';
 
 /// 词库瀑布流画廊、待整理区瀑布流与空状态视图分部
 extension _PromptLibraryGalleries on _PromptLibraryViewState {
-  /// 超过该阈值时启用每列窗口虚拟化（小词库直出确保零高度跳动与轻量查找）
-  static const int _kMasonryVirtualizeThreshold = 40;
-  static const double _kMeasuredHeightDeltaThreshold = 2.0;
-  static const double _kColumnWidthTolerance = 1.0;
-
-  static List<PromptComboEntry> _resolveLinkedFromMap(
-    PromptComboEntry target,
-    Map<String, PromptComboEntry> byId,
-  ) {
-    if (target.linkedEntryIds.isEmpty || byId.isEmpty) return const [];
-    final result = <PromptComboEntry>[];
-    final seen = <String>{target.id};
-    for (final id in target.linkedEntryIds) {
-      final found = byId[id];
-      if (found != null && seen.add(found.id)) {
-        result.add(found);
-      }
-    }
-    return result;
-  }
-
-  static String _seriesItemKey(PromptLibrarySeriesGroup group) =>
-      'series_${group.name}';
-
-  static String _comboItemKey(PromptComboEntry entry) => 'combo_${entry.id}';
-
-  static String _inboxItemKey(PromptInboxItem item) => 'inbox_${item.id}';
-
-  static int _seriesContentSignature(PromptLibrarySeriesGroup group) =>
-      Object.hash(
-        group.name,
-        group.count,
-        group.previewImagePaths.length,
-        Object.hashAll(group.previewImagePaths.take(4)),
-        Object.hashAll(group.entries.take(5).map((e) => e.title)),
-        Object.hashAll(group.categories.take(3)),
-      );
-
-  static int _comboContentSignature(PromptComboEntry entry, int linkedCount) =>
-      Object.hash(
-        entry.updatedAt.microsecondsSinceEpoch,
-        entry.title,
-        entry.category,
-        entry.series,
-        entry.prompt,
-        entry.negativePrompt,
-        entry.prefixPrompt,
-        entry.suffixPrompt,
-        entry.previewImagePath,
-        entry.characterPrompts.length,
-        linkedCount,
-        entry.preciseReferences.length,
-        entry.vibeReferences.length,
-        entry.tags.length,
-      );
-
-  static int _inboxContentSignature(PromptInboxItem item) => Object.hash(
-    item.updatedAt.microsecondsSinceEpoch,
-    item.prompt,
-    item.negativePrompt,
-    item.imagePath,
-    item.note,
-    item.characterPrompts.length,
-  );
-
-  void _pruneDeletedComboMeasuredHeights() {
-    if (_measuredCardHeights.isEmpty) return;
-    _measuredCardHeights.removeWhere((key, _) {
-      if (!key.startsWith('combo_')) return false;
-      final id = key.substring(6);
-      return !_cachedEntryById.containsKey(id);
-    });
-  }
-
-  void _pruneGalleryMeasuredHeights(
-    List<_GalleryCardItem> galleryItems,
-    Map<String, List<PromptComboEntry>> linkedEntriesById,
-  ) {
-    if (_measuredCardHeights.isEmpty) return;
-    final liveSeriesSignatures = <String, int>{};
-    final liveComboSignatures = <String, int>{};
-    for (final item in galleryItems) {
-      if (item.isSeries) {
-        final group = item.series!;
-        liveSeriesSignatures[_seriesItemKey(group)] = _seriesContentSignature(
-          group,
-        );
-      } else {
-        final entry = item.entry!;
-        final linkedCount = linkedEntriesById[entry.id]?.length ?? 0;
-        liveComboSignatures[_comboItemKey(entry)] = _comboContentSignature(
-          entry,
-          linkedCount,
-        );
-      }
-    }
-    _measuredCardHeights.removeWhere((key, cached) {
-      if (key.startsWith('series_')) {
-        final sig = liveSeriesSignatures[key];
-        return sig == null || sig != cached.contentSignature;
-      }
-      if (key.startsWith('combo_')) {
-        final sig = liveComboSignatures[key];
-        return sig != null && sig != cached.contentSignature;
-      }
-      return false;
-    });
-  }
-
-  void _pruneInboxMeasuredHeights(List<PromptInboxItem> allInboxItems) {
-    if (_measuredCardHeights.isEmpty) return;
-    final liveSignatures = <String, int>{
-      for (final item in allInboxItems)
-        _inboxItemKey(item): _inboxContentSignature(item),
-    };
-    _measuredCardHeights.removeWhere((key, cached) {
-      if (!key.startsWith('inbox_')) return false;
-      final sig = liveSignatures[key];
-      return sig == null || sig != cached.contentSignature;
-    });
-  }
-
   void _ensureGalleryDerivedData(List<PromptComboEntry> entries) {
-    final sortMode = widget.viewModel.library.sortMode;
-    if (identical(_cachedGalleryFilteredRef, entries) &&
-        identical(_cachedGalleryEntryByIdRef, _cachedEntryById) &&
-        _cachedGroupBySeries == _groupBySeries &&
-        _cachedGalleryActiveSeries == _activeSeriesFilter &&
-        _cachedGallerySortMode == sortMode &&
-        _cachedGallerySearchQuery == _searchQuery) {
-      return;
-    }
-
-    final galleryItems = _buildGalleryItems(entries);
-    final linkedEntriesById = <String, List<PromptComboEntry>>{
-      for (final item in galleryItems)
-        if (!item.isSeries && item.entry!.linkedEntryIds.isNotEmpty)
-          item.entry!.id: _resolveLinkedFromMap(item.entry!, _cachedEntryById),
-    };
-
-    _cachedGalleryFilteredRef = entries;
-    _cachedGalleryEntryByIdRef = _cachedEntryById;
-    _cachedGroupBySeries = _groupBySeries;
-    _cachedGalleryActiveSeries = _activeSeriesFilter;
-    _cachedGallerySortMode = sortMode;
-    _cachedGallerySearchQuery = _searchQuery;
-    _cachedGalleryItems = galleryItems;
-    _cachedLinkedEntriesById = linkedEntriesById;
-    _pruneGalleryMeasuredHeights(galleryItems, linkedEntriesById);
-  }
-
-  void _syncMeasuredColumnWidth(double columnWidth) {
-    if (_measuredColumnWidth >= 0 &&
-        (_measuredColumnWidth - columnWidth).abs() >= _kColumnWidthTolerance) {
-      _measuredCardHeights.clear();
-    }
-    _measuredColumnWidth = columnWidth;
-  }
-
-  double? _resolveMeasuredHeight(
-    String itemKey,
-    int contentSignature,
-    double columnWidth,
-  ) {
-    if (_measuredColumnWidth >= 0 &&
-        (_measuredColumnWidth - columnWidth).abs() < _kColumnWidthTolerance) {
-      final cached = _measuredCardHeights[itemKey];
-      if (cached != null && cached.contentSignature == contentSignature) {
-        return cached.height;
-      }
-    }
-    return null;
-  }
-
-  void _scheduleMasonryRelayout() {
-    if (_masonryRelayoutScheduled || !mounted || !_isVirtualizationActive) {
-      return;
-    }
-    _masonryRelayoutScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _masonryRelayoutScheduled = false;
-      if (!mounted || !_isVirtualizationActive) return;
-      _masonryHeightVersion.value++;
-    });
-  }
-
-  void _recordMeasuredCardHeight(
-    String itemKey,
-    int contentSignature,
-    double columnWidth,
-    double height, {
-    required double currentSlotHeight,
-  }) {
-    if (!_isVirtualizationActive) return;
-    if (!height.isFinite || height <= 0) return;
-    if (_measuredColumnWidth >= 0 &&
-        (_measuredColumnWidth - columnWidth).abs() >= _kColumnWidthTolerance) {
-      return;
-    }
-    final previous = _measuredCardHeights[itemKey];
-    final baseline =
-        (previous != null && previous.contentSignature == contentSignature)
-        ? previous.height
-        : currentSlotHeight;
-    _measuredCardHeights[itemKey] = _MeasuredCardHeightEntry(
-      height: height,
-      contentSignature: contentSignature,
-    );
-    if ((baseline - height).abs() < _kMeasuredHeightDeltaThreshold) {
-      return;
-    }
-    _scheduleMasonryRelayout();
-  }
-
-  List<List<_MasonrySlot<T>>> _layoutMasonrySlots<T>({
-    required _MasonryLayoutCache<T> cache,
-    required List<T> items,
-    required int columnCount,
-    required double columnWidth,
-    required double spacing,
-    required bool compact,
-    required double Function(T item, double columnWidth, bool compact)
-    estimateHeight,
-  }) {
-    final currentHeightVersion = _masonryHeightVersion.value;
-    final structureMatches =
-        identical(cache.itemsRef, items) &&
-        cache.itemCount == items.length &&
-        cache.columnCount == columnCount &&
-        (cache.columnWidth - columnWidth).abs() < 0.01 &&
-        (cache.spacing - spacing).abs() < 0.01 &&
-        cache.compact == compact;
-
-    if (structureMatches && cache.heightVersion == currentHeightVersion) {
-      return cache.columns;
-    }
-
-    // 仅实测高度变化时锁定既有列归属，只重算每列内部纵向 topY/bottomY 偏移，避免卡片跨列跳动
-    if (structureMatches) {
-      final updatedColumns = List.generate(columnCount, (c) {
-        final colItems = cache.columnItems[c];
-        final slots = <_MasonrySlot<T>>[];
-        var y = 0.0;
-        for (final item in colItems) {
-          final h = estimateHeight(item, columnWidth, compact);
-          slots.add(_MasonrySlot<T>(item: item, topY: y, bottomY: y + h));
-          y += h + spacing;
-        }
-        return slots;
-      }, growable: false);
-      cache.heightVersion = currentHeightVersion;
-      cache.columns = updatedColumns;
-      return updatedColumns;
-    }
-
-    final columnItems = List.generate(
-      columnCount,
-      (_) => <T>[],
-      growable: false,
-    );
-    final columns = List.generate(
-      columnCount,
-      (_) => <_MasonrySlot<T>>[],
-      growable: false,
-    );
-    final colHeights = List<double>.filled(columnCount, 0.0);
-
-    for (final item in items) {
-      var targetCol = 0;
-      for (var c = 1; c < columnCount; c++) {
-        if (colHeights[c] < colHeights[targetCol]) {
-          targetCol = c;
-        }
-      }
-      final topY = colHeights[targetCol];
-      final estHeight = estimateHeight(item, columnWidth, compact);
-      columnItems[targetCol].add(item);
-      columns[targetCol].add(
-        _MasonrySlot<T>(item: item, topY: topY, bottomY: topY + estHeight),
-      );
-      colHeights[targetCol] = topY + estHeight + spacing;
-    }
-
-    cache.itemsRef = items;
-    cache.itemCount = items.length;
-    cache.columnCount = columnCount;
-    cache.columnWidth = columnWidth;
-    cache.spacing = spacing;
-    cache.compact = compact;
-    cache.heightVersion = currentHeightVersion;
-    cache.columnItems = columnItems;
-    cache.columns = columns;
-    return columns;
-  }
-
-  /// 主画廊与待整理区共用的贪心分列 + 视口窗口虚拟化瀑布流骨架
-  Widget _buildVirtualizedMasonry<T>({
-    required List<T> items,
-    required _MasonryLayoutCache<T> layoutCache,
-    required String Function(T item) itemKeyOf,
-    required int Function(T item) itemSignatureOf,
-    required double Function(T item, double columnWidth, bool compact)
-    estimateHeight,
-    required Widget Function(T item, bool compact, bool loadImage) itemBuilder,
-  }) {
-    final useVirtualization = items.length > _kMasonryVirtualizeThreshold;
-    _isVirtualizationActive = useVirtualization;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 600;
-        final hPad = isNarrow ? 8.0 : 20.0;
-        final spacing = isNarrow ? 8.0 : 14.0;
-        final usableWidth = (constraints.maxWidth - hPad * 2).clamp(
-          200.0,
-          double.infinity,
-        );
-        final columnCount = _resolveColumnCount(
-          usableWidth,
-          isNarrow: isNarrow,
-        );
-        final columnWidth =
-            (usableWidth - (columnCount - 1) * spacing) / columnCount;
-        final isCompactCard = isNarrow || columnWidth < 230.0;
-
-        _syncMeasuredColumnWidth(columnWidth);
-
-        final viewportH = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : 800.0;
-
-        if (!useVirtualization) {
-          final columns = _layoutMasonrySlots<T>(
-            cache: layoutCache,
-            items: items,
-            columnCount: columnCount,
-            columnWidth: columnWidth,
-            spacing: spacing,
-            compact: isCompactCard,
-            estimateHeight: estimateHeight,
-          );
-          return SingleChildScrollView(
-            controller: _gridScrollController,
-            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var c = 0; c < columnCount; c++) ...[
-                  if (c > 0) SizedBox(width: spacing),
-                  Expanded(
-                    child: columns[c].isEmpty
-                        ? const SizedBox.shrink()
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (var i = 0; i < columns[c].length; i++) ...[
-                                if (i > 0) SizedBox(height: spacing),
-                                KeyedSubtree(
-                                  key: ValueKey<String>(
-                                    itemKeyOf(columns[c][i].item),
-                                  ),
-                                  child: itemBuilder(
-                                    columns[c][i].item,
-                                    isCompactCard,
-                                    true,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        }
-
-        Widget wrapMeasuredSlot(_MasonrySlot<T> slot, bool loadImage) {
-          final itemKey = itemKeyOf(slot.item);
-          final contentSignature = itemSignatureOf(slot.item);
-          final slotHeight = slot.bottomY - slot.topY;
-          return _MeasuredHeightReporter(
-            key: ValueKey<String>(itemKey),
-            itemKey: itemKey,
-            contentSignature: contentSignature,
-            onHeightChanged: (height) => _recordMeasuredCardHeight(
-              itemKey,
-              contentSignature,
-              columnWidth,
-              height,
-              currentSlotHeight: slotHeight,
-            ),
-            child: itemBuilder(slot.item, isCompactCard, loadImage),
-          );
-        }
-
-        Widget buildVirtualizedGrid(
-          List<List<_MasonrySlot<T>>> columns,
-          int bucket,
-        ) {
-          final effectiveBucket = _gridScrollController.hasClients
-              ? (_gridScrollController.offset / 320.0).floor()
-              : bucket;
-          final approxOffset = effectiveBucket * 320.0;
-          final visibleTop = approxOffset - 900.0;
-          final visibleBottom = approxOffset + viewportH + 900.0;
-          final renderTop = approxOffset - 1200.0;
-          final renderBottom = approxOffset + viewportH + 1200.0;
-
-          Widget buildSlot(_MasonrySlot<T> slot) {
-            final loadImage =
-                slot.bottomY >= visibleTop && slot.topY <= visibleBottom;
-            return wrapMeasuredSlot(slot, loadImage);
-          }
-
-          Widget buildColumn(List<_MasonrySlot<T>> col) {
-            if (col.isEmpty) return const SizedBox.shrink();
-            final totalH = col.last.bottomY;
-            var firstIdx = 0;
-            while (firstIdx < col.length && col[firstIdx].bottomY < renderTop) {
-              firstIdx++;
-            }
-            var lastIdx = col.length - 1;
-            while (lastIdx >= firstIdx && col[lastIdx].topY > renderBottom) {
-              lastIdx--;
-            }
-            if (firstIdx > lastIdx) {
-              return SizedBox(height: totalH);
-            }
-            final topSpacer = firstIdx > 0 ? col[firstIdx].topY : 0.0;
-            final bottomSpacer = lastIdx < col.length - 1
-                ? (totalH - col[lastIdx].bottomY).clamp(0.0, double.infinity)
-                : 0.0;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (topSpacer > 0) SizedBox(height: topSpacer),
-                for (var i = firstIdx; i <= lastIdx; i++) ...[
-                  if (i > firstIdx) SizedBox(height: spacing),
-                  buildSlot(col[i]),
-                ],
-                if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
-              ],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var c = 0; c < columnCount; c++) ...[
-                if (c > 0) SizedBox(width: spacing),
-                Expanded(child: buildColumn(columns[c])),
-              ],
-            ],
-          );
-        }
-
-        return SingleChildScrollView(
-          controller: _gridScrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
-          child: ListenableBuilder(
-            listenable: _virtualizedGridListenable,
-            builder: (context, _) {
-              final columns = _layoutMasonrySlots<T>(
-                cache: layoutCache,
-                items: items,
-                columnCount: columnCount,
-                columnWidth: columnWidth,
-                spacing: spacing,
-                compact: isCompactCard,
-                estimateHeight: estimateHeight,
-              );
-              return buildVirtualizedGrid(columns, _scrollBucket.value);
-            },
-          ),
-        );
-      },
+    _filterCache.ensureGalleryDerivedData(
+      entries,
+      groupBySeries: _groupBySeries,
+      activeSeriesFilter: _activeSeriesFilter,
+      sortMode: widget.viewModel.library.sortMode,
+      searchQuery: _searchQuery,
+      buildGalleryItems: _buildGalleryItems,
+      onGalleryRebuilt: _masonry.pruneGalleryMeasuredHeights,
     );
   }
 
   Widget _buildMasonryGallery(List<PromptComboEntry> entries) {
     _ensureGalleryDerivedData(entries);
-    final galleryItems = _cachedGalleryItems;
-    final linkedEntriesById = _cachedLinkedEntriesById;
+    final galleryItems = _filterCache.galleryItems;
+    final linkedEntriesById = _filterCache.linkedEntriesById;
 
-    return _buildVirtualizedMasonry<_GalleryCardItem>(
+    return _PromptLibraryVirtualizedMasonry<_GalleryCardItem>(
       items: galleryItems,
-      layoutCache: _galleryLayoutCache,
+      layoutCache: _masonry.galleryLayoutCache,
+      tracker: _masonry,
+      scrollController: _gridScrollController,
+      isMounted: () => mounted,
+      resolveColumnCount: _resolveColumnCount,
       itemKeyOf: (item) => item.isSeries
-          ? _seriesItemKey(item.series!)
-          : _comboItemKey(item.entry!),
+          ? _PromptLibraryMasonryTracker.seriesItemKey(item.series!)
+          : _PromptLibraryMasonryTracker.comboItemKey(item.entry!),
       itemSignatureOf: (item) => item.isSeries
-          ? _seriesContentSignature(item.series!)
-          : _comboContentSignature(
+          ? _PromptLibraryMasonryTracker.seriesContentSignature(item.series!)
+          : _PromptLibraryMasonryTracker.comboContentSignature(
               item.entry!,
               linkedEntriesById[item.entry!.id]?.length ?? 0,
             ),
@@ -586,9 +120,9 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     double columnWidth, {
     required bool compact,
   }) {
-    final measured = _resolveMeasuredHeight(
-      _seriesItemKey(group),
-      _seriesContentSignature(group),
+    final measured = _masonry.resolveMeasuredHeight(
+      _PromptLibraryMasonryTracker.seriesItemKey(group),
+      _PromptLibraryMasonryTracker.seriesContentSignature(group),
       columnWidth,
     );
     if (measured != null) return measured;
@@ -605,9 +139,9 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     required bool compact,
     required int linkedCount,
   }) {
-    final measured = _resolveMeasuredHeight(
-      _comboItemKey(entry),
-      _comboContentSignature(entry, linkedCount),
+    final measured = _masonry.resolveMeasuredHeight(
+      _PromptLibraryMasonryTracker.comboItemKey(entry),
+      _PromptLibraryMasonryTracker.comboContentSignature(entry, linkedCount),
       columnWidth,
     );
     if (measured != null) return measured;
@@ -628,11 +162,15 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
   }
 
   Widget _buildInboxMasonryGallery(List<PromptInboxItem> items) {
-    return _buildVirtualizedMasonry<PromptInboxItem>(
+    return _PromptLibraryVirtualizedMasonry<PromptInboxItem>(
       items: items,
-      layoutCache: _inboxLayoutCache,
-      itemKeyOf: _inboxItemKey,
-      itemSignatureOf: _inboxContentSignature,
+      layoutCache: _masonry.inboxLayoutCache,
+      tracker: _masonry,
+      scrollController: _gridScrollController,
+      isMounted: () => mounted,
+      resolveColumnCount: _resolveColumnCount,
+      itemKeyOf: _PromptLibraryMasonryTracker.inboxItemKey,
+      itemSignatureOf: _PromptLibraryMasonryTracker.inboxContentSignature,
       estimateHeight: (item, columnWidth, compact) =>
           _estimateInboxCardHeight(item, columnWidth, compact: compact),
       itemBuilder: (item, isCompactCard, loadImage) {
@@ -656,9 +194,9 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     double columnWidth, {
     required bool compact,
   }) {
-    final measured = _resolveMeasuredHeight(
-      _inboxItemKey(item),
-      _inboxContentSignature(item),
+    final measured = _masonry.resolveMeasuredHeight(
+      _PromptLibraryMasonryTracker.inboxItemKey(item),
+      _PromptLibraryMasonryTracker.inboxContentSignature(item),
       columnWidth,
     );
     if (measured != null) return measured;
@@ -720,6 +258,322 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           });
         }
       },
+    );
+  }
+}
+
+/// 主画廊与待整理区共用的贪心分列 + 视口窗口虚拟化瀑布流组件
+class _PromptLibraryVirtualizedMasonry<T> extends StatelessWidget {
+  final List<T> items;
+  final _MasonryLayoutCache<T> layoutCache;
+  final _PromptLibraryMasonryTracker tracker;
+  final ScrollController scrollController;
+  final bool Function() isMounted;
+  final int Function(double usableWidth, {required bool isNarrow})
+  resolveColumnCount;
+  final String Function(T item) itemKeyOf;
+  final int Function(T item) itemSignatureOf;
+  final double Function(T item, double columnWidth, bool compact)
+  estimateHeight;
+  final Widget Function(T item, bool compact, bool loadImage) itemBuilder;
+
+  const _PromptLibraryVirtualizedMasonry({
+    required this.items,
+    required this.layoutCache,
+    required this.tracker,
+    required this.scrollController,
+    required this.isMounted,
+    required this.resolveColumnCount,
+    required this.itemKeyOf,
+    required this.itemSignatureOf,
+    required this.estimateHeight,
+    required this.itemBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final useVirtualization =
+        items.length > _PromptLibraryMasonryTracker.kVirtualizeThreshold;
+    tracker.isVirtualizationActive = useVirtualization;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 600;
+        final hPad = isNarrow ? 8.0 : 20.0;
+        final spacing = isNarrow ? 8.0 : 14.0;
+        final usableWidth = (constraints.maxWidth - hPad * 2).clamp(
+          200.0,
+          double.infinity,
+        );
+        final columnCount = resolveColumnCount(usableWidth, isNarrow: isNarrow);
+        final columnWidth =
+            (usableWidth - (columnCount - 1) * spacing) / columnCount;
+        final isCompactCard = isNarrow || columnWidth < 230.0;
+        tracker.syncMeasuredColumnWidth(columnWidth);
+
+        final padding = EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20);
+        if (!useVirtualization) {
+          final columns = tracker.layoutMasonrySlots<T>(
+            cache: layoutCache,
+            items: items,
+            columnCount: columnCount,
+            columnWidth: columnWidth,
+            spacing: spacing,
+            compact: isCompactCard,
+            estimateHeight: estimateHeight,
+          );
+          return SingleChildScrollView(
+            controller: scrollController,
+            padding: padding,
+            child: _PromptLibraryStaticMasonryRow<T>(
+              columns: columns,
+              spacing: spacing,
+              isCompactCard: isCompactCard,
+              itemKeyOf: itemKeyOf,
+              itemBuilder: itemBuilder,
+            ),
+          );
+        }
+
+        final viewportH = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : 800.0;
+        return SingleChildScrollView(
+          controller: scrollController,
+          padding: padding,
+          child: ListenableBuilder(
+            listenable: tracker.virtualizedGridListenable,
+            builder: (context, _) {
+              final columns = tracker.layoutMasonrySlots<T>(
+                cache: layoutCache,
+                items: items,
+                columnCount: columnCount,
+                columnWidth: columnWidth,
+                spacing: spacing,
+                compact: isCompactCard,
+                estimateHeight: estimateHeight,
+              );
+              return _PromptLibraryVirtualizedMasonryRow<T>(
+                columns: columns,
+                spacing: spacing,
+                columnWidth: columnWidth,
+                viewportHeight: viewportH,
+                isCompactCard: isCompactCard,
+                scrollController: scrollController,
+                tracker: tracker,
+                isMounted: isMounted,
+                itemKeyOf: itemKeyOf,
+                itemSignatureOf: itemSignatureOf,
+                itemBuilder: itemBuilder,
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 小词库直出瀑布流多列行 (零虚拟化开销)
+class _PromptLibraryStaticMasonryRow<T> extends StatelessWidget {
+  final List<List<_MasonrySlot<T>>> columns;
+  final double spacing;
+  final bool isCompactCard;
+  final String Function(T item) itemKeyOf;
+  final Widget Function(T item, bool compact, bool loadImage) itemBuilder;
+
+  const _PromptLibraryStaticMasonryRow({
+    required this.columns,
+    required this.spacing,
+    required this.isCompactCard,
+    required this.itemKeyOf,
+    required this.itemBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var c = 0; c < columns.length; c++) ...[
+          if (c > 0) SizedBox(width: spacing),
+          Expanded(
+            child: columns[c].isEmpty
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < columns[c].length; i++) ...[
+                        if (i > 0) SizedBox(height: spacing),
+                        KeyedSubtree(
+                          key: ValueKey<String>(itemKeyOf(columns[c][i].item)),
+                          child: itemBuilder(
+                            columns[c][i].item,
+                            isCompactCard,
+                            true,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 大词库窗口虚拟化瀑布流多列行
+class _PromptLibraryVirtualizedMasonryRow<T> extends StatelessWidget {
+  final List<List<_MasonrySlot<T>>> columns;
+  final double spacing;
+  final double columnWidth;
+  final double viewportHeight;
+  final bool isCompactCard;
+  final ScrollController scrollController;
+  final _PromptLibraryMasonryTracker tracker;
+  final bool Function() isMounted;
+  final String Function(T item) itemKeyOf;
+  final int Function(T item) itemSignatureOf;
+  final Widget Function(T item, bool compact, bool loadImage) itemBuilder;
+
+  const _PromptLibraryVirtualizedMasonryRow({
+    required this.columns,
+    required this.spacing,
+    required this.columnWidth,
+    required this.viewportHeight,
+    required this.isCompactCard,
+    required this.scrollController,
+    required this.tracker,
+    required this.isMounted,
+    required this.itemKeyOf,
+    required this.itemSignatureOf,
+    required this.itemBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveBucket = scrollController.hasClients
+        ? (scrollController.offset / 320.0).floor()
+        : tracker.scrollBucket.value;
+    final approxOffset = effectiveBucket * 320.0;
+    final visibleTop = approxOffset - 900.0;
+    final visibleBottom = approxOffset + viewportHeight + 900.0;
+    final renderTop = approxOffset - 1200.0;
+    final renderBottom = approxOffset + viewportHeight + 1200.0;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var c = 0; c < columns.length; c++) ...[
+          if (c > 0) SizedBox(width: spacing),
+          Expanded(
+            child: _PromptLibraryVirtualizedMasonryColumn<T>(
+              column: columns[c],
+              spacing: spacing,
+              columnWidth: columnWidth,
+              visibleTop: visibleTop,
+              visibleBottom: visibleBottom,
+              renderTop: renderTop,
+              renderBottom: renderBottom,
+              isCompactCard: isCompactCard,
+              tracker: tracker,
+              isMounted: isMounted,
+              itemKeyOf: itemKeyOf,
+              itemSignatureOf: itemSignatureOf,
+              itemBuilder: itemBuilder,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 单列窗口虚拟化瀑布流容器
+class _PromptLibraryVirtualizedMasonryColumn<T> extends StatelessWidget {
+  final List<_MasonrySlot<T>> column;
+  final double spacing;
+  final double columnWidth;
+  final double visibleTop;
+  final double visibleBottom;
+  final double renderTop;
+  final double renderBottom;
+  final bool isCompactCard;
+  final _PromptLibraryMasonryTracker tracker;
+  final bool Function() isMounted;
+  final String Function(T item) itemKeyOf;
+  final int Function(T item) itemSignatureOf;
+  final Widget Function(T item, bool compact, bool loadImage) itemBuilder;
+
+  const _PromptLibraryVirtualizedMasonryColumn({
+    required this.column,
+    required this.spacing,
+    required this.columnWidth,
+    required this.visibleTop,
+    required this.visibleBottom,
+    required this.renderTop,
+    required this.renderBottom,
+    required this.isCompactCard,
+    required this.tracker,
+    required this.isMounted,
+    required this.itemKeyOf,
+    required this.itemSignatureOf,
+    required this.itemBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (column.isEmpty) return const SizedBox.shrink();
+    final totalH = column.last.bottomY;
+    var firstIdx = 0;
+    while (firstIdx < column.length && column[firstIdx].bottomY < renderTop) {
+      firstIdx++;
+    }
+    var lastIdx = column.length - 1;
+    while (lastIdx >= firstIdx && column[lastIdx].topY > renderBottom) {
+      lastIdx--;
+    }
+    if (firstIdx > lastIdx) {
+      return SizedBox(height: totalH);
+    }
+    final topSpacer = firstIdx > 0 ? column[firstIdx].topY : 0.0;
+    final bottomSpacer = lastIdx < column.length - 1
+        ? (totalH - column[lastIdx].bottomY).clamp(0.0, double.infinity)
+        : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (topSpacer > 0) SizedBox(height: topSpacer),
+        for (var i = firstIdx; i <= lastIdx; i++) ...[
+          if (i > firstIdx) SizedBox(height: spacing),
+          _buildMeasuredSlot(column[i]),
+        ],
+        if (bottomSpacer > 0) SizedBox(height: bottomSpacer),
+      ],
+    );
+  }
+
+  Widget _buildMeasuredSlot(_MasonrySlot<T> slot) {
+    final loadImage = slot.bottomY >= visibleTop && slot.topY <= visibleBottom;
+    final itemKey = itemKeyOf(slot.item);
+    final contentSignature = itemSignatureOf(slot.item);
+    final slotHeight = slot.bottomY - slot.topY;
+    return _MeasuredHeightReporter(
+      key: ValueKey<String>(itemKey),
+      itemKey: itemKey,
+      contentSignature: contentSignature,
+      onHeightChanged: (height) => tracker.recordMeasuredCardHeight(
+        itemKey,
+        contentSignature,
+        columnWidth,
+        height,
+        currentSlotHeight: slotHeight,
+        isMounted: isMounted,
+      ),
+      child: itemBuilder(slot.item, isCompactCard, loadImage),
     );
   }
 }

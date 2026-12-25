@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -37,7 +38,6 @@ import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'presets/presets_params_section.dart';
 part 'presets/presets_profile_section.dart';
@@ -47,7 +47,7 @@ part 'presets/presets_skills_tools_section.dart';
 
 /// Presets 页：预设选择、系统提示词、技能库与工具权限管理
 class PresetsSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final PresetsSettingsDraft draft;
   final SettingsController? controller;
   final VoidCallback? onOpenExtensionsTab;

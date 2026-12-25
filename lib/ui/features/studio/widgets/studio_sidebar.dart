@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_launcher.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
@@ -334,7 +334,10 @@ class _StudioSidebarState extends State<StudioSidebar>
             icon: Icons.settings_outlined,
             tooltip: l10n.sidebarSettingsTooltip,
             semanticsLabel: l10n.settings,
-            onPressed: () => SettingsDialog.show(context, widget.viewModel),
+            onPressed: () => SettingsLauncherScope.open(
+              context,
+              widget.viewModel.settingsHost,
+            ),
           ),
         ),
       ],

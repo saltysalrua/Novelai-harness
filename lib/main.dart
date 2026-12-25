@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -401,7 +402,10 @@ class NovelAiHarnessApp extends StatelessWidget {
                     }
                     return content;
                   },
-                  home: StudioView(initialConfig: initialConfig),
+                  home: StudioView(
+                    initialConfig: initialConfig,
+                    settingsLauncher: SettingsDialog.show,
+                  ),
                 );
               },
             );

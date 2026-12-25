@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/controllers/settings_host.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
@@ -14,7 +15,6 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 enum _BillSection { models, images }
 
@@ -106,7 +106,7 @@ class _ImageBillViewCache {
 
 /// Bill 页：按周期与维度统计 LLM Token 费用账单及独立生图统计 (只读)
 class BillSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsHost viewModel;
   final SettingsController? controller;
 
   const BillSettingsTab({super.key, required this.viewModel, this.controller});

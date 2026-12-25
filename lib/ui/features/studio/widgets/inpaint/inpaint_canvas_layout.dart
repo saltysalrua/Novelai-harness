@@ -2,12 +2,11 @@ part of '../inpaint_canvas_overlay.dart';
 
 extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
   Widget _buildOverlayBody(BuildContext context) {
-    final l10n = context.l10n;
     return BackdropGroup(
-      backdropKey: _backdropKey,
+      backdropKey: _viewport.backdropKey,
       child: AppFloatingDockBlurScope(
-        suspendBlur: _blurMotionController,
-        controller: _blurMotionController,
+        suspendBlur: _viewport.blurMotionController,
+        controller: _viewport.blurMotionController,
         child: ListenableBuilder(
           listenable: _overlayListenable,
           builder: (context, _) {
@@ -21,67 +20,45 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             final activeResult = vm.inpaint.activeResult;
             final compareMode = vm.inpaint.compareViewMode;
             final mediaPadding = MediaQuery.paddingOf(context);
-            _topSafeInset = widget.compact ? mediaPadding.top : 0.0;
-            _bottomSafeInset = widget.compact ? mediaPadding.bottom : 0.0;
+            _viewport.topSafeInset = widget.compact ? mediaPadding.top : 0.0;
+            _viewport.bottomSafeInset = widget.compact
+                ? mediaPadding.bottom
+                : 0.0;
 
             final edge = widget.compact ? 10.0 : 16.0;
             const btnSize = 28.0;
             const dockHeight = btnSize + 8.0;
 
             if (image == null) {
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.inpaintOverlayEmptyHint,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: context.colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          AppActionButton(
-                            label: l10n.inpaintImportImage,
-                            icon: Icons.add_photo_alternate_outlined,
-                            variant: AppActionButtonVariant.outlined,
-                            onPressed: () =>
-                                pickAndImportImageForInpaint(context, vm),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (widget.compact) ...[
-                    _buildCompactTopBar(
-                      context,
-                      vm,
-                      inpaint,
-                      isAiEdit: isAiEdit,
-                      isExecuting: isExecuting,
-                      hasImage: false,
-                    ),
-                    _buildCompactBottomStack(
-                      context,
-                      vm,
-                      inpaint,
-                      srcW: 1024,
-                      srcH: 1024,
-                      isAiEdit: isAiEdit,
-                      isExecuting: isExecuting,
-                      hasImage: false,
-                    ),
-                  ] else
-                    Positioned(
-                      bottom: edge,
-                      right: edge,
-                      child: _buildBottomActionCard(
+              return _InpaintEmptyCanvasView(
+                compact: widget.compact,
+                edge: edge,
+                onImportImage: () => pickAndImportImageForInpaint(context, vm),
+                compactTopBar: widget.compact
+                    ? _buildCompactTopBar(
+                        context,
+                        vm,
+                        inpaint,
+                        isAiEdit: isAiEdit,
+                        isExecuting: isExecuting,
+                        hasImage: false,
+                      )
+                    : null,
+                compactBottomStack: widget.compact
+                    ? _buildCompactBottomStack(
+                        context,
+                        vm,
+                        inpaint,
+                        srcW: 1024,
+                        srcH: 1024,
+                        isAiEdit: isAiEdit,
+                        isExecuting: isExecuting,
+                        hasImage: false,
+                      )
+                    : null,
+                desktopBottomActionCard: widget.compact
+                    ? null
+                    : _buildBottomActionCard(
                         context,
                         vm,
                         isAiEdit: isAiEdit,
@@ -89,15 +66,13 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                         showStartAction: false,
                         btnSize: btnSize,
                       ),
-                    ),
-                ],
               );
             }
 
             final srcW = image.params.width > 0 ? image.params.width : 1024;
             final srcH = image.params.height > 0 ? image.params.height : 1024;
-            _srcW = srcW;
-            _srcH = srcH;
+            _viewport.srcW = srcW;
+            _viewport.srcH = srcH;
             final isFocus = inpaint.mode == InpaintMode.focus;
             final tool = vm.inpaint.tool;
             final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
@@ -112,8 +87,8 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                   return const SizedBox.shrink();
                 }
                 final imageRect = _imageRectOf(canvasSize, srcW, srcH);
-                _canvasSize = canvasSize;
-                _imageRect = imageRect;
+                _viewport.canvasSize = canvasSize;
+                _viewport.imageRect = imageRect;
 
                 final maskColor = context.colors.coral;
                 final committedPicture = _buildCommittedPicture(
@@ -124,570 +99,83 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
 
                 return Stack(
                   children: [
-                    // 0. 可缩放画布主区域 (严格裁剪在画板内，滚轮全区生效)
                     Positioned.fill(
-                      child: ClipRect(
-                        child: Listener(
-                          behavior: HitTestBehavior.opaque,
-                          onPointerSignal: _handlePointerSignal,
-                          child: ListenableBuilder(
-                            listenable: _cursorVisualListenable,
-                            builder: (context, child) {
-                              final cursor = _resolveCanvasCursor(
-                                inpaint: inpaint,
-                                tool: tool,
-                                isAiEdit: isAiEdit,
-                                isExecuting: isExecuting,
-                                isReviewing: isReviewing,
-                                compareMode: compareMode,
-                                imageRect: imageRect,
-                              );
-                              return MouseRegion(
-                                cursor: cursor,
-                                onHover: (e) => _hoverCanvasPosNotifier.value =
-                                    e.localPosition,
-                                onExit: (_) =>
-                                    _hoverCanvasPosNotifier.value = null,
-                                child: child,
-                              );
-                            },
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                // 1+2+4. 随视口矩阵整体缩放/平移的场景层 (零重建、GPU 变换)
-                                ValueListenableBuilder<Matrix4>(
-                                  valueListenable: _transformController,
-                                  builder: (context, matrix, child) =>
-                                      Transform(
-                                        transform: matrix,
-                                        alignment: Alignment.topLeft,
-                                        child: child,
-                                      ),
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      // 1. 源图 (按缩放档位动态解码高分辨率，放大不糊)
-                                      Positioned.fromRect(
-                                        key: const ValueKey('inpaint-src'),
-                                        rect: imageRect,
-                                        child: RepaintBoundary(
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.smMd,
-                                            ),
-                                            child: _buildResolvedImageWidget(
-                                              context,
-                                              vm,
-                                              image: image,
-                                              imageRect: imageRect,
-                                              nativeW: image.params.width > 0
-                                                  ? image.params.width
-                                                  : 0,
-                                              nativeH: image.params.height > 0
-                                                  ? image.params.height
-                                                  : 0,
-                                              dpr: dpr,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-
-                                      // 1b. 修复结果覆盖层 (结果检视 / 分屏拉帘右侧对比)
-                                      // 将 RepaintBoundary 置于 ClipRect 内层，拖动分屏拉帘时复用结果图纹理不重光栅化
-                                      if (isReviewing &&
-                                          activeResult != null &&
-                                          compareMode !=
-                                              InpaintCompareViewMode.original)
-                                        Positioned.fromRect(
-                                          key: const ValueKey('inpaint-result'),
-                                          rect: imageRect,
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.smMd,
-                                            ),
-                                            child: Builder(
-                                              builder: (context) {
-                                                final resW =
-                                                    activeResult.params.width >
-                                                        0
-                                                    ? activeResult.params.width
-                                                    : srcW;
-                                                final resH =
-                                                    activeResult.params.height >
-                                                        0
-                                                    ? activeResult.params.height
-                                                    : srcH;
-                                                final aspectDiff =
-                                                    ((resW / resH) -
-                                                            (srcW / srcH))
-                                                        .abs();
-                                                final resultWidget = RepaintBoundary(
-                                                  child:
-                                                      _buildResolvedImageWidget(
-                                                        context,
-                                                        vm,
-                                                        image: activeResult,
-                                                        imageRect: imageRect,
-                                                        nativeW:
-                                                            activeResult
-                                                                    .params
-                                                                    .width >
-                                                                0
-                                                            ? activeResult
-                                                                  .params
-                                                                  .width
-                                                            : 0,
-                                                        nativeH:
-                                                            activeResult
-                                                                    .params
-                                                                    .height >
-                                                                0
-                                                            ? activeResult
-                                                                  .params
-                                                                  .height
-                                                            : 0,
-                                                        dpr: dpr,
-                                                        fit: aspectDiff > 0.02
-                                                            ? BoxFit.contain
-                                                            : BoxFit.fill,
-                                                      ),
-                                                );
-                                                if (compareMode ==
-                                                    InpaintCompareViewMode
-                                                        .split) {
-                                                  return ValueListenableBuilder<
-                                                    double
-                                                  >(
-                                                    valueListenable:
-                                                        _compareSplitNotifier,
-                                                    child: resultWidget,
-                                                    builder:
-                                                        (
-                                                          context,
-                                                          split,
-                                                          child,
-                                                        ) => ClipRect(
-                                                          clipper:
-                                                              _RightSplitClipper(
-                                                                split,
-                                                              ),
-                                                          child: child,
-                                                        ),
-                                                  );
-                                                }
-                                                return resultWidget;
-                                              },
-                                            ),
-                                          ),
-                                        ),
-
-                                      // 2. 蒙版层：外延框外压暗 + 已提交描边 Picture + 实时描边 (与视口平移/缩放解耦)
-                                      if (!isAiEdit && !isReviewing)
-                                        Positioned.fromRect(
-                                          key: const ValueKey('inpaint-mask'),
-                                          rect: imageRect,
-                                          child: IgnorePointer(
-                                            child: RepaintBoundary(
-                                              child: CustomPaint(
-                                                painter: _InpaintMaskPainter(
-                                                  repaint: _maskLayerListenable,
-                                                  committedPicture:
-                                                      committedPicture,
-                                                  committedRevision:
-                                                      _committedPictureRevision,
-                                                  committedHasEraser:
-                                                      _committedHasEraser,
-                                                  liveStroke: _liveStrokePoints,
-                                                  liveStrokeIsEraser:
-                                                      tool ==
-                                                      InpaintTool.eraser,
-                                                  liveBrushRadius:
-                                                      inpaint.brushRadius,
-                                                  tool: tool,
-                                                  baseSelectionRect:
-                                                      inpaint.selectionRect,
-                                                  effectiveBrushSelectionRect:
-                                                      inpaint
-                                                          .hasEffectiveBrushMask
-                                                      ? inpaint
-                                                            .effectiveSelectionRect
-                                                      : null,
-                                                  liveSelection:
-                                                      _liveSelectionNotifier,
-                                                  hasEffectiveBrushMask: inpaint
-                                                      .hasEffectiveBrushMask,
-                                                  maskVisible:
-                                                      _maskVisibleNotifier,
-                                                  isFocus: isFocus,
-                                                  contextPadding:
-                                                      inpaint.contextPadding,
-                                                  srcW: srcW,
-                                                  srcH: srcH,
-                                                  computeCropNorm: (selNorm) =>
-                                                      _liveContextCropNorm(
-                                                        selNorm,
-                                                        srcW,
-                                                        srcH,
-                                                      ),
-                                                  selectionColor:
-                                                      context.colors.primary,
-                                                  maskColor: maskColor,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                      // 2b. 独立轻量矩形选区边框层 (仅 2 个 drawRect，随缩放反算 2px 线宽，不牵连蒙版 saveLayer)
-                                      if (!isAiEdit &&
-                                          !isReviewing &&
-                                          tool == InpaintTool.rect)
-                                        Positioned.fromRect(
-                                          rect: imageRect,
-                                          child: IgnorePointer(
-                                            child: RepaintBoundary(
-                                              child: CustomPaint(
-                                                painter: _InpaintSelectionBorderPainter(
-                                                  repaint:
-                                                      _selectionBorderListenable,
-                                                  baseSelectionRect:
-                                                      inpaint.selectionRect,
-                                                  liveSelection:
-                                                      _liveSelectionNotifier,
-                                                  hasEffectiveBrushMask: inpaint
-                                                      .hasEffectiveBrushMask,
-                                                  maskVisible:
-                                                      _maskVisibleNotifier,
-                                                  transformController:
-                                                      _transformController,
-                                                  selectionColor:
-                                                      context.colors.primary,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                      // 4. 执行中的中间帧预览 (贴在外延裁剪框位置，随视口缩放)
-                                      if (isExecuting)
-                                        ValueListenableBuilder<Uint8List?>(
-                                          valueListenable:
-                                              vm.inpaintPreviewNotifier,
-                                          builder: (context, bytes, _) {
-                                            if (bytes == null) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            final cropNormRect = isFocus
-                                                ? _liveContextCropNorm(
-                                                    _liveEffectiveSelNorm(
-                                                      inpaint,
-                                                    ),
-                                                    srcW,
-                                                    srcH,
-                                                  )
-                                                : null;
-                                            final cropCanvasRect =
-                                                cropNormRect == null
-                                                ? null
-                                                : Rect.fromLTWH(
-                                                    imageRect.left +
-                                                        cropNormRect.left *
-                                                            imageRect.width,
-                                                    imageRect.top +
-                                                        cropNormRect.top *
-                                                            imageRect.height,
-                                                    cropNormRect.width *
-                                                        imageRect.width,
-                                                    cropNormRect.height *
-                                                        imageRect.height,
-                                                  );
-                                            return Positioned.fromRect(
-                                              key: const ValueKey(
-                                                'inpaint-preview',
-                                              ),
-                                              rect:
-                                                  (isFocus &&
-                                                      cropCanvasRect != null)
-                                                  ? cropCanvasRect
-                                                  : imageRect,
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.sm,
-                                                    ),
-                                                child: Image.memory(
-                                                  bytes,
-                                                  fit: BoxFit.contain,
-                                                  gaplessPlayback: true,
-                                                  cacheWidth: 256,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                    ],
-                                  ),
-                                ),
-
-                                // 3. 焦点模式外延上下文框 (视口空间渲染，缩放后字号与边框始终清晰)
-                                if (isFocus && !isReviewing)
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      child: ListenableBuilder(
-                                        listenable: _viewportOverlayListenable,
-                                        builder: (context, _) {
-                                          if (!_maskVisibleNotifier.value) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          final liveEffectiveSel =
-                                              _liveEffectiveSelNorm(inpaint);
-                                          final cropNormRect =
-                                              _liveContextCropNorm(
-                                                liveEffectiveSel,
-                                                srcW,
-                                                srcH,
-                                              );
-                                          if (cropNormRect == null) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          final cropSceneRect = Rect.fromLTWH(
-                                            imageRect.left +
-                                                cropNormRect.left *
-                                                    imageRect.width,
-                                            imageRect.top +
-                                                cropNormRect.top *
-                                                    imageRect.height,
-                                            cropNormRect.width *
-                                                imageRect.width,
-                                            cropNormRect.height *
-                                                imageRect.height,
-                                          );
-                                          final cropViewportRect =
-                                              MatrixUtils.transformRect(
-                                                _transformController.value,
-                                                cropSceneRect,
-                                              );
-                                          return Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              Positioned.fromRect(
-                                                key: const ValueKey(
-                                                  'inpaint-crop-frame',
-                                                ),
-                                                rect: cropViewportRect,
-                                                child: Container(
-                                                  decoration: BoxDecoration(
-                                                    border: Border.all(
-                                                      color: context
-                                                          .colors
-                                                          .primary
-                                                          .withValues(
-                                                            alpha: 0.45,
-                                                          ),
-                                                      width: 1.2,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          AppRadius.sm,
-                                                        ),
-                                                  ),
-                                                  child: Align(
-                                                    alignment:
-                                                        Alignment.topLeft,
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 5,
-                                                            vertical: 2,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: context
-                                                            .colors
-                                                            .primary,
-                                                        borderRadius:
-                                                            const BorderRadius.only(
-                                                              topLeft:
-                                                                  Radius.circular(
-                                                                    3,
-                                                                  ),
-                                                              bottomRight:
-                                                                  Radius.circular(
-                                                                    3,
-                                                                  ),
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        l10n.inpaintOverlayContextCrop(
-                                                          inpaint.contextPadding
-                                                              .round(),
-                                                        ),
-                                                        style: TextStyle(
-                                                          fontSize: 9,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color: context
-                                                              .colors
-                                                              .onPrimary,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-
-                                // 5. 全画布原始指针交互层 (边缘起手框选 / 漫游平移 / 双指缩放 / 单击盖章)
-                                Positioned.fill(
-                                  key: const ValueKey('inpaint-gesture'),
-                                  child: Listener(
-                                    behavior: HitTestBehavior.opaque,
-                                    onPointerDown: (e) =>
-                                        _handleCanvasPointerDown(
-                                          e,
-                                          canvasSize: canvasSize,
-                                          imageRect: imageRect,
-                                          inpaint: inpaint,
-                                          tool: tool,
-                                          isAiEdit: isAiEdit,
-                                          isExecuting: isExecuting,
-                                          isReviewing: isReviewing,
-                                          compareMode: compareMode,
-                                        ),
-                                    onPointerMove: (e) =>
-                                        _handleCanvasPointerMove(
-                                          e,
-                                          canvasSize: canvasSize,
-                                          imageRect: imageRect,
-                                        ),
-                                    onPointerUp: (e) =>
-                                        _handleCanvasPointerUpOrCancel(
-                                          e,
-                                          cancelled: false,
-                                        ),
-                                    onPointerCancel: (e) =>
-                                        _handleCanvasPointerUpOrCancel(
-                                          e,
-                                          cancelled: true,
-                                        ),
-                                    child: const SizedBox.expand(),
-                                  ),
-                                ),
-
-                                // 6. 四角缩放手柄 (视口空间定位，任何倍率下尺寸与命中区恒定)
-                                if (!isExecuting &&
-                                    !isAiEdit &&
-                                    !isReviewing &&
-                                    tool == InpaintTool.rect &&
-                                    !inpaint.hasEffectiveBrushMask)
-                                  Positioned.fill(
-                                    child: ListenableBuilder(
-                                      listenable: _cornerHandlesListenable,
-                                      builder: (context, _) {
-                                        if (!_maskVisibleNotifier.value ||
-                                            _isPanModeNotifier.value ||
-                                            _isSpacePressedNotifier.value) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final displaySelNorm =
-                                            _currentDisplaySelNorm(
-                                              inpaint,
-                                              tool,
-                                            );
-                                        if (displaySelNorm == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final displaySelScene = Rect.fromLTWH(
-                                          imageRect.left +
-                                              displaySelNorm.left *
-                                                  imageRect.width,
-                                          imageRect.top +
-                                              displaySelNorm.top *
-                                                  imageRect.height,
-                                          displaySelNorm.width *
-                                              imageRect.width,
-                                          displaySelNorm.height *
-                                              imageRect.height,
-                                        );
-                                        final displaySelViewport =
-                                            MatrixUtils.transformRect(
-                                              _transformController.value,
-                                              displaySelScene,
-                                            );
-                                        return Stack(
-                                          clipBehavior: Clip.none,
-                                          children: _buildCornerHandles(
-                                            imageRect,
-                                            displaySelNorm,
-                                            displaySelViewport,
-                                            _activeHandleNotifier.value,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-
-                                // 6b. 画笔 / 橡皮实时圆形光标与滑条大小预览层 (独立 RepaintBoundary，鼠标移动零波及底图)
-                                if (!isExecuting && !isAiEdit && !isReviewing)
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      child: RepaintBoundary(
-                                        child: CustomPaint(
-                                          painter: _BrushCursorPainter(
-                                            repaint: _cursorVisualListenable,
-                                            hoverPos: _hoverCanvasPosNotifier,
-                                            sliderPreviewRadius:
-                                                _brushSliderPreviewNotifier,
-                                            transformController:
-                                                _transformController,
-                                            isSpacePressed:
-                                                _isSpacePressedNotifier,
-                                            isPanMode: _isPanModeNotifier,
-                                            isActivelyPanning:
-                                                _isActivelyPanningNotifier,
-                                            tool: tool,
-                                            brushRadius: inpaint.brushRadius,
-                                            imageRect: imageRect,
-                                            srcW: srcW,
-                                            srcH: srcH,
-                                            maskColor: maskColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                // 6c. 分屏拉帘对比装饰层 (视口空间，任意倍率下线条与手柄保持清晰)
-                                if (!isExecuting &&
-                                    isReviewing &&
-                                    compareMode == InpaintCompareViewMode.split)
-                                  Positioned.fill(
-                                    key: const ValueKey(
-                                      'inpaint-split-overlay',
-                                    ),
-                                    child: _CompareSplitOverlay(
-                                      listenable: _compareOverlayListenable,
-                                      splitNotifier: _compareSplitNotifier,
-                                      transformController: _transformController,
-                                      imageRect: imageRect,
-                                      canvasSize: canvasSize,
-                                      beforeLabel: l10n.inpaintCompareOriginal,
-                                      afterLabel: l10n.inpaintCompareResult,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                      child: _InpaintCanvasViewport(
+                        vm: vm,
+                        inpaint: inpaint,
+                        image: image,
+                        activeResult: activeResult,
+                        compareMode: compareMode,
+                        tool: tool,
+                        isFocus: isFocus,
+                        isAiEdit: isAiEdit,
+                        isExecuting: isExecuting,
+                        isReviewing: isReviewing,
+                        srcW: srcW,
+                        srcH: srcH,
+                        dpr: dpr,
+                        canvasSize: canvasSize,
+                        imageRect: imageRect,
+                        maskColor: maskColor,
+                        committedPicture: committedPicture,
+                        committedPictureRevision:
+                            _maskRender.committedPictureRevision,
+                        committedHasEraser: _maskRender.committedHasEraser,
+                        viewport: _viewport,
+                        pointer: _pointer,
+                        cursorVisualListenable: _cursorVisualListenable,
+                        maskLayerListenable: _maskLayerListenable,
+                        selectionBorderListenable: _selectionBorderListenable,
+                        viewportOverlayListenable: _viewportOverlayListenable,
+                        cornerHandlesListenable: _cornerHandlesListenable,
+                        compareOverlayListenable: _compareOverlayListenable,
+                        onPointerSignal: _handlePointerSignal,
+                        resolveCanvasCursor: () => _resolveCanvasCursor(
+                          inpaint: inpaint,
+                          tool: tool,
+                          isAiEdit: isAiEdit,
+                          isExecuting: isExecuting,
+                          isReviewing: isReviewing,
+                          compareMode: compareMode,
+                          imageRect: imageRect,
                         ),
+                        onPointerDown: (e) => _handleCanvasPointerDown(
+                          e,
+                          canvasSize: canvasSize,
+                          imageRect: imageRect,
+                          inpaint: inpaint,
+                          tool: tool,
+                          isAiEdit: isAiEdit,
+                          isExecuting: isExecuting,
+                          isReviewing: isReviewing,
+                          compareMode: compareMode,
+                        ),
+                        onPointerMove: (e) => _handleCanvasPointerMove(
+                          e,
+                          canvasSize: canvasSize,
+                          imageRect: imageRect,
+                        ),
+                        onPointerUp: (e) =>
+                            _handleCanvasPointerUpOrCancel(e, cancelled: false),
+                        onPointerCancel: (e) =>
+                            _handleCanvasPointerUpOrCancel(e, cancelled: true),
+                        liveEffectiveSelNorm: () =>
+                            _liveEffectiveSelNorm(inpaint),
+                        liveContextCropNorm: (selNorm) =>
+                            _liveContextCropNorm(selNorm, srcW, srcH),
+                        currentDisplaySelNorm: () =>
+                            _currentDisplaySelNorm(inpaint, tool),
+                        buildCornerHandles:
+                            (displaySelNorm, displaySelViewport) =>
+                                _buildCornerHandles(
+                                  imageRect,
+                                  displaySelNorm,
+                                  displaySelViewport,
+                                  _pointer.activeHandleNotifier.value,
+                                ),
                       ),
                     ),
-
                     if (widget.compact) ...[
-                      // 7m. 移动端顶部毛玻璃栏 (返回 + 模式/费用胶囊 + 撤销/显隐/清除)
                       _buildCompactTopBar(
                         context,
                         vm,
@@ -696,9 +184,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                         isExecuting: isExecuting,
                         hasImage: true,
                       ),
-                      // 7m-zoom. 缩放偏离默认视图时浮现的轻量复位胶囊
                       _buildCompactZoomResetPill(context),
-                      // 8m. 移动端底部融合毛玻璃工具坞 + 条件二级浮条 (结果对比 / 笔刷尺寸)
                       _buildCompactBottomStack(
                         context,
                         vm,
@@ -710,7 +196,6 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                         hasImage: true,
                       ),
                     ] else ...[
-                      // 7. 桌面端顶部浮动工具坞 (主工具栏精简不截断，笔刷滑条以二级迷你胶囊折在正下方)
                       Positioned(
                         key: const ValueKey('inpaint-dock'),
                         top: 14,
@@ -727,8 +212,6 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                           ),
                         ),
                       ),
-
-                      // 7b. 桌面端右上角点数标识 (与主工具坞严格同一水平中轴，与底部右侧同边距对齐)
                       if (!isAiEdit && canvasSize.width >= 540)
                         Positioned(
                           key: const ValueKey('inpaint-cost-badge'),
@@ -739,8 +222,6 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                             child: _buildCostBadge(context, vm, inpaint),
                           ),
                         ),
-
-                      // 8. 桌面端底部响应式控制区 (含结果对比应用浮条)
                       _buildBottomControlsBar(
                         context,
                         vm,
@@ -759,120 +240,6 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
           },
         ),
       ),
-    );
-  }
-
-  /// 按当前视口缩放档位动态解码的高清图像渲染组件 (底图与候选修复结果共用，优先磁盘流式解码)
-  Widget _buildResolvedImageWidget(
-    BuildContext context,
-    StudioViewModel vm, {
-    required NaiGeneratedImage image,
-    required Rect imageRect,
-    required int nativeW,
-    required int nativeH,
-    required double dpr,
-    BoxFit fit = BoxFit.fill,
-  }) {
-    final diskPath = image.displayFilePath;
-    final useDiskFirst =
-        image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
-    final isDesktop =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux ||
-            defaultTargetPlatform == TargetPlatform.macOS);
-    final effectiveDpr = isDesktop ? dpr : math.min(dpr, 2.0);
-    // 统一按平台设上限 (桌面 4096px / 移动 2048px)，不在原图/结果/分屏模式切换时动态降档触发重解码。
-    final maxDecodeSide = isDesktop ? 4096 : 2048;
-
-    Widget buildPlaceholder() {
-      final thumb = image.thumbnailBytes;
-      if (thumb != null && thumb.isNotEmpty) {
-        return Image.memory(thumb, fit: fit, gaplessPlayback: true);
-      }
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          const AppSkeletonBox(
-            width: double.infinity,
-            height: double.infinity,
-            radius: 0,
-            animate: false,
-          ),
-          Center(
-            child: AppMatrixDotLoader(
-              dotSize: 3.5,
-              gap: 2.5,
-              variant: AppMatrixDotVariant.orbit,
-              activeColor: context.colors.primary,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return ValueListenableBuilder<double>(
-      valueListenable: _imageLodNotifier,
-      builder: (context, lod, _) {
-        int computeBoundedSide(double logicalExtent, int nativePx) {
-          final upper = nativePx > 0
-              ? math.min(nativePx, maxDecodeSide)
-              : maxDecodeSide;
-          final rawPx = logicalExtent * effectiveDpr * lod;
-          if (!rawPx.isFinite || rawPx <= 0) {
-            return math.min(128, upper).clamp(1, maxDecodeSide);
-          }
-          final quantized = ((rawPx / 128.0).ceil() * 128);
-          return math
-              .min(math.max(128, quantized), upper)
-              .clamp(1, maxDecodeSide);
-        }
-
-        final cacheW = computeBoundedSide(imageRect.width, nativeW);
-        final cacheH = computeBoundedSide(imageRect.height, nativeH);
-        final filterQuality = lod > 1.0
-            ? FilterQuality.medium
-            : FilterQuality.low;
-
-        if (useDiskFirst) {
-          return AppBoundedImage(
-            filePath: diskPath,
-            cacheWidth: cacheW,
-            cacheHeight: cacheH,
-            fit: fit,
-            filterQuality: filterQuality,
-            frameBuilder: (context, child, frame, wasSync) {
-              if (wasSync || frame != null) return child;
-              return buildPlaceholder();
-            },
-          );
-        }
-
-        return ValueListenableBuilder<Map<String, Uint8List>>(
-          valueListenable: vm.canvas.imageBytesNotifier,
-          builder: (context, bytesMap, _) {
-            final fullBytes = image.bytes.isNotEmpty
-                ? image.bytes
-                : bytesMap[image.id];
-            if (fullBytes != null && fullBytes.isNotEmpty) {
-              return AppBoundedImage(
-                bytes: fullBytes,
-                cacheWidth: cacheW,
-                cacheHeight: cacheH,
-                fit: fit,
-                filterQuality: filterQuality,
-              );
-            }
-
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              vm.canvas.ensureImageLoaded(image);
-            });
-
-            return buildPlaceholder();
-          },
-        );
-      },
     );
   }
 
@@ -927,26 +294,26 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onPanStart: (d) {
-              _handleDragStartGlobal = d.globalPosition;
-              _dragBaseRect = selNorm;
-              _activeHandleNotifier.value = corner;
-              _liveSelectionNotifier.value = selNorm;
+              _pointer.handleDragStartGlobal = d.globalPosition;
+              _pointer.dragBaseRect = selNorm;
+              _pointer.activeHandleNotifier.value = corner;
+              _pointer.liveSelectionNotifier.value = selNorm;
             },
             onPanUpdate: (d) {
-              final start = _handleDragStartGlobal;
-              final base = _dragBaseRect;
+              final start = _pointer.handleDragStartGlobal;
+              final base = _pointer.dragBaseRect;
               if (start == null || base == null) return;
               final scale = _currentScale;
               final deltaNorm = Offset(
                 (d.globalPosition.dx - start.dx) / (imageRect.width * scale),
                 (d.globalPosition.dy - start.dy) / (imageRect.height * scale),
               );
-              _liveSelectionNotifier.value = _normRectInside(
+              _pointer.liveSelectionNotifier.value = _normRectInside(
                 applyDelta(base, corner, deltaNorm),
               );
             },
             onPanEnd: (_) {
-              final r = _liveSelectionNotifier.value;
+              final r = _pointer.liveSelectionNotifier.value;
               if (r != null && r.width > 0.008 && r.height > 0.008) {
                 widget.viewModel.inpaint.setSelectionRect(_normRectInside(r));
               }
@@ -987,5 +354,853 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
       handle(2, selViewport.bottomRight),
       handle(3, selViewport.bottomLeft),
     ];
+  }
+}
+
+/// 空底图时的修复画板占位视图
+class _InpaintEmptyCanvasView extends StatelessWidget {
+  final bool compact;
+  final double edge;
+  final VoidCallback onImportImage;
+  final Widget? compactTopBar;
+  final Widget? compactBottomStack;
+  final Widget? desktopBottomActionCard;
+
+  const _InpaintEmptyCanvasView({
+    required this.compact,
+    required this.edge,
+    required this.onImportImage,
+    this.compactTopBar,
+    this.compactBottomStack,
+    this.desktopBottomActionCard,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.inpaintOverlayEmptyHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                AppActionButton(
+                  label: l10n.inpaintImportImage,
+                  icon: Icons.add_photo_alternate_outlined,
+                  variant: AppActionButtonVariant.outlined,
+                  onPressed: onImportImage,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (compact) ...[
+          ?compactTopBar,
+          ?compactBottomStack,
+        ] else if (desktopBottomActionCard != null)
+          Positioned(
+            bottom: edge,
+            right: edge,
+            child: desktopBottomActionCard!,
+          ),
+      ],
+    );
+  }
+}
+
+/// 可缩放画布主视口区域 (含滚轮监听、动态光标、场景变换层与视口空间叠加层)
+class _InpaintCanvasViewport extends StatelessWidget {
+  final StudioViewModel vm;
+  final InpaintParams inpaint;
+  final NaiGeneratedImage image;
+  final NaiGeneratedImage? activeResult;
+  final InpaintCompareViewMode compareMode;
+  final InpaintTool tool;
+  final bool isFocus;
+  final bool isAiEdit;
+  final bool isExecuting;
+  final bool isReviewing;
+  final int srcW;
+  final int srcH;
+  final double dpr;
+  final Size canvasSize;
+  final Rect imageRect;
+  final Color maskColor;
+  final ui.Picture? committedPicture;
+  final int committedPictureRevision;
+  final bool committedHasEraser;
+  final _InpaintViewportState viewport;
+  final _InpaintPointerState pointer;
+  final Listenable cursorVisualListenable;
+  final Listenable maskLayerListenable;
+  final Listenable selectionBorderListenable;
+  final Listenable viewportOverlayListenable;
+  final Listenable cornerHandlesListenable;
+  final Listenable compareOverlayListenable;
+  final ValueChanged<PointerSignalEvent> onPointerSignal;
+  final MouseCursor Function() resolveCanvasCursor;
+  final PointerDownEventListener onPointerDown;
+  final PointerMoveEventListener onPointerMove;
+  final PointerUpEventListener onPointerUp;
+  final PointerCancelEventListener onPointerCancel;
+  final Rect? Function() liveEffectiveSelNorm;
+  final Rect? Function(Rect? selNorm) liveContextCropNorm;
+  final Rect? Function() currentDisplaySelNorm;
+  final List<Widget> Function(Rect displaySelNorm, Rect displaySelViewport)
+  buildCornerHandles;
+
+  const _InpaintCanvasViewport({
+    required this.vm,
+    required this.inpaint,
+    required this.image,
+    required this.activeResult,
+    required this.compareMode,
+    required this.tool,
+    required this.isFocus,
+    required this.isAiEdit,
+    required this.isExecuting,
+    required this.isReviewing,
+    required this.srcW,
+    required this.srcH,
+    required this.dpr,
+    required this.canvasSize,
+    required this.imageRect,
+    required this.maskColor,
+    required this.committedPicture,
+    required this.committedPictureRevision,
+    required this.committedHasEraser,
+    required this.viewport,
+    required this.pointer,
+    required this.cursorVisualListenable,
+    required this.maskLayerListenable,
+    required this.selectionBorderListenable,
+    required this.viewportOverlayListenable,
+    required this.cornerHandlesListenable,
+    required this.compareOverlayListenable,
+    required this.onPointerSignal,
+    required this.resolveCanvasCursor,
+    required this.onPointerDown,
+    required this.onPointerMove,
+    required this.onPointerUp,
+    required this.onPointerCancel,
+    required this.liveEffectiveSelNorm,
+    required this.liveContextCropNorm,
+    required this.currentDisplaySelNorm,
+    required this.buildCornerHandles,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ClipRect(
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerSignal: onPointerSignal,
+        child: ListenableBuilder(
+          listenable: cursorVisualListenable,
+          builder: (context, child) => MouseRegion(
+            cursor: resolveCanvasCursor(),
+            onHover: (e) =>
+                pointer.hoverCanvasPosNotifier.value = e.localPosition,
+            onExit: (_) => pointer.hoverCanvasPosNotifier.value = null,
+            child: child,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildTransformedScene(),
+              if (isFocus && !isReviewing)
+                Positioned.fill(
+                  child: _InpaintFocusCropOverlay(
+                    listenable: viewportOverlayListenable,
+                    maskVisibleNotifier: pointer.maskVisibleNotifier,
+                    transformController: viewport.transformController,
+                    imageRect: imageRect,
+                    contextPadding: inpaint.contextPadding,
+                    liveEffectiveSelNorm: liveEffectiveSelNorm,
+                    liveContextCropNorm: liveContextCropNorm,
+                  ),
+                ),
+              Positioned.fill(
+                key: const ValueKey('inpaint-gesture'),
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: onPointerDown,
+                  onPointerMove: onPointerMove,
+                  onPointerUp: onPointerUp,
+                  onPointerCancel: onPointerCancel,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              if (!isExecuting &&
+                  !isAiEdit &&
+                  !isReviewing &&
+                  tool == InpaintTool.rect &&
+                  !inpaint.hasEffectiveBrushMask)
+                Positioned.fill(
+                  child: _InpaintCornerHandlesOverlay(
+                    listenable: cornerHandlesListenable,
+                    maskVisibleNotifier: pointer.maskVisibleNotifier,
+                    isPanModeNotifier: pointer.isPanModeNotifier,
+                    isSpacePressedNotifier: pointer.isSpacePressedNotifier,
+                    transformController: viewport.transformController,
+                    imageRect: imageRect,
+                    currentDisplaySelNorm: currentDisplaySelNorm,
+                    buildCornerHandles: buildCornerHandles,
+                  ),
+                ),
+              if (!isExecuting && !isAiEdit && !isReviewing)
+                Positioned.fill(child: _buildBrushCursorOverlay()),
+              if (!isExecuting &&
+                  isReviewing &&
+                  compareMode == InpaintCompareViewMode.split)
+                Positioned.fill(
+                  key: const ValueKey('inpaint-split-overlay'),
+                  child: _CompareSplitOverlay(
+                    listenable: compareOverlayListenable,
+                    splitNotifier: pointer.compareSplitNotifier,
+                    transformController: viewport.transformController,
+                    imageRect: imageRect,
+                    canvasSize: canvasSize,
+                    beforeLabel: l10n.inpaintCompareOriginal,
+                    afterLabel: l10n.inpaintCompareResult,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransformedScene() {
+    return _InpaintTransformedScene(
+      vm: vm,
+      inpaint: inpaint,
+      image: image,
+      activeResult: activeResult,
+      compareMode: compareMode,
+      tool: tool,
+      isFocus: isFocus,
+      isAiEdit: isAiEdit,
+      isExecuting: isExecuting,
+      isReviewing: isReviewing,
+      srcW: srcW,
+      srcH: srcH,
+      dpr: dpr,
+      imageRect: imageRect,
+      maskColor: maskColor,
+      committedPicture: committedPicture,
+      committedPictureRevision: committedPictureRevision,
+      committedHasEraser: committedHasEraser,
+      viewport: viewport,
+      pointer: pointer,
+      maskLayerListenable: maskLayerListenable,
+      selectionBorderListenable: selectionBorderListenable,
+      liveEffectiveSelNorm: liveEffectiveSelNorm,
+      liveContextCropNorm: liveContextCropNorm,
+    );
+  }
+
+  Widget _buildBrushCursorOverlay() {
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _BrushCursorPainter(
+            repaint: cursorVisualListenable,
+            hoverPos: pointer.hoverCanvasPosNotifier,
+            sliderPreviewRadius: pointer.brushSliderPreviewNotifier,
+            transformController: viewport.transformController,
+            isSpacePressed: pointer.isSpacePressedNotifier,
+            isPanMode: pointer.isPanModeNotifier,
+            isActivelyPanning: pointer.isActivelyPanningNotifier,
+            tool: tool,
+            brushRadius: inpaint.brushRadius,
+            imageRect: imageRect,
+            srcW: srcW,
+            srcH: srcH,
+            maskColor: maskColor,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 随视口矩阵整体缩放/平移的场景层 (底图 + 结果对比 + 蒙版 + 矩形边框 + 执行预览)
+class _InpaintTransformedScene extends StatelessWidget {
+  final StudioViewModel vm;
+  final InpaintParams inpaint;
+  final NaiGeneratedImage image;
+  final NaiGeneratedImage? activeResult;
+  final InpaintCompareViewMode compareMode;
+  final InpaintTool tool;
+  final bool isFocus;
+  final bool isAiEdit;
+  final bool isExecuting;
+  final bool isReviewing;
+  final int srcW;
+  final int srcH;
+  final double dpr;
+  final Rect imageRect;
+  final Color maskColor;
+  final ui.Picture? committedPicture;
+  final int committedPictureRevision;
+  final bool committedHasEraser;
+  final _InpaintViewportState viewport;
+  final _InpaintPointerState pointer;
+  final Listenable maskLayerListenable;
+  final Listenable selectionBorderListenable;
+  final Rect? Function() liveEffectiveSelNorm;
+  final Rect? Function(Rect? selNorm) liveContextCropNorm;
+
+  const _InpaintTransformedScene({
+    required this.vm,
+    required this.inpaint,
+    required this.image,
+    required this.activeResult,
+    required this.compareMode,
+    required this.tool,
+    required this.isFocus,
+    required this.isAiEdit,
+    required this.isExecuting,
+    required this.isReviewing,
+    required this.srcW,
+    required this.srcH,
+    required this.dpr,
+    required this.imageRect,
+    required this.maskColor,
+    required this.committedPicture,
+    required this.committedPictureRevision,
+    required this.committedHasEraser,
+    required this.viewport,
+    required this.pointer,
+    required this.maskLayerListenable,
+    required this.selectionBorderListenable,
+    required this.liveEffectiveSelNorm,
+    required this.liveContextCropNorm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final result = activeResult;
+    return ValueListenableBuilder<Matrix4>(
+      valueListenable: viewport.transformController,
+      builder: (context, matrix, child) => Transform(
+        transform: matrix,
+        alignment: Alignment.topLeft,
+        child: child,
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fromRect(
+            key: const ValueKey('inpaint-src'),
+            rect: imageRect,
+            child: RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.smMd),
+                child: _InpaintResolvedImage(
+                  vm: vm,
+                  image: image,
+                  imageRect: imageRect,
+                  nativeW: image.params.width > 0 ? image.params.width : 0,
+                  nativeH: image.params.height > 0 ? image.params.height : 0,
+                  dpr: dpr,
+                  imageLodNotifier: viewport.imageLodNotifier,
+                ),
+              ),
+            ),
+          ),
+          if (isReviewing &&
+              result != null &&
+              compareMode != InpaintCompareViewMode.original)
+            Positioned.fromRect(
+              key: const ValueKey('inpaint-result'),
+              rect: imageRect,
+              child: _InpaintResultImageLayer(
+                vm: vm,
+                activeResult: result,
+                srcW: srcW,
+                srcH: srcH,
+                dpr: dpr,
+                imageRect: imageRect,
+                compareMode: compareMode,
+                imageLodNotifier: viewport.imageLodNotifier,
+                compareSplitNotifier: pointer.compareSplitNotifier,
+              ),
+            ),
+          if (!isAiEdit && !isReviewing)
+            Positioned.fromRect(
+              key: const ValueKey('inpaint-mask'),
+              rect: imageRect,
+              child: _buildMaskLayer(context),
+            ),
+          if (!isAiEdit && !isReviewing && tool == InpaintTool.rect)
+            Positioned.fromRect(
+              rect: imageRect,
+              child: _buildSelectionBorderLayer(context),
+            ),
+          if (isExecuting)
+            Positioned.fill(
+              child: _InpaintExecutionPreviewLayer(
+                previewNotifier: vm.inpaintPreviewNotifier,
+                isFocus: isFocus,
+                imageRect: imageRect,
+                liveEffectiveSelNorm: liveEffectiveSelNorm,
+                liveContextCropNorm: liveContextCropNorm,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMaskLayer(BuildContext context) {
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _InpaintMaskPainter(
+            repaint: maskLayerListenable,
+            committedPicture: committedPicture,
+            committedRevision: committedPictureRevision,
+            committedHasEraser: committedHasEraser,
+            liveStroke: pointer.liveStrokePoints,
+            liveStrokeIsEraser: tool == InpaintTool.eraser,
+            liveBrushRadius: inpaint.brushRadius,
+            tool: tool,
+            baseSelectionRect: inpaint.selectionRect,
+            effectiveBrushSelectionRect: inpaint.hasEffectiveBrushMask
+                ? inpaint.effectiveSelectionRect
+                : null,
+            liveSelection: pointer.liveSelectionNotifier,
+            hasEffectiveBrushMask: inpaint.hasEffectiveBrushMask,
+            maskVisible: pointer.maskVisibleNotifier,
+            isFocus: isFocus,
+            contextPadding: inpaint.contextPadding,
+            srcW: srcW,
+            srcH: srcH,
+            computeCropNorm: liveContextCropNorm,
+            selectionColor: context.colors.primary,
+            maskColor: maskColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectionBorderLayer(BuildContext context) {
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _InpaintSelectionBorderPainter(
+            repaint: selectionBorderListenable,
+            baseSelectionRect: inpaint.selectionRect,
+            liveSelection: pointer.liveSelectionNotifier,
+            hasEffectiveBrushMask: inpaint.hasEffectiveBrushMask,
+            maskVisible: pointer.maskVisibleNotifier,
+            transformController: viewport.transformController,
+            selectionColor: context.colors.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 修复结果覆盖层 (结果检视 / 分屏拉帘右侧对比)
+class _InpaintResultImageLayer extends StatelessWidget {
+  final StudioViewModel vm;
+  final NaiGeneratedImage activeResult;
+  final int srcW;
+  final int srcH;
+  final double dpr;
+  final Rect imageRect;
+  final InpaintCompareViewMode compareMode;
+  final ValueListenable<double> imageLodNotifier;
+  final ValueListenable<double> compareSplitNotifier;
+
+  const _InpaintResultImageLayer({
+    required this.vm,
+    required this.activeResult,
+    required this.srcW,
+    required this.srcH,
+    required this.dpr,
+    required this.imageRect,
+    required this.compareMode,
+    required this.imageLodNotifier,
+    required this.compareSplitNotifier,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final resW = activeResult.params.width > 0
+        ? activeResult.params.width
+        : srcW;
+    final resH = activeResult.params.height > 0
+        ? activeResult.params.height
+        : srcH;
+    final aspectDiff = ((resW / resH) - (srcW / srcH)).abs();
+    final resultWidget = RepaintBoundary(
+      child: _InpaintResolvedImage(
+        vm: vm,
+        image: activeResult,
+        imageRect: imageRect,
+        nativeW: activeResult.params.width > 0 ? activeResult.params.width : 0,
+        nativeH: activeResult.params.height > 0
+            ? activeResult.params.height
+            : 0,
+        dpr: dpr,
+        imageLodNotifier: imageLodNotifier,
+        fit: aspectDiff > 0.02 ? BoxFit.contain : BoxFit.fill,
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.smMd),
+      child: compareMode == InpaintCompareViewMode.split
+          ? ValueListenableBuilder<double>(
+              valueListenable: compareSplitNotifier,
+              child: resultWidget,
+              builder: (context, split, child) =>
+                  ClipRect(clipper: _RightSplitClipper(split), child: child),
+            )
+          : resultWidget,
+    );
+  }
+}
+
+/// 执行中的中间帧预览层 (贴在外延裁剪框位置，随视口缩放)
+class _InpaintExecutionPreviewLayer extends StatelessWidget {
+  final ValueListenable<Uint8List?> previewNotifier;
+  final bool isFocus;
+  final Rect imageRect;
+  final Rect? Function() liveEffectiveSelNorm;
+  final Rect? Function(Rect? selNorm) liveContextCropNorm;
+
+  const _InpaintExecutionPreviewLayer({
+    required this.previewNotifier,
+    required this.isFocus,
+    required this.imageRect,
+    required this.liveEffectiveSelNorm,
+    required this.liveContextCropNorm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Uint8List?>(
+      valueListenable: previewNotifier,
+      builder: (context, bytes, _) {
+        if (bytes == null) return const SizedBox.shrink();
+        final cropNormRect = isFocus
+            ? liveContextCropNorm(liveEffectiveSelNorm())
+            : null;
+        final cropCanvasRect = cropNormRect == null
+            ? null
+            : Rect.fromLTWH(
+                imageRect.left + cropNormRect.left * imageRect.width,
+                imageRect.top + cropNormRect.top * imageRect.height,
+                cropNormRect.width * imageRect.width,
+                cropNormRect.height * imageRect.height,
+              );
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fromRect(
+              key: const ValueKey('inpaint-preview'),
+              rect: (isFocus && cropCanvasRect != null)
+                  ? cropCanvasRect
+                  : imageRect,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  cacheWidth: 256,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 焦点模式外延上下文框 (视口空间渲染，缩放后字号与边框始终清晰)
+class _InpaintFocusCropOverlay extends StatelessWidget {
+  final Listenable listenable;
+  final ValueListenable<bool> maskVisibleNotifier;
+  final TransformationController transformController;
+  final Rect imageRect;
+  final double contextPadding;
+  final Rect? Function() liveEffectiveSelNorm;
+  final Rect? Function(Rect? selNorm) liveContextCropNorm;
+
+  const _InpaintFocusCropOverlay({
+    required this.listenable,
+    required this.maskVisibleNotifier,
+    required this.transformController,
+    required this.imageRect,
+    required this.contextPadding,
+    required this.liveEffectiveSelNorm,
+    required this.liveContextCropNorm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return IgnorePointer(
+      child: ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) {
+          if (!maskVisibleNotifier.value) return const SizedBox.shrink();
+          final cropNormRect = liveContextCropNorm(liveEffectiveSelNorm());
+          if (cropNormRect == null) return const SizedBox.shrink();
+          final cropSceneRect = Rect.fromLTWH(
+            imageRect.left + cropNormRect.left * imageRect.width,
+            imageRect.top + cropNormRect.top * imageRect.height,
+            cropNormRect.width * imageRect.width,
+            cropNormRect.height * imageRect.height,
+          );
+          final cropViewportRect = MatrixUtils.transformRect(
+            transformController.value,
+            cropSceneRect,
+          );
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fromRect(
+                key: const ValueKey('inpaint-crop-frame'),
+                rect: cropViewportRect,
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: context.colors.primary.withValues(alpha: 0.45),
+                      width: 1.2,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colors.primary,
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(AppRadius.xs),
+                          bottomRight: Radius.circular(AppRadius.xs),
+                        ),
+                      ),
+                      child: Text(
+                        l10n.inpaintOverlayContextCrop(contextPadding.round()),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: context.colors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 四角缩放手柄叠加层 (视口空间定位，任何倍率下尺寸与命中区恒定)
+class _InpaintCornerHandlesOverlay extends StatelessWidget {
+  final Listenable listenable;
+  final ValueListenable<bool> maskVisibleNotifier;
+  final ValueListenable<bool> isPanModeNotifier;
+  final ValueListenable<bool> isSpacePressedNotifier;
+  final TransformationController transformController;
+  final Rect imageRect;
+  final Rect? Function() currentDisplaySelNorm;
+  final List<Widget> Function(Rect displaySelNorm, Rect displaySelViewport)
+  buildCornerHandles;
+
+  const _InpaintCornerHandlesOverlay({
+    required this.listenable,
+    required this.maskVisibleNotifier,
+    required this.isPanModeNotifier,
+    required this.isSpacePressedNotifier,
+    required this.transformController,
+    required this.imageRect,
+    required this.currentDisplaySelNorm,
+    required this.buildCornerHandles,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: listenable,
+      builder: (context, _) {
+        if (!maskVisibleNotifier.value ||
+            isPanModeNotifier.value ||
+            isSpacePressedNotifier.value) {
+          return const SizedBox.shrink();
+        }
+        final displaySelNorm = currentDisplaySelNorm();
+        if (displaySelNorm == null) return const SizedBox.shrink();
+        final displaySelScene = Rect.fromLTWH(
+          imageRect.left + displaySelNorm.left * imageRect.width,
+          imageRect.top + displaySelNorm.top * imageRect.height,
+          displaySelNorm.width * imageRect.width,
+          displaySelNorm.height * imageRect.height,
+        );
+        final displaySelViewport = MatrixUtils.transformRect(
+          transformController.value,
+          displaySelScene,
+        );
+        return Stack(
+          clipBehavior: Clip.none,
+          children: buildCornerHandles(displaySelNorm, displaySelViewport),
+        );
+      },
+    );
+  }
+}
+
+/// 按当前视口缩放档位动态解码的高清图像渲染组件 (底图与候选修复结果共用，优先磁盘流式解码)
+class _InpaintResolvedImage extends StatelessWidget {
+  final StudioViewModel vm;
+  final NaiGeneratedImage image;
+  final Rect imageRect;
+  final int nativeW;
+  final int nativeH;
+  final double dpr;
+  final ValueListenable<double> imageLodNotifier;
+  final BoxFit fit;
+
+  const _InpaintResolvedImage({
+    required this.vm,
+    required this.image,
+    required this.imageRect,
+    required this.nativeW,
+    required this.nativeH,
+    required this.dpr,
+    required this.imageLodNotifier,
+    this.fit = BoxFit.fill,
+  });
+
+  Widget _buildPlaceholder(BuildContext context) {
+    final thumb = image.thumbnailBytes;
+    if (thumb != null && thumb.isNotEmpty) {
+      return Image.memory(thumb, fit: fit, gaplessPlayback: true);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const AppSkeletonBox(
+          width: double.infinity,
+          height: double.infinity,
+          radius: 0,
+          animate: false,
+        ),
+        Center(
+          child: AppMatrixDotLoader(
+            dotSize: 3.5,
+            gap: 2.5,
+            variant: AppMatrixDotVariant.orbit,
+            activeColor: context.colors.primary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final diskPath = image.displayFilePath;
+    final useDiskFirst =
+        image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
+    final isDesktop =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    final effectiveDpr = isDesktop ? dpr : math.min(dpr, 2.0);
+    final maxDecodeSide = isDesktop ? 4096 : 2048;
+
+    return ValueListenableBuilder<double>(
+      valueListenable: imageLodNotifier,
+      builder: (context, lod, _) {
+        int computeBoundedSide(double logicalExtent, int nativePx) {
+          final upper = nativePx > 0
+              ? math.min(nativePx, maxDecodeSide)
+              : maxDecodeSide;
+          final rawPx = logicalExtent * effectiveDpr * lod;
+          if (!rawPx.isFinite || rawPx <= 0) {
+            return math.min(128, upper).clamp(1, maxDecodeSide);
+          }
+          final quantized = ((rawPx / 128.0).ceil() * 128);
+          return math
+              .min(math.max(128, quantized), upper)
+              .clamp(1, maxDecodeSide);
+        }
+
+        final cacheW = computeBoundedSide(imageRect.width, nativeW);
+        final cacheH = computeBoundedSide(imageRect.height, nativeH);
+        final filterQuality = lod > 1.0
+            ? FilterQuality.medium
+            : FilterQuality.low;
+
+        if (useDiskFirst) {
+          return AppBoundedImage(
+            filePath: diskPath,
+            cacheWidth: cacheW,
+            cacheHeight: cacheH,
+            fit: fit,
+            filterQuality: filterQuality,
+            frameBuilder: (context, child, frame, wasSync) {
+              if (wasSync || frame != null) return child;
+              return _buildPlaceholder(context);
+            },
+          );
+        }
+
+        return ValueListenableBuilder<Map<String, Uint8List>>(
+          valueListenable: vm.canvas.imageBytesNotifier,
+          builder: (context, bytesMap, _) {
+            final fullBytes = image.bytes.isNotEmpty
+                ? image.bytes
+                : bytesMap[image.id];
+            if (fullBytes != null && fullBytes.isNotEmpty) {
+              return AppBoundedImage(
+                bytes: fullBytes,
+                cacheWidth: cacheW,
+                cacheHeight: cacheH,
+                fit: fit,
+                filterQuality: filterQuality,
+              );
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              vm.canvas.ensureImageLoaded(image);
+            });
+            return _buildPlaceholder(context);
+          },
+        );
+      },
+    );
   }
 }

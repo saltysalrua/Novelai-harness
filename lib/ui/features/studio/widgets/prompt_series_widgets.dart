@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -21,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 词库画廊中的系列收纳堆叠卡片：
 /// - 展示 1~4 张成员拼贴预览图、系列名、成员数与分类构成
@@ -90,15 +89,6 @@ class PromptSeriesCard extends StatelessWidget {
     final previews = group.previewImagePaths
         .where((p) => !PromptImageProbe.isKnownMissing(p))
         .toList(growable: false);
-    final memberPreviewText = group.entries
-        .take(5)
-        .map((e) => e.title.trim())
-        .where((t) => t.isNotEmpty)
-        .join(' · ');
-    final categoriesText = group.categories
-        .take(3)
-        .map((c) => comboCategoryLabelOf(l10n, c))
-        .join(' / ');
 
     return AppCard(
       onTap: onOpen,
@@ -119,108 +109,153 @@ class PromptSeriesCard extends StatelessWidget {
               countBadge: l10n.librarySeriesCountBadge(group.count),
               loadImage: loadImage,
             ),
-          Padding(
-            padding: compact
-                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
-                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.layers_outlined,
-                      size: compact ? 13.5 : 15,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        group.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 12.5 : 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    AppBadge.pill(
-                      label: l10n.librarySeriesCountBadge(group.count),
-                      variant: AppBadgeVariant.primary,
-                      fontSize: compact ? 9.5 : 10,
-                    ),
-                  ],
-                ),
-                if (memberPreviewText.isNotEmpty) ...[
-                  SizedBox(height: compact ? 3 : 4),
-                  Text(
-                    memberPreviewText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 10.5 : 11.5,
-                      height: 1.38,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ],
-                if (categoriesText.isNotEmpty) ...[
-                  SizedBox(height: compact ? 4 : 5),
-                  Text(
-                    categoriesText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 10 : 10.5,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-                SizedBox(height: compact ? 6 : 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SeriesActionPill(
-                        icon: Icons.layers_outlined,
-                        label: l10n.libraryMenuOpenSeries,
-                        compact: compact,
-                        onTap: onOpen,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    AppIconButton(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      tooltip: l10n.libraryMenuSendToAgent,
-                      size: compact ? 26 : 28,
-                      iconSize: compact ? 13.5 : 14.5,
-                      radius: AppRadius.sm,
-                      iconColor: colors.primary,
-                      variant: AppIconButtonVariant.ghost,
-                      onPressed: onSendToAgent,
-                    ),
-                    const SizedBox(width: 2),
-                    AppIconButton(
-                      icon: Icons.playlist_add_rounded,
-                      tooltip: l10n.librarySeriesAddMembers,
-                      size: compact ? 26 : 28,
-                      iconSize: compact ? 14 : 15,
-                      radius: AppRadius.sm,
-                      iconColor: colors.textSecondary,
-                      variant: AppIconButtonVariant.ghost,
-                      onPressed: onManageMembers,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          _PromptSeriesCardBody(
+            group: group,
+            compact: compact,
+            onOpen: onOpen,
+            onSendToAgent: onSendToAgent,
+            onManageMembers: onManageMembers,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PromptSeriesCardBody extends StatelessWidget {
+  final PromptLibrarySeriesGroup group;
+  final bool compact;
+  final VoidCallback onOpen;
+  final VoidCallback onSendToAgent;
+  final VoidCallback onManageMembers;
+
+  const _PromptSeriesCardBody({
+    required this.group,
+    required this.compact,
+    required this.onOpen,
+    required this.onSendToAgent,
+    required this.onManageMembers,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final memberPreviewText = group.entries
+        .take(5)
+        .map((e) => e.title.trim())
+        .where((t) => t.isNotEmpty)
+        .join(' · ');
+    final categoriesText = group.categories
+        .take(3)
+        .map((c) => comboCategoryLabelOf(l10n, c))
+        .join(' / ');
+
+    return Padding(
+      padding: compact
+          ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
+          : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.layers_outlined,
+                size: compact ? 13.5 : 15,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  group.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 12.5 : 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              AppBadge.pill(
+                label: l10n.librarySeriesCountBadge(group.count),
+                variant: AppBadgeVariant.primary,
+                fontSize: compact ? 9.5 : 10,
+              ),
+            ],
+          ),
+          if (memberPreviewText.isNotEmpty) ...[
+            SizedBox(height: compact ? 3 : 4),
+            Text(
+              memberPreviewText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10.5 : 11.5,
+                height: 1.38,
+                color: colors.textMuted,
+              ),
+            ),
+          ],
+          if (categoriesText.isNotEmpty) ...[
+            SizedBox(height: compact ? 4 : 5),
+            Text(
+              categoriesText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10 : 10.5,
+                fontWeight: FontWeight.w500,
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
+          SizedBox(height: compact ? 6 : 8),
+          _buildActionRow(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionRow(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        Expanded(
+          child: _SeriesActionPill(
+            icon: Icons.layers_outlined,
+            label: l10n.libraryMenuOpenSeries,
+            compact: compact,
+            onTap: onOpen,
+          ),
+        ),
+        const SizedBox(width: 4),
+        AppIconButton(
+          icon: Icons.chat_bubble_outline_rounded,
+          tooltip: l10n.libraryMenuSendToAgent,
+          size: compact ? 26 : 28,
+          iconSize: compact ? 13.5 : 14.5,
+          radius: AppRadius.sm,
+          iconColor: colors.primary,
+          variant: AppIconButtonVariant.ghost,
+          onPressed: onSendToAgent,
+        ),
+        const SizedBox(width: 2),
+        AppIconButton(
+          icon: Icons.playlist_add_rounded,
+          tooltip: l10n.librarySeriesAddMembers,
+          size: compact ? 26 : 28,
+          iconSize: compact ? 14 : 15,
+          radius: AppRadius.sm,
+          iconColor: colors.textSecondary,
+          variant: AppIconButtonVariant.ghost,
+          onPressed: onManageMembers,
+        ),
+      ],
     );
   }
 }
@@ -242,10 +277,10 @@ class _SeriesCollageHeader extends StatelessWidget {
       return ColoredBox(color: colors.elevatedBackground);
     }
     return Image(
-      image: ResizeImage(
-        FileImage(File(path)),
-        width: 320,
-        height: 320,
+      image: localFileImageProvider(
+        path,
+        cacheWidth: 320,
+        cacheHeight: 320,
         policy: ResizeImagePolicy.fit,
       ),
       fit: BoxFit.cover,
@@ -486,97 +521,21 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final existingSeries = listLibrarySeriesNames(widget.allEntries);
     final currentName = _nameController.text.trim();
-    final currentNameLower = currentName.toLowerCase();
 
-    final categories = <String>{'全部'};
-    for (final e in widget.allEntries) {
-      final cat = e.category.trim();
-      if (cat.isNotEmpty) categories.add(cat);
-    }
-
-    final q = _searchQuery.trim().toLowerCase();
-    final filtered = widget.allEntries
-        .where((e) {
-          if (_categoryFilter != '全部' && e.category.trim() != _categoryFilter) {
-            return false;
-          }
-          if (q.isEmpty) return true;
-          return e.title.toLowerCase().contains(q) ||
-              e.series.toLowerCase().contains(q) ||
-              e.tags.any((t) => t.toLowerCase().contains(q));
-        })
-        .toList(growable: false);
-
-    final formHeader = <Widget>[
-      Text(
-        l10n.librarySeriesNameLabel,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: colors.textMuted,
-        ),
-      ),
-      const SizedBox(height: 6),
-      TextField(
-        controller: _nameController,
-        autofocus: currentName.isEmpty,
-        style: TextStyle(fontSize: 13, color: colors.textPrimary),
-        decoration: settingsSoftInputDecoration(
-          context,
-          hintText: l10n.librarySeriesNameHint,
-        ),
-        onSubmitted: (_) {
-          if (widget.singleEntryMode && currentName.isNotEmpty) {
-            _submit();
-          }
-        },
-      ),
-      if (existingSeries.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 84),
-          child: SingleChildScrollView(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final name in existingSeries.take(14))
-                  AppToolChip(
-                    icon: Icons.layers_outlined,
-                    label: name,
-                    isSelected: name.toLowerCase() == currentNameLower,
-                    variant: AppToolChipVariant.tinted,
-                    unselectedBackgroundColor: colors.elevatedBackground,
-                    fontSize: 11.5,
-                    iconSize: 12.5,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    onTap: () {
-                      _nameController.text = name;
-                      if (!widget.singleEntryMode) {
-                        setState(() {
-                          for (final e in widget.allEntries) {
-                            if (e.series.trim().toLowerCase() ==
-                                name.toLowerCase()) {
-                              _selectedIds.add(e.id);
-                            }
-                          }
-                        });
-                      }
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ];
+    final categories = _collectCategories();
+    final filtered = _filterEntries();
+    final headerWidget = _SeriesAssignNameHeader(
+      nameController: _nameController,
+      currentName: currentName,
+      existingSeries: existingSeries,
+      onSubmitted: () {
+        if (widget.singleEntryMode && currentName.isNotEmpty) _submit();
+      },
+      onPickExistingSeries: _handlePickExistingSeries,
+    );
 
     return AppDialogScaffold(
       title: l10n.librarySeriesManageTitle,
@@ -586,11 +545,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
       body: widget.singleEntryMode
           ? SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: formHeader,
-              ),
+              child: headerWidget,
             )
           : Padding(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
@@ -598,227 +553,18 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ...formHeader,
+                  headerWidget,
                   const SizedBox(height: 14),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isNarrow = constraints.maxWidth < 360;
-                      final countLabel = Text(
-                        '${l10n.librarySeriesSelectEntries} (${_selectedIds.length})',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textMuted,
-                        ),
-                      );
-                      final searchBox = SizedBox(
-                        width: isNarrow ? double.infinity : 190,
-                        height: 30,
-                        child: AppSearchField(
-                          hintText: l10n.librarySearchHint,
-                          onChanged: (v) => setState(() => _searchQuery = v),
-                        ),
-                      );
-                      if (isNarrow) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            countLabel,
-                            const SizedBox(height: 6),
-                            searchBox,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: countLabel),
-                          const SizedBox(width: 8),
-                          searchBox,
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  AppSegmentedPillBar<String>(
-                    scrollable: true,
-                    variant: AppPillVariant.soft,
-                    spacing: 4,
-                    itemPadding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    selectedValue: _categoryFilter,
-                    onValueChanged: (cat) =>
-                        setState(() => _categoryFilter = cat),
-                    items: [
-                      for (final cat in categories)
-                        AppSegmentedItem<String>(
-                          value: cat,
-                          label: cat == '全部'
-                              ? l10n.chatLibraryPickerAll
-                              : comboCategoryLabelOf(l10n, cat),
-                          activeColor: PromptComboEntry.isCharacterCategory(cat)
-                              ? colors.error
-                              : null,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   Flexible(
-                    child: Container(
-                      constraints: const BoxConstraints(maxHeight: 280),
-                      decoration: BoxDecoration(
-                        color: colors.elevatedBackground,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: colors.borderSubtle),
-                      ),
-                      child: filtered.isEmpty
-                          ? AppEmptyState(
-                              isCompact: true,
-                              icon: Icons.search_off_rounded,
-                              title: l10n.chatLibraryPickerEmpty,
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(4),
-                              itemCount: filtered.length,
-                              itemBuilder: (context, index) {
-                                final entry = filtered[index];
-                                final selected = _selectedIds.contains(
-                                  entry.id,
-                                );
-                                final previewPath = entry.previewImagePath
-                                    ?.trim();
-                                final hasPreview =
-                                    previewPath != null &&
-                                    previewPath.isNotEmpty &&
-                                    !PromptImageProbe.isKnownMissing(
-                                      previewPath,
-                                    );
-                                return AppTactileSurface(
-                                  tier: AppTactileTier.row,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
-                                  ),
-                                  backgroundColor: selected
-                                      ? colors.primaryTint
-                                      : null,
-                                  hoverColor: selected
-                                      ? colors.primaryTint
-                                      : colors.mutedBackground.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
-                                  ),
-                                  semanticLabel: entry.title,
-                                  semanticToggled: selected,
-                                  onTap: () {
-                                    setState(() {
-                                      if (selected) {
-                                        _selectedIds.remove(entry.id);
-                                      } else {
-                                        _selectedIds.add(entry.id);
-                                      }
-                                    });
-                                  },
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        selected
-                                            ? Icons.check_box_rounded
-                                            : Icons
-                                                  .check_box_outline_blank_rounded,
-                                        size: 17,
-                                        color: selected
-                                            ? colors.primary
-                                            : colors.textMuted,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      if (hasPreview)
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.sm,
-                                          ),
-                                          child: SizedBox(
-                                            width: 26,
-                                            height: 26,
-                                            child: Image(
-                                              image: ResizeImage(
-                                                FileImage(File(previewPath)),
-                                                width: 64,
-                                                height: 64,
-                                                policy: ResizeImagePolicy.fit,
-                                              ),
-                                              fit: BoxFit.cover,
-                                              gaplessPlayback: true,
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        Container(
-                                          width: 26,
-                                          height: 26,
-                                          decoration: BoxDecoration(
-                                            color: colors.mutedBackground,
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.sm,
-                                            ),
-                                          ),
-                                          child: Icon(
-                                            entry.isCharacter
-                                                ? Icons.person_outline_rounded
-                                                : Icons.bookmark_outline,
-                                            size: 14,
-                                            color: colors.textMuted,
-                                          ),
-                                        ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          entry.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: selected
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
-                                            color: colors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      if (entry.hasSeries) ...[
-                                        ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 104,
-                                          ),
-                                          child: AppBadge.pill(
-                                            label: entry.series.trim(),
-                                            variant: AppBadgeVariant.neutral,
-                                            fontSize: 9.5,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                      ],
-                                      Text(
-                                        comboCategoryLabelOf(
-                                          l10n,
-                                          entry.category,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          color: entry.isCharacter
-                                              ? colors.error
-                                              : colors.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
+                    child: _SeriesAssignEntriesPicker(
+                      categories: categories,
+                      categoryFilter: _categoryFilter,
+                      filtered: filtered,
+                      selectedIds: _selectedIds,
+                      onSearchChanged: (v) => setState(() => _searchQuery = v),
+                      onCategoryChanged: (cat) =>
+                          setState(() => _categoryFilter = cat),
+                      onToggleEntry: _toggleEntrySelection,
                     ),
                   ),
                 ],
@@ -851,6 +597,362 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
               : _submit,
         ),
       ],
+    );
+  }
+
+  Set<String> _collectCategories() {
+    final categories = <String>{'全部'};
+    for (final e in widget.allEntries) {
+      final cat = e.category.trim();
+      if (cat.isNotEmpty) categories.add(cat);
+    }
+    return categories;
+  }
+
+  List<PromptComboEntry> _filterEntries() {
+    final q = _searchQuery.trim().toLowerCase();
+    return widget.allEntries
+        .where((e) {
+          if (_categoryFilter != '全部' && e.category.trim() != _categoryFilter) {
+            return false;
+          }
+          if (q.isEmpty) return true;
+          return e.title.toLowerCase().contains(q) ||
+              e.series.toLowerCase().contains(q) ||
+              e.tags.any((t) => t.toLowerCase().contains(q));
+        })
+        .toList(growable: false);
+  }
+
+  void _handlePickExistingSeries(String name) {
+    _nameController.text = name;
+    if (!widget.singleEntryMode) {
+      setState(() {
+        for (final e in widget.allEntries) {
+          if (e.series.trim().toLowerCase() == name.toLowerCase()) {
+            _selectedIds.add(e.id);
+          }
+        }
+      });
+    }
+  }
+
+  void _toggleEntrySelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+}
+
+class _SeriesAssignNameHeader extends StatelessWidget {
+  final TextEditingController nameController;
+  final String currentName;
+  final List<String> existingSeries;
+  final VoidCallback onSubmitted;
+  final ValueChanged<String> onPickExistingSeries;
+
+  const _SeriesAssignNameHeader({
+    required this.nameController,
+    required this.currentName,
+    required this.existingSeries,
+    required this.onSubmitted,
+    required this.onPickExistingSeries,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final currentNameLower = currentName.toLowerCase();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.librarySeriesNameLabel,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: colors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: nameController,
+          autofocus: currentName.isEmpty,
+          style: TextStyle(fontSize: 13, color: colors.textPrimary),
+          decoration: settingsSoftInputDecoration(
+            context,
+            hintText: l10n.librarySeriesNameHint,
+          ),
+          onSubmitted: (_) => onSubmitted(),
+        ),
+        if (existingSeries.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 84),
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final name in existingSeries.take(14))
+                    AppToolChip(
+                      icon: Icons.layers_outlined,
+                      label: name,
+                      isSelected: name.toLowerCase() == currentNameLower,
+                      variant: AppToolChipVariant.tinted,
+                      unselectedBackgroundColor: colors.elevatedBackground,
+                      fontSize: 11.5,
+                      iconSize: 12.5,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      onTap: () => onPickExistingSeries(name),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SeriesAssignEntriesPicker extends StatelessWidget {
+  final Set<String> categories;
+  final String categoryFilter;
+  final List<PromptComboEntry> filtered;
+  final Set<String> selectedIds;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String> onCategoryChanged;
+  final ValueChanged<String> onToggleEntry;
+
+  const _SeriesAssignEntriesPicker({
+    required this.categories,
+    required this.categoryFilter,
+    required this.filtered,
+    required this.selectedIds,
+    required this.onSearchChanged,
+    required this.onCategoryChanged,
+    required this.onToggleEntry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 360;
+            final countLabel = Text(
+              '${l10n.librarySeriesSelectEntries} (${selectedIds.length})',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: colors.textMuted,
+              ),
+            );
+            final searchBox = SizedBox(
+              width: isNarrow ? double.infinity : 190,
+              height: 30,
+              child: AppSearchField(
+                hintText: l10n.librarySearchHint,
+                onChanged: onSearchChanged,
+              ),
+            );
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [countLabel, const SizedBox(height: 6), searchBox],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: countLabel),
+                const SizedBox(width: 8),
+                searchBox,
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        AppSegmentedPillBar<String>(
+          scrollable: true,
+          variant: AppPillVariant.soft,
+          spacing: 4,
+          itemPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          selectedValue: categoryFilter,
+          onValueChanged: onCategoryChanged,
+          items: [
+            for (final cat in categories)
+              AppSegmentedItem<String>(
+                value: cat,
+                label: cat == '全部'
+                    ? l10n.chatLibraryPickerAll
+                    : comboCategoryLabelOf(l10n, cat),
+                activeColor: PromptComboEntry.isCharacterCategory(cat)
+                    ? colors.error
+                    : null,
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Flexible(
+          child: Container(
+            constraints: const BoxConstraints(maxHeight: 280),
+            decoration: BoxDecoration(
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: filtered.isEmpty
+                ? AppEmptyState(
+                    isCompact: true,
+                    icon: Icons.search_off_rounded,
+                    title: l10n.chatLibraryPickerEmpty,
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(4),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final entry = filtered[index];
+                      return _SeriesAssignEntryRow(
+                        entry: entry,
+                        selected: selectedIds.contains(entry.id),
+                        onTap: () => onToggleEntry(entry.id),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeriesAssignEntryRow extends StatelessWidget {
+  final PromptComboEntry entry;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SeriesAssignEntryRow({
+    required this.entry,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final previewPath = entry.previewImagePath?.trim();
+    final hasPreview =
+        previewPath != null &&
+        previewPath.isNotEmpty &&
+        !PromptImageProbe.isKnownMissing(previewPath);
+
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      backgroundColor: selected ? colors.primaryTint : null,
+      hoverColor: selected
+          ? colors.primaryTint
+          : colors.mutedBackground.withValues(alpha: 0.6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      semanticLabel: entry.title,
+      semanticToggled: selected,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(
+            selected
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
+            size: 17,
+            color: selected ? colors.primary : colors.textMuted,
+          ),
+          const SizedBox(width: 8),
+          if (hasPreview)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(
+                width: 26,
+                height: 26,
+                child: Image(
+                  image: localFileImageProvider(
+                    previewPath,
+                    cacheWidth: 64,
+                    cacheHeight: 64,
+                    policy: ResizeImagePolicy.fit,
+                  ),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+            )
+          else
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: colors.mutedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(
+                entry.isCharacter
+                    ? Icons.person_outline_rounded
+                    : Icons.bookmark_outline,
+                size: 14,
+                color: colors.textMuted,
+              ),
+            ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              entry.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          if (entry.hasSeries) ...[
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 104),
+              child: AppBadge.pill(
+                label: entry.series.trim(),
+                variant: AppBadgeVariant.neutral,
+                fontSize: 9.5,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            comboCategoryLabelOf(l10n, entry.category),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: entry.isCharacter ? colors.error : colors.textMuted,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

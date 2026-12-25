@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -15,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 内嵌于 Agent 对话流中的交互提问与点数确认卡片
 ///
@@ -22,9 +22,16 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 /// - 多题 (2~4 题)：分页卡片展示，带顶部步骤进度条与 `< 1 / N >` 导航，
 ///   单选题选择后自动翻至下一题，支持随时回翻修改。
 class InlineAgentQuestionCard extends StatefulWidget {
-  final AgentQuestionPrompt prompt;
+  final ActiveQuestionView prompt;
+  final ValueChanged<List<String>> onSubmit;
+  final VoidCallback onCancel;
 
-  const InlineAgentQuestionCard({super.key, required this.prompt});
+  const InlineAgentQuestionCard({
+    super.key,
+    required this.prompt,
+    required this.onSubmit,
+    required this.onCancel,
+  });
 
   @override
   State<InlineAgentQuestionCard> createState() =>
@@ -199,12 +206,12 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         answers.add(labels.join('、'));
       }
     }
-    widget.prompt.submit(answers);
+    widget.onSubmit(answers);
   }
 
   void _cancel() {
     _autoAdvanceTimer?.cancel();
-    widget.prompt.cancel();
+    widget.onCancel();
   }
 
   void _toggleOption(int qIndex, int optIdx, bool multiSelect) {
@@ -502,7 +509,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 
   Widget _buildQuestionItem(
     int qIndex,
-    AgentQuestion question, {
+    ActiveQuestionItemView question, {
     required bool isSingleBinaryConfirm,
     required bool isPayment,
     required bool isLastPage,
@@ -534,7 +541,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                 option: primaryOption,
                 isPrimary: true,
                 accentColor: isPayment ? colors.warning : colors.primary,
-                onTap: () => widget.prompt.submit([primaryOption.label]),
+                onTap: () => widget.onSubmit([primaryOption.label]),
               );
               final secondaryTile = _BinaryConfirmTile(
                 option: secondaryOption,
@@ -641,7 +648,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 }
 
 class _BinaryConfirmTile extends StatefulWidget {
-  final AgentQuestionOption option;
+  final ActiveQuestionOptionView option;
   final bool isPrimary;
   final Color accentColor;
   final VoidCallback onTap;
@@ -743,7 +750,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
 }
 
 class _QuestionOptionTile extends StatefulWidget {
-  final AgentQuestionOption option;
+  final ActiveQuestionOptionView option;
   final bool isSelected;
   final bool multiSelect;
   final VoidCallback onTap;

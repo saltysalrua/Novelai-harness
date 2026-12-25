@@ -718,3 +718,191 @@ class _StudioLayoutHost implements LayoutControllerHost {
   @override
   void requestGlobalNotify() => _vm._notifyFromBoard();
 }
+
+/// 全局设置模块的窄宿主适配器：隔离 `settings` 特性对 `StudioViewModel` 的直接依赖。
+class _StudioSettingsHost implements SettingsHost {
+  _StudioSettingsHost(this._vm);
+
+  final StudioViewModel _vm;
+
+  @override
+  AppConfig get config => _vm.config;
+
+  @override
+  Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
+
+  @override
+  Future<void> closeWindow() => _vm.closeWindow();
+
+  @override
+  bool get isStudioLeftSidebarCollapsed => _vm.layout.isLeftSidebarCollapsed;
+
+  @override
+  Future<PromptLibraryVectorStats> getLibraryVectorIndexStats({
+    SemanticSearchConfig? overrideConfig,
+  }) => _vm.library.getVectorIndexStats(overrideConfig: overrideConfig);
+
+  @override
+  Future<PromptLibraryVectorSyncResult> syncLibraryVectorIndexNow({
+    SemanticSearchConfig? overrideConfig,
+    void Function(int completed, int total)? onProgress,
+  }) => _vm.library.syncVectorIndexNow(
+    overrideConfig: overrideConfig,
+    onProgress: onProgress,
+  );
+
+  @override
+  SettingsCloudSyncHost get cloudSync => _vm.cloudSync;
+
+  @override
+  Listenable get cloudSyncNotifier => _vm.cloudSyncNotifier;
+
+  @override
+  Future<void> persistLlmProviders(
+    List<LlmProviderConfig> providers,
+    String activeProviderId,
+  ) => _vm.persistLlmProviders(providers, activeProviderId);
+
+  @override
+  BillSummary buildBillSummary(BillPeriod period) =>
+      _vm.buildBillSummary(period);
+
+  @override
+  BillImageSummary buildImageBillSummary(BillPeriod period) =>
+      _vm.buildImageBillSummary(period);
+
+  @override
+  List<Skill> get availableSkills => _vm.availableSkills;
+
+  @override
+  List<AgentTool> get availableTools => _vm.availableTools;
+
+  @override
+  bool isBuiltinSkillOverridden(String skillId) =>
+      _vm.isBuiltinSkillOverridden(skillId);
+
+  @override
+  Future<void> resetBuiltinSkill(String skillId) =>
+      _vm.resetBuiltinSkill(skillId);
+
+  @override
+  Future<Skill> importSkillPackage(SkillPackage package, Skill edited) =>
+      _vm.importSkillPackage(package, edited);
+
+  @override
+  Future<void> saveCustomSkill(
+    Skill skill, {
+    String? originalId,
+    bool requireNew = false,
+  }) => _vm.saveCustomSkill(
+    skill,
+    originalId: originalId,
+    requireNew: requireNew,
+  );
+
+  @override
+  Future<void> deleteCustomSkill(String skillId) =>
+      _vm.deleteCustomSkill(skillId);
+
+  @override
+  Future<SkillPackage> readSkillImportFile(String path, {String? filename}) =>
+      _vm.readSkillImportFile(path, filename: filename);
+
+  @override
+  Future<List<SkillPackage>> readSkillImportFileAll(
+    String path, {
+    String? filename,
+  }) => _vm.readSkillImportFileAll(path, filename: filename);
+
+  @override
+  Future<SkillPackage> readSkillImportBytes(Uint8List bytes, String filename) =>
+      _vm.readSkillImportBytes(bytes, filename);
+
+  @override
+  Future<List<SkillPackage>> readSkillImportBytesAll(
+    Uint8List bytes,
+    String filename,
+  ) => _vm.readSkillImportBytesAll(bytes, filename);
+
+  @override
+  Future<SkillPackage> readSkillImportDirectory(String path) =>
+      _vm.readSkillImportDirectory(path);
+
+  @override
+  Future<List<SkillPackage>> readSkillImportDirectoryAll(String path) =>
+      _vm.readSkillImportDirectoryAll(path);
+
+  @override
+  Future<List<SkillPackage>> readSkillImportPathAll(String path) =>
+      _vm.readSkillImportPathAll(path);
+
+  @override
+  Future<Uint8List> readSkillResource(Skill skill, String path) =>
+      _vm.readSkillResource(skill, path);
+
+  @override
+  Future<Uint8List> exportSkillPackage(Skill skill) =>
+      _vm.exportSkillPackage(skill);
+
+  @override
+  Future<void> writeSkillExportFile(String path, Uint8List bytes) =>
+      _vm.writeSkillExportFile(path, bytes);
+
+  @override
+  Future<void> saveCustomTool(CustomAgentTool tool) => _vm.saveCustomTool(tool);
+
+  @override
+  Future<void> deleteCustomTool(String toolName) =>
+      _vm.deleteCustomTool(toolName);
+
+  @override
+  Future<PickedFilePayload?> pickLocalFile({
+    PickedFileKind type = PickedFileKind.custom,
+    List<String>? allowedExtensions,
+    bool loadBytes = true,
+  }) => _vm.pickLocalFile(
+    type: type,
+    allowedExtensions: allowedExtensions,
+    loadBytes: loadBytes,
+  );
+
+  @override
+  Future<String?> pickLocalDirectory({String? dialogTitle}) =>
+      _vm.pickLocalDirectory(dialogTitle: dialogTitle);
+
+  @override
+  List<McpServerConfig> get mcpServers => _vm.mcpServers;
+
+  @override
+  McpServerRuntimeState mcpServerState(String serverId) =>
+      _vm.mcpServerState(serverId);
+
+  @override
+  List<McpToolDescriptor> get discoveredMcpTools => _vm.discoveredMcpTools;
+
+  @override
+  ValueListenable<int> get mcpStateNotifier => _vm.mcpStateNotifier;
+
+  @override
+  Future<void> saveMcpServer(McpServerConfig server, {String? originalId}) =>
+      _vm.saveMcpServer(server, originalId: originalId);
+
+  @override
+  Future<int> importMcpServers(List<McpServerConfig> incoming) =>
+      _vm.importMcpServers(incoming);
+
+  @override
+  Future<void> toggleMcpServer(String serverId, bool enabled) =>
+      _vm.toggleMcpServer(serverId, enabled);
+
+  @override
+  Future<void> deleteMcpServer(String serverId) =>
+      _vm.deleteMcpServer(serverId);
+
+  @override
+  Future<McpServerRuntimeState> reconnectMcpServer(String serverId) =>
+      _vm.reconnectMcpServer(serverId);
+
+  @override
+  Future<void> reconnectAllMcpServers() => _vm.reconnectAllMcpServers();
+}

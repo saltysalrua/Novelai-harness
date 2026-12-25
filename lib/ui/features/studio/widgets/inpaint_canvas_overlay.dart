@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +39,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_tool_
 
 part 'inpaint/inpaint_canvas_controls.dart';
 part 'inpaint/inpaint_canvas_painters.dart';
+part 'inpaint/inpaint_canvas_state_holders.dart';
 
 part 'inpaint/inpaint_canvas_gestures.dart';
 part 'inpaint/inpaint_canvas_layout.dart';
@@ -72,121 +74,53 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 保证初始 contain 居中的图片不会被工具坞遮挡
   static const double _dockTopReserve = 56.0;
 
-  // 视口缩放/平移矩阵 (ValueNotifier 驱动 Transform，零整树 rebuild)
-  final TransformationController _transformController =
-      TransformationController();
-  final BackdropKey _backdropKey = BackdropKey();
-  final AppFloatingDockMotionController _blurMotionController =
-      AppFloatingDockMotionController();
-  AppFloatingDockMotionController? _parentBlurMotionController;
-  bool _isMotionHoldActive = false;
-  bool _suppressMotionPulse = false;
-  final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
+  // 聚焦内部状态持有者 (由本 State 统一拥有并在 dispose 中释放)
+  final _InpaintViewportState _viewport = _InpaintViewportState();
+  final _InpaintPointerState _pointer = _InpaintPointerState();
+  final _InpaintMaskRenderState _maskRender = _InpaintMaskRenderState();
 
-  // 交互模式与光标/显隐局部状态 (全用 ValueNotifier，高频交互零 setState)
-  final ValueNotifier<bool> _isSpacePressedNotifier = ValueNotifier<bool>(
-    false,
-  );
-  final ValueNotifier<bool> _isPanModeNotifier = ValueNotifier<bool>(false);
-  final ValueNotifier<bool> _isActivelyPanningNotifier = ValueNotifier<bool>(
-    false,
-  );
-  final ValueNotifier<bool> _maskVisibleNotifier = ValueNotifier<bool>(true);
-  final ValueNotifier<Offset?> _hoverCanvasPosNotifier = ValueNotifier<Offset?>(
-    null,
-  );
-  final ValueNotifier<double?> _brushSliderPreviewNotifier =
-      ValueNotifier<double?>(null);
-  final ValueNotifier<double> _compareSplitNotifier = ValueNotifier<double>(
-    0.5,
-  );
-
-  // 原始多指/鼠标状态机 (同时处理单指绘制、单点盖章、中/右键平移、双指捏合缩放平移、分屏拉帘拖拽)
-  final Map<int, Offset> _activePointers = {};
-  bool _isPinchZooming = false;
-  Offset _lastPinchFocal = Offset.zero;
-  double _lastPinchSpan = 1.0;
-  bool _isViewportPanning = false;
-  int? _panPointerId;
-  Offset _lastPanPos = Offset.zero;
-  int? _drawPointerId;
-  bool _isDraggingCompareSplit = false;
-  int? _compareSplitPointerId;
-
-  // 最新画布几何缓存 (供键盘快捷键与指针事件读取)
-  Size _canvasSize = Size.zero;
-  Rect _imageRect = Rect.zero;
-  double _topSafeInset = 0.0;
-  double _bottomSafeInset = 0.0;
-  int _srcW = 1024;
-  int _srcH = 1024;
-  int? _lastTrackedSrcW;
-  int? _lastTrackedSrcH;
-  bool _tickerEnabled = true;
-
-  // 框选交互状态 (起点 + 增量模式，避免手柄/选区随拖拽坐标漂移)
-  _RectDragMode _rectDragMode = _RectDragMode.none;
-  final ValueNotifier<int> _activeHandleNotifier = ValueNotifier<int>(-1);
-  final ValueNotifier<Rect?> _liveSelectionNotifier = ValueNotifier<Rect?>(
-    null,
-  ); // 拖拽中的实时选区 (归一化)
-  Rect? _dragBaseRect; // 拖拽开始时的选区
-  Offset? _dragStartNorm; // 拖拽起点的归一化坐标
-  Offset? _handleDragStartGlobal; // 手柄缩放起点的全局坐标 (State 级缓存)
-
-  // 画笔交互状态 (使用局部 notifier 驱动重绘，拖拽期间零整树 setState)
-  final List<Offset> _liveStrokePoints = [];
-  final ValueNotifier<int> _livePaintRevision = ValueNotifier<int>(0);
   // 蒙版本体层只监听笔迹/选区/显隐变化，与视口平移缩放彻底解耦：
   // 画布平移或缩放时直接复用 GPU 缓存图层，避免带橡皮擦笔迹时每帧触发 saveLayer。
   late final Listenable _maskLayerListenable = Listenable.merge([
-    _livePaintRevision,
-    _liveSelectionNotifier,
-    _maskVisibleNotifier,
+    _pointer.livePaintRevision,
+    _pointer.liveSelectionNotifier,
+    _pointer.maskVisibleNotifier,
   ]);
   // 矩形选区描边层单独监听视口缩放以做 2px 反缩放描边，仅 2 个 drawRect 零 saveLayer
   late final Listenable _selectionBorderListenable = Listenable.merge([
-    _liveSelectionNotifier,
-    _maskVisibleNotifier,
-    _transformController,
+    _pointer.liveSelectionNotifier,
+    _pointer.maskVisibleNotifier,
+    _viewport.transformController,
   ]);
   // 焦点模式视口空间上下文外延框监听集合 (与蒙版本体层解耦)
   late final Listenable _viewportOverlayListenable = Listenable.merge([
-    _livePaintRevision,
-    _liveSelectionNotifier,
-    _maskVisibleNotifier,
-    _transformController,
+    _pointer.livePaintRevision,
+    _pointer.liveSelectionNotifier,
+    _pointer.maskVisibleNotifier,
+    _viewport.transformController,
   ]);
   late final Listenable _cursorVisualListenable = Listenable.merge([
-    _hoverCanvasPosNotifier,
-    _brushSliderPreviewNotifier,
-    _compareSplitNotifier,
-    _transformController,
-    _isSpacePressedNotifier,
-    _isPanModeNotifier,
-    _isActivelyPanningNotifier,
+    _pointer.hoverCanvasPosNotifier,
+    _pointer.brushSliderPreviewNotifier,
+    _pointer.compareSplitNotifier,
+    _viewport.transformController,
+    _pointer.isSpacePressedNotifier,
+    _pointer.isPanModeNotifier,
+    _pointer.isActivelyPanningNotifier,
   ]);
   late final Listenable _compareOverlayListenable = Listenable.merge([
-    _compareSplitNotifier,
-    _transformController,
+    _pointer.compareSplitNotifier,
+    _viewport.transformController,
   ]);
   late final Listenable _cornerHandlesListenable = Listenable.merge([
-    _liveSelectionNotifier,
-    _activeHandleNotifier,
-    _transformController,
-    _maskVisibleNotifier,
-    _isPanModeNotifier,
-    _isSpacePressedNotifier,
+    _pointer.liveSelectionNotifier,
+    _pointer.activeHandleNotifier,
+    _viewport.transformController,
+    _pointer.maskVisibleNotifier,
+    _pointer.isPanModeNotifier,
+    _pointer.isSpacePressedNotifier,
   ]);
   late Listenable _overlayListenable;
-
-  // 已提交描层的 Picture 缓存 (画得越多越不能每帧重画)
-  ui.Picture? _committedPicture;
-  int _committedPictureRevision = 0;
-  bool _committedHasEraser = false;
-  List<InpaintBrushStroke>? _committedCacheKey;
-  Size _committedCacheSize = Size.zero;
-  Color? _committedCacheColor;
 
   @override
   void initState() {
@@ -197,7 +131,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       widget.viewModel.canvas,
     ]);
     _syncTrackedImageDims(resetOnChange: false);
-    _transformController.addListener(_onTransformChanged);
+    _viewport.transformController.addListener(_onTransformChanged);
     widget.viewModel.addListener(_onViewModelChanged);
     widget.viewModel.inpaint.addListener(_onViewModelChanged);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
@@ -206,17 +140,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    final nextParentController = AppFloatingDockBlurScope.maybeControllerOf(
-      context,
+    _viewport.tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _viewport.syncParentBlurController(
+      AppFloatingDockBlurScope.maybeControllerOf(context),
     );
-    if (!identical(_parentBlurMotionController, nextParentController)) {
-      if (_isMotionHoldActive) {
-        _parentBlurMotionController?.endMotion();
-        nextParentController?.beginMotion();
-      }
-      _parentBlurMotionController = nextParentController;
-    }
   }
 
   @override
@@ -238,31 +165,13 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   @override
   void dispose() {
-    if (_isMotionHoldActive) {
-      _isMotionHoldActive = false;
-      _blurMotionController.endMotion();
-      _parentBlurMotionController?.endMotion();
-    }
-    _parentBlurMotionController = null;
-    _blurMotionController.dispose();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     widget.viewModel.removeListener(_onViewModelChanged);
     widget.viewModel.inpaint.removeListener(_onViewModelChanged);
-    _transformController.removeListener(_onTransformChanged);
-    _transformController.dispose();
-    _imageLodNotifier.dispose();
-    _isSpacePressedNotifier.dispose();
-    _isPanModeNotifier.dispose();
-    _isActivelyPanningNotifier.dispose();
-    _maskVisibleNotifier.dispose();
-    _hoverCanvasPosNotifier.dispose();
-    _brushSliderPreviewNotifier.dispose();
-    _compareSplitNotifier.dispose();
-    _activeHandleNotifier.dispose();
-    _liveSelectionNotifier.dispose();
-    _livePaintRevision.dispose();
-    _committedPicture?.dispose();
-    _committedPicture = null;
+    _viewport.transformController.removeListener(_onTransformChanged);
+    _viewport.dispose();
+    _pointer.dispose();
+    _maskRender.dispose();
     super.dispose();
   }
 
@@ -270,53 +179,16 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 视口矩阵与缩放/平移控制
   // ---------------------------------------------------------------------------
 
-  double get _currentScale {
-    final s = _transformController.value.entry(0, 0);
-    return (s.isFinite && s > 0) ? s : 1.0;
-  }
+  double get _currentScale => _viewport.currentScale;
 
-  void _syncCanvasMotionHold() {
-    final active =
-        _isViewportPanning ||
-        _isPinchZooming ||
-        _isDraggingCompareSplit ||
-        _drawPointerId != null;
-    if (active == _isMotionHoldActive) return;
-    _isMotionHoldActive = active;
-    if (active) {
-      _blurMotionController.beginMotion();
-      _parentBlurMotionController?.beginMotion();
-    } else {
-      _blurMotionController.endMotion();
-      _parentBlurMotionController?.endMotion();
-    }
-  }
+  void _syncCanvasMotionHold() =>
+      _viewport.syncMotionHold(_pointer.isAnyMotionActive);
 
-  void _syncImageLod() {
-    final lod = computeHysteresisImageLod(
-      _currentScale,
-      currentLod: _imageLodNotifier.value,
-    );
-    if (_imageLodNotifier.value != lod) {
-      _imageLodNotifier.value = lod;
-    }
-  }
-
-  void _resetTransformWithoutMotionPulse() {
-    _suppressMotionPulse = true;
-    try {
-      _transformController.value = Matrix4.identity();
-    } finally {
-      _suppressMotionPulse = false;
-    }
-  }
+  void _syncImageLod() => _viewport.syncImageLod();
 
   void _onTransformChanged() {
-    if (!_suppressMotionPulse) {
-      _blurMotionController.pulseMotion();
-      _parentBlurMotionController?.pulseMotion();
-    }
-    if (_isPinchZooming) return;
+    _viewport.pulseMotionIfAllowed();
+    if (_pointer.isPinchZooming) return;
     _syncImageLod();
   }
 
@@ -328,24 +200,25 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   void _syncTrackedImageDims({required bool resetOnChange}) {
     final image = widget.viewModel.inpaint.sourceImage;
     if (image == null) {
-      _lastTrackedSrcW = null;
-      _lastTrackedSrcH = null;
-      if (resetOnChange && _transformController.value != Matrix4.identity()) {
-        _resetTransformWithoutMotionPulse();
+      _viewport.lastTrackedSrcW = null;
+      _viewport.lastTrackedSrcH = null;
+      if (resetOnChange &&
+          _viewport.transformController.value != Matrix4.identity()) {
+        _viewport.resetTransformWithoutMotionPulse();
       }
       return;
     }
     final w = image.params.width > 0 ? image.params.width : 1024;
     final h = image.params.height > 0 ? image.params.height : 1024;
     final dimsChanged =
-        _lastTrackedSrcW != null &&
-        (_lastTrackedSrcW != w || _lastTrackedSrcH != h);
-    _lastTrackedSrcW = w;
-    _lastTrackedSrcH = h;
+        _viewport.lastTrackedSrcW != null &&
+        (_viewport.lastTrackedSrcW != w || _viewport.lastTrackedSrcH != h);
+    _viewport.lastTrackedSrcW = w;
+    _viewport.lastTrackedSrcH = h;
     if (resetOnChange &&
         dimsChanged &&
-        _transformController.value != Matrix4.identity()) {
-      _resetTransformWithoutMotionPulse();
+        _viewport.transformController.value != Matrix4.identity()) {
+      _viewport.resetTransformWithoutMotionPulse();
     }
   }
 
@@ -364,12 +237,12 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     }
 
     final topBound = widget.compact
-        ? (_topSafeInset + _dockTopReserve)
+        ? (_viewport.topSafeInset + _dockTopReserve)
         : _dockTopReserve;
     final bottomBound = widget.compact
         ? math.max(
             topBound + 40.0,
-            canvasSize.height - (_bottomSafeInset + 76.0),
+            canvasSize.height - (_viewport.bottomSafeInset + 76.0),
           )
         : canvasSize.height;
     if (scaled.bottom < topBound + marginY) {
@@ -394,7 +267,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     required Rect imageRect,
   }) {
     final scale = targetScale.clamp(_minZoom, _maxZoom);
-    final scenePoint = _transformController.toScene(anchor);
+    final scenePoint = _viewport.transformController.toScene(anchor);
     final destination = nextAnchor ?? anchor;
     final matrix = Matrix4.diagonal3Values(scale, scale, 1)
       ..setTranslationRaw(
@@ -406,50 +279,56 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   }
 
   void _zoomBy(double factor) {
-    if (_canvasSize.isEmpty || _imageRect.isEmpty) return;
+    if (_viewport.canvasSize.isEmpty || _viewport.imageRect.isEmpty) return;
     final topReserve = widget.compact
-        ? (_topSafeInset + _dockTopReserve)
+        ? (_viewport.topSafeInset + _dockTopReserve)
         : _dockTopReserve;
-    final bottomReserve = widget.compact ? (_bottomSafeInset + 76.0) : 0.0;
+    final bottomReserve = widget.compact
+        ? (_viewport.bottomSafeInset + 76.0)
+        : 0.0;
     final anchor = Offset(
-      _canvasSize.width / 2,
+      _viewport.canvasSize.width / 2,
       topReserve +
-          math.max(0.0, _canvasSize.height - topReserve - bottomReserve) / 2,
+          math.max(
+                0.0,
+                _viewport.canvasSize.height - topReserve - bottomReserve,
+              ) /
+              2,
     );
-    _transformController.value = _scaleAround(
+    _viewport.transformController.value = _scaleAround(
       _currentScale * factor,
       anchor,
-      canvasSize: _canvasSize,
-      imageRect: _imageRect,
+      canvasSize: _viewport.canvasSize,
+      imageRect: _viewport.imageRect,
     );
   }
 
   void _resetViewport() {
-    _transformController.value = Matrix4.identity();
+    _viewport.transformController.value = Matrix4.identity();
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
-    if (_canvasSize.isEmpty || _imageRect.isEmpty) return;
+    if (_viewport.canvasSize.isEmpty || _viewport.imageRect.isEmpty) return;
     if (event is PointerScrollEvent) {
       final dy = event.scrollDelta.dy;
       if (!dy.isFinite || dy == 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         final factor = math.exp(-dy / 460).clamp(0.65, 1.55);
-        _transformController.value = _scaleAround(
+        _viewport.transformController.value = _scaleAround(
           _currentScale * factor,
           event.localPosition,
-          canvasSize: _canvasSize,
-          imageRect: _imageRect,
+          canvasSize: _viewport.canvasSize,
+          imageRect: _viewport.imageRect,
         );
       });
     } else if (event is PointerScaleEvent) {
       if (!event.scale.isFinite || event.scale <= 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-        _transformController.value = _scaleAround(
+        _viewport.transformController.value = _scaleAround(
           _currentScale * event.scale,
           event.localPosition,
-          canvasSize: _canvasSize,
-          imageRect: _imageRect,
+          canvasSize: _viewport.canvasSize,
+          imageRect: _viewport.imageRect,
         );
       });
     }
@@ -460,7 +339,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // ---------------------------------------------------------------------------
 
   bool _isCanvasActiveForKeys() {
-    if (!mounted || !_tickerEnabled) return false;
+    if (!mounted || !_viewport.tickerEnabled) return false;
     final vm = widget.viewModel;
     if (vm.layout.activeSidebarTab != StudioSidebarTab.inpaint) return false;
     if (vm.board.isAnnotatingImage ||
@@ -474,24 +353,24 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   bool _handleGlobalKey(KeyEvent event) {
     if (!_isCanvasActiveForKeys()) {
-      if (_isSpacePressedNotifier.value) {
-        _isSpacePressedNotifier.value = false;
+      if (_pointer.isSpacePressedNotifier.value) {
+        _pointer.isSpacePressedNotifier.value = false;
       }
       return false;
     }
 
     if (event.logicalKey == LogicalKeyboardKey.space) {
       if (event is KeyUpEvent) {
-        if (_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = false;
+        if (_pointer.isSpacePressedNotifier.value) {
+          _pointer.isSpacePressedNotifier.value = false;
           return true;
         }
         return false;
       }
       if (isEditingTextFocus()) return false;
       if (event is KeyDownEvent || event is KeyRepeatEvent) {
-        if (!_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = true;
+        if (!_pointer.isSpacePressedNotifier.value) {
+          _pointer.isSpacePressedNotifier.value = true;
         }
         return true;
       }
@@ -571,26 +450,26 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (isAiEdit || isExecuting) return false;
 
     if (key == LogicalKeyboardKey.keyH) {
-      _isPanModeNotifier.value = !_isPanModeNotifier.value;
+      _pointer.isPanModeNotifier.value = !_pointer.isPanModeNotifier.value;
       return true;
     }
     if (key == LogicalKeyboardKey.keyR) {
-      _isPanModeNotifier.value = false;
+      _pointer.isPanModeNotifier.value = false;
       vm.inpaint.setTool(InpaintTool.rect);
       return true;
     }
     if (key == LogicalKeyboardKey.keyB) {
-      _isPanModeNotifier.value = false;
+      _pointer.isPanModeNotifier.value = false;
       vm.inpaint.setTool(InpaintTool.brush);
       return true;
     }
     if (key == LogicalKeyboardKey.keyE) {
-      _isPanModeNotifier.value = false;
+      _pointer.isPanModeNotifier.value = false;
       vm.inpaint.setTool(InpaintTool.eraser);
       return true;
     }
     if (key == LogicalKeyboardKey.keyV) {
-      _maskVisibleNotifier.value = !_maskVisibleNotifier.value;
+      _pointer.maskVisibleNotifier.value = !_pointer.maskVisibleNotifier.value;
       return true;
     }
 
@@ -603,8 +482,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   Rect _imageRectOf(Size canvas, int srcW, int srcH) {
     if (widget.compact) {
-      final topReserve = _topSafeInset + 56.0;
-      final bottomReserve = _bottomSafeInset + 76.0;
+      final topReserve = _viewport.topSafeInset + 56.0;
+      final bottomReserve = _viewport.bottomSafeInset + 76.0;
       const sidePad = 10.0;
       final availW = math.max(0.0, canvas.width - sidePad * 2);
       final availH = math.max(0.0, canvas.height - topReserve - bottomReserve);
@@ -648,10 +527,11 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
 
   Rect? _currentDisplaySelNorm(InpaintParams inpaint, InpaintTool tool) {
     if (tool != InpaintTool.rect) return null;
-    if (inpaint.hasEffectiveBrushMask && _liveSelectionNotifier.value == null) {
+    if (inpaint.hasEffectiveBrushMask &&
+        _pointer.liveSelectionNotifier.value == null) {
       return null;
     }
-    return _liveSelectionNotifier.value ?? inpaint.selectionRect;
+    return _pointer.liveSelectionNotifier.value ?? inpaint.selectionRect;
   }
 
   /// 生效选区的实时值：画笔拖拽中与已有有效画笔蒙版取并集，避免画第二笔时
@@ -660,10 +540,13 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     final tool = widget.viewModel.inpaint.tool;
     final existing = inpaint.hasEffectiveBrushMask
         ? inpaint.effectiveSelectionRect
-        : (_liveSelectionNotifier.value ?? inpaint.selectionRect);
+        : (_pointer.liveSelectionNotifier.value ?? inpaint.selectionRect);
 
-    if (tool == InpaintTool.brush && _liveStrokePoints.isNotEmpty) {
-      final liveBbox = _strokeBboxNorm(_liveStrokePoints, inpaint.brushRadius);
+    if (tool == InpaintTool.brush && _pointer.liveStrokePoints.isNotEmpty) {
+      final liveBbox = _strokeBboxNorm(
+        _pointer.liveStrokePoints,
+        inpaint.brushRadius,
+      );
       if (existing != null && inpaint.hasEffectiveBrushMask) {
         return existing.expandToInclude(liveBbox);
       }
@@ -720,52 +603,12 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     Rect imageRect, {
     required Color maskColor,
   }) {
-    if (strokes.isEmpty) {
-      if (_committedPicture != null) {
-        _committedPicture?.dispose();
-        _committedPicture = null;
-        _committedPictureRevision++;
-      }
-      _committedHasEraser = false;
-      _committedCacheKey = strokes;
-      _committedCacheSize = imageRect.size;
-      _committedCacheColor = maskColor;
-      return null;
-    }
-    if (identical(strokes, _committedCacheKey) &&
-        _committedCacheSize == imageRect.size &&
-        _committedCacheColor == maskColor &&
-        _committedPicture != null) {
-      return _committedPicture;
-    }
-
-    _committedPicture?.dispose();
-    final recorder = ui.PictureRecorder();
-    final localRect = Offset.zero & imageRect.size;
-    final canvas = ui.Canvas(recorder, localRect);
-
-    final shortSide = math.min(imageRect.width, imageRect.height);
-    var hasEraser = false;
-    for (final stroke in strokes) {
-      if (stroke.points.isEmpty) continue;
-      if (stroke.isEraser) hasEraser = true;
-      _paintStrokeOn(
-        canvas,
-        stroke.points,
-        stroke.radius * shortSide,
-        localRect,
-        isEraser: stroke.isEraser,
-        maskColor: maskColor,
-      );
-    }
-
-    _committedPicture = recorder.endRecording();
-    _committedPictureRevision++;
-    _committedHasEraser = hasEraser;
-    _committedCacheKey = strokes;
-    _committedCacheSize = imageRect.size;
-    _committedCacheColor = maskColor;
-    return _committedPicture;
+    return _maskRender.buildCommittedPicture(
+      strokes,
+      imageRect,
+      maskColor: maskColor,
+      paintStroke: _paintStrokeOn,
+    );
   }
 
   @override
