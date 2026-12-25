@@ -179,13 +179,13 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() {
-    _viewModel.evictPromptTokenCache();
+    _viewModel.evictMemoryCaches();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      _viewModel.evictPromptTokenCache();
+      _viewModel.evictMemoryCaches();
     }
   }
 

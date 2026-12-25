@@ -120,6 +120,7 @@ class InpaintCompactTopBar extends StatelessWidget {
                     child: AppTactilePressable(
                       tier: AppTactileTier.micro,
                       hapticTier: AppHapticTier.light,
+                      focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                       onTap: onToggleParams,
                       child: SizedBox(
                         height: 30,
@@ -307,6 +308,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                 key: const Key('inpaint_zoom_reset_text'),
                 tier: AppTactileTier.button,
                 hapticTier: AppHapticTier.light,
+                focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                 onTap: onResetViewport,
                 child: AppFloatingDock(
                   surface: AppFloatingDockSurface.glassPill,
@@ -573,6 +575,9 @@ class InpaintCompactBottomStack extends StatelessWidget {
                             key: const Key('inpaint_canvas_start_button'),
                             tier: AppTactileTier.button,
                             hapticTier: AppHapticTier.medium,
+                            focusBorderRadius: BorderRadius.circular(
+                              AppRadius.pill,
+                            ),
                             enabled: ctaEnabled,
                             onTap: ctaEnabled ? onExecute : null,
                             child: AnimatedContainer(

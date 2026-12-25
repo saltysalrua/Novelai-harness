@@ -74,6 +74,9 @@ class _DecodedImageByteLruCache {
 final _DecodedImageByteLruCache _decodedImageByteCache =
     _DecodedImageByteLruCache();
 
+/// 清空对话与工具结果图片的已解码字节 LRU 缓存（保留当前字节上限配置）。
+void evictDecodedImageByteCache() => _decodedImageByteCache.clear();
+
 /// 仅供测试读取当前已解码图片字节 LRU 缓存总字节数。
 int get debugDecodedImageByteCacheTotalBytes =>
     _decodedImageByteCache.totalBytes;

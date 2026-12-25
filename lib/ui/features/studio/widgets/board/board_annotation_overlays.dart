@@ -473,6 +473,7 @@ class _PinPortBadge extends StatelessWidget {
       message: context.l10n.boardAnnotationSelectTooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.resolveDuration(
@@ -525,6 +526,7 @@ class _AnnotationDeleteChip extends StatelessWidget {
       message: tooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
+        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: onDelete,
         child: Container(
           width: 18,

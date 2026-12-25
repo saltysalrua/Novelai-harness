@@ -909,9 +909,13 @@ class StudioViewModel extends ChangeNotifier
     }
   }
 
-  /// 内存告警或应用切后台时驱逐提示词分词器缓存。
-  void evictPromptTokenCache() {
+  /// 内存告警或应用切后台时协调驱逐可重建的内存缓存与常驻向量 Worker。
+  void evictMemoryCaches() {
     PromptTokenCounterService.instance.evictAll();
+    evictDecodedImageByteCache();
+    _repository.evictImageCache();
+    PromptLibraryVectorService.instance.releaseMemoryCache();
+    unawaited(DanbooruVectorIndexService.instance.releaseMemoryCache());
   }
 
   /// 领域控制器宿主回调专用：借用全局广播刷新 UI。

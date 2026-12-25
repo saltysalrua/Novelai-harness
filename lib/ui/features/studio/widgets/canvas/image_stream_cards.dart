@@ -56,9 +56,10 @@ class CanvasGeneratingCard extends StatelessWidget {
                       builder: (context, _) {
                         final previewBytes = viewModel.livePreviewBytes;
                         if (previewBytes != null) {
-                          return _LivePreviewFrameImage(
+                          return AppBoundedImage(
                             bytes: previewBytes,
                             cacheWidth: previewCacheWidth,
+                            fit: BoxFit.contain,
                           );
                         }
                         return Stack(
@@ -383,54 +384,4 @@ BoxDecoration _canvasCardForegroundDecoration(
       width: isSelected ? 2.0 : 1.0,
     ),
   );
-}
-
-/// 去噪流式预览帧展示组件：新帧到达或卸载时主动从全局 ImageCache 驱逐旧帧，
-/// 防止单次生图 5~14 张中间帧长期占据内存预算。
-class _LivePreviewFrameImage extends StatefulWidget {
-  final Uint8List bytes;
-  final int cacheWidth;
-
-  const _LivePreviewFrameImage({required this.bytes, required this.cacheWidth});
-
-  @override
-  State<_LivePreviewFrameImage> createState() => _LivePreviewFrameImageState();
-}
-
-class _LivePreviewFrameImageState extends State<_LivePreviewFrameImage> {
-  late ImageProvider _provider;
-
-  ImageProvider _createProvider(Uint8List bytes, int cacheWidth) =>
-      ResizeImage(MemoryImage(bytes), width: cacheWidth);
-
-  @override
-  void initState() {
-    super.initState();
-    _provider = _createProvider(widget.bytes, widget.cacheWidth);
-  }
-
-  @override
-  void didUpdateWidget(covariant _LivePreviewFrameImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.bytes, widget.bytes) ||
-        oldWidget.cacheWidth != widget.cacheWidth) {
-      final stale = _provider;
-      _provider = _createProvider(widget.bytes, widget.cacheWidth);
-      // 延迟至下一帧微任务驱逐旧帧，避免与 gaplessPlayback 切换瞬间抢占
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        PaintingBinding.instance.imageCache.evict(stale);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    PaintingBinding.instance.imageCache.evict(_provider);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Image(image: _provider, fit: BoxFit.contain, gaplessPlayback: true);
-  }
 }
