@@ -281,7 +281,7 @@ test('chunks read-side db.batch calls against D1_BATCH_STATEMENTS (50) for >2,50
   assert.equal(stats.batchCalls, 2);
   assert.deepEqual(stats.batchSizes, [50, 1]);
 
-  // 2. fetchExistingTimestamps & fetchExistingDocumentTimestamps with 2,550 items each
+  // 2. prepareFetchExistingTimestampsStatements & prepareFetchExistingDocumentTimestampsStatements with 2,550 items each
   // Seed item #2549 (which falls in the 51st SQL_IN_BATCH_SIZE chunk) with a newer timestamp
   const seedPush = await handleRequest(
     authedRequest('/api/v2/sync/push', {

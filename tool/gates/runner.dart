@@ -176,14 +176,16 @@ Future<bool> runDartAnalyzeGate(String title) async {
 List<String> discoverCloudflareTestFiles() {
   final testDir = Directory('$kCloudflareDir/$kCloudflareTestDirRelPath');
   if (!testDir.existsSync()) return const [];
+  final basePrefix = '${kCloudflareDir.replaceAll('\\', '/')}/';
   final files = <String>[];
-  for (final entity in testDir.listSync(followLinks: false)) {
+  for (final entity in testDir.listSync(recursive: true, followLinks: false)) {
     if (entity is! File) continue;
     final normalized = entity.path.replaceAll('\\', '/');
-    final fileName = normalized.split('/').last;
-    if (fileName.endsWith('.test.mjs')) {
-      files.add('$kCloudflareTestDirRelPath/$fileName');
-    }
+    if (!normalized.endsWith('.test.mjs')) continue;
+    final relPath = normalized.startsWith(basePrefix)
+        ? normalized.substring(basePrefix.length)
+        : normalized;
+    files.add(relPath);
   }
   files.sort();
   return files;

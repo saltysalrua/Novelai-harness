@@ -1,4 +1,4 @@
-import { SQL_IN_BATCH_SIZE } from './constants.js';
+import { forEachSqlInChunk } from './db.js';
 import { parseTimestampMs } from './http.js';
 
 export function buildPromptEntryTombstoneStatements(
@@ -10,9 +10,7 @@ export function buildPromptEntryTombstoneStatements(
 ) {
   const statements = [];
   const byteSizes = [];
-  for (let i = 0; i < tombstoneIds.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = tombstoneIds.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(tombstoneIds, (chunk, placeholders) => {
     statements.push(
       db
         .prepare(
@@ -24,7 +22,7 @@ export function buildPromptEntryTombstoneStatements(
         .bind(serverNow, serverNow, nextRevision, namespace, ...chunk),
     );
     byteSizes.push(chunk.length * 48 + 128);
-  }
+  });
   return { statements, byteSizes };
 }
 
@@ -38,9 +36,7 @@ export function buildDocumentTombstoneStatements(
 ) {
   const statements = [];
   const byteSizes = [];
-  for (let i = 0; i < tombstoneKeys.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = tombstoneKeys.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(tombstoneKeys, (chunk, placeholders) => {
     statements.push(
       db
         .prepare(
@@ -51,7 +47,7 @@ export function buildDocumentTombstoneStatements(
         .bind(serverNow, serverNow, nextRevision, namespace, scope, ...chunk),
     );
     byteSizes.push(chunk.length * 48 + 128);
-  }
+  });
   return { statements, byteSizes };
 }
 

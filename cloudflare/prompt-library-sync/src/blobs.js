@@ -4,9 +4,8 @@ import {
   MAX_BLOB_BYTES,
   ORPHAN_CHUNK_GRACE_MS,
   SAFE_INLINE_IMAGE_MIME_TYPES,
-  SQL_IN_BATCH_SIZE,
 } from './constants.js';
-import { ensureSchema, executeBatches } from './db.js';
+import { ensureSchema, executeBatches, forEachSqlInChunk } from './db.js';
 import {
   base64ToBytes,
   bytesToBase64,
@@ -51,15 +50,13 @@ export async function handleBlobCheck(request, env) {
   const existingSet = new Set();
   if (uniqueHashes.length > 0) {
     const statements = [];
-    for (let i = 0; i < uniqueHashes.length; i += SQL_IN_BATCH_SIZE) {
-      const chunk = uniqueHashes.slice(i, i + SQL_IN_BATCH_SIZE);
-      const placeholders = chunk.map(() => '?').join(', ');
+    forEachSqlInChunk(uniqueHashes, (chunk, placeholders) => {
       statements.push(
         env.DB.prepare(
           `SELECT hash FROM sync_images WHERE hash IN (${placeholders})`,
         ).bind(...chunk),
       );
-    }
+    });
     const batchResults = await executeBatches(env.DB, statements);
     for (const res of batchResults) {
       for (const row of res?.results || []) {
@@ -247,11 +244,14 @@ export async function handleBlobGc(env) {
   const [entryRowsRes, docRowsRes, blobRowsRes] = await Promise.all([
     env.DB.prepare(
       `SELECT preview_hash, references_json, vibes_json FROM sync_entries
-       WHERE deleted_at IS NULL`,
+       WHERE deleted_at IS NULL
+         AND (preview_hash IS NOT NULL OR references_json != '[]' OR vibes_json != '[]')`,
     ).all(),
     env.DB.prepare(
       `SELECT blob_hashes_json FROM sync_documents
-       WHERE deleted_at IS NULL`,
+       WHERE deleted_at IS NULL
+         AND blob_hashes_json != '[]'
+         AND blob_hashes_json != ''`,
     ).all(),
     env.DB.prepare('SELECT hash FROM sync_images').all(),
   ]);
@@ -292,9 +292,7 @@ export async function handleBlobGc(env) {
     .filter((h) => !referencedHashes.has(h));
 
   const statements = [];
-  for (let i = 0; i < orphanHashes.length; i += SQL_IN_BATCH_SIZE) {
-    const chunk = orphanHashes.slice(i, i + SQL_IN_BATCH_SIZE);
-    const placeholders = chunk.map(() => '?').join(', ');
+  forEachSqlInChunk(orphanHashes, (chunk, placeholders) => {
     statements.push(
       env.DB.prepare(
         `DELETE FROM sync_image_chunks WHERE hash IN (${placeholders})`,
@@ -303,7 +301,7 @@ export async function handleBlobGc(env) {
         `DELETE FROM sync_images WHERE hash IN (${placeholders})`,
       ).bind(...chunk),
     );
-  }
+  });
   // 仅回收超过宽限期（默认 15 分钟）且无对应 sync_images 记录的孤儿分块行，避免误删在途多批大文件上传
   const orphanCutoffIso = new Date(
     Date.now() - ORPHAN_CHUNK_GRACE_MS,
