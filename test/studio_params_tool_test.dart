@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 
@@ -209,6 +211,54 @@ void main() {
         expect(result.isError, isTrue);
         expect(state.effectivePrompt, before);
         expect(state.qualityToggle, isTrue);
+      },
+    );
+
+    test(
+      'tool_arg_helpers and ToolResult.error safely coerce loosely typed args',
+      () async {
+        expect(parseTextArg(['  a ', 42, '']), 'a, 42');
+        expect(parseIntArg(' 28 ', 10), 28);
+        expect(parseIntArg('bad', 10), 10);
+        expect(parseDoubleArg(' 5.5 ', 1.0), 5.5);
+        expect(parseDoubleArg(double.nan, 1.0), 1.0);
+        expect(parseBoolArg('true', false), isTrue);
+        expect(parseBoolArg('0', true), isFalse);
+        expect(parseBoolArg('unknown', true), isTrue);
+
+        const err = ToolResult.error(
+          toolCallId: 'c1',
+          toolName: 'test_tool',
+          content: 'boom',
+        );
+        expect(err.toolCallId, 'c1');
+        expect(err.toolName, 'test_tool');
+        expect(err.content, 'boom');
+        expect(err.isError, isTrue);
+
+        var state = const NaiGenerationParams(
+          prompt: 'initial',
+          model: NaiModel.v45Full,
+        );
+        final tool = NovelAiUpdateParamsTool(
+          getCurrentParams: () => state,
+          onUpdateParams: (value) => state = value,
+        );
+        final result = await tool.execute('coerced', {
+          'width': '1024',
+          'height': '832',
+          'steps': '24',
+          'scale': '6.5',
+          'cfg_rescale': '0.25',
+          'character_ai_position': 'false',
+        });
+        expect(result.isError, isFalse);
+        expect(state.width, 1024);
+        expect(state.height, 832);
+        expect(state.steps, 24);
+        expect(state.scale, 6.5);
+        expect(state.cfgRescale, 0.25);
+        expect(state.characterAiPosition, isFalse);
       },
     );
   });

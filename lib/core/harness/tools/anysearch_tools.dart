@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/anysearch_models.dart';
 import 'package:novelai_harness/data/services/anysearch_service.dart';
@@ -87,7 +88,7 @@ class WebSearchTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final single = (args['query'] as String?)?.trim();
+    final single = parseTextArg(args['query']);
     final rawQueries = args['queries'];
     final queries = rawQueries is List
         ? rawQueries
@@ -95,12 +96,11 @@ class WebSearchTool extends AgentTool {
               .where((q) => q.isNotEmpty)
               .toList()
         : <String>[];
-    if (single == null || single.isEmpty) {
+    if (single.isEmpty) {
       if (queries.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：query 与 queries 至少提供一个非空查询词。',
-          isError: true,
         );
       }
     } else {
@@ -110,13 +110,10 @@ class WebSearchTool extends AgentTool {
       queries.removeRange(5, queries.length);
     }
 
-    final maxResults = ((args['max_results'] as num?)?.toInt() ?? 5).clamp(
-      1,
-      10,
-    );
-    final subDomain = (args['sub_domain'] as String?)?.trim();
-    final zone = (args['zone'] as String?)?.trim();
-    final language = (args['language'] as String?)?.trim();
+    final maxResults = parseIntArg(args['max_results'], 5).clamp(1, 10);
+    final subDomain = parseOptionalStringArg(args['sub_domain'])?.trim();
+    final zone = parseOptionalStringArg(args['zone'])?.trim();
+    final language = parseOptionalStringArg(args['language'])?.trim();
     Map<String, String>? params;
     final rawParams = args['params'];
     if (rawParams is Map) {
@@ -171,17 +168,12 @@ class WebSearchTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } on AnySearchException catch (e) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: _errorText(e, '搜索失败'),
-        isError: true,
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '搜索失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '搜索失败: $e');
     }
   }
 }
@@ -224,28 +216,28 @@ class WebGetDomainsTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final raw = args['domains'];
+    final rawDomain = parseTextArg(args['domain']).toLowerCase();
     final domains = raw is List
         ? raw
               .map((e) => e.toString().trim().toLowerCase())
               .where((d) => d.isNotEmpty)
               .toList()
-        : (args['domain'] as String?)?.trim().toLowerCase().split(',') ??
-              <String>[];
+        : rawDomain.isNotEmpty
+        ? rawDomain.split(',')
+        : <String>[];
     if (domains.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：domains 不能为空。可选领域: $_domainsListText',
-        isError: true,
       );
     }
     final unknown = domains
         .where((d) => !kAnySearchDomains.contains(d))
         .toList();
     if (unknown.isNotEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：未知领域 ${unknown.join(', ')}。可选领域: $_domainsListText',
-        isError: true,
       );
     }
 
@@ -289,17 +281,12 @@ class WebGetDomainsTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } on AnySearchException catch (e) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: _errorText(e, '领域目录查询失败'),
-        isError: true,
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '领域目录查询失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '领域目录查询失败: $e');
     }
   }
 }
@@ -353,10 +340,9 @@ class WebExtractTool extends AgentTool {
     final many = args['urls'];
     if (many != null) {
       if (many is! List) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：urls 必须是字符串数组。',
-          isError: true,
         );
       }
       for (final item in many) {
@@ -364,27 +350,21 @@ class WebExtractTool extends AgentTool {
       }
     }
     if (urlList.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '错误：url 不能为空。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '错误：url 不能为空。');
     }
 
     final targets = urlList.toSet().toList();
     if (targets.length > 5) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：一次最多提取 5 个 URL (当前 ${targets.length} 个)。',
-        isError: true,
       );
     }
     for (final url in targets) {
       if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：url ($url) 必须以 http:// 或 https:// 开头。',
-          isError: true,
         );
       }
     }
@@ -411,10 +391,9 @@ class WebExtractTool extends AgentTool {
     }
 
     if (sections.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: failures.join('\n'),
-        isError: true,
       );
     }
 
@@ -529,15 +508,14 @@ class WebResearchTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
+    final action = parseTextArg(args['action']).toLowerCase();
     return switch (action) {
       'search' => _searchTool.execute(toolCallId, args),
       'extract' => _extractTool.execute(toolCallId, args),
       'domains' => _domainsTool.execute(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：web_research 的 action 必须是 search / extract / domains。',
-        isError: true,
       ),
     };
   }

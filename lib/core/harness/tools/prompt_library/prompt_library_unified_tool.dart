@@ -271,7 +271,7 @@ class PromptLibraryTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
+    final action = parseTextArg(args['action']).toLowerCase();
     return switch (action) {
       'search' ||
       'get' ||
@@ -293,11 +293,10 @@ class PromptLibraryTool extends AgentTool {
       'inspect_inbox' ||
       'get_inbox' => _executeReadInbox(toolCallId, args),
       'delete_inbox' || 'remove_inbox' => _executeDeleteInbox(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：prompt_library 的 action 必须是 search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox。',
-        isError: true,
       ),
     };
   }
@@ -308,16 +307,13 @@ class PromptLibraryTool extends AgentTool {
   ) async {
     final getter = _getInboxItems;
     if (getter == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境未接入词库待整理区。',
-        isError: true,
       );
     }
 
-    final singleId =
-        ((args['inbox_id'] as String?) ?? (args['id'] as String?))?.trim() ??
-        '';
+    final singleId = parseTextArg(args['inbox_id'] ?? args['id']);
     if (singleId.isNotEmpty) {
       return _executeReadInbox(toolCallId, {...args, 'inbox_id': singleId});
     }
@@ -327,11 +323,8 @@ class PromptLibraryTool extends AgentTool {
       return ToolResult(toolCallId: toolCallId, content: '词库待整理区当前为空。');
     }
 
-    final offset = ((args['offset'] as num?)?.toInt() ?? 0).clamp(
-      0,
-      items.length,
-    );
-    final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
+    final offset = parseIntArg(args['offset'], 0).clamp(0, items.length);
+    final limit = parseIntArg(args['limit'], 10).clamp(1, 50);
     final page = items.skip(offset).take(limit).toList(growable: false);
 
     final buf = StringBuffer('词库待整理区 (共 ${items.length} 条)：\n');
@@ -374,36 +367,29 @@ class PromptLibraryTool extends AgentTool {
   ) async {
     final getter = _getInboxItems;
     if (getter == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境未接入词库待整理区。',
-        isError: true,
       );
     }
 
-    final inboxId =
-        ((args['inbox_id'] as String?) ?? (args['id'] as String?))?.trim() ??
-        '';
+    final inboxId = parseTextArg(args['inbox_id'] ?? args['id']);
     if (inboxId.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: 'read_inbox 操作必须提供 inbox_id。',
-        isError: true,
       );
     }
 
     final item = getter().where((e) => e.id == inboxId).firstOrNull;
     if (item == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到 ID 为 "$inboxId" 的待整理区条目。可先调用 list_inbox 查看列表。',
-        isError: true,
       );
     }
 
-    final includeImage = args['include_image'] is bool
-        ? args['include_image'] as bool
-        : true;
+    final includeImage = parseBoolArg(args['include_image'], true);
     final multimodal = isModelMultimodal?.call() ?? false;
 
     String? imageBase64;
@@ -421,7 +407,7 @@ class PromptLibraryTool extends AgentTool {
             final rawBytes = await file.readAsBytes();
             if (rawBytes.isNotEmpty) {
               final compressed = await compressVisionImage(rawBytes);
-              imageBase64 = base64Encode(compressed.bytes);
+              imageBase64 = await base64EncodeIsolated(compressed.bytes);
               imageMimeType = compressed.mimeType;
               imageNote = '对应图片已作为视觉附件返回（最长边 ≤ 1024px）。';
             }
@@ -459,26 +445,22 @@ class PromptLibraryTool extends AgentTool {
     final getter = _getInboxItems;
     final deleter = deleteInboxItems;
     if (getter == null || deleter == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境未接入词库待整理区删除能力。',
-        isError: true,
       );
     }
 
     final ids = <String>{};
-    final single =
-        ((args['inbox_id'] as String?) ?? (args['id'] as String?))?.trim() ??
-        '';
+    final single = parseTextArg(args['inbox_id'] ?? args['id']);
     if (single.isNotEmpty) ids.add(single);
 
     final rawList = args['inbox_ids'] ?? args['ids'];
     if (rawList != null) {
       if (rawList is! List || rawList.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'inbox_ids 必须是非空字符串数组。',
-          isError: true,
         );
       }
       for (final item in rawList) {
@@ -488,20 +470,18 @@ class PromptLibraryTool extends AgentTool {
     }
 
     if (ids.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: 'delete_inbox 必须提供 inbox_id 或 inbox_ids。',
-        isError: true,
       );
     }
 
     final existingIds = getter().map((e) => e.id).toSet();
     final found = ids.where(existingIds.contains).toList(growable: false);
     if (found.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到待整理区条目：${ids.join('、')}。',
-        isError: true,
       );
     }
 
@@ -522,43 +502,32 @@ class PromptLibraryTool extends AgentTool {
   ) async {
     final applier = applyEntry;
     if (applier == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境不支持直接应用词库条目。',
-        isError: true,
       );
     }
-    final id = (args['id'] as String?)?.trim() ?? '';
+    final id = parseTextArg(args['id']);
     if (id.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: 'apply 操作必须提供条目 id。',
-        isError: true,
       );
     }
     final entry = _getEntries().where((e) => e.id == id).firstOrNull;
     if (entry == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到 ID 为 "$id" 的词库条目。',
-        isError: true,
       );
     }
-    final applyPrompt = args['apply_prompt'] is bool
-        ? args['apply_prompt'] as bool
-        : true;
-    final replacePrompt = args['replace_prompt'] == true;
-    final asCharacter = args['as_character'] == true;
-    final asStyle = args['as_style'] is bool
-        ? args['as_style'] as bool
-        : entry.isStyle;
-    final applyPrecise = args['apply_precise_references'] is bool
-        ? args['apply_precise_references'] as bool
-        : true;
-    final applyVibe = args['apply_vibe_references'] is bool
-        ? args['apply_vibe_references'] as bool
-        : true;
-    final replaceRefs = args['replace_references'] == true;
+    final applyPrompt = parseBoolArg(args['apply_prompt'], true);
+    final replacePrompt = parseBoolArg(args['replace_prompt'], false);
+    final asCharacter = parseBoolArg(args['as_character'], false);
+    final asStyle = parseBoolArg(args['as_style'], entry.isStyle);
+    final applyPrecise = parseBoolArg(args['apply_precise_references'], true);
+    final applyVibe = parseBoolArg(args['apply_vibe_references'], true);
+    final replaceRefs = parseBoolArg(args['replace_references'], false);
 
     final outcome = await applier(
       entry,
@@ -577,10 +546,9 @@ class PromptLibraryTool extends AgentTool {
       if (outcome.appliedVibeCount > 0) 'Vibe ${outcome.appliedVibeCount} 条',
     ];
     if (parts.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '词库条目「${entry.title}」没有符合条件的可应用内容。',
-        isError: true,
       );
     }
     return ToolResult(

@@ -4,39 +4,13 @@ final RegExp _tagSplitPattern = RegExp(r'[,，、;；\n]+');
 final RegExp _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
 
 /// 安全读取字符串参数（兼容 List / num / bool，杜绝弱类型强转崩溃）
-String _parseTextArg(Object? raw) {
-  return switch (raw) {
-    null => '',
-    String s => s.trim(),
-    List<Object?> l =>
-      l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
-    _ => raw.toString().trim(),
-  };
-}
+String _parseTextArg(Object? raw) => parseTextArg(raw);
 
 /// 安全读取整型参数（兼容 num 与数字字符串）
-int _parseIntArg(Object? raw, int fallback) {
-  return switch (raw) {
-    int i => i,
-    num n => n.toInt(),
-    String s => int.tryParse(s.trim()) ?? fallback,
-    _ => fallback,
-  };
-}
+int _parseIntArg(Object? raw, int fallback) => parseIntArg(raw, fallback);
 
 /// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）
-bool _parseBoolArg(Object? raw, bool fallback) {
-  return switch (raw) {
-    bool b => b,
-    num n => n != 0,
-    String s => switch (s.trim().toLowerCase()) {
-      'true' || '1' || 'yes' || 'on' => true,
-      'false' || '0' || 'no' || 'off' => false,
-      _ => fallback,
-    },
-    _ => fallback,
-  };
-}
+bool _parseBoolArg(Object? raw, bool fallback) => parseBoolArg(raw, fallback);
 
 /// 从常见别名键提取查询文本（query / keyword / q / keywords / tags）
 String _extractQueryText(Map<String, dynamic> args) {

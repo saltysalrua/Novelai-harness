@@ -1,5 +1,6 @@
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -98,19 +99,17 @@ class AiEditImageTool extends AgentTool {
       final config = await _configService.loadConfig();
       final provider = config.imageEditProvider;
       if (provider == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '错误：未配置 AI 整图编辑的绘图模型。请先在设置 → Models 页「AI 整图编辑」'
               '选择具备图像输出能力的供应商与模型 (如 nano banana / gpt-image)。',
-          isError: true,
         );
       }
       if (provider.apiKey.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：绘图模型供应商「${provider.name}」未配置 API Key。',
-          isError: true,
         );
       }
 
@@ -126,29 +125,34 @@ class AiEditImageTool extends AgentTool {
       if (targetResult.error != null) return targetResult.error!;
       final targetImage = targetResult.image!;
 
-      final task = AiImageEditTask.fromId(args['task'] as String?);
-      final promptArg = args['prompt'] as String?;
+      final task = AiImageEditTask.fromId(parseOptionalStringArg(args['task']));
+      final promptArg = parseOptionalStringArg(args['prompt']);
       final prompt = (promptArg != null && promptArg.trim().isNotEmpty)
           ? promptArg
           : (task == AiImageEditTask.edit ? targetImage.params.prompt : '');
 
       if (task == AiImageEditTask.edit && prompt.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：缺少修改指令。请在 prompt 参数中描述要把整张图片改成什么样。',
-          isError: true,
         );
       }
 
       // 生图比例、分辨率与 Nano Banana 3 高级参数 (auto = 跟随原图)
-      final aspectArg = args['aspect_ratio'] as String?;
+      final aspectArg = parseOptionalStringArg(args['aspect_ratio']);
       final aspectRatio = (aspectArg == null || aspectArg == 'auto')
           ? ''
           : aspectArg;
-      final resolution = args['resolution'] as String? ?? '';
-      final transparentBackground = args['transparent_background'] == true;
-      final thinkingLevel = args['thinking_level'] as String? ?? '';
-      final previousInteractionId = args['previous_interaction_id'] as String?;
+      final resolution = parseOptionalStringArg(args['resolution']) ?? '';
+      final transparentBackground = parseBoolArg(
+        args['transparent_background'],
+        false,
+      );
+      final thinkingLevel =
+          parseOptionalStringArg(args['thinking_level']) ?? '';
+      final previousInteractionId = parseOptionalStringArg(
+        args['previous_interaction_id'],
+      );
 
       final sourceBytes = await _repository.loadHistoryImageBytes(targetImage);
       if (sourceBytes == null || sourceBytes.isEmpty) {
@@ -250,11 +254,7 @@ class AiEditImageTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: 'AI 整图编辑失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: 'AI 整图编辑失败: $e');
     }
   }
 }

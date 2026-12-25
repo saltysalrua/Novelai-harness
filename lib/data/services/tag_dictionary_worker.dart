@@ -345,71 +345,19 @@ class _TagDictionarySearchWorker {
 }
 
 void _tagDictWorkerMain(IsolateRpcInit<void> init) {
-  final mainSendPort = init.mainSendPort;
-  final receivePort = ReceivePort();
-  mainSendPort.send(receivePort.sendPort);
+  final dbHandle = ReadonlySqliteHandle(
+    logScope: 'TagDictionaryWorker',
+    cacheSizeKiB: 4096,
+  );
 
-  Database? db;
-  String? openedPath;
-  final stmtCache = <String, PreparedStatement>{};
-
-  void closeCurrentDb() {
-    for (final stmt in stmtCache.values) {
-      try {
-        stmt.dispose();
-      } catch (e, st) {
-        DiagnosticLogger.logError(
-          scope: 'TagDictionaryWorker',
-          operation: 'dispose cached statement',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-    stmtCache.clear();
-    try {
-      db?.dispose();
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'TagDictionaryWorker',
-        operation: 'dispose search database',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    db = null;
-    openedPath = null;
-  }
-
-  Database ensureOpen(String dbPath) {
-    if (db != null && openedPath == dbPath) {
-      return db!;
-    }
-    closeCurrentDb();
-    final opened = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-    opened.execute('PRAGMA cache_size = -4096;');
-    db = opened;
-    openedPath = dbPath;
-    return opened;
-  }
-
-  receivePort.listen((message) {
-    if (message is! List || message.length != 2) return;
-    final id = message[0] as int;
-    final req = message[1] as Map<Object?, Object?>;
-    final op = req['op'] as String?;
-
-    if (op == 'shutdown') {
-      closeCurrentDb();
-      receivePort.close();
-      return;
-    }
-
-    try {
+  IsolateRpcWorker.runWorkerLoop<void>(
+    init: init,
+    onShutdown: dbHandle.close,
+    onRequest: (op, req) {
       switch (op) {
         case 'closeDb':
-          closeCurrentDb();
-          mainSendPort.send(<Object?>[id, true, true]);
+          dbHandle.close();
+          return true;
         case 'search':
           final dbPath = req['dbPath'] as String;
           final query = req['query'] as String;
@@ -418,26 +366,19 @@ void _tagDictWorkerMain(IsolateRpcInit<void> init) {
           final category = catCode == null
               ? null
               : DanbooruTagCategory.fromCode('$catCode');
-          final activeDb = ensureOpen(dbPath);
-          final results = _queryDatabase(
+          final activeDb = dbHandle.ensureOpen(dbPath);
+          return _queryDatabase(
             activeDb,
             query,
             category: category,
             limit: limit,
-            stmtCache: stmtCache,
+            stmtCache: dbHandle.statementCache,
           );
-          mainSendPort.send(<Object?>[id, true, results]);
         default:
-          mainSendPort.send(<Object?>[
-            id,
-            false,
-            ArgumentError('Unknown op: $op'),
-          ]);
+          throw ArgumentError('Unknown op: $op');
       }
-    } catch (e) {
-      mainSendPort.send(<Object?>[id, false, e]);
-    }
-  });
+    },
+  );
 }
 
 /// 计算 UTF-16/Unicode 前缀范围扫描的开区间上界 (`col >= prefix AND col < upperBound`)。

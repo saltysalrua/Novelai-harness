@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +12,7 @@ import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/readonly_sqlite_handle.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_installed_storage.dart';
 import 'package:novelai_harness/data/services/top_k_min_heap.dart';
 import 'package:path/path.dart' as p;

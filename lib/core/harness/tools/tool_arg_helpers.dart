@@ -1,0 +1,93 @@
+/// 安全工具参数解析辅助函数（兼容弱类型 JSON 输入，避免直接强转崩溃）。
+library;
+
+/// 安全读取字符串参数（兼容 List / num / bool，空值返回空串并去首尾空白）。
+String parseTextArg(Object? raw) {
+  return switch (raw) {
+    null => '',
+    String s => s.trim(),
+    List<Object?> l =>
+      l.map(parseTextArg).where((s) => s.isNotEmpty).join(', '),
+    _ => raw.toString().trim(),
+  };
+}
+
+/// 安全读取可选字符串参数：仅当输入为 `null` 时返回 `null`，否则转为字符串。
+/// 保留空字符串 `""`（用于显式清空字段等场景）。
+String? parseOptionalStringArg(Object? raw) {
+  return switch (raw) {
+    null => null,
+    String s => s,
+    List<Object?> l =>
+      l.map(parseTextArg).where((s) => s.isNotEmpty).join(', '),
+    _ => raw.toString(),
+  };
+}
+
+/// 安全读取可选整型参数（兼容 int / num / 数字字符串；无法解析时返回 `null`）。
+int? parseNullableIntArg(Object? raw) {
+  return switch (raw) {
+    int i => i,
+    num n => n.isFinite ? n.toInt() : null,
+    String s => int.tryParse(s.trim()) ?? double.tryParse(s.trim())?.toInt(),
+    _ => null,
+  };
+}
+
+/// 安全读取整型参数（兼容 num 与数字字符串）。
+int parseIntArg(Object? raw, int fallback) =>
+    parseNullableIntArg(raw) ?? fallback;
+
+/// 安全读取可选浮点参数（兼容 num 与数字字符串；非有限值或无法解析时返回 `null`）。
+double? parseNullableDoubleArg(Object? raw) {
+  return switch (raw) {
+    num n => n.isFinite ? n.toDouble() : null,
+    String s => () {
+      final parsed = double.tryParse(s.trim());
+      return (parsed != null && parsed.isFinite) ? parsed : null;
+    }(),
+    _ => null,
+  };
+}
+
+/// 安全读取浮点参数（兼容 num 与数字字符串）。
+double parseDoubleArg(Object? raw, double fallback) =>
+    parseNullableDoubleArg(raw) ?? fallback;
+
+/// 安全读取可选布尔参数（兼容 bool / num / "true"/"false"/"1"/"0"/"yes"/"no"/"on"/"off"）。
+bool? parseNullableBoolArg(Object? raw) {
+  return switch (raw) {
+    bool b => b,
+    num n => n != 0,
+    String s => switch (s.trim().toLowerCase()) {
+      'true' || '1' || 'yes' || 'on' => true,
+      'false' || '0' || 'no' || 'off' => false,
+      _ => null,
+    },
+    _ => null,
+  };
+}
+
+/// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）。
+bool parseBoolArg(Object? raw, bool fallback) =>
+    parseNullableBoolArg(raw) ?? fallback;
+
+/// 安全读取列表参数（非 List 时返回 `null`）。
+List<Object?>? parseListArg(Object? raw) => raw is List ? raw : null;
+
+/// 安全读取字符串列表参数（非 List 时返回 `null`；元素转为字符串并过滤空串）。
+List<String>? parseStringListArg(Object? raw) {
+  if (raw is! List) return null;
+  final out = <String>[];
+  for (final item in raw) {
+    final text = parseTextArg(item);
+    if (text.isNotEmpty) out.add(text);
+  }
+  return out;
+}
+
+/// 安全读取对象映射参数（非 Map 时返回 `null`）。
+Map<String, dynamic>? parseMapArg(Object? raw) {
+  if (raw is! Map) return null;
+  return Map<String, dynamic>.from(raw);
+}

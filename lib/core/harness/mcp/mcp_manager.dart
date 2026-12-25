@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/harness/mcp/mcp_client.dart';
@@ -7,6 +6,7 @@ import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 /// 将单个 MCP 工具适配为 [AgentTool]，默认通过 CodeMode 精简工具表面调度。
 class McpAgentTool extends AgentTool {
@@ -43,9 +43,9 @@ class McpAgentTool extends AgentTool {
           result.imageBase64!.isNotEmpty &&
           isModelMultimodal?.call() == true) {
         try {
-          final rawBytes = base64Decode(result.imageBase64!);
+          final rawBytes = await base64DecodeIsolated(result.imageBase64!);
           final compressed = await compressVisionImage(rawBytes);
-          imageBase64 = base64Encode(compressed.bytes);
+          imageBase64 = await base64EncodeIsolated(compressed.bytes);
           imageMimeType = compressed.mimeType;
         } catch (_) {
           // 图片解码失败时保留纯文本，不阻断工具返回

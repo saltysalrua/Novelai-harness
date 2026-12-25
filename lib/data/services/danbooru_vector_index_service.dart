@@ -758,36 +758,23 @@ class _DanbooruVectorWorker {
 }
 
 void _danbooruVectorWorkerMain(IsolateRpcInit<void> init) {
-  final mainSendPort = init.mainSendPort;
-  final workerReceivePort = ReceivePort();
-  mainSendPort.send(workerReceivePort.sendPort);
-
   _LoadedDanbooruIndex? loaded;
 
-  workerReceivePort.listen((message) {
-    if (message is! List || message.length != 2) return;
-    final id = message[0] as int;
-    final req = message[1] as Map<Object?, Object?>;
-    final op = req['op'] as String?;
-
-    if (op == 'shutdown') {
-      loaded = null;
-      workerReceivePort.close();
-      return;
-    }
-
-    try {
+  IsolateRpcWorker.runWorkerLoop<void>(
+    init: init,
+    onShutdown: () => loaded = null,
+    onRequest: (op, req) {
       switch (op) {
         case 'loadFile':
           final path = req['path'] as String;
           final raw = File(path).readAsBytesSync();
           loaded = NhvecCodec._decode(raw, fileSizeBytes: raw.length);
-          mainSendPort.send(<Object?>[id, true, loaded!.info]);
+          return loaded!.info;
         case 'loadBytes':
           final ttd = req['bytes'] as TransferableTypedData;
           final raw = ttd.materialize().asUint8List();
           loaded = NhvecCodec._decode(raw, fileSizeBytes: raw.length);
-          mainSendPort.send(<Object?>[id, true, loaded!.info]);
+          return loaded!.info;
         case 'installFile':
           final sourcePath = req['sourcePath'] as String;
           final targetPath = req['targetPath'] as String;
@@ -821,7 +808,7 @@ void _danbooruVectorWorkerMain(IsolateRpcInit<void> init) {
             rethrow;
           }
           loaded = decoded;
-          mainSendPort.send(<Object?>[id, true, decoded.info]);
+          return decoded.info;
         case 'scan':
           final index = loaded;
           if (index == null) {
@@ -858,16 +845,10 @@ void _danbooruVectorWorkerMain(IsolateRpcInit<void> init) {
                 ),
             ]);
           }
-          mainSendPort.send(<Object?>[id, true, results]);
+          return results;
         default:
-          mainSendPort.send(<Object?>[
-            id,
-            false,
-            ArgumentError('Unknown op: $op'),
-          ]);
+          throw ArgumentError('Unknown op: $op');
       }
-    } catch (e) {
-      mainSendPort.send(<Object?>[id, false, e]);
-    }
-  });
+    },
+  );
 }

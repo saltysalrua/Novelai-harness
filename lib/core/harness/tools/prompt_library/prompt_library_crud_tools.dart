@@ -66,9 +66,7 @@ class SearchPromptLibraryTool extends AgentTool {
     // 1. 按单个 id / entry_id 或批量 ids 精确读取全文
     final requestedIds = <String>[];
     final seenRequested = <String>{};
-    final singleId =
-        ((args['id'] as String?) ?? (args['entry_id'] as String?))?.trim() ??
-        '';
+    final singleId = parseTextArg(args['id'] ?? args['entry_id']);
     if (singleId.isNotEmpty && seenRequested.add(singleId)) {
       requestedIds.add(singleId);
     }
@@ -94,11 +92,10 @@ class SearchPromptLibraryTool extends AgentTool {
         }
       }
       if (found.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '未找到 ID 为 ${missing.map((e) => '"$e"').join('、')} 的词库条目。可先不带参数搜索查看全部条目及其 ID。',
-          isError: true,
         );
       }
       final buf = StringBuffer(
@@ -114,8 +111,8 @@ class SearchPromptLibraryTool extends AgentTool {
     }
 
     // 1.5 若模型调用 get/search 时传了 title 且未传 query，优先按精确标题返回全文，未精确命中则回退关键词搜索
-    final rawTitle = (args['title'] as String?)?.trim() ?? '';
-    final explicitQuery = (args['query'] as String?)?.trim() ?? '';
+    final rawTitle = parseTextArg(args['title']);
+    final explicitQuery = parseTextArg(args['query']);
     if (explicitQuery.isEmpty && rawTitle.isNotEmpty) {
       final lowerTitle = rawTitle.toLowerCase();
       final exactByTitle = entries
@@ -134,9 +131,9 @@ class SearchPromptLibraryTool extends AgentTool {
 
     // 2. 多维关键词 + 分类 + 系列过滤
     final rawQuery = explicitQuery.isNotEmpty ? explicitQuery : rawTitle;
-    final category = (args['category'] as String?)?.trim() ?? '';
-    final series = (args['series'] as String?)?.trim() ?? '';
-    final includePreview = args['include_prompt_preview'] == true;
+    final category = parseTextArg(args['category']);
+    final series = parseTextArg(args['series']);
+    final includePreview = parseBoolArg(args['include_prompt_preview'], false);
 
     List<PromptLibrarySearchHit> hits;
     if (rawQuery.isNotEmpty && hybridSearch != null) {
@@ -199,11 +196,8 @@ class SearchPromptLibraryTool extends AgentTool {
     if (category.isNotEmpty) header.write(', 分类 "$category"');
     if (series.isNotEmpty) header.write(', 系列 "$series"');
     header.writeln(')：');
-    final offset = ((args['offset'] as num?)?.toInt() ?? 0).clamp(
-      0,
-      hits.length,
-    );
-    final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
+    final offset = parseIntArg(args['offset'], 0).clamp(0, hits.length);
+    final limit = parseIntArg(args['limit'], 10).clamp(1, 50);
     final page = hits.skip(offset).take(limit).toList();
     header.write(
       page
@@ -348,27 +342,30 @@ class AddPromptLibraryEntryTool extends AgentTool {
          },
        );
 
-  @override
-  Future<ToolResult> execute(
+  ({List<Map<String, dynamic>>? specs, ToolResult? error}) _normalizeSpecs(
     String toolCallId,
     Map<String, dynamic> args,
-  ) async {
+  ) {
     final rawSpecs = args['entries'];
     final specs = <Map<String, dynamic>>[];
     if (rawSpecs != null) {
       if (rawSpecs is! List || rawSpecs.isEmpty) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: 'entries 必须是非空对象数组。',
-          isError: true,
+        return (
+          specs: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content: 'entries 必须是非空对象数组。',
+          ),
         );
       }
       for (final item in rawSpecs) {
         if (item is! Map) {
-          return ToolResult(
-            toolCallId: toolCallId,
-            content: 'entries 必须是非空对象数组。',
-            isError: true,
+          return (
+            specs: null,
+            error: ToolResult.error(
+              toolCallId: toolCallId,
+              content: 'entries 必须是非空对象数组。',
+            ),
           );
         }
         specs.add(item.cast<String, dynamic>());
@@ -376,16 +373,23 @@ class AddPromptLibraryEntryTool extends AgentTool {
     } else {
       specs.add(args);
     }
+    return (specs: specs, error: null);
+  }
 
+  ToolResult? _validateSpecsPreflight(
+    String toolCallId,
+    List<Map<String, dynamic>> specs, {
+    required bool topAllowDuplicate,
+  }) {
     // 先整体校验，避免批量新增到一半才发现重名、重复建条或字段缺失
     final existingEntries = getEntries();
     final batchPreviewEntries = <PromptComboEntry>[];
     final seen = <String>{};
-    final topAllowDuplicate = args['allow_duplicate'] == true;
     for (final spec in specs) {
-      final title = (spec['title'] as String?)?.trim() ?? '';
-      final category = (spec['category'] as String?)?.trim().isNotEmpty == true
-          ? (spec['category'] as String).trim()
+      final title = parseTextArg(spec['title']);
+      final rawCategory = parseTextArg(spec['category']);
+      final category = rawCategory.isNotEmpty
+          ? rawCategory
           : PromptComboCategories.other;
       final excluded = excludedCategories;
       if (excluded != null &&
@@ -400,19 +404,18 @@ class AddPromptLibraryEntryTool extends AgentTool {
               ),
             )
             .toList(growable: false);
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '用户已禁用后台整理拆分「$category」分类，请不要创建该分类条目'
               '${allowed.isNotEmpty ? '（当前允许的分类：${allowed.join(' / ')}）' : ''}。',
-          isError: true,
         );
       }
       final isStyle = PromptComboEntry.isStyleCategory(category);
-      final prompt = (spec['prompt'] as String?)?.trim() ?? '';
-      final prefix = (spec['prefix_prompt'] as String?)?.trim() ?? '';
-      final suffix = (spec['suffix_prompt'] as String?)?.trim() ?? '';
-      final negative = (spec['negative_prompt'] as String?)?.trim() ?? '';
+      final prompt = parseTextArg(spec['prompt']);
+      final prefix = parseTextArg(spec['prefix_prompt']);
+      final suffix = parseTextArg(spec['suffix_prompt']);
+      final negative = parseTextArg(spec['negative_prompt']);
       final chars = _parseCharacterPrompts(spec['character_prompts']);
       final hasStyleContent =
           prompt.isNotEmpty ||
@@ -421,30 +424,29 @@ class AddPromptLibraryEntryTool extends AgentTool {
           negative.isNotEmpty ||
           chars.isNotEmpty;
       final willAttachRefs =
-          spec['attach_workspace_references'] == true ||
-          spec['attach_workspace_vibes'] == true;
+          parseBoolArg(spec['attach_workspace_references'], false) ||
+          parseBoolArg(spec['attach_workspace_vibes'], false);
       if (title.isEmpty ||
           (!willAttachRefs &&
               (isStyle
                   ? !hasStyleContent
                   : (prompt.isEmpty && chars.isEmpty)))) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: isStyle
               ? '风格分类下 title 为必填项，且 prompt / prefix_prompt / suffix_prompt / negative_prompt 至少需填一项（或附带工作台参考图）。'
               : 'title 与 prompt (或 character_prompts) 为必填项，不能为空（若仅保存参考图可传 attach_workspace_references / attach_workspace_vibes）。',
-          isError: true,
         );
       }
       if (existingEntries.any((e) => e.title == title) || !seen.add(title)) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '已存在同名条目「$title」。如需覆盖请先用 prompt_library(action: "search") 查到 ID 后调用更新。',
-          isError: true,
         );
       }
-      final allowDup = topAllowDuplicate || spec['allow_duplicate'] == true;
+      final allowDup =
+          topAllowDuplicate || parseBoolArg(spec['allow_duplicate'], false);
       if (!allowDup) {
         final duplicates = PromptLibrarySearchService.findPotentialDuplicates(
           title: title,
@@ -470,22 +472,19 @@ class AddPromptLibraryEntryTool extends AgentTool {
                 '默认应直接复用或改用 action: "update" 合并补充标签与设定，严禁仅为微调姿势/表情/场景而传 allow_duplicate: true 重复建条；'
                 '仅当确属同一角色截然不同的发型/造型形态且必须独立保存时，才传 allow_duplicate: true 重新调用 add（此时可设相同 series）。',
           ];
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content: lines.join('\n'),
-            isError: true,
           );
         }
       }
-      final previewInboxId =
-          (spec['preview_inbox_id'] as String?)?.trim() ?? '';
+      final previewInboxId = parseTextArg(spec['preview_inbox_id']);
       if (previewInboxId.isNotEmpty) {
         final inboxItems = getInboxItems?.call() ?? const <PromptInboxItem>[];
         if (!inboxItems.any((e) => e.id == previewInboxId)) {
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content: '未找到 ID 为 "$previewInboxId" 的待整理区条目，无法复用其图片作为预览图。',
-            isError: true,
           );
         }
       }
@@ -505,7 +504,11 @@ class AddPromptLibraryEntryTool extends AgentTool {
         ),
       );
     }
+    return null;
+  }
 
+  Future<({List<PromptComboEntry>? created, ToolResult? error})>
+  _persistEntries(String toolCallId, List<Map<String, dynamic>> specs) async {
     final inboxById = <String, PromptInboxItem>{
       for (final item in getInboxItems?.call() ?? const <PromptInboxItem>[])
         item.id: item,
@@ -516,30 +519,27 @@ class AddPromptLibraryEntryTool extends AgentTool {
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
       final now = DateTime.now();
-      final category = (spec['category'] as String?)?.trim().isNotEmpty == true
-          ? (spec['category'] as String).trim()
+      final rawCategory = parseTextArg(spec['category']);
+      final category = rawCategory.isNotEmpty
+          ? rawCategory
           : PromptComboCategories.other;
       final allowNeg = PromptComboEntry.supportsNegativePrompt(category);
       final allowStyle = PromptComboEntry.isStyleCategory(category);
       final attachedPrecise =
-          spec['attach_workspace_references'] == true &&
+          parseBoolArg(spec['attach_workspace_references'], false) &&
               snapshotWorkspacePrecise != null
           ? await snapshotWorkspacePrecise!()
           : const <PromptLibraryPreciseRef>[];
       final attachedVibes =
-          spec['attach_workspace_vibes'] == true &&
+          parseBoolArg(spec['attach_workspace_vibes'], false) &&
               snapshotWorkspaceVibe != null
           ? await snapshotWorkspaceVibe!()
           : const <PromptLibraryVibeRef>[];
-      final promptText = (spec['prompt'] as String?)?.trim() ?? '';
-      final prefixText = allowStyle
-          ? ((spec['prefix_prompt'] as String?)?.trim() ?? '')
-          : '';
-      final suffixText = allowStyle
-          ? ((spec['suffix_prompt'] as String?)?.trim() ?? '')
-          : '';
+      final promptText = parseTextArg(spec['prompt']);
+      final prefixText = allowStyle ? parseTextArg(spec['prefix_prompt']) : '';
+      final suffixText = allowStyle ? parseTextArg(spec['suffix_prompt']) : '';
       final negativeText = allowNeg
-          ? ((spec['negative_prompt'] as String?)?.trim() ?? '')
+          ? parseTextArg(spec['negative_prompt'])
           : '';
       final charPrompts = _parseCharacterPrompts(spec['character_prompts']);
       final linkedIds = _resolveLinkedIds(
@@ -548,8 +548,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
         existingEntries: getEntries(),
         batchIdByTitle: createdIdByTitle,
       );
-      final previewInboxId =
-          (spec['preview_inbox_id'] as String?)?.trim() ?? '';
+      final previewInboxId = parseTextArg(spec['preview_inbox_id']);
       String? resolvedPreviewPath;
       if (previewInboxId.isNotEmpty) {
         final candidatePath = inboxById[previewInboxId]?.imagePath?.trim();
@@ -568,13 +567,15 @@ class AddPromptLibraryEntryTool extends AgentTool {
           attachedPrecise.isNotEmpty ||
           attachedVibes.isNotEmpty;
       if (!hasAnyContent) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: '工作台当前没有可附带的参考图/Vibe，且条目提示词为空，未创建条目。',
-          isError: true,
+        return (
+          created: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content: '工作台当前没有可附带的参考图/Vibe，且条目提示词为空，未创建条目。',
+          ),
         );
       }
-      final entryTitle = (spec['title'] as String).trim();
+      final entryTitle = parseTextArg(spec['title']);
       final newId =
           'combo_${now.millisecondsSinceEpoch}'
           '${specs.length > 1 ? '_$i' : ''}';
@@ -583,7 +584,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
           id: newId,
           title: entryTitle,
           category: category,
-          series: (spec['series'] as String?)?.trim() ?? '',
+          series: parseTextArg(spec['series']),
           prompt: promptText,
           negativePrompt: negativeText,
           prefixPrompt: prefixText,
@@ -595,16 +596,21 @@ class AddPromptLibraryEntryTool extends AgentTool {
           vibeReferences: attachedVibes,
           createdAt: now,
           updatedAt: now,
-          isFavorite: spec['favorite'] is bool
-              ? spec['favorite'] as bool
-              : false,
+          isFavorite: parseBoolArg(spec['favorite'], false),
           tags: _parseTags(spec['tags']),
         ),
       );
       created.add(saved);
       createdIdByTitle[entryTitle.toLowerCase()] = saved.id;
     }
+    return (created: created, error: null);
+  }
 
+  ToolResult _formatCreatedSummary(
+    String toolCallId,
+    List<PromptComboEntry> created,
+    int specCount,
+  ) {
     final details = created
         .map(
           (e) =>
@@ -613,12 +619,34 @@ class AddPromptLibraryEntryTool extends AgentTool {
         )
         .join('\n');
     final buffer = StringBuffer(
-      specs.length == 1
+      specCount == 1
           ? '已新增词库条目：\n${formatPromptComboEntry(created.first)}'
           : '已新增 ${created.length} 个词库条目：\n$details',
     );
     buffer.write('\n如需为条目配置预览图，可调用 set_prompt_library_preview 工具。');
     return ToolResult(toolCallId: toolCallId, content: buffer.toString());
+  }
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    final normalized = _normalizeSpecs(toolCallId, args);
+    if (normalized.error != null) return normalized.error!;
+    final specs = normalized.specs!;
+
+    final validationError = _validateSpecsPreflight(
+      toolCallId,
+      specs,
+      topAllowDuplicate: parseBoolArg(args['allow_duplicate'], false),
+    );
+    if (validationError != null) return validationError;
+
+    final persisted = await _persistEntries(toolCallId, specs);
+    if (persisted.error != null) return persisted.error!;
+
+    return _formatCreatedSummary(toolCallId, persisted.created!, specs.length);
   }
 }
 
@@ -706,18 +734,16 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
     final specs = <Map<String, dynamic>>[];
     if (rawSpecs != null) {
       if (rawSpecs is! List || rawSpecs.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'updates 必须是非空对象数组。',
-          isError: true,
         );
       }
       for (final item in rawSpecs) {
         if (item is! Map) {
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content: 'updates 必须是非空对象数组。',
-            isError: true,
           );
         }
         specs.add(item.cast<String, dynamic>());
@@ -727,20 +753,15 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
     }
 
     if (!batch) {
-      final id = (args['id'] as String?)?.trim() ?? '';
+      final id = parseTextArg(args['id']);
       if (id.isEmpty) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: 'id 为必填项。',
-          isError: true,
-        );
+        return ToolResult.error(toolCallId: toolCallId, content: 'id 为必填项。');
       }
       if (!getEntries().any((e) => e.id == id)) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '未找到 ID 为 "$id" 的词库条目。可先调用 prompt_library(action: "search") 查询。',
-          isError: true,
         );
       }
     }
@@ -809,10 +830,9 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
 
     if (applied.isEmpty) {
       if (batch) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '未修改任何条目：${failed.join('；')}。',
-          isError: true,
         );
       }
       return ToolResult(
@@ -861,15 +881,14 @@ class DeletePromptLibraryEntryTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final ids = <String>{};
-    final single = (args['id'] as String?)?.trim() ?? '';
+    final single = parseTextArg(args['id']);
     if (single.isNotEmpty) ids.add(single);
     final many = args['ids'];
     if (many != null) {
       if (many is! List || many.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'ids 必须是非空字符串数组。',
-          isError: true,
         );
       }
       for (final item in many) {
@@ -878,20 +897,15 @@ class DeletePromptLibraryEntryTool extends AgentTool {
       }
     }
     if (ids.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: 'id 为必填项。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: 'id 为必填项。');
     }
 
     final entries = getEntries();
     final targets = entries.where((e) => ids.contains(e.id)).toList();
     if (targets.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到 ID 为 ${ids.join('、')} 的词库条目。',
-        isError: true,
       );
     }
 

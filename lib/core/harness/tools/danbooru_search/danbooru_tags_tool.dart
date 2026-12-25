@@ -168,13 +168,12 @@ class DanbooruTagsTool extends AgentTool {
       'related' => _relatedTool.execute(toolCallId, args),
       'artists' => _artistsTool.execute(toolCallId, args),
       'suggest' => _executeSuggestWithFallback(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：danbooru_tags 的 action 必须是 local / search / related / artists / suggest'
             '（收到 "${_parseTextArg(args['action'])}"）。'
             '常用示例：{"action": "local", "query": "白丝"} 或 {"action": "related", "tags": ["maid"]}。',
-        isError: true,
       ),
     };
   }
@@ -185,11 +184,7 @@ class DanbooruTagsTool extends AgentTool {
   ) async {
     final query = _extractQueryText(args);
     if (query.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '错误：查询描述不能为空。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '错误：查询描述不能为空。');
     }
 
     final result = await _searchTool.execute(toolCallId, args);
@@ -205,12 +200,11 @@ class DanbooruTagsTool extends AgentTool {
       category: primaryCategory,
     );
     if (fallbackHits.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '${result.content}。已尝试回退本地离线词典也未命中，'
             '请拆分为更简短的单个中英文关键词调用 action: "local"。',
-        isError: true,
       );
     }
 
@@ -233,11 +227,7 @@ class DanbooruTagsTool extends AgentTool {
   ) async {
     final query = _extractQueryText(args);
     if (query.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '错误：查询词不能为空。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '错误：查询词不能为空。');
     }
 
     String? fallbackReason;
@@ -259,10 +249,9 @@ class DanbooruTagsTool extends AgentTool {
       category: primaryCategory,
     );
     if (localHits.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '$fallbackReason，且本地离线词典未找到 "$query" 相关标签。',
-        isError: true,
       );
     }
     final buffer = StringBuffer(
@@ -330,10 +319,9 @@ class DanbooruTagsTool extends AgentTool {
   ) async {
     final queries = _extractBatchQueries(args);
     if (queries.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：查询词不能为空（请传入 query 或 queries）。',
-        isError: true,
       );
     }
 
@@ -401,11 +389,7 @@ class DanbooruTagsTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '本地词典查词失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '本地词典查词失败: $e');
     }
   }
 }

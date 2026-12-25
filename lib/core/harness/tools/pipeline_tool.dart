@@ -86,17 +86,15 @@ class RunPipelineTool extends AgentTool {
   ) async {
     final rawSteps = args['steps'];
     if (rawSteps is! List || rawSteps.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：steps 必须是非空步骤数组。',
-        isError: true,
       );
     }
     if (rawSteps.length > _maxSteps) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：单次编排最多支持 $_maxSteps 步（收到 ${rawSteps.length} 步）。',
-        isError: true,
       );
     }
 
@@ -121,19 +119,17 @@ class RunPipelineTool extends AgentTool {
 
     for (var i = 0; i < rawSteps.length; i++) {
       if (isCancelled?.call() == true) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: _formatAborted(orderedRecords),
-          isError: true,
         );
       }
 
       final rawStep = rawSteps[i];
       if (rawStep is! Map) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：第 ${i + 1} 步必须是对象。',
-          isError: true,
         );
       }
 
@@ -143,17 +139,15 @@ class RunPipelineTool extends AgentTool {
           : 'step_${i + 1}';
       final toolName = (step['tool'] as String?)?.trim() ?? '';
       if (toolName.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 缺少 tool 名称。',
-          isError: true,
         );
       }
       if (toolName == name) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 不允许递归调用 $name。',
-          isError: true,
         );
       }
 
@@ -186,26 +180,23 @@ class RunPipelineTool extends AgentTool {
         }
       }
       if (targetTool == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 引用了未知工具 "$toolName"。',
-          isError: true,
         );
       }
       if (isToolAllowed != null && !isToolAllowed!(resolvedToolName)) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 的工具 "$toolName" 未在当前预设中启用。',
-          isError: true,
         );
       }
 
       final rawArgs = step['args'];
       if (rawArgs != null && rawArgs is! Map) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 的 args 必须是对象。',
-          isError: true,
         );
       }
       final resolvedArgs = rawArgs is Map
@@ -222,10 +213,9 @@ class RunPipelineTool extends AgentTool {
           resolvedArgs,
         );
       } catch (e) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '步骤 [$stepId] 工具 "$toolName" 执行异常: $e',
-          isError: true,
         );
       }
 

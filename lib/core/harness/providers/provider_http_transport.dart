@@ -348,6 +348,103 @@ class ProviderHttpTransport {
     }
   }
 
+  /// 发送 JSON POST 请求、执行 HTTP 400 缓存字段降级重试并统一处理非 200 错误。
+  /// 成功时返回 `response != null && error == null`；失败时返回 `error != null`。
+  static Future<({http.StreamedResponse? response, ErrorEvent? error})>
+  sendJsonPostWithCacheDrain({
+    required http.Client client,
+    required String endpoint,
+    required String apiKey,
+    required String model,
+    required Map<String, dynamic> requestBody,
+    required Map<String, String> cacheHeaders,
+    required EndpointCapabilityCache capabilityCache,
+    Duration timeout = requestStartupTimeout,
+    required Completer<void> abortTrigger,
+  }) async {
+    final http.StreamedResponse streamedResponse;
+    final String? badRequestBody;
+    try {
+      final initialResponse = await sendJsonPost(
+        client: client,
+        endpoint: endpoint,
+        apiKey: apiKey,
+        requestBody: requestBody,
+        cacheHeaders: cacheHeaders,
+        timeout: timeout,
+        abortTrigger: abortTrigger,
+      );
+      final (response, errBody) = await drainRejectedCacheFields(
+        initialResponse: initialResponse,
+        client: client,
+        apiKey: apiKey,
+        model: model,
+        endpoint: endpoint,
+        requestBody: requestBody,
+        cacheHeaders: cacheHeaders,
+        capabilityCache: capabilityCache,
+        timeout: timeout,
+        abortTrigger: abortTrigger,
+      );
+      streamedResponse = response;
+      badRequestBody = errBody;
+    } catch (e) {
+      return (response: null, error: ErrorEvent('网络请求异常: $e', transient: true));
+    }
+    if (badRequestBody != null) {
+      return (
+        response: null,
+        error: ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody'),
+      );
+    }
+    if (streamedResponse.statusCode != 200) {
+      return (
+        response: null,
+        error: await readHttpErrorEvent(
+          streamedResponse,
+          timeout: timeout,
+          abortTrigger: abortTrigger,
+        ),
+      );
+    }
+    return (response: streamedResponse, error: null);
+  }
+
+  /// 将 HTTP 字节流按空闲超时解码为 UTF-8 行流（允许非法字节回退，避免流中断）。
+  static Stream<String> decodeLineStream(
+    http.StreamedResponse response, {
+    Duration streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
+  }) {
+    return response.stream
+        .timeout(streamIdleTimeout)
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter());
+  }
+
+  /// 从标准 SSE 流中提取 `data:` 负载；遇到 `[DONE]` 时通知 [onDone] 并结束流。
+  static Stream<String> readSseDataPayloads(
+    http.StreamedResponse response, {
+    Duration streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
+    void Function()? onDone,
+  }) async* {
+    await for (final line in decodeLineStream(
+      response,
+      streamIdleTimeout: streamIdleTimeout,
+    )) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty || trimmed.startsWith(':')) continue;
+      if (!trimmed.startsWith('data:')) continue;
+      final data = trimmed.substring(5).trim();
+      if (data == '[DONE]') {
+        onDone?.call();
+        break;
+      }
+      if (data.isNotEmpty) {
+        yield data;
+      }
+    }
+  }
+
   /// 执行标准 event/data SSE 或非流式 JSON 回退协议流（Anthropic Messages 与
   /// OpenAI Responses 共用帧状态机与提示词工具解析收尾）。
   static Stream<HarnessEvent> executeSseOrJsonProtocolStream({
@@ -416,10 +513,10 @@ class ProviderHttpTransport {
     String? pendingEvent;
 
     try {
-      final lineStream = streamedResponse.stream
-          .timeout(streamIdleTimeout)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter());
+      final lineStream = decodeLineStream(
+        streamedResponse,
+        streamIdleTimeout: streamIdleTimeout,
+      );
 
       await for (final line in lineStream) {
         final trimmed = line.trim();
