@@ -226,6 +226,30 @@ class NhvecCodec {
     return out;
   }
 
+  static void _validateSectionBounds({
+    required int count,
+    required int dim,
+    required VectorQuantizationType quant,
+    required int availablePayloadBytes,
+  }) {
+    if (count <= 0 || dim <= 0 || availablePayloadBytes < 0) {
+      throw const FormatException('NHVEC1 文件头字段非法或截断');
+    }
+    final boundedAvailable = math.min(
+      availablePayloadBytes,
+      maxUncompressedVectorPackBytes,
+    );
+    final rowBytes = rowByteLength(dim, quant);
+    if (rowBytes <= 0 || rowBytes > boundedAvailable) {
+      throw const FormatException('NHVEC1 向量维度超出文件有效字节上限');
+    }
+    final scaleBytesPerEntry = quant == VectorQuantizationType.binary ? 0 : 4;
+    final bytesPerEntry = rowBytes + scaleBytesPerEntry;
+    if (bytesPerEntry <= 0 || count > boundedAvailable ~/ bytesPerEntry) {
+      throw const FormatException('NHVEC1 词条数量与载荷字节长度不匹配或越界');
+    }
+  }
+
   /// 仅解析文件头（用于快速校验与设置页状态展示）
   static DanbooruVectorIndexInfo parseHeaderOnly(
     Uint8List rawBytes, {
@@ -248,6 +272,25 @@ class NhvecCodec {
     if (count <= 0 || dim <= 0 || 20 + metaLen + 4 > bytes.length) {
       throw const FormatException('NHVEC1 文件头字段非法或截断');
     }
+
+    final tagTableLen = bd.getUint32(20 + metaLen, Endian.little);
+    final payloadStart = 20 + metaLen + 4 + tagTableLen;
+    final wasDecompressed = !identical(bytes, rawBytes);
+    final effectiveTotalBytes = wasDecompressed
+        ? bytes.length
+        : (fileSizeBytes != null
+              ? math.max(fileSizeBytes, bytes.length)
+              : bytes.length);
+    if (payloadStart > effectiveTotalBytes) {
+      throw const FormatException('NHVEC1 标签表区截断');
+    }
+    _validateSectionBounds(
+      count: count,
+      dim: dim,
+      quant: quant,
+      availablePayloadBytes: effectiveTotalBytes - payloadStart,
+    );
+
     final metaText = utf8.decode(
       bytes.sublist(20, 20 + metaLen),
       allowMalformed: true,
@@ -305,16 +348,35 @@ class NhvecCodec {
     cursor += tagTableLen;
 
     final count = info.count;
+    final hasScales = info.quantization != VectorQuantizationType.binary;
+    final rowBytes = rowByteLength(info.dimensions, info.quantization);
+    final remainingBytes = bytes.length - cursor;
+    _validateSectionBounds(
+      count: count,
+      dim: info.dimensions,
+      quant: info.quantization,
+      availablePayloadBytes: remainingBytes,
+    );
+    final scalesBytes = hasScales ? count * 4 : 0;
+    final expectedVecBytes = count * rowBytes;
+    if (scalesBytes > remainingBytes) {
+      throw const FormatException('NHVEC1 scales 区截断');
+    }
+    if (scalesBytes + expectedVecBytes > remainingBytes) {
+      throw const FormatException('NHVEC1 向量数据区截断');
+    }
+
+    final lines = const LineSplitter().convert(tsvText);
+    if (lines.length < count) {
+      throw FormatException('NHVEC1 标签行数不足: ${lines.length} < $count');
+    }
+
     final tags = List<String>.filled(count, '', growable: false);
     final counts = Int32List(count);
     final popBoosts = Float64List(count);
     final categories = Uint8List(count);
     final zhNames = List<String>.filled(count, '', growable: false);
 
-    final lines = const LineSplitter().convert(tsvText);
-    if (lines.length < count) {
-      throw FormatException('NHVEC1 标签行数不足: ${lines.length} < $count');
-    }
     for (var i = 0; i < count; i++) {
       final f = lines[i].split('\t');
       tags[i] = f.isNotEmpty ? f[0] : '';
@@ -325,13 +387,8 @@ class NhvecCodec {
       zhNames[i] = f.length > 3 ? f[3] : '';
     }
 
-    final hasScales = info.quantization != VectorQuantizationType.binary;
     Float32List? scales;
     if (hasScales) {
-      final scalesBytes = count * 4;
-      if (cursor + scalesBytes > bytes.length) {
-        throw const FormatException('NHVEC1 scales 区截断');
-      }
       scales = Float32List(count);
       for (var i = 0; i < count; i++) {
         scales[i] = bd.getFloat32(cursor + i * 4, Endian.little);
@@ -339,11 +396,6 @@ class NhvecCodec {
       cursor += scalesBytes;
     }
 
-    final rowBytes = rowByteLength(info.dimensions, info.quantization);
-    final expectedVecBytes = count * rowBytes;
-    if (cursor + expectedVecBytes > bytes.length) {
-      throw const FormatException('NHVEC1 向量数据区截断');
-    }
     // sublist 已分配独立紧凑切片，释放原始大 buffer（特别是 gzip 解压后的临时字节）
     final vecSlice = bytes.sublist(cursor, cursor + expectedVecBytes);
     final int8View = info.quantization == VectorQuantizationType.int8

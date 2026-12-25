@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -98,8 +99,15 @@ class ImageEditService {
       'Convert this image into a self-contained editable layered SVG with '
       'semantic groups and live editable text while preserving the layout.';
 
+  /// 远程媒体下载默认体积上限 (50 MiB)
+  static const int defaultMaxMediaDownloadBytes = 50 * 1024 * 1024;
+
   final http.Client _client;
   final bool _ownsClient;
+  final Future<List<InternetAddress>> Function(String host) _hostLookup;
+
+  /// 远程媒体下载体积上限 (默认 50 MiB，测试可注入较小阈值)
+  final int maxMediaDownloadBytes;
 
   /// 429 频控重试前的等待时长 (测试可注入短时长)
   final Duration retryDelay;
@@ -107,8 +115,11 @@ class ImageEditService {
   ImageEditService({
     http.Client? client,
     this.retryDelay = const Duration(milliseconds: 2500),
+    Future<List<InternetAddress>> Function(String host)? hostLookup,
+    this.maxMediaDownloadBytes = defaultMaxMediaDownloadBytes,
   }) : _client = client ?? http.Client(),
-       _ownsClient = client == null;
+       _ownsClient = client == null,
+       _hostLookup = hostLookup ?? InternetAddress.lookup;
 
   /// 关闭内部自建的 HTTP 客户端；外部注入时保持原生命周期不变。
   void close() {

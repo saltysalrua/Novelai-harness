@@ -1258,12 +1258,19 @@ void main() {
           final emb = EmbeddingService.forTesting(
             client: MockClient((req) async {
               final body = jsonDecode(req.body) as Map<String, dynamic>;
-              final input = (body['input'] as List<dynamic>).first as String;
-              final vec = input.contains('eyes') ? vectors[1] : vectors[0];
+              final inputs = (body['input'] as List<dynamic>).cast<String>();
               return http.Response(
                 jsonEncode({
                   'data': [
-                    {'index': 0, 'embedding': vec.toList()},
+                    for (var i = 0; i < inputs.length; i++)
+                      {
+                        'index': i,
+                        'embedding':
+                            (inputs[i].contains('eyes')
+                                    ? vectors[1]
+                                    : vectors[0])
+                                .toList(),
+                      },
                   ],
                 }),
                 200,
@@ -1402,6 +1409,314 @@ void main() {
 
         svc.dispose();
         expect(svc.debugIsWorkerRunning, isFalse);
+      },
+    );
+
+    test(
+      'NhvecCodec rejects crafted headers with oversized count/dim or truncated sections without OOM',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'nhvec_crafted_header_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        Uint8List buildCraftedHeader({
+          required int count,
+          required int dim,
+          int quantCode = 0,
+          int metaLen = 0,
+          int tagTableLen = 0,
+        }) {
+          final bytes = Uint8List(24);
+          bytes.setRange(0, 6, NhvecCodec.magicBytes);
+          bytes[6] = quantCode;
+          bytes[7] = 0;
+          final bd = ByteData.sublistView(bytes);
+          bd.setUint32(8, count, Endian.little);
+          bd.setUint32(12, dim, Endian.little);
+          bd.setUint32(16, metaLen, Endian.little);
+          bd.setUint32(20, tagTableLen, Endian.little);
+          return bytes;
+        }
+
+        final svc = DanbooruVectorIndexService.forTesting(
+          embeddingService: EmbeddingService.forTesting(),
+          rerankService: RerankService.forTesting(),
+          indexPath: '${tempDir.path}/installed.nhvec',
+        );
+        addTearDown(svc.dispose);
+
+        // 1. Oversized count (0xFFFFFFFF & 0x40000000) and oversized dim
+        final craftedCases = <({String name, Uint8List bytes})>[
+          (
+            name: 'count=0xFFFFFFFF',
+            bytes: buildCraftedHeader(count: 0xFFFFFFFF, dim: 1),
+          ),
+          (
+            name: 'count=0x40000000',
+            bytes: buildCraftedHeader(count: 0x40000000, dim: 16),
+          ),
+          (
+            name: 'dim=0xFFFFFFFF',
+            bytes: buildCraftedHeader(count: 1, dim: 0xFFFFFFFF),
+          ),
+        ];
+
+        for (final c in craftedCases) {
+          expect(
+            () => NhvecCodec.parseHeaderOnly(c.bytes),
+            throwsA(isA<FormatException>()),
+            reason: 'parseHeaderOnly should reject ${c.name}',
+          );
+          final craftedPath = '${tempDir.path}/${c.name}.nhvec';
+          await File(craftedPath).writeAsBytes(c.bytes, flush: true);
+          await expectLater(
+            svc.installFromLocalFile(craftedPath),
+            throwsA(isA<FormatException>()),
+            reason: 'installFromLocalFile should reject ${c.name}',
+          );
+        }
+
+        // 2. Valid encoded pack truncated in scales and in vector section
+        final valid = NhvecCodec.encode(
+          entries: [
+            (
+              tag: 'blue_eyes',
+              count: 1000,
+              category: DanbooruTagCategory.general,
+              zh: '蓝瞳',
+            ),
+            (
+              tag: 'white_hair',
+              count: 2000,
+              category: DanbooruTagCategory.general,
+              zh: '白发',
+            ),
+          ],
+          vectors: [
+            VectorQuantizer.l2Normalize(List<double>.filled(16, 1.0)),
+            VectorQuantizer.l2Normalize(List<double>.filled(16, 0.5)),
+          ],
+          quantization: VectorQuantizationType.int8,
+          model: 'test-model',
+        );
+
+        // Truncated inside vector data (drop last 4 bytes)
+        final truncatedVec = valid.sublist(0, valid.length - 4);
+        expect(
+          () => NhvecCodec.parseHeaderOnly(truncatedVec),
+          throwsA(isA<FormatException>()),
+        );
+        final truncatedVecPath = '${tempDir.path}/truncated_vec.nhvec';
+        await File(truncatedVecPath).writeAsBytes(truncatedVec, flush: true);
+        await expectLater(
+          svc.installFromLocalFile(truncatedVecPath),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Truncated inside scales section (drop all vectors + half of scales)
+        final truncatedScales = valid.sublist(0, valid.length - 36);
+        expect(
+          () => NhvecCodec.parseHeaderOnly(truncatedScales),
+          throwsA(isA<FormatException>()),
+        );
+        final truncatedScalesPath = '${tempDir.path}/truncated_scales.nhvec';
+        await File(
+          truncatedScalesPath,
+        ).writeAsBytes(truncatedScales, flush: true);
+        await expectLater(
+          svc.installFromLocalFile(truncatedScalesPath),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test(
+      'DanbooruVectorIndexService batches query segments in one HTTP call with LRU cache hits, deduplication, and error checks',
+      () async {
+        final entries =
+            <
+              ({String tag, int count, DanbooruTagCategory category, String zh})
+            >[
+              (
+                tag: 'white_hair',
+                count: 500000,
+                category: DanbooruTagCategory.general,
+                zh: '白发',
+              ),
+              (
+                tag: 'blue_eyes',
+                count: 420000,
+                category: DanbooruTagCategory.general,
+                zh: '蓝瞳',
+              ),
+              (
+                tag: 'school_uniform',
+                count: 350000,
+                category: DanbooruTagCategory.general,
+                zh: '校服',
+              ),
+            ];
+        final vectors = <Float32List>[
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(16, (i) => i == 0 ? 1.0 : 0.05),
+          ),
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(16, (i) => i == 1 ? 1.0 : 0.05),
+          ),
+          VectorQuantizer.l2Normalize(
+            List<double>.generate(16, (i) => i == 2 ? 1.0 : 0.05),
+          ),
+        ];
+        final bytes = NhvecCodec.encode(
+          entries: entries,
+          vectors: vectors,
+          quantization: VectorQuantizationType.int8,
+          model: 'test-model',
+        );
+        const config = SemanticSearchConfig(
+          embeddingEnabled: true,
+          embeddingBaseUrl: 'https://embed.example/v1',
+          embeddingApiKey: 'TEST_EMBED_KEY',
+          embeddingModel: 'test-model',
+        );
+
+        final capturedBatches = <List<String>>[];
+        final emb = EmbeddingService.forTesting(
+          client: MockClient((req) async {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            final inputs = (body['input'] as List<dynamic>).cast<String>();
+            capturedBatches.add(inputs);
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  for (var i = 0; i < inputs.length; i++)
+                    {
+                      'index': i,
+                      'embedding':
+                          (inputs[i].contains('eyes')
+                                  ? vectors[1]
+                                  : inputs[i].contains('uniform')
+                                  ? vectors[2]
+                                  : vectors[0])
+                              .toList(),
+                    },
+                ],
+              }),
+              200,
+            );
+          }),
+        );
+        final svc = DanbooruVectorIndexService.forTesting(
+          embeddingService: emb,
+          rerankService: RerankService.forTesting(),
+          preloadedBytes: bytes,
+        );
+        addTearDown(svc.dispose);
+
+        // 1. Multi-segment query sends all missed segments in a single HTTP request
+        final first = await svc.search(
+          'white hair, blue eyes, white hair',
+          config: config,
+          limit: 3,
+          useSegmentation: true,
+          allowRerank: false,
+        );
+        expect(first, isNotEmpty);
+        expect(capturedBatches.length, 1);
+        // Duplicate segment 'white hair' is deduplicated in the single batch
+        expect(capturedBatches.first, equals(['white hair', 'blue eyes']));
+
+        // 2. Partial LRU cache hit: 'blue eyes' cached, only 'school uniform' sent
+        final second = await svc.search(
+          'blue eyes, school uniform',
+          config: config,
+          limit: 3,
+          useSegmentation: true,
+          allowRerank: false,
+        );
+        expect(second, isNotEmpty);
+        expect(capturedBatches.length, 2);
+        expect(capturedBatches[1], equals(['school uniform']));
+
+        // 3. Preserves exact input order on embedQueries with mixed hits/misses/duplicates
+        final ordered = await emb.embedQueries([
+          'school uniform',
+          'white hair',
+          'blue eyes',
+          'school uniform',
+        ], config: config);
+        expect(capturedBatches.length, 2); // all cached
+        expect(ordered.length, 4);
+        expect(ordered[0], equals(ordered[3]));
+        expect(ordered[1][0], greaterThan(ordered[1][1]));
+        expect(ordered[2][1], greaterThan(ordered[2][0]));
+
+        // 4. Empty trimmed query throws SemanticSearchException
+        await expectLater(
+          emb.embedQueries(['white hair', '   '], config: config),
+          throwsA(isA<SemanticSearchException>()),
+        );
+
+        // 5. Mismatched vector count from provider throws SemanticSearchException
+        final badCountEmb = EmbeddingService.forTesting(
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'data': [
+                  {'index': 0, 'embedding': vectors[0].toList()},
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        final badCountSvc = DanbooruVectorIndexService.forTesting(
+          embeddingService: badCountEmb,
+          rerankService: RerankService.forTesting(),
+          preloadedBytes: bytes,
+        );
+        addTearDown(badCountSvc.dispose);
+        await expectLater(
+          badCountSvc.search(
+            'white hair, blue eyes',
+            config: config,
+            useSegmentation: true,
+            allowRerank: false,
+          ),
+          throwsA(isA<SemanticSearchException>()),
+        );
+
+        // 6. Wrong vector dimension throws SemanticSearchException
+        final wrongDimEmb = EmbeddingService.forTesting(
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'data': [
+                  {
+                    'index': 0,
+                    'embedding': [1.0, 0.0, 0.0],
+                  },
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        final wrongDimSvc = DanbooruVectorIndexService.forTesting(
+          embeddingService: wrongDimEmb,
+          rerankService: RerankService.forTesting(),
+          preloadedBytes: bytes,
+        );
+        addTearDown(wrongDimSvc.dispose);
+        await expectLater(
+          wrongDimSvc.search('white hair', config: config, allowRerank: false),
+          throwsA(isA<SemanticSearchException>()),
+        );
       },
     );
   });
