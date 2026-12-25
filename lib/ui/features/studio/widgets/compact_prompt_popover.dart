@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -117,7 +118,6 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
         listenable: _popoverListenable,
         builder: (context, _) {
           _syncFromViewModel();
-          final colors = context.colors;
           final l10n = context.l10n;
           final params = viewModel.params;
           final isComfyUi = viewModel.isComfyUiMode;
@@ -142,154 +142,149 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
               : (!params.isMediumEffort &&
                     params.negativePrompt.trim().isNotEmpty);
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 顶部合并切换栏：正向/负向分段切换 + 清空 + 展开完整侧栏
-              Container(
-                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  border: Border(
-                    bottom: BorderSide(color: colors.borderSubtle),
+          const double topHeaderReserve = 46.0;
+          final header = Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: AppSegmentedCardBar<String>(
+                    scrollable: true,
+                    items: [
+                      AppSegmentedItem(
+                        value: 'prompt',
+                        label: l10n.promptsPositiveTitle,
+                      ),
+                      AppSegmentedItem(
+                        value: 'undesired',
+                        label: l10n.promptsNegativeTitle,
+                      ),
+                    ],
+                    selectedValue: isPromptTab ? 'prompt' : 'undesired',
+                    onValueChanged: (v) {
+                      setState(() => _activeTab = v == 'prompt' ? 0 : 1);
+                    },
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: AppSegmentedCardBar<String>(
-                        scrollable: true,
-                        items: [
-                          AppSegmentedItem(
-                            value: 'prompt',
-                            label: l10n.promptsPositiveTitle,
-                          ),
-                          AppSegmentedItem(
-                            value: 'undesired',
-                            label: l10n.promptsNegativeTitle,
-                          ),
-                        ],
-                        selectedValue: isPromptTab ? 'prompt' : 'undesired',
-                        onValueChanged: (v) {
-                          setState(() => _activeTab = v == 'prompt' ? 0 : 1);
+                    if (hasClearableText)
+                      ClearTextLink(
+                        onTap: () {
+                          if (isPromptTab) {
+                            _promptController.clear();
+                            _updatePrompt('');
+                          } else {
+                            _negativeController.clear();
+                            _updateNegative('');
+                          }
                         },
                       ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (hasClearableText)
-                          ClearTextLink(
-                            onTap: () {
-                              if (isPromptTab) {
-                                _promptController.clear();
-                                _updatePrompt('');
-                              } else {
-                                _negativeController.clear();
-                                _updateNegative('');
-                              }
-                            },
-                          ),
-                        const SizedBox(width: 4),
-                        AppIconButton(
-                          key: const Key('compact_prompt_open_full_button'),
-                          icon: Icons.view_sidebar_outlined,
-                          size: 26,
-                          iconSize: 15,
-                          radius: 6,
-                          variant: AppIconButtonVariant.ghost,
-                          tooltip: l10n.quickPromptOpenFullTooltip,
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            viewModel.layout.setActiveSidebarTab(
-                              StudioSidebarTab.prompts,
-                              expandSidebar: true,
-                            );
-                          },
-                        ),
-                      ],
+                    const SizedBox(width: 4),
+                    AppIconButton(
+                      key: const Key('compact_prompt_open_full_button'),
+                      icon: Icons.view_sidebar_outlined,
+                      size: 26,
+                      iconSize: 15,
+                      radius: 6,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.quickPromptOpenFullTooltip,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        viewModel.layout.setActiveSidebarTab(
+                          StudioSidebarTab.prompts,
+                          expandSidebar: true,
+                        );
+                      },
                     ),
                   ],
                 ),
-              ),
+              ],
+            ),
+          );
 
-              // 主体滚动区：内嵌单卡提示词编辑 (无嵌套外框，避免窗中窗)
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppPageSideBySide(
-                        index: _activeTab,
-                        enableBlur: false,
-                        child: isPromptTab
-                            ? PromptEditorCard(
-                                key: const Key('compact_prompt_positive_card'),
-                                controller: _promptController,
-                                onChanged: _updatePrompt,
-                                hintText: l10n.promptsTabbedPromptHint,
-                                minLines: 4,
-                                maxLines: 10,
-                                minHeight: 96,
-                                maxHeight: 280,
-                                embedded: true,
-                                toolbar: buildPositivePromptToolbar(
-                                  context,
-                                  viewModel,
-                                  _promptController,
-                                ),
-                                enableAutocomplete:
-                                    viewModel.config.enableTagAutocomplete,
-                                showTranslation:
-                                    viewModel.config.showTagTranslations,
-                                tokenUsage: isComfyUi
-                                    ? null
-                                    : viewModel.workbench
-                                          .countPositivePromptTokens(params),
-                              )
-                            : PromptEditorCard(
-                                key: const Key('compact_prompt_negative_card'),
-                                controller: _negativeController,
-                                onChanged: _updateNegative,
-                                readOnly: params.isMediumEffort,
-                                hintText: params.isMediumEffort
-                                    ? l10n.promptsMediumUcLocked
-                                    : l10n.promptsTabbedUndesiredHint,
-                                minLines: 4,
-                                maxLines: 10,
-                                minHeight: 96,
-                                maxHeight: 280,
-                                embedded: true,
-                                toolbar: buildNegativePromptToolbar(
-                                  context,
-                                  viewModel,
-                                ),
-                                enableAutocomplete:
-                                    viewModel.config.enableTagAutocomplete,
-                                showTranslation:
-                                    viewModel.config.showTagTranslations,
-                                tokenUsage: isComfyUi
-                                    ? null
-                                    : viewModel.workbench
-                                          .countNegativePromptTokens(params),
+          return Stack(
+            children: [
+              // 主体滚动区：全出血滚入顶部柔和渐隐遮罩下（无硬分割线）
+              SingleChildScrollView(
+                padding: const EdgeInsets.only(top: topHeaderReserve),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppPageSideBySide(
+                      index: _activeTab,
+                      enableBlur: false,
+                      child: isPromptTab
+                          ? PromptEditorCard(
+                              key: const Key('compact_prompt_positive_card'),
+                              controller: _promptController,
+                              onChanged: _updatePrompt,
+                              hintText: l10n.promptsTabbedPromptHint,
+                              minLines: 4,
+                              maxLines: 10,
+                              minHeight: 96,
+                              maxHeight: 280,
+                              embedded: true,
+                              toolbar: buildPositivePromptToolbar(
+                                context,
+                                viewModel,
+                                _promptController,
                               ),
-                      ),
+                              enableAutocomplete:
+                                  viewModel.config.enableTagAutocomplete,
+                              showTranslation:
+                                  viewModel.config.showTagTranslations,
+                              tokenUsage: isComfyUi
+                                  ? null
+                                  : viewModel.workbench
+                                        .countPositivePromptTokens(params),
+                            )
+                          : PromptEditorCard(
+                              key: const Key('compact_prompt_negative_card'),
+                              controller: _negativeController,
+                              onChanged: _updateNegative,
+                              readOnly: params.isMediumEffort,
+                              hintText: params.isMediumEffort
+                                  ? l10n.promptsMediumUcLocked
+                                  : l10n.promptsTabbedUndesiredHint,
+                              minLines: 4,
+                              maxLines: 10,
+                              minHeight: 96,
+                              maxHeight: 280,
+                              embedded: true,
+                              toolbar: buildNegativePromptToolbar(
+                                context,
+                                viewModel,
+                              ),
+                              enableAutocomplete:
+                                  viewModel.config.enableTagAutocomplete,
+                              showTranslation:
+                                  viewModel.config.showTagTranslations,
+                              tokenUsage: isComfyUi
+                                  ? null
+                                  : viewModel.workbench
+                                        .countNegativePromptTokens(params),
+                            ),
+                    ),
 
-                      if (params.characterPrompts.isNotEmpty) ...[
-                        Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: colors.borderSubtle,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: _CompactCharacterSection(viewModel: viewModel),
-                        ),
-                      ],
+                    if (params.characterPrompts.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                        child: _CompactCharacterSection(viewModel: viewModel),
+                      ),
                     ],
-                  ),
+                  ],
+                ),
+              ),
+              Positioned.fill(
+                child: AppFloatingHeaderScrim(
+                  scrimHeight: topHeaderReserve + 14,
+                  stops: const [0.0, 0.72, 1.0],
+                  midStopAlpha: 0.92,
+                  useSafeArea: false,
+                  header: header,
                 ),
               ),
             ],

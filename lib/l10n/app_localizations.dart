@@ -11196,6 +11196,24 @@ abstract class AppLocalizations {
   /// **'已复制错误信息'**
   String get cloudSyncErrorCopied;
 
+  /// No description provided for @cloudSyncOverviewTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'概览'**
+  String get cloudSyncOverviewTab;
+
+  /// No description provided for @cloudSyncConfigTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置'**
+  String get cloudSyncConfigTab;
+
+  /// No description provided for @cloudSyncHistoryBackToList.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回记录'**
+  String get cloudSyncHistoryBackToList;
+
   /// No description provided for @chatModelErrorTitle.
   ///
   /// In zh, this message translates to:

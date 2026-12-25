@@ -2800,6 +2800,9 @@
     }
   },
   "cloudSyncErrorCopied": "已复制错误信息",
+  "cloudSyncOverviewTab": "概览",
+  "cloudSyncConfigTab": "配置",
+  "cloudSyncHistoryBackToList": "返回记录",
   "chatModelErrorTitle": "模型调用失败",
   "chatModelErrorDismissTooltip": "关闭错误提示",
   "chatModelErrorRetryHistory": "重试记录（{count} 次）",

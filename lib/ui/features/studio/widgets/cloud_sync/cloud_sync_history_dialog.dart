@@ -1,35 +1,38 @@
 part of '../cloud_sync_diff_dialog.dart';
 
-/// 同步历史记录与历次 Diff 回看弹窗（对齐设置页圆角画布风格，右上角关闭、无冗余底栏）
-class CloudSyncHistoryDialog extends StatefulWidget {
+/// 可复用的云同步历史与 Diff 回看视图（零弹窗嵌套核心组件）。
+///
+/// - `compact: false`：宽屏双栏（左滑块导航 + 右详情圆角卡片），窄屏自动退化为顶部横向记录条，
+///   适合直接嵌入设置页云同步 Tab 或独立弹窗。
+/// - `compact: true`：两级单向钻取（列表 ↔ 单条明细，复用 [AppPageStack]），
+///   适合嵌入侧边栏 / 移动端顶栏轻量锚定浮窗。
+class CloudSyncHistoryView extends StatefulWidget {
   final List<CloudSyncHistoryRecord> history;
   final int initialIndex;
+  final bool compact;
+  final bool openDetailInitially;
+  final int navigationEpoch;
+  final double compactTopInset;
+  final EdgeInsetsGeometry? widePadding;
 
-  const CloudSyncHistoryDialog({
+  const CloudSyncHistoryView({
     super.key,
     required this.history,
     this.initialIndex = 0,
+    this.compact = false,
+    this.openDetailInitially = false,
+    this.navigationEpoch = 0,
+    this.compactTopInset = 0,
+    this.widePadding,
   });
 
-  static Future<void> show(
-    BuildContext context, {
-    required List<CloudSyncHistoryRecord> history,
-    int initialIndex = 0,
-  }) {
-    return AppDialogScaffold.show<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) =>
-          CloudSyncHistoryDialog(history: history, initialIndex: initialIndex),
-    );
-  }
-
   @override
-  State<CloudSyncHistoryDialog> createState() => _CloudSyncHistoryDialogState();
+  State<CloudSyncHistoryView> createState() => _CloudSyncHistoryViewState();
 }
 
-class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
+class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
   late int _selectedIndex;
+  late bool _compactShowingDetail;
   _DiffFilter _filter = _DiffFilter.all;
   final Set<String> _expandedIds = {};
   final ValueNotifier<int?> _hoveredIndex = ValueNotifier<int?>(null);
@@ -44,6 +47,30 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     _selectedIndex = widget.history.isEmpty
         ? 0
         : widget.initialIndex.clamp(0, widget.history.length - 1);
+    _compactShowingDetail =
+        widget.compact &&
+        widget.openDetailInitially &&
+        widget.history.isNotEmpty;
+  }
+
+  @override
+  void didUpdateWidget(covariant CloudSyncHistoryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.history.isEmpty) {
+      _selectedIndex = 0;
+      _compactShowingDetail = false;
+      return;
+    }
+    if (widget.navigationEpoch != oldWidget.navigationEpoch) {
+      _selectedIndex = widget.initialIndex.clamp(0, widget.history.length - 1);
+      _compactShowingDetail = widget.compact && widget.openDetailInitially;
+      _filter = _DiffFilter.all;
+      if (_detailScroll.hasClients) {
+        _detailScroll.jumpTo(0);
+      }
+    } else if (_selectedIndex >= widget.history.length) {
+      _selectedIndex = widget.history.length - 1;
+    }
   }
 
   @override
@@ -54,11 +81,14 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     super.dispose();
   }
 
-  void _selectRecord(int index) {
-    if (index == _selectedIndex) return;
+  void _selectRecord(int index, {bool openCompactDetail = false}) {
+    final safeIdx = index.clamp(0, widget.history.length - 1);
     setState(() {
-      _selectedIndex = index;
+      _selectedIndex = safeIdx;
       _filter = _DiffFilter.all;
+      if (widget.compact && openCompactDetail) {
+        _compactShowingDetail = true;
+      }
     });
     if (_detailScroll.hasClients) {
       _detailScroll.jumpTo(0);
@@ -72,13 +102,14 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     final history = widget.history;
 
     if (history.isEmpty) {
-      return AppDialogScaffold(
-        title: l10n.cloudSyncHistoryTitle,
-        width: 480,
-        radius: AppRadius.xl,
-        minimalChrome: true,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 44),
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            28 + (widget.compact ? widget.compactTopInset : 0),
+            20,
+            28,
+          ),
           child: AppEmptyState(
             icon: Icons.history_rounded,
             title: l10n.cloudSyncHistoryEmpty,
@@ -90,56 +121,48 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     final safeIdx = _selectedIndex.clamp(0, history.length - 1);
     final selected = history[safeIdx];
 
-    return AppDialogScaffold(
-      title: l10n.cloudSyncHistoryTitle,
-      width: 860,
-      maxHeight: 680,
-      radius: AppRadius.xl,
-      surfaceColor: colors.canvasBackground,
-      minimalChrome: true,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 640;
-          final detailCard = Container(
-            margin: isNarrow
-                ? const EdgeInsets.fromLTRB(14, 4, 14, 14)
-                : const EdgeInsets.fromLTRB(4, 2, 16, 16),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: _buildDetailPane(context, selected),
-          );
-
-          if (isNarrow) {
-            final textScale = MediaQuery.textScalerOf(
-              context,
-            ).scale(1.0).clamp(1.0, 1.5);
-            final stripHeight = (62.0 * textScale).ceilToDouble() + 8.0;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: stripHeight,
-                  child: _buildHorizontalSelector(
-                    context,
-                    history: history,
-                    selectedIndex: safeIdx,
-                  ),
-                ),
-                Expanded(child: detailCard),
-              ],
-            );
+    if (widget.compact) {
+      return AppPageStack(
+        index: _compactShowingDetail ? 1 : 0,
+        itemCount: 2,
+        itemBuilder: (context, pageIndex) {
+          if (pageIndex == 0) {
+            return _buildCompactList(context, history: history);
           }
+          return _buildCompactDetail(context, selected);
+        },
+      );
+    }
 
-          return Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 640;
+        final detailCard = Container(
+          margin:
+              widget.widePadding ??
+              (isNarrow
+                  ? const EdgeInsets.fromLTRB(14, 4, 14, 14)
+                  : const EdgeInsets.fromLTRB(4, 2, 16, 16)),
+          decoration: BoxDecoration(
+            color: colors.cardBackground,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: _buildDetailPane(context, selected),
+        );
+
+        if (isNarrow) {
+          final textScale = MediaQuery.textScalerOf(
+            context,
+          ).scale(1.0).clamp(1.0, 1.5);
+          final stripHeight = (62.0 * textScale).ceilToDouble() + 8.0;
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 222,
-                child: _buildVerticalSelector(
+                height: stripHeight,
+                child: _buildHorizontalSelector(
                   context,
                   history: history,
                   selectedIndex: safeIdx,
@@ -148,8 +171,179 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
               Expanded(child: detailCard),
             ],
           );
-        },
-      ),
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 222,
+              child: _buildVerticalSelector(
+                context,
+                history: history,
+                selectedIndex: safeIdx,
+              ),
+            ),
+            Expanded(child: detailCard),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 紧凑浮窗模式第 0 页：竖排记录卡片列表，点击钻入单条详情
+  Widget _buildCompactList(
+    BuildContext context, {
+    required List<CloudSyncHistoryRecord> history,
+  }) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    return ListView.separated(
+      controller: _listScroll,
+      padding: EdgeInsets.fromLTRB(14, 8 + widget.compactTopInset, 14, 14),
+      itemCount: history.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 6),
+      itemBuilder: (context, idx) {
+        final rec = history[idx];
+        final deleted = rec.deletedLocalCount + rec.deletedRemoteCount;
+        final timeStr = DateFormat(
+          'MM-dd HH:mm',
+        ).format(rec.syncedAt.toLocal());
+        final modeLabel = cloudSyncModeLabel(l10n, rec);
+        return AppTactileSurface(
+          tier: AppTactileTier.row,
+          onTap: () => _selectRecord(idx, openCompactDetail: true),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          backgroundColor: colors.elevatedBackground,
+          hoverColor: colors.mutedBackground.withValues(alpha: 0.75),
+          borderColor: colors.borderSubtle,
+          hoverBorderColor: colors.borderHover,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          semanticLabel: '$timeStr $modeLabel',
+          semanticButton: true,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          timeStr,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        AppBadge(
+                          label: modeLabel,
+                          variant: rec.isAuto
+                              ? AppBadgeVariant.neutral
+                              : AppBadgeVariant.primary,
+                          shape: AppBadgeShape.pill,
+                          animate: false,
+                          fontSize: 9.5,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        if (rec.hasChanges) ...[
+                          CloudSyncDeltaSummary(
+                            pushed: rec.pushedCount,
+                            pulled: rec.pulledCount,
+                            deleted: deleted,
+                          ),
+                          const SizedBox(width: 8),
+                        ] else ...[
+                          Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 12.5,
+                            color: colors.success,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          l10n.cloudSyncHistoryRequestsLabel(rec.httpRequests),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                        if (rec.skippedCount > 0) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '⊘${rec.skippedCount}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (rec.warnings.isNotEmpty) ...[
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: colors.warning,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: colors.textMuted,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// 紧凑浮窗模式第 1 页：带返回条的单条同步明细
+  Widget _buildCompactDetail(
+    BuildContext context,
+    CloudSyncHistoryRecord selected,
+  ) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(10, 4 + widget.compactTopInset, 12, 4),
+          child: Row(
+            children: [
+              AppActionButton(
+                icon: Icons.arrow_back_rounded,
+                label: l10n.cloudSyncHistoryBackToList,
+                variant: AppActionButtonVariant.ghost,
+                height: 28,
+                iconSize: 15,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () => setState(() => _compactShowingDetail = false),
+              ),
+              const Spacer(),
+              Text(
+                DateFormat('MM-dd HH:mm').format(selected.syncedAt.toLocal()),
+                style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _buildDetailPane(context, selected, compactPadding: true),
+        ),
+      ],
     );
   }
 
@@ -307,8 +501,9 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
 
   Widget _buildDetailPane(
     BuildContext context,
-    CloudSyncHistoryRecord selected,
-  ) {
+    CloudSyncHistoryRecord selected, {
+    bool compactPadding = false,
+  }) {
     final l10n = context.l10n;
     final colors = context.colors;
     final items = selected.items;
@@ -380,19 +575,25 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
     final totalDeleted =
         selected.deletedLocalCount + selected.deletedRemoteCount;
     final hasBlobs = selected.uploadedBlobs > 0 || selected.downloadedBlobs > 0;
+    final hPad = compactPadding ? 12.0 : 16.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            compactPadding ? 4 : 14,
+            hPad,
+            compactPadding ? 8 : 10,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SettingsSoftContainer(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compactPadding ? 10 : 12,
+                  vertical: compactPadding ? 8 : 10,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,16 +611,17 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                           shape: AppBadgeShape.pill,
                           animate: false,
                         ),
-                        Text(
-                          DateFormat(
-                            'yyyy-MM-dd HH:mm:ss',
-                          ).format(selected.syncedAt.toLocal()),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
+                        if (!compactPadding)
+                          Text(
+                            DateFormat(
+                              'yyyy-MM-dd HH:mm:ss',
+                            ).format(selected.syncedAt.toLocal()),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
                           ),
-                        ),
                         if (selected.pushedCount > 0 ||
                             selected.pulledCount > 0 ||
                             totalDeleted > 0)
@@ -466,7 +668,7 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                 ),
               ),
               if (items.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -527,41 +729,105 @@ class _CloudSyncHistoryDialogState extends State<CloudSyncHistoryDialog> {
                         : l10n.cloudSyncDiffNoMatchingItems,
                   ),
                 )
-              : ListView(
-                  controller: _detailScroll,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              : Stack(
                   children: [
-                    for (final scope in CloudSyncScope.orderedAll)
-                      if (grouped.containsKey(scope)) ...[
-                        _ScopeGroupHeader(
-                          title: cloudSyncScopeLabel(l10n, scope),
-                          icon: cloudSyncScopeIcon(scope),
-                          count: grouped[scope]!.length,
-                        ),
-                        for (final item in grouped[scope]!)
-                          _DiffItemCard(
-                            item: item,
-                            resolution:
-                                item.appliedResolution ??
-                                item.defaultResolution,
-                            expanded: _expandedIds.contains(
-                              '${selected.id}:${item.id}',
+                    ListView(
+                      controller: _detailScroll,
+                      padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 14),
+                      children: [
+                        for (final scope in CloudSyncScope.orderedAll)
+                          if (grouped.containsKey(scope)) ...[
+                            _ScopeGroupHeader(
+                              title: cloudSyncScopeLabel(l10n, scope),
+                              icon: cloudSyncScopeIcon(scope),
+                              count: grouped[scope]!.length,
                             ),
-                            interactive: false,
-                            onToggleExpand: () => setState(() {
-                              final key = '${selected.id}:${item.id}';
-                              if (!_expandedIds.remove(key)) {
-                                _expandedIds.add(key);
-                              }
-                            }),
-                            onResolutionChanged: (_) {},
-                          ),
-                        const SizedBox(height: 10),
+                            for (final item in grouped[scope]!)
+                              _DiffItemCard(
+                                item: item,
+                                resolution:
+                                    item.appliedResolution ??
+                                    item.defaultResolution,
+                                expanded: _expandedIds.contains(
+                                  '${selected.id}:${item.id}',
+                                ),
+                                interactive: false,
+                                onToggleExpand: () => setState(() {
+                                  final key = '${selected.id}:${item.id}';
+                                  if (!_expandedIds.remove(key)) {
+                                    _expandedIds.add(key);
+                                  }
+                                }),
+                                onResolutionChanged: (_) {},
+                              ),
+                            const SizedBox(height: 10),
+                          ],
                       ],
+                    ),
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: AppEdgeScrim(
+                        side: AppEdgeScrimSide.top,
+                        height: 14,
+                      ),
+                    ),
                   ],
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// 兼容外框：需要独立弹窗查看同步历史时直接包装 [CloudSyncHistoryView]。
+class CloudSyncHistoryDialog extends StatelessWidget {
+  final List<CloudSyncHistoryRecord> history;
+  final int initialIndex;
+
+  const CloudSyncHistoryDialog({
+    super.key,
+    required this.history,
+    this.initialIndex = 0,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required List<CloudSyncHistoryRecord> history,
+    int initialIndex = 0,
+  }) {
+    return AppDialogScaffold.show<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) =>
+          CloudSyncHistoryDialog(history: history, initialIndex: initialIndex),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    if (history.isEmpty) {
+      return AppDialogScaffold(
+        title: l10n.cloudSyncHistoryTitle,
+        width: 480,
+        radius: AppRadius.xl,
+        minimalChrome: true,
+        body: CloudSyncHistoryView(history: history),
+      );
+    }
+
+    return AppDialogScaffold(
+      title: l10n.cloudSyncHistoryTitle,
+      width: 860,
+      maxHeight: 680,
+      radius: AppRadius.xl,
+      surfaceColor: colors.canvasBackground,
+      minimalChrome: true,
+      body: CloudSyncHistoryView(history: history, initialIndex: initialIndex),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -11,7 +13,9 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -176,6 +180,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   String _statusMessage = '';
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
+  int _subTabIndex = 0; // 0 = 配置, 1 = 同步记录（原地切页，零套娃弹窗）
   late Listenable _mergedListenable;
 
   CloudSyncSettingsDraft get _draft => widget.draft;
@@ -192,6 +197,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   void initState() {
     super.initState();
     _mergedListenable = _buildMergedListenable();
+    if (widget.viewModel.cloudSync.history.isEmpty) {
+      unawaited(widget.viewModel.cloudSync.loadHistory());
+    }
   }
 
   @override
@@ -298,10 +306,11 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     }
   }
 
-  Future<void> _handleOpenHistory() async {
-    final history = await widget.viewModel.cloudSync.loadHistory();
-    if (!mounted) return;
-    await CloudSyncHistoryDialog.show(context, history: history);
+  void _switchSubTab(int nextIndex) {
+    if (nextIndex == 1) {
+      unawaited(widget.viewModel.cloudSync.loadHistory());
+    }
+    setState(() => _subTabIndex = nextIndex);
   }
 
   Future<void> _handleRunGc() async {
@@ -363,414 +372,501 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
             final hPad = constraints.maxWidth > 984
                 ? (constraints.maxWidth - 920) / 2
                 : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-            return SingleChildScrollView(
-              controller: _scrollController,
-              padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 84),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. 状态与操作概览
-                  AppSectionHeader(
-                    title: l10n.cloudSyncStatusSection,
-                    trailing: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        AppActionButton(
-                          key: const Key('cloud_sync_history_button'),
-                          icon: Icons.history_rounded,
-                          label: l10n.cloudSyncHistoryButton,
-                          variant: AppActionButtonVariant.ghost,
-                          height: SettingsMetrics.toolbarHeight,
-                          onPressed: busy ? null : _handleOpenHistory,
-                        ),
-                        AppActionButton(
-                          key: const Key('cloud_sync_test_button'),
-                          icon: Icons.network_check_rounded,
-                          label: testing
-                              ? l10n.librarySyncTesting
-                              : l10n.librarySyncTestConnection,
-                          height: SettingsMetrics.toolbarHeight,
-                          isLoading: testing,
-                          onPressed: (!isReady || busy)
-                              ? null
-                              : _handleTestConnection,
-                        ),
-                        AppActionButton(
-                          key: const Key('cloud_sync_now_button'),
-                          icon: Icons.cloud_sync_outlined,
-                          label: syncing
-                              ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
-                              : l10n.cloudSyncQuickSyncNow,
-                          variant: AppActionButtonVariant.primary,
-                          height: SettingsMetrics.toolbarHeight,
-                          isLoading: syncing,
-                          onPressed:
-                              (!isReady || busy || !draftCfg.hasAnyEnabledScope)
-                              ? null
-                              : () => _handleSync(PromptLibrarySyncMode.merge),
-                        ),
-                      ],
-                    ),
-                  ),
-                  CloudSyncStatusCard(
-                    isReady: isReady,
-                    isSyncing: syncing,
-                    isTesting: testing,
-                    isCleaningUp: cleaning,
-                    legacyWorkerDetected:
-                        _legacyWorkerDetected ||
-                        ctrl.lastWorkerProtocolVersion == 1,
-                    syncStage: ctrl.syncStage,
-                    hostLabel: hostLabel,
-                    lastSyncAt: ctrl.lastSyncAt,
-                    lastResult: ctrl.lastSyncResult,
-                    dailyRequestsUsed: ctrl.dailyRequestsUsed,
-                    dailyRequestBudget: _draft.dailyRequestBudget,
-                    pendingConflictCount: ctrl.pendingConflictCount,
-                    isAutoPausedByFailures: ctrl.isAutoPausedByFailures,
-                    e2eeActive: draftCfg.canSyncSecretsE2ee,
-                    statusMessage: _statusMessage,
-                    statusIsSuccess: _statusIsSuccess,
-                    lastSyncError: ctrl.lastSyncError,
-                    onResolveConflicts: (!isReady || busy)
-                        ? null
-                        : () => _handleSync(PromptLibrarySyncMode.merge),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // 2. Cloudflare Worker 连接配置
-                  AppSectionHeader(title: l10n.cloudSyncConnectionSection),
-                  AppSettingTile(
-                    title: l10n.settingsLibrarySyncEndpointTitle,
-                    control: SettingsTextField(
-                      controller: _draft.endpointController,
-                      hintText: l10n.settingsLibrarySyncEndpointHint,
-                      maxWidth: SettingsMetrics.fieldWidth,
-                      fillColor: colors.cardBackground,
-                    ),
-                  ),
-                  AppSettingTile(
-                    title: l10n.settingsLibrarySyncTokenTitle,
-                    control: SettingsKeyField(
-                      controller: _draft.tokenController,
-                      hintText: l10n.settingsLibrarySyncTokenHint,
-                      width: SettingsMetrics.fieldWidth,
-                      fillColor: colors.cardBackground,
-                    ),
-                  ),
-                  AppSettingTile(
-                    title: l10n.settingsLibrarySyncNamespaceTitle,
-                    control: SettingsTextField(
-                      controller: _draft.namespaceController,
-                      hintText: l10n.settingsLibrarySyncNamespaceHint,
-                      width: SettingsMetrics.fieldWidthCompact,
-                      fillColor: colors.cardBackground,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // 3. 同步内容自由勾选 (8 个独立模块 + 加密/图片细项)
-                  AppSectionHeader(
-                    title: l10n.cloudSyncScopesSection,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppBadge(
-                          label: l10n.cloudSyncScopesEnabledCount(
-                            _draft.enabledScopes.length,
-                            CloudSyncScope.orderedAll.length,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 8),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      AppSegmentedPillBar<int>(
+                        key: const Key('cloud_sync_history_button'),
+                        variant: AppPillVariant.soft,
+                        selectedValue: _subTabIndex,
+                        onValueChanged: _switchSubTab,
+                        items: [
+                          AppSegmentedItem<int>(
+                            value: 0,
+                            label: l10n.cloudSyncConfigTab,
+                            icon: Icons.tune_rounded,
                           ),
-                          variant: _draft.enabledScopes.isEmpty
-                              ? AppBadgeVariant.warning
-                              : AppBadgeVariant.neutral,
-                          shape: AppBadgeShape.pill,
-                          animate: false,
-                          fontSize: 10.5,
-                        ),
-                        const SizedBox(width: 8),
-                        AppActionButton(
-                          label: l10n.cloudSyncSelectDefaultScopes,
-                          variant: AppActionButtonVariant.ghost,
-                          height: SettingsMetrics.toolbarHeight,
-                          onPressed: () => mutateDraft(
-                            () => _draft.enabledScopes = Set.of(
-                              CloudSyncScope.defaultEnabled,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        AppActionButton(
-                          label: l10n.cloudSyncSelectAllScopes,
-                          variant: AppActionButtonVariant.ghost,
-                          height: SettingsMetrics.toolbarHeight,
-                          onPressed: () => mutateDraft(
-                            () => _draft.enabledScopes = Set.of(
-                              CloudSyncScope.orderedAll,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (final scope in CloudSyncScope.orderedAll) ...[
-                    AppSettingTile.switchTile(
-                      key: Key('cloud_sync_scope_${scope.id}'),
-                      title: cloudSyncScopeLabel(l10n, scope),
-                      value: _draft.enabledScopes.contains(scope),
-                      onChanged: (enabled) => mutateDraft(() {
-                        final next = Set<CloudSyncScope>.from(
-                          _draft.enabledScopes,
-                        );
-                        if (enabled) {
-                          next.add(scope);
-                        } else {
-                          next.remove(scope);
-                        }
-                        _draft.enabledScopes = next;
-                      }),
-                    ),
-                    if (scope == CloudSyncScope.providerProfiles)
-                      AppPanelReveal(
-                        visible: _draft.enabledScopes.contains(
-                          CloudSyncScope.providerProfiles,
-                        ),
-                        enableBlur: false,
-                        child: SettingsNestedGroup(
-                          child: Column(
-                            children: [
-                              AppSettingTile.switchTile(
-                                key: const Key('cloud_sync_e2ee_switch'),
-                                title: l10n.cloudSyncSecretsE2eeTitle,
-                                subtitle: l10n.cloudSyncSecretsE2eeSubtitle,
-                                value: _draft.secretsE2ee,
-                                onChanged: (val) =>
-                                    mutateDraft(() => _draft.secretsE2ee = val),
-                              ),
-                              AppPanelReveal(
-                                visible: _draft.secretsE2ee,
-                                enableBlur: false,
-                                child: AppSettingTile(
-                                  title: l10n.cloudSyncE2eePassphraseTitle,
-                                  subtitle:
-                                      _draft.e2eePassphraseController.text
-                                          .trim()
-                                          .isEmpty
-                                      ? l10n.cloudSyncE2eePassphraseRequired
-                                      : null,
-                                  control: SettingsKeyField(
-                                    controller: _draft.e2eePassphraseController,
-                                    hintText: l10n.cloudSyncE2eePassphraseHint,
-                                    width: SettingsMetrics.fieldWidth,
-                                    fillColor: colors.cardBackground,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (scope == CloudSyncScope.sessions)
-                      AppPanelReveal(
-                        visible: _draft.enabledScopes.contains(
-                          CloudSyncScope.sessions,
-                        ),
-                        enableBlur: false,
-                        child: SettingsNestedGroup(
-                          child: AppSettingTile.switchTile(
-                            key: const Key('cloud_sync_session_images_switch'),
-                            title: l10n.cloudSyncIncludeSessionImagesTitle,
-                            value: _draft.includeSessionImages,
-                            onChanged: (val) => mutateDraft(
-                              () => _draft.includeSessionImages = val,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // 4. 自动同步与免费额度保护
-                  AppSectionHeader(title: l10n.cloudSyncAutoAndQuotaSection),
-                  AppSettingTile.switchTile(
-                    key: const Key('cloud_sync_auto_switch'),
-                    title: l10n.settingsLibrarySyncAutoTitle,
-                    subtitle: l10n.settingsLibrarySyncAutoSubtitle,
-                    value: _draft.autoEnabled,
-                    onChanged: (val) =>
-                        mutateDraft(() => _draft.autoEnabled = val),
-                  ),
-                  AppPanelReveal(
-                    visible: _draft.autoEnabled,
-                    enableBlur: false,
-                    child: SettingsNestedGroup(
-                      child: Column(
-                        children: [
-                          AppSettingTile(
-                            title: l10n.settingsLibrarySyncAutoIntervalTitle,
-                            control: AppDropdown<int>.simple(
-                              value: _draft.autoIntervalMinutes,
-                              items: CloudSyncConfig.allowedAutoSyncIntervals,
-                              labelOf: (minutes) => minutes <= 0
-                                  ? l10n.librarySyncIntervalChangeOnly
-                                  : l10n.librarySyncIntervalMinutes(minutes),
-                              width: SettingsMetrics.dropdownWidth,
-                              height: SettingsMetrics.controlHeight,
-                              onChanged: (val) => mutateDraft(
-                                () => _draft.autoIntervalMinutes = val,
-                              ),
-                            ),
-                          ),
-                          AppSettingTile(
-                            title: l10n.cloudSyncDailyBudgetTitle,
-                            control: AppDropdown<int>.simple(
-                              value: _draft.dailyRequestBudget,
-                              items: budgetOptions,
-                              labelOf: (v) => '$v',
-                              width: SettingsMetrics.fieldWidthCompact,
-                              height: SettingsMetrics.controlHeight,
-                              onChanged: (val) => mutateDraft(
-                                () => _draft.dailyRequestBudget = val,
-                              ),
-                            ),
+                          AppSegmentedItem<int>(
+                            value: 1,
+                            label: l10n.cloudSyncHistoryButton,
+                            icon: Icons.history_rounded,
                           ),
                         ],
                       ),
-                    ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          AppActionButton(
+                            key: const Key('cloud_sync_test_button'),
+                            icon: Icons.network_check_rounded,
+                            label: testing
+                                ? l10n.librarySyncTesting
+                                : l10n.librarySyncTestConnection,
+                            height: SettingsMetrics.toolbarHeight,
+                            isLoading: testing,
+                            onPressed: (!isReady || busy)
+                                ? null
+                                : _handleTestConnection,
+                          ),
+                          AppActionButton(
+                            key: const Key('cloud_sync_now_button'),
+                            icon: Icons.cloud_sync_outlined,
+                            label: syncing
+                                ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                                : l10n.cloudSyncQuickSyncNow,
+                            variant: AppActionButtonVariant.primary,
+                            height: SettingsMetrics.toolbarHeight,
+                            isLoading: syncing,
+                            onPressed:
+                                (!isReady ||
+                                    busy ||
+                                    !draftCfg.hasAnyEnabledScope)
+                                ? null
+                                : () =>
+                                      _handleSync(PromptLibrarySyncMode.merge),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // 5. 覆盖与存储维护（默认折叠防误操作）
-                  AppCollapsibleSection(
-                    title: l10n.cloudSyncMaintenanceSection,
-                    isExpanded: _maintenanceExpanded,
-                    onExpansionChanged: (v) => setState(() {
-                      _maintenanceExpanded = v;
-                      if (!v) _pendingOverwriteMode = null;
-                    }),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                ),
+                Expanded(
+                  child: AppPageStack(
+                    index: _subTabIndex,
+                    itemCount: 2,
+                    itemBuilder: (context, pageIndex) {
+                      if (pageIndex == 1) {
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            (hPad - 14).clamp(0.0, double.infinity),
+                            4,
+                            (hPad - 16).clamp(0.0, double.infinity),
+                            12,
+                          ),
+                          child: CloudSyncHistoryView(
+                            history: ctrl.history,
+                            compact: false,
+                          ),
+                        );
+                      }
+                      return SingleChildScrollView(
+                        controller: _scrollController,
+                        padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 84),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AppActionButton(
-                              icon: Icons.cleaning_services_outlined,
-                              label: l10n.cloudSyncRunGc,
-                              variant: AppActionButtonVariant.outlined,
-                              isLoading: cleaning,
-                              onPressed: (!isReady || busy)
+                            // 1. 状态概览卡
+                            CloudSyncStatusCard(
+                              isReady: isReady,
+                              isSyncing: syncing,
+                              isTesting: testing,
+                              isCleaningUp: cleaning,
+                              legacyWorkerDetected:
+                                  _legacyWorkerDetected ||
+                                  ctrl.lastWorkerProtocolVersion == 1,
+                              syncStage: ctrl.syncStage,
+                              hostLabel: hostLabel,
+                              lastSyncAt: ctrl.lastSyncAt,
+                              lastResult: ctrl.lastSyncResult,
+                              dailyRequestsUsed: ctrl.dailyRequestsUsed,
+                              dailyRequestBudget: _draft.dailyRequestBudget,
+                              pendingConflictCount: ctrl.pendingConflictCount,
+                              isAutoPausedByFailures:
+                                  ctrl.isAutoPausedByFailures,
+                              e2eeActive: draftCfg.canSyncSecretsE2ee,
+                              statusMessage: _statusMessage,
+                              statusIsSuccess: _statusIsSuccess,
+                              lastSyncError: ctrl.lastSyncError,
+                              onResolveConflicts: (!isReady || busy)
                                   ? null
-                                  : _handleRunGc,
-                            ),
-                            AppActionButton(
-                              icon: Icons.cloud_upload_outlined,
-                              label: l10n.librarySyncForcePushMenu,
-                              variant:
-                                  _pendingOverwriteMode ==
-                                      PromptLibrarySyncMode.forcePush
-                                  ? AppActionButtonVariant.danger
-                                  : AppActionButtonVariant.outlined,
-                              onPressed:
-                                  (!isReady ||
-                                      busy ||
-                                      !draftCfg.hasAnyEnabledScope)
-                                  ? null
-                                  : () => setState(
-                                      () => _pendingOverwriteMode =
-                                          _pendingOverwriteMode ==
-                                              PromptLibrarySyncMode.forcePush
-                                          ? null
-                                          : PromptLibrarySyncMode.forcePush,
+                                  : () => _handleSync(
+                                      PromptLibrarySyncMode.merge,
                                     ),
                             ),
-                            AppActionButton(
-                              icon: Icons.cloud_download_outlined,
-                              label: l10n.librarySyncForcePullMenu,
-                              variant:
-                                  _pendingOverwriteMode ==
-                                      PromptLibrarySyncMode.forcePull
-                                  ? AppActionButtonVariant.danger
-                                  : AppActionButtonVariant.outlined,
-                              onPressed:
-                                  (!isReady ||
-                                      busy ||
-                                      !draftCfg.hasAnyEnabledScope)
-                                  ? null
-                                  : () => setState(
-                                      () => _pendingOverwriteMode =
-                                          _pendingOverwriteMode ==
-                                              PromptLibrarySyncMode.forcePull
-                                          ? null
-                                          : PromptLibrarySyncMode.forcePull,
-                                    ),
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // 2. Cloudflare Worker 连接配置
+                            AppSectionHeader(
+                              title: l10n.cloudSyncConnectionSection,
                             ),
-                          ],
-                        ),
-                        AppPanelReveal(
-                          visible: _pendingOverwriteMode != null,
-                          enableBlur: false,
-                          child: _pendingOverwriteMode == null
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: colors.errorSurface,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
+                            AppSettingTile(
+                              title: l10n.settingsLibrarySyncEndpointTitle,
+                              control: SettingsTextField(
+                                controller: _draft.endpointController,
+                                hintText: l10n.settingsLibrarySyncEndpointHint,
+                                maxWidth: SettingsMetrics.fieldWidth,
+                                fillColor: colors.cardBackground,
+                              ),
+                            ),
+                            AppSettingTile(
+                              title: l10n.settingsLibrarySyncTokenTitle,
+                              control: SettingsKeyField(
+                                controller: _draft.tokenController,
+                                hintText: l10n.settingsLibrarySyncTokenHint,
+                                width: SettingsMetrics.fieldWidth,
+                                fillColor: colors.cardBackground,
+                              ),
+                            ),
+                            AppSettingTile(
+                              title: l10n.settingsLibrarySyncNamespaceTitle,
+                              control: SettingsTextField(
+                                controller: _draft.namespaceController,
+                                hintText: l10n.settingsLibrarySyncNamespaceHint,
+                                width: SettingsMetrics.fieldWidthCompact,
+                                fillColor: colors.cardBackground,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // 3. 同步内容自由勾选 (8 个独立模块 + 加密/图片细项)
+                            AppSectionHeader(
+                              title: l10n.cloudSyncScopesSection,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AppBadge(
+                                    label: l10n.cloudSyncScopesEnabledCount(
+                                      _draft.enabledScopes.length,
+                                      CloudSyncScope.orderedAll.length,
+                                    ),
+                                    variant: _draft.enabledScopes.isEmpty
+                                        ? AppBadgeVariant.warning
+                                        : AppBadgeVariant.neutral,
+                                    shape: AppBadgeShape.pill,
+                                    animate: false,
+                                    fontSize: 10.5,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  AppActionButton(
+                                    label: l10n.cloudSyncSelectDefaultScopes,
+                                    variant: AppActionButtonVariant.ghost,
+                                    height: SettingsMetrics.toolbarHeight,
+                                    onPressed: () => mutateDraft(
+                                      () => _draft.enabledScopes = Set.of(
+                                        CloudSyncScope.defaultEnabled,
                                       ),
-                                      border: Border.all(
-                                        color: colors.error.withValues(
-                                          alpha: 0.45,
-                                        ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  AppActionButton(
+                                    label: l10n.cloudSyncSelectAllScopes,
+                                    variant: AppActionButtonVariant.ghost,
+                                    height: SettingsMetrics.toolbarHeight,
+                                    onPressed: () => mutateDraft(
+                                      () => _draft.enabledScopes = Set.of(
+                                        CloudSyncScope.orderedAll,
                                       ),
                                     ),
-                                    child: Row(
+                                  ),
+                                ],
+                              ),
+                            ),
+                            for (final scope in CloudSyncScope.orderedAll) ...[
+                              AppSettingTile.switchTile(
+                                key: Key('cloud_sync_scope_${scope.id}'),
+                                title: cloudSyncScopeLabel(l10n, scope),
+                                value: _draft.enabledScopes.contains(scope),
+                                onChanged: (enabled) => mutateDraft(() {
+                                  final next = Set<CloudSyncScope>.from(
+                                    _draft.enabledScopes,
+                                  );
+                                  if (enabled) {
+                                    next.add(scope);
+                                  } else {
+                                    next.remove(scope);
+                                  }
+                                  _draft.enabledScopes = next;
+                                }),
+                              ),
+                              if (scope == CloudSyncScope.providerProfiles)
+                                AppPanelReveal(
+                                  visible: _draft.enabledScopes.contains(
+                                    CloudSyncScope.providerProfiles,
+                                  ),
+                                  enableBlur: false,
+                                  child: SettingsNestedGroup(
+                                    child: Column(
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            _pendingOverwriteMode ==
-                                                    PromptLibrarySyncMode
-                                                        .forcePush
-                                                ? l10n.librarySyncForcePushConfirmMessage
-                                                : l10n.librarySyncForcePullConfirmMessage,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: colors.textPrimary,
+                                        AppSettingTile.switchTile(
+                                          key: const Key(
+                                            'cloud_sync_e2ee_switch',
+                                          ),
+                                          title: l10n.cloudSyncSecretsE2eeTitle,
+                                          subtitle:
+                                              l10n.cloudSyncSecretsE2eeSubtitle,
+                                          value: _draft.secretsE2ee,
+                                          onChanged: (val) => mutateDraft(
+                                            () => _draft.secretsE2ee = val,
+                                          ),
+                                        ),
+                                        AppPanelReveal(
+                                          visible: _draft.secretsE2ee,
+                                          enableBlur: false,
+                                          child: AppSettingTile(
+                                            title: l10n
+                                                .cloudSyncE2eePassphraseTitle,
+                                            subtitle:
+                                                _draft
+                                                    .e2eePassphraseController
+                                                    .text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? l10n.cloudSyncE2eePassphraseRequired
+                                                : null,
+                                            control: SettingsKeyField(
+                                              controller: _draft
+                                                  .e2eePassphraseController,
+                                              hintText: l10n
+                                                  .cloudSyncE2eePassphraseHint,
+                                              width: SettingsMetrics.fieldWidth,
+                                              fillColor: colors.cardBackground,
                                             ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        AppActionButton(
-                                          label: l10n.cancel,
-                                          variant: AppActionButtonVariant.ghost,
-                                          onPressed: () => setState(
-                                            () => _pendingOverwriteMode = null,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        AppActionButton(
-                                          label: l10n
-                                              .librarySyncOverwriteConfirmButton,
-                                          variant:
-                                              AppActionButtonVariant.danger,
-                                          onPressed: () => _handleSync(
-                                            _pendingOverwriteMode!,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
+                              if (scope == CloudSyncScope.sessions)
+                                AppPanelReveal(
+                                  visible: _draft.enabledScopes.contains(
+                                    CloudSyncScope.sessions,
+                                  ),
+                                  enableBlur: false,
+                                  child: SettingsNestedGroup(
+                                    child: AppSettingTile.switchTile(
+                                      key: const Key(
+                                        'cloud_sync_session_images_switch',
+                                      ),
+                                      title: l10n
+                                          .cloudSyncIncludeSessionImagesTitle,
+                                      value: _draft.includeSessionImages,
+                                      onChanged: (val) => mutateDraft(
+                                        () => _draft.includeSessionImages = val,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // 4. 自动同步与免费额度保护
+                            AppSectionHeader(
+                              title: l10n.cloudSyncAutoAndQuotaSection,
+                            ),
+                            AppSettingTile.switchTile(
+                              key: const Key('cloud_sync_auto_switch'),
+                              title: l10n.settingsLibrarySyncAutoTitle,
+                              subtitle: l10n.settingsLibrarySyncAutoSubtitle,
+                              value: _draft.autoEnabled,
+                              onChanged: (val) =>
+                                  mutateDraft(() => _draft.autoEnabled = val),
+                            ),
+                            AppPanelReveal(
+                              visible: _draft.autoEnabled,
+                              enableBlur: false,
+                              child: SettingsNestedGroup(
+                                child: Column(
+                                  children: [
+                                    AppSettingTile(
+                                      title: l10n
+                                          .settingsLibrarySyncAutoIntervalTitle,
+                                      control: AppDropdown<int>.simple(
+                                        value: _draft.autoIntervalMinutes,
+                                        items: CloudSyncConfig
+                                            .allowedAutoSyncIntervals,
+                                        labelOf: (minutes) => minutes <= 0
+                                            ? l10n.librarySyncIntervalChangeOnly
+                                            : l10n.librarySyncIntervalMinutes(
+                                                minutes,
+                                              ),
+                                        width: SettingsMetrics.dropdownWidth,
+                                        height: SettingsMetrics.controlHeight,
+                                        onChanged: (val) => mutateDraft(
+                                          () =>
+                                              _draft.autoIntervalMinutes = val,
+                                        ),
+                                      ),
+                                    ),
+                                    AppSettingTile(
+                                      title: l10n.cloudSyncDailyBudgetTitle,
+                                      control: AppDropdown<int>.simple(
+                                        value: _draft.dailyRequestBudget,
+                                        items: budgetOptions,
+                                        labelOf: (v) => '$v',
+                                        width:
+                                            SettingsMetrics.fieldWidthCompact,
+                                        height: SettingsMetrics.controlHeight,
+                                        onChanged: (val) => mutateDraft(
+                                          () => _draft.dailyRequestBudget = val,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+
+                            // 5. 覆盖与存储维护（默认折叠防误操作）
+                            AppCollapsibleSection(
+                              title: l10n.cloudSyncMaintenanceSection,
+                              isExpanded: _maintenanceExpanded,
+                              onExpansionChanged: (v) => setState(() {
+                                _maintenanceExpanded = v;
+                                if (!v) _pendingOverwriteMode = null;
+                              }),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      AppActionButton(
+                                        icon: Icons.cleaning_services_outlined,
+                                        label: l10n.cloudSyncRunGc,
+                                        variant:
+                                            AppActionButtonVariant.outlined,
+                                        isLoading: cleaning,
+                                        onPressed: (!isReady || busy)
+                                            ? null
+                                            : _handleRunGc,
+                                      ),
+                                      AppActionButton(
+                                        icon: Icons.cloud_upload_outlined,
+                                        label: l10n.librarySyncForcePushMenu,
+                                        variant:
+                                            _pendingOverwriteMode ==
+                                                PromptLibrarySyncMode.forcePush
+                                            ? AppActionButtonVariant.danger
+                                            : AppActionButtonVariant.outlined,
+                                        onPressed:
+                                            (!isReady ||
+                                                busy ||
+                                                !draftCfg.hasAnyEnabledScope)
+                                            ? null
+                                            : () => setState(
+                                                () => _pendingOverwriteMode =
+                                                    _pendingOverwriteMode ==
+                                                        PromptLibrarySyncMode
+                                                            .forcePush
+                                                    ? null
+                                                    : PromptLibrarySyncMode
+                                                          .forcePush,
+                                              ),
+                                      ),
+                                      AppActionButton(
+                                        icon: Icons.cloud_download_outlined,
+                                        label: l10n.librarySyncForcePullMenu,
+                                        variant:
+                                            _pendingOverwriteMode ==
+                                                PromptLibrarySyncMode.forcePull
+                                            ? AppActionButtonVariant.danger
+                                            : AppActionButtonVariant.outlined,
+                                        onPressed:
+                                            (!isReady ||
+                                                busy ||
+                                                !draftCfg.hasAnyEnabledScope)
+                                            ? null
+                                            : () => setState(
+                                                () => _pendingOverwriteMode =
+                                                    _pendingOverwriteMode ==
+                                                        PromptLibrarySyncMode
+                                                            .forcePull
+                                                    ? null
+                                                    : PromptLibrarySyncMode
+                                                          .forcePull,
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                  AppPanelReveal(
+                                    visible: _pendingOverwriteMode != null,
+                                    enableBlur: false,
+                                    child: _pendingOverwriteMode == null
+                                        ? const SizedBox.shrink()
+                                        : Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 10,
+                                            ),
+                                            child: Container(
+                                              padding: const EdgeInsets.all(10),
+                                              decoration: BoxDecoration(
+                                                color: colors.errorSurface,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      AppRadius.md,
+                                                    ),
+                                                border: Border.all(
+                                                  color: colors.error
+                                                      .withValues(alpha: 0.45),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      _pendingOverwriteMode ==
+                                                              PromptLibrarySyncMode
+                                                                  .forcePush
+                                                          ? l10n.librarySyncForcePushConfirmMessage
+                                                          : l10n.librarySyncForcePullConfirmMessage,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color:
+                                                            colors.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  AppActionButton(
+                                                    label: l10n.cancel,
+                                                    variant:
+                                                        AppActionButtonVariant
+                                                            .ghost,
+                                                    onPressed: () => setState(
+                                                      () =>
+                                                          _pendingOverwriteMode =
+                                                              null,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  AppActionButton(
+                                                    label: l10n
+                                                        .librarySyncOverwriteConfirmButton,
+                                                    variant:
+                                                        AppActionButtonVariant
+                                                            .danger,
+                                                    onPressed: () => _handleSync(
+                                                      _pendingOverwriteMode!,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             );
           },
         );

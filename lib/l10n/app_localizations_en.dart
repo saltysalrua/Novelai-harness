@@ -6512,6 +6512,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncErrorCopied => 'Error copied';
 
   @override
+  String get cloudSyncOverviewTab => 'Overview';
+
+  @override
+  String get cloudSyncConfigTab => 'Config';
+
+  @override
+  String get cloudSyncHistoryBackToList => 'Back to history';
+
+  @override
   String get chatModelErrorTitle => 'Model request failed';
 
   @override

@@ -292,7 +292,7 @@ class _StudioSidebarState extends State<StudioSidebar>
         Center(
           child: ListenableBuilder(
             listenable: widget.viewModel.cloudSyncNotifier,
-            builder: (context, _) {
+            builder: (buttonContext, _) {
               final ctrl = widget.viewModel.cloudSync;
               final hasError =
                   ctrl.lastSyncError != null && ctrl.lastSyncError!.isNotEmpty;
@@ -317,9 +317,10 @@ class _StudioSidebarState extends State<StudioSidebar>
                     : hasConflicts
                     ? colors.warning
                     : colors.primary,
-                onPressed: () => CloudSyncQuickDialog.show(
-                  context,
+                onPressed: () => CloudSyncPopover.show(
+                  buttonContext,
                   viewModel: widget.viewModel,
+                  preferAbove: true,
                 ),
               );
             },

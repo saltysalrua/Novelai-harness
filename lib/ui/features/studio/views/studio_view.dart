@@ -359,8 +359,11 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
           anchorContext,
           viewModel: _viewModel,
         ),
-        onOpenCloudSync: () =>
-            CloudSyncQuickDialog.show(context, viewModel: _viewModel),
+        onOpenCloudSync: (anchorContext) => CloudSyncPopover.show(
+          anchorContext,
+          viewModel: _viewModel,
+          preferAbove: false,
+        ),
         onOpenSettings: () => SettingsDialog.show(context, _viewModel),
       ),
       stageIndicator: _MobileStageIndicator(

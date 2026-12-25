@@ -2800,6 +2800,9 @@
     }
   },
   "cloudSyncErrorCopied": "Error copied",
+  "cloudSyncOverviewTab": "Overview",
+  "cloudSyncConfigTab": "Config",
+  "cloudSyncHistoryBackToList": "Back to history",
   "chatModelErrorTitle": "Model request failed",
   "chatModelErrorDismissTooltip": "Dismiss error",
   "chatModelErrorRetryHistory": "Retry history ({count})",

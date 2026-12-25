@@ -11,8 +11,10 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -25,15 +27,18 @@ import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync/cloud_sync
 part 'cloud_sync/cloud_sync_diff_cards.dart';
 part 'cloud_sync/cloud_sync_history_dialog.dart';
 
-/// 交互式两阶段云同步入口（供云同步设置页与快捷浮窗共用）：
+/// 交互式两阶段云同步入口（供云同步设置页与轻量浮窗共用）：
 /// 1. 拉取预览计划（零写入、1 次请求）
-/// 2. 无变更直接完成；有变更或冲突弹出 [CloudSyncDiffDialog] 展示上传/下载/删除/冲突明细并由用户逐项选择保留哪边
+/// 2. 常规 merge 模式若无冲突且未显式要求二次确认，直接提交应用，零弹窗打扰；
+///    存在真正冲突、强制覆盖模式或显式开启预览确认时，弹出 [CloudSyncDiffDialog] 供逐项裁决
 /// 3. 用户取消返回 null；用户确认后按裁决结果提交，不重复 pull
 Future<CloudSyncResult?> runInteractiveCloudSync(
   BuildContext context, {
   required CloudSyncController controller,
   PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
   CloudSyncConfig? overrideConfig,
+  bool confirmWithoutConflicts = false,
+  VoidCallback? onBeforeShowDiffDialog,
 }) async {
   final plan = await controller.previewSync(
     mode: mode,
@@ -41,9 +46,18 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
   );
   if (!context.mounted) return null;
 
-  if (plan.skippedByBudget || !plan.hasChanges) {
+  final needsDialog =
+      plan.hasChanges &&
+      !plan.skippedByBudget &&
+      (plan.hasConflicts ||
+          mode != PromptLibrarySyncMode.merge ||
+          confirmWithoutConflicts);
+  if (!needsDialog) {
     return controller.applySyncPlan(plan);
   }
+
+  onBeforeShowDiffDialog?.call();
+  if (!context.mounted) return null;
 
   final resolutions = await CloudSyncDiffDialog.show(context, plan: plan);
   if (resolutions == null || !context.mounted) {

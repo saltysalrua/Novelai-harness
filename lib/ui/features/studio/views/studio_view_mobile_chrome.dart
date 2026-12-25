@@ -7,7 +7,7 @@ class _MobileStageATopBar extends StatelessWidget {
   final StudioViewModel viewModel;
   final VoidCallback onOpenLibrary;
   final ValueChanged<BuildContext> onOpenNotifications;
-  final VoidCallback onOpenCloudSync;
+  final ValueChanged<BuildContext> onOpenCloudSync;
   final VoidCallback onOpenSettings;
 
   const _MobileStageATopBar({
@@ -108,7 +108,7 @@ class _MobileStageATopBar extends StatelessWidget {
                 // 云同步快捷入口
                 ListenableBuilder(
                   listenable: viewModel.cloudSyncNotifier,
-                  builder: (context, _) {
+                  builder: (buttonContext, _) {
                     final ctrl = viewModel.cloudSync;
                     final syncing = ctrl.isSyncing;
                     final hasError =
@@ -128,7 +128,7 @@ class _MobileStageATopBar extends StatelessWidget {
                           iconSize: 16.5,
                           radius: AppRadius.pill,
                           tooltip: l10n.cloudSyncSidebarTooltip,
-                          onPressed: onOpenCloudSync,
+                          onPressed: () => onOpenCloudSync(buttonContext),
                         ),
                         if (syncing || hasError || hasConflicts)
                           Positioned(

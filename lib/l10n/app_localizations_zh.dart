@@ -6120,6 +6120,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncErrorCopied => '已复制错误信息';
 
   @override
+  String get cloudSyncOverviewTab => '概览';
+
+  @override
+  String get cloudSyncConfigTab => '配置';
+
+  @override
+  String get cloudSyncHistoryBackToList => '返回记录';
+
+  @override
   String get chatModelErrorTitle => '模型调用失败';
 
   @override

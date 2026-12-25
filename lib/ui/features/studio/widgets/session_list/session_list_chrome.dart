@@ -469,73 +469,72 @@ class SessionListDesktopLayout extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 顶部导航栏
-          Container(
+          // 顶部导航栏（无硬底线）
+          SizedBox(
             height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.borderSubtle)),
-            ),
-            child: Row(
-              children: [
-                AppIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: l10n.sessionBackTooltip,
-                  size: 28,
-                  iconSize: 16,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.ghost,
-                  onPressed: showBusyVisual ? null : onBack,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: AppIconLabel(
-                          leading: Icon(
-                            Icons.forum_outlined,
-                            size: 15,
-                            color: colors.primary,
-                          ),
-                          label: l10n.sessionTitle,
-                          gap: 6,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (sessions.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        AppBadge.pill(
-                          label: '${sessions.length}',
-                          variant: AppBadgeVariant.neutral,
-                          fontSize: 10,
-                        ),
-                      ],
-                    ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  AppIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: l10n.sessionBackTooltip,
+                    size: 28,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: showBusyVisual ? null : onBack,
                   ),
-                ),
-                const SizedBox(width: 6),
-                AppActionButton(
-                  icon: Icons.add_rounded,
-                  label: l10n.sessionNew,
-                  variant: AppActionButtonVariant.primary,
-                  iconSize: 14,
-                  height: 28,
-                  radius: AppRadius.pill,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  onPressed: showBusyVisual ? null : onCreateNewSession,
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: AppIconLabel(
+                            leading: Icon(
+                              Icons.forum_outlined,
+                              size: 15,
+                              color: colors.primary,
+                            ),
+                            label: l10n.sessionTitle,
+                            gap: 6,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (sessions.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          AppBadge.pill(
+                            label: '${sessions.length}',
+                            variant: AppBadgeVariant.neutral,
+                            fontSize: 10,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  AppActionButton(
+                    icon: Icons.add_rounded,
+                    label: l10n.sessionNew,
+                    variant: AppActionButtonVariant.primary,
+                    iconSize: 14,
+                    height: 28,
+                    radius: AppRadius.pill,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    onPressed: showBusyVisual ? null : onCreateNewSession,
+                  ),
+                ],
+              ),
             ),
           ),
 
           // 搜索与批量管理合一工具行
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
             child: Row(
               children: [
                 Expanded(
@@ -623,21 +622,31 @@ class SessionListDesktopLayout extends StatelessWidget {
             const AppProgressBar(value: null, height: 2, radius: 0),
 
           Expanded(
-            child: SessionListBody(
-              scrollController: scrollController,
-              filtered: filtered,
-              currentId: currentId,
-              todayStart: todayStart,
-              listPadding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-              hasActiveFilter: hasActiveFilter,
-              compact: false,
-              selecting: selecting,
-              busy: busy,
-              selectedIds: selectedIds,
-              onTapSession: onTapSession,
-              onEnterBatchWith: onEnterBatchWith,
-              onToggleSelected: onToggleSelected,
-              onShowSessionContextMenu: onShowSessionContextMenu,
+            child: Stack(
+              children: [
+                SessionListBody(
+                  scrollController: scrollController,
+                  filtered: filtered,
+                  currentId: currentId,
+                  todayStart: todayStart,
+                  listPadding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  hasActiveFilter: hasActiveFilter,
+                  compact: false,
+                  selecting: selecting,
+                  busy: busy,
+                  selectedIds: selectedIds,
+                  onTapSession: onTapSession,
+                  onEnterBatchWith: onEnterBatchWith,
+                  onToggleSelected: onToggleSelected,
+                  onShowSessionContextMenu: onShowSessionContextMenu,
+                ),
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: AppEdgeScrim(side: AppEdgeScrimSide.top, height: 18),
+                ),
+              ],
             ),
           ),
         ],

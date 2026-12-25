@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -174,110 +175,119 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
           final l10n = context.l10n;
           final records = viewModel.notificationHistory;
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 顶部标题栏 + 数量徽标 + 批量复制/清空
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: colors.borderSubtle),
+          const double topHeaderReserve = 46.0;
+          final header = Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.notifications_none_rounded,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.notificationCenterTitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.notifications_none_rounded,
-                      size: 16,
-                      color: colors.textSecondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.notificationCenterTitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    AppBadge(
-                      label: '${records.length}',
-                      variant: records.isNotEmpty
-                          ? AppBadgeVariant.primary
-                          : AppBadgeVariant.neutral,
-                      fontSize: 10.5,
-                    ),
-                    const Spacer(),
-                    if (records.isNotEmpty) ...[
-                      AppIconButton(
-                        key: const Key('notification_center_copy_all'),
-                        icon: Icons.copy_all_rounded,
-                        size: 26,
-                        iconSize: 15,
-                        radius: 6,
-                        variant: AppIconButtonVariant.ghost,
-                        tooltip: l10n.notificationCenterCopyAll,
-                        onPressed: () {
-                          final joined = records
-                              .map((r) => _formatRecordLine(l10n, r))
-                              .join('\n');
-                          _copyText(context, joined);
-                        },
-                      ),
-                      const SizedBox(width: 2),
-                      AppIconButton(
-                        key: const Key('notification_center_clear_all'),
-                        icon: Icons.delete_sweep_outlined,
-                        size: 26,
-                        iconSize: 15,
-                        radius: 6,
-                        variant: AppIconButtonVariant.ghost,
-                        tooltip: l10n.notificationCenterClearAll,
-                        onPressed: viewModel.clearNotificationHistory,
-                      ),
-                    ],
-                  ],
+                const SizedBox(width: 6),
+                AppBadge(
+                  label: '${records.length}',
+                  variant: records.isNotEmpty
+                      ? AppBadgeVariant.primary
+                      : AppBadgeVariant.neutral,
+                  fontSize: 10.5,
                 ),
-              ),
+                const Spacer(),
+                if (records.isNotEmpty) ...[
+                  AppIconButton(
+                    key: const Key('notification_center_copy_all'),
+                    icon: Icons.copy_all_rounded,
+                    size: 26,
+                    iconSize: 15,
+                    radius: 6,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.notificationCenterCopyAll,
+                    onPressed: () {
+                      final joined = records
+                          .map((r) => _formatRecordLine(l10n, r))
+                          .join('\n');
+                      _copyText(context, joined);
+                    },
+                  ),
+                  const SizedBox(width: 2),
+                  AppIconButton(
+                    key: const Key('notification_center_clear_all'),
+                    icon: Icons.delete_sweep_outlined,
+                    size: 26,
+                    iconSize: 15,
+                    radius: 6,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.notificationCenterClearAll,
+                    onPressed: viewModel.clearNotificationHistory,
+                  ),
+                ],
+              ],
+            ),
+          );
 
-              // 列表区或空态
-              if (records.isEmpty)
+          if (records.isEmpty) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 28,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
                   child: AppEmptyState(
                     icon: Icons.notifications_none_rounded,
                     title: l10n.notificationCenterEmpty,
                     isCompact: true,
                     iconSize: 28,
                   ),
-                )
-              else
-                Flexible(
-                  child: ListView.separated(
-                    controller: _scrollController,
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.all(10),
-                    itemCount: records.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final record = records[index];
-                      return _NotificationRecordCard(
-                        record: record,
-                        sourceLabel: _sourceLabel(l10n, record.source),
-                        timestampLabel: _formatTimestamp(record.timestamp),
-                        onCopy: () =>
-                            _copyText(context, _formatRecordLine(l10n, record)),
-                        onDelete: () => viewModel.removeNotification(record.id),
-                      );
-                    },
-                  ),
                 ),
+              ],
+            );
+          }
+
+          return Stack(
+            children: [
+              ListView.separated(
+                controller: _scrollController,
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(
+                  10,
+                  topHeaderReserve + 6,
+                  10,
+                  12,
+                ),
+                itemCount: records.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final record = records[index];
+                  return _NotificationRecordCard(
+                    record: record,
+                    sourceLabel: _sourceLabel(l10n, record.source),
+                    timestampLabel: _formatTimestamp(record.timestamp),
+                    onCopy: () =>
+                        _copyText(context, _formatRecordLine(l10n, record)),
+                    onDelete: () => viewModel.removeNotification(record.id),
+                  );
+                },
+              ),
+              Positioned.fill(
+                child: AppFloatingHeaderScrim(
+                  scrimHeight: topHeaderReserve + 14,
+                  stops: const [0.0, 0.72, 1.0],
+                  midStopAlpha: 0.92,
+                  useSafeArea: false,
+                  header: header,
+                ),
+              ),
             ],
           );
         },

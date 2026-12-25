@@ -449,167 +449,195 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         ? (checkpoints.length - 1 - selectedIndex)
         : 0;
 
+    final hasCheckpoints = checkpoints.isNotEmpty;
+    const double topReserve = 48.0;
+    final double bottomReserve = hasSelection
+        ? 104.0
+        : (hasCheckpoints ? 86.0 : 58.0);
+
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       color: colors.cardBackground,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          // 顶部导航栏
-          Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.borderSubtle)),
-            ),
-            child: Row(
-              children: [
-                AppIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: l10n.rewindBackTooltip,
-                  size: 28,
-                  iconSize: 16,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.ghost,
-                  onPressed: _confirming ? null : widget.onBack,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: AppIconLabel(
-                          leading: Icon(
-                            Icons.history_rounded,
-                            size: 15,
-                            color: colors.primary,
-                          ),
-                          label: l10n.rewindTitle,
-                          gap: 6,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (checkpoints.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        AppBadge.pill(
-                          label: '${checkpoints.length}',
-                          variant: AppBadgeVariant.neutral,
-                          fontSize: 10,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                AppBadge.pill(
-                  label: l10n.rewindEscExit,
-                  variant: AppBadgeVariant.neutral,
-                  fontSize: 10,
-                ),
-              ],
-            ),
-          ),
-
-          // 时间线列表 / 空态
-          Expanded(
-            child: checkpoints.isEmpty
-                ? _buildEmptyState(l10n)
+          // 时间线列表 / 空态（全出血滚入顶底渐隐遮罩）
+          Positioned.fill(
+            child: !hasCheckpoints
+                ? Padding(
+                    padding: const EdgeInsets.only(
+                      top: topReserve,
+                      bottom: 58.0,
+                    ),
+                    child: _buildEmptyState(l10n),
+                  )
                 : _buildTimelineList(
                     context,
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      topReserve + 6,
+                      12,
+                      bottomReserve + 10,
+                    ),
                   ),
           ),
 
-          // 底部操作栏
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              border: Border(top: BorderSide(color: colors.borderSubtle)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (hasSelection || checkpoints.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppTextSwap(
-                          text: hasSelection
-                              ? l10n.rewindSelectedTurn(
-                                  checkpoints[selectedIndex].index,
-                                )
-                              : l10n.rewindSelectPrompt,
-                          enableBlur: false,
-                          duration: AppMotionDurations.quick,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: hasSelection
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: hasSelection
-                                ? colors.primary
-                                : colors.textMuted,
-                          ),
-                        ),
-                        if (hasSelection) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            discardedAfter > 0
-                                ? l10n.rewindDiscardSummary(discardedAfter)
-                                : l10n.rewindRestoreOnlySummary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colors.textSecondary,
+          // 顶部柔和渐隐遮罩 + 悬浮导航栏（无硬底线）
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 12,
+              stops: const [0.0, 0.72, 1.0],
+              midStopAlpha: 0.92,
+              useSafeArea: false,
+              header: SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      AppIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: l10n.rewindBackTooltip,
+                        size: 28,
+                        iconSize: 16,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.ghost,
+                        onPressed: _confirming ? null : widget.onBack,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: AppIconLabel(
+                                leading: Icon(
+                                  Icons.history_rounded,
+                                  size: 15,
+                                  color: colors.primary,
+                                ),
+                                label: l10n.rewindTitle,
+                                gap: 6,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ],
-                    ),
+                            if (hasCheckpoints) ...[
+                              const SizedBox(width: 6),
+                              AppBadge.pill(
+                                label: '${checkpoints.length}',
+                                variant: AppBadgeVariant.neutral,
+                                fontSize: 10,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      AppBadge.pill(
+                        label: l10n.rewindEscExit,
+                        variant: AppBadgeVariant.neutral,
+                        fontSize: 10,
+                      ),
+                    ],
                   ),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
+                ),
+              ),
+            ),
+          ),
+
+          // 底部柔和渐隐遮罩 + 悬浮操作栏（无硬顶线）
+          Positioned.fill(
+            child: AppFloatingFooterScrim(
+              scrimHeight: bottomReserve + 14,
+              stops: const [0.0, 0.74, 1.0],
+              midStopAlpha: 0.94,
+              useSafeArea: false,
+              footer: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppActionButton(
-                      label: l10n.rewindCancelButton,
-                      variant: AppActionButtonVariant.ghost,
-                      height: 32,
-                      radius: AppRadius.pill,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      onPressed: _confirming ? null : widget.onBack,
-                    ),
-                    AppActionButton(
-                      label: l10n.rewindConfirmButton,
-                      variant: AppActionButtonVariant.primary,
-                      height: 32,
-                      radius: AppRadius.pill,
-                      isLoading: _confirming,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      onPressed: hasSelection && !_confirming
-                          ? () => _confirmRewind(checkpoints)
-                          : null,
+                    if (hasSelection || hasCheckpoints)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppTextSwap(
+                              text: hasSelection
+                                  ? l10n.rewindSelectedTurn(
+                                      checkpoints[selectedIndex].index,
+                                    )
+                                  : l10n.rewindSelectPrompt,
+                              enableBlur: false,
+                              duration: AppMotionDurations.quick,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: hasSelection
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: hasSelection
+                                    ? colors.primary
+                                    : colors.textMuted,
+                              ),
+                            ),
+                            if (hasSelection) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                discardedAfter > 0
+                                    ? l10n.rewindDiscardSummary(discardedAfter)
+                                    : l10n.rewindRestoreOnlySummary,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        AppActionButton(
+                          label: l10n.rewindCancelButton,
+                          variant: AppActionButtonVariant.ghost,
+                          height: 32,
+                          radius: AppRadius.pill,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          onPressed: _confirming ? null : widget.onBack,
+                        ),
+                        AppActionButton(
+                          label: l10n.rewindConfirmButton,
+                          variant: AppActionButtonVariant.primary,
+                          height: 32,
+                          radius: AppRadius.pill,
+                          isLoading: _confirming,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          onPressed: hasSelection && !_confirming
+                              ? () => _confirmRewind(checkpoints)
+                              : null,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ],

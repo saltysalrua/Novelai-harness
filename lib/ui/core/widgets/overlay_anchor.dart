@@ -252,8 +252,12 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
               decoration: BoxDecoration(
                 color: colors.cardBackground,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: colors.borderDefault),
                 boxShadow: layoutContext.shadowElevated,
+              ),
+              // 描边置于 foregroundDecoration 顶层，避免内部全出血渐隐遮罩/子卡片在圆角弧段吃掉描边。
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: colors.borderDefault),
               ),
               clipBehavior: Clip.antiAlias,
               // 浮层已由 Positioned 限定在安全区内，剥离外层屏幕 SafeArea padding，
