@@ -387,6 +387,11 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     Map<String, ({Skill skill, String relPath, String ext})>
         skillResourceSourcesByHash =
         const {},
+    Map<String, Map<String, dynamic>> baseDocPayloads = const {},
+    Map<String, bool> localReliableTsByKey = const {},
+    bool hasReliableEntityTimestamps = false,
+    int clockOffsetMs = 0,
+    bool allowStructuredMerge = false,
     String Function(CloudSyncDocumentRecord)? remoteDigestOf,
     required ({
       String title,
@@ -429,7 +434,7 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
                 ? remoteDigestOf(remote)
                 : CloudSyncCodecs.stableJsonDigest(remote.payload))
           : null;
-      final outcome = _classifyThreeWay(
+      var outcome = _classifyThreeWay(
         mode: mode,
         usedCursor: usedCursor,
         hasLocal: local != null,
@@ -441,6 +446,58 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         prevDigest: prevDigests[key],
       );
       if (outcome == _ThreeWayOutcome.noop) continue;
+
+      Map<String, dynamic>? autoMergedPayload;
+      var autoMergedNeedsLocalApply = false;
+      var autoMergedNeedsPush = false;
+
+      if (outcome == _ThreeWayOutcome.conflict &&
+          local != null &&
+          remote != null &&
+          !remote.isDeleted) {
+        final isReliable =
+            hasReliableEntityTimestamps || (localReliableTsByKey[key] ?? false);
+        if (allowStructuredMerge) {
+          final mergeRes = CloudSyncMergeEngine.mergeMapThreeWay(
+            base: baseDocPayloads[key],
+            local: local.payload,
+            remote: remote.payload,
+            localUpdatedAt: local.updatedAt,
+            remoteUpdatedAt: remote.effectiveTimestamp,
+            hasReliableLocalTimestamp: isReliable,
+            clockOffsetMs: clockOffsetMs,
+          );
+          final isSkillWithBlobs = key.startsWith('skill:');
+          if (mergeRes.resolvedAutomatically) {
+            if (!mergeRes.needsPush && !mergeRes.needsLocalApply) {
+              continue;
+            } else if (mergeRes.needsPush && !mergeRes.needsLocalApply) {
+              outcome = _ThreeWayOutcome.upload;
+            } else if (!mergeRes.needsPush && mergeRes.needsLocalApply) {
+              outcome = _ThreeWayOutcome.download;
+            } else if (!isSkillWithBlobs) {
+              outcome = _ThreeWayOutcome.upload;
+              autoMergedPayload = mergeRes.mergedPayload;
+              autoMergedNeedsLocalApply = true;
+              autoMergedNeedsPush = true;
+            }
+          }
+        } else {
+          final ordered = CloudSyncMergeEngine.resolveEditConflictByOrder(
+            localUpdatedAt: local.updatedAt,
+            remoteUpdatedAt: remote.effectiveTimestamp,
+            hasLocal: true,
+            remoteDeleted: false,
+            hasReliableLocalTimestamp: isReliable,
+            clockOffsetMs: clockOffsetMs,
+          );
+          if (ordered == CloudSyncDiffAction.upload) {
+            outcome = _ThreeWayOutcome.upload;
+          } else if (ordered == CloudSyncDiffAction.download) {
+            outcome = _ThreeWayOutcome.download;
+          }
+        }
+      }
 
       final desc = describeItem(key, local, remote);
       final action = _outcomeToDiffAction(outcome);
@@ -459,12 +516,17 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
           localDigest: currentDigests[key],
           localTombstone: localTomb,
           remoteDoc: remote,
+          autoMergedPayload: autoMergedPayload,
+          autoMergedNeedsLocalApply: autoMergedNeedsLocalApply,
+          autoMergedNeedsPush: autoMergedNeedsPush,
           diffItem: CloudSyncDiffItem(
             id: _diffItemId(scope, key),
             scope: scope,
             itemKey: key,
             title: desc.title,
-            subtitle: desc.subtitle,
+            subtitle: autoMergedPayload != null
+                ? '${desc.subtitle} · 自动合并'
+                : desc.subtitle,
             action: action,
             localSummary:
                 desc.localSummary ?? (localTomb != null ? '本地已删除' : null),
@@ -541,8 +603,26 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
         continue;
       }
       if (res == CloudSyncResolution.keepLocal) {
-        if (item.localDoc != null) {
-          final pushTs = item.diffItem.isConflict
+        if (item.autoMergedPayload != null && item.autoMergedNeedsLocalApply) {
+          final mergedPayload = item.autoMergedPayload!;
+          final pushTs = _ensurePushTimestampBeatsRemote(
+            nowUtc,
+            item.remoteDoc?.effectiveTimestamp,
+          );
+          final mergedRecord = CloudSyncDocumentRecord(
+            docKey: item.docKey,
+            payload: mergedPayload,
+            blobHashes: item.localDoc?.blobHashes ?? const [],
+            updatedAt: pushTs,
+          );
+          toPush.add(mergedRecord);
+          pulledActive.add(mergedRecord);
+          nextTombs.remove(item.docKey);
+          nextDigests[item.docKey] = CloudSyncCodecs.stableJsonDigest(
+            mergedPayload,
+          );
+        } else if (item.localDoc != null) {
+          final pushTs = item.diffItem.isConflict || item.remoteDoc != null
               ? _ensurePushTimestampBeatsRemote(
                   nowUtc,
                   item.remoteDoc?.effectiveTimestamp,

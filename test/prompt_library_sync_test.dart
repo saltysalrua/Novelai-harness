@@ -17,6 +17,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_merge_engine.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_preview_planner.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
@@ -2534,6 +2535,327 @@ void main() {
             (p) => p.id == 'provider_legacy_pc',
           ),
           isTrue,
+        );
+      },
+    );
+
+    test(
+      'fetching new LLM models on one device while another switches model or fetches other models auto-merges with zero conflicts',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-model-merge');
+        final rootPc = await Directory.systemTemp.createTemp('cs_mm_pc_');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_mm_ph_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPc.delete(recursive: true);
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-model-merge',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+        );
+
+        const baseProvider = LlmProviderConfig(
+          id: 'relay_one',
+          name: 'My Relay',
+          baseUrl: 'https://relay.example/v1',
+          apiKey: 'sk-local-only',
+          activeModelId: 'gpt-4o',
+          models: [
+            LlmModelConfig(id: 'gpt-4o', name: 'GPT-4o'),
+            LlmModelConfig(id: 'claude-sonnet', name: 'Claude Sonnet'),
+          ],
+        );
+
+        final pcAdapter = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            llmProviders: [baseProvider],
+            activeLlmProviderId: 'relay_one',
+          ),
+        );
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            llmProviders: [baseProvider],
+            activeLlmProviderId: 'relay_one',
+          ),
+        );
+
+        // 1. Both devices establish shared base snapshot
+        lib.setCustomStorageDirectory(rootPc.path);
+        final svcPc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final svcPhone = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        // 2. Phone switches active model & fetches a new model, then pushes
+        phoneAdapter.config = phoneAdapter.config.copyWith(
+          llmProviders: [
+            baseProvider.copyWith(
+              activeModelId: 'claude-sonnet',
+              models: [
+                ...baseProvider.models,
+                const LlmModelConfig(id: 'gemini-3-pro', name: 'Gemini 3 Pro'),
+              ],
+            ),
+          ],
+        );
+        lib.setCustomStorageDirectory(rootPhone.path);
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        // 3. PC hasn't pulled yet, and fetches a different new model locally
+        pcAdapter.config = pcAdapter.config.copyWith(
+          llmProviders: [
+            baseProvider.copyWith(
+              models: [
+                ...baseProvider.models,
+                const LlmModelConfig(id: 'gpt-5-mini', name: 'GPT-5 Mini'),
+              ],
+            ),
+          ],
+        );
+        lib.setCustomStorageDirectory(rootPc.path);
+
+        // Preview & auto-sync must report 0 conflicts and merge both edits
+        final plan = await svcPc.previewSync(syncCfg, adapter: pcAdapter);
+        expect(plan.hasConflicts, isFalse);
+
+        final autoRes = await svcPc.sync(
+          syncCfg,
+          adapter: pcAdapter,
+          isAuto: true,
+        );
+        expect(autoRes.skippedConflicts, 0);
+
+        final mergedPcProvider = pcAdapter.config.llmProviders.singleWhere(
+          (p) => p.id == 'relay_one',
+        );
+        expect(mergedPcProvider.activeModelId, 'claude-sonnet');
+        expect(
+          mergedPcProvider.models.map((m) => m.id).toSet(),
+          equals({'gpt-4o', 'claude-sonnet', 'gemini-3-pro', 'gpt-5-mini'}),
+        );
+
+        // Phone syncs and converges to the exact same merged model list
+        lib.setCustomStorageDirectory(rootPhone.path);
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter, isAuto: true);
+        final mergedPhoneProvider = phoneAdapter.config.llmProviders
+            .singleWhere((p) => p.id == 'relay_one');
+        expect(mergedPhoneProvider.activeModelId, 'claude-sonnet');
+        expect(
+          mergedPhoneProvider.models.map((m) => m.id).toSet(),
+          equals({'gpt-4o', 'claude-sonnet', 'gemini-3-pro', 'gpt-5-mini'}),
+        );
+      },
+    );
+
+    test(
+      'preferences 3-way merge combines disjoint fields without conflict and orders same-field edits by true local modification timestamp',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-pref-order');
+        final rootPc = await Directory.systemTemp.createTemp('cs_po_pc_');
+        final rootPhone = await Directory.systemTemp.createTemp('cs_po_ph_');
+        addTearDown(() async {
+          PromptLibraryService.instance.setCustomStorageDirectory(null);
+          try {
+            await rootPc.delete(recursive: true);
+            await rootPhone.delete(recursive: true);
+          } catch (_) {}
+        });
+
+        final lib = PromptLibraryService.instance;
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-pref-order',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.preferences},
+        );
+
+        final pcAdapter = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            defaultSteps: 28,
+            themeMode: AppThemeModePreference.light,
+          ),
+        );
+        final phoneAdapter = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            defaultSteps: 28,
+            themeMode: AppThemeModePreference.light,
+          ),
+        );
+
+        // Establish shared base
+        lib.setCustomStorageDirectory(rootPc.path);
+        final svcPc = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPc.sync(syncCfg, adapter: pcAdapter);
+
+        lib.setCustomStorageDirectory(rootPhone.path);
+        final svcPhone = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        // Part A: Disjoint fields (Phone changes themeMode, PC changes defaultSteps) -> auto merge
+        phoneAdapter.config = phoneAdapter.config.copyWith(
+          themeMode: AppThemeModePreference.dark,
+        );
+        lib.setCustomStorageDirectory(rootPhone.path);
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        pcAdapter.config = pcAdapter.config.copyWith(defaultSteps: 36);
+        lib.setCustomStorageDirectory(rootPc.path);
+        final disjointPlan = await svcPc.previewSync(
+          syncCfg,
+          adapter: pcAdapter,
+        );
+        expect(disjointPlan.hasConflicts, isFalse);
+        await svcPc.applySyncPlan(disjointPlan, adapter: pcAdapter);
+        expect(pcAdapter.config.themeMode, AppThemeModePreference.dark);
+        expect(pcAdapter.config.defaultSteps, 36);
+
+        // Sync phone so both share the merged base again
+        lib.setCustomStorageDirectory(rootPhone.path);
+        await svcPhone.sync(syncCfg, adapter: phoneAdapter);
+
+        // Part B: Same field modified at different real times -> older PC edit must NOT beat newer remote
+        final tOld = DateTime.now().toUtc().subtract(
+          const Duration(minutes: 10),
+        );
+        final tNewerRemote = DateTime.now().toUtc().subtract(
+          const Duration(minutes: 2),
+        );
+
+        // PC edited defaultSteps=15 at tOld (recorded truthfully via recordLocalConfigChange)
+        pcAdapter.config = pcAdapter.config.copyWith(defaultSteps: 15);
+        lib.setCustomStorageDirectory(rootPc.path);
+        await svcPc.recordLocalConfigChange(pcAdapter.config, nowUtc: tOld);
+
+        // Server received a newer edit (defaultSteps=42) at tNewerRemote
+        final remoteScopeMap = server.docsByNsScope['default::preferences']!;
+        final remoteMain = Map<String, dynamic>.from(remoteScopeMap['main']!);
+        final remotePayload = Map<String, dynamic>.from(
+          remoteMain['payload'] as Map,
+        )..['defaultSteps'] = 42;
+        server.scopeRevs['default::preferences'] =
+            (server.scopeRevs['default::preferences'] ?? 1) + 1;
+        remoteScopeMap['main'] = {
+          ...remoteMain,
+          'payload': remotePayload,
+          'updatedAt': tNewerRemote.toIso8601String(),
+          'revision': server.scopeRevs['default::preferences'],
+        };
+
+        // PC syncs later ("now"): true local time (tOld) < remote (tNewerRemote) -> downloads 42, 0 conflicts
+        final olderLocalPlan = await svcPc.previewSync(
+          syncCfg,
+          adapter: pcAdapter,
+        );
+        expect(olderLocalPlan.hasConflicts, isFalse);
+        expect(olderLocalPlan.downloadCount, 1);
+        await svcPc.applySyncPlan(olderLocalPlan, adapter: pcAdapter);
+        expect(pcAdapter.config.defaultSteps, 42);
+
+        // Part C: PC makes a strictly newer edit after remote -> uploads 50, 0 conflicts
+        final tNewestLocal = DateTime.now().toUtc().add(
+          const Duration(minutes: 1),
+        );
+        pcAdapter.config = pcAdapter.config.copyWith(defaultSteps: 50);
+        await svcPc.recordLocalConfigChange(
+          pcAdapter.config,
+          nowUtc: tNewestLocal,
+        );
+        // Simulate another remote edit older than tNewestLocal
+        final remotePayload2 = Map<String, dynamic>.from(remotePayload)
+          ..['defaultSteps'] = 44;
+        server.scopeRevs['default::preferences'] =
+            (server.scopeRevs['default::preferences'] ?? 1) + 1;
+        remoteScopeMap['main'] = {
+          ...remoteMain,
+          'payload': remotePayload2,
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+          'revision': server.scopeRevs['default::preferences'],
+        };
+
+        final newerLocalPlan = await svcPc.previewSync(
+          syncCfg,
+          adapter: pcAdapter,
+        );
+        expect(newerLocalPlan.hasConflicts, isFalse);
+        expect(newerLocalPlan.uploadCount, 1);
+        await svcPc.applySyncPlan(newerLocalPlan, adapter: pcAdapter);
+        expect(pcAdapter.config.defaultSteps, 50);
+        expect(
+          (server.docsByNsScope['default::preferences']!['main']!['payload']
+              as Map)['defaultSteps'],
+          50,
+        );
+      },
+    );
+
+    test(
+      'CloudSyncMergeEngine resolves edit-vs-edit by calibrated order but always preserves edit-vs-delete conflicts',
+      () {
+        final t1 = DateTime.utc(2026, 12, 25, 10, 0, 0);
+        final t2 = DateTime.utc(2026, 12, 25, 10, 1, 0);
+
+        // Local clock behind server by 10 minutes -> after calibration local (10:00 + 10m = 10:10) > remote (10:01)
+        final offsetMs = CloudSyncMergeEngine.computeClockOffsetMs(
+          serverTimeUtc: DateTime.utc(2026, 12, 25, 10, 10, 0),
+          clientNowUtc: DateTime.utc(2026, 12, 25, 10, 0, 0),
+        );
+        expect(offsetMs, const Duration(minutes: 10).inMilliseconds);
+
+        expect(
+          CloudSyncMergeEngine.resolveEditConflictByOrder(
+            localUpdatedAt: t1,
+            remoteUpdatedAt: t2,
+            hasLocal: true,
+            remoteDeleted: false,
+            hasReliableLocalTimestamp: true,
+            clockOffsetMs: offsetMs,
+          ),
+          CloudSyncDiffAction.upload,
+        );
+
+        // Concurrent edits within 5s remain a real conflict
+        expect(
+          CloudSyncMergeEngine.resolveEditConflictByOrder(
+            localUpdatedAt: t1,
+            remoteUpdatedAt: t1.add(const Duration(seconds: 2)),
+            hasLocal: true,
+            remoteDeleted: false,
+            hasReliableLocalTimestamp: true,
+          ),
+          isNull,
+        );
+
+        // Edit vs delete is never auto-overwritten by timestamp order
+        expect(
+          CloudSyncMergeEngine.resolveEditConflictByOrder(
+            localUpdatedAt: t2,
+            remoteUpdatedAt: t1,
+            hasLocal: true,
+            remoteDeleted: true,
+            hasReliableLocalTimestamp: true,
+          ),
+          isNull,
         );
       },
     );

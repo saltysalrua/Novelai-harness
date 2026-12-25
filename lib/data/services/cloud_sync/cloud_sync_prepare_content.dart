@@ -8,6 +8,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required CloudSyncState state,
+    required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.promptLibrary.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
@@ -107,7 +108,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final remoteDigest = remote != null && !remote.isDeleted
           ? CloudSyncCodecs.stableJsonDigest(remote.toJson())
           : null;
-      final outcome = _classifyThreeWay(
+      var outcome = _classifyThreeWay(
         mode: mode,
         usedCursor: usedCursor,
         hasLocal: localRec != null,
@@ -119,6 +120,25 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         prevDigest: prevDigests[id],
       );
       if (outcome == _ThreeWayOutcome.noop) continue;
+
+      if (outcome == _ThreeWayOutcome.conflict &&
+          localRec != null &&
+          remote != null &&
+          !remote.isDeleted) {
+        final ordered = CloudSyncMergeEngine.resolveEditConflictByOrder(
+          localUpdatedAt: localRec.updatedAt,
+          remoteUpdatedAt: remote.effectiveTimestamp,
+          hasLocal: true,
+          remoteDeleted: false,
+          hasReliableLocalTimestamp: true,
+          clockOffsetMs: clockOffsetMs,
+        );
+        if (ordered == CloudSyncDiffAction.upload) {
+          outcome = _ThreeWayOutcome.upload;
+        } else if (ordered == CloudSyncDiffAction.download) {
+          outcome = _ThreeWayOutcome.download;
+        }
+      }
 
       final title = (localRec?.title.trim().isNotEmpty == true)
           ? localRec!.title.trim()
@@ -194,6 +214,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required CloudSyncState state,
+    required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.promptInbox.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
@@ -248,6 +269,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       localPathHashes: localPathHashes,
       hashToLocalPath: hashToLocalPath,
       localInbox: localInbox,
+      hasReliableEntityTimestamps: true,
+      clockOffsetMs: clockOffsetMs,
       describeItem: (key, local, remote) {
         final rawPrompt =
             (local?.payload['prompt'] as String?) ??
@@ -281,8 +304,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required AppConfig localConfig,
+    required Map<String, String> localTrackDigests,
     required CloudSyncState state,
     required DateTime nowUtc,
+    required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.preferences.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
@@ -325,18 +350,20 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final localDigest = CloudSyncCodecs.stableJsonDigest(localPayload);
     final prevDigest = (state.pushedDocDigests[scopeId] ?? const {})['main'];
     final localChanged = prevDigest != localDigest;
-    final localUpdatedAt = localChanged
-        ? nowUtc
-        : (DateTime.tryParse(
-                state.pushedDocUpdatedAt['$scopeId:main'] ?? '',
-              )?.toUtc() ??
-              state.lastSyncAt ??
-              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
+    final tsInfo = _resolveTrackedLocalDocTimestamp(
+      state: state,
+      scopeId: scopeId,
+      docKey: 'main',
+      currentTrackDigest: localTrackDigests['$scopeId:main'] ?? localDigest,
+      changedAgainstPushed: localChanged,
+      fallbackNowUtc: nowUtc,
+    );
+    final localUpdatedAt = tsInfo.updatedAt;
     final remoteDigest = remoteDoc != null && !remoteDoc.isDeleted
         ? CloudSyncCodecs.stableJsonDigest(remoteDoc.payload)
         : null;
 
-    final outcome = _classifyThreeWay(
+    var outcome = _classifyThreeWay(
       mode: mode,
       usedCursor: prevCursor != null && prevCursor > 0,
       hasLocal: true,
@@ -349,6 +376,39 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       remoteDeleted: remoteDoc?.isDeleted ?? false,
       prevDigest: prevDigest,
     );
+
+    Map<String, dynamic>? autoMergedPayload;
+    var autoMergedNeedsLocalApply = false;
+    var autoMergedNeedsPush = false;
+
+    if (outcome == _ThreeWayOutcome.conflict &&
+        remoteDoc != null &&
+        !remoteDoc.isDeleted) {
+      final basePayload = state.baseDocPayloads[scopeId]?['main'];
+      final mergeRes = CloudSyncMergeEngine.mergeMapThreeWay(
+        base: basePayload,
+        local: localPayload,
+        remote: remoteDoc.payload,
+        localUpdatedAt: localUpdatedAt,
+        remoteUpdatedAt: remoteDoc.updatedAt,
+        hasReliableLocalTimestamp: tsInfo.isReliable,
+        clockOffsetMs: clockOffsetMs,
+      );
+      if (mergeRes.resolvedAutomatically) {
+        if (!mergeRes.needsPush && !mergeRes.needsLocalApply) {
+          outcome = _ThreeWayOutcome.noop;
+        } else if (mergeRes.needsPush && !mergeRes.needsLocalApply) {
+          outcome = _ThreeWayOutcome.upload;
+        } else if (!mergeRes.needsPush && mergeRes.needsLocalApply) {
+          outcome = _ThreeWayOutcome.download;
+        } else {
+          outcome = _ThreeWayOutcome.upload;
+          autoMergedPayload = mergeRes.mergedPayload;
+          autoMergedNeedsLocalApply = true;
+          autoMergedNeedsPush = true;
+        }
+      }
+    }
 
     _PreparedDocItem? preparedItem;
     if (outcome != _ThreeWayOutcome.noop) {
@@ -373,12 +433,17 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         ),
         localDigest: localDigest,
         remoteDoc: remoteDoc,
+        autoMergedPayload: autoMergedPayload,
+        autoMergedNeedsLocalApply: autoMergedNeedsLocalApply,
+        autoMergedNeedsPush: autoMergedNeedsPush,
         diffItem: CloudSyncDiffItem(
           id: _diffItemId(CloudSyncScope.preferences, 'main'),
           scope: CloudSyncScope.preferences,
           itemKey: 'main',
           title: '通用偏好、默认参数与主题水印',
-          subtitle: '${diffs.length} 项配置差异',
+          subtitle: autoMergedPayload != null
+              ? '${diffs.length} 项配置差异 · 自动合并'
+              : '${diffs.length} 项配置差异',
           action: action,
           localSummary:
               '模型 ${localConfig.defaultModel.id} · 步数 ${localConfig.defaultSteps}',
@@ -413,9 +478,11 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required AppConfig localConfig,
+    required Map<String, String> localTrackDigests,
     required SkillPackageService? skillPkgSvc,
     required CloudSyncState state,
     required DateTime nowUtc,
+    required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.agentBundle.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
@@ -425,6 +492,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
     final localDocs = <String, CloudSyncDocumentRecord>{};
     final currentDigests = <String, String>{};
+    final localReliableTsByKey = <String, bool>{};
 
     for (final preset in localConfig.presets) {
       if (preset.isBuiltin) continue;
@@ -432,17 +500,19 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final payload = preset.toJson();
       final digest = CloudSyncCodecs.stableJsonDigest(payload);
       final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
+      final tsInfo = _resolveTrackedLocalDocTimestamp(
+        state: state,
+        scopeId: scopeId,
+        docKey: key,
+        currentTrackDigest: localTrackDigests['$scopeId:$key'] ?? digest,
+        changedAgainstPushed: changed,
+        fallbackNowUtc: nowUtc,
+      );
+      localReliableTsByKey[key] = tsInfo.isReliable;
       localDocs[key] = CloudSyncDocumentRecord(
         docKey: key,
         payload: payload,
-        updatedAt: ts,
+        updatedAt: tsInfo.updatedAt,
       );
       currentDigests[key] = digest;
     }
@@ -452,17 +522,19 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       final payload = tool.toJson();
       final digest = CloudSyncCodecs.stableJsonDigest(payload);
       final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
+      final tsInfo = _resolveTrackedLocalDocTimestamp(
+        state: state,
+        scopeId: scopeId,
+        docKey: key,
+        currentTrackDigest: localTrackDigests['$scopeId:$key'] ?? digest,
+        changedAgainstPushed: changed,
+        fallbackNowUtc: nowUtc,
+      );
+      localReliableTsByKey[key] = tsInfo.isReliable;
       localDocs[key] = CloudSyncDocumentRecord(
         docKey: key,
         payload: payload,
-        updatedAt: ts,
+        updatedAt: tsInfo.updatedAt,
       );
       currentDigests[key] = digest;
     }
@@ -542,18 +614,20 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       );
       final digest = CloudSyncCodecs.stableJsonDigest(payload);
       final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
+      final tsInfo = _resolveTrackedLocalDocTimestamp(
+        state: state,
+        scopeId: scopeId,
+        docKey: key,
+        currentTrackDigest: localTrackDigests['$scopeId:$key'] ?? digest,
+        changedAgainstPushed: changed,
+        fallbackNowUtc: nowUtc,
+      );
+      localReliableTsByKey[key] = tsInfo.isReliable;
       localDocs[key] = CloudSyncDocumentRecord(
         docKey: key,
         payload: payload,
         blobHashes: resourceHashes.values.toSet().toList(growable: false),
-        updatedAt: ts,
+        updatedAt: tsInfo.updatedAt,
       );
       currentDigests[key] = digest;
     }
@@ -584,6 +658,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       remoteDocs: remoteDocs,
       skillResourceFingerprints: preparedSkillFingerprints,
       skillResourceSourcesByHash: skillResourceSourcesByHash,
+      baseDocPayloads: state.baseDocPayloads[scopeId] ?? const {},
+      localReliableTsByKey: localReliableTsByKey,
+      clockOffsetMs: clockOffsetMs,
+      allowStructuredMerge: true,
       describeItem: (key, local, remote) {
         final activeRemote = (remote != null && !remote.isDeleted)
             ? remote

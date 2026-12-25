@@ -36,11 +36,19 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
         }
         if (res == CloudSyncResolution.keepLocal) {
           if (pItem.localRecord != null) {
-            final pushRec = pItem.diffItem.isConflict
+            final needsBeatRemote =
+                pItem.diffItem.isConflict ||
+                (pItem.remoteRecord != null &&
+                    !pItem.localRecord!.updatedAt.toUtc().isAfter(
+                      pItem.remoteRecord!.effectiveTimestamp,
+                    ));
+            final pushRec = needsBeatRemote
                 ? RemotePromptEntryRecord.fromLocalEntry(
                     pItem.localEntry!.copyWith(
                       updatedAt: _ensurePushTimestampBeatsRemote(
-                        nowUtc,
+                        pItem.diffItem.isConflict
+                            ? nowUtc
+                            : pItem.localRecord!.updatedAt.toUtc(),
                         pItem.remoteRecord?.effectiveTimestamp,
                       ),
                     ),
@@ -391,11 +399,82 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       var hadSkippedRemote = false;
 
       if (pref.item != null) {
-        final res = resolveFor(pref.item!.diffItem);
-        recordedItems.add(pref.item!.diffItem.copyWith(appliedResolution: res));
+        final prefItem = pref.item!;
+        final res = resolveFor(prefItem.diffItem);
+        recordedItems.add(prefItem.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
-          if (pref.item!.diffItem.isConflict) skippedConflicts++;
+          if (prefItem.diffItem.isConflict) skippedConflicts++;
           if (pref.remoteDoc != null) hadSkippedRemote = true;
+        } else if (res == CloudSyncResolution.keepLocal &&
+            prefItem.autoMergedPayload != null &&
+            prefItem.autoMergedNeedsLocalApply) {
+          final mergedPayload = prefItem.autoMergedPayload!;
+          final mergedWmHash = mergedPayload['watermarkConfig'] is Map
+              ? (mergedPayload['watermarkConfig']['imageHash'] as String?)
+              : null;
+          final mergedWmExt = mergedPayload['watermarkConfig'] is Map
+              ? (mergedPayload['watermarkConfig']['imageExt'] as String?)
+              : null;
+          if (mergedWmHash != null &&
+              mergedWmHash.length == 64 &&
+              mergedWmHash != pref.wmHash) {
+            neededDownloadBlobs.putIfAbsent(
+              mergedWmHash,
+              () => mergedWmExt ?? 'png',
+            );
+          } else if (pref.wmBlob != null && mergedWmHash == pref.wmHash) {
+            pendingUploadBlobs[pref.wmBlob!.hash] = pref.wmBlob!;
+          }
+          final pushTs = _ensurePushTimestampBeatsRemote(
+            nowUtc,
+            pref.remoteDoc?.updatedAt,
+          );
+          pendingPushDocs[scopeId] = [
+            CloudSyncDocumentRecord(
+              docKey: 'main',
+              payload: mergedPayload,
+              blobHashes: mergedWmHash != null && mergedWmHash.length == 64
+                  ? [mergedWmHash]
+                  : const [],
+              updatedAt: pushTs,
+            ),
+          ];
+          configChanged = true;
+          pushed = 1;
+          pulled = 1;
+          postDownloadApplies.add((downloadedMap) async {
+            String? savedWmPath;
+            Uint8List? savedWmBytes;
+            if (mergedWmHash != null && mergedWmHash.length == 64) {
+              if (mergedWmHash == pref.wmHash && pref.wmPath != null) {
+                savedWmPath = pref.wmPath;
+                savedWmBytes = pref.wmBlob?.bytes;
+              } else {
+                final bytes = downloadedMap[mergedWmHash];
+                if (bytes != null && bytes.isNotEmpty) {
+                  final ext = CloudSyncService._detectExt(bytes, mergedWmExt);
+                  savedWmPath = await service._saveSyncedBlobFile(
+                    'watermark',
+                    mergedWmHash,
+                    ext,
+                    bytes,
+                  );
+                  savedWmBytes = bytes;
+                }
+              }
+            }
+            workingConfig = CloudSyncCodecs.applySyncedPreferences(
+              workingConfig,
+              mergedPayload,
+              resolvedWatermarkImagePath: savedWmPath,
+              resolvedWatermarkImageBytes: savedWmBytes,
+            );
+            nextDigests[scopeId] = {
+              'main': CloudSyncCodecs.stableJsonDigest(mergedPayload),
+            };
+            nextUpdatedAt['$scopeId:main'] = pushTs.toIso8601String();
+            recordBaseDocPayload(scopeId, 'main', mergedPayload);
+          });
         } else if (res == CloudSyncResolution.keepLocal) {
           final pushTs = _ensurePushTimestampBeatsRemote(
             nowUtc,
@@ -414,6 +493,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           }
           nextDigests[scopeId] = {'main': pref.localDigest};
           nextUpdatedAt['$scopeId:main'] = pushTs.toIso8601String();
+          recordBaseDocPayload(scopeId, 'main', pref.localPayload);
           pushed = 1;
         } else if (res == CloudSyncResolution.keepRemote &&
             pref.remoteDoc != null &&
@@ -467,8 +547,11 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             };
             nextUpdatedAt['$scopeId:main'] = remoteDoc.updatedAt
                 .toIso8601String();
+            recordBaseDocPayload(scopeId, 'main', remoteDoc.payload);
           });
         }
+      } else {
+        recordBaseDocPayload(scopeId, 'main', pref.localPayload);
       }
       if (!hadSkippedRemote) nextRevisions[scopeId] = pref.remoteRev;
       scopeSummaries[CloudSyncScope.preferences] = CloudSyncScopeSummary(
@@ -500,6 +583,29 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           Map<String, SkillResourceFingerprint>.from(
             ab.skillResourceFingerprints,
           );
+
+      // 维护 Agent 套件 3-Way 祖先基线
+      if (mode != PromptLibrarySyncMode.forcePull) {
+        for (final entry in ab.localDocs.entries) {
+          final hasItem = ab.items.any((i) => i.docKey == entry.key);
+          if (!hasItem) {
+            recordBaseDocPayload(scopeId, entry.key, entry.value.payload);
+          }
+        }
+      }
+      for (final d in resolved.toPush) {
+        if (d.isDeleted) {
+          removeBaseDocPayload(scopeId, d.docKey);
+        } else {
+          recordBaseDocPayload(scopeId, d.docKey, d.payload);
+        }
+      }
+      for (final d in resolved.pulledActive) {
+        recordBaseDocPayload(scopeId, d.docKey, d.payload);
+      }
+      for (final delKey in resolved.deletedLocalKeys) {
+        removeBaseDocPayload(scopeId, delKey);
+      }
 
       if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {

@@ -860,6 +860,7 @@ class StudioViewModel extends ChangeNotifier
       _lastConfigSave = save.catchError((Object _) {
         _configDirty = true;
       });
+      _syncChangeBus.markDirty(SyncChangeSource.config);
     });
   }
 

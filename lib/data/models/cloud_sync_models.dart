@@ -988,7 +988,7 @@ class SkillResourceFingerprint {
   }
 }
 
-/// 本地持久化的全域同步状态（各作用域游标、墓碑、已推指纹与每日请求预算计数）
+/// 本地持久化的全域同步状态（各作用域游标、墓碑、已推指纹、3-Way 基线与每日请求预算计数）
 class CloudSyncState {
   final DateTime? lastSyncAt;
   final int lastWorkerProtocolVersion;
@@ -996,6 +996,17 @@ class CloudSyncState {
   final Map<String, Map<String, DateTime>> scopeTombstones;
   final Map<String, Map<String, String>> pushedDocDigests;
   final Map<String, String> pushedDocUpdatedAt;
+
+  /// 上次成功同步时保留的结构化文档基线（仅存 provider_profiles / preferences / agent_bundle），
+  /// 用于双端独立编辑时的字段级 3-Way 无损合并。
+  final Map<String, Map<String, Map<String, dynamic>>> baseDocPayloads;
+
+  /// 本地最近一次观察到的配置文档摘要（键为 `scopeId:docKey`），用于精准识别哪项发生改动。
+  final Map<String, String> localDocDigests;
+
+  /// 本地配置文档真实发生修改的 UTC 时间戳（键为 `scopeId:docKey`），避免同步瞬间拿 nowUtc 冒充。
+  final Map<String, String> localDocModifiedAt;
+
   final Map<String, SessionSyncFingerprint> sessionFingerprints;
   final Map<String, VectorSyncFingerprint> vectorFingerprints;
   final Map<String, SkillResourceFingerprint> skillResourceFingerprints;
@@ -1009,6 +1020,9 @@ class CloudSyncState {
     this.scopeTombstones = const {},
     this.pushedDocDigests = const {},
     this.pushedDocUpdatedAt = const {},
+    this.baseDocPayloads = const {},
+    this.localDocDigests = const {},
+    this.localDocModifiedAt = const {},
     this.sessionFingerprints = const {},
     this.vectorFingerprints = const {},
     this.skillResourceFingerprints = const {},
@@ -1036,6 +1050,9 @@ class CloudSyncState {
     Map<String, Map<String, DateTime>>? scopeTombstones,
     Map<String, Map<String, String>>? pushedDocDigests,
     Map<String, String>? pushedDocUpdatedAt,
+    Map<String, Map<String, Map<String, dynamic>>>? baseDocPayloads,
+    Map<String, String>? localDocDigests,
+    Map<String, String>? localDocModifiedAt,
     Map<String, SessionSyncFingerprint>? sessionFingerprints,
     Map<String, VectorSyncFingerprint>? vectorFingerprints,
     Map<String, SkillResourceFingerprint>? skillResourceFingerprints,
@@ -1050,6 +1067,9 @@ class CloudSyncState {
       scopeTombstones: scopeTombstones ?? this.scopeTombstones,
       pushedDocDigests: pushedDocDigests ?? this.pushedDocDigests,
       pushedDocUpdatedAt: pushedDocUpdatedAt ?? this.pushedDocUpdatedAt,
+      baseDocPayloads: baseDocPayloads ?? this.baseDocPayloads,
+      localDocDigests: localDocDigests ?? this.localDocDigests,
+      localDocModifiedAt: localDocModifiedAt ?? this.localDocModifiedAt,
       sessionFingerprints: sessionFingerprints ?? this.sessionFingerprints,
       vectorFingerprints: vectorFingerprints ?? this.vectorFingerprints,
       skillResourceFingerprints:
@@ -1072,6 +1092,9 @@ class CloudSyncState {
     },
     'pushedDocDigests': pushedDocDigests,
     'pushedDocUpdatedAt': pushedDocUpdatedAt,
+    if (baseDocPayloads.isNotEmpty) 'baseDocPayloads': baseDocPayloads,
+    if (localDocDigests.isNotEmpty) 'localDocDigests': localDocDigests,
+    if (localDocModifiedAt.isNotEmpty) 'localDocModifiedAt': localDocModifiedAt,
     if (sessionFingerprints.isNotEmpty)
       'sessionFingerprints': {
         for (final e in sessionFingerprints.entries) e.key: e.value.toJson(),
@@ -1136,6 +1159,38 @@ class CloudSyncState {
         pushedDocUpdatedAt[e.key.toString()] = e.value.toString();
       }
     }
+    final baseDocPayloads = <String, Map<String, Map<String, dynamic>>>{};
+    final rawBasePayloads = json['baseDocPayloads'];
+    if (rawBasePayloads is Map) {
+      for (final scopeEntry in rawBasePayloads.entries) {
+        if (scopeEntry.value is! Map) continue;
+        final docs = <String, Map<String, dynamic>>{};
+        for (final docEntry in (scopeEntry.value as Map).entries) {
+          if (docEntry.value is Map) {
+            docs[docEntry.key.toString()] = Map<String, dynamic>.from(
+              docEntry.value as Map,
+            );
+          }
+        }
+        if (docs.isNotEmpty) {
+          baseDocPayloads[scopeEntry.key.toString()] = docs;
+        }
+      }
+    }
+    final localDocDigests = <String, String>{};
+    final rawLocalDigests = json['localDocDigests'];
+    if (rawLocalDigests is Map) {
+      for (final e in rawLocalDigests.entries) {
+        localDocDigests[e.key.toString()] = e.value.toString();
+      }
+    }
+    final localDocModifiedAt = <String, String>{};
+    final rawLocalModified = json['localDocModifiedAt'];
+    if (rawLocalModified is Map) {
+      for (final e in rawLocalModified.entries) {
+        localDocModifiedAt[e.key.toString()] = e.value.toString();
+      }
+    }
     final sessionFingerprints = <String, SessionSyncFingerprint>{};
     final rawSessionFp = json['sessionFingerprints'];
     if (rawSessionFp is Map) {
@@ -1179,6 +1234,9 @@ class CloudSyncState {
       scopeTombstones: scopeTombstones,
       pushedDocDigests: pushedDocDigests,
       pushedDocUpdatedAt: pushedDocUpdatedAt,
+      baseDocPayloads: baseDocPayloads,
+      localDocDigests: localDocDigests,
+      localDocModifiedAt: localDocModifiedAt,
       sessionFingerprints: sessionFingerprints,
       vectorFingerprints: vectorFingerprints,
       skillResourceFingerprints: skillResourceFingerprints,

@@ -37,7 +37,31 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void _onLocalDirty() {
     // 远端同步落盘回写产生的本地变更回声由本订阅者单向抑制，上游域零感知。
+    if (!isAlive || _isApplyingRemote) return;
+    if (_syncChangeBus?.lastSource == SyncChangeSource.config) {
+      _scheduleLocalConfigTimestampRecord();
+    }
     scheduleAutoSync();
+  }
+
+  void _scheduleLocalConfigTimestampRecord() {
+    _localConfigTrackTimer?.cancel();
+    _localConfigTrackTimer = Timer(const Duration(milliseconds: 400), () {
+      if (!isAlive || _isApplyingRemote) return;
+      unawaited(
+        _syncService.recordLocalConfigChange(_adapter.readConfig()).catchError((
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncController',
+            operation: 'recordLocalConfigChange',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }),
+      );
+    });
   }
 
   bool _isSyncing = false;
@@ -60,6 +84,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   Timer? _autoSyncDebounceTimer;
   Timer? _autoSyncPeriodicTimer;
+  Timer? _localConfigTrackTimer;
   bool _pendingAutoSync = false;
   Duration _debounceDelay = const Duration(seconds: 8);
   Duration _minAutoCooldown = const Duration(seconds: 30);
@@ -440,6 +465,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     _syncChangeBus?.removeListener(_onLocalDirty);
     _autoSyncDebounceTimer?.cancel();
     _autoSyncPeriodicTimer?.cancel();
+    _localConfigTrackTimer?.cancel();
     super.dispose();
   }
 }

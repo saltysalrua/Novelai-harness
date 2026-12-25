@@ -28,6 +28,19 @@ class _ApplyPlanRunner {
        nextUpdatedAt = Map<String, String>.from(
          ctx.initialState.pushedDocUpdatedAt,
        ),
+       nextBaseDocPayloads = {
+         for (final e in ctx.initialState.baseDocPayloads.entries)
+           e.key: {
+             for (final d in e.value.entries)
+               d.key: Map<String, dynamic>.from(d.value),
+           },
+       },
+       nextLocalDocDigests = Map<String, String>.from(
+         ctx.initialState.localDocDigests,
+       ),
+       nextLocalDocModifiedAt = Map<String, String>.from(
+         ctx.initialState.localDocModifiedAt,
+       ),
        nextSessionFingerprints = Map<String, SessionSyncFingerprint>.from(
          ctx.initialState.sessionFingerprints,
        ),
@@ -62,7 +75,27 @@ class _ApplyPlanRunner {
   final Map<String, Map<String, DateTime>> nextTombstones;
   final Map<String, Map<String, String>> nextDigests;
   final Map<String, String> nextUpdatedAt;
+  final Map<String, Map<String, Map<String, dynamic>>> nextBaseDocPayloads;
+  final Map<String, String> nextLocalDocDigests;
+  final Map<String, String> nextLocalDocModifiedAt;
   Map<String, SessionSyncFingerprint> nextSessionFingerprints;
+
+  void recordBaseDocPayload(
+    String scopeId,
+    String docKey,
+    Map<String, dynamic> payload,
+  ) {
+    final scopeMap = nextBaseDocPayloads.putIfAbsent(
+      scopeId,
+      () => <String, Map<String, dynamic>>{},
+    );
+    scopeMap[docKey] = Map<String, dynamic>.from(payload);
+  }
+
+  void removeBaseDocPayload(String scopeId, String docKey) {
+    nextBaseDocPayloads[scopeId]?.remove(docKey);
+  }
+
   Map<String, VectorSyncFingerprint> nextVectorFingerprints;
   Map<String, SkillResourceFingerprint> nextSkillResourceFingerprints;
 
@@ -240,6 +273,45 @@ class _ApplyPlanRunner {
       await adapter.onVectorsApplied();
     }
 
+    // 同步完成后对齐已落盘配置作用域的本地追踪基线，避免已同步项残留旧脏时间戳
+    final skippedCompositeKeys = <String>{
+      for (final item in recordedItems)
+        if (item.appliedResolution == CloudSyncResolution.skip)
+          '${item.scope.id}:${item.itemKey}',
+    };
+    final syncedConfigScopes = <String>{
+      if (ctx.providerProfiles != null) CloudSyncScope.providerProfiles.id,
+      if (ctx.preferences != null) CloudSyncScope.preferences.id,
+      if (ctx.agentBundle != null) CloudSyncScope.agentBundle.id,
+    };
+    if (syncedConfigScopes.isNotEmpty) {
+      final finalTrackDigests = CloudSyncService.computeLocalConfigTrackDigests(
+        workingConfig,
+      );
+      for (final entry in finalTrackDigests.entries) {
+        final compositeKey = entry.key;
+        final sep = compositeKey.indexOf(':');
+        final scopeId = sep > 0 ? compositeKey.substring(0, sep) : '';
+        if (!syncedConfigScopes.contains(scopeId)) continue;
+        if (skippedCompositeKeys.contains(compositeKey)) continue;
+        nextLocalDocDigests[compositeKey] = entry.value;
+        nextLocalDocModifiedAt.remove(compositeKey);
+      }
+      final staleKeys = nextLocalDocDigests.keys
+          .where((k) {
+            final sep = k.indexOf(':');
+            final scopeId = sep > 0 ? k.substring(0, sep) : '';
+            return syncedConfigScopes.contains(scopeId) &&
+                !finalTrackDigests.containsKey(k) &&
+                !skippedCompositeKeys.contains(k);
+          })
+          .toList(growable: false);
+      for (final k in staleKeys) {
+        nextLocalDocDigests.remove(k);
+        nextLocalDocModifiedAt.remove(k);
+      }
+    }
+
     // 6. 更新本地持久化状态与当日请求计数（preview 阶段的请求已计入 state）
     final today = CloudSyncState.todayUtcDateKey(nowUtc);
     final nextDailyCount =
@@ -252,6 +324,9 @@ class _ApplyPlanRunner {
       scopeTombstones: nextTombstones,
       pushedDocDigests: nextDigests,
       pushedDocUpdatedAt: nextUpdatedAt,
+      baseDocPayloads: nextBaseDocPayloads,
+      localDocDigests: nextLocalDocDigests,
+      localDocModifiedAt: nextLocalDocModifiedAt,
       sessionFingerprints: nextSessionFingerprints,
       vectorFingerprints: nextVectorFingerprints,
       skillResourceFingerprints: nextSkillResourceFingerprints,

@@ -13,10 +13,14 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     required Map<String, int> cursors,
     required Map<String, dynamic> remoteScopesRaw,
     required DateTime nowUtc,
+    required int clockOffsetMs,
     required List<String> warnings,
   }) async {
     final allDiffItems = <CloudSyncDiffItem>[];
     final localConfig = adapter.readConfig();
+    final localTrackDigests = CloudSyncService.computeLocalConfigTrackDigests(
+      localConfig,
+    );
 
     final contentScopes = await _prepareContentAndSettingsScopes(
       config: config,
@@ -26,7 +30,9 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
       cursors: cursors,
       remoteScopesRaw: remoteScopesRaw,
       localConfig: localConfig,
+      localTrackDigests: localTrackDigests,
       nowUtc: nowUtc,
+      clockOffsetMs: clockOffsetMs,
       allDiffItems: allDiffItems,
     );
 
@@ -38,7 +44,9 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
       cursors: cursors,
       remoteScopesRaw: remoteScopesRaw,
       localConfig: localConfig,
+      localTrackDigests: localTrackDigests,
       nowUtc: nowUtc,
+      clockOffsetMs: clockOffsetMs,
       warnings: warnings,
       allDiffItems: allDiffItems,
     );
@@ -52,6 +60,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
         initialState: updatedStateAfterPull,
         workerProtocolVersion: workerProtocolVersion,
         preparedAtUtc: nowUtc,
+        clockOffsetMs: clockOffsetMs,
         warnings: warnings,
         promptLibrary: contentScopes.promptLibrary,
         promptInbox: contentScopes.promptInbox,
@@ -81,7 +90,9 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     required Map<String, int> cursors,
     required Map<String, dynamic> remoteScopesRaw,
     required AppConfig localConfig,
+    required Map<String, String> localTrackDigests,
     required DateTime nowUtc,
+    required int clockOffsetMs,
     required List<CloudSyncDiffItem> allDiffItems,
   }) async {
     _PreparedPromptLibraryScope? preparedPromptLib;
@@ -94,6 +105,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
           remoteScopesRaw[CloudSyncScope.promptLibrary.id],
         ),
         state: state,
+        clockOffsetMs: clockOffsetMs,
       );
       for (final item in preparedPromptLib.items) {
         allDiffItems.add(item.diffItem);
@@ -110,6 +122,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
           remoteScopesRaw[CloudSyncScope.promptInbox.id],
         ),
         state: state,
+        clockOffsetMs: clockOffsetMs,
       );
       for (final item in preparedInbox.items) {
         allDiffItems.add(item.diffItem);
@@ -125,8 +138,10 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
           remoteScopesRaw[CloudSyncScope.preferences.id],
         ),
         localConfig: localConfig,
+        localTrackDigests: localTrackDigests,
         state: state,
         nowUtc: nowUtc,
+        clockOffsetMs: clockOffsetMs,
       );
       if (preparedPrefs.item != null) {
         allDiffItems.add(preparedPrefs.item!.diffItem);
@@ -143,9 +158,11 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
           remoteScopesRaw[CloudSyncScope.agentBundle.id],
         ),
         localConfig: localConfig,
+        localTrackDigests: localTrackDigests,
         skillPkgSvc: adapter.skillPackageService,
         state: state,
         nowUtc: nowUtc,
+        clockOffsetMs: clockOffsetMs,
       );
       for (final item in preparedAgentBundle.items) {
         allDiffItems.add(item.diffItem);
@@ -176,7 +193,9 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     required Map<String, int> cursors,
     required Map<String, dynamic> remoteScopesRaw,
     required AppConfig localConfig,
+    required Map<String, String> localTrackDigests,
     required DateTime nowUtc,
+    required int clockOffsetMs,
     required List<String> warnings,
     required List<CloudSyncDiffItem> allDiffItems,
   }) async {
@@ -208,8 +227,10 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
           remoteScopesRaw[CloudSyncScope.providerProfiles.id],
         ),
         localConfig: localConfig,
+        localTrackDigests: localTrackDigests,
         state: state,
         nowUtc: nowUtc,
+        clockOffsetMs: clockOffsetMs,
         warnings: warnings,
       );
       for (final item in preparedProviders.profileItems) {

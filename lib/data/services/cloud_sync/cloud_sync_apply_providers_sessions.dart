@@ -26,7 +26,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       final nextScopeTombs = Map<String, DateTime>.from(pp.baseTombstones)
         ..addAll(pp.passiveRemoteTombstones);
 
-      // 对未变更项保持最新摘要基线（避免新迁移设备重复推送）
+      // 对未变更项保持最新摘要与 3-Way 祖先基线（避免新迁移设备重复推送或缺少 base）
       if (mode != PromptLibrarySyncMode.forcePull) {
         for (final entry in pp.currentDigests.entries) {
           final hasPendingDiff = pp.profileItems.any(
@@ -34,7 +34,29 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           );
           if (!hasPendingDiff) {
             nextScopeDigests[entry.key] = entry.value;
+            final localDoc = pp.localDocs[entry.key];
+            if (localDoc != null) {
+              recordBaseDocPayload(scopeId, entry.key, localDoc.payload);
+            }
           }
+        }
+      }
+
+      void stagePulledPayload(String docKey, Map<String, dynamic> payload) {
+        if (docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+          pulledProviders[docKey.substring(
+                CloudSyncCodecs.llmProviderDocPrefix.length,
+              )] =
+              payload;
+        } else if (docKey.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
+          pulledHttpMcp[docKey.substring(
+                CloudSyncCodecs.mcpHttpDocPrefix.length,
+              )] =
+              payload;
+        } else if (docKey == CloudSyncCodecs.semanticSearchDocKey) {
+          pulledSemantic = payload;
+        } else if (docKey == CloudSyncCodecs.providerSelectionDocKey) {
+          pulledSelection = payload;
         }
       }
 
@@ -48,7 +70,30 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           continue;
         }
         if (res == CloudSyncResolution.keepLocal) {
-          if (item.localDoc != null) {
+          if (item.autoMergedPayload != null &&
+              item.autoMergedNeedsLocalApply) {
+            final mergedPayload = item.autoMergedPayload!;
+            final pushTs = _ensurePushTimestampBeatsRemote(
+              nowUtc,
+              item.remoteDoc?.effectiveTimestamp,
+            );
+            docsToPush.add(
+              CloudSyncDocumentRecord(
+                docKey: item.docKey,
+                payload: mergedPayload,
+                updatedAt: pushTs,
+              ),
+            );
+            stagePulledPayload(item.docKey, mergedPayload);
+            pushedCount++;
+            pulledCount++;
+            nextScopeTombs.remove(item.docKey);
+            nextScopeDigests[item.docKey] = CloudSyncCodecs.stableJsonDigest(
+              mergedPayload,
+            );
+            nextUpdatedAt['$scopeId:${item.docKey}'] = pushTs.toIso8601String();
+            recordBaseDocPayload(scopeId, item.docKey, mergedPayload);
+          } else if (item.localDoc != null) {
             final pushTs = _ensurePushTimestampBeatsRemote(
               nowUtc,
               item.remoteDoc?.effectiveTimestamp,
@@ -66,6 +111,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
               nextScopeDigests[item.docKey] = item.localDigest!;
             }
             nextUpdatedAt['$scopeId:${item.docKey}'] = pushTs.toIso8601String();
+            recordBaseDocPayload(scopeId, item.docKey, item.localDoc!.payload);
           } else {
             final delTs = _ensurePushTimestampBeatsRemote(
               item.localTombstone ?? nowUtc,
@@ -80,6 +126,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             deletedRemoteCount++;
             nextScopeTombs[item.docKey] = delTs;
             nextScopeDigests.remove(item.docKey);
+            removeBaseDocPayload(scopeId, item.docKey);
           }
         } else {
           // keepRemote
@@ -92,29 +139,15 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             );
             nextUpdatedAt['$scopeId:${item.docKey}'] = remote.updatedAt
                 .toIso8601String();
-            if (item.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
-              pulledProviders[item.docKey.substring(
-                    CloudSyncCodecs.llmProviderDocPrefix.length,
-                  )] =
-                  remote.payload;
-            } else if (item.docKey.startsWith(
-              CloudSyncCodecs.mcpHttpDocPrefix,
-            )) {
-              pulledHttpMcp[item.docKey.substring(
-                    CloudSyncCodecs.mcpHttpDocPrefix.length,
-                  )] =
-                  remote.payload;
-            } else if (item.docKey == CloudSyncCodecs.semanticSearchDocKey) {
-              pulledSemantic = remote.payload;
-            } else if (item.docKey == CloudSyncCodecs.providerSelectionDocKey) {
-              pulledSelection = remote.payload;
-            }
+            recordBaseDocPayload(scopeId, item.docKey, remote.payload);
+            stagePulledPayload(item.docKey, remote.payload);
           } else {
             deletedLocalCount++;
             if (remote?.deletedAt != null) {
               nextScopeTombs[item.docKey] = remote!.deletedAt!;
             }
             nextScopeDigests.remove(item.docKey);
+            removeBaseDocPayload(scopeId, item.docKey);
             if (item.docKey.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
               deletedProviderIds.add(
                 item.docKey.substring(
@@ -145,6 +178,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             ),
           );
           nextScopeDigests[entry.key] = pp.currentDigests[entry.key]!;
+          recordBaseDocPayload(scopeId, entry.key, entry.value.payload);
           pushedCount++;
         }
       }

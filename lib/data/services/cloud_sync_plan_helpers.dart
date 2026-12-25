@@ -128,6 +128,41 @@ DateTime _ensurePushTimestampBeatsRemote(DateTime nowUtc, DateTime? remoteTs) {
   return rUtc.add(const Duration(seconds: 1));
 }
 
+/// 解析本地配置类文档的真实修改时间及时间可靠性标记。
+///
+/// 仅当 `localDocDigests` 命中当前追踪摘要且存在持久化 `localDocModifiedAt` 时，
+/// 才认定该时间戳真实反映了用户修改发生时刻（`isReliable = true`）；
+/// 否则退回同步基线或当前时刻并标记 `isReliable = false`，防止未追踪改动伪装成最新时间。
+({DateTime updatedAt, bool isReliable}) _resolveTrackedLocalDocTimestamp({
+  required CloudSyncState state,
+  required String scopeId,
+  required String docKey,
+  required String currentTrackDigest,
+  required bool changedAgainstPushed,
+  required DateTime fallbackNowUtc,
+}) {
+  final compositeKey = '$scopeId:$docKey';
+  if (!changedAgainstPushed) {
+    final pushedTs = DateTime.tryParse(
+      state.pushedDocUpdatedAt[compositeKey] ?? '',
+    )?.toUtc();
+    return (
+      updatedAt: pushedTs ?? state.lastSyncAt ?? fallbackNowUtc,
+      isReliable: pushedTs != null,
+    );
+  }
+  final trackedDigest = state.localDocDigests[compositeKey];
+  final trackedModified = DateTime.tryParse(
+    state.localDocModifiedAt[compositeKey] ?? '',
+  )?.toUtc();
+  if (trackedDigest != null &&
+      trackedDigest == currentTrackDigest &&
+      trackedModified != null) {
+    return (updatedAt: trackedModified, isReliable: true);
+  }
+  return (updatedAt: fallbackNowUtc, isReliable: false);
+}
+
 String _diffItemId(CloudSyncScope scope, String itemKey) =>
     '${scope.id}::$itemKey';
 
@@ -167,6 +202,11 @@ class _PreparedDocItem {
   final DateTime? localTombstone;
   final CloudSyncDocumentRecord? remoteDoc;
 
+  /// 当双端修改经字段级 3-Way 合并自动消解且需要双向落盘时，持有合并后的目标载荷。
+  final Map<String, dynamic>? autoMergedPayload;
+  final bool autoMergedNeedsLocalApply;
+  final bool autoMergedNeedsPush;
+
   const _PreparedDocItem({
     required this.diffItem,
     required this.docKey,
@@ -174,6 +214,9 @@ class _PreparedDocItem {
     this.localDigest,
     this.localTombstone,
     this.remoteDoc,
+    this.autoMergedPayload,
+    this.autoMergedNeedsLocalApply = false,
+    this.autoMergedNeedsPush = false,
   });
 }
 
@@ -407,6 +450,7 @@ class _PreparedSyncContext {
   final CloudSyncState initialState;
   final int workerProtocolVersion;
   final DateTime preparedAtUtc;
+  final int clockOffsetMs;
   final bool isLegacyV1Fallback;
   final List<String> warnings;
 
@@ -426,6 +470,7 @@ class _PreparedSyncContext {
     required this.initialState,
     required this.workerProtocolVersion,
     required this.preparedAtUtc,
+    this.clockOffsetMs = 0,
     this.isLegacyV1Fallback = false,
     this.warnings = const [],
     this.promptLibrary,

@@ -57,6 +57,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _currentThinkingEffort = targetModel.defaultThinkingEffort;
 
     _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _sessionLog.recordModelChange(activeProvider.id, modelId);
     _setupHarnessAndTools();
     chat.notifyMessagesChanged();
@@ -71,6 +72,7 @@ mixin _StudioHarnessMixin on _StudioCore {
         _config.activeLlmProvider.activeModel.defaultThinkingEffort;
 
     _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _sessionLog.recordModelChange(
       providerId,
       _config.activeLlmProvider.activeModel.id,
@@ -93,6 +95,7 @@ mixin _StudioHarnessMixin on _StudioCore {
         _config.activeLlmProvider.activeModel.defaultThinkingEffort;
 
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     chat.notifyMessagesChanged();
     notifyListeners();
@@ -106,6 +109,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _harness.setPreset(preset);
     _config = _config.copyWith(activePresetId: preset.id);
     _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     chat.notifyMessagesChanged();
     notifyListeners();
   }
@@ -121,6 +125,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
     _config = _config.copyWith(presets: currentList);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     chat.notifyMessagesChanged();
     notifyListeners();
@@ -136,6 +141,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
     _config = _config.copyWith(presets: currentList, activePresetId: activeId);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     chat.notifyMessagesChanged();
     notifyListeners();
@@ -271,6 +277,7 @@ mixin _StudioHarnessMixin on _StudioCore {
       if (identical(_config, next)) _config = previous;
       rethrow;
     }
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     notifyListeners();
   }
@@ -329,6 +336,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
     _config = _config.copyWith(customTools: customTools);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     notifyListeners();
   }
@@ -340,6 +348,7 @@ mixin _StudioHarnessMixin on _StudioCore {
         .toList();
     _config = _config.copyWith(customTools: customTools);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     _setupHarnessAndTools();
     notifyListeners();
   }
@@ -375,6 +384,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
     _config = _config.copyWith(mcpServers: list);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     notifyListeners();
   }
@@ -393,6 +403,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
     _config = _config.copyWith(mcpServers: list);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     notifyListeners();
     return incoming.length;
@@ -405,6 +416,7 @@ mixin _StudioHarnessMixin on _StudioCore {
         .toList();
     _config = _config.copyWith(mcpServers: list);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     notifyListeners();
   }
@@ -414,6 +426,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     final list = _config.mcpServers.where((s) => s.id != serverId).toList();
     _config = _config.copyWith(mcpServers: list);
     await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
     await _mcpManager.syncConfigs(_config.mcpServers);
     _syncMcpToolsToRegistry();
     notifyListeners();
