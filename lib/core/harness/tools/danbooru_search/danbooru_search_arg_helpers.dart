@@ -7,8 +7,8 @@ final RegExp _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
 String _parseTextArg(Object? raw) {
   return switch (raw) {
     null => '',
-    String s => s.trim(),
-    List<Object?> l =>
+    final String s => s.trim(),
+    final List<Object?> l =>
       l.map(_parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString().trim(),
   };
@@ -17,9 +17,9 @@ String _parseTextArg(Object? raw) {
 /// 安全读取整型参数（兼容 num 与数字字符串）
 int _parseIntArg(Object? raw, int fallback) {
   return switch (raw) {
-    int i => i,
-    num n => n.toInt(),
-    String s => int.tryParse(s.trim()) ?? fallback,
+    final int i => i,
+    final num n => n.toInt(),
+    final String s => int.tryParse(s.trim()) ?? fallback,
     _ => fallback,
   };
 }
@@ -27,9 +27,9 @@ int _parseIntArg(Object? raw, int fallback) {
 /// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）
 bool _parseBoolArg(Object? raw, bool fallback) {
   return switch (raw) {
-    bool b => b,
-    num n => n != 0,
-    String s => switch (s.trim().toLowerCase()) {
+    final bool b => b,
+    final num n => n != 0,
+    final String s => switch (s.trim().toLowerCase()) {
       'true' || '1' || 'yes' || 'on' => true,
       'false' || '0' || 'no' || 'off' => false,
       _ => fallback,

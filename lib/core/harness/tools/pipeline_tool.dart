@@ -384,11 +384,12 @@ class RunPipelineTool extends AgentTool {
       final expr = negate ? trimmed.substring(1).trim() : trimmed;
       final resolved = _resolveValue(expr, env);
       final truthy = switch (resolved) {
-        bool b => b,
-        num n => n != 0,
-        String s => s.trim().isNotEmpty && s.trim().toLowerCase() != 'false',
-        List<Object?> l => l.isNotEmpty,
-        Map<Object?, Object?> m => m.isNotEmpty,
+        final bool b => b,
+        final num n => n != 0,
+        final String s =>
+          s.trim().isNotEmpty && s.trim().toLowerCase() != 'false',
+        final List<Object?> l => l.isNotEmpty,
+        final Map<Object?, Object?> m => m.isNotEmpty,
         null => false,
         _ => true,
       };
@@ -400,10 +401,10 @@ class RunPipelineTool extends AgentTool {
   static String _stringify(Object? value) {
     return switch (value) {
       null => '',
-      String s => s,
-      List<Object?> l =>
+      final String s => s,
+      final List<Object?> l =>
         l.map(_stringify).where((s) => s.isNotEmpty).join(', '),
-      Map<Object?, Object?> m => jsonEncode(m),
+      final Map<Object?, Object?> m => jsonEncode(m),
       _ => '$value',
     };
   }

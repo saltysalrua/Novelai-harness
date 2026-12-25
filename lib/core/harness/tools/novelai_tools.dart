@@ -529,8 +529,8 @@ class NovelAiSuggestTagsTool extends AgentTool {
       final config = await _configService.loadConfig();
       final rawQuery = args['query'] ?? args['keyword'] ?? args['q'];
       final query = switch (rawQuery) {
-        String s => s.trim(),
-        List<Object?> l =>
+        final String s => s.trim(),
+        final List<Object?> l =>
           l
               .map((e) => e.toString().trim())
               .where((e) => e.isNotEmpty)
@@ -555,8 +555,8 @@ class NovelAiSuggestTagsTool extends AgentTool {
 
       final rawLimit = args['limit'];
       final limit = (switch (rawLimit) {
-        num n => n.toInt(),
-        String s => int.tryParse(s.trim()) ?? 10,
+        final num n => n.toInt(),
+        final String s => int.tryParse(s.trim()) ?? 10,
         _ => 10,
       }).clamp(1, 30);
 
