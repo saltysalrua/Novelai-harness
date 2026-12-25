@@ -156,17 +156,20 @@ class ConfigSecretCoordinator {
   /// 返回 `(error, hasAnyNonEmptySecret)`，由调用方在偏好落盘后决定是否抛出异常。
   Future<({SecretStoreException? error, bool hasAnyNonEmptySecret})>
   saveAllConfigSecrets(SharedPreferences prefs, AppConfig config) async {
+    final previousNaiKeyIds = extractIdsFromJsonList(
+      prefs.getString(ConfigStorageKeys.novelAiKeys),
+    );
     final previousProviderIds = extractIdsFromJsonList(
       prefs.getString(ConfigStorageKeys.llmProviders),
     );
     final previousMcpServerIds = extractIdsFromJsonList(
       prefs.getString(ConfigStorageKeys.mcpServers),
     );
+    final currentNaiKeyIds = {for (final k in config.novelAiKeys) k.id};
     final currentProviderIds = {for (final p in config.llmProviders) p.id};
     final currentMcpServerIds = {for (final s in config.mcpServers) s.id};
 
     final topLevelSecrets = <String, String>{
-      ConfigStorageKeys.novelAiKey: config.novelAiKey,
       ConfigStorageKeys.anySearchApiKey: config.anySearchApiKey,
       ConfigStorageKeys.promptSyncToken: config.promptSyncToken,
       ConfigStorageKeys.cloudSyncE2eePassphrase: config.cloudSyncE2eePassphrase,
@@ -175,7 +178,23 @@ class ConfigSecretCoordinator {
       ConfigStorageKeys.semanticRerankApiKey:
           config.semanticSearch.rerankApiKey,
     };
+    final novelAiSecrets = <String, String>{
+      if (config.novelAiKeys.isEmpty) ...{
+        ConfigStorageKeys.novelAiKey: config.novelAiKey,
+        for (final removedId in previousNaiKeyIds)
+          if (removedId != NovelAiApiKeyProfile.defaultId)
+            ConfigStorageKeys.novelAiKeySecretKey(removedId): '',
+      } else ...{
+        for (final profile in config.novelAiKeys)
+          ConfigStorageKeys.novelAiKeySecretKey(profile.id): profile.apiKey,
+        for (final removedId in previousNaiKeyIds.difference(currentNaiKeyIds))
+          ConfigStorageKeys.novelAiKeySecretKey(removedId): '',
+        if (!currentNaiKeyIds.contains(NovelAiApiKeyProfile.defaultId))
+          ConfigStorageKeys.novelAiKey: '',
+      },
+    };
     final secrets = <String, String>{
+      ...novelAiSecrets,
       ...topLevelSecrets,
       for (final provider in config.llmProviders)
         ConfigStorageKeys.llmProviderApiKeySecretKey(provider.id):
@@ -219,6 +238,9 @@ class ConfigSecretCoordinator {
         warning = null;
       }
       if (usesSeparateSecretStore) {
+        if (prefs.containsKey(ConfigStorageKeys.novelAiKey)) {
+          await prefs.remove(ConfigStorageKeys.novelAiKey);
+        }
         for (final legacyKey in topLevelSecrets.keys) {
           if (prefs.containsKey(legacyKey)) {
             await prefs.remove(legacyKey);
@@ -233,6 +255,112 @@ class ConfigSecretCoordinator {
       secretSaveError = error;
     }
     return (error: secretSaveError, hasAnyNonEmptySecret: hasAnyNonEmptySecret);
+  }
+
+  /// 加载多 NovelAI API Key 列表并从 SecretStore 恢复/迁移各条目密钥；
+  /// 尚未启用多 Key 存储时返回空列表与旧单 Key，保持零冗余迁移。
+  Future<
+    ({List<NovelAiApiKeyProfile> profiles, String activeId, String activeKey})
+  >
+  loadNovelAiKeys(SharedPreferences prefs) async {
+    final legacyKey = await readOrMigrateSecret(
+      prefs,
+      ConfigStorageKeys.novelAiKey,
+    );
+    final rawJson = prefs.getString(ConfigStorageKeys.novelAiKeys);
+    if (rawJson == null || rawJson.trim().isEmpty) {
+      return (
+        profiles: const <NovelAiApiKeyProfile>[],
+        activeId: '',
+        activeKey: legacyKey,
+      );
+    }
+
+    final profiles = <NovelAiApiKeyProfile>[];
+    final seenIds = <String>{};
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is List) {
+        var needsJsonRewrite = false;
+        for (final item in decoded) {
+          if (item is! Map) continue;
+          final rawMap = Map<String, dynamic>.from(item);
+          if (rawMap.containsKey('apiKey')) {
+            needsJsonRewrite = true;
+          }
+          final parsed = NovelAiApiKeyProfile.fromJson(rawMap);
+          if (!seenIds.add(parsed.id)) continue;
+          final resolvedKey = await _resolveNovelAiProfileKey(
+            parsed,
+            legacyKey: legacyKey,
+            onWriteFailure: () => needsJsonRewrite = false,
+          );
+          profiles.add(parsed.copyWith(apiKey: resolvedKey));
+        }
+        if (needsJsonRewrite && usesSeparateSecretStore && warning == null) {
+          await _enqueueWrite(
+            () => prefs.setString(
+              ConfigStorageKeys.novelAiKeys,
+              jsonEncode(profiles.map((p) => p.toJson()).toList()),
+            ),
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'loadNovelAiKeys',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    if (profiles.isEmpty) {
+      return (
+        profiles: const <NovelAiApiKeyProfile>[],
+        activeId: '',
+        activeKey: legacyKey,
+      );
+    }
+
+    final savedActiveId =
+        prefs.getString(ConfigStorageKeys.activeNovelAiKeyId) ?? '';
+    final active = profiles.firstWhere(
+      (p) => p.id == savedActiveId,
+      orElse: () => profiles.first,
+    );
+    return (profiles: profiles, activeId: active.id, activeKey: active.apiKey);
+  }
+
+  Future<String> _resolveNovelAiProfileKey(
+    NovelAiApiKeyProfile parsed, {
+    required String legacyKey,
+    required void Function() onWriteFailure,
+  }) async {
+    if (parsed.id == NovelAiApiKeyProfile.defaultId && legacyKey.isNotEmpty) {
+      return legacyKey;
+    }
+    final secretKey = ConfigStorageKeys.novelAiKeySecretKey(parsed.id);
+    final secretRead = await _readSecretValue(secretKey);
+    final storedKey = secretRead.value;
+    if (storedKey != null && storedKey.isNotEmpty) {
+      return storedKey;
+    }
+    if (parsed.apiKey.isNotEmpty) {
+      if (secretRead.readable) {
+        try {
+          await _secretStore.write(secretKey, parsed.apiKey);
+          _activeLoadSnapshot?[secretKey] = parsed.apiKey;
+        } on SecretStoreException catch (error) {
+          warning ??= error;
+          onWriteFailure();
+        }
+      } else {
+        onWriteFailure();
+      }
+      return parsed.apiKey;
+    }
+    return '';
   }
 
   /// 加载多供应商列表并从 SecretStore 恢复/迁移 API Key；为空时迁移旧单配置。

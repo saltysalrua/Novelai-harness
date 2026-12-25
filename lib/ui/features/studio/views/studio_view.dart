@@ -30,6 +30,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/novelai_key_switcher.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:pasteboard/pasteboard.dart';
 
@@ -327,6 +328,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       },
       onEscape: _handleGlobalEsc,
       onChatOverlayViewChanged: _onChatOverlayViewChanged,
+      onOpenApiKeySettings: () => SettingsDialog.show(context, _viewModel),
     );
   }
 

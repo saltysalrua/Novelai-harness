@@ -304,6 +304,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Official API token (pst-...) for image generation and stamina sync';
 
   @override
+  String get settingsAddApiKey => 'Add Key';
+
+  @override
+  String get settingsApiKeyNameHint => 'Label (optional)';
+
+  @override
+  String get settingsApiKeyActiveBadge => 'Active';
+
+  @override
+  String settingsApiKeyDefaultLabel(int index) {
+    return 'Account $index';
+  }
+
+  @override
+  String get settingsApiKeySetActiveTooltip => 'Use this key';
+
+  @override
+  String get settingsApiKeyDeleteTooltip => 'Delete key';
+
+  @override
+  String get settingsFetchAllAccountInfo => 'Fetch Points & Stamina';
+
+  @override
+  String get settingsApiKeyFetchFailed => 'Fetch failed';
+
+  @override
   String get settingsSectionWebSearch => 'Web Search';
 
   @override
@@ -2422,6 +2448,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dockRefreshTooltip => 'Refresh stamina and points';
+
+  @override
+  String get dockSwitchApiKeyTooltip => 'Switch NovelAI Key';
+
+  @override
+  String get dockSwitchApiKeyTitle => 'Switch Account';
+
+  @override
+  String get dockRefreshAllAccountsTooltip =>
+      'Fetch points & stamina for all keys';
+
+  @override
+  String get dockManageApiKeys => 'Manage API Keys';
+
+  @override
+  String get dockApiKeyEmptyHint => 'No key configured';
 
   @override
   String get sidebarTabParameters => 'Parameters';

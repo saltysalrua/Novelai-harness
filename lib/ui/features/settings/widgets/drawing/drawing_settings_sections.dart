@@ -1,10 +1,11 @@
 part of '../drawing_settings_tab.dart';
 
-/// 1. NovelAI 服务与保护区块：凭证、流式预览与 Opus 免点数保护就近聚合
+/// 1. NovelAI 服务与保护区块：多 Key 管理、一键体力点数拉取、流式预览与 Opus 免点数保护就近聚合
 class _NovelAiSection extends StatefulWidget {
   final DrawingSettingsDraft draft;
+  final SettingsController controller;
 
-  const _NovelAiSection({required this.draft});
+  const _NovelAiSection({required this.draft, required this.controller});
 
   @override
   State<_NovelAiSection> createState() => _NovelAiSectionState();
@@ -13,26 +14,122 @@ class _NovelAiSection extends StatefulWidget {
 class _NovelAiSectionState extends State<_NovelAiSection>
     with SettingsDraftMutateMixin<_NovelAiSection> {
   DrawingSettingsDraft get _draft => widget.draft;
+  int _fetchEpoch = 0;
 
   @override
   NotifiableSettingsDraft get settingsDraft => _draft;
 
+  Future<void> _fetchAllAccountInfos() async {
+    final targets = [
+      for (final entry in _draft.naiKeyEntries)
+        if (entry.keyController.text.trim().isNotEmpty)
+          (id: entry.id, apiKey: entry.keyController.text.trim()),
+    ];
+    if (targets.isEmpty) return;
+
+    final epoch = ++_fetchEpoch;
+    setState(() {
+      _draft.isFetchingAllNaiAccounts = true;
+      for (final target in targets) {
+        _draft.naiAccountStatuses[target.id] = const NovelAiKeyAccountStatus(
+          isLoading: true,
+        );
+      }
+    });
+
+    try {
+      await Future.wait(
+        targets.map((target) async {
+          try {
+            final info = await widget.controller.fetchNovelAiAccountInfo(
+              target.apiKey,
+            );
+            if (!mounted || epoch != _fetchEpoch) return;
+            setState(() {
+              _draft.naiAccountStatuses[target.id] = NovelAiKeyAccountStatus(
+                info: info,
+              );
+            });
+          } catch (e) {
+            if (!mounted || epoch != _fetchEpoch) return;
+            setState(() {
+              _draft.naiAccountStatuses[target.id] = NovelAiKeyAccountStatus(
+                error: '$e',
+              );
+            });
+          }
+        }),
+      );
+    } finally {
+      if (mounted && epoch == _fetchEpoch) {
+        setState(() => _draft.isFetchingAllNaiAccounts = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.colors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionNovelaiService),
-        AppSettingTile(
-          title: l10n.settingsApiKeyTitle,
-          control: SettingsKeyField(
-            controller: _draft.naiKeyController,
-            hintText: 'pst-...',
-            fillColor: colors.cardBackground,
-          ),
+        ListenableBuilder(
+          listenable: _draft.naiKeysRevision,
+          builder: (context, _) {
+            final entries = _draft.naiKeyEntries;
+            final hasAnyKey = entries.any(
+              (e) => e.keyController.text.trim().isNotEmpty,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSectionHeader(
+                  title: l10n.settingsSectionNovelaiService,
+                  trailing: Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      AppActionButton(
+                        key: const Key('settings_fetch_all_nai_keys_button'),
+                        icon: Icons.refresh_rounded,
+                        label: l10n.settingsFetchAllAccountInfo,
+                        height: SettingsMetrics.toolbarHeight,
+                        isLoading: _draft.isFetchingAllNaiAccounts,
+                        onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
+                      ),
+                      AppActionButton(
+                        key: const Key('settings_add_nai_key_button'),
+                        icon: Icons.add_rounded,
+                        label: l10n.settingsAddApiKey,
+                        height: SettingsMetrics.toolbarHeight,
+                        onPressed: () => setState(_draft.addNaiKey),
+                      ),
+                    ],
+                  ),
+                ),
+                for (var i = 0; i < entries.length; i++) ...[
+                  _NovelAiKeyItemCard(
+                    key: ValueKey('nai_key_card_${entries[i].id}'),
+                    entry: entries[i],
+                    index: i,
+                    isActive: entries[i].id == _draft.activeNaiKeyId,
+                    canDelete: entries.length > 1,
+                    accountStatus: _draft.naiAccountStatuses[entries[i].id],
+                    onSelectActive: () => setState(
+                      () => _draft.selectActiveNaiKey(entries[i].id),
+                    ),
+                    onDelete: () =>
+                        setState(() => _draft.removeNaiKey(entries[i].id)),
+                  ),
+                  if (i < entries.length - 1)
+                    const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
+            );
+          },
         ),
+        const SizedBox(height: AppSpacing.xs),
         AppSettingTile.switchTile(
           title: l10n.settingsStreamPreviewTitle,
           value: _draft.enableStreamPreview,
@@ -47,6 +144,285 @@ class _NovelAiSectionState extends State<_NovelAiSection>
           onChanged: (val) => mutateDraft(() => _draft.opusFreeMode = val),
         ),
       ],
+    );
+  }
+}
+
+/// 单个 NovelAI API Key 卡片：支持切换激活、备注名编辑、密钥显隐、点数体力展示与删除
+class _NovelAiKeyItemCard extends StatelessWidget {
+  final NovelAiKeyDraftEntry entry;
+  final int index;
+  final bool isActive;
+  final bool canDelete;
+  final NovelAiKeyAccountStatus? accountStatus;
+  final VoidCallback onSelectActive;
+  final VoidCallback onDelete;
+
+  const _NovelAiKeyItemCard({
+    super.key,
+    required this.entry,
+    required this.index,
+    required this.isActive,
+    required this.canDelete,
+    required this.accountStatus,
+    required this.onSelectActive,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    // 选中/未选中两端统一使用完全不透明实色，避免半透明与不透明间 Color.lerp 插值发灰闪烁
+    final cardBg = isActive
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.06),
+            colors.elevatedBackground,
+          )
+        : colors.elevatedBackground;
+    final cardBorder = isActive
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.45),
+            colors.borderSubtle,
+          )
+        : colors.borderSubtle;
+
+    final radioIndicator = Tooltip(
+      message: isActive
+          ? l10n.settingsApiKeyActiveBadge
+          : l10n.settingsApiKeySetActiveTooltip,
+      child: AppTactilePressable(
+        tier: AppTactileTier.button,
+        hapticTier: AppHapticTier.selection,
+        onTap: onSelectActive,
+        child: SizedBox(
+          width: 30,
+          height: 30,
+          child: Center(
+            child: AnimatedContainer(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.quick,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isActive ? colors.primary : colors.cardBackground,
+                border: Border.all(
+                  color: isActive ? colors.primary : colors.borderHover,
+                  width: 1.5,
+                ),
+              ),
+              child: isActive
+                  ? Icon(Icons.check_rounded, size: 12, color: colors.onPrimary)
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final nameField = SettingsTextField(
+      controller: entry.nameController,
+      hintText:
+          '${l10n.settingsApiKeyDefaultLabel(index + 1)} / ${l10n.settingsApiKeyNameHint}',
+      fillColor: colors.cardBackground,
+    );
+
+    final keyField = SettingsKeyField(
+      controller: entry.keyController,
+      hintText: 'pst-...',
+      fillColor: colors.cardBackground,
+    );
+
+    final deleteButton = canDelete
+        ? AppIconButton(
+            icon: Icons.delete_outline_rounded,
+            size: SettingsMetrics.controlHeight,
+            iconSize: 16,
+            variant: AppIconButtonVariant.ghost,
+            iconColor: colors.error,
+            tooltip: l10n.settingsApiKeyDeleteTooltip,
+            onPressed: onDelete,
+          )
+        : null;
+
+    final status = accountStatus;
+
+    return AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.smoothOut,
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 520;
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        radioIndicator,
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(child: nameField),
+                        if (deleteButton != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          deleteButton,
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    keyField,
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  radioIndicator,
+                  const SizedBox(width: AppSpacing.xs),
+                  SizedBox(width: 156, child: nameField),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: keyField),
+                  if (deleteButton != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    deleteButton,
+                  ],
+                ],
+              );
+            },
+          ),
+          AppPanelReveal(
+            visible: status != null,
+            enableBlur: false,
+            child: status == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(
+                      left: 34,
+                      top: AppSpacing.xs + 2,
+                    ),
+                    child: _NovelAiKeyAccountMetaRow(status: status),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单个 Key 卡片底部的点数与 V5 体力状态行
+class _NovelAiKeyAccountMetaRow extends StatelessWidget {
+  final NovelAiKeyAccountStatus status;
+
+  const _NovelAiKeyAccountMetaRow({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    if (status.isLoading) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            l10n.settingsFetchAllAccountInfo,
+            style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+          ),
+        ],
+      );
+    }
+
+    final info = status.info;
+    if (info != null) {
+      final percent = (info.staminaPercent / 100.0).clamp(0.0, 1.0);
+      final staminaColor = info.staminaPercent >= 80
+          ? colors.success
+          : info.staminaPercent >= 30
+          ? colors.warning
+          : colors.error;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          AppBadge(
+            label: info.tierName,
+            shape: AppBadgeShape.rounded,
+            variant: AppBadgeVariant.primary,
+            fontSize: 10.5,
+          ),
+          Text(
+            '${info.totalAnlas} Anlas',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.v5Stamina,
+                style: TextStyle(fontSize: 11, color: colors.textSecondary),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 42,
+                child: AppProgressBar(
+                  value: percent,
+                  color: staminaColor,
+                  backgroundColor: colors.borderDefault.withValues(alpha: 0.6),
+                  height: 4,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '${info.staminaPercent.toStringAsFixed(0)}%',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w600,
+                  color: staminaColor,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Text(
+      status.error?.isNotEmpty == true
+          ? '${l10n.settingsApiKeyFetchFailed}: ${status.error}'
+          : l10n.settingsApiKeyFetchFailed,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 11.5, color: colors.error),
     );
   }
 }

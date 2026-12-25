@@ -824,6 +824,81 @@ void main() {
       expect(loaded.cloudSyncE2eePassphrase, 'TEST_E2EE_INTACT');
       expect(loaded.anySearchApiKey, isEmpty);
     });
+
+    test(
+      'persists multiple NovelAI API keys securely, switches without secret IPC, and cleans deleted slots',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final rawSecrets = <String, String>{};
+        final secretStore = _InMemorySecretStore(rawSecrets);
+        final service = ConfigService(secretStore: secretStore);
+
+        final multiConfig = const AppConfig().copyWith(
+          novelAiKeys: const [
+            NovelAiApiKeyProfile(
+              id: NovelAiApiKeyProfile.defaultId,
+              name: '主力号',
+              apiKey: 'pst-main-11111111',
+            ),
+            NovelAiApiKeyProfile(
+              id: 'nai_alt_1',
+              name: '小号',
+              apiKey: 'pst-alt-22222222',
+            ),
+          ],
+          activeNovelAiKeyId: 'nai_alt_1',
+        );
+        expect(multiConfig.novelAiKey, 'pst-alt-22222222');
+
+        await service.saveConfig(multiConfig);
+
+        // 明文密钥绝不可落入 SharedPreferences
+        final prefs = await SharedPreferences.getInstance();
+        final storedMeta = prefs.getString(ConfigStorageKeys.novelAiKeys) ?? '';
+        expect(storedMeta, isNot(contains('pst-main-11111111')));
+        expect(storedMeta, isNot(contains('pst-alt-22222222')));
+        expect(
+          prefs.getString(ConfigStorageKeys.activeNovelAiKeyId),
+          'nai_alt_1',
+        );
+        expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
+        expect(
+          rawSecrets[ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1')],
+          'pst-alt-22222222',
+        );
+
+        // 重新加载可完整还原列表与激活 Key
+        final reloaded = await service.loadConfig();
+        expect(reloaded.novelAiKeys.length, 2);
+        expect(reloaded.activeNovelAiKeyId, 'nai_alt_1');
+        expect(reloaded.novelAiKey, 'pst-alt-22222222');
+
+        // 仅切换激活 Key 必须产生 0 次 SecretStore 写/删 IPC
+        secretStore.resetCounts();
+        final switched = reloaded.copyWith(
+          activeNovelAiKeyId: NovelAiApiKeyProfile.defaultId,
+        );
+        expect(switched.novelAiKey, 'pst-main-11111111');
+        await service.saveConfig(switched);
+        expect(secretStore.writeCount, 0);
+        expect(secretStore.deleteCount, 0);
+
+        // 删除小号必须精确清理对应密钥槽位，保留主力号
+        secretStore.resetCounts();
+        final removed = switched.copyWith(
+          novelAiKeys: [switched.novelAiKeys.first],
+        );
+        await service.saveConfig(removed);
+        expect(secretStore.deleteCount, 1);
+        expect(
+          rawSecrets.containsKey(
+            ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1'),
+          ),
+          isFalse,
+        );
+        expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
+      },
+    );
   });
 }
 

@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/novelai_key_switcher.dart';
 
 /// 账号 / 点数 / V5 体力 / ComfyUI 状态条呈现形态
 enum StudioStatusStripVariant {
@@ -25,17 +26,19 @@ enum StudioStatusStripVariant {
   titleBar,
 }
 
-/// 统一账号与后端状态条 (账号等级/Anlas/V5 体力 或 ComfyUI 连接状态 + 刷新按钮)
+/// 统一账号与后端状态条 (账号等级/Anlas/V5 体力 或 ComfyUI 连接状态 + 切换/刷新按钮)
 class StudioStatusStrip extends StatefulWidget {
   final StudioViewModel viewModel;
   final StudioStatusStripVariant variant;
   final bool compact;
+  final VoidCallback? onOpenApiKeySettings;
 
   const StudioStatusStrip({
     super.key,
     required this.viewModel,
     this.variant = StudioStatusStripVariant.dock,
     this.compact = false,
+    this.onOpenApiKeySettings,
   });
 
   @override
@@ -77,9 +80,23 @@ class _StudioStatusStripState extends State<StudioStatusStrip> {
           StudioStatusStripVariant.titleBar =>
             viewModel.isComfyUiMode
                 ? _TitleBarComfyChip(viewModel: viewModel)
-                : (info == null
-                      ? _TitleBarEmptyAccountChip(viewModel: viewModel)
-                      : _TitleBarAccountChip(viewModel: viewModel, info: info)),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _TitleBarKeySwitchChip(
+                        viewModel: viewModel,
+                        onOpenApiKeySettings: widget.onOpenApiKeySettings,
+                      ),
+                      const SizedBox(width: 2),
+                      info == null
+                          ? _TitleBarEmptyAccountChip(viewModel: viewModel)
+                          : _TitleBarAccountChip(
+                              viewModel: viewModel,
+                              info: info,
+                            ),
+                    ],
+                  ),
           StudioStatusStripVariant.dock => _DockStatusContainer(
             child: viewModel.isComfyUiMode
                 ? _DockComfyStatusRow(
@@ -90,11 +107,13 @@ class _StudioStatusStripState extends State<StudioStatusStrip> {
                       ? _DockEmptyAccountRow(
                           viewModel: viewModel,
                           compact: widget.compact,
+                          onOpenApiKeySettings: widget.onOpenApiKeySettings,
                         )
                       : _DockAccountStatusRow(
                           viewModel: viewModel,
                           info: info,
                           compact: widget.compact,
+                          onOpenApiKeySettings: widget.onOpenApiKeySettings,
                         )),
           ),
         };
@@ -239,6 +258,139 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
                     softWrap: false,
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 标题栏：扁平融合 NovelAI API Key 快速切换按钮
+///
+/// 存在多 Key 或当前 Key 已命名时展示「账号名 + 下拉箭头」紧凑热区，
+/// 单一默认 Key 时收拢为轻量切换图标，与右侧点数/体力刷新条保持同高同圆角。
+class _TitleBarKeySwitchChip extends StatefulWidget {
+  final StudioViewModel viewModel;
+  final VoidCallback? onOpenApiKeySettings;
+
+  const _TitleBarKeySwitchChip({
+    required this.viewModel,
+    this.onOpenApiKeySettings,
+  });
+
+  @override
+  State<_TitleBarKeySwitchChip> createState() => _TitleBarKeySwitchChipState();
+}
+
+class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final isMacOs = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final keys = widget.viewModel.config.effectiveNovelAiKeys;
+    final activeId = widget.viewModel.config.effectiveActiveNovelAiKeyId;
+    final activeIndex = keys.indexWhere((k) => k.id == activeId);
+    final activeProfile = activeIndex >= 0
+        ? keys[activeIndex]
+        : (keys.isNotEmpty ? keys.first : null);
+    final showLabel =
+        activeProfile != null &&
+        (keys.length > 1 || activeProfile.name.trim().isNotEmpty);
+    final labelText = showLabel
+        ? novelAiKeyDisplayName(
+            l10n,
+            activeProfile,
+            activeIndex >= 0 ? activeIndex : 0,
+          )
+        : '';
+    final fgColor = _isHovered ? colors.textPrimary : colors.textSecondary;
+
+    return Builder(
+      builder: (triggerContext) => Semantics(
+        container: true,
+        button: true,
+        label: l10n.dockSwitchApiKeyTooltip,
+        child: Tooltip(
+          message: l10n.dockSwitchApiKeyTooltip,
+          waitDuration: const Duration(milliseconds: 500),
+          excludeFromSemantics: true,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) {
+              if (!_isHovered) setState(() => _isHovered = true);
+            },
+            onExit: (_) {
+              if (_isHovered) setState(() => _isHovered = false);
+            },
+            child: AppTactilePressable(
+              tier: AppTactileTier.button,
+              hapticTier: AppHapticTier.light,
+              onTap: () => showNovelAiKeySwitcher(
+                triggerContext,
+                viewModel: widget.viewModel,
+                onManageApiKeys: widget.onOpenApiKeySettings,
+              ),
+              child: AnimatedContainer(
+                key: const Key('titlebar_nai_key_switch_button'),
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                height: isMacOs ? 26 : 30,
+                padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _isHovered
+                      ? colors.mutedBackground
+                      : colors.mutedBackground.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: showLabel
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 14,
+                            color: fgColor,
+                          ),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 92),
+                            child: Text(
+                              labelText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
+                                leadingDistribution:
+                                    TextLeadingDistribution.even,
+                                color: fgColor,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 14,
+                            color: colors.textMuted,
+                          ),
+                        ],
+                      )
+                    : Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 14.5,
+                        color: fgColor,
+                      ),
               ),
             ),
           ),
@@ -564,8 +716,13 @@ class _DockStatusContainer extends StatelessWidget {
 class _DockEmptyAccountRow extends StatelessWidget {
   final StudioViewModel viewModel;
   final bool compact;
+  final VoidCallback? onOpenApiKeySettings;
 
-  const _DockEmptyAccountRow({required this.viewModel, required this.compact});
+  const _DockEmptyAccountRow({
+    required this.viewModel,
+    required this.compact,
+    this.onOpenApiKeySettings,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -579,7 +736,13 @@ class _DockEmptyAccountRow extends StatelessWidget {
             overflow: compact ? null : TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
+        _DockKeySwitchButton(
+          viewModel: viewModel,
+          compact: compact,
+          onOpenApiKeySettings: onOpenApiKeySettings,
+        ),
+        const SizedBox(width: 2),
         _RefreshButton(viewModel: viewModel, compact: compact),
       ],
     );
@@ -591,16 +754,19 @@ class _DockAccountStatusRow extends StatelessWidget {
   final StudioViewModel viewModel;
   final NaiAccountInfo info;
   final bool compact;
+  final VoidCallback? onOpenApiKeySettings;
 
   const _DockAccountStatusRow({
     required this.viewModel,
     required this.info,
     required this.compact,
+    this.onOpenApiKeySettings,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
     final showStamina = viewModel.params.model.isV5;
     final percent = (info.staminaPercent / 100.0).clamp(0.0, 1.0);
     final staminaColor = info.staminaPercent >= 80
@@ -608,6 +774,15 @@ class _DockAccountStatusRow extends StatelessWidget {
         : info.staminaPercent >= 30
         ? colors.warning
         : colors.error;
+    final keys = viewModel.config.effectiveNovelAiKeys;
+    final activeId = viewModel.config.effectiveActiveNovelAiKeyId;
+    final activeIndex = keys.indexWhere((k) => k.id == activeId);
+    final activeProfile = activeIndex >= 0
+        ? keys[activeIndex]
+        : (keys.isNotEmpty ? keys.first : null);
+    final showKeyName =
+        activeProfile != null &&
+        (keys.length > 1 || activeProfile.name.trim().isNotEmpty);
 
     return Row(
       children: [
@@ -620,6 +795,26 @@ class _DockAccountStatusRow extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (showKeyName) ...[
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 88),
+                      child: Text(
+                        novelAiKeyDisplayName(
+                          l10n,
+                          activeProfile,
+                          activeIndex >= 0 ? activeIndex : 0,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   AppBadge(
                     label: info.tierName,
                     shape: AppBadgeShape.rounded,
@@ -659,7 +854,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      context.l10n.v5Stamina,
+                      l10n.v5Stamina,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
@@ -694,9 +889,48 @@ class _DockAccountStatusRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
+        _DockKeySwitchButton(
+          viewModel: viewModel,
+          compact: compact,
+          onOpenApiKeySettings: onOpenApiKeySettings,
+        ),
+        const SizedBox(width: 2),
         _RefreshButton(viewModel: viewModel, compact: compact),
       ],
+    );
+  }
+}
+
+/// 生成坞状态条内嵌 API Key 切换按钮
+class _DockKeySwitchButton extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool compact;
+  final VoidCallback? onOpenApiKeySettings;
+
+  const _DockKeySwitchButton({
+    required this.viewModel,
+    required this.compact,
+    this.onOpenApiKeySettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Builder(
+      builder: (triggerContext) => AppIconButton(
+        key: const Key('dock_nai_key_switch_button'),
+        icon: Icons.swap_horiz_rounded,
+        size: compact ? 36 : 24,
+        iconSize: compact ? 18 : 14.5,
+        variant: AppIconButtonVariant.ghost,
+        tooltip: context.l10n.dockSwitchApiKeyTooltip,
+        onPressed: () => showNovelAiKeySwitcher(
+          triggerContext,
+          viewModel: viewModel,
+          useBottomSheet: compact,
+          onManageApiKeys: onOpenApiKeySettings,
+        ),
+      ),
     );
   }
 }

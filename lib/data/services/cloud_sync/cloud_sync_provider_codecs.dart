@@ -37,6 +37,10 @@ abstract final class _CloudSyncProviderCodecs {
       'activeLlmProviderId': config.activeLlmProviderId,
       'imageEditProviderId': config.imageEditProviderId,
       'imageEditModelId': config.imageEditModelId,
+      if (config.novelAiKeys.isNotEmpty) ...{
+        'novelAiKeys': [for (final k in config.novelAiKeys) k.toJson()],
+        'activeNovelAiKeyId': config.effectiveActiveNovelAiKeyId,
+      },
       'httpMcpServers': redactedHttpMcp,
       'semanticSearch': config.semanticSearch.toPublicJson(),
     };
@@ -92,6 +96,10 @@ abstract final class _CloudSyncProviderCodecs {
       'activeLlmProviderId': config.activeLlmProviderId,
       'imageEditProviderId': config.imageEditProviderId,
       'imageEditModelId': config.imageEditModelId,
+      if (config.novelAiKeys.isNotEmpty) ...{
+        'novelAiKeys': [for (final k in config.novelAiKeys) k.toJson()],
+        'activeNovelAiKeyId': config.effectiveActiveNovelAiKeyId,
+      },
     };
   }
 
@@ -176,7 +184,9 @@ abstract final class _CloudSyncProviderCodecs {
     }
     if (payload.containsKey('activeLlmProviderId') ||
         payload.containsKey('imageEditProviderId') ||
-        payload.containsKey('imageEditModelId')) {
+        payload.containsKey('imageEditModelId') ||
+        payload.containsKey('novelAiKeys') ||
+        payload.containsKey('activeNovelAiKeyId')) {
       out[CloudSyncCodecs.providerSelectionDocKey] = CloudSyncDocumentRecord(
         docKey: CloudSyncCodecs.providerSelectionDocKey,
         payload: {
@@ -185,6 +195,10 @@ abstract final class _CloudSyncProviderCodecs {
           'imageEditProviderId':
               (payload['imageEditProviderId'] as String?) ?? '',
           'imageEditModelId': (payload['imageEditModelId'] as String?) ?? '',
+          if (payload['novelAiKeys'] is List)
+            'novelAiKeys': payload['novelAiKeys'],
+          if (payload['activeNovelAiKeyId'] is String)
+            'activeNovelAiKeyId': payload['activeNovelAiKeyId'],
         },
         updatedAt: legacyDoc.updatedAt,
         revision: legacyDoc.revision,
@@ -321,7 +335,15 @@ abstract final class _CloudSyncProviderCodecs {
               ? base.activeLlmProviderId
               : nextProviders.first.id);
 
+    final naiMerge = _mergeRedactedNovelAiKeys(
+      base,
+      payload,
+      replaceAll: !keepUnmatchedLocalProviders,
+    );
+
     return base.copyWith(
+      novelAiKeys: naiMerge.profiles,
+      activeNovelAiKeyId: naiMerge.activeId,
       llmProviders: nextProviders,
       activeLlmProviderId: resolvedActiveId,
       imageEditProviderId:
@@ -331,6 +353,52 @@ abstract final class _CloudSyncProviderCodecs {
       mcpServers: nextMcp,
       semanticSearch: nextSemantic,
     );
+  }
+
+  /// 合并云端脱敏 NovelAI 多 Key 元数据，始终保留本机已填写的对应密钥。
+  static ({List<NovelAiApiKeyProfile>? profiles, String? activeId})
+  _mergeRedactedNovelAiKeys(
+    AppConfig base,
+    Map<String, dynamic>? selectionPayload, {
+    required bool replaceAll,
+  }) {
+    final rawList = selectionPayload?['novelAiKeys'];
+    if (rawList is! List || rawList.isEmpty) {
+      return (profiles: null, activeId: null);
+    }
+    final localKeysById = <String, String>{
+      for (final k in base.effectiveNovelAiKeys)
+        if (k.apiKey.trim().isNotEmpty) k.id: k.apiKey.trim(),
+    };
+    final merged = <NovelAiApiKeyProfile>[];
+    final seenIds = <String>{};
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final parsed = NovelAiApiKeyProfile.fromJson(
+        Map<String, dynamic>.from(item),
+      );
+      if (!seenIds.add(parsed.id)) continue;
+      merged.add(parsed.copyWith(apiKey: localKeysById[parsed.id] ?? ''));
+    }
+    if (!replaceAll) {
+      for (final local in base.novelAiKeys) {
+        if (seenIds.add(local.id)) {
+          merged.add(local);
+        }
+      }
+    }
+    if (merged.isEmpty) {
+      return (profiles: null, activeId: null);
+    }
+    final requestedActive =
+        (selectionPayload?['activeNovelAiKeyId'] as String?)?.trim() ?? '';
+    final resolvedActive =
+        requestedActive.isNotEmpty && merged.any((k) => k.id == requestedActive)
+        ? requestedActive
+        : (merged.any((k) => k.id == base.effectiveActiveNovelAiKeyId)
+              ? base.effectiveActiveNovelAiKeyId
+              : merged.first.id);
+    return (profiles: merged, activeId: resolvedActive);
   }
 
   /// 按单文档细粒度合并供应商/MCP/语义搜索/选中项（绝不误删本地独有供应商，绝不清空本地已填 API Key）
@@ -507,7 +575,15 @@ abstract final class _CloudSyncProviderCodecs {
       activeProviderId = safeProviders.first.id;
     }
 
+    final naiMerge = _mergeRedactedNovelAiKeys(
+      base,
+      pulledSelection,
+      replaceAll: replaceAll,
+    );
+
     return base.copyWith(
+      novelAiKeys: naiMerge.profiles,
+      activeNovelAiKeyId: naiMerge.activeId,
       llmProviders: safeProviders,
       activeLlmProviderId: activeProviderId,
       imageEditProviderId: imageEditProviderId,
@@ -520,8 +596,20 @@ abstract final class _CloudSyncProviderCodecs {
   /// 将本地密钥扁平化为逐槽位 Map（供 E2EE 逐键双向合并与冲突检测使用）
   static Map<String, String> extractSecretSlots(AppConfig config) {
     final slots = <String, String>{};
-    if (config.novelAiKey.trim().isNotEmpty) {
-      slots['novelAiKey'] = config.novelAiKey.trim();
+    if (config.novelAiKeys.isEmpty) {
+      if (config.novelAiKey.trim().isNotEmpty) {
+        slots['novelAiKey'] = config.novelAiKey.trim();
+      }
+    } else {
+      for (final k in config.novelAiKeys) {
+        final key = k.apiKey.trim();
+        if (key.isEmpty) continue;
+        if (k.id == NovelAiApiKeyProfile.defaultId) {
+          slots['novelAiKey'] = key;
+        } else {
+          slots['nai:${k.id}'] = key;
+        }
+      }
     }
     if (config.anySearchApiKey.trim().isNotEmpty) {
       slots['anySearchApiKey'] = config.anySearchApiKey.trim();
@@ -561,6 +649,19 @@ abstract final class _CloudSyncProviderCodecs {
     }
 
     putNonEmpty('novelAiKey', bundle['novelAiKey']);
+    final rawNaiKeys = bundle['novelAiApiKeys'];
+    if (rawNaiKeys is Map) {
+      for (final e in rawNaiKeys.entries) {
+        final id = e.key.toString().trim();
+        final val = e.value?.toString().trim() ?? '';
+        if (id.isEmpty || val.isEmpty) continue;
+        if (id == NovelAiApiKeyProfile.defaultId) {
+          slots.putIfAbsent('novelAiKey', () => val);
+        } else {
+          slots['nai:$id'] = val;
+        }
+      }
+    }
     putNonEmpty('anySearchApiKey', bundle['anySearchApiKey']);
     putNonEmpty('semanticEmbeddingApiKey', bundle['semanticEmbeddingApiKey']);
     putNonEmpty('semanticRerankApiKey', bundle['semanticRerankApiKey']);
@@ -596,12 +697,15 @@ abstract final class _CloudSyncProviderCodecs {
   static Map<String, dynamic> buildSecretsBundleFromSlots(
     Map<String, String> slots,
   ) {
+    final extraNaiKeys = <String, String>{};
     final providerKeys = <String, String>{};
     final mcpHeaders = <String, Map<String, String>>{};
     for (final e in slots.entries) {
       final val = e.value.trim();
       if (val.isEmpty) continue;
-      if (e.key.startsWith('llm:')) {
+      if (e.key.startsWith('nai:')) {
+        extraNaiKeys[e.key.substring(4)] = val;
+      } else if (e.key.startsWith('llm:')) {
         providerKeys[e.key.substring(4)] = val;
       } else if (e.key.startsWith('mcp:')) {
         final rest = e.key.substring(4);
@@ -615,6 +719,7 @@ abstract final class _CloudSyncProviderCodecs {
     }
     return {
       'novelAiKey': (slots['novelAiKey'] ?? '').trim(),
+      if (extraNaiKeys.isNotEmpty) 'novelAiApiKeys': extraNaiKeys,
       'anySearchApiKey': (slots['anySearchApiKey'] ?? '').trim(),
       'semanticEmbeddingApiKey': (slots['semanticEmbeddingApiKey'] ?? '')
           .trim(),
@@ -625,33 +730,8 @@ abstract final class _CloudSyncProviderCodecs {
   }
 
   /// 提取待端到端加密的敏感密钥包（仅在开启 E2EE 时经加密后上传，绝不明文落库）
-  static Map<String, dynamic> extractSecretsBundle(AppConfig config) {
-    final providerKeys = <String, String>{};
-    for (final p in config.llmProviders) {
-      if (p.apiKey.trim().isNotEmpty) {
-        providerKeys[p.id] = p.apiKey.trim();
-      }
-    }
-    final mcpHeaders = <String, Map<String, String>>{};
-    for (final s in config.mcpServers) {
-      if (s.transport != McpTransportType.http) continue;
-      final sens = <String, String>{};
-      for (final h in s.headers.entries) {
-        if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
-          sens[h.key] = h.value;
-        }
-      }
-      if (sens.isNotEmpty) mcpHeaders[s.id] = sens;
-    }
-    return {
-      'novelAiKey': config.novelAiKey.trim(),
-      'anySearchApiKey': config.anySearchApiKey.trim(),
-      'semanticEmbeddingApiKey': config.semanticSearch.embeddingApiKey.trim(),
-      'semanticRerankApiKey': config.semanticSearch.rerankApiKey.trim(),
-      'llmProviderApiKeys': providerKeys,
-      'mcpHttpHeaders': mcpHeaders,
-    };
-  }
+  static Map<String, dynamic> extractSecretsBundle(AppConfig config) =>
+      buildSecretsBundleFromSlots(extractSecretSlots(config));
 
   /// 将解密后的密钥包安全合并进本地配置（非空密钥覆盖，空字符串不擦除本机已有密钥）
   static AppConfig applySecretsBundle(
@@ -709,11 +789,64 @@ abstract final class _CloudSyncProviderCodecs {
       ),
     );
 
+    final rawExtraNaiKeys = secrets['novelAiApiKeys'];
+    final extraNaiKeyMap = rawExtraNaiKeys is Map
+        ? {
+            for (final e in rawExtraNaiKeys.entries)
+              if (e.key.toString().trim().isNotEmpty &&
+                  (e.value?.toString().trim().isNotEmpty ?? false))
+                e.key.toString().trim(): e.value.toString().trim(),
+          }
+        : const <String, String>{};
+    final incomingDefaultNaiKey = (secrets['novelAiKey'] as String?)?.trim();
+
+    if (base.novelAiKeys.isNotEmpty || extraNaiKeyMap.isNotEmpty) {
+      final sourceProfiles = base.novelAiKeys.isNotEmpty
+          ? base.novelAiKeys
+          : base.effectiveNovelAiKeys;
+      final updatedProfiles = <NovelAiApiKeyProfile>[];
+      final seenIds = <String>{};
+      for (final p in sourceProfiles) {
+        seenIds.add(p.id);
+        final incoming = p.id == NovelAiApiKeyProfile.defaultId
+            ? incomingDefaultNaiKey
+            : extraNaiKeyMap[p.id];
+        updatedProfiles.add(
+          p.copyWith(apiKey: pickNonEmpty(incoming, p.apiKey)),
+        );
+      }
+      if ((incomingDefaultNaiKey?.isNotEmpty ?? false) &&
+          seenIds.add(NovelAiApiKeyProfile.defaultId)) {
+        updatedProfiles.insert(
+          0,
+          NovelAiApiKeyProfile(
+            id: NovelAiApiKeyProfile.defaultId,
+            apiKey: incomingDefaultNaiKey!,
+          ),
+        );
+      }
+      for (final e in extraNaiKeyMap.entries) {
+        if (seenIds.add(e.key)) {
+          updatedProfiles.add(NovelAiApiKeyProfile(id: e.key, apiKey: e.value));
+        }
+      }
+      return base.copyWith(
+        novelAiKeys: updatedProfiles,
+        activeNovelAiKeyId: base.effectiveActiveNovelAiKeyId.isNotEmpty
+            ? base.effectiveActiveNovelAiKeyId
+            : (updatedProfiles.isNotEmpty ? updatedProfiles.first.id : ''),
+        anySearchApiKey: pickNonEmpty(
+          secrets['anySearchApiKey'] as String?,
+          base.anySearchApiKey,
+        ),
+        llmProviders: nextProviders,
+        mcpServers: nextMcp,
+        semanticSearch: nextSemantic,
+      );
+    }
+
     return base.copyWith(
-      novelAiKey: pickNonEmpty(
-        secrets['novelAiKey'] as String?,
-        base.novelAiKey,
-      ),
+      novelAiKey: pickNonEmpty(incomingDefaultNaiKey, base.novelAiKey),
       anySearchApiKey: pickNonEmpty(
         secrets['anySearchApiKey'] as String?,
         base.anySearchApiKey,

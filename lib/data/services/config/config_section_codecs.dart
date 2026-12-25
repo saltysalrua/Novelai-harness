@@ -224,6 +224,12 @@ abstract final class ConfigSectionCodecs {
 
   static Map<String, Object?> _encodeAppearanceAndGeneration(AppConfig config) {
     return <String, Object?>{
+      ConfigStorageKeys.novelAiKeys: config.novelAiKeys.isEmpty
+          ? null
+          : jsonEncode(config.novelAiKeys.map((k) => k.toJson()).toList()),
+      ConfigStorageKeys.activeNovelAiKeyId: config.novelAiKeys.isEmpty
+          ? null
+          : config.effectiveActiveNovelAiKeyId,
       ConfigStorageKeys.model: config.defaultModel.id,
       ConfigStorageKeys.sampler: config.defaultSampler.id,
       ConfigStorageKeys.noiseSchedule: config.defaultNoiseSchedule.id,

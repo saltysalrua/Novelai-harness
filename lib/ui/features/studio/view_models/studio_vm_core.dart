@@ -70,6 +70,11 @@ mixin _StudioCore on ChangeNotifier {
 
   NaiAccountInfo? _accountInfo;
   bool _isLoadingAccount = false;
+  int _accountRefreshEpoch = 0;
+  final Map<String, NaiAccountInfo> _accountInfoByKeyId = {};
+  final Map<String, String> _accountErrorByKeyId = {};
+  bool _isRefreshingAllAccounts = false;
+  int _refreshAllAccountsEpoch = 0;
   bool _isGenerating = false;
   bool _isRtxUpscaling = false;
   bool _rtxDisposed = false;
@@ -138,6 +143,9 @@ mixin _StudioCore on ChangeNotifier {
   AppConfig get config => _config;
   NaiGenerationParams get params => _params;
   NaiAccountInfo? get accountInfo => _accountInfo;
+  NaiAccountInfo? accountInfoForKey(String keyId) => _accountInfoByKeyId[keyId];
+  String? accountErrorForKey(String keyId) => _accountErrorByKeyId[keyId];
+  bool get isRefreshingAllAccounts => _isRefreshingAllAccounts;
 
   @visibleForTesting
   OpenAiCompatibleProvider? get providerForTesting =>
@@ -362,6 +370,7 @@ mixin _StudioCore on ChangeNotifier {
   Future<void> upscaleSelected();
   Future<void> upscaleRtx(NaiGeneratedImage image);
   Future<void> refreshAccountInfo({bool showError = false});
+  Future<void> refreshAllAccountInfos();
 
   String _noticeSourceTitle(AppNoticeSource source) => switch (source) {
     AppNoticeSource.generation => vmL10n.notificationSourceGeneration,

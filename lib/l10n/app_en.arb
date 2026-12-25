@@ -115,6 +115,21 @@
   "settingsSectionNovelaiService": "NovelAI Service",
   "settingsApiKeyTitle": "NovelAI API Key",
   "settingsApiKeySubtitle": "Official API token (pst-...) for image generation and stamina sync",
+  "settingsAddApiKey": "Add Key",
+  "settingsApiKeyNameHint": "Label (optional)",
+  "settingsApiKeyActiveBadge": "Active",
+  "settingsApiKeyDefaultLabel": "Account {index}",
+  "@settingsApiKeyDefaultLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsApiKeySetActiveTooltip": "Use this key",
+  "settingsApiKeyDeleteTooltip": "Delete key",
+  "settingsFetchAllAccountInfo": "Fetch Points & Stamina",
+  "settingsApiKeyFetchFailed": "Fetch failed",
   "settingsSectionWebSearch": "Web Search",
   "settingsAnySearchKeyTitle": "AnySearch API Key",
   "settingsAnySearchKeySubtitle": "Optional key for the agent web search tools; anonymous access works with lower rate limits",
@@ -999,6 +1014,11 @@
   "dockAiEditing": "AI Editing...",
   "dockInpainting": "Inpainting...",
   "dockRefreshTooltip": "Refresh stamina and points",
+  "dockSwitchApiKeyTooltip": "Switch NovelAI Key",
+  "dockSwitchApiKeyTitle": "Switch Account",
+  "dockRefreshAllAccountsTooltip": "Fetch points & stamina for all keys",
+  "dockManageApiKeys": "Manage API Keys",
+  "dockApiKeyEmptyHint": "No key configured",
   "sidebarTabParameters": "Parameters",
   "sidebarTabInpaint": "Inpaint",
   "sidebarSettingsTooltip": "Global settings (API Key / Storage / LLM)",

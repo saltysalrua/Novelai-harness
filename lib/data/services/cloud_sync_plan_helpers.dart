@@ -172,6 +172,10 @@ String _secretSlotTitle(
   Map<String, String> mcpNamesById,
 ) {
   if (slotKey == 'novelAiKey') return 'NovelAI API Key';
+  if (slotKey.startsWith('nai:')) {
+    final id = slotKey.substring(4);
+    return 'NovelAI API Key · $id';
+  }
   if (slotKey == 'anySearchApiKey') return 'AnySearch API Key';
   if (slotKey == 'semanticEmbeddingApiKey') return '语义检索 Embedding Key';
   if (slotKey == 'semanticRerankApiKey') return '语义重排 Rerank Key';

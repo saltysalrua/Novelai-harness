@@ -580,6 +580,22 @@ class StudioViewModel extends ChangeNotifier
         },
       );
 
+  /// 快捷切换当前激活的 NovelAI API Key 并刷新点数与 V5 体力
+  Future<void> switchNovelAiKey(String keyId) async {
+    final keys = _config.effectiveNovelAiKeys;
+    if (keys.isEmpty || !keys.any((k) => k.id == keyId)) return;
+    if (_config.effectiveActiveNovelAiKeyId == keyId) {
+      if (_accountInfo == null && _config.novelAiKey.trim().isNotEmpty) {
+        await refreshAccountInfo(showError: true);
+      }
+      return;
+    }
+    _accountRefreshEpoch++;
+    await updateConfig(
+      _config.copyWith(novelAiKeys: keys, activeNovelAiKeyId: keyId),
+    );
+  }
+
   /// 保存全局配置
   @override
   Future<void> updateConfig(AppConfig newConfig) async {
@@ -706,10 +722,28 @@ class StudioViewModel extends ChangeNotifier
       }
     }
 
+    final oldKeysById = {
+      for (final k in oldConfig.effectiveNovelAiKeys) k.id: k.apiKey.trim(),
+    };
+    final newKeysById = {
+      for (final k in newConfig.effectiveNovelAiKeys) k.id: k.apiKey.trim(),
+    };
+    _accountInfoByKeyId.removeWhere(
+      (id, _) =>
+          !newKeysById.containsKey(id) || newKeysById[id] != oldKeysById[id],
+    );
+    _accountErrorByKeyId.removeWhere(
+      (id, _) =>
+          !newKeysById.containsKey(id) || newKeysById[id] != oldKeysById[id],
+    );
+
     final keyChanged =
         oldConfig.novelAiKey.trim() != newConfig.novelAiKey.trim();
     if (keyChanged) {
-      _accountInfo = null;
+      final nextActiveId = newConfig.effectiveActiveNovelAiKeyId;
+      _accountInfo = nextActiveId.isNotEmpty
+          ? _accountInfoByKeyId[nextActiveId]
+          : null;
       needsPostSaveNotify = true;
     }
 

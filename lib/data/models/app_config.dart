@@ -4,10 +4,12 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/mobile_dock_config.dart';
+import 'package:novelai_harness/data/models/novelai_api_key_profile.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
 export 'package:novelai_harness/data/models/mobile_dock_config.dart';
+export 'package:novelai_harness/data/models/novelai_api_key_profile.dart';
 
 /// 主题模式偏好 (跟随系统 / 亮色 / 深色)
 ///
@@ -168,6 +170,12 @@ String backgroundModeStorage(AppBackgroundMode mode) => switch (mode) {
 class AppConfig {
   // NovelAI 设置
   final String novelAiKey;
+
+  /// 已保存的多个 NovelAI API Key 账号列表（空列表表示兼容旧单 Key 模式）
+  final List<NovelAiApiKeyProfile> novelAiKeys;
+
+  /// 当前激活的 NovelAI API Key ID（对应 [novelAiKeys] 中某一项的 `id`）
+  final String activeNovelAiKeyId;
 
   /// AnySearch 网络搜索 API Key (可选，空 = 匿名访问限流更低)
   final String anySearchApiKey;
@@ -352,6 +360,29 @@ class AppConfig {
   final List<CustomAgentTool> customTools;
   final List<McpServerConfig> mcpServers;
 
+  /// 当前可用的 NovelAI API Key 列表（兼容旧单 Key 模式）
+  List<NovelAiApiKeyProfile> get effectiveNovelAiKeys {
+    if (novelAiKeys.isNotEmpty) return novelAiKeys;
+    final single = novelAiKey.trim();
+    if (single.isEmpty) return const [];
+    return [
+      NovelAiApiKeyProfile(id: NovelAiApiKeyProfile.defaultId, apiKey: single),
+    ];
+  }
+
+  /// 当前激活的 NovelAI API Key 配置项（未配置时返回 null）
+  NovelAiApiKeyProfile? get activeNovelAiKeyProfile {
+    final list = effectiveNovelAiKeys;
+    if (list.isEmpty) return null;
+    for (final item in list) {
+      if (item.id == activeNovelAiKeyId) return item;
+    }
+    return list.first;
+  }
+
+  /// 当前激活的 NovelAI API Key ID（空串表示尚未配置任何 Key）
+  String get effectiveActiveNovelAiKeyId => activeNovelAiKeyProfile?.id ?? '';
+
   /// 当前激活的 LLM 供应商配置
   LlmProviderConfig get activeLlmProvider {
     final list = llmProviders.isNotEmpty
@@ -399,6 +430,8 @@ class AppConfig {
 
   const AppConfig({
     this.novelAiKey = '',
+    this.novelAiKeys = const [],
+    this.activeNovelAiKeyId = '',
     this.anySearchApiKey = '',
     this.defaultModel = NaiModel.v5Full,
     this.defaultSampler = NaiSampler.kEuler,
@@ -495,6 +528,8 @@ class AppConfig {
 
   AppConfig copyWith({
     String? novelAiKey,
+    List<NovelAiApiKeyProfile>? novelAiKeys,
+    String? activeNovelAiKeyId,
     String? anySearchApiKey,
     NaiModel? defaultModel,
     NaiSampler? defaultSampler,
@@ -585,8 +620,43 @@ class AppConfig {
     var updatedProviders = llmProviders ?? this.llmProviders;
     var targetActiveId = activeLlmProviderId ?? this.activeLlmProviderId;
 
+    var updatedNovelAiKeys = novelAiKeys ?? this.novelAiKeys;
+    var targetActiveNaiKeyId = activeNovelAiKeyId ?? this.activeNovelAiKeyId;
+    var resolvedNovelAiKey = novelAiKey ?? this.novelAiKey;
+
+    if (novelAiKey != null && novelAiKeys == null) {
+      if (updatedNovelAiKeys.isNotEmpty) {
+        final matchIndex = updatedNovelAiKeys.indexWhere(
+          (k) => k.id == targetActiveNaiKeyId,
+        );
+        final idx = matchIndex >= 0 ? matchIndex : 0;
+        updatedNovelAiKeys = [
+          for (var i = 0; i < updatedNovelAiKeys.length; i++)
+            i == idx
+                ? updatedNovelAiKeys[i].copyWith(apiKey: novelAiKey)
+                : updatedNovelAiKeys[i],
+        ];
+        targetActiveNaiKeyId = updatedNovelAiKeys[idx].id;
+      }
+      resolvedNovelAiKey = novelAiKey;
+    } else if (novelAiKeys != null || activeNovelAiKeyId != null) {
+      if (updatedNovelAiKeys.isNotEmpty) {
+        final matched = updatedNovelAiKeys.firstWhere(
+          (k) => k.id == targetActiveNaiKeyId,
+          orElse: () => updatedNovelAiKeys.first,
+        );
+        targetActiveNaiKeyId = matched.id;
+        resolvedNovelAiKey = novelAiKey ?? matched.apiKey;
+      } else if (novelAiKeys != null) {
+        targetActiveNaiKeyId = '';
+        resolvedNovelAiKey = novelAiKey ?? '';
+      }
+    }
+
     return AppConfig(
-      novelAiKey: novelAiKey ?? this.novelAiKey,
+      novelAiKey: resolvedNovelAiKey,
+      novelAiKeys: updatedNovelAiKeys,
+      activeNovelAiKeyId: targetActiveNaiKeyId,
       defaultModel: defaultModel ?? this.defaultModel,
       defaultSampler: defaultSampler ?? this.defaultSampler,
       defaultNoiseSchedule: defaultNoiseSchedule ?? this.defaultNoiseSchedule,

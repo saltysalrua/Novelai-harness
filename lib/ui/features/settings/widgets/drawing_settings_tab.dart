@@ -7,15 +7,21 @@ import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -27,15 +33,44 @@ part 'drawing/drawing_settings_sections.dart';
 /// 绘画设置页内子分段
 enum DrawingSettingsSegment { engine, storage }
 
+/// 单个 NovelAI API Key 在设置页中的点数/体力拉取态（纯视图缓存，不参与配置持久化）
+class NovelAiKeyAccountStatus {
+  final NaiAccountInfo? info;
+  final String? error;
+  final bool isLoading;
+
+  const NovelAiKeyAccountStatus({
+    this.info,
+    this.error,
+    this.isLoading = false,
+  });
+}
+
+/// 单个 NovelAI API Key 设置草稿条目
+class NovelAiKeyDraftEntry {
+  final String id;
+  final TextEditingController nameController;
+  final TextEditingController keyController;
+
+  NovelAiKeyDraftEntry({required this.id, String name = '', String apiKey = ''})
+    : nameController = TextEditingController(text: name),
+      keyController = TextEditingController(text: apiKey);
+
+  NovelAiApiKeyProfile toProfile() => NovelAiApiKeyProfile(
+    id: id,
+    name: nameController.text.trim(),
+    apiKey: keyController.text.trim(),
+  );
+}
+
 /// 绘画设置页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)：
-/// - NovelAI 服务与保护 (API Key / 流式预览 / Opus 免点保护)
+/// - NovelAI 服务与保护 (多 API Key 管理 / 流式预览 / Opus 免点保护)
 /// - 默认生图参数 (模型 / 采样器 / 噪声调度 / 步数 / CFG)
 /// - 本地与扩展引擎 (ComfyUI 模式 / Windows RTX 本地放大倍率)
 /// - 图片存储与导出 (保存目录 / 命名模板 / 自动保存 / 历史持久化)
 class DrawingSettingsDraft implements NotifiableSettingsDraft {
   DrawingSettingsDraft(AppConfig config, {this.onChanged})
-    : naiKeyController = TextEditingController(text: config.novelAiKey),
-      saveDirController = TextEditingController(text: config.saveDirectory),
+    : saveDirController = TextEditingController(text: config.saveDirectory),
       saveTemplateController = TextEditingController(
         text: config.imageSaveTemplate,
       ),
@@ -80,18 +115,36 @@ class DrawingSettingsDraft implements NotifiableSettingsDraft {
       androidGalleryExport = config.androidGalleryExport,
       androidExportTreeUri = config.androidExportTreeUri,
       androidExportFolderName = '' {
+    final initialKeys = config.effectiveNovelAiKeys;
+    if (initialKeys.isEmpty) {
+      _appendNaiKeyEntry(
+        NovelAiKeyDraftEntry(id: NovelAiApiKeyProfile.defaultId),
+      );
+      activeNaiKeyId = NovelAiApiKeyProfile.defaultId;
+    } else {
+      for (final item in initialKeys) {
+        _appendNaiKeyEntry(
+          NovelAiKeyDraftEntry(
+            id: item.id,
+            name: item.name,
+            apiKey: item.apiKey,
+          ),
+        );
+      }
+      activeNaiKeyId = config.effectiveActiveNovelAiKeyId;
+    }
     for (final controller in _textControllers) {
       controller.addListener(notifyChanged);
     }
   }
 
   final VoidCallback? onChanged;
+  int _naiKeySeq = 0;
 
   @override
   void notifyChanged() => onChanged?.call();
 
   List<TextEditingController> get _textControllers => [
-    naiKeyController,
     saveDirController,
     saveTemplateController,
     comfyBaseUrlController,
@@ -100,7 +153,116 @@ class DrawingSettingsDraft implements NotifiableSettingsDraft {
     comfyParamsNodeController,
   ];
 
-  final TextEditingController naiKeyController;
+  final List<NovelAiKeyDraftEntry> naiKeyEntries = [];
+  final Map<String, NovelAiKeyAccountStatus> naiAccountStatuses = {};
+  final ValueNotifier<int> naiKeysRevision = ValueNotifier<int>(0);
+  final Map<String, VoidCallback> _naiKeyClearListeners = {};
+  final List<TextEditingController> _retiredNaiControllers = [];
+  bool isFetchingAllNaiAccounts = false;
+  String activeNaiKeyId = NovelAiApiKeyProfile.defaultId;
+
+  void _appendNaiKeyEntry(NovelAiKeyDraftEntry entry) {
+    void onKeyEdited() {
+      naiAccountStatuses.remove(entry.id);
+      naiKeysRevision.value++;
+    }
+
+    _naiKeyClearListeners[entry.id] = onKeyEdited;
+    entry.nameController.addListener(notifyChanged);
+    entry.keyController.addListener(onKeyEdited);
+    entry.keyController.addListener(notifyChanged);
+    naiKeyEntries.add(entry);
+  }
+
+  void addNaiKey() {
+    final id = 'nai_${DateTime.now().microsecondsSinceEpoch}_${++_naiKeySeq}';
+    _appendNaiKeyEntry(NovelAiKeyDraftEntry(id: id));
+    if (activeNaiKeyId.isEmpty) {
+      activeNaiKeyId = id;
+    }
+    notifyChanged();
+  }
+
+  void selectActiveNaiKey(String id) {
+    if (activeNaiKeyId == id || !naiKeyEntries.any((e) => e.id == id)) return;
+    activeNaiKeyId = id;
+    notifyChanged();
+  }
+
+  void removeNaiKey(String id) {
+    final index = naiKeyEntries.indexWhere((e) => e.id == id);
+    if (index < 0) return;
+    naiAccountStatuses.remove(id);
+    if (naiKeyEntries.length <= 1) {
+      naiKeyEntries.first.nameController.clear();
+      naiKeyEntries.first.keyController.clear();
+      notifyChanged();
+      return;
+    }
+    final removed = naiKeyEntries.removeAt(index);
+    final clearListener = _naiKeyClearListeners.remove(id);
+    removed.nameController.removeListener(notifyChanged);
+    if (clearListener != null) {
+      removed.keyController.removeListener(clearListener);
+    }
+    removed.keyController.removeListener(notifyChanged);
+    _retiredNaiControllers.addAll([
+      removed.nameController,
+      removed.keyController,
+    ]);
+    if (activeNaiKeyId == id) {
+      activeNaiKeyId = naiKeyEntries.first.id;
+    }
+    notifyChanged();
+  }
+
+  /// 生成规范化后的多 Key 保存快照：
+  /// - 全部留空时回退空列表与空 Key；
+  /// - 仅 1 条无备注默认槽位时保持单 Key 形态，零多余 prefs 键；
+  /// - 多条或含自定义备注时完整保存多 Key 列表与激活 ID。
+  ({List<NovelAiApiKeyProfile> profiles, String activeId, String activeKey})
+  buildNovelAiKeySnapshot() {
+    final effective = <NovelAiApiKeyProfile>[
+      for (final entry in naiKeyEntries)
+        if (entry.nameController.text.trim().isNotEmpty ||
+            entry.keyController.text.trim().isNotEmpty)
+          entry.toProfile(),
+    ];
+    if (effective.isEmpty) {
+      return (profiles: const [], activeId: '', activeKey: '');
+    }
+    final active = effective.firstWhere(
+      (p) => p.id == activeNaiKeyId,
+      orElse: () => effective.first,
+    );
+    if (effective.length == 1 &&
+        active.id == NovelAiApiKeyProfile.defaultId &&
+        active.name.isEmpty) {
+      return (profiles: const [], activeId: '', activeKey: active.apiKey);
+    }
+    return (profiles: effective, activeId: active.id, activeKey: active.apiKey);
+  }
+
+  bool isNovelAiKeysDirty(AppConfig base) {
+    final snap = buildNovelAiKeySnapshot();
+    final draftEffective = snap.profiles.isNotEmpty
+        ? snap.profiles
+        : (snap.activeKey.isNotEmpty
+              ? [
+                  NovelAiApiKeyProfile(
+                    id: NovelAiApiKeyProfile.defaultId,
+                    apiKey: snap.activeKey,
+                  ),
+                ]
+              : const <NovelAiApiKeyProfile>[]);
+    final baseEffective = base.effectiveNovelAiKeys;
+    if (!listEquals(draftEffective, baseEffective)) return true;
+    final draftActiveId = snap.profiles.isNotEmpty
+        ? snap.activeId
+        : (snap.activeKey.isNotEmpty ? NovelAiApiKeyProfile.defaultId : '');
+    return draftActiveId != base.effectiveActiveNovelAiKeyId;
+  }
+
   final TextEditingController saveDirController;
   final TextEditingController saveTemplateController;
   final ImageSaveContext _savePreviewContext;
@@ -149,6 +311,22 @@ class DrawingSettingsDraft implements NotifiableSettingsDraft {
   String androidExportFolderName;
 
   void dispose() {
+    naiKeysRevision.dispose();
+    for (final entry in naiKeyEntries) {
+      final clearListener = _naiKeyClearListeners.remove(entry.id);
+      entry.nameController.removeListener(notifyChanged);
+      if (clearListener != null) {
+        entry.keyController.removeListener(clearListener);
+      }
+      entry.keyController.removeListener(notifyChanged);
+      entry.nameController.dispose();
+      entry.keyController.dispose();
+    }
+    _naiKeyClearListeners.clear();
+    for (final controller in _retiredNaiControllers) {
+      controller.dispose();
+    }
+    _retiredNaiControllers.clear();
     for (final controller in _textControllers) {
       controller.removeListener(notifyChanged);
       controller.dispose();
@@ -285,7 +463,10 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _NovelAiSection(draft: draft),
+                            _NovelAiSection(
+                              draft: draft,
+                              controller: _controller,
+                            ),
                             const SizedBox(height: AppSpacing.lg),
                             _DefaultGenerationSection(draft: draft),
                             const SizedBox(height: AppSpacing.lg),

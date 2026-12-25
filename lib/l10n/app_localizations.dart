@@ -632,6 +632,54 @@ abstract class AppLocalizations {
   /// **'官方 API 凭证 (pst-...)，用于图像生成与体力池同步'**
   String get settingsApiKeySubtitle;
 
+  /// No description provided for @settingsAddApiKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加 Key'**
+  String get settingsAddApiKey;
+
+  /// No description provided for @settingsApiKeyNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注名（选填）'**
+  String get settingsApiKeyNameHint;
+
+  /// No description provided for @settingsApiKeyActiveBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前'**
+  String get settingsApiKeyActiveBadge;
+
+  /// No description provided for @settingsApiKeyDefaultLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号 {index}'**
+  String settingsApiKeyDefaultLabel(int index);
+
+  /// No description provided for @settingsApiKeySetActiveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为此 Key'**
+  String get settingsApiKeySetActiveTooltip;
+
+  /// No description provided for @settingsApiKeyDeleteTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 Key'**
+  String get settingsApiKeyDeleteTooltip;
+
+  /// No description provided for @settingsFetchAllAccountInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉取点数与体力'**
+  String get settingsFetchAllAccountInfo;
+
+  /// No description provided for @settingsApiKeyFetchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉取失败'**
+  String get settingsApiKeyFetchFailed;
+
   /// No description provided for @settingsSectionWebSearch.
   ///
   /// In zh, this message translates to:
@@ -4315,6 +4363,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'刷新体力与点数'**
   String get dockRefreshTooltip;
+
+  /// No description provided for @dockSwitchApiKeyTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换 NovelAI Key'**
+  String get dockSwitchApiKeyTooltip;
+
+  /// No description provided for @dockSwitchApiKeyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换账号'**
+  String get dockSwitchApiKeyTitle;
+
+  /// No description provided for @dockRefreshAllAccountsTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键拉取全部账号点数与体力'**
+  String get dockRefreshAllAccountsTooltip;
+
+  /// No description provided for @dockManageApiKeys.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理 API Key'**
+  String get dockManageApiKeys;
+
+  /// No description provided for @dockApiKeyEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未配置 Key'**
+  String get dockApiKeyEmptyHint;
 
   /// No description provided for @sidebarTabParameters.
   ///

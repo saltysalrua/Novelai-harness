@@ -364,12 +364,21 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
   }
 
-  /// 刷新账号与体力信息
+  /// 刷新账号与体力信息（带代次校验，防止快速切换 Key 时旧响应回写覆盖新账号）
   @override
   Future<void> refreshAccountInfo({bool showError = false}) async {
-    if (_config.novelAiKey.trim().isEmpty) {
-      if (_accountInfo != null) {
-        _accountInfo = null;
+    final epoch = ++_accountRefreshEpoch;
+    final activeKeyId = _config.effectiveActiveNovelAiKeyId;
+    final apiKey = _config.novelAiKey.trim();
+    if (apiKey.isEmpty) {
+      final hadState = _accountInfo != null || _isLoadingAccount;
+      _accountInfo = null;
+      _isLoadingAccount = false;
+      if (activeKeyId.isNotEmpty) {
+        _accountInfoByKeyId.remove(activeKeyId);
+        _accountErrorByKeyId.remove(activeKeyId);
+      }
+      if (hadState) {
         notifyListeners();
       }
       return;
@@ -379,12 +388,21 @@ mixin _StudioGenerationMixin on _StudioCore {
     notifyListeners();
 
     try {
-      _accountInfo = await _repository.fetchAccountInfo(
-        apiKey: _config.novelAiKey,
-      );
+      final fetched = await _repository.fetchAccountInfo(apiKey: apiKey);
+      if (_disposed || epoch != _accountRefreshEpoch) return;
+      _accountInfo = fetched;
+      if (activeKeyId.isNotEmpty) {
+        _accountInfoByKeyId[activeKeyId] = fetched;
+        _accountErrorByKeyId.remove(activeKeyId);
+      }
     } catch (e) {
+      if (_disposed || epoch != _accountRefreshEpoch) return;
       if (showError) {
         _accountInfo = null;
+        if (activeKeyId.isNotEmpty) {
+          _accountInfoByKeyId.remove(activeKeyId);
+          _accountErrorByKeyId[activeKeyId] = '$e';
+        }
         reportError(
           vmL10n.vmAccountRefreshFailed('$e'),
           source: AppNoticeSource.account,
@@ -392,8 +410,58 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
       }
     } finally {
-      _isLoadingAccount = false;
-      notifyListeners();
+      if (!_disposed && epoch == _accountRefreshEpoch) {
+        _isLoadingAccount = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// 一键并发拉取全部已保存 NovelAI API Key 的点数与 V5 体力信息
+  @override
+  Future<void> refreshAllAccountInfos() async {
+    final keys = _config.effectiveNovelAiKeys;
+    if (keys.isEmpty) return;
+
+    final epoch = ++_refreshAllAccountsEpoch;
+    _isRefreshingAllAccounts = true;
+    for (final item in keys) {
+      _accountErrorByKeyId.remove(item.id);
+    }
+    notifyListeners();
+
+    try {
+      await Future.wait(
+        keys.map((item) async {
+          final apiKey = item.apiKey.trim();
+          if (apiKey.isEmpty) {
+            _accountInfoByKeyId.remove(item.id);
+            _accountErrorByKeyId.remove(item.id);
+            return;
+          }
+          try {
+            final info = await _repository.fetchAccountInfo(apiKey: apiKey);
+            if (_disposed || epoch != _refreshAllAccountsEpoch) return;
+            _accountInfoByKeyId[item.id] = info;
+            _accountErrorByKeyId.remove(item.id);
+            if (item.id == _config.effectiveActiveNovelAiKeyId) {
+              _accountInfo = info;
+            }
+          } catch (e) {
+            if (_disposed || epoch != _refreshAllAccountsEpoch) return;
+            _accountInfoByKeyId.remove(item.id);
+            _accountErrorByKeyId[item.id] = '$e';
+          }
+          if (!_disposed && epoch == _refreshAllAccountsEpoch) {
+            notifyListeners();
+          }
+        }),
+      );
+    } finally {
+      if (!_disposed && epoch == _refreshAllAccountsEpoch) {
+        _isRefreshingAllAccounts = false;
+        notifyListeners();
+      }
     }
   }
 }

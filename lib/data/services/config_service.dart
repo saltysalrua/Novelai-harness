@@ -121,6 +121,8 @@ abstract class _ConfigServiceCore {
 
     return AppConfig(
       novelAiKey: nai.novelAiKey,
+      novelAiKeys: nai.novelAiKeys,
+      activeNovelAiKeyId: nai.activeNovelAiKeyId,
       anySearchApiKey: nai.anySearchKey,
       imageSaveTemplate:
           prefs.getString(ConfigStorageKeys.imageSaveTemplate) ?? '',
@@ -284,6 +286,8 @@ abstract class _ConfigServiceCore {
   Future<
     ({
       String novelAiKey,
+      List<NovelAiApiKeyProfile> novelAiKeys,
+      String activeNovelAiKeyId,
       String anySearchKey,
       String prefix,
       String suffix,
@@ -303,10 +307,10 @@ abstract class _ConfigServiceCore {
     SharedPreferences prefs, {
     required bool tolerateStorageDirectoryFailure,
   }) async {
-    var naiKey = await _secrets.readOrMigrateSecret(
-      prefs,
-      ConfigStorageKeys.novelAiKey,
-    );
+    final loadedNaiKeys = await _secrets.loadNovelAiKeys(prefs);
+    var naiKey = loadedNaiKeys.activeKey;
+    final novelAiKeys = loadedNaiKeys.profiles;
+    final activeNovelAiKeyId = loadedNaiKeys.activeId;
     final anySearchKey = await _secrets.readOrMigrateSecret(
       prefs,
       ConfigStorageKeys.anySearchApiKey,
@@ -370,6 +374,8 @@ abstract class _ConfigServiceCore {
 
     return (
       novelAiKey: naiKey,
+      novelAiKeys: novelAiKeys,
+      activeNovelAiKeyId: activeNovelAiKeyId,
       anySearchKey: anySearchKey,
       prefix: prefix,
       suffix: suffix,

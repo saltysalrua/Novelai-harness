@@ -115,6 +115,21 @@
   "settingsSectionNovelaiService": "NovelAI 服务",
   "settingsApiKeyTitle": "NovelAI API Key",
   "settingsApiKeySubtitle": "官方 API 凭证 (pst-...)，用于图像生成与体力池同步",
+  "settingsAddApiKey": "添加 Key",
+  "settingsApiKeyNameHint": "备注名（选填）",
+  "settingsApiKeyActiveBadge": "当前",
+  "settingsApiKeyDefaultLabel": "账号 {index}",
+  "@settingsApiKeyDefaultLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsApiKeySetActiveTooltip": "切换为此 Key",
+  "settingsApiKeyDeleteTooltip": "删除 Key",
+  "settingsFetchAllAccountInfo": "拉取点数与体力",
+  "settingsApiKeyFetchFailed": "拉取失败",
   "settingsSectionWebSearch": "网络搜索",
   "settingsAnySearchKeyTitle": "AnySearch API Key",
   "settingsAnySearchKeySubtitle": "可选，用于 Agent 网页搜索工具；未配置时匿名访问，限流较低",
@@ -999,6 +1014,11 @@
   "dockAiEditing": "AI 编辑中...",
   "dockInpainting": "修复中...",
   "dockRefreshTooltip": "刷新体力与点数",
+  "dockSwitchApiKeyTooltip": "切换 NovelAI Key",
+  "dockSwitchApiKeyTitle": "切换账号",
+  "dockRefreshAllAccountsTooltip": "一键拉取全部账号点数与体力",
+  "dockManageApiKeys": "管理 API Key",
+  "dockApiKeyEmptyHint": "未配置 Key",
   "sidebarTabParameters": "参数",
   "sidebarTabInpaint": "修复",
   "sidebarSettingsTooltip": "全局配置 (API Key / 存储 / LLM)",

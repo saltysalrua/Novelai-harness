@@ -30,7 +30,12 @@ class _MobileStageATopBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // 左侧：L1 毛玻璃状态胶囊 (左贴齐，超窄屏自动收缩省略)
-          Flexible(child: _MobileStatusPill(viewModel: viewModel)),
+          Flexible(
+            child: _MobileStatusPill(
+              viewModel: viewModel,
+              onOpenSettings: onOpenSettings,
+            ),
+          ),
           const SizedBox(width: 8),
 
           // 右侧：统一合并毛玻璃胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
@@ -207,8 +212,9 @@ class _MobileStageATopBar extends StatelessWidget {
 /// 移动端 Stage A 顶部左侧状态胶囊 (实时监听模型、预估费用与账号体力 / ComfyUI 状态)
 class _MobileStatusPill extends StatefulWidget {
   final StudioViewModel viewModel;
+  final VoidCallback? onOpenSettings;
 
-  const _MobileStatusPill({required this.viewModel});
+  const _MobileStatusPill({required this.viewModel, this.onOpenSettings});
 
   @override
   State<_MobileStatusPill> createState() => _MobileStatusPillState();
@@ -339,57 +345,105 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
 
         const baseTextStyle = TextStyle(fontSize: 11.5);
 
-        return Tooltip(
-          message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
-          child: AppTactilePressable(
-            tier: AppTactileTier.button,
-            hapticTier: AppHapticTier.light,
-            onTap: isComfy
-                ? viewModel.comfyUi.refreshStatus
-                : viewModel.refreshAccountInfo,
-            child: AppFloatingDock(
-              key: const Key('mobile_status_pill'),
-              surface: AppFloatingDockSurface.glassPill,
-              radius: AppRadius.pill,
-              padding: EdgeInsets.zero,
-              child: SizedBox(
-                height: 36,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6.5,
-                        height: 6.5,
-                        decoration: BoxDecoration(
-                          color: dotColor,
-                          shape: BoxShape.circle,
+        return AppFloatingDock(
+          key: const Key('mobile_status_pill'),
+          surface: AppFloatingDockSurface.glassPill,
+          radius: AppRadius.pill,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            height: 36,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: Tooltip(
+                    message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
+                    child: AppTactilePressable(
+                      tier: AppTactileTier.button,
+                      hapticTier: AppHapticTier.light,
+                      onTap: isComfy
+                          ? viewModel.comfyUi.refreshStatus
+                          : viewModel.refreshAccountInfo,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          11,
+                          0,
+                          isComfy ? 11 : 8,
+                          0,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 6.5,
+                              height: 6.5,
+                              decoration: BoxDecoration(
+                                color: dotColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final chosen = _pickFittingSpans(
+                                    context,
+                                    candidates: spanCandidates,
+                                    baseStyle: baseTextStyle,
+                                    maxWidth: constraints.maxWidth,
+                                  );
+                                  return Text.rich(
+                                    TextSpan(children: chosen),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: baseTextStyle,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final chosen = _pickFittingSpans(
-                              context,
-                              candidates: spanCandidates,
-                              baseStyle: baseTextStyle,
-                              maxWidth: constraints.maxWidth,
-                            );
-                            return Text.rich(
-                              TextSpan(children: chosen),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: baseTextStyle,
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                if (!isComfy) ...[
+                  Center(
+                    child: Container(
+                      width: 1,
+                      height: 15,
+                      color: colors.borderSubtle,
+                    ),
+                  ),
+                  Tooltip(
+                    message: l10n.dockSwitchApiKeyTooltip,
+                    child: AppTactilePressable(
+                      tier: AppTactileTier.button,
+                      hapticTier: AppHapticTier.light,
+                      onTap: () => showNovelAiKeySwitcher(
+                        context,
+                        viewModel: viewModel,
+                        useBottomSheet: true,
+                        onManageApiKeys: widget.onOpenSettings,
+                      ),
+                      child: SizedBox(
+                        key: const Key('mobile_nai_key_switch_button'),
+                        width: 30,
+                        height: 36,
+                        child: Center(
+                          child: Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 15,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         );

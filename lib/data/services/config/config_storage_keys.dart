@@ -1,6 +1,8 @@
 /// `ConfigService` 持久化键常量单一事实源（125 个 SharedPreferences 键与 SecretStore 前缀）。
 abstract final class ConfigStorageKeys {
   static const String novelAiKey = 'novelai_key';
+  static const String novelAiKeys = 'novelai_api_keys_json';
+  static const String activeNovelAiKeyId = 'novelai_active_api_key_id';
   static const String anySearchApiKey = 'anysearch_api_key';
   static const String model = 'novelai_model';
   static const String sampler = 'novelai_sampler';
@@ -172,9 +174,14 @@ abstract final class ConfigStorageKeys {
   static const String customTools = 'agent_custom_tools_json';
   static const String mcpServers = 'agent_mcp_servers_json';
 
+  static const String novelAiKeyItemPrefix = 'novelai_api_key_item_';
   static const String llmProviderApiKeyPrefix = 'novelai_llm_provider_api_key_';
   static const String mcpServerHeadersPrefix = 'novelai_mcp_server_headers_';
   static const String mcpServerEnvPrefix = 'novelai_mcp_server_env_';
+
+  /// 默认槽位复用 `novelai_key` 保持单 Key 零冗余写入，其余多账号槽位按 ID 隔离存储。
+  static String novelAiKeySecretKey(String keyId) =>
+      keyId == 'default' ? novelAiKey : '$novelAiKeyItemPrefix$keyId';
 
   static String llmProviderApiKeySecretKey(String providerId) =>
       '$llmProviderApiKeyPrefix$providerId';

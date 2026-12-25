@@ -6,6 +6,7 @@ import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/preset_transfer_service.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
@@ -21,6 +22,7 @@ class SettingsController {
     LlmModelFetcher? modelFetcher,
     ModelsDevCatalog? modelsDevCatalog,
     MediaStoreService? mediaStoreService,
+    NovelAiService? novelAiService,
     TagDictionaryService? tagDictionaryService,
     TagDictionaryUpdateService? tagDictionaryUpdateService,
   }) : _danbooruVectorIndexService =
@@ -31,6 +33,8 @@ class SettingsController {
        _ownsModelFetcher = modelFetcher == null,
        _modelsDevCatalog = modelsDevCatalog ?? ModelsDevCatalog.instance,
        _mediaStoreService = mediaStoreService ?? MediaStoreService.instance,
+       _novelAiService = novelAiService ?? NovelAiService(),
+       _ownsNovelAiService = novelAiService == null,
        _tagDictionaryService =
            tagDictionaryService ?? TagDictionaryService.instance,
        _tagDictionaryUpdateService =
@@ -43,6 +47,8 @@ class SettingsController {
   final bool _ownsModelFetcher;
   final ModelsDevCatalog _modelsDevCatalog;
   final MediaStoreService _mediaStoreService;
+  final NovelAiService _novelAiService;
+  final bool _ownsNovelAiService;
   final TagDictionaryService _tagDictionaryService;
   final TagDictionaryUpdateService _tagDictionaryUpdateService;
 
@@ -132,6 +138,13 @@ class SettingsController {
   }) => _tagDictionaryUpdateService.updateNow(onStatus: onStatus);
 
   // ---------------------------------------------------------------------------
+  // NovelAI 账号点数与体力查询
+  // ---------------------------------------------------------------------------
+
+  Future<NaiAccountInfo> fetchNovelAiAccountInfo(String apiKey) =>
+      _novelAiService.fetchAccountInfo(apiKey: apiKey);
+
+  // ---------------------------------------------------------------------------
   // Agent 预设 JSON 导入/导出
   // ---------------------------------------------------------------------------
 
@@ -151,6 +164,9 @@ class SettingsController {
   void dispose() {
     if (_ownsModelFetcher) {
       _modelFetcher.close();
+    }
+    if (_ownsNovelAiService) {
+      _novelAiService.close();
     }
   }
 }

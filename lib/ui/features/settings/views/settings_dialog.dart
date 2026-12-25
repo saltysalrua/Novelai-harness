@@ -594,8 +594,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   bool _isDrawingDirty(AppConfig base) {
-    return _drawingDraft.naiKeyController.text.trim() !=
-            base.novelAiKey.trim() ||
+    return _drawingDraft.isNovelAiKeysDirty(base) ||
         _drawingDraft.saveDirController.text.trim() !=
             base.saveDirectory.trim() ||
         _drawingDraft.saveTemplateController.text.trim() !=
@@ -820,8 +819,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _modelsDraft.syncFromForm();
     _presetsDraft.syncFromForm();
 
+    final naiKeySnap = _drawingDraft.buildNovelAiKeySnapshot();
     final newConfig = widget.viewModel.config.copyWith(
-      novelAiKey: _drawingDraft.naiKeyController.text.trim(),
+      novelAiKey: naiKeySnap.activeKey,
+      novelAiKeys: naiKeySnap.profiles,
+      activeNovelAiKeyId: naiKeySnap.activeId,
       anySearchApiKey: _assistantRuntimeDraft.anySearchKeyController.text
           .trim(),
       saveDirectory: _drawingDraft.saveDirController.text.trim(),

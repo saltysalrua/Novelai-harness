@@ -23,6 +23,7 @@ class StudioWideLayout extends StatelessWidget {
   final VoidCallback onExitLibrary;
   final VoidCallback onEscape;
   final VoidCallback onChatOverlayViewChanged;
+  final VoidCallback? onOpenApiKeySettings;
 
   const StudioWideLayout({
     super.key,
@@ -33,6 +34,7 @@ class StudioWideLayout extends StatelessWidget {
     required this.onExitLibrary,
     required this.onEscape,
     required this.onChatOverlayViewChanged,
+    this.onOpenApiKeySettings,
   });
 
   @override
@@ -47,11 +49,15 @@ class StudioWideLayout extends StatelessWidget {
             trailing: StudioStatusStrip(
               viewModel: viewModel,
               variant: StudioStatusStripVariant.titleBar,
+              onOpenApiKeySettings: onOpenApiKeySettings,
             ),
             onCloseWindow: viewModel.closeWindow,
           )
         else
-          _MacOsTitleBarTrailingBridge(viewModel: viewModel),
+          _MacOsTitleBarTrailingBridge(
+            viewModel: viewModel,
+            onOpenApiKeySettings: onOpenApiKeySettings,
+          ),
 
         // 主体区域：最左侧导航栏 + 主工作台/全屏词库覆盖视图
         // 进入设置页时随路由 secondaryAnimation 与设置侧栏/卡片同频退让和归位，顶栏保持静止。
@@ -227,8 +233,12 @@ class _StudioWideSecondaryTransitionState
 /// 此桥接件在宽屏挂载期间通过 [AppTitleBarTrailingController] 注入状态胶囊，卸载时自动清理。
 class _MacOsTitleBarTrailingBridge extends StatefulWidget {
   final StudioViewModel viewModel;
+  final VoidCallback? onOpenApiKeySettings;
 
-  const _MacOsTitleBarTrailingBridge({required this.viewModel});
+  const _MacOsTitleBarTrailingBridge({
+    required this.viewModel,
+    this.onOpenApiKeySettings,
+  });
 
   @override
   State<_MacOsTitleBarTrailingBridge> createState() =>
@@ -249,18 +259,21 @@ class _MacOsTitleBarTrailingBridgeState
   @override
   void didUpdateWidget(covariant _MacOsTitleBarTrailingBridge oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.viewModel, widget.viewModel)) {
+    if (!identical(oldWidget.viewModel, widget.viewModel) ||
+        oldWidget.onOpenApiKeySettings != widget.onOpenApiKeySettings) {
       _publishTrailing();
     }
   }
 
   void _publishTrailing() {
     final vm = widget.viewModel;
+    final onOpenSettings = widget.onOpenApiKeySettings;
     Widget builder(BuildContext _) => _disposed
         ? const SizedBox.shrink()
         : StudioStatusStrip(
             viewModel: vm,
             variant: StudioStatusStripVariant.titleBar,
+            onOpenApiKeySettings: onOpenSettings,
           );
     _registeredBuilder = builder;
     WidgetsBinding.instance.addPostFrameCallback((_) {

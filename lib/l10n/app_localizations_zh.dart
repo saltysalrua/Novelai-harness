@@ -292,6 +292,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsApiKeySubtitle => '官方 API 凭证 (pst-...)，用于图像生成与体力池同步';
 
   @override
+  String get settingsAddApiKey => '添加 Key';
+
+  @override
+  String get settingsApiKeyNameHint => '备注名（选填）';
+
+  @override
+  String get settingsApiKeyActiveBadge => '当前';
+
+  @override
+  String settingsApiKeyDefaultLabel(int index) {
+    return '账号 $index';
+  }
+
+  @override
+  String get settingsApiKeySetActiveTooltip => '切换为此 Key';
+
+  @override
+  String get settingsApiKeyDeleteTooltip => '删除 Key';
+
+  @override
+  String get settingsFetchAllAccountInfo => '拉取点数与体力';
+
+  @override
+  String get settingsApiKeyFetchFailed => '拉取失败';
+
+  @override
   String get settingsSectionWebSearch => '网络搜索';
 
   @override
@@ -2267,6 +2293,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dockRefreshTooltip => '刷新体力与点数';
+
+  @override
+  String get dockSwitchApiKeyTooltip => '切换 NovelAI Key';
+
+  @override
+  String get dockSwitchApiKeyTitle => '切换账号';
+
+  @override
+  String get dockRefreshAllAccountsTooltip => '一键拉取全部账号点数与体力';
+
+  @override
+  String get dockManageApiKeys => '管理 API Key';
+
+  @override
+  String get dockApiKeyEmptyHint => '未配置 Key';
 
   @override
   String get sidebarTabParameters => '参数';
