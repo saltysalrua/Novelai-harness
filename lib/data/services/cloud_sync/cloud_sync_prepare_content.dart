@@ -42,7 +42,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
     final localEntryById = <String, PromptComboEntry>{};
     final localRecById = <String, RemotePromptEntryRecord>{};
-    final currentDigests = <String, String>{};
+    final localJsonById = <String, Object?>{};
     for (final entry in localEntries) {
       localEntryById[entry.id] = entry;
       final rec = RemotePromptEntryRecord.fromLocalEntry(
@@ -52,10 +52,20 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         pathHashes: localPathHashes,
       );
       localRecById[entry.id] = rec;
-      currentDigests[entry.id] = CloudSyncCodecs.stableJsonDigest(rec.toJson());
+      localJsonById[entry.id] = rec.toJson();
     }
+    final currentDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync(
+      localJsonById,
+    );
 
     final remoteById = {for (final r in remoteRecords) r.id: r};
+    final remoteJsonById = <String, Object?>{
+      for (final r in remoteRecords)
+        if (!r.isDeleted) r.id: r.toJson(),
+    };
+    final remoteDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync(
+      remoteJsonById,
+    );
     final allIds = <String>{
       ...localRecById.keys,
       ...legacyState.tombstones.keys,
@@ -105,7 +115,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       }
 
       final remoteDigest = remote != null && !remote.isDeleted
-          ? CloudSyncCodecs.stableJsonDigest(remote.toJson())
+          ? remoteDigests[id]
           : null;
       final outcome = _classifyThreeWay(
         mode: mode,
@@ -291,21 +301,14 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
     String? wmHash;
     String? wmExt;
-    CloudPendingBlob? wmBlob;
     final wmPath = localConfig.watermarkConfig.imagePath?.trim();
     if (wmPath != null && wmPath.isNotEmpty && File(wmPath).existsSync()) {
       try {
         final bytes = await File(wmPath).readAsBytes();
         if (bytes.isNotEmpty &&
             bytes.length <= CloudSyncService._maxBlobBytes) {
-          wmHash = CloudSyncCodecs.sha256Bytes(bytes);
+          wmHash = await CloudSyncCodecs.sha256BytesAsync(bytes);
           wmExt = CloudSyncService._detectExt(bytes, p.extension(wmPath));
-          wmBlob = CloudPendingBlob(
-            hash: wmHash,
-            bytes: bytes,
-            ext: wmExt,
-            mimeType: CloudSyncService._mimeFromExt(wmExt),
-          );
         }
       } catch (error, stackTrace) {
         DiagnosticLogger.logError(
@@ -322,16 +325,30 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       watermarkImageHash: wmHash,
       watermarkImageExt: wmExt,
     );
-    final localDigest = CloudSyncCodecs.stableJsonDigest(localPayload);
-    final prevDigest = (state.pushedDocDigests[scopeId] ?? const {})['main'];
-    final localChanged = prevDigest != localDigest;
-    final localUpdatedAt = localChanged
-        ? nowUtc
-        : (DateTime.tryParse(
-                state.pushedDocUpdatedAt['$scopeId:main'] ?? '',
-              )?.toUtc() ??
-              state.lastSyncAt ??
-              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true));
+    final prevDigests = Map<String, String>.from(
+      state.pushedDocDigests[scopeId] ?? const {},
+    );
+    final snapshotBuilder = _LocalDocSnapshotBuilder(
+      scopeId: scopeId,
+      prevDigests: prevDigests,
+      state: state,
+      nowUtc: nowUtc,
+    );
+    final localSnap = snapshotBuilder.addDoc(
+      docKey: 'main',
+      payload: localPayload,
+      blobHashes: wmHash != null ? [wmHash] : const [],
+      isFactoryDefault: CloudSyncCodecs.isFactoryDefaultPreferences(
+        localPayload,
+      ),
+      fallbackWhenUnchanged: DateTime.fromMillisecondsSinceEpoch(
+        0,
+        isUtc: true,
+      ),
+    );
+    final localDigest = localSnap.digest;
+    final localUpdatedAt = localSnap.record.updatedAt;
+    final prevDigest = prevDigests['main'];
     final remoteDigest = remoteDoc != null && !remoteDoc.isDeleted
         ? CloudSyncCodecs.stableJsonDigest(remoteDoc.payload)
         : null;
@@ -341,8 +358,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       usedCursor: prevCursor != null && prevCursor > 0,
       hasLocal: true,
       localDigest: localDigest,
-      isLocalFactoryDefault: CloudSyncCodecs.isFactoryDefaultPreferences(
-        localPayload,
+      isLocalFactoryDefault: snapshotBuilder.factoryDefaultKeys.contains(
+        'main',
       ),
       hasRemote: remoteDoc != null,
       remoteDigest: remoteDigest,
@@ -365,12 +382,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       );
       preparedItem = _PreparedDocItem(
         docKey: 'main',
-        localDoc: CloudSyncDocumentRecord(
-          docKey: 'main',
-          payload: localPayload,
-          blobHashes: wmHash != null ? [wmHash] : const [],
-          updatedAt: localUpdatedAt,
-        ),
+        localDoc: localSnap.record,
         localDigest: localDigest,
         remoteDoc: remoteDoc,
         diffItem: CloudSyncDiffItem(
@@ -401,7 +413,6 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       wmHash: wmHash,
       wmExt: wmExt,
       wmPath: wmPath,
-      wmBlob: wmBlob,
       remoteDoc: remoteDoc,
       item: preparedItem,
     );
@@ -423,151 +434,53 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final prevDigests = Map<String, String>.from(
       state.pushedDocDigests[scopeId] ?? const {},
     );
-    final localDocs = <String, CloudSyncDocumentRecord>{};
-    final currentDigests = <String, String>{};
+    final builder = _LocalDocSnapshotBuilder(
+      scopeId: scopeId,
+      prevDigests: prevDigests,
+      state: state,
+      nowUtc: nowUtc,
+    );
 
     for (final preset in localConfig.presets) {
       if (preset.isBuiltin) continue;
-      final key = 'preset:${preset.id}';
-      final payload = preset.toJson();
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
-      );
-      currentDigests[key] = digest;
+      builder.addDoc(docKey: 'preset:${preset.id}', payload: preset.toJson());
     }
-
     for (final tool in localConfig.customTools) {
-      final key = 'tool:${tool.name}';
-      final payload = tool.toJson();
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
-      );
-      currentDigests[key] = digest;
+      builder.addDoc(docKey: 'tool:${tool.name}', payload: tool.toJson());
     }
 
     final preparedSkillFingerprints = <String, SkillResourceFingerprint>{};
     final skillResourceSourcesByHash =
         <String, ({Skill skill, String relPath, String ext})>{};
-
     for (final skill in localConfig.customSkills) {
       if (skill.isBuiltin) continue;
-      final key = 'skill:${skill.id}';
-      final resourceHashes = <String, String>{};
-      if (skillPkgSvc != null &&
-          skill.packageId != null &&
-          skill.resourcePaths.isNotEmpty) {
-        for (final relPath in skill.resourcePaths) {
-          try {
-            final fpKey = '${skill.packageId}::$relPath';
-            final stat = await skillPkgSvc.statResource(skill, relPath);
-            String? hash;
-            if (stat != null &&
-                stat.size > 0 &&
-                stat.size <= CloudSyncService._maxBlobBytes) {
-              final modMs = stat.modified.toUtc().millisecondsSinceEpoch;
-              final cached = state.skillResourceFingerprints[fpKey];
-              if (cached != null &&
-                  cached.matches(sizeBytes: stat.size, modifiedMs: modMs)) {
-                hash = cached.sha256;
-                preparedSkillFingerprints[fpKey] = cached;
-              } else {
-                final bytes = await skillPkgSvc.readResource(skill, relPath);
-                if (bytes.isNotEmpty &&
-                    bytes.length <= CloudSyncService._maxBlobBytes) {
-                  hash = CloudSyncCodecs.sha256Bytes(bytes);
-                  preparedSkillFingerprints[fpKey] = SkillResourceFingerprint(
-                    sizeBytes: stat.size,
-                    modifiedMs: modMs,
-                    sha256: hash,
-                  );
-                }
-              }
-            } else if (stat == null) {
-              final bytes = await skillPkgSvc.readResource(skill, relPath);
-              if (bytes.isNotEmpty &&
-                  bytes.length <= CloudSyncService._maxBlobBytes) {
-                hash = CloudSyncCodecs.sha256Bytes(bytes);
-              }
-            }
-            if (hash != null) {
-              resourceHashes[relPath] = hash;
-              final ext = p
-                  .extension(relPath)
-                  .replaceAll('.', '')
-                  .toLowerCase();
-              skillResourceSourcesByHash.putIfAbsent(
-                hash,
-                () => (
-                  skill: skill,
-                  relPath: relPath,
-                  ext: ext.isNotEmpty ? ext : 'bin',
-                ),
-              );
-            }
-          } catch (error, stackTrace) {
-            DiagnosticLogger.logError(
-              scope: 'CloudSyncPrepareContent',
-              operation: 'prepareSkillResourceForSync',
-              error: error,
-              stackTrace: stackTrace,
-            );
-          }
-        }
-      }
-      final payload = CloudSyncCodecs.encodeCustomSkillDoc(
-        skill,
-        resourceBlobHashes: resourceHashes,
+      final resourceHashes = await _prepareSkillResources(
+        skill: skill,
+        skillPkgSvc: skillPkgSvc,
+        state: state,
+        preparedFingerprints: preparedSkillFingerprints,
+        sourcesByHash: skillResourceSourcesByHash,
       );
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
+      builder.addDoc(
+        docKey: 'skill:${skill.id}',
+        payload: CloudSyncCodecs.encodeCustomSkillDoc(
+          skill,
+          resourceBlobHashes: resourceHashes,
+        ),
         blobHashes: resourceHashes.values.toSet().toList(growable: false),
-        updatedAt: ts,
       );
-      currentDigests[key] = digest;
     }
 
     final effectiveTombs = Map<String, DateTime>.from(
       state.scopeTombstones[scopeId] ?? const {},
     );
     for (final prevKey in prevDigests.keys) {
-      if (!localDocs.containsKey(prevKey) &&
+      if (!builder.localDocs.containsKey(prevKey) &&
           !effectiveTombs.containsKey(prevKey)) {
         effectiveTombs[prevKey] = nowUtc;
       }
     }
-    for (final activeKey in localDocs.keys) {
+    for (final activeKey in builder.localDocs.keys) {
       effectiveTombs.remove(activeKey);
     }
 
@@ -577,86 +490,164 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       usedCursor: usedCursor,
       remoteRev: remoteRev,
       prevCursor: prevCursor,
-      localDocs: localDocs,
-      currentDigests: currentDigests,
+      localDocs: builder.localDocs,
+      currentDigests: builder.currentDigests,
       prevDigests: prevDigests,
       baseTombstones: effectiveTombs,
       remoteDocs: remoteDocs,
       skillResourceFingerprints: preparedSkillFingerprints,
       skillResourceSourcesByHash: skillResourceSourcesByHash,
-      describeItem: (key, local, remote) {
-        final activeRemote = (remote != null && !remote.isDeleted)
-            ? remote
-            : null;
-        if (key.startsWith('preset:')) {
-          final name =
-              (local?.payload['name'] as String?) ??
-              (activeRemote?.payload['name'] as String?) ??
-              key.substring(7);
-          return (
-            title: name,
-            subtitle: 'Agent 自定义预设',
-            localSummary: local != null
-                ? '提示词 ${(local.payload['systemPrompt'] as String? ?? '').length} 字'
-                : null,
-            remoteSummary: activeRemote != null
-                ? '提示词 ${(activeRemote.payload['systemPrompt'] as String? ?? '').length} 字'
-                : null,
-            fieldDiffs: CloudSyncCodecs.diffAgentPreset(
-              local?.payload,
-              activeRemote?.payload,
-            ),
-          );
-        }
-        if (key.startsWith('tool:')) {
-          final name =
-              (local?.payload['label'] as String?) ??
-              (activeRemote?.payload['label'] as String?) ??
-              key.substring(5);
-          return (
-            title: name,
-            subtitle: '自定义工具',
-            localSummary: local != null
-                ? (local.payload['name'] as String?)
-                : null,
-            remoteSummary: activeRemote != null
-                ? (activeRemote.payload['name'] as String?)
-                : null,
-            fieldDiffs: CloudSyncCodecs.diffCustomTool(
-              local?.payload,
-              activeRemote?.payload,
-            ),
-          );
-        }
-        final name =
-            (local?.payload['name'] as String?) ??
-            (activeRemote?.payload['name'] as String?) ??
-            key.replaceFirst('skill:', '');
-        return (
-          title: name,
-          subtitle: '自定义技能包',
-          localSummary: local != null
-              ? '${local.blobHashes.length} 个资源文件'
-              : null,
-          remoteSummary: activeRemote != null
-              ? '${activeRemote.blobHashes.length} 个资源文件'
-              : null,
-          fieldDiffs: CloudSyncCodecs.diffCustomSkill(
-            local?.payload,
-            activeRemote?.payload,
-          ),
-        );
-      },
+      describeItem: _describeAgentBundleItem,
     );
   }
 
-  _PreparedUsageLedgerScope _prepareUsageLedgerScope({
+  Future<Map<String, String>> _prepareSkillResources({
+    required Skill skill,
+    required SkillPackageService? skillPkgSvc,
+    required CloudSyncState state,
+    required Map<String, SkillResourceFingerprint> preparedFingerprints,
+    required Map<String, ({Skill skill, String relPath, String ext})>
+    sourcesByHash,
+  }) async {
+    final resourceHashes = <String, String>{};
+    if (skillPkgSvc == null ||
+        skill.packageId == null ||
+        skill.resourcePaths.isEmpty) {
+      return resourceHashes;
+    }
+    for (final relPath in skill.resourcePaths) {
+      try {
+        final fpKey = '${skill.packageId}::$relPath';
+        final stat = await skillPkgSvc.statResource(skill, relPath);
+        String? hash;
+        if (stat != null &&
+            stat.size > 0 &&
+            stat.size <= CloudSyncService._maxBlobBytes) {
+          final modMs = stat.modified.toUtc().millisecondsSinceEpoch;
+          final cached = state.skillResourceFingerprints[fpKey];
+          if (cached != null &&
+              cached.matches(sizeBytes: stat.size, modifiedMs: modMs)) {
+            hash = cached.sha256;
+            preparedFingerprints[fpKey] = cached;
+          } else {
+            final bytes = await skillPkgSvc.readResource(skill, relPath);
+            if (bytes.isNotEmpty &&
+                bytes.length <= CloudSyncService._maxBlobBytes) {
+              hash = await CloudSyncCodecs.sha256BytesAsync(bytes);
+              preparedFingerprints[fpKey] = SkillResourceFingerprint(
+                sizeBytes: stat.size,
+                modifiedMs: modMs,
+                sha256: hash,
+              );
+            }
+          }
+        } else if (stat == null) {
+          final bytes = await skillPkgSvc.readResource(skill, relPath);
+          if (bytes.isNotEmpty &&
+              bytes.length <= CloudSyncService._maxBlobBytes) {
+            hash = await CloudSyncCodecs.sha256BytesAsync(bytes);
+          }
+        }
+        if (hash != null) {
+          resourceHashes[relPath] = hash;
+          final ext = p.extension(relPath).replaceAll('.', '').toLowerCase();
+          sourcesByHash.putIfAbsent(
+            hash,
+            () => (
+              skill: skill,
+              relPath: relPath,
+              ext: ext.isNotEmpty ? ext : 'bin',
+            ),
+          );
+        }
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncPrepareContent',
+          operation: 'prepareSkillResourceForSync',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    return resourceHashes;
+  }
+
+  ({
+    String title,
+    String subtitle,
+    String? localSummary,
+    String? remoteSummary,
+    List<CloudSyncFieldDiff> fieldDiffs,
+  })
+  _describeAgentBundleItem(
+    String key,
+    CloudSyncDocumentRecord? local,
+    CloudSyncDocumentRecord? remote,
+  ) {
+    final activeRemote = (remote != null && !remote.isDeleted) ? remote : null;
+    if (key.startsWith('preset:')) {
+      final name =
+          (local?.payload['name'] as String?) ??
+          (activeRemote?.payload['name'] as String?) ??
+          key.substring(7);
+      return (
+        title: name,
+        subtitle: 'Agent 自定义预设',
+        localSummary: local != null
+            ? '提示词 ${(local.payload['systemPrompt'] as String? ?? '').length} 字'
+            : null,
+        remoteSummary: activeRemote != null
+            ? '提示词 ${(activeRemote.payload['systemPrompt'] as String? ?? '').length} 字'
+            : null,
+        fieldDiffs: CloudSyncCodecs.diffAgentPreset(
+          local?.payload,
+          activeRemote?.payload,
+        ),
+      );
+    }
+    if (key.startsWith('tool:')) {
+      final name =
+          (local?.payload['label'] as String?) ??
+          (activeRemote?.payload['label'] as String?) ??
+          key.substring(5);
+      return (
+        title: name,
+        subtitle: '自定义工具',
+        localSummary: local != null ? (local.payload['name'] as String?) : null,
+        remoteSummary: activeRemote != null
+            ? (activeRemote.payload['name'] as String?)
+            : null,
+        fieldDiffs: CloudSyncCodecs.diffCustomTool(
+          local?.payload,
+          activeRemote?.payload,
+        ),
+      );
+    }
+    final name =
+        (local?.payload['name'] as String?) ??
+        (activeRemote?.payload['name'] as String?) ??
+        key.replaceFirst('skill:', '');
+    return (
+      title: name,
+      subtitle: '自定义技能包',
+      localSummary: local != null ? '${local.blobHashes.length} 个资源文件' : null,
+      remoteSummary: activeRemote != null
+          ? '${activeRemote.blobHashes.length} 个资源文件'
+          : null,
+      fieldDiffs: CloudSyncCodecs.diffCustomSkill(
+        local?.payload,
+        activeRemote?.payload,
+      ),
+    );
+  }
+
+  Future<_PreparedUsageLedgerScope> _prepareUsageLedgerScope({
     required PromptLibrarySyncMode mode,
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required UsageLedgerService ledger,
     required CloudSyncState state,
-  }) {
+  }) async {
     final scopeId = CloudSyncScope.usageLedger.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
@@ -668,6 +659,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final inlineRemote = <String, Map<String, dynamic>>{};
     final blobRemote = <String, CloudSyncDocumentRecord>{};
     final remoteDigests = <String, String>{};
+    final remoteInlineDigestInputs = <String, Object?>{};
     for (final doc in remoteDocs) {
       if (doc.isDeleted || !doc.docKey.startsWith('month:')) continue;
       final month = doc.docKey.substring('month:'.length);
@@ -679,11 +671,20 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         blobRemote[month] = doc;
       } else {
         inlineRemote[month] = doc.payload;
-        remoteDigests[doc.docKey] = CloudSyncCodecs.stableJsonDigest(
-          doc.payload,
-        );
+        remoteInlineDigestInputs[doc.docKey] = doc.payload;
       }
     }
+    if (remoteInlineDigestInputs.isNotEmpty) {
+      remoteDigests.addAll(
+        await CloudSyncCodecs.stableJsonDigestBatchAsync(
+          remoteInlineDigestInputs,
+        ),
+      );
+    }
+
+    final localDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync({
+      for (final entry in localBuckets.entries) entry.key: entry.value,
+    });
 
     final allMonths = <String>{
       ...localBuckets.keys,
@@ -695,9 +696,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     for (final month in allMonths) {
       final key = 'month:$month';
       final local = localBuckets[month];
-      final localDigest = local != null
-          ? CloudSyncCodecs.stableJsonDigest(local)
-          : null;
+      final localDigest = localDigests[month];
       final rInline = inlineRemote[month];
       final rBlob = blobRemote[month];
       final hasRemote = rInline != null || rBlob != null;

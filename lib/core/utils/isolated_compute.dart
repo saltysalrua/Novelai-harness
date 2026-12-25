@@ -2,11 +2,16 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 /// Base64 后台 Isolate 编码字节阈值 (低于此值直接在当前线程同步编码，避免小消息 isolate 调度开销)
 const int kIsolateBase64ThresholdBytes = 64 * 1024;
 
-/// JSON 后台 Isolate 序列化估算字节阈值 (纯文本短消息同步序列化，含大图/多模态数据时切到后台线程)
+/// JSON 后台 Isolate 序列化/反序列化估算字节阈值 (纯文本短消息同步处理，含大图/多模态数据时切到后台线程)
 const int kIsolateJsonThresholdBytes = 64 * 1024;
+
+/// SHA-256 后台 Isolate 计算字节阈值 (小缓冲同步哈希，大文件/大 Blob 自动卸载到后台线程)
+const int kIsolateSha256ThresholdBytes = 64 * 1024;
 
 /// 统一的纯 Dart 后台 Isolate 编排入口 (零 package:flutter/ 依赖)
 ///
@@ -42,6 +47,11 @@ String _base64EncodeWorker(IsolateBytes payload) =>
     base64Encode(payload.materialize());
 
 String _jsonEncodeWorker(Object? value) => jsonEncode(value);
+
+Object? _jsonDecodeWorker(String source) => jsonDecode(source);
+
+String _sha256BytesWorker(IsolateBytes payload) =>
+    sha256.convert(payload.materialize()).toString();
 
 /// 按阈值决定同步或后台 Isolate 执行 Base64 编码，避免大图片阻塞 UI 帧。
 Future<String> base64EncodeIsolated(
@@ -96,10 +106,34 @@ int estimateJsonEncodedSize(Object? value, {required int limit}) {
 Future<String> jsonEncodeIsolated(
   Object? object, {
   int thresholdBytes = kIsolateJsonThresholdBytes,
-}) {
+}) async {
   if (thresholdBytes > 0 &&
       estimateJsonEncodedSize(object, limit: thresholdBytes) < thresholdBytes) {
-    return Future<String>.value(jsonEncode(object));
+    return jsonEncode(object);
   }
   return runIsolated(_jsonEncodeWorker, object);
+}
+
+/// 按阈值决定同步或后台 Isolate 执行 JSON 反序列化：
+/// 小响应零 isolate 开销，大体积云同步 pull 响应自动卸载到后台线程。
+Future<Object?> jsonDecodeIsolated(
+  String source, {
+  int thresholdBytes = kIsolateJsonThresholdBytes,
+}) async {
+  if (thresholdBytes > 0 && source.length < thresholdBytes) {
+    return jsonDecode(source);
+  }
+  return runIsolated(_jsonDecodeWorker, source);
+}
+
+/// 按阈值决定同步或后台 Isolate 计算 SHA-256 十六进制摘要：
+/// 大字节块通过 [IsolateBytes] 常数时间跨线程传递，避免阻塞 UI 帧。
+Future<String> sha256BytesIsolated(
+  Uint8List bytes, {
+  int thresholdBytes = kIsolateSha256ThresholdBytes,
+}) {
+  if (thresholdBytes > 0 && bytes.length < thresholdBytes) {
+    return Future<String>.value(sha256.convert(bytes).toString());
+  }
+  return runIsolated(_sha256BytesWorker, IsolateBytes(bytes));
 }

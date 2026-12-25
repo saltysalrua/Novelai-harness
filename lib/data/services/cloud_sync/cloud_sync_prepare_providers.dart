@@ -2,6 +2,16 @@ part of '../cloud_sync_service.dart';
 
 /// 阶段一预览作用域准备：供应商档案与 E2EE 逐槽位密钥
 extension _CloudSyncPrepareProvidersExt on CloudSyncService {
+  static final String _defaultSemanticSearchDigest =
+      CloudSyncCodecs.stableJsonDigest(
+        const AppConfig().semanticSearch.toPublicJson(),
+      );
+
+  static final String _defaultProviderSelectionDigest =
+      CloudSyncCodecs.stableJsonDigest(
+        CloudSyncCodecs.extractProviderSelection(const AppConfig()),
+      );
+
   Future<_PreparedProviderProfilesScope> _prepareProviderProfilesScope({
     required CloudSyncConfig config,
     required PromptLibrarySyncMode mode,
@@ -20,112 +30,156 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       state.pushedDocDigests[scopeId] ?? const {},
     );
 
-    // 1. 构造本地细粒度文档（供应商 / HTTP MCP / 语义检索 / 选中项）
-    final localDocs = <String, CloudSyncDocumentRecord>{};
-    final currentDigests = <String, String>{};
-    final factoryDefaultKeys = <String>{};
+    final localSnap = _buildLocalProviderSnapshots(
+      scopeId: scopeId,
+      localConfig: localConfig,
+      prevDigests: prevDigests,
+      state: state,
+      nowUtc: nowUtc,
+    );
+    final remoteResolved = _resolveRemoteProviderDocs(
+      remoteDocs: remoteDocs,
+      providerNamesById: localSnap.providerNamesById,
+      mcpNamesById: localSnap.mcpNamesById,
+    );
+    final baseTombs = _buildProviderTombstones(
+      scopeId: scopeId,
+      state: state,
+      prevDigests: prevDigests,
+      localDocs: localSnap.builder.localDocs,
+      nowUtc: nowUtc,
+    );
+
+    final classified = _buildPreparedDocScope(
+      scope: CloudSyncScope.providerProfiles,
+      mode: mode,
+      usedCursor: usedCursor && !remoteResolved.migratedFromLegacy,
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      localDocs: localSnap.builder.localDocs,
+      currentDigests: localSnap.builder.currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: baseTombs,
+      remoteDocs: const [],
+      remoteDocsMapOverride: remoteResolved.remoteProfileDocsMap,
+      factoryDefaultKeys: localSnap.builder.factoryDefaultKeys,
+      preferRemoteOnFirstFactoryDefaultTie: true,
+      describeItem: (key, local, remote) => _describeProviderProfileItem(
+        key: key,
+        local: local,
+        remote: remote,
+        providerNamesById: localSnap.providerNamesById,
+      ),
+    );
+
+    final secrets = await _prepareProviderSecretSlots(
+      config: config,
+      mode: mode,
+      usedCursor: usedCursor,
+      localConfig: localConfig,
+      prevDigests: prevDigests,
+      remoteSecretsDoc: remoteResolved.remoteSecretsDoc,
+      providerNamesById: localSnap.providerNamesById,
+      mcpNamesById: localSnap.mcpNamesById,
+      warnings: warnings,
+    );
+
+    return _PreparedProviderProfilesScope(
+      remoteRev: remoteRev,
+      prevCursor: prevCursor,
+      migratedFromLegacySingleton: remoteResolved.migratedFromLegacy,
+      localDocs: classified.localDocs,
+      currentDigests: classified.currentDigests,
+      prevDigests: prevDigests,
+      baseTombstones: baseTombs,
+      passiveRemoteTombstones: classified.passiveRemoteTombstones,
+      profileItems: classified.items,
+      e2eeEnabled: config.canSyncSecretsE2ee,
+      remoteSecretsDoc: remoteResolved.remoteSecretsDoc,
+      localSecretSlots: secrets.localSlots,
+      remoteSecretSlots: secrets.remoteSlots,
+      localSecretSlotOrigins: secrets.localOrigins,
+      remoteSecretSlotOrigins: secrets.remoteOrigins,
+      secretItems: secrets.items,
+    );
+  }
+
+  ({
+    _LocalDocSnapshotBuilder builder,
+    Map<String, String> providerNamesById,
+    Map<String, String> mcpNamesById,
+  })
+  _buildLocalProviderSnapshots({
+    required String scopeId,
+    required AppConfig localConfig,
+    required Map<String, String> prevDigests,
+    required CloudSyncState state,
+    required DateTime nowUtc,
+  }) {
+    final builder = _LocalDocSnapshotBuilder(
+      scopeId: scopeId,
+      prevDigests: prevDigests,
+      state: state,
+      nowUtc: nowUtc,
+    );
     final providerNamesById = <String, String>{};
     final mcpNamesById = <String, String>{};
 
     for (final provider in localConfig.llmProviders) {
       providerNamesById[provider.id] = provider.name;
-      final key = '${CloudSyncCodecs.llmProviderDocPrefix}${provider.id}';
-      final payload = CloudSyncCodecs.extractRedactedLlmProvider(provider);
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      if (CloudSyncCodecs.isFactoryDefaultLlmProvider(provider)) {
-        factoryDefaultKeys.add(key);
-      }
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
+      builder.addDoc(
+        docKey: '${CloudSyncCodecs.llmProviderDocPrefix}${provider.id}',
+        payload: CloudSyncCodecs.extractRedactedLlmProvider(provider),
+        isFactoryDefault: CloudSyncCodecs.isFactoryDefaultLlmProvider(provider),
       );
-      currentDigests[key] = digest;
     }
 
     for (final server in localConfig.mcpServers) {
       if (server.transport != McpTransportType.http) continue;
       mcpNamesById[server.id] = server.name;
-      final key = '${CloudSyncCodecs.mcpHttpDocPrefix}${server.id}';
-      final payload = CloudSyncCodecs.extractRedactedHttpMcp(server);
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
+      builder.addDoc(
+        docKey: '${CloudSyncCodecs.mcpHttpDocPrefix}${server.id}',
+        payload: CloudSyncCodecs.extractRedactedHttpMcp(server),
       );
-      currentDigests[key] = digest;
     }
 
-    {
-      const key = CloudSyncCodecs.semanticSearchDocKey;
-      final payload = localConfig.semanticSearch.toPublicJson();
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      if (digest ==
-          CloudSyncCodecs.stableJsonDigest(
-            const AppConfig().semanticSearch.toPublicJson(),
-          )) {
-        factoryDefaultKeys.add(key);
-      }
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
-      );
-      currentDigests[key] = digest;
-    }
+    final semanticPayload = localConfig.semanticSearch.toPublicJson();
+    final semanticDigest = CloudSyncCodecs.stableJsonDigest(semanticPayload);
+    builder.addDoc(
+      docKey: CloudSyncCodecs.semanticSearchDocKey,
+      payload: semanticPayload,
+      precomputedDigest: semanticDigest,
+      isFactoryDefault: semanticDigest == _defaultSemanticSearchDigest,
+    );
 
-    {
-      const key = CloudSyncCodecs.providerSelectionDocKey;
-      final payload = CloudSyncCodecs.extractProviderSelection(localConfig);
-      final digest = CloudSyncCodecs.stableJsonDigest(payload);
-      if (digest ==
-          CloudSyncCodecs.stableJsonDigest(
-            CloudSyncCodecs.extractProviderSelection(const AppConfig()),
-          )) {
-        factoryDefaultKeys.add(key);
-      }
-      final changed = prevDigests[key] != digest;
-      final ts = changed
-          ? nowUtc
-          : (DateTime.tryParse(
-                  state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
-                )?.toUtc() ??
-                state.lastSyncAt ??
-                nowUtc);
-      localDocs[key] = CloudSyncDocumentRecord(
-        docKey: key,
-        payload: payload,
-        updatedAt: ts,
-      );
-      currentDigests[key] = digest;
-    }
+    final selectionPayload = CloudSyncCodecs.extractProviderSelection(
+      localConfig,
+    );
+    final selectionDigest = CloudSyncCodecs.stableJsonDigest(selectionPayload);
+    builder.addDoc(
+      docKey: CloudSyncCodecs.providerSelectionDocKey,
+      payload: selectionPayload,
+      precomputedDigest: selectionDigest,
+      isFactoryDefault: selectionDigest == _defaultProviderSelectionDigest,
+    );
 
-    // 2. 兼容解析远端细粒度文档或旧版单体 profiles 文档
+    return (
+      builder: builder,
+      providerNamesById: providerNamesById,
+      mcpNamesById: mcpNamesById,
+    );
+  }
+
+  ({
+    CloudSyncDocumentRecord? remoteSecretsDoc,
+    Map<String, CloudSyncDocumentRecord> remoteProfileDocsMap,
+    bool migratedFromLegacy,
+  })
+  _resolveRemoteProviderDocs({
+    required List<CloudSyncDocumentRecord> remoteDocs,
+    required Map<String, String> providerNamesById,
+    required Map<String, String> mcpNamesById,
+  }) {
     final remoteSecretsDoc = remoteDocs
         .where((d) => d.docKey == CloudSyncCodecs.secretsE2eeDocKey)
         .firstOrNull;
@@ -167,7 +221,20 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       }
     }
 
-    // 仅对细粒度供应商/MCP 键自动检测本地已删除项
+    return (
+      remoteSecretsDoc: remoteSecretsDoc,
+      remoteProfileDocsMap: remoteProfileDocsMap,
+      migratedFromLegacy: migratedFromLegacy,
+    );
+  }
+
+  Map<String, DateTime> _buildProviderTombstones({
+    required String scopeId,
+    required CloudSyncState state,
+    required Map<String, String> prevDigests,
+    required Map<String, CloudSyncDocumentRecord> localDocs,
+    required DateTime nowUtc,
+  }) {
     final baseTombs = Map<String, DateTime>.from(
       state.scopeTombstones[scopeId] ?? const {},
     );
@@ -183,319 +250,284 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     for (final activeKey in localDocs.keys) {
       baseTombs.remove(activeKey);
     }
+    return baseTombs;
+  }
 
-    final passiveRemoteTombstones = <String, DateTime>{};
-    final profileItems = <_PreparedDocItem>[];
-    final allKeys = <String>{
-      ...localDocs.keys,
-      ...baseTombs.keys,
-      ...remoteProfileDocsMap.keys,
-    };
+  ({
+    String title,
+    String subtitle,
+    String? localSummary,
+    String? remoteSummary,
+    List<CloudSyncFieldDiff> fieldDiffs,
+  })
+  _describeProviderProfileItem({
+    required String key,
+    required CloudSyncDocumentRecord? local,
+    required CloudSyncDocumentRecord? remote,
+    required Map<String, String> providerNamesById,
+  }) {
+    final activeRemote = (remote != null && !remote.isDeleted) ? remote : null;
+    if (key.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
+      final id = key.substring(CloudSyncCodecs.llmProviderDocPrefix.length);
+      final localModels = local?.payload['models'] is List
+          ? (local!.payload['models'] as List).length
+          : 0;
+      final remoteModels = activeRemote?.payload['models'] is List
+          ? (activeRemote!.payload['models'] as List).length
+          : 0;
+      return (
+        title:
+            (local?.payload['name'] as String?) ??
+            (activeRemote?.payload['name'] as String?) ??
+            id,
+        subtitle: 'LLM 供应商档案 (密钥本地保留)',
+        localSummary: local != null
+            ? '${local.payload['baseUrl'] ?? ''} · $localModels 个模型'
+            : null,
+        remoteSummary: activeRemote != null
+            ? '${activeRemote.payload['baseUrl'] ?? ''} · $remoteModels 个模型'
+            : null,
+        fieldDiffs: CloudSyncCodecs.diffLlmProvider(
+          local?.payload,
+          activeRemote?.payload,
+        ),
+      );
+    }
+    if (key.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
+      final id = key.substring(CloudSyncCodecs.mcpHttpDocPrefix.length);
+      return (
+        title:
+            (local?.payload['name'] as String?) ??
+            (activeRemote?.payload['name'] as String?) ??
+            id,
+        subtitle: 'HTTP MCP 服务',
+        localSummary: local != null
+            ? (local.payload['url'] as String? ?? '')
+            : null,
+        remoteSummary: activeRemote != null
+            ? (activeRemote.payload['url'] as String? ?? '')
+            : null,
+        fieldDiffs: CloudSyncCodecs.diffHttpMcp(
+          local?.payload,
+          activeRemote?.payload,
+        ),
+      );
+    }
+    if (key == CloudSyncCodecs.semanticSearchDocKey) {
+      return (
+        title: '语义检索与重排配置',
+        subtitle: '语义搜索档案',
+        localSummary: local != null
+            ? '${local.payload['embeddingModel'] ?? '未配置'}'
+            : null,
+        remoteSummary: activeRemote != null
+            ? '${activeRemote.payload['embeddingModel'] ?? '未配置'}'
+            : null,
+        fieldDiffs: CloudSyncCodecs.diffGenericMap(
+          local?.payload,
+          activeRemote?.payload,
+        ),
+      );
+    }
+    return (
+      title: '当前生效供应商与编辑模型',
+      subtitle: '激活选择',
+      localSummary: local != null
+          ? '当前: ${providerNamesById[local.payload['activeLlmProviderId']] ?? local.payload['activeLlmProviderId']}'
+          : null,
+      remoteSummary: activeRemote != null
+          ? '当前: ${providerNamesById[activeRemote.payload['activeLlmProviderId']] ?? activeRemote.payload['activeLlmProviderId']}'
+          : null,
+      fieldDiffs: CloudSyncCodecs.diffProviderSelection(
+        local?.payload,
+        activeRemote?.payload,
+      ),
+    );
+  }
 
-    for (final key in allKeys) {
-      final local = localDocs[key];
-      final localTomb = local == null ? baseTombs[key] : null;
-      final remote = remoteProfileDocsMap[key];
+  Future<
+    ({
+      Map<String, String> localSlots,
+      Map<String, String> remoteSlots,
+      Map<String, String> localOrigins,
+      Map<String, String> remoteOrigins,
+      List<_PreparedSecretSlotItem> items,
+    })
+  >
+  _prepareProviderSecretSlots({
+    required CloudSyncConfig config,
+    required PromptLibrarySyncMode mode,
+    required bool usedCursor,
+    required AppConfig localConfig,
+    required Map<String, String> prevDigests,
+    required CloudSyncDocumentRecord? remoteSecretsDoc,
+    required Map<String, String> providerNamesById,
+    required Map<String, String> mcpNamesById,
+    required List<String> warnings,
+  }) async {
+    if (!config.canSyncSecretsE2ee) {
+      return (
+        localSlots: const <String, String>{},
+        remoteSlots: const <String, String>{},
+        localOrigins: const <String, String>{},
+        remoteOrigins: const <String, String>{},
+        items: const <_PreparedSecretSlotItem>[],
+      );
+    }
 
-      if (local == null &&
-          localTomb == null &&
-          remote != null &&
-          remote.isDeleted) {
-        passiveRemoteTombstones[key] = remote.deletedAt!;
+    final localSlots = CloudSyncCodecs.extractSecretSlots(localConfig);
+    final localOrigins = CloudSyncCodecs.extractSecretSlotOrigins(localConfig);
+    var remoteSlots = const <String, String>{};
+    var remoteOrigins = const <String, String>{};
+
+    if (remoteSecretsDoc != null && !remoteSecretsDoc.isDeleted) {
+      try {
+        final decrypted = await CloudSyncCrypto.decryptJsonAsync(
+          remoteSecretsDoc.payload,
+          passphrase: config.e2eePassphrase,
+        );
+        remoteSlots = CloudSyncCodecs.extractSecretSlotsFromBundle(decrypted);
+        remoteOrigins = CloudSyncCodecs.extractSecretSlotOriginsFromBundle(
+          decrypted,
+        );
+      } on CloudSyncCryptoException catch (e) {
+        warnings.add('密钥解密失败：${e.message}');
+        return (
+          localSlots: localSlots,
+          remoteSlots: remoteSlots,
+          localOrigins: localOrigins,
+          remoteOrigins: remoteOrigins,
+          items: const <_PreparedSecretSlotItem>[],
+        );
+      }
+    }
+
+    final remoteSecretsOmittedByCursor =
+        usedCursor &&
+        remoteSecretsDoc == null &&
+        mode == PromptLibrarySyncMode.merge;
+    final allSlots = <String>{...localSlots.keys, ...remoteSlots.keys}.toList()
+      ..sort();
+    final secretItems = <_PreparedSecretSlotItem>[];
+
+    for (final slot in allSlots) {
+      final lv = localSlots[slot];
+      final rv = remoteSlots[slot];
+      if (lv == rv) continue;
+
+      final lDigest = lv != null ? CloudSyncCodecs.stableJsonDigest(lv) : null;
+      final rDigest = rv != null ? CloudSyncCodecs.stableJsonDigest(rv) : null;
+      final prevSlotDigest = prevDigests['secret_slot:$slot'];
+      if (remoteSecretsOmittedByCursor &&
+          lv != null &&
+          prevSlotDigest == lDigest) {
         continue;
       }
 
-      final remoteDigest = remote != null && !remote.isDeleted
-          ? CloudSyncCodecs.stableJsonDigest(remote.payload)
-          : null;
-      final outcome = _classifyThreeWay(
+      final classified = _classifySecretSlot(
         mode: mode,
-        usedCursor: usedCursor && !migratedFromLegacy,
-        hasLocal: local != null,
-        localDigest: currentDigests[key],
-        localTombstone: localTomb,
-        isLocalFactoryDefault: factoryDefaultKeys.contains(key),
-        hasRemote: remote != null,
-        remoteDigest: remoteDigest,
-        remoteDeleted: remote?.isDeleted ?? false,
-        prevDigest: prevDigests[key],
+        lv: lv,
+        rv: rv,
+        lDigest: lDigest,
+        rDigest: rDigest,
+        prevSlotDigest: prevSlotDigest,
       );
-      if (outcome == _ThreeWayOutcome.noop) continue;
-
-      final activeRemote = (remote != null && !remote.isDeleted)
-          ? remote
-          : null;
-      final action = _outcomeToDiffAction(outcome);
-      final defRes = _defaultResolutionForOutcome(
-        outcome: outcome,
-        localUpdatedAt: local?.updatedAt ?? localTomb,
-        remoteUpdatedAt: remote?.effectiveTimestamp,
-        hasLocal: local != null,
-        remoteDeleted: remote?.isDeleted ?? false,
-        preferRemoteOnTie:
-            prevDigests[key] == null && factoryDefaultKeys.contains(key),
-      );
-
-      late final String title;
-      late final String subtitle;
-      String? localSummary;
-      String? remoteSummary;
-      List<CloudSyncFieldDiff> fieldDiffs = const [];
-
-      if (key.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
-        final id = key.substring(CloudSyncCodecs.llmProviderDocPrefix.length);
-        title =
-            (local?.payload['name'] as String?) ??
-            (activeRemote?.payload['name'] as String?) ??
-            id;
-        subtitle = 'LLM 供应商档案 (密钥本地保留)';
-        if (local != null) {
-          final models = local.payload['models'] is List
-              ? (local.payload['models'] as List).length
-              : 0;
-          localSummary = '${local.payload['baseUrl'] ?? ''} · $models 个模型';
-        } else if (localTomb != null) {
-          localSummary = '本地已删除';
-        }
-        if (activeRemote != null) {
-          final models = activeRemote.payload['models'] is List
-              ? (activeRemote.payload['models'] as List).length
-              : 0;
-          remoteSummary =
-              '${activeRemote.payload['baseUrl'] ?? ''} · $models 个模型';
-        } else if (remote?.isDeleted == true) {
-          remoteSummary = '云端已删除';
-        }
-        fieldDiffs = CloudSyncCodecs.diffLlmProvider(
-          local?.payload,
-          activeRemote?.payload,
-        );
-      } else if (key.startsWith(CloudSyncCodecs.mcpHttpDocPrefix)) {
-        final id = key.substring(CloudSyncCodecs.mcpHttpDocPrefix.length);
-        title =
-            (local?.payload['name'] as String?) ??
-            (activeRemote?.payload['name'] as String?) ??
-            id;
-        subtitle = 'HTTP MCP 服务';
-        localSummary = local != null
-            ? (local.payload['url'] as String? ?? '')
-            : (localTomb != null ? '本地已删除' : null);
-        remoteSummary = activeRemote != null
-            ? (activeRemote.payload['url'] as String? ?? '')
-            : (remote?.isDeleted == true ? '云端已删除' : null);
-        fieldDiffs = CloudSyncCodecs.diffHttpMcp(
-          local?.payload,
-          activeRemote?.payload,
-        );
-      } else if (key == CloudSyncCodecs.semanticSearchDocKey) {
-        title = '语义检索与重排配置';
-        subtitle = '语义搜索档案';
-        localSummary = local != null
-            ? '${local.payload['embeddingModel'] ?? '未配置'}'
-            : null;
-        remoteSummary = activeRemote != null
-            ? '${activeRemote.payload['embeddingModel'] ?? '未配置'}'
-            : null;
-        fieldDiffs = CloudSyncCodecs.diffGenericMap(
-          local?.payload,
-          activeRemote?.payload,
-        );
-      } else {
-        title = '当前生效供应商与编辑模型';
-        subtitle = '激活选择';
-        localSummary = local != null
-            ? '当前: ${providerNamesById[local.payload['activeLlmProviderId']] ?? local.payload['activeLlmProviderId']}'
-            : null;
-        remoteSummary = activeRemote != null
-            ? '当前: ${providerNamesById[activeRemote.payload['activeLlmProviderId']] ?? activeRemote.payload['activeLlmProviderId']}'
-            : null;
-        fieldDiffs = CloudSyncCodecs.diffProviderSelection(
-          local?.payload,
-          activeRemote?.payload,
-        );
-      }
-
-      profileItems.add(
-        _PreparedDocItem(
-          docKey: key,
-          localDoc: local,
-          localDigest: currentDigests[key],
-          localTombstone: localTomb,
-          remoteDoc: remote,
+      final maskedLocal = lv != null ? CloudSyncCodecs.maskSecret(lv) : null;
+      final maskedRemote = rv != null ? CloudSyncCodecs.maskSecret(rv) : null;
+      secretItems.add(
+        _PreparedSecretSlotItem(
+          slotKey: slot,
+          localValue: lv,
+          remoteValue: rv,
           diffItem: CloudSyncDiffItem(
-            id: _diffItemId(CloudSyncScope.providerProfiles, key),
+            id: _diffItemId(CloudSyncScope.providerProfiles, 'secret:$slot'),
             scope: CloudSyncScope.providerProfiles,
-            itemKey: key,
-            title: title,
-            subtitle: subtitle,
-            action: action,
-            localSummary: localSummary,
-            remoteSummary: remoteSummary,
-            fieldDiffs: fieldDiffs,
-            localUpdatedAt: local?.updatedAt ?? localTomb,
-            remoteUpdatedAt: remote?.effectiveTimestamp,
-            defaultResolution: defRes,
+            itemKey: 'secret:$slot',
+            title: _secretSlotTitle(slot, providerNamesById, mcpNamesById),
+            subtitle: 'API 密钥 (E2EE 加密)',
+            action: _outcomeToDiffAction(classified.outcome),
+            localSummary: maskedLocal ?? '(本地未配置)',
+            remoteSummary: maskedRemote ?? '(云端未配置)',
+            fieldDiffs: [
+              CloudSyncFieldDiff(
+                field: '密钥指纹 (已脱敏)',
+                localValue: maskedLocal ?? '(未配置)',
+                remoteValue: maskedRemote ?? '(未配置)',
+              ),
+            ],
+            remoteUpdatedAt: remoteSecretsDoc?.updatedAt,
+            defaultResolution: classified.defaultResolution,
+            isSecret: true,
           ),
         ),
       );
     }
 
-    // 3. E2EE 逐槽位密钥差异分析（绝不清空本地已有密钥）
-    final localSecretSlots = config.canSyncSecretsE2ee
-        ? CloudSyncCodecs.extractSecretSlots(localConfig)
-        : const <String, String>{};
-    var remoteSecretSlots = const <String, String>{};
-    final secretItems = <_PreparedSecretSlotItem>[];
+    return (
+      localSlots: localSlots,
+      remoteSlots: remoteSlots,
+      localOrigins: localOrigins,
+      remoteOrigins: remoteOrigins,
+      items: secretItems,
+    );
+  }
 
-    if (config.canSyncSecretsE2ee) {
-      var decryptFailed = false;
-      if (remoteSecretsDoc != null && !remoteSecretsDoc.isDeleted) {
-        try {
-          final decrypted = await CloudSyncCrypto.decryptJsonAsync(
-            remoteSecretsDoc.payload,
-            passphrase: config.e2eePassphrase,
-          );
-          remoteSecretSlots = CloudSyncCodecs.extractSecretSlotsFromBundle(
-            decrypted,
-          );
-        } on CloudSyncCryptoException catch (e) {
-          decryptFailed = true;
-          warnings.add('密钥解密失败：${e.message}');
-        }
-      }
-
-      if (!decryptFailed) {
-        // 当使用增量游标且远端未返回 secrets_e2ee（即云端密钥自上次同步以来未变动），
-        // 且本机密钥槽位也无变化时，零变更短路，绝不误报冲突或重复推送。
-        final remoteSecretsOmittedByCursor =
-            usedCursor &&
-            remoteSecretsDoc == null &&
-            mode == PromptLibrarySyncMode.merge;
-        final allSlots = <String>{
-          ...localSecretSlots.keys,
-          ...remoteSecretSlots.keys,
-        }.toList()..sort();
-
-        for (final slot in allSlots) {
-          final lv = localSecretSlots[slot];
-          final rv = remoteSecretSlots[slot];
-          if (lv == rv) continue;
-
-          final lDigest = lv != null
-              ? CloudSyncCodecs.stableJsonDigest(lv)
-              : null;
-          final rDigest = rv != null
-              ? CloudSyncCodecs.stableJsonDigest(rv)
-              : null;
-          final prevSlotDigest = prevDigests['secret_slot:$slot'];
-
-          if (remoteSecretsOmittedByCursor &&
-              lv != null &&
-              prevSlotDigest == lDigest) {
-            continue;
-          }
-
-          late final _ThreeWayOutcome outcome;
-          late final CloudSyncResolution defRes;
-
-          if (mode == PromptLibrarySyncMode.forcePush) {
-            outcome = lv != null
-                ? _ThreeWayOutcome.upload
-                : _ThreeWayOutcome.deleteRemote;
-            defRes = CloudSyncResolution.keepLocal;
-          } else if (mode == PromptLibrarySyncMode.forcePull) {
-            outcome = rv != null
-                ? _ThreeWayOutcome.download
-                : _ThreeWayOutcome.deleteLocal;
-            defRes = CloudSyncResolution.keepRemote;
-          } else if (lv != null && rv == null) {
-            // 本地有密钥而云端为空：绝不静默清空本地！
-            if (prevSlotDigest != null && prevSlotDigest == lDigest) {
-              outcome = _ThreeWayOutcome.conflict;
-              defRes = CloudSyncResolution.keepLocal;
-            } else {
-              outcome = _ThreeWayOutcome.upload;
-              defRes = CloudSyncResolution.keepLocal;
-            }
-          } else if (lv == null && rv != null) {
-            if (prevSlotDigest != null && prevSlotDigest == rDigest) {
-              // 本地曾同步过该密钥，如今本地被清空 -> 作为冲突让用户确认
-              outcome = _ThreeWayOutcome.conflict;
-              defRes = CloudSyncResolution.keepRemote;
-            } else {
-              outcome = _ThreeWayOutcome.download;
-              defRes = CloudSyncResolution.keepRemote;
-            }
-          } else {
-            // 两端均有非空密钥且不同
-            if (prevSlotDigest != null && prevSlotDigest == rDigest) {
-              outcome = _ThreeWayOutcome.upload;
-              defRes = CloudSyncResolution.keepLocal;
-            } else if (prevSlotDigest != null && prevSlotDigest == lDigest) {
-              outcome = _ThreeWayOutcome.download;
-              defRes = CloudSyncResolution.keepRemote;
-            } else {
-              outcome = _ThreeWayOutcome.conflict;
-              defRes = CloudSyncResolution.keepLocal;
-            }
-          }
-
-          final maskedLocal = lv != null
-              ? CloudSyncCodecs.maskSecret(lv)
-              : null;
-          final maskedRemote = rv != null
-              ? CloudSyncCodecs.maskSecret(rv)
-              : null;
-          final title = _secretSlotTitle(slot, providerNamesById, mcpNamesById);
-          secretItems.add(
-            _PreparedSecretSlotItem(
-              slotKey: slot,
-              localValue: lv,
-              remoteValue: rv,
-              diffItem: CloudSyncDiffItem(
-                id: _diffItemId(
-                  CloudSyncScope.providerProfiles,
-                  'secret:$slot',
-                ),
-                scope: CloudSyncScope.providerProfiles,
-                itemKey: 'secret:$slot',
-                title: title,
-                subtitle: 'API 密钥 (E2EE 加密)',
-                action: _outcomeToDiffAction(outcome),
-                localSummary: maskedLocal ?? '(本地未配置)',
-                remoteSummary: maskedRemote ?? '(云端未配置)',
-                fieldDiffs: [
-                  CloudSyncFieldDiff(
-                    field: '密钥指纹 (已脱敏)',
-                    localValue: maskedLocal ?? '(未配置)',
-                    remoteValue: maskedRemote ?? '(未配置)',
-                  ),
-                ],
-                remoteUpdatedAt: remoteSecretsDoc?.updatedAt,
-                defaultResolution: defRes,
-                isSecret: true,
-              ),
-            ),
-          );
-        }
-      }
+  ({_ThreeWayOutcome outcome, CloudSyncResolution defaultResolution})
+  _classifySecretSlot({
+    required PromptLibrarySyncMode mode,
+    required String? lv,
+    required String? rv,
+    required String? lDigest,
+    required String? rDigest,
+    required String? prevSlotDigest,
+  }) {
+    if (mode == PromptLibrarySyncMode.forcePush) {
+      return (
+        outcome: lv != null
+            ? _ThreeWayOutcome.upload
+            : _ThreeWayOutcome.deleteRemote,
+        defaultResolution: CloudSyncResolution.keepLocal,
+      );
     }
-
-    return _PreparedProviderProfilesScope(
-      remoteRev: remoteRev,
-      prevCursor: prevCursor,
-      migratedFromLegacySingleton: migratedFromLegacy,
-      localDocs: localDocs,
-      currentDigests: currentDigests,
-      prevDigests: prevDigests,
-      baseTombstones: baseTombs,
-      passiveRemoteTombstones: passiveRemoteTombstones,
-      profileItems: profileItems,
-      e2eeEnabled: config.canSyncSecretsE2ee,
-      remoteSecretsDoc: remoteSecretsDoc,
-      localSecretSlots: localSecretSlots,
-      remoteSecretSlots: remoteSecretSlots,
-      secretItems: secretItems,
+    if (mode == PromptLibrarySyncMode.forcePull) {
+      return (
+        outcome: rv != null
+            ? _ThreeWayOutcome.download
+            : _ThreeWayOutcome.deleteLocal,
+        defaultResolution: CloudSyncResolution.keepRemote,
+      );
+    }
+    if (lv != null && rv == null) {
+      return (
+        outcome: prevSlotDigest != null && prevSlotDigest == lDigest
+            ? _ThreeWayOutcome.conflict
+            : _ThreeWayOutcome.upload,
+        defaultResolution: CloudSyncResolution.keepLocal,
+      );
+    }
+    if (lv == null && rv != null) {
+      return (
+        outcome: prevSlotDigest != null && prevSlotDigest == rDigest
+            ? _ThreeWayOutcome.conflict
+            : _ThreeWayOutcome.download,
+        defaultResolution: CloudSyncResolution.keepRemote,
+      );
+    }
+    if (prevSlotDigest != null && prevSlotDigest == rDigest) {
+      return (
+        outcome: _ThreeWayOutcome.upload,
+        defaultResolution: CloudSyncResolution.keepLocal,
+      );
+    }
+    if (prevSlotDigest != null && prevSlotDigest == lDigest) {
+      return (
+        outcome: _ThreeWayOutcome.download,
+        defaultResolution: CloudSyncResolution.keepRemote,
+      );
+    }
+    return (
+      outcome: _ThreeWayOutcome.conflict,
+      defaultResolution: CloudSyncResolution.keepLocal,
     );
   }
 }

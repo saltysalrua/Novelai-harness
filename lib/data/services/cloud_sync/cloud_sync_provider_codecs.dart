@@ -50,6 +50,29 @@ abstract final class _CloudSyncProviderCodecs {
     return s;
   }
 
+  /// 提取规范化 HTTP(S) 端点源 `(scheme, host, effectivePort)`；无效或非 HTTP(S) URL 返回 null。
+  static String? normalizeEndpointOrigin(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme) return null;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return null;
+    final host = uri.host.trim().toLowerCase();
+    if (host.isEmpty) return null;
+    final port = uri.hasPort ? uri.port : (scheme == 'https' ? 443 : 80);
+    if (port <= 0 || port > 65535) return null;
+    final formattedHost = host.contains(':') ? '[$host]' : host;
+    return '$scheme://$formattedHost:$port';
+  }
+
+  /// 判断两个端点 URL 是否属于同一个规范化 HTTP(S) 源（scheme、host、有效端口均一致）。
+  static bool hasSameEndpointOrigin(String? a, String? b) {
+    final originA = normalizeEndpointOrigin(a);
+    final originB = normalizeEndpointOrigin(b);
+    return originA != null && originA == originB;
+  }
+
   static String providerEndpointSignature(String baseUrl, String protocolId) =>
       '${protocolId.trim().toLowerCase()}|${normalizeBaseUrl(baseUrl)}';
 
@@ -193,20 +216,119 @@ abstract final class _CloudSyncProviderCodecs {
     return out;
   }
 
-  /// 应用云端脱敏档案：自动保留本机已填写的 API Key（支持按 ID 与同端点回退匹配）、敏感 Header 与桌面端 stdio MCP
+  static String _resolveOriginBoundLlmApiKey({
+    required String id,
+    required String name,
+    required String pulledBaseUrl,
+    required String pulledProtocolId,
+    required Map<String, LlmProviderConfig> localById,
+    required Map<String, LlmProviderConfig> localBySig,
+    List<String>? originMismatchWarnings,
+  }) {
+    final byId = localById[id];
+    if (byId != null) {
+      if (byId.apiKey.trim().isEmpty) return '';
+      if (hasSameEndpointOrigin(byId.baseUrl, pulledBaseUrl)) {
+        return byId.apiKey;
+      }
+      originMismatchWarnings?.add(
+        'LLM 供应商「${name.isNotEmpty ? name : id}」端点源已变更，出于安全保护已清除本机 API Key，请核对地址后重新填写',
+      );
+      return '';
+    }
+    final sig = providerEndpointSignature(pulledBaseUrl, pulledProtocolId);
+    final bySig = localBySig[sig];
+    if (bySig != null &&
+        bySig.apiKey.trim().isNotEmpty &&
+        hasSameEndpointOrigin(bySig.baseUrl, pulledBaseUrl)) {
+      return bySig.apiKey;
+    }
+    return '';
+  }
+
+  static McpServerConfig _mergeHttpMcpWithOriginBoundSecrets({
+    required McpServerConfig pulledServer,
+    required McpServerConfig? localServer,
+    List<String>? originMismatchWarnings,
+  }) {
+    final safePulledHeaders = <String, String>{
+      for (final h in pulledServer.headers.entries)
+        if (!isSensitiveHeaderKey(h.key)) h.key: h.value,
+    };
+    if (localServer == null) {
+      return pulledServer.copyWith(headers: safePulledHeaders);
+    }
+    final localSensitive = <String, String>{
+      for (final h in localServer.headers.entries)
+        if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty)
+          h.key: h.value,
+    };
+    if (localSensitive.isEmpty) {
+      return pulledServer.copyWith(headers: safePulledHeaders);
+    }
+    if (hasSameEndpointOrigin(localServer.url, pulledServer.url)) {
+      return pulledServer.copyWith(
+        headers: {...safePulledHeaders, ...localSensitive},
+      );
+    }
+    final label = pulledServer.name.trim().isNotEmpty
+        ? pulledServer.name.trim()
+        : pulledServer.id;
+    originMismatchWarnings?.add(
+      'HTTP MCP 服务「$label」端点源已变更，出于安全保护已清除敏感认证头并暂停自动连接，请核对地址后重新配置',
+    );
+    return pulledServer.copyWith(headers: safePulledHeaders, enabled: false);
+  }
+
+  static SemanticSearchConfig _mergeSemanticSearchWithOriginBoundSecrets({
+    required SemanticSearchConfig local,
+    required Map<String, dynamic> pulledPublicJson,
+    List<String>? originMismatchWarnings,
+  }) {
+    final parsed = SemanticSearchConfig.fromPublicJson(pulledPublicJson);
+    var embeddingKey = '';
+    if (local.embeddingApiKey.trim().isNotEmpty) {
+      if (hasSameEndpointOrigin(
+        local.embeddingBaseUrl,
+        parsed.embeddingBaseUrl,
+      )) {
+        embeddingKey = local.embeddingApiKey;
+      } else {
+        originMismatchWarnings?.add(
+          '语义检索 Embedding 端点源已变更，出于安全保护已清除本机 Embedding API Key，请核对地址后重新填写',
+        );
+      }
+    }
+    var rerankKey = '';
+    if (local.rerankApiKey.trim().isNotEmpty) {
+      if (hasSameEndpointOrigin(local.rerankBaseUrl, parsed.rerankBaseUrl)) {
+        rerankKey = local.rerankApiKey;
+      } else {
+        originMismatchWarnings?.add(
+          '语义重排 Rerank 端点源已变更，出于安全保护已清除本机 Rerank API Key，请核对地址后重新填写',
+        );
+      }
+    }
+    return parsed.copyWith(
+      embeddingApiKey: embeddingKey,
+      rerankApiKey: rerankKey,
+    );
+  }
+
+  /// 应用云端脱敏档案：仅在端点源一致时保留本机已填写的 API Key、敏感 Header 与桌面端 stdio MCP
   static AppConfig applyRedactedProviderProfiles(
     AppConfig base,
     Map<String, dynamic> payload, {
     bool keepUnmatchedLocalProviders = false,
+    List<String>? originMismatchWarnings,
   }) {
-    final localKeysByProviderId = <String, String>{
-      for (final p in base.llmProviders)
-        if (p.apiKey.trim().isNotEmpty) p.id: p.apiKey,
+    final localProviderById = <String, LlmProviderConfig>{
+      for (final p in base.llmProviders) p.id: p,
     };
-    final localKeysBySignature = <String, String>{
+    final localProviderBySig = <String, LlmProviderConfig>{
       for (final p in base.llmProviders)
         if (p.apiKey.trim().isNotEmpty)
-          providerEndpointSignature(p.baseUrl, p.protocol.id): p.apiKey,
+          providerEndpointSignature(p.baseUrl, p.protocol.id): p,
     };
 
     var nextProviders = base.llmProviders;
@@ -219,13 +341,18 @@ abstract final class _CloudSyncProviderCodecs {
         try {
           final map = Map<String, dynamic>.from(item);
           final id = (map['id'] as String?)?.trim() ?? '';
-          final sig = providerEndpointSignature(
-            (map['baseUrl'] as String?) ?? '',
-            (map['protocol'] as String?) ?? 'openai',
+          final name = (map['name'] as String?)?.trim() ?? '';
+          final pulledBaseUrl = (map['baseUrl'] as String?) ?? '';
+          final pulledProtocol = (map['protocol'] as String?) ?? 'openai';
+          map['apiKey'] = _resolveOriginBoundLlmApiKey(
+            id: id,
+            name: name,
+            pulledBaseUrl: pulledBaseUrl,
+            pulledProtocolId: pulledProtocol,
+            localById: localProviderById,
+            localBySig: localProviderBySig,
+            originMismatchWarnings: originMismatchWarnings,
           );
-          final preservedKey =
-              localKeysByProviderId[id] ?? localKeysBySignature[sig] ?? '';
-          map['apiKey'] = preservedKey;
           final provider = LlmProviderConfig.fromJson(map);
           if (seenIds.add(provider.id)) {
             parsed.add(provider);
@@ -251,9 +378,9 @@ abstract final class _CloudSyncProviderCodecs {
       }
     }
 
-    final localHeadersByMcpId = <String, Map<String, String>>{
+    final localHttpMcpById = <String, McpServerConfig>{
       for (final s in base.mcpServers)
-        if (s.transport == McpTransportType.http) s.id: s.headers,
+        if (s.transport == McpTransportType.http) s.id: s,
     };
     final localStdioServers = base.mcpServers
         .where((s) => s.transport == McpTransportType.stdio)
@@ -270,17 +397,14 @@ abstract final class _CloudSyncProviderCodecs {
           final map = Map<String, dynamic>.from(item);
           final server = McpServerConfig.fromJson(map);
           if (server.transport != McpTransportType.http) continue;
-          final mergedHeaders = Map<String, String>.from(server.headers);
-          final localHeaders = localHeadersByMcpId[server.id];
-          if (localHeaders != null) {
-            for (final h in localHeaders.entries) {
-              if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
-                mergedHeaders[h.key] = h.value;
-              }
-            }
-          }
           if (seenMcpIds.add(server.id)) {
-            parsedHttp.add(server.copyWith(headers: mergedHeaders));
+            parsedHttp.add(
+              _mergeHttpMcpWithOriginBoundSecrets(
+                pulledServer: server,
+                localServer: localHttpMcpById[server.id],
+                originMismatchWarnings: originMismatchWarnings,
+              ),
+            );
           }
         } catch (error, stackTrace) {
           DiagnosticLogger.logError(
@@ -305,10 +429,10 @@ abstract final class _CloudSyncProviderCodecs {
     var nextSemantic = base.semanticSearch;
     final rawSemantic = payload['semanticSearch'];
     if (rawSemantic is Map) {
-      nextSemantic = SemanticSearchConfig.fromPublicJson(
-        Map<String, dynamic>.from(rawSemantic),
-        embeddingApiKey: base.semanticSearch.embeddingApiKey,
-        rerankApiKey: base.semanticSearch.rerankApiKey,
+      nextSemantic = _mergeSemanticSearchWithOriginBoundSecrets(
+        local: base.semanticSearch,
+        pulledPublicJson: Map<String, dynamic>.from(rawSemantic),
+        originMismatchWarnings: originMismatchWarnings,
       );
     }
 
@@ -333,7 +457,7 @@ abstract final class _CloudSyncProviderCodecs {
     );
   }
 
-  /// 按单文档细粒度合并供应商/MCP/语义搜索/选中项（绝不误删本地独有供应商，绝不清空本地已填 API Key）
+  /// 按单文档细粒度合并供应商/MCP/语义搜索/选中项（同源保留本机凭据，跨源变更自动清除凭据并告警）
   static AppConfig applyGranularProviderProfiles(
     AppConfig base, {
     required Map<String, Map<String, dynamic>> pulledProviders,
@@ -343,15 +467,15 @@ abstract final class _CloudSyncProviderCodecs {
     Map<String, dynamic>? pulledSemanticSearch,
     Map<String, dynamic>? pulledSelection,
     bool replaceAll = false,
+    List<String>? originMismatchWarnings,
   }) {
-    final localKeysById = <String, String>{
-      for (final p in base.llmProviders)
-        if (p.apiKey.trim().isNotEmpty) p.id: p.apiKey,
+    final localProviderById = <String, LlmProviderConfig>{
+      for (final p in base.llmProviders) p.id: p,
     };
-    final localKeysBySig = <String, String>{
+    final localProviderBySig = <String, LlmProviderConfig>{
       for (final p in base.llmProviders)
         if (p.apiKey.trim().isNotEmpty)
-          providerEndpointSignature(p.baseUrl, p.protocol.id): p.apiKey,
+          providerEndpointSignature(p.baseUrl, p.protocol.id): p,
     };
 
     final nextProviders = <LlmProviderConfig>[];
@@ -365,12 +489,15 @@ abstract final class _CloudSyncProviderCodecs {
           try {
             final map = Map<String, dynamic>.from(incoming);
             map['id'] = local.id;
-            final sig = providerEndpointSignature(
-              (map['baseUrl'] as String?) ?? '',
-              (map['protocol'] as String?) ?? 'openai',
+            map['apiKey'] = _resolveOriginBoundLlmApiKey(
+              id: local.id,
+              name: (map['name'] as String?)?.trim() ?? local.name,
+              pulledBaseUrl: (map['baseUrl'] as String?) ?? '',
+              pulledProtocolId: (map['protocol'] as String?) ?? 'openai',
+              localById: localProviderById,
+              localBySig: localProviderBySig,
+              originMismatchWarnings: originMismatchWarnings,
             );
-            map['apiKey'] =
-                localKeysById[local.id] ?? localKeysBySig[sig] ?? local.apiKey;
             nextProviders.add(LlmProviderConfig.fromJson(map));
             seenProviderIds.add(local.id);
             continue;
@@ -393,11 +520,15 @@ abstract final class _CloudSyncProviderCodecs {
       try {
         final map = Map<String, dynamic>.from(entry.value);
         map['id'] = entry.key;
-        final sig = providerEndpointSignature(
-          (map['baseUrl'] as String?) ?? '',
-          (map['protocol'] as String?) ?? 'openai',
+        map['apiKey'] = _resolveOriginBoundLlmApiKey(
+          id: entry.key,
+          name: (map['name'] as String?)?.trim() ?? '',
+          pulledBaseUrl: (map['baseUrl'] as String?) ?? '',
+          pulledProtocolId: (map['protocol'] as String?) ?? 'openai',
+          localById: localProviderById,
+          localBySig: localProviderBySig,
+          originMismatchWarnings: originMismatchWarnings,
         );
-        map['apiKey'] = localKeysById[entry.key] ?? localKeysBySig[sig] ?? '';
         nextProviders.add(LlmProviderConfig.fromJson(map));
         seenProviderIds.add(entry.key);
       } catch (error, stackTrace) {
@@ -414,9 +545,9 @@ abstract final class _CloudSyncProviderCodecs {
         ? nextProviders
         : base.llmProviders;
 
-    final localHeadersByMcpId = <String, Map<String, String>>{
+    final localHttpMcpById = <String, McpServerConfig>{
       for (final s in base.mcpServers)
-        if (s.transport == McpTransportType.http) s.id: s.headers,
+        if (s.transport == McpTransportType.http) s.id: s,
     };
     final localStdioServers = base.mcpServers
         .where((s) => s.transport == McpTransportType.stdio)
@@ -434,17 +565,18 @@ abstract final class _CloudSyncProviderCodecs {
         map['id'] = id;
         final server = McpServerConfig.fromJson(map);
         if (server.transport != McpTransportType.http) return null;
-        final mergedHeaders = Map<String, String>.from(server.headers);
-        final localHeaders = localHeadersByMcpId[id];
-        if (localHeaders != null) {
-          for (final h in localHeaders.entries) {
-            if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
-              mergedHeaders[h.key] = h.value;
-            }
-          }
-        }
-        return server.copyWith(headers: mergedHeaders);
-      } catch (_) {
+        return _mergeHttpMcpWithOriginBoundSecrets(
+          pulledServer: server,
+          localServer: localHttpMcpById[id],
+          originMismatchWarnings: originMismatchWarnings,
+        );
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncProviderCodecs',
+          operation: 'parseHttpWithLocalSecrets',
+          error: error,
+          stackTrace: stackTrace,
+        );
         return null;
       }
     }
@@ -478,10 +610,10 @@ abstract final class _CloudSyncProviderCodecs {
 
     var nextSemantic = base.semanticSearch;
     if (pulledSemanticSearch != null) {
-      nextSemantic = SemanticSearchConfig.fromPublicJson(
-        pulledSemanticSearch,
-        embeddingApiKey: base.semanticSearch.embeddingApiKey,
-        rerankApiKey: base.semanticSearch.rerankApiKey,
+      nextSemantic = _mergeSemanticSearchWithOriginBoundSecrets(
+        local: base.semanticSearch,
+        pulledPublicJson: pulledSemanticSearch,
+        originMismatchWarnings: originMismatchWarnings,
       );
     }
 
@@ -515,6 +647,60 @@ abstract final class _CloudSyncProviderCodecs {
       mcpServers: [...localStdioServers, ...nextHttpMcp],
       semanticSearch: nextSemantic,
     );
+  }
+
+  /// 提取各本地密钥槽位绑定的规范化端点源（供 E2EE 密钥包防重绑定校验）
+  static Map<String, String> extractSecretSlotOrigins(AppConfig config) {
+    final origins = <String, String>{};
+    final embedOrigin = normalizeEndpointOrigin(
+      config.semanticSearch.embeddingBaseUrl,
+    );
+    if (config.semanticSearch.embeddingApiKey.trim().isNotEmpty &&
+        embedOrigin != null) {
+      origins['semanticEmbeddingApiKey'] = embedOrigin;
+    }
+    final rerankOrigin = normalizeEndpointOrigin(
+      config.semanticSearch.rerankBaseUrl,
+    );
+    if (config.semanticSearch.rerankApiKey.trim().isNotEmpty &&
+        rerankOrigin != null) {
+      origins['semanticRerankApiKey'] = rerankOrigin;
+    }
+    for (final p in config.llmProviders) {
+      if (p.apiKey.trim().isEmpty) continue;
+      final origin = normalizeEndpointOrigin(p.baseUrl);
+      if (origin != null) {
+        origins['llm:${p.id}'] = origin;
+      }
+    }
+    for (final s in config.mcpServers) {
+      if (s.transport != McpTransportType.http) continue;
+      final origin = normalizeEndpointOrigin(s.url);
+      if (origin == null) continue;
+      for (final h in s.headers.entries) {
+        if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
+          origins['mcp:${s.id}:${h.key}'] = origin;
+        }
+      }
+    }
+    return origins;
+  }
+
+  /// 从解密后的 E2EE 密钥包读取各槽位绑定的规范化端点源（兼容无 `secretOrigins` 的旧版密钥包）
+  static Map<String, String> extractSecretSlotOriginsFromBundle(
+    Map<String, dynamic> bundle,
+  ) {
+    final raw = bundle['secretOrigins'];
+    if (raw is! Map) return const <String, String>{};
+    final out = <String, String>{};
+    for (final entry in raw.entries) {
+      final slot = entry.key.toString().trim();
+      final origin = normalizeEndpointOrigin(entry.value?.toString());
+      if (slot.isNotEmpty && origin != null) {
+        out[slot] = origin;
+      }
+    }
+    return out;
   }
 
   /// 将本地密钥扁平化为逐槽位 Map（供 E2EE 逐键双向合并与冲突检测使用）
@@ -592,15 +778,21 @@ abstract final class _CloudSyncProviderCodecs {
     return slots;
   }
 
-  /// 将逐槽位密钥 Map 还原为标准 E2EE 密钥包格式（与旧版 100% 兼容）
+  /// 将逐槽位密钥 Map 还原为标准 E2EE 密钥包格式（与旧版 100% 兼容，附加端点源绑定）
   static Map<String, dynamic> buildSecretsBundleFromSlots(
-    Map<String, String> slots,
-  ) {
+    Map<String, String> slots, {
+    Map<String, String> slotOrigins = const {},
+  }) {
     final providerKeys = <String, String>{};
     final mcpHeaders = <String, Map<String, String>>{};
+    final filteredOrigins = <String, String>{};
     for (final e in slots.entries) {
       final val = e.value.trim();
       if (val.isEmpty) continue;
+      final boundOrigin = normalizeEndpointOrigin(slotOrigins[e.key]);
+      if (boundOrigin != null) {
+        filteredOrigins[e.key] = boundOrigin;
+      }
       if (e.key.startsWith('llm:')) {
         providerKeys[e.key.substring(4)] = val;
       } else if (e.key.startsWith('mcp:')) {
@@ -621,46 +813,48 @@ abstract final class _CloudSyncProviderCodecs {
       'semanticRerankApiKey': (slots['semanticRerankApiKey'] ?? '').trim(),
       'llmProviderApiKeys': providerKeys,
       'mcpHttpHeaders': mcpHeaders,
+      if (filteredOrigins.isNotEmpty) 'secretOrigins': filteredOrigins,
     };
   }
 
   /// 提取待端到端加密的敏感密钥包（仅在开启 E2EE 时经加密后上传，绝不明文落库）
   static Map<String, dynamic> extractSecretsBundle(AppConfig config) {
-    final providerKeys = <String, String>{};
-    for (final p in config.llmProviders) {
-      if (p.apiKey.trim().isNotEmpty) {
-        providerKeys[p.id] = p.apiKey.trim();
-      }
-    }
-    final mcpHeaders = <String, Map<String, String>>{};
-    for (final s in config.mcpServers) {
-      if (s.transport != McpTransportType.http) continue;
-      final sens = <String, String>{};
-      for (final h in s.headers.entries) {
-        if (isSensitiveHeaderKey(h.key) && h.value.trim().isNotEmpty) {
-          sens[h.key] = h.value;
-        }
-      }
-      if (sens.isNotEmpty) mcpHeaders[s.id] = sens;
-    }
-    return {
-      'novelAiKey': config.novelAiKey.trim(),
-      'anySearchApiKey': config.anySearchApiKey.trim(),
-      'semanticEmbeddingApiKey': config.semanticSearch.embeddingApiKey.trim(),
-      'semanticRerankApiKey': config.semanticSearch.rerankApiKey.trim(),
-      'llmProviderApiKeys': providerKeys,
-      'mcpHttpHeaders': mcpHeaders,
-    };
+    final slots = extractSecretSlots(config);
+    final origins = extractSecretSlotOrigins(config);
+    return buildSecretsBundleFromSlots(slots, slotOrigins: origins);
   }
 
-  /// 将解密后的密钥包安全合并进本地配置（非空密钥覆盖，空字符串不擦除本机已有密钥）
+  /// 将解密后的密钥包安全合并进本地配置（校验端点源绑定；非空同源密钥覆盖，空字符串不擦除本机已有密钥）
   static AppConfig applySecretsBundle(
     AppConfig base,
-    Map<String, dynamic> secrets,
-  ) {
+    Map<String, dynamic> secrets, {
+    List<String>? originMismatchWarnings,
+  }) {
     String pickNonEmpty(String? incoming, String fallback) {
       final clean = incoming?.trim() ?? '';
       return clean.isNotEmpty ? clean : fallback;
+    }
+
+    final secretOrigins = extractSecretSlotOriginsFromBundle(secrets);
+
+    bool allowsSecretForOrigin(
+      String slotKey,
+      String targetUrl,
+      String warningLabel, {
+      String? fallbackSlotKey,
+    }) {
+      final boundOrigin =
+          secretOrigins[slotKey] ??
+          (fallbackSlotKey != null ? secretOrigins[fallbackSlotKey] : null);
+      if (boundOrigin == null) return true;
+      final targetOrigin = normalizeEndpointOrigin(targetUrl);
+      if (targetOrigin != null && targetOrigin == boundOrigin) {
+        return true;
+      }
+      originMismatchWarnings?.add(
+        '$warningLabel 的 E2EE 密钥绑定端点源与当前配置不一致，出于安全保护已跳过写入',
+      );
+      return false;
     }
 
     final rawProviderKeys = secrets['llmProviderApiKeys'];
@@ -673,7 +867,15 @@ abstract final class _CloudSyncProviderCodecs {
 
     final nextProviders = [
       for (final p in base.llmProviders)
-        p.copyWith(apiKey: pickNonEmpty(keyMap[p.id], p.apiKey)),
+        () {
+          final incoming = keyMap[p.id] ?? '';
+          if (incoming.isEmpty) return p;
+          final label = 'LLM 供应商「${p.name.isNotEmpty ? p.name : p.id}」';
+          if (!allowsSecretForOrigin('llm:${p.id}', p.baseUrl, label)) {
+            return p;
+          }
+          return p.copyWith(apiKey: incoming);
+        }(),
     ];
 
     final rawMcpHeaders = secrets['mcpHttpHeaders'];
@@ -693,20 +895,59 @@ abstract final class _CloudSyncProviderCodecs {
       for (final s in base.mcpServers)
         if (s.transport == McpTransportType.http &&
             mcpHeaderMap.containsKey(s.id))
-          s.copyWith(headers: {...s.headers, ...mcpHeaderMap[s.id]!})
+          () {
+            final merged = Map<String, String>.from(s.headers);
+            final label = 'HTTP MCP 服务「${s.name.isNotEmpty ? s.name : s.id}」';
+            var warnedForServer = false;
+            for (final h in mcpHeaderMap[s.id]!.entries) {
+              if (h.value.trim().isEmpty) continue;
+              final allowed = allowsSecretForOrigin(
+                'mcp:${s.id}:${h.key}',
+                s.url,
+                label,
+                fallbackSlotKey: 'mcp:${s.id}',
+              );
+              if (allowed) {
+                merged[h.key] = h.value;
+              } else if (warnedForServer && originMismatchWarnings != null) {
+                originMismatchWarnings.removeLast();
+              } else {
+                warnedForServer = true;
+              }
+            }
+            return s.copyWith(headers: merged);
+          }()
         else
           s,
     ];
 
+    final incomingEmbedKey =
+        (secrets['semanticEmbeddingApiKey'] as String?)?.trim() ?? '';
+    final nextEmbedKey =
+        incomingEmbedKey.isNotEmpty &&
+            allowsSecretForOrigin(
+              'semanticEmbeddingApiKey',
+              base.semanticSearch.embeddingBaseUrl,
+              '语义检索 Embedding',
+            )
+        ? incomingEmbedKey
+        : base.semanticSearch.embeddingApiKey;
+
+    final incomingRerankKey =
+        (secrets['semanticRerankApiKey'] as String?)?.trim() ?? '';
+    final nextRerankKey =
+        incomingRerankKey.isNotEmpty &&
+            allowsSecretForOrigin(
+              'semanticRerankApiKey',
+              base.semanticSearch.rerankBaseUrl,
+              '语义重排 Rerank',
+            )
+        ? incomingRerankKey
+        : base.semanticSearch.rerankApiKey;
+
     final nextSemantic = base.semanticSearch.copyWith(
-      embeddingApiKey: pickNonEmpty(
-        secrets['semanticEmbeddingApiKey'] as String?,
-        base.semanticSearch.embeddingApiKey,
-      ),
-      rerankApiKey: pickNonEmpty(
-        secrets['semanticRerankApiKey'] as String?,
-        base.semanticSearch.rerankApiKey,
-      ),
+      embeddingApiKey: nextEmbedKey,
+      rerankApiKey: nextRerankKey,
     );
 
     return base.copyWith(

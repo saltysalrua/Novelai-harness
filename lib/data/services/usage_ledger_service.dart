@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:path/path.dart' as p;
@@ -389,7 +390,26 @@ class UsageLedgerService {
   Map<String, Map<String, dynamic>> exportMonthlyBuckets() =>
       _exportMonthlyBucketsFromData(_data);
 
-  Map<String, Map<String, dynamic>> _exportMonthlyBucketsFromData(
+  static Object? _deepCopyJsonValue(Object? value) {
+    if (value is Map<Object?, Object?>) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          entry.key.toString(): _deepCopyJsonValue(entry.value),
+      };
+    }
+    if (value is List<Object?>) {
+      return <Object?>[for (final item in value) _deepCopyJsonValue(item)];
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _deepCopyJsonMap(Map<Object?, Object?> map) =>
+      <String, dynamic>{
+        for (final entry in map.entries)
+          entry.key.toString(): _deepCopyJsonValue(entry.value),
+      };
+
+  static Map<String, Map<String, dynamic>> _exportMonthlyBucketsFromData(
     Map<String, dynamic> sourceData,
   ) {
     final buckets = <String, Map<String, dynamic>>{};
@@ -405,27 +425,27 @@ class UsageLedgerService {
       );
     }
 
-    final keys = _mapOf(sourceData['keys']);
+    final keys = _staticMapOf(sourceData['keys']);
     for (final entry in keys.entries) {
-      if (entry.value is! Map) continue;
-      final rec = Map<String, dynamic>.from(entry.value as Map);
+      if (entry.value is! Map<Object?, Object?>) continue;
+      final rec = _deepCopyJsonMap(entry.value as Map<Object?, Object?>);
       final day = rec['day'] as String? ?? '';
       final bucket = bucketFor(day);
       (bucket['keys'] as Map<String, dynamic>)[entry.key] = rec;
     }
 
-    final archivedDays = _mapOf(sourceData['archivedDays']);
+    final archivedDays = _staticMapOf(sourceData['archivedDays']);
     for (final dayEntry in archivedDays.entries) {
-      if (dayEntry.value is! Map) continue;
+      if (dayEntry.value is! Map<Object?, Object?>) continue;
       final bucket = bucketFor(dayEntry.key);
       (bucket['archivedDays'] as Map<String, dynamic>)[dayEntry.key] =
-          jsonDecode(jsonEncode(dayEntry.value));
+          _deepCopyJsonMap(dayEntry.value as Map<Object?, Object?>);
     }
 
-    final imageKeys = _mapOf(sourceData['imageKeys']);
+    final imageKeys = _staticMapOf(sourceData['imageKeys']);
     for (final entry in imageKeys.entries) {
-      if (entry.value is! Map) continue;
-      final rec = Map<String, dynamic>.from(entry.value as Map);
+      if (entry.value is! Map<Object?, Object?>) continue;
+      final rec = _deepCopyJsonMap(entry.value as Map<Object?, Object?>);
       final day = rec['day'] as String? ?? '';
       final bucket = bucketFor(day);
       final target =
@@ -434,17 +454,39 @@ class UsageLedgerService {
       target[entry.key] = rec;
     }
 
-    final archivedImageDays = _mapOf(sourceData['archivedImageDays']);
+    final archivedImageDays = _staticMapOf(sourceData['archivedImageDays']);
     for (final dayEntry in archivedImageDays.entries) {
-      if (dayEntry.value is! Map) continue;
+      if (dayEntry.value is! Map<Object?, Object?>) continue;
       final bucket = bucketFor(dayEntry.key);
       final target =
           bucket.putIfAbsent('archivedImageDays', () => <String, dynamic>{})
               as Map<String, dynamic>;
-      target[dayEntry.key] = jsonDecode(jsonEncode(dayEntry.value));
+      target[dayEntry.key] = _deepCopyJsonMap(
+        dayEntry.value as Map<Object?, Object?>,
+      );
     }
 
     return buckets;
+  }
+
+  static ({Map<String, Map<String, dynamic>> buckets, int changes})
+  _previewMergeMonthlyBucketsStatic(
+    ({
+      Map<String, dynamic> sourceData,
+      Map<String, Map<String, dynamic>> remoteBuckets,
+      bool replaceAll,
+    })
+    args,
+  ) {
+    final copy = args.replaceAll
+        ? <String, dynamic>{}
+        : _deepCopyJsonMap(args.sourceData);
+    final changes = _mergeMonthlyBucketsIntoDataStatic(
+      copy,
+      args.remoteBuckets,
+      replaceAll: args.replaceAll,
+    );
+    return (buckets: _exportMonthlyBucketsFromData(copy), changes: changes);
   }
 
   /// 在内存中预演远端月度账单桶合并结果（不修改本机账本状态且不写盘，供云同步阶段一安全构造推送载荷）
@@ -452,18 +494,36 @@ class UsageLedgerService {
   previewMergeMonthlyBuckets(
     Map<String, Map<String, dynamic>> remoteBuckets, {
     bool replaceAll = false,
+  }) => _previewMergeMonthlyBucketsStatic((
+    sourceData: _data,
+    remoteBuckets: remoteBuckets,
+    replaceAll: replaceAll,
+  ));
+
+  /// 按阈值决定同步或在后台 Isolate 预演远端月度账单桶合并，避免大账本阻塞 UI 线程
+  Future<({Map<String, Map<String, dynamic>> buckets, int changes})>
+  previewMergeMonthlyBucketsAsync(
+    Map<String, Map<String, dynamic>> remoteBuckets, {
+    bool replaceAll = false,
+    int thresholdBytes = kIsolateJsonThresholdBytes,
   }) {
-    final copy = replaceAll
-        ? <String, dynamic>{}
-        : Map<String, dynamic>.from(
-            jsonDecode(jsonEncode(_data)) as Map<Object?, Object?>,
-          );
-    final changes = _mergeMonthlyBucketsIntoData(
-      copy,
-      remoteBuckets,
+    final shouldIsolate =
+        thresholdBytes <= 0 ||
+        (!replaceAll &&
+            estimateJsonEncodedSize(_data, limit: thresholdBytes) >=
+                thresholdBytes) ||
+        estimateJsonEncodedSize(remoteBuckets, limit: thresholdBytes) >=
+            thresholdBytes;
+    if (!shouldIsolate) {
+      return Future.value(
+        previewMergeMonthlyBuckets(remoteBuckets, replaceAll: replaceAll),
+      );
+    }
+    return runIsolated(_previewMergeMonthlyBucketsStatic, (
+      sourceData: _data,
+      remoteBuckets: remoteBuckets,
       replaceAll: replaceAll,
-    );
-    return (buckets: _exportMonthlyBucketsFromData(copy), changes: changes);
+    ));
   }
 
   /// 将远端月度账单桶幂等合并进本地账本，并重算 days 聚合表；返回新增/变更条数
@@ -471,7 +531,7 @@ class UsageLedgerService {
     Map<String, Map<String, dynamic>> remoteBuckets, {
     bool replaceAll = false,
   }) async {
-    final changes = _mergeMonthlyBucketsIntoData(
+    final changes = _mergeMonthlyBucketsIntoDataStatic(
       _data,
       remoteBuckets,
       replaceAll: replaceAll,
@@ -485,7 +545,14 @@ class UsageLedgerService {
     return changes;
   }
 
-  int _mergeMonthlyBucketsIntoData(
+  static Map<String, dynamic> _staticMapOf(Object? raw) =>
+      raw is Map<String, dynamic>
+      ? raw
+      : (raw is Map<Object?, Object?>
+            ? Map<String, dynamic>.from(raw)
+            : <String, dynamic>{});
+
+  static int _mergeMonthlyBucketsIntoDataStatic(
     Map<String, dynamic> targetData,
     Map<String, Map<String, dynamic>> remoteBuckets, {
     required bool replaceAll,
@@ -505,48 +572,50 @@ class UsageLedgerService {
       changes++;
     }
 
-    final localKeys = _mapOf(
+    final localKeys = _staticMapOf(
       targetData.putIfAbsent('keys', () => <String, dynamic>{}),
     );
-    final localArchived = _mapOf(
+    final localArchived = _staticMapOf(
       targetData.putIfAbsent('archivedDays', () => <String, dynamic>{}),
     );
-    final localImageKeys = _mapOf(
+    final localImageKeys = _staticMapOf(
       targetData.putIfAbsent('imageKeys', () => <String, dynamic>{}),
     );
-    final localArchivedImages = _mapOf(
+    final localArchivedImages = _staticMapOf(
       targetData.putIfAbsent('archivedImageDays', () => <String, dynamic>{}),
     );
 
     for (final bucket in remoteBuckets.values) {
-      final rKeys = _mapOf(bucket['keys']);
+      final rKeys = _staticMapOf(bucket['keys']);
       for (final entry in rKeys.entries) {
         if (localKeys.containsKey(entry.key)) continue;
-        if (entry.value is! Map) continue;
-        localKeys[entry.key] = Map<String, dynamic>.from(entry.value as Map);
+        if (entry.value is! Map<Object?, Object?>) continue;
+        localKeys[entry.key] = _deepCopyJsonMap(
+          entry.value as Map<Object?, Object?>,
+        );
         changes++;
       }
 
-      final rArch = _mapOf(bucket['archivedDays']);
+      final rArch = _staticMapOf(bucket['archivedDays']);
       for (final dayEntry in rArch.entries) {
         final day = dayEntry.key;
-        final rProviders = _mapOf(dayEntry.value);
-        final lDay = _mapOf(
+        final rProviders = _staticMapOf(dayEntry.value);
+        final lDay = _staticMapOf(
           localArchived.putIfAbsent(day, () => <String, dynamic>{}),
         );
         for (final provEntry in rProviders.entries) {
           final prov = provEntry.key;
-          final rModels = _mapOf(provEntry.value);
-          final lProv = _mapOf(
+          final rModels = _staticMapOf(provEntry.value);
+          final lProv = _staticMapOf(
             lDay.putIfAbsent(prov, () => <String, dynamic>{}),
           );
           for (final modEntry in rModels.entries) {
             final mod = modEntry.key;
-            final rLeaf = _mapOf(modEntry.value);
+            final rLeaf = _staticMapOf(modEntry.value);
             final rReqs = (rLeaf['requests'] as num?)?.toInt() ?? 0;
             final rUsage = TokenUsage.fromJson(rLeaf);
             final lLeaf = lProv[mod];
-            if (lLeaf is! Map) {
+            if (lLeaf is! Map<Object?, Object?>) {
               lProv[mod] = {...rUsage.toJson(), 'requests': rReqs};
               changes++;
             } else {
@@ -566,37 +635,39 @@ class UsageLedgerService {
         }
       }
 
-      final rImageKeys = _mapOf(bucket['imageKeys']);
+      final rImageKeys = _staticMapOf(bucket['imageKeys']);
       for (final entry in rImageKeys.entries) {
         if (localImageKeys.containsKey(entry.key)) continue;
-        if (entry.value is! Map) continue;
-        localImageKeys[entry.key] = Map<String, dynamic>.from(
-          entry.value as Map,
+        if (entry.value is! Map<Object?, Object?>) continue;
+        localImageKeys[entry.key] = _deepCopyJsonMap(
+          entry.value as Map<Object?, Object?>,
         );
         changes++;
       }
 
-      final rArchImages = _mapOf(bucket['archivedImageDays']);
+      final rArchImages = _staticMapOf(bucket['archivedImageDays']);
       for (final dayEntry in rArchImages.entries) {
         final day = dayEntry.key;
-        final rSources = _mapOf(dayEntry.value);
-        final lDay = _mapOf(
+        final rSources = _staticMapOf(dayEntry.value);
+        final lDay = _staticMapOf(
           localArchivedImages.putIfAbsent(day, () => <String, dynamic>{}),
         );
         for (final srcEntry in rSources.entries) {
           final src = srcEntry.key;
-          final rModels = _mapOf(srcEntry.value);
-          final lSrc = _mapOf(lDay.putIfAbsent(src, () => <String, dynamic>{}));
+          final rModels = _staticMapOf(srcEntry.value);
+          final lSrc = _staticMapOf(
+            lDay.putIfAbsent(src, () => <String, dynamic>{}),
+          );
           for (final modEntry in rModels.entries) {
             final mod = modEntry.key;
-            final rLeaf = _mapOf(modEntry.value);
+            final rLeaf = _staticMapOf(modEntry.value);
             final rCount = (rLeaf['count'] as num?)?.toInt() ?? 0;
             final rFree = (rLeaf['opusFree'] as num?)?.toInt() ?? 0;
             final rPaid =
                 (rLeaf['paid'] as num?)?.toInt() ??
                 (rCount - rFree).clamp(0, rCount);
             final lLeaf = lSrc[mod];
-            if (lLeaf is! Map) {
+            if (lLeaf is! Map<Object?, Object?>) {
               lSrc[mod] = {'count': rCount, 'opusFree': rFree, 'paid': rPaid};
               changes++;
             } else {

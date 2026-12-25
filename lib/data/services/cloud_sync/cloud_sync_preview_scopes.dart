@@ -95,7 +95,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
                 scopeItems.add(prepared.item!.diffItem);
               }
             case CloudSyncScope.usageLedger:
-              final prepared = _prepareUsageLedgerScope(
+              final prepared = await _prepareUsageLedgerScope(
                 mode: mode,
                 prevCursor: initialState.scopeRevisions[scope.id],
                 remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
