@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
@@ -10,9 +9,11 @@ import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart'
         ModelVisionChecker,
         resolveCanvasImageBytes,
         unavailableCanvasImageResult;
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -97,15 +98,9 @@ class ViewImageAnnotationsTool extends AgentTool {
     final annotations = targetImage.annotations;
     final params = targetImage.params;
 
-    final withImage = args['with_image'] is bool
-        ? args['with_image'] as bool
-        : true;
-    final withOverlay = args['with_overlay'] is bool
-        ? args['with_overlay'] as bool
-        : true;
-    final fullResolution = args['full_resolution'] is bool
-        ? args['full_resolution'] as bool
-        : false;
+    final withImage = parseBoolArg(args['with_image'], true);
+    final withOverlay = parseBoolArg(args['with_overlay'], true);
+    final fullResolution = parseBoolArg(args['full_resolution'], false);
 
     final attachImage = withImage && isModelMultimodal();
     final imageBytes = attachImage
@@ -250,7 +245,7 @@ class ViewImageAnnotationsTool extends AgentTool {
       toolName: 'view_image_annotations',
       content: lines.join('\n').trim(),
       imageBase64: finalImageBytes != null
-          ? base64Encode(finalImageBytes)
+          ? await base64EncodeIsolated(finalImageBytes)
           : null,
       imageMimeType: resultMime,
     );

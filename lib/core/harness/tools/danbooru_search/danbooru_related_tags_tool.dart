@@ -51,10 +51,9 @@ class DanbooruRelatedTagsTool extends AgentTool {
   ) async {
     final rawSeeds = _extractSeedTags(args);
     if (rawSeeds.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：种子标签列表不能为空（请通过 tags 传入英文标签列表，如 ["maid", "twintails"]）。',
-        isError: true,
       );
     }
 
@@ -70,12 +69,11 @@ class DanbooruRelatedTagsTool extends AgentTool {
       resolvedSeeds = resolved.resolved;
       unresolvedSeeds = resolved.unresolved;
       if (tags.isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '错误：种子标签 ${unresolvedSeeds.join(', ')} 均为中文且离线词典未能匹配到标准英文标签，'
               '请先调用 danbooru_tags(action: "local") 查出标准英文标签后再查关联推荐。',
-          isError: true,
         );
       }
     }
@@ -133,17 +131,12 @@ class DanbooruRelatedTagsTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } on DanbooruSearchException catch (e) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '关联推荐失败: ${e.message}',
-        isError: true,
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '关联推荐失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '关联推荐失败: $e');
     }
   }
 }

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -129,19 +130,17 @@ class NovelAiGenerateTool extends AgentTool {
     try {
       final config = await configService.loadConfig();
       if (config.novelAiKey.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未配置 NovelAI API Key，请先在设置中填写 Token。',
-          isError: true,
         );
       }
 
       var params = getCurrentParams();
       if (params.prompt.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：工作台提示词为空。请先调用 update_studio_parameters 填入提示词后再触发生成。',
-          isError: true,
         );
       }
 
@@ -176,13 +175,12 @@ class NovelAiGenerateTool extends AgentTool {
             final reasonText = estimatedCost > 0
                 ? (reasons.isEmpty ? '当前账号无 Opus 免费额度' : reasons.join('，'))
                 : '无法估算点数消耗';
-            return ToolResult(
+            return ToolResult.error(
               toolCallId: toolCallId,
               content:
                   '已取消生成：本次生图（$reasonText）预计消耗 '
                   '${estimatedCost > 0 ? '$estimatedCost Anlas 点数' : 'Anlas 点数'}，用户已拒绝扣费。'
                   '请先调用 update_studio_parameters 将参数调整到免费区间（如尺寸 <= 832x1216 且 步数 <= 28）或征求用户进一步指示。',
-              isError: true,
             );
           }
         }
@@ -198,10 +196,9 @@ class NovelAiGenerateTool extends AgentTool {
           )) {
         final encodedOk = await ensureVibesEncoded!();
         if (!encodedOk) {
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content: '错误：Vibe Transfer 编码失败，已中止本次生图。',
-            isError: true,
           );
         }
         params = params.copyWith(
@@ -259,10 +256,9 @@ class NovelAiGenerateTool extends AgentTool {
       }
 
       if (resultImage == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未能生成有效图像。',
-          isError: true,
         );
       }
 
@@ -297,11 +293,7 @@ class NovelAiGenerateTool extends AgentTool {
         content: resultBuffer.toString().trim(),
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '生图失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '生图失败: $e');
     }
   }
 }
@@ -346,14 +338,13 @@ class NovelAiUpscaleTool extends AgentTool {
     try {
       final config = await _configService.loadConfig();
       if (config.novelAiKey.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未配置 NovelAI API Key。',
-          isError: true,
         );
       }
 
-      final imagePath = args['image_path'] as String?;
+      final imagePath = parseOptionalStringArg(args['image_path']);
 
       NaiGeneratedImage? targetImage;
       if (imagePath != null && imagePath.trim().isNotEmpty) {
@@ -362,10 +353,9 @@ class NovelAiUpscaleTool extends AgentTool {
           allowedRoots: [config.saveDirectory],
         );
         if (!loaded.isValid) {
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content: loaded.errorMessage!,
-            isError: true,
           );
         }
         targetImage = NaiGeneratedImage(
@@ -388,10 +378,9 @@ class NovelAiUpscaleTool extends AgentTool {
       }
 
       if (targetImage == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未找到可放大的图像，请先生成或提供图片路径。',
-          isError: true,
         );
       }
 
@@ -406,10 +395,9 @@ class NovelAiUpscaleTool extends AgentTool {
         targetImage.bytes,
       );
       if (dims == null || dims.width <= 0 || dims.height <= 0) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：无法解析待放大图像的尺寸，目标数据不是有效的图片。',
-          isError: true,
         );
       }
       var account = getAccountInfo?.call();
@@ -434,12 +422,11 @@ class NovelAiUpscaleTool extends AgentTool {
           inputHeight: dims.height,
         );
         if (!confirmed) {
-          return ToolResult(
+          return ToolResult.error(
             toolCallId: toolCallId,
             content:
                 '已取消放大：将输入尺寸 ${dims.width}x${dims.height} 的图片执行官方超分，'
                 '预计消耗 $upscaleCost Anlas，用户已拒绝扣费。',
-            isError: true,
           );
         }
       }
@@ -474,11 +461,7 @@ class NovelAiUpscaleTool extends AgentTool {
             '$costSuffix',
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '图像放大失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '图像放大失败: $e');
     }
   }
 }
@@ -526,17 +509,12 @@ class NovelAiSuggestTagsTool extends AgentTool {
         _ => rawQuery.toString().trim(),
       };
       if (query.isEmpty) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: '错误：查询词不能为空。',
-          isError: true,
-        );
+        return ToolResult.error(toolCallId: toolCallId, content: '错误：查询词不能为空。');
       }
       if (config.novelAiKey.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未配置 NovelAI API Key，无法调用官方标签联想。',
-          isError: true,
         );
       }
 
@@ -572,11 +550,7 @@ class NovelAiSuggestTagsTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '标签查询失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '标签查询失败: $e');
     }
   }
 }
@@ -604,10 +578,9 @@ class NovelAiAccountInfoTool extends AgentTool {
     try {
       final config = await _configService.loadConfig();
       if (config.novelAiKey.trim().isEmpty) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：未配置 NovelAI API Key。',
-          isError: true,
         );
       }
 
@@ -640,11 +613,7 @@ class NovelAiAccountInfoTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '查询账号失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '查询账号失败: $e');
     }
   }
 }

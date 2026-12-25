@@ -51,11 +51,7 @@ class DanbooruSearchTagsTool extends AgentTool {
   ) async {
     final query = _extractQueryText(args);
     if (query.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '错误：查询描述不能为空。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '错误：查询描述不能为空。');
     }
 
     final limit = _parseIntArg(args['limit'], 8).clamp(1, 30);
@@ -96,17 +92,12 @@ class DanbooruSearchTagsTool extends AgentTool {
         content: buffer.toString().trim(),
       );
     } on DanbooruSearchException catch (e) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '语义搜词失败: ${e.message}',
-        isError: true,
       );
     } catch (e) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: '语义搜词失败: $e',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: '语义搜词失败: $e');
     }
   }
 }

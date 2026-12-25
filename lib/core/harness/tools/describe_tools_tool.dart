@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 按需懒加载工具参数 Schema，减少首轮及每轮请求的工具定义 Token 占用。
@@ -54,7 +55,7 @@ class DescribeToolsTool extends AgentTool {
               .where((s) => s.isNotEmpty)
               .toSet()
         : <String>{};
-    final query = (args['query'] as String?)?.trim().toLowerCase() ?? '';
+    final query = parseTextArg(args['query']).toLowerCase();
 
     final matched = <AgentTool>[];
     final missing = <String>[];

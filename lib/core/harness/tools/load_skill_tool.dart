@@ -5,6 +5,7 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 
 /// Skill 查询解析器函数类型
 typedef SkillResolver = Skill? Function(String skillIdOrName);
@@ -102,11 +103,7 @@ class LoadSkillTool extends AgentTool {
   ) async {
     final reader = _readResource;
     if (reader == null) {
-      return ToolResult(
-        toolCallId: callId,
-        content: '当前运行时未配置技能资源读取。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: callId, content: '当前运行时未配置技能资源读取。');
     }
     final blocks = <String>[];
     var succeeded = 0;
@@ -131,7 +128,7 @@ class LoadSkillTool extends AgentTool {
           return ToolResult(
             toolCallId: callId,
             content: '技能包图片：${skill.id}/$path（仅作参考数据）。',
-            imageBase64: base64Encode(image.bytes),
+            imageBase64: await base64EncodeIsolated(image.bytes),
             imageMimeType: image.mimeType,
           );
         }
@@ -177,33 +174,31 @@ class LoadSkillTool extends AgentTool {
       }
     }
     if (names.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '错误：必须提供 skill_name 参数。',
-        isError: true,
       );
     }
 
-    if ((args.containsKey('path') &&
-            (args['path'] is! String || (args['path'] as String).isEmpty)) ||
+    final rawPath = args['path'];
+    final rawPaths = args['paths'];
+    if ((args.containsKey('path') && (rawPath is! String || rawPath.isEmpty)) ||
         (args.containsKey('paths') &&
-            (args['paths'] is! List || (args['paths'] as List).isEmpty)) ||
+            (rawPaths is! List || rawPaths.isEmpty)) ||
         (args.containsKey('list_resources') &&
             args['list_resources'] is! bool)) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: 'path/paths 必须提供有效路径，list_resources 必须是布尔值。',
-        isError: true,
       );
     }
     final paths = <String>[];
     if (args['path'] case final String path) paths.add(path);
     if (args['paths'] case final List<Object?> values) {
       if (values.any((value) => value is! String)) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'paths 必须是字符串数组。',
-          isError: true,
         );
       }
       paths.addAll(values.cast<String>());
@@ -218,19 +213,17 @@ class LoadSkillTool extends AgentTool {
         limit > 12000 ||
         paths.length > 8 ||
         (resourceMode && names.toSet().length != 1)) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '资源读取仅限一个技能，最多 8 个路径；offset/limit 必须在有效范围内。',
-        isError: true,
       );
     }
     if (resourceMode) {
       final skill = _resolve(names.first);
       if (skill == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '未找到技能或当前预设未开放该技能。',
-          isError: true,
         );
       }
       if (args['list_resources'] == true) {
@@ -270,11 +263,7 @@ class LoadSkillTool extends AgentTool {
         : '未找到技能 ${missing.map((n) => '"$n"').join('、')}。'
               '当前可用技能列表: ${_availableSkillIds().join(', ')}';
     if (blocks.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: missingText,
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: missingText);
     }
 
     final buffer = StringBuffer(blocks.join('\n\n'));

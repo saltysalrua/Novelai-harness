@@ -65,23 +65,18 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final id = (args['id'] as String?)?.trim() ?? '';
+    final id = parseTextArg(args['id']);
     if (id.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: 'id 为必填项。',
-        isError: true,
-      );
+      return ToolResult.error(toolCallId: toolCallId, content: 'id 为必填项。');
     }
 
     final entries = getEntries();
     final idx = entries.indexWhere((e) => e.id == id);
     if (idx == -1) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '未找到 ID 为 "$id" 的词库条目。可先调用 prompt_library(action: "search") 查询。',
-        isError: true,
       );
     }
 
@@ -89,8 +84,8 @@ class SetPromptLibraryPreviewTool extends AgentTool {
 
     // 1. 清除预览图 (兼容 clear / clear_preview)
     final clearFlag =
-        (args['clear'] is bool && args['clear'] as bool) ||
-        (args['clear_preview'] is bool && args['clear_preview'] as bool);
+        parseBoolArg(args['clear'], false) ||
+        parseBoolArg(args['clear_preview'], false);
     if (clearFlag) {
       if (current.previewImagePath == null) {
         return ToolResult(
@@ -110,7 +105,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     }
 
     // 2. 待整理区图片索引来源
-    final inboxId = (args['inbox_id'] as String?)?.trim() ?? '';
+    final inboxId = parseTextArg(args['inbox_id']);
     if (inboxId.isNotEmpty) {
       return _applyFromInbox(toolCallId, current, inboxId);
     }
@@ -126,17 +121,16 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     }
 
     // 4. 本地图片路径来源
-    final imagePath = (args['image_path'] as String?)?.trim() ?? '';
+    final imagePath = parseTextArg(args['image_path']);
     if (imagePath.isNotEmpty) {
       return _applyFromPath(toolCallId, current, imagePath);
     }
 
-    return ToolResult(
+    return ToolResult.error(
       toolCallId: toolCallId,
       content:
           '未指定预览图来源：请传入 index / image_index (画板历史图片索引)、inbox_id (待整理区条目 ID)、'
           'image_path (本地图片路径) 或 clear: true (清除预览图)。',
-      isError: true,
     );
   }
 
@@ -148,18 +142,16 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     final inboxItems = getInboxItems?.call() ?? const <PromptInboxItem>[];
     final target = inboxItems.where((e) => e.id == inboxId).firstOrNull;
     if (target == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到 ID 为 "$inboxId" 的待整理区条目。',
-        isError: true,
       );
     }
     final path = target.imagePath?.trim();
     if (path == null || path.isEmpty || !File(path).existsSync()) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '待整理区条目 "$inboxId" 没有可用的图片文件。',
-        isError: true,
       );
     }
     final updated = current.copyWith(
@@ -182,10 +174,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   ) async {
     final history = getHistory?.call() ?? const <NaiGeneratedImage>[];
     if (history.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '画板当前没有任何历史图片，无法按索引取图。可改用 image_path 指定本地图片。',
-        isError: true,
       );
     }
 
@@ -199,12 +190,11 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       index = int.tryParse(rawIndex) ?? -1;
     }
     if (index < 0 || index >= history.length) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '指定的图片索引 $index 超出范围。当前共有 ${history.length} 张历史图片，'
             '有效索引范围为 0 到 ${history.length - 1}。',
-        isError: true,
       );
     }
 
@@ -222,29 +212,26 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       bytes = image.bytes.isNotEmpty ? image.bytes : null;
     }
     if (bytes == null || bytes.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未能加载索引 $index 图片「${image.id}」的图像字节 (磁盘缓存可能已失效)。',
-        isError: true,
       );
     }
 
     final saver = savePreviewBytes;
     if (saver == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境未接入预览图存储服务。',
-        isError: true,
       );
     }
 
     final scaled = await downscalePreviewBytes(bytes);
     final savedPath = await saver(scaled);
     if (savedPath == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '预览图保存失败 (写入托管预览目录时出错)。',
-        isError: true,
       );
     }
 
@@ -272,10 +259,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     final saver = savePreviewBytes;
     final copier = copyPreviewFromPath;
     if (saver == null && copier == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '当前环境未接入预览图存储服务。',
-        isError: true,
       );
     }
 
@@ -285,10 +271,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       allowedRoots: allowedDirs,
     );
     if (!loaded.isValid) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: loaded.errorMessage!,
-        isError: true,
       );
     }
 
@@ -300,10 +285,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       savedPath = await copier!(loaded.canonicalPath!);
     }
     if (savedPath == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未能从路径读取图片（保存托管预览图失败）。',
-        isError: true,
       );
     }
 
@@ -388,28 +372,24 @@ class GenerateLibraryPreviewTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final entryId =
-        ((args['entry_id'] as String?) ?? (args['id'] as String?))?.trim() ??
-        '';
-    final prompt = (args['prompt'] as String?)?.trim() ?? '';
+    final entryId = parseTextArg(args['entry_id'] ?? args['id']);
+    final prompt = parseTextArg(args['prompt']);
     if (entryId.isEmpty || prompt.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: 'entry_id 与 prompt 均为必填项。',
-        isError: true,
       );
     }
     final entry = getEntries().where((e) => e.id == entryId).firstOrNull;
     if (entry == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到 ID 为 "$entryId" 的词库条目。',
-        isError: true,
       );
     }
 
-    var width = ((args['width'] as num?)?.toInt() ?? 832).clamp(512, 1216);
-    var height = ((args['height'] as num?)?.toInt() ?? 1216).clamp(512, 1216);
+    var width = parseIntArg(args['width'], 832).clamp(512, 1216);
+    var height = parseIntArg(args['height'], 1216).clamp(512, 1216);
     width = (width ~/ 64) * 64;
     height = (height ~/ 64) * 64;
     if (width * height > 1048576) {
@@ -417,7 +397,7 @@ class GenerateLibraryPreviewTool extends AgentTool {
       height = 1216;
     }
 
-    final negative = (args['negative_prompt'] as String?)?.trim() ?? '';
+    final negative = parseTextArg(args['negative_prompt']);
     final chars = _parseCharacterPrompts(args['character_prompts']);
     final outcome = await generatePreview(
       entry: entry,

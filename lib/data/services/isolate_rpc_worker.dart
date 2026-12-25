@@ -328,6 +328,52 @@ class IsolateRpcWorker {
     }
   }
 
+  /// Shared worker-side RPC event loop handling the [ReceivePort] handshake,
+  /// `[id, req]` envelope decoding, `shutdown` cleanup, and `replyOk`/`replyError`
+  /// framing.
+  ///
+  /// For fire-and-forget notifications (`id < 0`), [replyOk] and [replyError]
+  /// automatically suppress replies. If [wrapError] is provided, caught errors
+  /// are transformed before being sent back across the isolate boundary.
+  static void runWorkerLoop<TArgs>({
+    required IsolateRpcInit<TArgs> init,
+    required Object? Function(String? op, Map<Object?, Object?> request)
+    onRequest,
+    void Function()? onShutdown,
+    Object Function(Object error)? wrapError,
+  }) {
+    final mainSendPort = init.mainSendPort;
+    final receivePort = ReceivePort();
+    mainSendPort.send(receivePort.sendPort);
+
+    receivePort.listen((Object? message) {
+      if (message is! List || message.length != 2) return;
+      final id = message[0] as int;
+      final rawReq = message[1];
+      if (rawReq is! Map<Object?, Object?>) return;
+      final op = rawReq['op'] as String?;
+
+      if (op == 'shutdown') {
+        try {
+          onShutdown?.call();
+          replyOk(mainSendPort, id, true);
+        } catch (e) {
+          replyError(mainSendPort, id, wrapError != null ? wrapError(e) : e);
+        } finally {
+          receivePort.close();
+        }
+        return;
+      }
+
+      try {
+        final result = onRequest(op, rawReq);
+        replyOk(mainSendPort, id, result);
+      } catch (e) {
+        replyError(mainSendPort, id, wrapError != null ? wrapError(e) : e);
+      }
+    });
+  }
+
   /// Helper for worker isolates to send a successful RPC response.
   static void replyOk(SendPort mainSendPort, int id, Object? result) {
     if (id >= 0) {

@@ -131,22 +131,20 @@ class AskUserTool extends AgentTool {
   ) async {
     final questions = parseQuestions(args);
     if (questions == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         toolName: name,
         content:
             '参数不合法: questions 必须是 1-4 个问题，每个问题包含 question 字段和 2-4 个带 label 的选项。',
-        isError: true,
       );
     }
 
     final answers = await onAsk(questions);
     if (answers == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         toolName: name,
         content: '用户取消了本次问询，未提供回答。请基于现有信息继续，或稍后重新询问。',
-        isError: true,
       );
     }
 

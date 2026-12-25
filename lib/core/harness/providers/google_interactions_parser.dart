@@ -7,62 +7,21 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     required List<AgentTool> tools,
     required Completer<void> abortTrigger,
   }) async* {
-    final stepStates = <int, _InteractionStepState>{};
-    final stepIndexById = <String, int>{};
-    String? latestThoughtSignature;
-    TokenUsage? latestUsage;
+    final ctx = _InteractionsParseContext(
+      promptParser: promptToolUse ? PromptToolStreamParser(tools) : null,
+    );
     final rawLines = <String>[];
     var sawSseData = false;
-    var emittedContent = false;
-    var emittedThoughts = false;
-    final rawToolCalls = <ToolCall>[];
-    FormatException? promptParseError;
-
-    int resolveStepIndex(Map<String, dynamic> json, {bool allocate = false}) {
-      final explicitIndex = (json['index'] as num?)?.toInt();
-      final stepId =
-          (json['step_id'] as String?) ??
-          (GoogleInteractionsProvider._asMap(json['step'])?['id'] as String?);
-      if (explicitIndex != null) {
-        if (stepId != null && stepId.isNotEmpty) {
-          stepIndexById[stepId] = explicitIndex;
-        }
-        return explicitIndex;
-      }
-      if (stepId != null && stepId.isNotEmpty) {
-        return stepIndexById.putIfAbsent(stepId, () => stepStates.length);
-      }
-      return allocate ? stepStates.length : 0;
-    }
-
-    final promptParser = promptToolUse ? PromptToolStreamParser(tools) : null;
-
-    Iterable<ContentDeltaEvent> emitContentText(String text) {
-      if (text.isEmpty || promptParseError != null) return const [];
-      emittedContent = true;
-      if (promptParser != null) {
-        try {
-          return promptParser.add(text);
-        } on FormatException catch (e) {
-          promptParseError = e;
-          return const [];
-        }
-      }
-      return [ContentDeltaEvent(text)];
-    }
-
     String? currentEventType;
 
     try {
-      final lines = response.stream
-          .timeout(streamIdleTimeout)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter());
+      final lines = ProviderHttpTransport.decodeLineStream(
+        response,
+        streamIdleTimeout: streamIdleTimeout,
+      );
 
       await for (final line in lines) {
-        if (!sawSseData) {
-          rawLines.add(line);
-        }
+        if (!sawSseData) rawLines.add(line);
         final trimmed = line.trim();
         if (trimmed.isEmpty) {
           currentEventType = null;
@@ -81,14 +40,8 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         final dataStr = trimmed.substring(5).trim();
         if (dataStr.isEmpty || dataStr == '[DONE]') continue;
 
-        Map<String, dynamic> json;
-        try {
-          final decoded = jsonDecode(dataStr);
-          if (decoded is! Map<String, dynamic>) continue;
-          json = decoded;
-        } catch (_) {
-          continue;
-        }
+        final json = _tryDecodeJsonObject(dataStr);
+        if (json == null) continue;
 
         final eventType =
             (json['event_type'] as String?) ??
@@ -97,375 +50,20 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             currentEventType ??
             '';
 
-        // 1. 错误事件
-        if (eventType == 'error' ||
-            eventType == 'interaction.failed' ||
-            json['error'] is Map) {
-          final interactionMap = GoogleInteractionsProvider._asMap(
-            json['interaction'],
-          );
-          final errObj = json['error'] ?? interactionMap?['error'];
-          final msg =
-              GoogleInteractionsProvider._formatErrorObject(errObj) ??
-              'Interactions API 流式请求失败';
-          final codeStr = errObj is Map ? '${errObj['code'] ?? ''}' : '';
-          final transient =
-              codeStr == '429' ||
-              codeStr == '500' ||
-              codeStr == '503' ||
-              msg.toLowerCase().contains('overloaded') ||
-              msg.toLowerCase().contains('rate limit');
-          yield ErrorEvent(msg, transient: transient);
+        yield* _dispatchSseEvent(eventType, json, ctx);
+        if (ctx.aborted) {
+          if (ctx.emitUsageOnAbort && ctx.latestUsage != null) {
+            yield UsageEvent(ctx.latestUsage!);
+          }
           return;
         }
-
-        // 2. 用量统计提取
-        final usageMap =
-            GoogleInteractionsProvider._asMap(json['usage']) ??
-            GoogleInteractionsProvider._asMap(
-              GoogleInteractionsProvider._asMap(json['interaction'])?['usage'],
-            ) ??
-            GoogleInteractionsProvider._asMap(
-              GoogleInteractionsProvider._asMap(
-                json['metadata'],
-              )?['total_usage'],
-            );
-        if (usageMap != null) {
-          latestUsage = parseInteractionsUsage(usageMap);
-        }
-
-        // 3. step.start (Google 会在 step.start 的 step 中直接携带首段 summary / content / function_call)
-        if (eventType == 'step.start' || eventType == 'content.start') {
-          final index = resolveStepIndex(json, allocate: true);
-          final stepMap =
-              GoogleInteractionsProvider._asMap(json['step']) ??
-              GoogleInteractionsProvider._asMap(json['content']);
-          final stepType = stepMap?['type'] as String? ?? '';
-          final state = stepStates.putIfAbsent(
-            index,
-            () => _InteractionStepState(index: index, type: stepType),
-          );
-          if (stepType.isNotEmpty) state.type = stepType;
-
-          if (stepMap != null) {
-            final sig = stepMap['signature'] as String?;
-            if (sig != null && sig.isNotEmpty) {
-              state.signature = sig;
-              latestThoughtSignature = sig;
-              yield ThoughtSignatureEvent(sig);
-            }
-
-            if (state.type == 'thought') {
-              final summaryText =
-                  GoogleInteractionsProvider._extractBlocksText(
-                    stepMap['summary'],
-                  ) ??
-                  GoogleInteractionsProvider._extractBlocksText(
-                    stepMap['content'],
-                  ) ??
-                  (stepMap['text'] as String? ?? '');
-              if (summaryText.isNotEmpty) {
-                emittedThoughts = true;
-                yield ThoughtDeltaEvent(summaryText);
-              }
-            } else if (state.type == 'model_output' || state.type == 'text') {
-              final text =
-                  GoogleInteractionsProvider._extractBlocksText(
-                    stepMap['content'],
-                  ) ??
-                  (stepMap['text'] as String? ?? '');
-              for (final evt in emitContentText(text)) {
-                yield evt;
-              }
-            } else if (state.type == 'function_call') {
-              state.absorbFunctionCallMap(stepMap);
-            }
-          }
-          continue;
-        }
-
-        // 4. step.delta / content.delta
-        if (eventType == 'step.delta' || eventType == 'content.delta') {
-          final index = resolveStepIndex(json);
-          final delta = GoogleInteractionsProvider._asMap(json['delta']);
-          if (delta == null) continue;
-          final deltaType = delta['type'] as String? ?? '';
-          final state = stepStates.putIfAbsent(
-            index,
-            () => _InteractionStepState(index: index, type: deltaType),
-          );
-
-          switch (deltaType) {
-            case 'thought_signature':
-              final sig = delta['signature'] as String?;
-              if (sig != null && sig.isNotEmpty) {
-                state.signature = sig;
-                latestThoughtSignature = sig;
-                yield ThoughtSignatureEvent(sig);
-              }
-
-            case 'thought_summary' || 'thought':
-              final sig = delta['signature'] as String?;
-              if (sig != null && sig.isNotEmpty) {
-                state.signature = sig;
-                latestThoughtSignature = sig;
-                yield ThoughtSignatureEvent(sig);
-              }
-              final thoughtText =
-                  GoogleInteractionsProvider._extractThoughtDeltaText(delta) ??
-                  (delta['text'] as String? ?? '');
-              if (thoughtText.isNotEmpty) {
-                emittedThoughts = true;
-                yield ThoughtDeltaEvent(thoughtText);
-              }
-
-            case 'text':
-              final text =
-                  (delta['text'] as String?) ??
-                  GoogleInteractionsProvider._extractBlocksText(
-                    delta['content'],
-                  ) ??
-                  '';
-              if (state.type == 'thought') {
-                if (text.isNotEmpty) {
-                  emittedThoughts = true;
-                  yield ThoughtDeltaEvent(text);
-                }
-              } else {
-                for (final evt in emitContentText(text)) {
-                  yield evt;
-                }
-              }
-
-            case 'function_call' || 'arguments_delta' || 'arguments':
-              state.type = 'function_call';
-              state.absorbFunctionCallDelta(delta);
-
-            default:
-              final sig = delta['signature'] as String?;
-              if (sig != null && sig.isNotEmpty) {
-                state.signature = sig;
-                latestThoughtSignature = sig;
-                yield ThoughtSignatureEvent(sig);
-              }
-              if (delta.containsKey('name') ||
-                  delta.containsKey('arguments') ||
-                  delta.containsKey('arguments_delta') ||
-                  delta.containsKey('partial_arguments') ||
-                  state.type == 'function_call') {
-                state.type = 'function_call';
-                state.absorbFunctionCallDelta(delta);
-              } else if (state.type == 'thought') {
-                final thoughtText =
-                    GoogleInteractionsProvider._extractThoughtDeltaText(delta);
-                if (thoughtText != null && thoughtText.isNotEmpty) {
-                  emittedThoughts = true;
-                  yield ThoughtDeltaEvent(thoughtText);
-                }
-              } else {
-                final text =
-                    (delta['text'] as String?) ??
-                    GoogleInteractionsProvider._extractBlocksText(
-                      delta['content'],
-                    );
-                if (text != null && text.isNotEmpty) {
-                  for (final evt in emitContentText(text)) {
-                    yield evt;
-                  }
-                }
-              }
-          }
-          continue;
-        }
-
-        // 5. step.stop / content.stop
-        if (eventType == 'step.stop' || eventType == 'content.stop') {
-          final index = resolveStepIndex(json);
-          final state = stepStates[index];
-          if (state != null &&
-              state.type == 'function_call' &&
-              !state.emittedToolCall &&
-              state.name.isNotEmpty) {
-            state.emittedToolCall = true;
-            if (!promptToolUse) {
-              rawToolCalls.add(
-                state.toToolCall(thoughtSignature: latestThoughtSignature),
-              );
-            }
-          }
-          continue;
-        }
-
-        // 6. interaction.completed / interaction.complete
-        if (eventType == 'interaction.completed' ||
-            eventType == 'interaction.complete' ||
-            json['interaction'] is Map) {
-          final interactionMap =
-              GoogleInteractionsProvider._asMap(json['interaction']) ?? json;
-          final uMap = GoogleInteractionsProvider._asMap(
-            interactionMap['usage'],
-          );
-          if (uMap != null) {
-            latestUsage = parseInteractionsUsage(uMap);
-          }
-          final status = interactionMap['status']?.toString();
-          final failed =
-              status == 'failed' ||
-              status == 'cancelled' ||
-              interactionMap['error'] is Map;
-          final incomplete = status == 'incomplete';
-          if (failed || incomplete) {
-            final reason =
-                interactionMap['incomplete_reason'] ??
-                interactionMap['status_reason'] ??
-                GoogleInteractionsProvider._formatErrorObject(
-                  interactionMap['error'],
-                );
-            final reasonText = '${reason ?? status}';
-            final lowerReason = reasonText.toLowerCase();
-            final transient =
-                lowerReason.contains('rate') ||
-                lowerReason.contains('overload') ||
-                lowerReason.contains('timeout') ||
-                lowerReason.contains('503') ||
-                lowerReason.contains('429');
-            yield ErrorEvent(
-              incomplete
-                  ? 'Interactions API 响应被截断或未完成: $reasonText'
-                  : (GoogleInteractionsProvider._formatErrorObject(
-                          interactionMap['error'],
-                        ) ??
-                        'Interactions API 请求失败: $reasonText'),
-              transient: transient,
-            );
-            if (latestUsage != null) {
-              yield UsageEvent(latestUsage);
-            }
-            return;
-          }
-          yield* _emitRemainingFromInteractionMap(
-            interactionMap,
-            stepStates: stepStates,
-            emittedContent: () => emittedContent,
-            emittedThoughts: () => emittedThoughts,
-            rawToolCalls: rawToolCalls,
-            latestThoughtSignature: latestThoughtSignature,
-            onSignature: (sig) => latestThoughtSignature = sig,
-            emitContentText: emitContentText,
-          );
-        }
       }
 
-      // 非流式 JSON 响应兜底
       if (!sawSseData && rawLines.isNotEmpty) {
-        final fullBody = rawLines.join('\n').trim();
-        if (fullBody.startsWith('{')) {
-          try {
-            final decoded = jsonDecode(fullBody);
-            if (decoded is Map<String, dynamic>) {
-              if (decoded['error'] is Map) {
-                yield ErrorEvent(
-                  GoogleInteractionsProvider._formatErrorObject(
-                        decoded['error'],
-                      ) ??
-                      'Interactions API 请求失败',
-                );
-              } else {
-                final interactionMap =
-                    GoogleInteractionsProvider._asMap(decoded['interaction']) ??
-                    decoded;
-                final uMap = GoogleInteractionsProvider._asMap(
-                  interactionMap['usage'],
-                );
-                if (uMap != null) {
-                  latestUsage = parseInteractionsUsage(uMap);
-                }
-                final status = interactionMap['status']?.toString();
-                final failed =
-                    status == 'failed' ||
-                    status == 'cancelled' ||
-                    interactionMap['error'] is Map;
-                final incomplete = status == 'incomplete';
-                if (failed || incomplete) {
-                  final reason =
-                      interactionMap['incomplete_reason'] ??
-                      interactionMap['status_reason'] ??
-                      GoogleInteractionsProvider._formatErrorObject(
-                        interactionMap['error'],
-                      );
-                  yield ErrorEvent(
-                    incomplete
-                        ? 'Interactions API 响应不完整: ${reason ?? status}'
-                        : (GoogleInteractionsProvider._formatErrorObject(
-                                interactionMap['error'],
-                              ) ??
-                              'Interactions API 请求失败: ${reason ?? status}'),
-                  );
-                } else {
-                  yield* _emitRemainingFromInteractionMap(
-                    interactionMap,
-                    stepStates: stepStates,
-                    emittedContent: () => emittedContent,
-                    emittedThoughts: () => emittedThoughts,
-                    rawToolCalls: rawToolCalls,
-                    latestThoughtSignature: latestThoughtSignature,
-                    onSignature: (sig) => latestThoughtSignature = sig,
-                    emitContentText: emitContentText,
-                  );
-                }
-              }
-            }
-          } catch (error, stackTrace) {
-            DiagnosticLogger.logError(
-              scope: 'GoogleInteractionsParser',
-              operation: 'parseSseEvent',
-              error: error,
-              stackTrace: stackTrace,
-            );
-          }
-        }
+        yield* _handleNonSseJsonFallback(rawLines, ctx);
       }
 
-      // 冲刷未收到 step.stop 但已缓冲完成的 function_call 步骤
-      if (!promptToolUse) {
-        final sortedIndices = stepStates.keys.toList()..sort();
-        for (final idx in sortedIndices) {
-          final state = stepStates[idx]!;
-          if (state.type == 'function_call' &&
-              !state.emittedToolCall &&
-              state.name.isNotEmpty) {
-            state.emittedToolCall = true;
-            rawToolCalls.add(
-              state.toToolCall(thoughtSignature: latestThoughtSignature),
-            );
-          }
-        }
-      }
-
-      if (promptParser != null) {
-        if (promptParseError != null) throw promptParseError!;
-        for (final evt in promptParser.finish()) {
-          yield evt;
-        }
-      }
-
-      final completedCalls = <ToolCall>[
-        ...?promptParser?.calls,
-        ...rawToolCalls,
-      ];
-      if (completedCalls.isNotEmpty) {
-        final normalized = normalizeToolCallIds([
-          ...normalizedMessages,
-          AgentMessage(
-            id: 'pending_tool_calls',
-            role: AgentRole.assistant,
-            toolCalls: completedCalls,
-          ),
-        ]).last.toolCalls!;
-        for (final call in normalized) {
-          yield ToolCallEvent(call);
-        }
-      }
+      yield* _finalizeParsedStream(ctx, normalizedMessages: normalizedMessages);
     } on FormatException catch (e) {
       yield ErrorEvent('工具调用格式错误: ${e.message}');
     } catch (e) {
@@ -475,8 +73,404 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       yield ErrorEvent('解析流式数据异常: $e', transient: true);
     }
 
-    if (latestUsage != null) {
-      yield UsageEvent(latestUsage);
+    if (ctx.latestUsage != null) {
+      yield UsageEvent(ctx.latestUsage!);
+    }
+  }
+
+  static Map<String, dynamic>? _tryDecodeJsonObject(String dataStr) {
+    try {
+      final decoded = jsonDecode(dataStr);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Stream<HarnessEvent> _dispatchSseEvent(
+    String eventType,
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) async* {
+    if (eventType == 'error' ||
+        eventType == 'interaction.failed' ||
+        json['error'] is Map) {
+      yield _buildSseErrorEvent(json);
+      ctx.aborted = true;
+      return;
+    }
+
+    _extractUsageIfPresent(json, ctx);
+
+    if (eventType == 'step.start' || eventType == 'content.start') {
+      yield* _handleStepStart(json, ctx);
+      return;
+    }
+    if (eventType == 'step.delta' || eventType == 'content.delta') {
+      yield* _handleStepDelta(json, ctx);
+      return;
+    }
+    if (eventType == 'step.stop' || eventType == 'content.stop') {
+      _handleStepStop(json, ctx);
+      return;
+    }
+    if (eventType == 'interaction.completed' ||
+        eventType == 'interaction.complete' ||
+        json['interaction'] is Map) {
+      yield* _handleInteractionCompleted(json, ctx);
+    }
+  }
+
+  ErrorEvent _buildSseErrorEvent(Map<String, dynamic> json) {
+    final interactionMap = GoogleInteractionsProvider._asMap(
+      json['interaction'],
+    );
+    final errObj = json['error'] ?? interactionMap?['error'];
+    final msg =
+        GoogleInteractionsProvider._formatErrorObject(errObj) ??
+        'Interactions API 流式请求失败';
+    final codeStr = errObj is Map ? '${errObj['code'] ?? ''}' : '';
+    final transient =
+        codeStr == '429' ||
+        codeStr == '500' ||
+        codeStr == '503' ||
+        msg.toLowerCase().contains('overloaded') ||
+        msg.toLowerCase().contains('rate limit');
+    return ErrorEvent(msg, transient: transient);
+  }
+
+  void _extractUsageIfPresent(
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) {
+    final usageMap =
+        GoogleInteractionsProvider._asMap(json['usage']) ??
+        GoogleInteractionsProvider._asMap(
+          GoogleInteractionsProvider._asMap(json['interaction'])?['usage'],
+        ) ??
+        GoogleInteractionsProvider._asMap(
+          GoogleInteractionsProvider._asMap(json['metadata'])?['total_usage'],
+        );
+    if (usageMap != null) {
+      ctx.latestUsage = parseInteractionsUsage(usageMap);
+    }
+  }
+
+  Stream<HarnessEvent> _handleStepStart(
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) async* {
+    final index = ctx.resolveStepIndex(json, allocate: true);
+    final stepMap =
+        GoogleInteractionsProvider._asMap(json['step']) ??
+        GoogleInteractionsProvider._asMap(json['content']);
+    final stepType = stepMap?['type'] as String? ?? '';
+    final state = ctx.stepStates.putIfAbsent(
+      index,
+      () => _InteractionStepState(index: index, type: stepType),
+    );
+    if (stepType.isNotEmpty) state.type = stepType;
+    if (stepMap == null) return;
+
+    final sig = stepMap['signature'] as String?;
+    if (sig != null && sig.isNotEmpty) {
+      state.signature = sig;
+      ctx.latestThoughtSignature = sig;
+      yield ThoughtSignatureEvent(sig);
+    }
+
+    if (state.type == 'thought') {
+      final summaryText =
+          GoogleInteractionsProvider._extractBlocksText(stepMap['summary']) ??
+          GoogleInteractionsProvider._extractBlocksText(stepMap['content']) ??
+          (stepMap['text'] as String? ?? '');
+      if (summaryText.isNotEmpty) {
+        ctx.emittedThoughts = true;
+        yield ThoughtDeltaEvent(summaryText);
+      }
+    } else if (state.type == 'model_output' || state.type == 'text') {
+      final text =
+          GoogleInteractionsProvider._extractBlocksText(stepMap['content']) ??
+          (stepMap['text'] as String? ?? '');
+      for (final evt in ctx.emitContentText(text)) {
+        yield evt;
+      }
+    } else if (state.type == 'function_call') {
+      state.absorbFunctionCallMap(stepMap);
+    }
+  }
+
+  Stream<HarnessEvent> _handleStepDelta(
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) async* {
+    final index = ctx.resolveStepIndex(json);
+    final delta = GoogleInteractionsProvider._asMap(json['delta']);
+    if (delta == null) return;
+    final deltaType = delta['type'] as String? ?? '';
+    final state = ctx.stepStates.putIfAbsent(
+      index,
+      () => _InteractionStepState(index: index, type: deltaType),
+    );
+
+    switch (deltaType) {
+      case 'thought_signature':
+        final sig = delta['signature'] as String?;
+        if (sig != null && sig.isNotEmpty) {
+          state.signature = sig;
+          ctx.latestThoughtSignature = sig;
+          yield ThoughtSignatureEvent(sig);
+        }
+
+      case 'thought_summary' || 'thought':
+        final sig = delta['signature'] as String?;
+        if (sig != null && sig.isNotEmpty) {
+          state.signature = sig;
+          ctx.latestThoughtSignature = sig;
+          yield ThoughtSignatureEvent(sig);
+        }
+        final thoughtText =
+            GoogleInteractionsProvider._extractThoughtDeltaText(delta) ??
+            (delta['text'] as String? ?? '');
+        if (thoughtText.isNotEmpty) {
+          ctx.emittedThoughts = true;
+          yield ThoughtDeltaEvent(thoughtText);
+        }
+
+      case 'text':
+        final text =
+            (delta['text'] as String?) ??
+            GoogleInteractionsProvider._extractBlocksText(delta['content']) ??
+            '';
+        if (state.type == 'thought') {
+          if (text.isNotEmpty) {
+            ctx.emittedThoughts = true;
+            yield ThoughtDeltaEvent(text);
+          }
+        } else {
+          for (final evt in ctx.emitContentText(text)) {
+            yield evt;
+          }
+        }
+
+      case 'function_call' || 'arguments_delta' || 'arguments':
+        state.type = 'function_call';
+        state.absorbFunctionCallDelta(delta);
+
+      default:
+        final sig = delta['signature'] as String?;
+        if (sig != null && sig.isNotEmpty) {
+          state.signature = sig;
+          ctx.latestThoughtSignature = sig;
+          yield ThoughtSignatureEvent(sig);
+        }
+        if (delta.containsKey('name') ||
+            delta.containsKey('arguments') ||
+            delta.containsKey('arguments_delta') ||
+            delta.containsKey('partial_arguments') ||
+            state.type == 'function_call') {
+          state.type = 'function_call';
+          state.absorbFunctionCallDelta(delta);
+        } else if (state.type == 'thought') {
+          final thoughtText =
+              GoogleInteractionsProvider._extractThoughtDeltaText(delta);
+          if (thoughtText != null && thoughtText.isNotEmpty) {
+            ctx.emittedThoughts = true;
+            yield ThoughtDeltaEvent(thoughtText);
+          }
+        } else {
+          final text =
+              (delta['text'] as String?) ??
+              GoogleInteractionsProvider._extractBlocksText(delta['content']);
+          if (text != null && text.isNotEmpty) {
+            for (final evt in ctx.emitContentText(text)) {
+              yield evt;
+            }
+          }
+        }
+    }
+  }
+
+  void _handleStepStop(
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) {
+    final index = ctx.resolveStepIndex(json);
+    final state = ctx.stepStates[index];
+    if (state != null &&
+        state.type == 'function_call' &&
+        !state.emittedToolCall &&
+        state.name.isNotEmpty) {
+      state.emittedToolCall = true;
+      if (!promptToolUse) {
+        ctx.rawToolCalls.add(
+          state.toToolCall(thoughtSignature: ctx.latestThoughtSignature),
+        );
+      }
+    }
+  }
+
+  Stream<HarnessEvent> _handleInteractionCompleted(
+    Map<String, dynamic> json,
+    _InteractionsParseContext ctx,
+  ) async* {
+    final interactionMap =
+        GoogleInteractionsProvider._asMap(json['interaction']) ?? json;
+    final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+    if (uMap != null) {
+      ctx.latestUsage = parseInteractionsUsage(uMap);
+    }
+    final status = interactionMap['status']?.toString();
+    final failed =
+        status == 'failed' ||
+        status == 'cancelled' ||
+        interactionMap['error'] is Map;
+    final incomplete = status == 'incomplete';
+    if (failed || incomplete) {
+      final reason =
+          interactionMap['incomplete_reason'] ??
+          interactionMap['status_reason'] ??
+          GoogleInteractionsProvider._formatErrorObject(
+            interactionMap['error'],
+          );
+      final reasonText = '${reason ?? status}';
+      final lowerReason = reasonText.toLowerCase();
+      final transient =
+          lowerReason.contains('rate') ||
+          lowerReason.contains('overload') ||
+          lowerReason.contains('timeout') ||
+          lowerReason.contains('503') ||
+          lowerReason.contains('429');
+      yield ErrorEvent(
+        incomplete
+            ? 'Interactions API 响应被截断或未完成: $reasonText'
+            : (GoogleInteractionsProvider._formatErrorObject(
+                    interactionMap['error'],
+                  ) ??
+                  'Interactions API 请求失败: $reasonText'),
+        transient: transient,
+      );
+      ctx.aborted = true;
+      ctx.emitUsageOnAbort = true;
+      return;
+    }
+    yield* _emitRemainingFromInteractionMap(
+      interactionMap,
+      stepStates: ctx.stepStates,
+      emittedContent: () => ctx.emittedContent,
+      emittedThoughts: () => ctx.emittedThoughts,
+      rawToolCalls: ctx.rawToolCalls,
+      latestThoughtSignature: ctx.latestThoughtSignature,
+      onSignature: (sig) => ctx.latestThoughtSignature = sig,
+      emitContentText: ctx.emitContentText,
+    );
+  }
+
+  Stream<HarnessEvent> _handleNonSseJsonFallback(
+    List<String> rawLines,
+    _InteractionsParseContext ctx,
+  ) async* {
+    final fullBody = rawLines.join('\n').trim();
+    if (!fullBody.startsWith('{')) return;
+    try {
+      final decoded = jsonDecode(fullBody);
+      if (decoded is! Map<String, dynamic>) return;
+      if (decoded['error'] is Map) {
+        yield ErrorEvent(
+          GoogleInteractionsProvider._formatErrorObject(decoded['error']) ??
+              'Interactions API 请求失败',
+        );
+        return;
+      }
+      final interactionMap =
+          GoogleInteractionsProvider._asMap(decoded['interaction']) ?? decoded;
+      final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+      if (uMap != null) {
+        ctx.latestUsage = parseInteractionsUsage(uMap);
+      }
+      final status = interactionMap['status']?.toString();
+      final failed =
+          status == 'failed' ||
+          status == 'cancelled' ||
+          interactionMap['error'] is Map;
+      final incomplete = status == 'incomplete';
+      if (failed || incomplete) {
+        final reason =
+            interactionMap['incomplete_reason'] ??
+            interactionMap['status_reason'] ??
+            GoogleInteractionsProvider._formatErrorObject(
+              interactionMap['error'],
+            );
+        yield ErrorEvent(
+          incomplete
+              ? 'Interactions API 响应不完整: ${reason ?? status}'
+              : (GoogleInteractionsProvider._formatErrorObject(
+                      interactionMap['error'],
+                    ) ??
+                    'Interactions API 请求失败: ${reason ?? status}'),
+        );
+        return;
+      }
+      yield* _emitRemainingFromInteractionMap(
+        interactionMap,
+        stepStates: ctx.stepStates,
+        emittedContent: () => ctx.emittedContent,
+        emittedThoughts: () => ctx.emittedThoughts,
+        rawToolCalls: ctx.rawToolCalls,
+        latestThoughtSignature: ctx.latestThoughtSignature,
+        onSignature: (sig) => ctx.latestThoughtSignature = sig,
+        emitContentText: ctx.emitContentText,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'GoogleInteractionsParser',
+        operation: 'parseSseEvent',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Stream<HarnessEvent> _finalizeParsedStream(
+    _InteractionsParseContext ctx, {
+    required List<AgentMessage> normalizedMessages,
+  }) async* {
+    // 冲刷未收到 step.stop 但已缓冲完成的 function_call 步骤
+    if (!promptToolUse) {
+      final sortedIndices = ctx.stepStates.keys.toList()..sort();
+      for (final idx in sortedIndices) {
+        final state = ctx.stepStates[idx]!;
+        if (state.type == 'function_call' &&
+            !state.emittedToolCall &&
+            state.name.isNotEmpty) {
+          state.emittedToolCall = true;
+          ctx.rawToolCalls.add(
+            state.toToolCall(thoughtSignature: ctx.latestThoughtSignature),
+          );
+        }
+      }
+    }
+
+    final promptParser = ctx.promptParser;
+    if (promptParser != null) {
+      if (ctx.promptParseError != null) throw ctx.promptParseError!;
+      for (final evt in promptParser.finish()) {
+        yield evt;
+      }
+    }
+
+    final completedCalls = <ToolCall>[
+      ...?promptParser?.calls,
+      ...ctx.rawToolCalls,
+    ];
+    if (completedCalls.isNotEmpty) {
+      final normalized = ProviderHttpTransport.normalizePendingToolCalls(
+        normalizedMessages,
+        completedCalls,
+      );
+      for (final call in normalized) {
+        yield ToolCallEvent(call);
+      }
     }
   }
 
@@ -589,6 +583,54 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       cacheReadReported:
           rawCached is num && rawCached.isFinite && rawCached >= 0,
     );
+  }
+}
+
+class _InteractionsParseContext {
+  final PromptToolStreamParser? promptParser;
+  final Map<int, _InteractionStepState> stepStates = {};
+  final Map<String, int> stepIndexById = {};
+  final List<ToolCall> rawToolCalls = [];
+  String? latestThoughtSignature;
+  TokenUsage? latestUsage;
+  bool emittedContent = false;
+  bool emittedThoughts = false;
+  FormatException? promptParseError;
+  bool aborted = false;
+  bool emitUsageOnAbort = false;
+
+  _InteractionsParseContext({required this.promptParser});
+
+  int resolveStepIndex(Map<String, dynamic> json, {bool allocate = false}) {
+    final explicitIndex = (json['index'] as num?)?.toInt();
+    final stepId =
+        (json['step_id'] as String?) ??
+        (GoogleInteractionsProvider._asMap(json['step'])?['id'] as String?);
+    if (explicitIndex != null) {
+      if (stepId != null && stepId.isNotEmpty) {
+        stepIndexById[stepId] = explicitIndex;
+      }
+      return explicitIndex;
+    }
+    if (stepId != null && stepId.isNotEmpty) {
+      return stepIndexById.putIfAbsent(stepId, () => stepStates.length);
+    }
+    return allocate ? stepStates.length : 0;
+  }
+
+  Iterable<ContentDeltaEvent> emitContentText(String text) {
+    if (text.isEmpty || promptParseError != null) return const [];
+    emittedContent = true;
+    final parser = promptParser;
+    if (parser != null) {
+      try {
+        return parser.add(text);
+      } on FormatException catch (e) {
+        promptParseError = e;
+        return const [];
+      }
+    }
+    return [ContentDeltaEvent(text)];
   }
 }
 

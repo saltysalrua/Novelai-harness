@@ -69,26 +69,24 @@ class AddImageAnnotationTool extends AgentTool {
   ) async {
     final history = getHistory();
     if (history.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '画板当前没有已生成的图片历史，无法添加批注。',
-        isError: true,
       );
     }
     final index = _resolveImageIndexArg(args, history.length);
     if (index < 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '图片索引超出范围。当前共 ${history.length} 张历史图片，有效索引为 0 到 ${history.length - 1}。',
-        isError: true,
       );
     }
 
     final target = history[index];
     final resolved = _resolveAnnotationSpecs(args);
     if (resolved.error case final String error) {
-      return ToolResult(toolCallId: toolCallId, content: error, isError: true);
+      return ToolResult.error(toolCallId: toolCallId, content: error);
     }
 
     // 单条与批量共用同一构建流程；批量时按既有条数顺序自动取色
@@ -99,11 +97,7 @@ class AddImageAnnotationTool extends AgentTool {
         target.annotations.length + i,
       );
       if (result.annotation == null) {
-        return ToolResult(
-          toolCallId: toolCallId,
-          content: result.error!,
-          isError: true,
-        );
+        return ToolResult.error(toolCallId: toolCallId, content: result.error!);
       }
       built.add(result.annotation!);
     }
@@ -111,10 +105,9 @@ class AddImageAnnotationTool extends AgentTool {
     final updatedList = [...target.annotations, ...built];
     final ok = await writeAnnotations(target.id, updatedList);
     if (!ok) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '批注写入失败，图片可能已被移除。',
-        isError: true,
       );
     }
 
@@ -210,17 +203,16 @@ class UpdateImageAnnotationTool extends AgentTool {
     final history = getHistory();
     final index = _resolveImageIndexArg(args, history.length);
     if (history.isEmpty || index < 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '图片索引超出范围或画板没有历史图片。',
-        isError: true,
       );
     }
     final target = history[index];
     final batch = args['updates'] != null;
     final resolved = _resolveAnnotationSpecs(args, key: 'updates');
     if (resolved.error case final String error) {
-      return ToolResult(toolCallId: toolCallId, content: error, isError: true);
+      return ToolResult.error(toolCallId: toolCallId, content: error);
     }
 
     final updatedList = [...target.annotations];
@@ -250,27 +242,24 @@ class UpdateImageAnnotationTool extends AgentTool {
 
     if (applied.isEmpty) {
       if (batch) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content:
               '未修改任何批注：${failed.join('；')}。该图片共 ${target.annotations.length} 条批注。',
-          isError: true,
         );
       }
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '未找到指定批注。该图片共 ${target.annotations.length} 条批注，编号有效范围 1 到 ${target.annotations.length}。',
-        isError: true,
       );
     }
 
     final ok = await writeAnnotations(target.id, updatedList);
     if (!ok) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '批注写入失败，图片可能已被移除。',
-        isError: true,
       );
     }
 
@@ -342,19 +331,17 @@ class RemoveImageAnnotationTool extends AgentTool {
     final history = getHistory();
     final index = _resolveImageIndexArg(args, history.length);
     if (history.isEmpty || index < 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '图片索引超出范围或画板没有历史图片。',
-        isError: true,
       );
     }
     final target = history[index];
     final targets = _findAnnotations(target.annotations, args);
     if (targets.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到指定批注。该图片共 ${target.annotations.length} 条批注。',
-        isError: true,
       );
     }
 
@@ -364,10 +351,9 @@ class RemoveImageAnnotationTool extends AgentTool {
         .toList();
     final ok = await writeAnnotations(target.id, updatedList);
     if (!ok) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '批注写入失败，图片可能已被移除。',
-        isError: true,
       );
     }
 
@@ -419,10 +405,9 @@ class ClearImageAnnotationsTool extends AgentTool {
     final history = getHistory();
     final index = _resolveImageIndexArg(args, history.length);
     if (history.isEmpty || index < 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '图片索引超出范围或画板没有历史图片。',
-        isError: true,
       );
     }
     final target = history[index];
@@ -437,10 +422,9 @@ class ClearImageAnnotationsTool extends AgentTool {
     final count = target.annotations.length;
     final ok = await writeAnnotations(target.id, const []);
     if (!ok) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '批注写入失败，图片可能已被移除。',
-        isError: true,
       );
     }
 
@@ -558,7 +542,7 @@ class ImageAnnotationsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
+    final action = parseTextArg(args['action']).toLowerCase();
     return switch (action) {
       'view' ||
       'list' ||
@@ -568,11 +552,10 @@ class ImageAnnotationsTool extends AgentTool {
       'update' => _updateTool.execute(toolCallId, args),
       'remove' || 'delete' => _removeTool.execute(toolCallId, args),
       'clear' => _clearTool.execute(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：image_annotations 的 action 必须是 view / add / update / remove / clear。',
-        isError: true,
       ),
     };
   }

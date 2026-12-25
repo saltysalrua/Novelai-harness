@@ -323,6 +323,14 @@ class ToolResult {
     this.imageBase64,
     this.imageMimeType = 'image/png',
   });
+
+  const ToolResult.error({
+    required this.toolCallId,
+    this.toolName = '',
+    required this.content,
+  }) : isError = true,
+       imageBase64 = null,
+       imageMimeType = 'image/png';
 }
 
 /// 中段系统指令动态增补的函数工具定义（避免反向依赖 AgentTool）

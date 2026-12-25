@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -338,7 +339,7 @@ class ReferenceGuidesTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = (args['action'] as String?)?.trim().toLowerCase() ?? '';
+    final action = parseTextArg(args['action']).toLowerCase();
     return switch (action) {
       'list' || 'get' || 'view' || 'read' => ToolResult(
         toolCallId: toolCallId,
@@ -349,11 +350,10 @@ class ReferenceGuidesTool extends AgentTool {
       'update' => _update(toolCallId, args),
       'remove' => _remove(toolCallId, args),
       'clear' => _clear(toolCallId, args),
-      _ => ToolResult(
+      _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：reference_guides 的 action 必须是 list / add_from_canvas / add_from_library / update / remove / clear。',
-        isError: true,
       ),
     };
   }
@@ -364,31 +364,28 @@ class ReferenceGuidesTool extends AgentTool {
   ) async {
     final history = getHistory();
     if (history.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '画板历史为空，没有可挂载的图片。',
-        isError: true,
       );
     }
 
     NaiGeneratedImage? target;
-    final imageId = (args['image_id'] as String?)?.trim() ?? '';
+    final imageId = parseTextArg(args['image_id']);
     if (imageId.isNotEmpty) {
       target = history.where((img) => img.id == imageId).firstOrNull;
       if (target == null) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '未在画板历史中找到 ID 为 "$imageId" 的图片。',
-          isError: true,
         );
       }
     } else {
-      final index = (args['image_index'] as num?)?.toInt() ?? 0;
+      final index = parseIntArg(args['image_index'], 0);
       if (index < 0 || index >= history.length) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'image_index=$index 超出范围（当前共 ${history.length} 张历史图）。',
-          isError: true,
         );
       }
       target = history[index];
@@ -398,33 +395,33 @@ class ReferenceGuidesTool extends AgentTool {
         ? target.bytes
         : await loadImageBytes(target);
     if (bytes == null || bytes.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '无法读取图片字节（可能已被清理）。',
-        isError: true,
       );
     }
 
     final fileName = target.localFilePath != null
         ? p.basename(target.localFilePath!)
         : '${target.id}.png';
-    final kind = (args['kind'] as String?)?.trim().toLowerCase() ?? 'precise';
-    final replace = args['replace'] == true;
+    final rawKind = parseTextArg(args['kind']).toLowerCase();
+    final kind = rawKind.isEmpty ? 'precise' : rawKind;
+    final replace = parseBoolArg(args['replace'], false);
 
     if (kind == 'vibe') {
       final count = await importVibeFromBytes(
         fileName: fileName,
         bytes: bytes,
-        strength: (args['strength'] as num?)?.toDouble(),
-        informationExtracted: (args['information_extracted'] as num?)
-            ?.toDouble(),
+        strength: parseNullableDoubleArg(args['strength']),
+        informationExtracted: parseNullableDoubleArg(
+          args['information_extracted'],
+        ),
         replace: replace,
       );
       if (count <= 0) {
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: '未能将画板图片导入为 Vibe Transfer。',
-          isError: true,
         );
       }
       return ToolResult(
@@ -435,18 +432,17 @@ class ReferenceGuidesTool extends AgentTool {
       );
     }
 
-    final refType = args['ref_type'] is String
-        ? NaiPreciseRefType.fromId((args['ref_type'] as String).trim())
+    final rawRefType = parseTextArg(args['ref_type']);
+    final refType = rawRefType.isNotEmpty
+        ? NaiPreciseRefType.fromId(rawRefType)
         : NaiPreciseRefType.characterAndStyle;
     addPreciseReference(
       bytes,
       fileName: fileName,
       type: refType,
-      preferSameOutfit: args['prefer_same_outfit'] is bool
-          ? args['prefer_same_outfit'] as bool
-          : null,
-      strength: (args['strength'] as num?)?.toDouble(),
-      fidelity: (args['fidelity'] as num?)?.toDouble(),
+      preferSameOutfit: parseNullableBoolArg(args['prefer_same_outfit']),
+      strength: parseNullableDoubleArg(args['strength']),
+      fidelity: parseNullableDoubleArg(args['fidelity']),
       replace: replace,
     );
     return ToolResult(
@@ -462,13 +458,12 @@ class ReferenceGuidesTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final entries = getLibraryEntries();
-    final entryId = (args['entry_id'] as String?)?.trim() ?? '';
-    final title = (args['title'] as String?)?.trim() ?? '';
+    final entryId = parseTextArg(args['entry_id']);
+    final title = parseTextArg(args['title']);
     if (entryId.isEmpty && title.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '请提供 entry_id 或 title 以定位词库条目。',
-        isError: true,
       );
     }
 
@@ -485,27 +480,21 @@ class ReferenceGuidesTool extends AgentTool {
     }
 
     if (target == null) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未在本地词库中找到指定条目（entry_id="$entryId", title="$title"）。',
-        isError: true,
       );
     }
     if (!target.hasReferenceGuides) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '词库条目「${target.title}」(${target.id}) 未关联任何精准参考图或 Vibe。',
-        isError: true,
       );
     }
 
-    final includePrecise = args['include_precise'] is bool
-        ? args['include_precise'] as bool
-        : true;
-    final includeVibe = args['include_vibe'] is bool
-        ? args['include_vibe'] as bool
-        : true;
-    final replace = args['replace'] == true;
+    final includePrecise = parseBoolArg(args['include_precise'], true);
+    final includeVibe = parseBoolArg(args['include_vibe'], true);
+    final replace = parseBoolArg(args['replace'], false);
     Set<String>? refIdFilter;
     final rawRefIds = args['ref_ids'];
     if (rawRefIds is List && rawRefIds.isNotEmpty) {
@@ -525,10 +514,9 @@ class ReferenceGuidesTool extends AgentTool {
     );
 
     if (result.appliedPreciseCount == 0 && result.appliedVibeCount == 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未能从词库条目「${target.title}」加载任何参考图（可能本地图片缺失或过滤条件无匹配）。',
-        isError: true,
       );
     }
 
@@ -545,12 +533,15 @@ class ReferenceGuidesTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     var updatedGlobal = false;
-    if (args['normalize_vibe_strength'] is bool) {
-      setNormalizeVibeStrength(args['normalize_vibe_strength'] as bool);
+    final normalizeVibeStrength = parseNullableBoolArg(
+      args['normalize_vibe_strength'],
+    );
+    if (normalizeVibeStrength != null) {
+      setNormalizeVibeStrength(normalizeVibeStrength);
       updatedGlobal = true;
     }
 
-    final id = (args['id'] as String?)?.trim() ?? '';
+    final id = parseTextArg(args['id']);
     if (id.isEmpty) {
       if (updatedGlobal) {
         return ToolResult(
@@ -559,10 +550,9 @@ class ReferenceGuidesTool extends AgentTool {
               '已更新 Vibe 全局强度归一化设置。\n${buildReferenceGuidesReport(getCurrentParams())}',
         );
       }
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '请提供要更新的参考条目 id（或 normalize_vibe_strength）。',
-        isError: true,
       );
     }
 
@@ -570,34 +560,33 @@ class ReferenceGuidesTool extends AgentTool {
     final isPrecise = params.preciseReferences.any((r) => r.id == id);
     final isVibe = params.vibeReferences.any((v) => v.id == id);
     if (!isPrecise && !isVibe) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content:
             '未找到 ID 为 "$id" 的参考条目。可先调用 reference_guides(action: "list") 查看 ID。',
-        isError: true,
       );
     }
 
     if (isPrecise) {
+      final rawRefType = parseTextArg(args['ref_type']);
       updatePreciseReference(
         id,
-        type: args['ref_type'] is String
-            ? NaiPreciseRefType.fromId((args['ref_type'] as String).trim())
+        type: rawRefType.isNotEmpty
+            ? NaiPreciseRefType.fromId(rawRefType)
             : null,
-        preferSameOutfit: args['prefer_same_outfit'] is bool
-            ? args['prefer_same_outfit'] as bool
-            : null,
-        strength: (args['strength'] as num?)?.toDouble(),
-        fidelity: (args['fidelity'] as num?)?.toDouble(),
-        enabled: args['enabled'] is bool ? args['enabled'] as bool : null,
+        preferSameOutfit: parseNullableBoolArg(args['prefer_same_outfit']),
+        strength: parseNullableDoubleArg(args['strength']),
+        fidelity: parseNullableDoubleArg(args['fidelity']),
+        enabled: parseNullableBoolArg(args['enabled']),
       );
     } else {
       updateVibeReference(
         id,
-        strength: (args['strength'] as num?)?.toDouble(),
-        informationExtracted: (args['information_extracted'] as num?)
-            ?.toDouble(),
-        enabled: args['enabled'] is bool ? args['enabled'] as bool : null,
+        strength: parseNullableDoubleArg(args['strength']),
+        informationExtracted: parseNullableDoubleArg(
+          args['information_extracted'],
+        ),
+        enabled: parseNullableBoolArg(args['enabled']),
       );
     }
 
@@ -613,7 +602,7 @@ class ReferenceGuidesTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final ids = <String>{};
-    final single = (args['id'] as String?)?.trim() ?? '';
+    final single = parseTextArg(args['id']);
     if (single.isNotEmpty) ids.add(single);
     final rawIds = args['ids'];
     if (rawIds is List) {
@@ -623,10 +612,9 @@ class ReferenceGuidesTool extends AgentTool {
       }
     }
     if (ids.isEmpty) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '请提供要移除的 id 或 ids。',
-        isError: true,
       );
     }
 
@@ -646,10 +634,9 @@ class ReferenceGuidesTool extends AgentTool {
     }
 
     if (removedCount == 0) {
-      return ToolResult(
+      return ToolResult.error(
         toolCallId: toolCallId,
         content: '未找到匹配的参考条目 ID：${ids.join(', ')}。',
-        isError: true,
       );
     }
 
@@ -664,7 +651,8 @@ class ReferenceGuidesTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final scope = (args['scope'] as String?)?.trim().toLowerCase() ?? 'all';
+    final rawScope = parseTextArg(args['scope']).toLowerCase();
+    final scope = rawScope.isEmpty ? 'all' : rawScope;
     switch (scope) {
       case 'precise':
         clearPreciseReferences();
@@ -683,10 +671,9 @@ class ReferenceGuidesTool extends AgentTool {
           content: '已清空全部精准参考与 Vibe Transfer。',
         );
       default:
-        return ToolResult(
+        return ToolResult.error(
           toolCallId: toolCallId,
           content: 'scope 必须是 precise / vibe / all。',
-          isError: true,
         );
     }
   }

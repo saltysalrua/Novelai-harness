@@ -6,6 +6,7 @@
 library;
 
 import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
@@ -47,21 +48,16 @@ HistoryImageSelection resolveHistoryImageSelection({
 }) {
   if (history.isEmpty) {
     return HistoryImageSelection.error(
-      ToolResult(
-        toolCallId: toolCallId,
-        content: emptyHistoryMessage,
-        isError: true,
-      ),
+      ToolResult.error(toolCallId: toolCallId, content: emptyHistoryMessage),
     );
   }
 
   final index = coerceToolHistoryIndex(rawIndex, defaultIndex: defaultIndex);
   if (index < 0 || index >= history.length) {
     return HistoryImageSelection.error(
-      ToolResult(
+      ToolResult.error(
         toolCallId: toolCallId,
         content: outOfRangeMessage(index, history.length),
-        isError: true,
       ),
     );
   }
@@ -97,7 +93,7 @@ Future<ToolTargetImageResult> resolveToolTargetImage({
   bool failOnMissingPath = true,
 }) async {
   NaiGeneratedImage? targetImage;
-  final imagePath = args['image_path'] as String?;
+  final imagePath = parseOptionalStringArg(args['image_path']);
   if (imagePath != null && imagePath.trim().isNotEmpty) {
     final loaded = await LocalImagePathGuard.loadValidatedImage(
       rawPath: imagePath,
@@ -106,10 +102,9 @@ Future<ToolTargetImageResult> resolveToolTargetImage({
     if (!loaded.isValid) {
       if (failOnMissingPath) {
         return ToolTargetImageResult.error(
-          ToolResult(
+          ToolResult.error(
             toolCallId: toolCallId,
             content: loaded.errorMessage!,
-            isError: true,
           ),
         );
       }
@@ -131,7 +126,7 @@ Future<ToolTargetImageResult> resolveToolTargetImage({
   }
 
   if (targetImage == null) {
-    final imageIndex = (args['image_index'] as num?)?.toInt() ?? 0;
+    final imageIndex = parseIntArg(args['image_index'], 0);
     if (history.isNotEmpty) {
       final validIndex = imageIndex.clamp(0, history.length - 1);
       targetImage = history[validIndex];
@@ -140,11 +135,7 @@ Future<ToolTargetImageResult> resolveToolTargetImage({
 
   if (targetImage == null) {
     return ToolTargetImageResult.error(
-      ToolResult(
-        toolCallId: toolCallId,
-        content: missingTargetMessage,
-        isError: true,
-      ),
+      ToolResult.error(toolCallId: toolCallId, content: missingTargetMessage),
     );
   }
 

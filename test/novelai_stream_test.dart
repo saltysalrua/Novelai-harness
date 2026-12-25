@@ -275,13 +275,20 @@ void main() {
         List<int>.generate(kIsolateBase64ThresholdBytes + 1024, (i) => i % 251),
       );
 
-      expect(
-        await base64EncodeIsolated(smallBytes),
-        equals(base64Encode(smallBytes)),
+      final smallEncoded = await base64EncodeIsolated(smallBytes);
+      final largeEncoded = await base64EncodeIsolated(largeBytes);
+      expect(smallEncoded, equals(base64Encode(smallBytes)));
+      expect(largeEncoded, equals(base64Encode(largeBytes)));
+
+      expect(await base64DecodeIsolated(smallEncoded), equals(smallBytes));
+      expect(await base64DecodeIsolated(largeEncoded), equals(largeBytes));
+      await expectLater(
+        base64DecodeIsolated('!!!not-base64!!!'),
+        throwsA(isA<FormatException>()),
       );
-      expect(
-        await base64EncodeIsolated(largeBytes),
-        equals(base64Encode(largeBytes)),
+      await expectLater(
+        base64DecodeIsolated('!' * (kIsolateBase64ThresholdBytes + 16)),
+        throwsA(isA<FormatException>()),
       );
 
       final smallJson = <String, dynamic>{'model': 'test', 'text': 'hello'};

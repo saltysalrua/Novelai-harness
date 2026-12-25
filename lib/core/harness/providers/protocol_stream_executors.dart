@@ -101,52 +101,22 @@ class AnthropicMessagesExecutor {
     }
 
     final abortTrigger = Completer<void>();
-    final http.StreamedResponse streamedResponse;
-    final String? badRequestBody;
-    try {
-      final initialResponse = await ProviderHttpTransport.sendJsonPost(
-        client: client,
-        endpoint: endpoint,
-        apiKey: apiKey,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      final (
-        response,
-        errBody,
-      ) = await ProviderHttpTransport.drainRejectedCacheFields(
-        initialResponse: initialResponse,
-        client: client,
-        apiKey: apiKey,
-        model: model,
-        endpoint: endpoint,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        capabilityCache: capabilityCache,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      streamedResponse = response;
-      badRequestBody = errBody;
-    } catch (e) {
-      yield ErrorEvent('网络请求异常: $e', transient: true);
+    final result = await ProviderHttpTransport.sendJsonPostWithCacheDrain(
+      client: client,
+      endpoint: endpoint,
+      apiKey: apiKey,
+      model: model,
+      requestBody: requestBody,
+      cacheHeaders: cacheHeaders,
+      capabilityCache: capabilityCache,
+      timeout: requestStartupTimeout,
+      abortTrigger: abortTrigger,
+    );
+    if (result.error != null) {
+      yield result.error!;
       return;
     }
-    if (badRequestBody != null) {
-      yield ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody');
-      return;
-    }
-
-    if (streamedResponse.statusCode != 200) {
-      yield await ProviderHttpTransport.readHttpErrorEvent(
-        streamedResponse,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      return;
-    }
+    final streamedResponse = result.response!;
 
     final parser = AnthropicMessagesStreamParser();
     yield* ProviderHttpTransport.executeSseOrJsonProtocolStream(
@@ -293,52 +263,22 @@ class OpenAiResponsesExecutor {
     }
 
     final abortTrigger = Completer<void>();
-    final http.StreamedResponse streamedResponse;
-    final String? badRequestBody;
-    try {
-      final initialResponse = await ProviderHttpTransport.sendJsonPost(
-        client: client,
-        endpoint: endpoint,
-        apiKey: apiKey,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      final (
-        response,
-        errBody,
-      ) = await ProviderHttpTransport.drainRejectedCacheFields(
-        initialResponse: initialResponse,
-        client: client,
-        apiKey: apiKey,
-        model: model,
-        endpoint: endpoint,
-        requestBody: requestBody,
-        cacheHeaders: cacheHeaders,
-        capabilityCache: capabilityCache,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      streamedResponse = response;
-      badRequestBody = errBody;
-    } catch (e) {
-      yield ErrorEvent('网络请求异常: $e', transient: true);
+    final result = await ProviderHttpTransport.sendJsonPostWithCacheDrain(
+      client: client,
+      endpoint: endpoint,
+      apiKey: apiKey,
+      model: model,
+      requestBody: requestBody,
+      cacheHeaders: cacheHeaders,
+      capabilityCache: capabilityCache,
+      timeout: requestStartupTimeout,
+      abortTrigger: abortTrigger,
+    );
+    if (result.error != null) {
+      yield result.error!;
       return;
     }
-    if (badRequestBody != null) {
-      yield ErrorEvent('LLM API 响应错误 (HTTP 400): $badRequestBody');
-      return;
-    }
-
-    if (streamedResponse.statusCode != 200) {
-      yield await ProviderHttpTransport.readHttpErrorEvent(
-        streamedResponse,
-        timeout: requestStartupTimeout,
-        abortTrigger: abortTrigger,
-      );
-      return;
-    }
+    final streamedResponse = result.response!;
 
     final parser = OpenAiResponsesStreamParser();
     yield* ProviderHttpTransport.executeSseOrJsonProtocolStream(

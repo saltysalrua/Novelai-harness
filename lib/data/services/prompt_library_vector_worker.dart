@@ -230,8 +230,13 @@ class _WorkerTagTranslator {
   }();
 
   static const int _lruCapacity = 1024;
+  static const String _lookupSql =
+      'SELECT zh FROM tags WHERE tag_spaced = ? LIMIT 1';
   final Map<String, String?> _lru = <String, String?>{};
-  Database? _db;
+  final ReadonlySqliteHandle _dbHandle = ReadonlySqliteHandle(
+    logScope: 'PromptLibraryVectorWorker',
+    cacheSizeKiB: 1024,
+  );
   PreparedStatement? _stmt;
   String? _openedPath;
   int _openedRevision = -1;
@@ -251,10 +256,8 @@ class _WorkerTagTranslator {
       return;
     }
     try {
-      final db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-      db.execute('PRAGMA cache_size = -1024;');
-      _stmt = db.prepare('SELECT zh FROM tags WHERE tag_spaced = ? LIMIT 1');
-      _db = db;
+      _dbHandle.ensureOpen(dbPath);
+      _stmt = _dbHandle.prepare(_lookupSql);
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: 'PromptLibraryVectorWorker',
@@ -308,28 +311,8 @@ class _WorkerTagTranslator {
   /// 仅释放底层 SQLite 句柄与预编译语句，保留同一 revision 下的 LRU 缓存
   /// 避免在 Windows 下持久锁住 `danbooru_dict.db` 阻塞词库热替换
   void closeHandle() {
-    try {
-      _stmt?.dispose();
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'dispose tag statement',
-        error: e,
-        stackTrace: st,
-      );
-    }
     _stmt = null;
-    try {
-      _db?.dispose();
-    } catch (e, st) {
-      DiagnosticLogger.logError(
-        scope: 'PromptLibraryVectorWorker',
-        operation: 'dispose tag database',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _db = null;
+    _dbHandle.close();
   }
 
   void dispose() {
@@ -571,38 +554,22 @@ class _PromptLibraryVectorWorker {
 }
 
 void _promptLibraryVectorWorkerMain(IsolateRpcInit<int> init) {
-  final commandPort = ReceivePort();
-  init.mainSendPort.send(commandPort.sendPort);
-
   final handler = _PromptLibraryVectorWorkerHandler(
     idleDelay: Duration(milliseconds: init.args),
   );
 
-  commandPort.listen((Object? message) {
-    if (message is! List || message.length != 2) return;
-    final id = message[0] as int;
-    final rawMsg = message[1];
-    if (rawMsg is! Map<Object?, Object?>) return;
-    final op = rawMsg['op'] as String?;
-
-    if (op == 'releaseMemoryCache') {
-      handler.releaseMemory();
-      return;
-    }
-    if (op == 'shutdown') {
-      handler.disposeAll();
-      IsolateRpcWorker.replyOk(init.mainSendPort, id, true);
-      commandPort.close();
-      return;
-    }
-
-    try {
-      final result = handler.dispatch(op, rawMsg);
-      IsolateRpcWorker.replyOk(init.mainSendPort, id, result);
-    } catch (e) {
-      IsolateRpcWorker.replyError(init.mainSendPort, id, StateError('$e'));
-    }
-  });
+  IsolateRpcWorker.runWorkerLoop<int>(
+    init: init,
+    onShutdown: handler.disposeAll,
+    wrapError: (e) => StateError('$e'),
+    onRequest: (op, rawMsg) {
+      if (op == 'releaseMemoryCache') {
+        handler.releaseMemory();
+        return null;
+      }
+      return handler.dispatch(op, rawMsg);
+    },
+  );
 }
 
 class _PromptLibraryVectorWorkerHandler {

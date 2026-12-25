@@ -15,6 +15,7 @@ import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_sqlite_store.dart';
+import 'package:novelai_harness/data/services/readonly_sqlite_handle.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';

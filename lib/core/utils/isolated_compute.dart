@@ -41,6 +41,8 @@ class IsolateBytes {
 String _base64EncodeWorker(IsolateBytes payload) =>
     base64Encode(payload.materialize());
 
+Uint8List _base64DecodeWorker(String encoded) => base64Decode(encoded);
+
 String _jsonEncodeWorker(Object? value) => jsonEncode(value);
 
 /// 按阈值决定同步或后台 Isolate 执行 Base64 编码，避免大图片阻塞 UI 帧。
@@ -52,6 +54,17 @@ Future<String> base64EncodeIsolated(
     return Future<String>.value(base64Encode(bytes));
   }
   return runIsolated(_base64EncodeWorker, IsolateBytes(bytes));
+}
+
+/// 按阈值决定同步或后台 Isolate 执行 Base64 解码，避免大图片阻塞 UI 帧。
+Future<Uint8List> base64DecodeIsolated(
+  String encoded, {
+  int thresholdBytes = kIsolateBase64ThresholdBytes,
+}) {
+  if (encoded.length < thresholdBytes) {
+    return Future<Uint8List>.sync(() => base64Decode(encoded));
+  }
+  return runIsolated(_base64DecodeWorker, encoded);
 }
 
 /// 快速估算待序列化 JSON 对象的字节量，达到 [limit] 立即短路返回。

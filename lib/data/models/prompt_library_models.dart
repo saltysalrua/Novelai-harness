@@ -2,6 +2,7 @@ import 'package:novelai_harness/data/models/nai_character_prompt.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/prompt_library_codec_helpers.dart';
 
 /// 词组合预设分类常量
 class PromptComboCategories {
@@ -114,34 +115,34 @@ class PromptLibraryPreciseRef {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
+    ...PromptLibraryCodecHelpers.buildPreciseRefSharedJson(
+      id: id,
+      fileName: fileName,
+      type: type,
+      preferSameOutfit: preferSameOutfit,
+      strength: strength,
+      fidelity: fidelity,
+      informationExtracted: informationExtracted,
+      enabled: enabled,
+    ),
     'imagePath': imagePath,
-    if (fileName != null && fileName!.trim().isNotEmpty) 'fileName': fileName,
-    'type': type.id,
-    'preferSameOutfit': preferSameOutfit,
-    'strength': strength,
-    'fidelity': fidelity,
-    'informationExtracted': informationExtracted,
-    'enabled': enabled,
   };
 
   factory PromptLibraryPreciseRef.fromJson(Map<String, dynamic> json) {
-    final type = NaiPreciseRefType.fromId(json['type'] as String?);
+    final shared = PromptLibraryCodecHelpers.parsePreciseRefSharedFields(
+      json,
+      fallbackId: 'lib_pref_${DateTime.now().microsecondsSinceEpoch}',
+    );
     return PromptLibraryPreciseRef(
-      id: (json['id'] as String?)?.trim().isNotEmpty == true
-          ? (json['id'] as String).trim()
-          : 'lib_pref_${DateTime.now().microsecondsSinceEpoch}',
+      id: shared.id,
       imagePath: (json['imagePath'] as String?)?.trim() ?? '',
-      fileName: (json['fileName'] as String?)?.trim(),
-      type: type,
-      preferSameOutfit: json['preferSameOutfit'] is bool
-          ? json['preferSameOutfit'] as bool
-          : type == NaiPreciseRefType.characterAndStyle,
-      strength: (json['strength'] as num?)?.toDouble() ?? 1.0,
-      fidelity: (json['fidelity'] as num?)?.toDouble() ?? 1.0,
-      informationExtracted:
-          (json['informationExtracted'] as num?)?.toDouble() ?? 1.0,
-      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      fileName: shared.fileName,
+      type: shared.type,
+      preferSameOutfit: shared.preferSameOutfit,
+      strength: shared.strength,
+      fidelity: shared.fidelity,
+      informationExtracted: shared.informationExtracted,
+      enabled: shared.enabled,
     );
   }
 }
@@ -219,79 +220,43 @@ class PromptLibraryVibeRef {
     );
   }
 
-  static NaiVibeSourceType _parseSourceType(String? raw) {
-    return switch (raw?.trim()) {
-      'naiv4vibe' => NaiVibeSourceType.naiv4vibe,
-      'naiv4vibebundle' => NaiVibeSourceType.naiv4vibebundle,
-      'pngEmbedded' => NaiVibeSourceType.pngEmbedded,
-      _ => NaiVibeSourceType.rawImage,
-    };
-  }
-
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'displayName': displayName,
-    'sourceType': sourceType.name,
+    ...PromptLibraryCodecHelpers.buildVibeRefSharedJson(
+      id: id,
+      displayName: displayName,
+      sourceType: sourceType,
+      encodingsByModel: encodingsByModel,
+      encodedInfoExtractedByModel: encodedInfoExtractedByModel,
+      strength: strength,
+      informationExtracted: informationExtracted,
+      enabled: enabled,
+    ),
     if (rawImagePath != null && rawImagePath!.trim().isNotEmpty)
       'rawImagePath': rawImagePath,
     if (thumbnailPath != null && thumbnailPath!.trim().isNotEmpty)
       'thumbnailPath': thumbnailPath,
-    if (encodingsByModel.isNotEmpty) 'encodingsByModel': encodingsByModel,
-    if (encodedInfoExtractedByModel.isNotEmpty)
-      'encodedInfoExtractedByModel': encodedInfoExtractedByModel,
-    'strength': strength,
-    'informationExtracted': informationExtracted,
-    'enabled': enabled,
   };
 
   factory PromptLibraryVibeRef.fromJson(Map<String, dynamic> json) {
-    final encodings = <String, String>{};
-    final rawEnc = json['encodingsByModel'];
-    if (rawEnc is Map) {
-      for (final e in rawEnc.entries) {
-        final k = e.key.toString().trim();
-        final v = e.value?.toString().trim() ?? '';
-        if (k.isNotEmpty && v.isNotEmpty) {
-          encodings[k] = v;
-        }
-      }
-    }
-    final infoMap = <String, double>{};
-    final rawInfo = json['encodedInfoExtractedByModel'];
-    if (rawInfo is Map) {
-      for (final e in rawInfo.entries) {
-        final k = e.key.toString().trim();
-        final v = e.value;
-        if (k.isNotEmpty && v is num) {
-          infoMap[k] = v.toDouble();
-        }
-      }
-    }
+    final shared = PromptLibraryCodecHelpers.parseVibeRefSharedFields(
+      json,
+      fallbackId: 'lib_vibe_${DateTime.now().microsecondsSinceEpoch}',
+    );
     final rawPath = (json['rawImagePath'] as String?)?.trim();
     final thumbPath = (json['thumbnailPath'] as String?)?.trim();
     return PromptLibraryVibeRef(
-      id: (json['id'] as String?)?.trim().isNotEmpty == true
-          ? (json['id'] as String).trim()
-          : 'lib_vibe_${DateTime.now().microsecondsSinceEpoch}',
-      displayName: (json['displayName'] as String?)?.trim().isNotEmpty == true
-          ? (json['displayName'] as String).trim()
-          : 'Vibe',
-      sourceType: _parseSourceType(json['sourceType'] as String?),
+      id: shared.id,
+      displayName: shared.displayName,
+      sourceType: shared.sourceType,
       rawImagePath: rawPath != null && rawPath.isNotEmpty ? rawPath : null,
       thumbnailPath: thumbPath != null && thumbPath.isNotEmpty
           ? thumbPath
           : null,
-      encodingsByModel: encodings,
-      encodedInfoExtractedByModel: infoMap,
-      strength:
-          (json['strength'] as num?)?.toDouble() ??
-          NaiVibeReference.defaultStrength,
-      informationExtracted:
-          ((json['informationExtracted'] as num?)?.toDouble() ??
-                  NaiVibeReference.defaultInfoExtracted)
-              .clamp(0.01, 1.0)
-              .toDouble(),
-      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      encodingsByModel: shared.encodingsByModel,
+      encodedInfoExtractedByModel: shared.encodedInfoExtractedByModel,
+      strength: shared.strength,
+      informationExtracted: shared.informationExtracted,
+      enabled: shared.enabled,
     );
   }
 }
@@ -511,92 +476,70 @@ class PromptComboEntry {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    final trimmedSeries = series.trim();
-    return {
-      'id': id,
-      'title': title,
-      'category': category,
-      if (trimmedSeries.isNotEmpty) 'series': trimmedSeries,
-      'prompt': prompt,
-      'negativePrompt': supportsNegative ? negativePrompt : '',
-      if (isStyle && prefixPrompt.isNotEmpty) 'prefixPrompt': prefixPrompt,
-      if (isStyle && suffixPrompt.isNotEmpty) 'suffixPrompt': suffixPrompt,
-      'previewImagePath': previewImagePath,
-      if (characterPrompts.isNotEmpty)
-        'characterPrompts': characterPrompts.map((c) => c.toJson()).toList(),
-      if (linkedEntryIds.isNotEmpty) 'linkedEntryIds': linkedEntryIds,
-      if (preciseReferences.isNotEmpty)
-        'preciseReferences': preciseReferences.map((r) => r.toJson()).toList(),
-      if (vibeReferences.isNotEmpty)
-        'vibeReferences': vibeReferences.map((v) => v.toJson()).toList(),
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-      'isFavorite': isFavorite,
-      'isBuiltin': isBuiltin,
-      'tags': tags,
-    };
-  }
+  Map<String, dynamic> toJson() => {
+    ...PromptLibraryCodecHelpers.buildEntrySharedJson(
+      id: id,
+      title: title,
+      category: category,
+      series: series,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      prefixPrompt: prefixPrompt,
+      suffixPrompt: suffixPrompt,
+      characterPromptsJson: characterPrompts.map((c) => c.toJson()).toList(),
+      linkedEntryIds: linkedEntryIds,
+      isFavorite: isFavorite,
+      isBuiltin: isBuiltin,
+      tags: tags,
+    ),
+    'previewImagePath': previewImagePath,
+    if (preciseReferences.isNotEmpty)
+      'preciseReferences': preciseReferences.map((r) => r.toJson()).toList(),
+    if (vibeReferences.isNotEmpty)
+      'vibeReferences': vibeReferences.map((v) => v.toJson()).toList(),
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory PromptComboEntry.fromJson(Map<String, dynamic> json) {
-    final cat = json['category'] as String? ?? PromptComboCategories.character;
-    final allowNeg = supportsNegativePrompt(cat);
-    final allowStyle = isStyleCategory(cat);
-    final charPrompts = <PromptInboxCharacter>[];
-    final rawChars = json['characterPrompts'];
-    if (rawChars is List) {
-      for (final item in rawChars) {
-        if (item is Map<String, dynamic>) {
-          final parsed = PromptInboxCharacter.fromJson(item);
-          if (parsed.prompt.isNotEmpty) charPrompts.add(parsed);
-        }
-      }
-    }
-    final linkedIds = <String>[];
-    final rawLinked = json['linkedEntryIds'];
-    if (rawLinked is List) {
-      final seen = <String>{};
-      for (final item in rawLinked) {
-        final v = item.toString().trim();
-        if (v.isNotEmpty && seen.add(v)) linkedIds.add(v);
-      }
-    }
-    final rawRefs = json['preciseReferences'];
-    final preciseRefs = <PromptLibraryPreciseRef>[];
-    if (rawRefs is List) {
-      for (final item in rawRefs) {
-        if (item is Map<String, dynamic>) {
-          final parsed = PromptLibraryPreciseRef.fromJson(item);
-          if (parsed.imagePath.isNotEmpty) {
-            preciseRefs.add(parsed);
-          }
-        }
-      }
-    }
-    final rawVibes = json['vibeReferences'];
-    final vibeRefs = <PromptLibraryVibeRef>[];
-    if (rawVibes is List) {
-      for (final item in rawVibes) {
-        if (item is Map<String, dynamic>) {
-          final parsed = PromptLibraryVibeRef.fromJson(item);
-          if (parsed.hasImageOrEncoding) {
-            vibeRefs.add(parsed);
-          }
-        }
-      }
-    }
+    final shared = PromptLibraryCodecHelpers.parseEntrySharedFields(
+      json,
+      defaultTitle: '未命名预设',
+      defaultCategory: PromptComboCategories.character,
+    );
+    final charPrompts = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['characterPrompts'],
+      (item) {
+        final parsed = PromptInboxCharacter.fromJson(item);
+        return parsed.prompt.isNotEmpty ? parsed : null;
+      },
+    );
+    final preciseRefs = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['preciseReferences'],
+      (item) {
+        final parsed = PromptLibraryPreciseRef.fromJson(item);
+        return parsed.imagePath.isNotEmpty ? parsed : null;
+      },
+    );
+    final vibeRefs = PromptLibraryCodecHelpers.parseJsonObjectList(
+      json['vibeReferences'],
+      (item) {
+        final parsed = PromptLibraryVibeRef.fromJson(item);
+        return parsed.hasImageOrEncoding ? parsed : null;
+      },
+    );
     return PromptComboEntry(
-      id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? '未命名预设',
-      category: cat,
-      series: (json['series'] as String?)?.trim() ?? '',
-      prompt: json['prompt'] as String? ?? '',
-      negativePrompt: allowNeg ? (json['negativePrompt'] as String? ?? '') : '',
-      prefixPrompt: allowStyle ? (json['prefixPrompt'] as String? ?? '') : '',
-      suffixPrompt: allowStyle ? (json['suffixPrompt'] as String? ?? '') : '',
+      id: shared.id,
+      title: shared.title,
+      category: shared.category,
+      series: shared.series,
+      prompt: shared.prompt,
+      negativePrompt: shared.negativePrompt,
+      prefixPrompt: shared.prefixPrompt,
+      suffixPrompt: shared.suffixPrompt,
       previewImagePath: json['previewImagePath'] as String?,
       characterPrompts: charPrompts,
-      linkedEntryIds: linkedIds,
+      linkedEntryIds: shared.linkedEntryIds,
       preciseReferences: preciseRefs,
       vibeReferences: vibeRefs,
       createdAt: json['createdAt'] != null
@@ -605,11 +548,9 @@ class PromptComboEntry {
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'] as String) ?? DateTime.now()
           : DateTime.now(),
-      isFavorite: json['isFavorite'] as bool? ?? false,
-      isBuiltin: json['isBuiltin'] as bool? ?? false,
-      tags:
-          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
-          const [],
+      isFavorite: shared.isFavorite,
+      isBuiltin: shared.isBuiltin,
+      tags: shared.tags,
     );
   }
 
