@@ -102,14 +102,11 @@ class _GenerateDockState extends State<GenerateDock> {
         return Container(
           padding: EdgeInsets.fromLTRB(
             compact ? AppSpacing.md : 12,
-            compact ? AppSpacing.sm : 8,
+            compact ? AppSpacing.sm : 6,
             compact ? AppSpacing.md : 12,
             compact ? AppSpacing.sm : 12,
           ),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            border: Border(top: BorderSide(color: colors.borderSubtle)),
-          ),
+          color: compact ? colors.canvasBackground : colors.cardBackground,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

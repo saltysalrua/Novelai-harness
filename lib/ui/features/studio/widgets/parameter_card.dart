@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
@@ -73,23 +74,42 @@ class ParameterCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 页面主体 (根据侧边栏 Tab 切换)
+            // 页面主体 (根据侧边栏 Tab 切换)，底部柔和渐隐接入常驻生成操作坞（无硬分割线）
             Expanded(
-              child: AppPageStack(
-                index: pageIndex,
-                itemCount: 4,
-                itemBuilder: (context, index) => switch (index) {
-                  0 => ParametersPage(viewModel: viewModel),
-                  1 => PromptsPage(viewModel: viewModel),
-                  2 => PreciseReferencePage(viewModel: viewModel),
-                  _ =>
-                    compact
-                        ? MobileUnifiedInpaintWorkspace(
-                            viewModel: viewModel,
-                            onExitInpaint: onExitInpaint,
-                          )
-                        : InpaintPage(viewModel: viewModel),
-                },
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: AppPageStack(
+                      index: pageIndex,
+                      itemCount: 4,
+                      itemBuilder: (context, index) => switch (index) {
+                        0 => ParametersPage(viewModel: viewModel),
+                        1 => PromptsPage(viewModel: viewModel),
+                        2 => PreciseReferencePage(viewModel: viewModel),
+                        _ =>
+                          compact
+                              ? MobileUnifiedInpaintWorkspace(
+                                  viewModel: viewModel,
+                                  onExitInpaint: onExitInpaint,
+                                )
+                              : InpaintPage(viewModel: viewModel),
+                      },
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: AppEdgeScrim(
+                      side: AppEdgeScrimSide.bottom,
+                      height: 24,
+                      scrimColor: compact
+                          ? colors.canvasBackground
+                          : colors.cardBackground,
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -269,9 +289,28 @@ class MobileUnifiedInpaintWorkspaceState
                         ),
                       ),
 
-                      // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)
+                      // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)，底部柔和渐隐过渡到操作栏
                       Expanded(
-                        child: InpaintPage(viewModel: vm, showHeader: false),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Positioned.fill(
+                              child: InpaintPage(
+                                viewModel: vm,
+                                showHeader: false,
+                              ),
+                            ),
+                            const Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              child: AppEdgeScrim(
+                                side: AppEdgeScrimSide.bottom,
+                                height: 20,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
 
                       // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
@@ -341,11 +380,8 @@ class _CompactInpaintSheetActionBarState
         final hasImage = vm.inpaint.sourceImage != null;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            border: Border(top: BorderSide(color: colors.borderSubtle)),
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          color: colors.cardBackground,
           child: AppActionButton(
             key: const Key('mobile_inpaint_sheet_start_button'),
             icon: isAiEdit

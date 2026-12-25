@@ -742,12 +742,42 @@ class AgentChatCardState extends State<AgentChatCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // 顶部无分隔线拆分操作栏（左：会话管理 / 右：回溯 + 新建）
-                      _buildDesktopTopHeader(),
-
-                      // 对话消息流展示区域 (列表 + 悬浮回到底部按钮)
+                      // 对话消息流 + 顶部柔和渐隐遮罩悬浮操作栏（与窄屏 Agent 顶栏同源）
                       Expanded(
-                        child: _buildChatMessageStage(floatingChrome: false),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Positioned.fill(
+                              child: _buildChatMessageStage(
+                                floatingChrome: true,
+                                listPadding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  50,
+                                  12,
+                                  14,
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: AppFloatingHeaderScrim(
+                                scrimHeight: 58,
+                                stops: const [0.0, 0.72, 1.0],
+                                midStopAlpha: 0.92,
+                                useSafeArea: false,
+                                header: _buildDesktopTopHeader(),
+                              ),
+                            ),
+                            const Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              child: AppEdgeScrim(
+                                side: AppEdgeScrimSide.bottom,
+                                height: 14,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
 
                       // 底部控制与消息输入区

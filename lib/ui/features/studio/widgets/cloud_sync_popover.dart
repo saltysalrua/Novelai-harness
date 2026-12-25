@@ -505,13 +505,15 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 ),
               ],
 
-              // 4. 底部主操作按钮
+              // 4. 底部主操作按钮（统一全圆角胶囊主 CTA，对齐生成图片按钮形态）
               const SizedBox(height: 10),
               if (!isReady)
                 AppActionButton(
                   icon: Icons.tune_rounded,
                   label: l10n.cloudSyncQuickConfigureNow,
                   variant: AppActionButtonVariant.primary,
+                  height: 38,
+                  radius: AppRadius.pill,
                   onPressed: syncing ? null : () => _openSettings(context),
                 )
               else
@@ -523,6 +525,8 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                             ? l10n.cloudSyncResolveConflictsButton
                             : l10n.cloudSyncQuickSyncNow),
                   variant: AppActionButtonVariant.primary,
+                  height: 38,
+                  radius: AppRadius.pill,
                   isLoading: syncing,
                   onPressed: (syncing || !cfg.hasAnyEnabledScope)
                       ? null
