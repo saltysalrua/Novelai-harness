@@ -2,53 +2,60 @@
 
 ## 项目概要
 project:
-  type: Flutter 跨平台应用 (Dart 3 / Windows, macOS, Linux, Android)
-  architecture: MVVM (StudioViewModel + 领域控制器 + Mixin) + 三层架构 (Core Harness / Data / UI)
-  ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme) + MiSans 字体
-  extras: Cloudflare Workers + D1 词库云同步、Windows RTX VSR 本地放大、多协议 LLM 与 CodeMode 工具编排
-  details: 完整目录与职责见 ARCHITECTURE.md
+  type: Flutter 跨平台应用 (Dart 3.12+ / Windows, macOS, Linux, Android)
+  architecture: 三层架构 (Core Harness / Data / UI) + MVVM (StudioViewModel 薄协调器 + 10 个 Scoped 领域控制器 + CanvasModeController / SyncChangeBus；设置域收敛于 SettingsController)
+  ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme / AppAccentController) + 统一设计令牌 (AppTokens / AppMotion / AppHaptics) + MiSans 字体 + 宽屏三栏/窄屏双舞台 (< 900px) + 中英多语言 (lib/l10n/ ARB)
+  extras: Cloudflare Workers + D1 全域云同步 v2 (E2EE)、Windows RTX VSR 本地放大、多协议 LLM (OpenAI Chat/Responses、Anthropic、Gemini Interactions) + CodeMode + MCP (HTTP/Stdio)、本地量化语义向量/Rerank、ComfyUI Bridge、AnySearch
+  details: 完整目录与架构见 ARCHITECTURE.md；LLM Prompt Cache 细则见 LLM_CACHING.md
 
 ## 常用命令
 commands:
   run: flutter run -d windows # 或 macos / linux / android
-  format: dart format lib test tool # 格式化 Dart 代码
-  format_check: dart run tool/gates.dart format # 格式门禁 (dart format + cloudflare worker format:check；首次运行需先在 cloudflare/prompt-library-sync 执行 npm ci 安装 Biome)
-  analyze: dart analyze       # 静态检查 (门禁: 必须 0 警告)
-  test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测
+  l10n: flutter gen-l10n      # 修改 lib/l10n/app_zh.arb 或 app_en.arb 后重新生成 AppLocalizations
+  format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
+  format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker Biome npm run check；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
+  analyze: dart run tool/gates.dart analyze # 4 合 1 静态门禁 (dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius 令牌门禁)
+  test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false)
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步单测
-  gates: dart run tool/gates.dart # 门禁串行执行脚本 (format + analyze + flutter test + cloudflare)
+  gates: dart run tool/gates.dart # 跨进程互斥的串行全量门禁 (format + analyze + flutter test + cloudflare)
 
 ## 什么时候做 (When)
 when_to_do:
   before_coding:
-    - 查既有代码: 先用 grep_search 或 find_by_name 搜索定位，不要凭空臆造 API 或重复写逻辑
-    - 查既有组件: 动笔写 UI 前先查 lib/ui/core/widgets/、studio_shared.dart 等，优先复用
+    - 查既有代码: 先搜索定位相关模块与实现，不要凭空臆造 API 或重复写逻辑
+    - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
-    - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / 领域控制器；底层计算与数据收敛在 Service
+    - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / Scoped 领域控制器 / SettingsController；底层计算与数据收敛在 lib/data/ Service 与 Repository
+    - 遵守架构硬边界: 非 tools/ 的 lib/core/harness/ 不依赖 data/；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
     - 核心业务调用单一服务:
         点数与免费判定: AnlasCalculator
         局部修复与几何回贴: InpaintService
         图片导出与水印管道: WatermarkService
+        命名宏与无覆盖落盘: ImageSavePathService + ImageFileStore
         离线标签检索: TagDictionaryService
-    - 高频交互优化: 分割线拖拽、漫游、画笔绘制、微调必须用 ValueNotifier 或图层隔离，不逐帧触发 notifyListeners()
+        配置串行写与密钥边界: ConfigService + SecretStore
+    - 高频交互优化: 分割线拖拽、画布漫游、大画布节点拖拽 (BoardLiveOverrides)、修复画笔 (inpaint.previewNotifier) 与微调必须用 ValueNotifier 或图层隔离，不逐帧触发 notifyListeners()
     - 拆分大组件: 提炼为无状态、参数驱动的原子组件放 lib/ui/core/widgets/，不要按行数硬切，不复制代码
-    - 界面文案: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)
+    - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
-    - 格式检查: 执行 dart format lib test tool 格式化代码，并运行 dart run tool/gates.dart format 确保格式门禁通过 (首次或全新克隆需先在 cloudflare/prompt-library-sync 执行 npm ci 安装 Biome)
-    - 静态检查: 执行 dart run tool/gates.dart analyze，必须 0 警告
+    - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
+    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 4 项全绿 (0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规)
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 
 ## 怎么做 (How)
 how_to_do:
   dart_syntax:
-    - 开启强类型与空安全，严禁 dynamic 或隐式强转 (仅外部原始 JSON 边界除外)
-    - 条件分流优先使用 Pattern Matching 与 switch 表达式
-    - 私有变量与内部方法严格以 _ 开头，命名清晰直接
+    - 严格静态类型: analysis_options.yaml 已启用 strict-casts / strict-inference / strict-raw-types，严禁无理由 dynamic 或隐式强转 (仅外部原始 JSON 边界除外)
+    - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、directives_ordering、prefer_single_quotes、unawaited_futures、cancel_subscriptions、close_sinks、avoid_void_async、unnecessary_await_in_return、unnecessary_lambdas
+    - 条件分流优先使用 Pattern Matching 与 switch 表达式；私有变量与内部方法严格以 _ 开头，命名清晰直接
+    - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录诊断信息；若删减了既有空 catch，须同步收紧 tool/gates.dart 中的 kEmptyCatchBaseline
     - 杜绝废弃 API: 统一使用 withValues(alpha: ...) 替代 withOpacity；使用 CardThemeData 替代 CardTheme
   ui_components:
-    - 原子组件保持纯粹: 无业务状态，不耦合 StudioViewModel，纯靠参数与事件回调驱动
-    - 统一样式类型: 按钮、输入框、滑块、分组标题、胶囊选择器一律使用既有原子组件；模态浮窗统一复用 AppDialogScaffold(minimalChrome: true) + AppActionButton
+    - 原子组件保持纯粹: 无业务状态，不耦合 StudioViewModel / SettingsController，纯靠参数与事件回调驱动
+    - 统一设计令牌: 圆角强制使用 AppRadius (静态门禁拦截裸数字 BorderRadius.circular(...))；间距用 AppSpacing；阴影与毛玻璃用 AppShadows / AppGlass；语义色彩经 context.colors (AppColorsExtension) 读取
+    - 动效与触感规范: 时长/曲线/位移使用 AppMotionDurations / AppMotionCurves / AppMotionDistances，并经 AppMotion.resolveDuration / resolveCurve / scrollTo 适配减弱动态效果；过冲曲线 (bounce / bounceStrong / digitPop / toggleBounce / tactileBounce / segmentSnap) 仅限几何变换，严禁用于透明度、颜色或模糊半径；触感与按压材质复用 AppHaptics、AppTactilePressable / AppTactileSurface
+    - 统一样式与交互控件: 按钮、输入框、滑块、分组标题、胶囊选择器一律使用既有原子组件；模态浮窗复用 AppDialogScaffold(minimalChrome: true) + AppActionButton；底部弹层复用 showAppBottomSheet；二维/捏合手势复用 AppPanGestureRegion / AppScaleGestureRegion
     - 图标与文字视觉对齐: 单行「图标 + 文字」优先使用 AppIconLabel (底层通过 TextPainter 实测字体 PlaceholderAlignment.middle 中轴偏移并保留独立 Text 节点)，按字体真实光学中轴原生对齐，严禁用魔法数字 Transform.translate 偏移凑居中
     - 深色模式与切页动效: 深色模式卡片与缩略图禁止叠加彩色外发光或 spreadRadius 扩散阴影；多视图/双模式切换优先使用 AppPageStack 单向入场，避免 AnimatedSwitcher 交叉淡入淡出导致文字叠影残留
 
@@ -57,14 +64,14 @@ testing:
   principle: 禁止“AI 自写实现 + 自写测试 + 自证通过”的形式主义测试；默认不新增测试
   default_rule:
     - 默认禁止新建 *_test.dart 文件
-    - 冻结 Widget 测试: 禁止新增 UI 布局、样式调整、回调胶水类的 testWidgets 用例；UI 改动通过 dart analyze + 受影响的既有核心测试 + 实际运行手验完成
+    - 冻结 Widget 测试: 禁止新增 UI 布局、样式调整、回调胶水类的 testWidgets 用例；UI 改动通过 dart run tool/gates.dart analyze + 受影响的既有核心测试 + 实际运行手验完成
   whitelist_only:
     - 仅当改动命中以下客观事实源领域时，才允许补充或更新纯 Dart 单元测试:
         1. 计费与额度公式 (AnlasCalculator)
-        2. 外部协议编解码与状态机 (LLM 多协议、NovelAI API、ComfyUI Bridge、Cloudflare Sync)
+        2. 外部协议编解码、加解密与状态机 (LLM 多协议、MCP Client、NovelAI API、ComfyUI Bridge、AnySearch、Cloudflare Sync v2 与 CloudSyncCrypto)
         3. 图像/修复/水印/元数据算法 (InpaintService、WatermarkService、ImageMetadataService、RTX worker 边界)
-        4. 解析器与分词器 (PromptAstEngine、PromptTokenCounterService、Skill YAML/ZIP)
-        5. 持久化安全边界、路径净化与并发锁 (AsyncLock、ImageSavePathService、ImageFileStore、ConfigService、SessionLogService)
+        4. 解析器、分词器与本地语义检索 (PromptAstEngine、PromptTokenCounterService、Skill YAML/ZIP、TagDictionaryService、VectorQuantizer、DanbooruVectorIndexService、PromptLibraryVectorService)
+        5. 持久化安全边界、路径净化、账本与并发锁 (AsyncLock、ImageSavePathService、ImageFileStore、ConfigService、SecretStore、BoardLayoutStore、SessionLogService、UsageLedgerService)
   anti_tautology_rules:
     - 打破同源盲区: 修 Bug 时先依据真实报错日志、API 样本或复现输入写出“未修前必红 (Red)”的最小纯数据复现用例，再改业务代码
     - 严禁自证断言: 不准直接在测试中手动调用 widget.onChanged(...) 后断言本地临时变量，不准断言控件内部实现结构 (如 SliverChildListDelegate 或特定 Widget 实例身份)
@@ -78,9 +85,13 @@ never:
   - 严禁在高频拖拽、画布漫游或手势帧循环中调用 notifyListeners() 重建全局
   - 严禁绕过 AnlasCalculator 臆造生图或超分计费逻辑
   - 严禁颠倒图像导出处理次序 (固定顺序: 可见水印合成 -> 元数据脱敏/嵌入 -> DCT 盲水印嵌入)
-  - 严禁每轮向多模态模型重复发送历史图片 (遵守 imageEpoch 占位规则与 <= 1024px 等比压缩)
+  - 严禁每轮向多模态模型重复发送历史图片 (遵守 imageEpoch / 保留窗口规则与 <= 1024px 等比压缩)
   - 严禁在局部修复中把便签批注文本盲目当做生图提示词 (区域与提示词解耦，留空默认复用工作台提示词)
+  - 严禁在 lib/ui/core/theme/ 之外写裸数字 BorderRadius.circular(...) (统一使用 AppRadius)
+  - 严禁新增静默空 catch (...) {} 或遗留未收紧的 kEmptyCatchBaseline
+  - 严禁引入循环依赖、相对路径 import/export 或突破 MVVM 分层边界 (如非控制器 UI 导入 data/services/ 或 data/repositories/、view_models/ 导入 widgets/、非 tools/ 的 core/harness/ 导入 data/)
+  - 严禁将 AppMotionCurves 过冲曲线用于透明度、颜色插值或模糊半径
   - 严禁使用废弃的 Flutter API (如 withOpacity)
   - 严禁新建与既有原子组件功能重复的 UI 组件
   - 严禁在代码中硬编码任何 API Key、Token 或敏感私钥
-  - 严禁提交未通过 dart analyze (0 警告) 或破坏既有相关测试的代码
+  - 严禁提交未通过 dart run tool/gates.dart analyze 或破坏既有相关测试的代码
