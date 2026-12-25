@@ -16,11 +16,24 @@ class InboxOrganizerLogEntry {
   final String text;
   final bool isError;
 
-  const InboxOrganizerLogEntry({
+  String? _cachedTime;
+  String? _cachedSingleLinePreview;
+  String? _cachedPrettyBody;
+
+  InboxOrganizerLogEntry({
     required this.timestamp,
     required this.kind,
     this.title,
     required this.text,
     this.isError = false,
   });
+
+  String formattedTime(String Function(DateTime timestamp) formatter) =>
+      _cachedTime ??= formatter(timestamp);
+
+  String singleLinePreview(String Function(String raw) formatter) =>
+      _cachedSingleLinePreview ??= formatter(text);
+
+  String prettyBodyText(String Function(String raw) formatter) =>
+      _cachedPrettyBody ??= formatter(text);
 }
