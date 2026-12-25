@@ -330,12 +330,18 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                         final isClosing =
                             widget.animation.status == AnimationStatus.reverse;
                         final raw = widget.animation.value;
-                        final opacity = AppMotionCurves.smoothOut
-                            .transform(raw)
-                            .clamp(0.0, 1.0);
-                        final geoT = isClosing
-                            ? AppMotionCurves.closeEase.transform(raw)
-                            : AppMotionCurves.segmentSnap.transform(raw);
+                        final opacity = AppMotion.evaluateDirectionalCurve(
+                          raw,
+                          isClosing: isClosing,
+                          forwardCurve: AppMotionCurves.smoothOut,
+                          exitCurve: AppMotionCurves.smoothOutReverse,
+                        ).clamp(0.0, 1.0);
+                        final geoT = AppMotion.evaluateDirectionalCurve(
+                          raw,
+                          isClosing: isClosing,
+                          forwardCurve: AppMotionCurves.segmentSnap,
+                          exitCurve: AppMotionCurves.closeEaseReverse,
+                        );
                         final startScale = isClosing ? 0.96 : 0.94;
                         final scale = startScale + (1.0 - startScale) * geoT;
                         final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);

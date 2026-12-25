@@ -177,46 +177,60 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
           key: fieldSubtreeKey,
           child: fieldBuilder(isExpanded),
         );
-        final dockContent = AnimatedSize(
-          duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
-          curve: AppMotionCurves.smoothOut,
-          alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              implicitAutoLinksPreview,
-              attachmentPreview,
-              if (isExpanded) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
-                  child: fieldWidget,
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    plusButton,
-                    const Spacer(),
-                    SizedBox(height: 36, child: Center(child: contextStatus)),
-                    const SizedBox(width: 4),
-                    send,
-                  ],
-                ),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    plusButton,
-                    const SizedBox(width: 6),
-                    Expanded(child: fieldWidget),
-                    const SizedBox(width: 2),
-                    SizedBox(height: 36, child: Center(child: contextStatus)),
-                    const SizedBox(width: 4),
-                    send,
-                  ],
-                ),
-            ],
-          ),
+        final dockContent = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            implicitAutoLinksPreview,
+            attachmentPreview,
+            AnimatedSize(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.fast,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              alignment: Alignment.bottomCenter,
+              child: isExpanded
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
+                          child: fieldWidget,
+                        ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            plusButton,
+                            const Spacer(),
+                            SizedBox(
+                              height: 36,
+                              child: Center(child: contextStatus),
+                            ),
+                            const SizedBox(width: 4),
+                            send,
+                          ],
+                        ),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        plusButton,
+                        const SizedBox(width: 6),
+                        Expanded(child: fieldWidget),
+                        const SizedBox(width: 2),
+                        SizedBox(
+                          height: 36,
+                          child: Center(child: contextStatus),
+                        ),
+                        const SizedBox(width: 4),
+                        send,
+                      ],
+                    ),
+            ),
+          ],
         );
 
         return ValueListenableBuilder<bool>(

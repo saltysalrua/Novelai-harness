@@ -135,12 +135,23 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
         },
         children: [
           for (final item in items)
-            _buildCardItem(
-              context,
-              colors,
-              innerRadius,
-              disableAnimations,
-              item,
+            _SegmentedCardItem<T>(
+              colors: colors,
+              isDark: isDark,
+              innerRadius: innerRadius,
+              disableAnimations: disableAnimations,
+              item: item,
+              isSelected: item.value == selectedValue,
+              interactive: _isInteractive,
+              minHeight: minHeight,
+              itemPadding: itemPadding,
+              expand: expand,
+              fontSize: fontSize,
+              iconSize: iconSize,
+              highlightSelectedIcon: highlightSelectedIcon,
+              onTap: _isInteractive
+                  ? () => onValueChanged?.call(item.value)
+                  : null,
             ),
         ],
       ),
@@ -149,25 +160,76 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     if (_isInteractive) return bar;
     return Opacity(opacity: 0.58, child: bar);
   }
+}
 
-  Widget _buildCardItem(
-    BuildContext context,
-    AppColorsExtension colors,
-    double innerRadius,
-    bool disableAnimations,
-    AppSegmentedItem<T> item,
-  ) {
-    final isSelected = item.value == selectedValue;
-    final interactive = _isInteractive;
+class _SegmentedCardItem<T> extends StatefulWidget {
+  final AppColorsExtension colors;
+  final bool isDark;
+  final double innerRadius;
+  final bool disableAnimations;
+  final AppSegmentedItem<T> item;
+  final bool isSelected;
+  final bool interactive;
+  final double minHeight;
+  final EdgeInsetsGeometry itemPadding;
+  final bool expand;
+  final double fontSize;
+  final double iconSize;
+  final bool highlightSelectedIcon;
+  final VoidCallback? onTap;
+
+  const _SegmentedCardItem({
+    required this.colors,
+    required this.isDark,
+    required this.innerRadius,
+    required this.disableAnimations,
+    required this.item,
+    required this.isSelected,
+    required this.interactive,
+    required this.minHeight,
+    required this.itemPadding,
+    required this.expand,
+    required this.fontSize,
+    required this.iconSize,
+    required this.highlightSelectedIcon,
+    required this.onTap,
+  });
+
+  @override
+  State<_SegmentedCardItem<T>> createState() => _SegmentedCardItemState<T>();
+}
+
+class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
+  bool _isHovered = false;
+
+  @override
+  void didUpdateWidget(covariant _SegmentedCardItem<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((!widget.interactive || widget.isSelected) && _isHovered) {
+      _isHovered = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.colors;
+    final item = widget.item;
+    final isSelected = widget.isSelected;
+    final interactive = widget.interactive;
+    final showHover = interactive && !isSelected && _isHovered;
     final accent = item.activeColor ?? colors.primary;
-    final unselectedFg = colors.textSecondary;
+    final unselectedFg = showHover ? colors.textPrimary : colors.textSecondary;
     final selectedFg = item.activeColor != null ? accent : colors.textPrimary;
-    final selectedIconFg = (highlightSelectedIcon && item.activeColor == null)
+    final selectedIconFg =
+        (widget.highlightSelectedIcon && item.activeColor == null)
         ? colors.primary
         : selectedFg;
-    final colorDuration = disableAnimations
+    final colorDuration = widget.disableAnimations
         ? Duration.zero
         : AppMotionDurations.quick;
+    final hoverBg = widget.isDark
+        ? Colors.white.withValues(alpha: 0.05)
+        : colors.cardBackground.withValues(alpha: 0.65);
 
     Widget card = AppTactilePressable(
       key: item.key ?? Key('segmented_card_${item.value}'),
@@ -176,11 +238,17 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       maxTiltDeg: 5.0,
       hapticTier: AppHapticTier.light,
       enabled: interactive,
-      focusBorderRadius: BorderRadius.circular(innerRadius),
-      onTap: interactive ? () => onValueChanged?.call(item.value) : null,
-      child: Container(
-        constraints: BoxConstraints(minHeight: minHeight),
-        padding: itemPadding,
+      focusBorderRadius: BorderRadius.circular(widget.innerRadius),
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: colorDuration,
+        curve: AppMotionCurves.smoothOut,
+        constraints: BoxConstraints(minHeight: widget.minHeight),
+        padding: widget.itemPadding,
+        decoration: BoxDecoration(
+          color: showHover ? hoverBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(widget.innerRadius),
+        ),
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(end: isSelected ? 1.0 : 0.0),
           duration: colorDuration,
@@ -190,19 +258,23 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
             final iconFg =
                 Color.lerp(unselectedFg, selectedIconFg, t) ?? selectedIconFg;
             return Row(
-              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (item.label.isNotEmpty)
                   Flexible(
                     child: AppIconLabel(
                       leading: item.icon != null
-                          ? Icon(item.icon, size: iconSize, color: iconFg)
+                          ? Icon(
+                              item.icon,
+                              size: widget.iconSize,
+                              color: iconFg,
+                            )
                           : null,
                       label: item.label,
                       gap: 5,
                       style: TextStyle(
-                        fontSize: fontSize,
+                        fontSize: widget.fontSize,
                         height: 1.2,
                         leadingDistribution: TextLeadingDistribution.even,
                         // 字重瞬时切换，避免 AnimatedDefaultTextStyle 插值导致旧项在滑块离开后仍停留在加粗态
@@ -214,7 +286,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
                     ),
                   )
                 else if (item.icon != null)
-                  Icon(item.icon, size: iconSize, color: iconFg),
+                  Icon(item.icon, size: widget.iconSize, color: iconFg),
                 if (item.badge) ...[
                   const SizedBox(width: 5),
                   Container(
@@ -247,6 +319,22 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
         ),
       ),
     );
+
+    if (interactive) {
+      card = MouseRegion(
+        onEnter: (_) {
+          if (!isSelected && !_isHovered) {
+            setState(() => _isHovered = true);
+          }
+        },
+        onExit: (_) {
+          if (_isHovered) {
+            setState(() => _isHovered = false);
+          }
+        },
+        child: card,
+      );
+    }
 
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
       card = Tooltip(message: item.tooltip!, child: card);

@@ -1,4 +1,4 @@
-﻿part of '../app_transitions.dart';
+part of '../app_transitions.dart';
 
 /// 弹出标准模态对话框 (`06-modal`)
 ///
@@ -57,6 +57,8 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
   @override
   final String? barrierLabel;
 
+  CurvedAnimation? _curvedAnimation;
+
   _AppModalDialogRoute({
     required this.builder,
     required this.barrierDismissible,
@@ -95,11 +97,14 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
     if (reduceMotion || AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: curve,
-      reverseCurve: curve.flipped,
-    );
+    if (_curvedAnimation == null || _curvedAnimation!.parent != animation) {
+      _curvedAnimation?.dispose();
+      _curvedAnimation = AppMotion.curvedAnimation(
+        parent: animation,
+        curve: curve,
+      );
+    }
+    final curved = _curvedAnimation!;
     return FadeTransition(
       opacity: curved,
       child: ScaleTransition(
@@ -107,6 +112,13 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
         child: child,
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    _curvedAnimation = null;
+    super.dispose();
   }
 }
 
@@ -144,6 +156,8 @@ class AppModalPageRoute<T> extends PageRoute<T> {
 
   @override
   final bool maintainState;
+
+  CurvedAnimation? _curvedAnimation;
 
   AppModalPageRoute({
     required this.builder,
@@ -192,11 +206,14 @@ class AppModalPageRoute<T> extends PageRoute<T> {
     if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: curve,
-      reverseCurve: curve.flipped,
-    );
+    if (_curvedAnimation == null || _curvedAnimation!.parent != animation) {
+      _curvedAnimation?.dispose();
+      _curvedAnimation = AppMotion.curvedAnimation(
+        parent: animation,
+        curve: curve,
+      );
+    }
+    final curved = _curvedAnimation!;
     return FadeTransition(
       opacity: curved,
       child: ScaleTransition(
@@ -204,5 +221,12 @@ class AppModalPageRoute<T> extends PageRoute<T> {
         child: child,
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    _curvedAnimation = null;
+    super.dispose();
   }
 }
