@@ -5461,6 +5461,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDiscardChanges => '放弃更改';
 
   @override
+  String get settingsUnsavedChangesTitle => '未保存的更改';
+
+  @override
+  String get settingsUnsavedChangesMessage => '当前有未保存的设置更改，确定放弃并关闭吗？';
+
+  @override
+  String get settingsKeepEditing => '继续编辑';
+
+  @override
   String get libraryInboxOrganizerThinkingEffortTitle => '思考强度';
 
   @override

@@ -21,6 +21,9 @@ class _McpServerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final isConnecting = state.status == McpConnectionStatus.connecting;
+    final hasError =
+        state.errorMessage != null && state.errorMessage!.isNotEmpty;
 
     final (statusLabel, statusVariant) = switch (state.status) {
       McpConnectionStatus.connected => (
@@ -95,13 +98,16 @@ class _McpServerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              AppIconButton(
+              AppAsyncIconButton(
+                isLoading: isConnecting,
                 icon: Icons.refresh_rounded,
                 size: SettingsMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.mcpReconnect,
-                onPressed: server.enabled ? onReconnect : null,
+                loadingTooltip: l10n.mcpStatusConnecting,
+                enabled: server.enabled,
+                onPressed: server.enabled && !isConnecting ? onReconnect : null,
               ),
               AppIconButton(
                 icon: Icons.edit_outlined,
@@ -124,27 +130,17 @@ class _McpServerCard extends StatelessWidget {
               AppSwitch(value: server.enabled, onChanged: onToggle),
             ],
           ),
-          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: colors.error.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Text(
-                state.errorMessage!,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colors.error,
-                  height: 1.35,
-                ),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
+          AppPanelReveal(
+            visible: hasError,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SettingsStatusBanner(
+                isSuccess: false,
+                message: state.errorMessage ?? '',
               ),
             ),
-          ],
+          ),
           if (state.tools.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
