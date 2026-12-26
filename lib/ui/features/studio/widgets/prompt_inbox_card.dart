@@ -45,7 +45,7 @@ class PromptInboxCard extends StatelessWidget {
       context,
       message: context.l10n.libraryInboxCopiedPrompt,
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppToastDurations.brief,
     );
   }
 

@@ -61,12 +61,6 @@ abstract final class AppRadius {
   static const double pill = 9999.0;
 }
 
-/// 同心圆角计算辅助：innerRadius = (outerRadius - padding).clamp(sm, outer)
-/// 当外层为药丸圆角时，内层保持药丸/正圆弧度。
-double concentricRadius(double outer, double padding) => outer >= AppRadius.pill
-    ? AppRadius.pill
-    : (outer - padding).clamp(AppRadius.sm, outer).toDouble();
-
 /// 悬浮毛玻璃胶囊规范 (桌面画布悬浮控制条 + 移动端顶/底悬浮栏共用)
 ///
 /// 严格遵循暗色模式零彩色外发光原则 (spreadRadius = 0)。

@@ -51,7 +51,7 @@ export function normalizeIsoString(raw, fallbackIso) {
   return new Date(ms).toISOString();
 }
 
-export async function timingSafeTokenEqual(expected, actual) {
+async function timingSafeTokenEqual(expected, actual) {
   const encoder = new TextEncoder();
   const [hashA, hashB] = await Promise.all([
     crypto.subtle.digest('SHA-256', encoder.encode(expected)),

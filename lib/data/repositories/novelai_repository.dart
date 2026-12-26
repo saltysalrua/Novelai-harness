@@ -1,39 +1,43 @@
-import 'dart:async';
-import 'dart:collection';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
-import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
+import 'package:novelai_harness/data/repositories/novelai/novelai_inpaint_flow.dart';
+import 'package:novelai_harness/data/repositories/novelai/novelai_upscale_flow.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
-import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/image_save_path_service.dart';
-import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
     show MediaGalleryExportFn;
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart'
-    show RawRgbaImage;
-import 'package:novelai_harness/data/services/watermark_service.dart';
-import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/repositories/board_layout_store.dart';
+export 'package:novelai_harness/data/repositories/novelai/novelai_inpaint_flow.dart'
+    show AiImageEditOutcome;
 
-part 'novelai_repository_inpaint.dart';
-part 'novelai_repository_upscale.dart';
+class NovelAiRepository {
+  static const int maxLruCacheSize = NovelAiHistoryStore.maxLruCacheSize;
+  static const int maxLruCacheBytes = NovelAiHistoryStore.maxLruCacheBytes;
+  static const String kBoardLayoutFileName =
+      BoardLayoutStore.kBoardLayoutFileName;
+  static const String kBoardRefsDirName = BoardLayoutStore.kBoardRefsDirName;
+  static const String kCacheDirName = NovelAiHistoryStore.kCacheDirName;
 
-abstract class _NovelAiRepositoryCore {
-  _NovelAiRepositoryCore({
+  static String cacheDirOf(String saveDir) =>
+      NovelAiHistoryStore.cacheDirOf(saveDir);
+
+  static bool isCacheFilePath(String saveDir, String filePath) =>
+      NovelAiHistoryStore.isCacheFilePath(saveDir, filePath);
+
+  static String thumbnailDirOf(String saveDir) =>
+      NovelAiHistoryStore.thumbnailDirOf(saveDir);
+
+  NovelAiRepository({
     NovelAiService? service,
     ImageEditService? imageEditService,
     RtxUpscaleService? rtxUpscaleService,
@@ -41,52 +45,93 @@ abstract class _NovelAiRepositoryCore {
        _imageEditService = imageEditService ?? ImageEditService(),
        _rtxUpscaleService = rtxUpscaleService ?? RtxUpscaleService(),
        _ownsService = service == null,
-       _ownsImageEditService = imageEditService == null;
+       _ownsImageEditService = imageEditService == null {
+    _inpaintFlow = NovelAiInpaintFlow(
+      service: _service,
+      imageEditService: _imageEditService,
+      historyStore: _historyStore,
+      resolveFocusedGeometry: _resolveFocusedGeometry,
+      makeStandardGeometry: _makeStandardGeometry,
+    );
+    _upscaleFlow = NovelAiUpscaleFlow(
+      service: _service,
+      rtxUpscaleService: _rtxUpscaleService,
+      historyStore: _historyStore,
+    );
+  }
 
   final NovelAiService _service;
   final ImageEditService _imageEditService;
   final RtxUpscaleService _rtxUpscaleService;
   final bool _ownsService;
   final bool _ownsImageEditService;
+  final NovelAiHistoryStore _historyStore = NovelAiHistoryStore();
+  late final NovelAiInpaintFlow _inpaintFlow;
+  late final NovelAiUpscaleFlow _upscaleFlow;
   bool _disposed = false;
 
-  int _rtxEpoch = 0;
-  bool get supportsRtxUpscale => _rtxUpscaleService.isSupported;
-
-  void cancelRtxUpscale() {
-    _rtxEpoch++;
-    _rtxUpscaleService.cancel();
+  static InpaintGeometry _resolveFocusedGeometry({
+    required int sourceWidth,
+    required int sourceHeight,
+    required InpaintParams inpaintParams,
+  }) {
+    final pixelRect = Rect.fromLTWH(
+      inpaintParams.effectiveSelectionRect.left * sourceWidth,
+      inpaintParams.effectiveSelectionRect.top * sourceHeight,
+      inpaintParams.effectiveSelectionRect.width * sourceWidth,
+      inpaintParams.effectiveSelectionRect.height * sourceHeight,
+    );
+    return InpaintService.resolveGeometry(
+      sourceWidth: sourceWidth,
+      sourceHeight: sourceHeight,
+      selectionRect: pixelRect,
+      contextPadding: inpaintParams.contextPadding,
+    );
   }
 
-  void _checkRtxEpoch(int? epoch) {
-    if (epoch != null && epoch != _rtxEpoch) {
-      throw const RtxUpscaleException('RTX upscale cancelled', cancelled: true);
-    }
+  static InpaintGeometry _makeStandardGeometry({
+    required int sourceWidth,
+    required int sourceHeight,
+    required int requestWidth,
+    required int requestHeight,
+  }) {
+    final bounds = Rect.fromLTWH(
+      0,
+      0,
+      sourceWidth.toDouble(),
+      sourceHeight.toDouble(),
+    );
+    return InpaintGeometry(
+      focusBounds: bounds,
+      contextCrop: bounds,
+      requestWidth: requestWidth,
+      requestHeight: requestHeight,
+      scale: 1.0,
+    );
   }
 
-  final List<NaiGeneratedImage> _history = [];
+  bool get supportsRtxUpscale => _upscaleFlow.supportsRtxUpscale;
 
-  final ValueNotifier<Map<String, Uint8List>> imageBytesNotifier =
-      ValueNotifier(const {});
-  final Map<String, Future<Uint8List?>> _imageLoads = {};
-  int _cacheEpoch = 0;
-  final Set<Future<void>> _thumbnailTasks = {};
-  final Set<Future<Uint8List?>> _imageReadTasks = {};
+  void cancelRtxUpscale() => _upscaleFlow.cancelRtxUpscale();
+
+  ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
+      _historyStore.imageBytesNotifier;
+
+  MediaGalleryExportFn? get galleryExportFn => _historyStore.galleryExportFn;
+  set galleryExportFn(MediaGalleryExportFn? value) =>
+      _historyStore.galleryExportFn = value;
+
+  List<NaiGeneratedImage> get history => _historyStore.history;
+
+  Map<String, Uint8List> get lruImageCache => _historyStore.lruImageCache;
+
+  int get cachedImageByteCount => _historyStore.cachedImageByteCount;
 
   /// 中止尚未开始的后台缩略图渐进解码与旧代次读图写入（关闭窗口前调用，避免空等几十张缩略图）。
-  void cancelPendingImageLoads() {
-    _cacheEpoch++;
-  }
+  void cancelPendingImageLoads() => _historyStore.cancelPendingImageLoads();
 
-  Future<void> flushPendingImageLoads() async {
-    await Future.wait(List.of(_thumbnailTasks));
-    await Future.wait(List.of(_imageReadTasks));
-  }
-
-  void _publishImageCache() {
-    if (_disposed) return;
-    imageBytesNotifier.value = Map.unmodifiable(_lruImageCache);
-  }
+  Future<void> flushPendingImageLoads() =>
+      _historyStore.flushPendingImageLoads();
 
   /// 释放仓储自建的网络客户端与大图缓存通知器；外部注入的服务不越权关闭。
   void dispose() {
@@ -95,304 +140,40 @@ abstract class _NovelAiRepositoryCore {
     cancelRtxUpscale();
     if (_ownsService) _service.close();
     if (_ownsImageEditService) _imageEditService.close();
-    imageBytesNotifier.dispose();
+    _historyStore.dispose();
   }
 
   /// 内存告警或切后台时清空内存原图 LRU 缓存并推进代次，丢弃晚到读图回填；
   /// 不删除未落盘历史项的内存字节，也不影响进行中的生图并发锁。
-  void evictImageCache() => _clearImageCache();
-
-  void _clearImageCache() {
-    _cacheEpoch++;
-    _lruImageCache.clear();
-    _imageLoads.clear();
-    _publishImageCache();
-  }
-
-  int get cachedImageByteCount => _lruImageCache.values.fold(
-    0,
-    (total, bytes) => total + bytes.lengthInBytes,
-  );
-  final LinkedHashMap<String, Uint8List> _lruImageCache =
-      LinkedHashMap<String, Uint8List>();
-
-  /// 公共图库导出钩子 (安卓自动保存联动系统媒体库)：
-  ///
-  /// 参数为 (处理后的成品字节, 命名模板相对路径)；由 ViewModel 在配置变化时
-  /// 注入或置空。自动保存的成品会在本地落盘后调用一次，失败不阻塞主流程。
-  MediaGalleryExportFn? galleryExportFn;
-
-  List<NaiGeneratedImage> get history => List.unmodifiable(_history);
-
-  /// 当前 LRU 大图缓存快照 (供测试与诊断观察)
-  Map<String, Uint8List> get lruImageCache =>
-      UnmodifiableMapView(_lruImageCache);
-
-  /// 将大图字节存入 LRU 缓存头部 (MRU)
-  void _cacheImageBytes(String id, Uint8List bytes) {
-    if (bytes.isEmpty) return;
-    _lruImageCache.remove(id);
-    _lruImageCache[id] = bytes;
-    // 单张超预算图片只允许当前一张驻留，不与其他大图一起累积。
-    while (_lruImageCache.length > NovelAiRepository.maxLruCacheSize ||
-        (_lruImageCache.length > 1 &&
-            cachedImageByteCount > NovelAiRepository.maxLruCacheBytes)) {
-      _lruImageCache.remove(_lruImageCache.keys.first);
-    }
-    _publishImageCache();
-  }
+  void evictImageCache() => _historyStore.evictImageCache();
 
   /// 按需异步加载历史大图完整字节 (优先内存 LRU 缓存，未命中时按磁盘路径加载)
-  Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) {
-    final cached = _lruImageCache.remove(image.id);
-    if (cached != null) {
-      _lruImageCache[image.id] = cached;
-      return Future.value(cached);
-    }
-    final pending = _imageLoads[image.id];
-    if (pending != null) return pending;
-    final epoch = _cacheEpoch;
-    final task = _readHistoryImageBytes(image, epoch);
-    _imageLoads[image.id] = task;
-    _imageReadTasks.add(task);
-    return task.whenComplete(() {
-      _imageReadTasks.remove(task);
-      if (identical(_imageLoads[image.id], task)) {
-        unawaited(_imageLoads.remove(image.id));
-      }
-    });
-  }
-
-  Future<Uint8List?> _readHistoryImageBytes(
-    NaiGeneratedImage image,
-    int epoch,
-  ) async {
-    // 延后通知，调用者可以在 widget build 中触发懒加载。
-    await Future<void>.value();
-    try {
-      final path = image.displayFilePath;
-      final bytes = image.bytes.isNotEmpty
-          ? image.bytes
-          : path == null || path.isEmpty
-          ? null
-          : await File(path).readAsBytes();
-      if (bytes != null &&
-          bytes.isNotEmpty &&
-          epoch == _cacheEpoch &&
-          !_disposed) {
-        _cacheImageBytes(image.id, bytes);
-      }
-      return bytes;
-    } on FileSystemException {
-      return null;
-    }
-  }
-
-  static NaiGenerationParams _stripHeavyReferences(NaiGenerationParams params) {
-    if (params.preciseReferences.isEmpty &&
-        params.vibeReferences.isEmpty &&
-        params.img2imgReference == null) {
-      return params;
-    }
-    return params.copyWith(
-      preciseReferences: const [],
-      vibeReferences: const [],
-      clearImg2ImgReference: true,
-    );
-  }
-
-  NaiGeneratedImage _historySnapshot(NaiGeneratedImage image) {
-    final lightParams = _stripHeavyReferences(image.params);
-    final hasDiskBacking =
-        image.displayFilePath != null && image.displayFilePath!.isNotEmpty;
-    final clearBytes = hasDiskBacking && image.bytes.isNotEmpty;
-    if (!clearBytes && identical(lightParams, image.params)) {
-      return image;
-    }
-    return image.copyWith(
-      bytes: clearBytes ? Uint8List(0) : null,
-      params: lightParams,
-    );
-  }
-
-  /// 大画布布局持久化文件名 (与图片历史同目录)
+  Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) =>
+      _historyStore.loadHistoryImageBytes(image);
 
   /// 从本地存储目录加载持久化的图像历史记录 (后台 Isolate 读 JSON 元信息并校验文件存在性，大图按需懒加载)
   Future<List<NaiGeneratedImage>> loadPersistedHistory({
     required String saveDir,
     int maxImages = 50,
     bool includeThumbnails = true,
-  }) async {
-    _history.clear();
-    _clearImageCache();
-    if (saveDir.isEmpty) return List.unmodifiable(_history);
-
-    final loadEpoch = _cacheEpoch;
-    try {
-      final validEntries = await runIsolated(_readValidHistoryEntriesTask, (
-        saveDir: saveDir,
-        maxImages: maxImages,
-      ));
-      if (loadEpoch != _cacheEpoch || _disposed) {
-        return List.unmodifiable(_history);
-      }
-      for (final item in validEntries) {
-        _history.add(NaiGeneratedImage.fromJson(item, bytes: Uint8List(0)));
-      }
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'NovelAiRepository',
-        operation: 'loadPersistedHistory',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-    if (includeThumbnails) await loadHistoryThumbnails(saveDir: saveDir);
-    return List.unmodifiable(_history);
-  }
-
-  static List<Map<String, dynamic>> _readValidHistoryEntriesTask(
-    ({String saveDir, int maxImages}) task,
-  ) {
-    final historyFile = File(p.join(task.saveDir, 'image_history.json'));
-    if (!historyFile.existsSync()) return const [];
-    try {
-      final content = historyFile.readAsStringSync();
-      final decoded = jsonDecode(content);
-      if (decoded is! List) return const [];
-      final validEntries = <Map<String, dynamic>>[];
-      for (final item in decoded) {
-        if (validEntries.length >= task.maxImages) break;
-        if (item is Map<String, dynamic>) {
-          final filePath = _resolvePersistedOriginalPath(item, task.saveDir);
-          if (filePath != null &&
-              filePath.isNotEmpty &&
-              File(filePath).existsSync()) {
-            validEntries.add(item);
-          }
-        }
-      }
-      return validEntries;
-    } catch (_) {
-      return const [];
-    }
-  }
+  }) => _historyStore.loadPersistedHistory(
+    saveDir: saveDir,
+    maxImages: maxImages,
+    includeThumbnails: includeThumbnails,
+  );
 
   /// 渐进填充缩略图，不阻塞首屏；代次校验防止切目录/删除后晚到数据复活。
   Future<void> loadHistoryThumbnails({
     required String saveDir,
     VoidCallback? onUpdated,
-  }) {
-    final task = _loadHistoryThumbnails(saveDir, onUpdated);
-    _thumbnailTasks.add(task);
-    return task.whenComplete(() => _thumbnailTasks.remove(task));
-  }
+  }) => _historyStore.loadHistoryThumbnails(
+    saveDir: saveDir,
+    onUpdated: onUpdated,
+  );
 
-  static const int _thumbnailLoadConcurrency = 4;
-
-  Future<void> _loadHistoryThumbnails(
-    String saveDir,
-    VoidCallback? onUpdated,
-  ) async {
-    final epoch = _cacheEpoch;
-    final pending = <({String id, String path})>[
-      for (final image in _history)
-        if (image.thumbnailBytes == null && image.displayFilePath != null)
-          (id: image.id, path: image.displayFilePath!),
-    ];
-    if (pending.isEmpty) return;
-
-    final thumbDir = NovelAiRepository.thumbnailDirOf(saveDir);
-    Map<String, int> buildIndex() => {
-      for (var i = 0; i < _history.length; i++) _history[i].id: i,
-    };
-    var idToIndex = buildIndex();
-    int resolveIndex(String id) {
-      final cached = idToIndex[id];
-      if (cached != null &&
-          cached < _history.length &&
-          _history[cached].id == id) {
-        return cached;
-      }
-      idToIndex = buildIndex();
-      return idToIndex[id] ?? -1;
-    }
-
-    var nextItem = 0;
-    var changes = 0;
-    final workerCount = math.min(_thumbnailLoadConcurrency, pending.length);
-
-    Future<void> worker() async {
-      while (true) {
-        if (epoch != _cacheEpoch || _disposed) return;
-        final workIdx = nextItem++;
-        if (workIdx >= pending.length) return;
-        final item = pending[workIdx];
-        final thumb = await ImageThumbnailService.load(
-          sourcePath: item.path,
-          cacheDirectory: thumbDir,
-        );
-        if (epoch != _cacheEpoch || _disposed) return;
-        if (thumb == null) continue;
-        final index = resolveIndex(item.id);
-        if (index < 0) continue;
-        _history[index] = _history[index].copyWith(thumbnailBytes: thumb);
-        if (++changes % 4 == 0) onUpdated?.call();
-      }
-    }
-
-    await Future.wait(List.generate(workerCount, (_) => worker()));
-    if (epoch == _cacheEpoch && !_disposed && changes % 4 != 0) {
-      onUpdated?.call();
-    }
-  }
-
-  final AsyncLock _historyPersistLock = AsyncLock();
-
-  Future<void> _trimHistoryLocked({
-    required int maxImages,
-    required String saveDir,
-  }) async {
-    final effectiveMax = maxImages < 0 ? 0 : maxImages;
-    if (_history.length <= effectiveMax) return;
-    final removed = _history.sublist(effectiveMax);
-    _history.removeRange(effectiveMax, _history.length);
-    // 淘汰工作台原图缓存，但保留正式导出文件。
-    var evictedFromLru = false;
-    for (final image in removed) {
-      if (_lruImageCache.remove(image.id) != null) {
-        evictedFromLru = true;
-      }
-      if (saveDir.isNotEmpty) {
-        await _deleteImageCache(image, saveDir);
-      }
-    }
-    if (evictedFromLru) {
-      _publishImageCache();
-    }
-  }
-
-  /// 独立于磁盘持久化的内存历史裁剪（在 [_historyPersistLock] 下串行执行，不写入 image_history.json）。
+  /// 独立于磁盘持久化的内存历史裁剪。
   Future<void> trimHistory({int maxImages = 50, String saveDir = ''}) =>
-      _historyPersistLock.runExclusive(
-        () => _trimHistoryLocked(maxImages: maxImages, saveDir: saveDir),
-      );
-
-  /// 每次插入历史后统一收尾：启用持久化且有保存目录时裁剪并写盘，否则仅裁剪内存历史与淘汰缓存。
-  Future<void> _finalizeHistoryUpdate({
-    required String saveDir,
-    required bool enablePersistence,
-    required int maxImages,
-  }) {
-    if (enablePersistence && saveDir.isNotEmpty) {
-      return savePersistedHistory(
-        saveDir: saveDir,
-        maxImages: maxImages,
-        enabled: true,
-      );
-    }
-    return trimHistory(maxImages: maxImages, saveDir: saveDir);
-  }
+      _historyStore.trimHistory(maxImages: maxImages, saveDir: saveDir);
 
   /// 将当前历史记录保存至本地存储目录 (自动裁剪至 maxImages)。
   /// [enabled] 为 false 时删除持久化文件 (设置页关闭持久化时调用)，同时仍执行内存裁剪。
@@ -400,298 +181,11 @@ abstract class _NovelAiRepositoryCore {
     required String saveDir,
     int maxImages = 50,
     bool enabled = true,
-  }) => _historyPersistLock.runExclusive(() async {
-    await _trimHistoryLocked(maxImages: maxImages, saveDir: saveDir);
-    if (saveDir.isEmpty) return;
-    final historyFile = File(p.join(saveDir, 'image_history.json'));
-    if (!enabled) {
-      if (await historyFile.exists()) {
-        try {
-          await historyFile.delete();
-        } catch (_) {}
-      }
-      return;
-    }
-
-    try {
-      final jsonList = _history.map((img) => img.toJson()).toList();
-      final encoded = await runIsolated(_encodeHistoryJson, jsonList);
-      await BoardLayoutStore.atomicWriteString(historyFile, encoded);
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'NovelAiRepository',
-        operation: 'savePersistedHistory',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  });
-
-  /// 确保保存目录存在并写入图片文件，返回落盘路径 (目录为空或写入失败返回 null)
-  Future<String?> _writeImageFile(
-    String saveDir,
-    String fileName,
-    List<int> bytes,
-  ) async {
-    if (saveDir.isEmpty) return null;
-    try {
-      return await ImageFileStore.writeAsync(
-        root: saveDir,
-        relativePath: fileName,
-        bytes: bytes,
-      );
-    } on FileSystemException {
-      return null;
-    }
-  }
-
-  /// 兼容旧索引：优先恢复已经存在的原图缓存或用户保留的 _raw 副本。
-  /// 仅剩带水印导出图的旧记录无法无损还原，不伪造原图缓存。
-  static String? _resolvePersistedOriginalPath(
-    Map<String, dynamic> item,
-    String saveDir,
-  ) {
-    final original = item['originalFilePath'] as String?;
-    if (original != null && original.isNotEmpty) return original;
-    final exported = item['localFilePath'] as String?;
-    if (exported == null || exported.isEmpty) return null;
-    final candidates = [
-      p.join(NovelAiRepository.cacheDirOf(saveDir), p.basename(exported)),
-      p.join(
-        p.dirname(exported),
-        '${p.basenameWithoutExtension(exported)}_raw${p.extension(exported)}',
-      ),
-    ];
-    for (final candidate in candidates) {
-      if (File(candidate).existsSync()) {
-        item['originalFilePath'] = candidate;
-        return candidate;
-      }
-    }
-    return exported;
-  }
-
-  Future<void> _deleteImageCache(
-    NaiGeneratedImage image,
-    String saveDir,
-  ) async {
-    final paths = {image.originalFilePath, image.localFilePath};
-    for (final path in paths) {
-      if (path != null) {
-        await ImageThumbnailService.remove(
-          path,
-          NovelAiRepository.thumbnailDirOf(saveDir),
-        );
-      }
-      if (path != null && NovelAiRepository.isCacheFilePath(saveDir, path)) {
-        await BoardLayoutStore.deleteIfExists(File(path));
-      }
-    }
-  }
-
-  /// 所有生成/修复/编辑/超分共享：原图始终进 cache，只有正式导出才加水印。
-  Future<({String? filePath, String? originalFilePath, bool isUnsaved})>
-  _persistImageFiles({
-    required List<int> rawBytes,
-    required String saveDir,
-    required String baseName,
-    required ImageSaveContext namingContext,
-    String imageSaveTemplate = '',
-    required bool autoSave,
-    required bool stripMetadata,
-    required bool enableWatermark,
-    required bool keepOriginalImage,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    String? existingOriginalPath,
-  }) async {
-    final originalPath =
-        existingOriginalPath ??
-        await _writeImageFile(
-          NovelAiRepository.cacheDirOf(saveDir),
-          '$baseName.png',
-          rawBytes,
-        );
-    if (saveDir.isNotEmpty && originalPath == null) {
-      throw FileSystemException(
-        '无法保存工作台原图缓存',
-        NovelAiRepository.cacheDirOf(saveDir),
-      );
-    }
-    if (!autoSave) {
-      return (
-        filePath: originalPath,
-        originalFilePath: originalPath,
-        isUnsaved: true,
-      );
-    }
-    final needsProcessing =
-        stripMetadata ||
-        (enableWatermark &&
-            watermarkBytes != null &&
-            watermarkBytes.isNotEmpty) ||
-        (watermarkConfig?.blindEnabled == true &&
-            (watermarkConfig?.blindText.trim().isNotEmpty ?? false));
-    final fileBytes = needsProcessing
-        ? await WatermarkService.processExportImage(
-            rawBytes: rawBytes is Uint8List
-                ? rawBytes
-                : Uint8List.fromList(rawBytes),
-            stripMetadata: stripMetadata,
-            enableWatermark: enableWatermark,
-            watermarkConfig: watermarkConfig,
-            watermarkBytes: watermarkBytes,
-          )
-        : rawBytes;
-    String? filePath;
-    final relativePath = ImageSavePathService.resolve(
-      imageSaveTemplate,
-      namingContext,
-    );
-    if (saveDir.isNotEmpty) {
-      try {
-        filePath = await ImageFileStore.writeAsync(
-          root: saveDir,
-          relativePath: relativePath,
-          bytes: fileBytes,
-          originalBytes: needsProcessing && keepOriginalImage ? rawBytes : null,
-        );
-      } on FileSystemException {
-        // 导出失败仍保留原图缓存与未保存状态，允许用户更换目录后重试。
-      }
-    }
-    final galleryExport = galleryExportFn;
-    if (galleryExport != null) {
-      // 安卓公共图库联动：无论本地正式导出是否成功，自动保存的成品
-      // 都同步写入系统媒体库；失败不阻塞主流程 (本地已有缓存兜底)。
-      try {
-        await galleryExport(
-          fileBytes is Uint8List ? fileBytes : Uint8List.fromList(fileBytes),
-          relativePath,
-        );
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'NovelAiRepository',
-          operation: 'exportPublicGallery',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-    return (
-      filePath: filePath ?? originalPath,
-      originalFilePath: originalPath,
-      isUnsaved: filePath == null,
-    );
-  }
-
-  /// ComfyUI 成品同样进入原图缓存、命名导出与历史持久化管线。
-  Future<NaiGeneratedImage> recordComfyUiImage({
-    required String id,
-    required Uint8List bytes,
-    required NaiGenerationParams params,
-    required int seed,
-    String saveDir = '',
-    String imageSaveTemplate = '',
-    bool autoSave = false,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-  }) async {
-    final now = DateTime.now();
-    final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    final displayParams = params.copyWith(
-      width: dims?.width ?? params.width,
-      height: dims?.height ?? params.height,
-      seed: seed,
-    );
-    final files = await _persistImageFiles(
-      rawBytes: bytes,
-      saveDir: saveDir,
-      baseName: 'comfy_${now.microsecondsSinceEpoch}_$seed',
-      namingContext: ImageSaveContext(
-        params: displayParams,
-        createdAt: now,
-        seed: seed,
-        prefix: 'comfyui',
-        outputModel: 'comfyui',
-      ),
-      imageSaveTemplate: imageSaveTemplate,
-      autoSave: autoSave,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-    );
-    final image = await _recordGenerated(
-      id: id,
-      bytes: bytes,
-      params: displayParams,
-      seed: seed,
-      createdAt: now,
-      outputModel: 'comfyui',
-      filePath: files.filePath,
-      originalFilePath: files.originalFilePath,
-      isUnsaved: files.isUnsaved,
-    );
-    await _finalizeHistoryUpdate(
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-    );
-    return image;
-  }
-
-  /// 构造生成结果并插入历史头部
-  Future<NaiGeneratedImage> _recordGenerated({
-    required String id,
-    required List<int> bytes,
-    String? filePath,
-    String? originalFilePath,
-    required NaiGenerationParams params,
-    required int seed,
-    bool isUnsaved = false,
-    bool isUpscaled = false,
-    bool isInpainted = false,
-    bool isAiEdited = false,
-    bool isImportedReference = false,
-    DateTime? createdAt,
-    String? outputModel,
-  }) async {
-    final uBytes = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
-    _cacheImageBytes(id, uBytes);
-    final thumb = originalFilePath == null
-        ? await ImageThumbnailService.fromBytes(uBytes)
-        : await ImageThumbnailService.load(
-            sourcePath: originalFilePath,
-            cacheDirectory: p.join(p.dirname(originalFilePath), 'thumbnails'),
-            sourceBytes: uBytes,
-          );
-    final image = NaiGeneratedImage(
-      id: id,
-      bytes: uBytes,
-      thumbnailBytes: thumb,
-      localFilePath: filePath,
-      originalFilePath: originalFilePath,
-      params: params,
-      createdAt: createdAt ?? DateTime.now(),
-      outputModel: outputModel,
-      seed: seed,
-      isOpusFree: params.isOpusFree,
-      isUnsaved: isUnsaved,
-      isUpscaled: isUpscaled,
-      isInpainted: isInpainted,
-      isAiEdited: isAiEdited,
-      isImportedReference: isImportedReference,
-    );
-    _history.insert(0, _historySnapshot(image));
-    return image;
-  }
+  }) => _historyStore.savePersistedHistory(
+    saveDir: saveDir,
+    maxImages: maxImages,
+    enabled: enabled,
+  );
 
   /// 生成纯内存预览图（复用底层 AsyncLock 严格串行锁，不写入画板历史也不改动工作台参数）
   Future<Uint8List?> generatePreviewImageBytes({
@@ -722,6 +216,17 @@ abstract class _NovelAiRepositoryCore {
     );
   }
 
+  /// 查询 Danbooru Tag 建议
+  Future<List<NaiTagSuggestion>> suggestTags({
+    required String apiKey,
+    required String query,
+    NaiModel model = NaiModel.v5Full,
+  }) => _service.suggestTags(apiKey: apiKey, query: query, model: model);
+
+  /// 查询账号体力池
+  Future<NaiAccountInfo> fetchAccountInfo({required String apiKey}) =>
+      _service.fetchAccountInfo(apiKey: apiKey);
+
   /// 执行流式生图 (实时输出中间去噪步数帧并在最终完成时落盘存入历史)
   Stream<NaiStreamProgress> generateStream({
     required String apiKey,
@@ -738,7 +243,6 @@ abstract class _NovelAiRepositoryCore {
     String imageSaveTemplate = '',
   }) async* {
     final effectiveSeed = params.seed < 0 ? generateRandomSeed() : params.seed;
-
     final requestParams = params.copyWith(seed: effectiveSeed);
 
     final stream = _service.generateImageStream(
@@ -756,7 +260,7 @@ abstract class _NovelAiRepositoryCore {
           seed: effectiveSeed,
         );
 
-        final files = await _persistImageFiles(
+        final files = await _historyStore.persistImageFiles(
           rawBytes: rawFinal,
           saveDir: saveDir,
           baseName: 'nai_${timeStr}_$effectiveSeed',
@@ -773,7 +277,7 @@ abstract class _NovelAiRepositoryCore {
           watermarkConfig: watermarkConfig,
           watermarkBytes: watermarkBytes,
         );
-        final generatedImage = await _recordGenerated(
+        final generatedImage = await _historyStore.recordGenerated(
           id: '${now.millisecondsSinceEpoch}_0',
           createdAt: now,
           bytes: rawFinal,
@@ -783,7 +287,7 @@ abstract class _NovelAiRepositoryCore {
           seed: effectiveSeed,
           isUnsaved: files.isUnsaved,
         );
-        await _finalizeHistoryUpdate(
+        await _historyStore.finalizeHistoryUpdate(
           saveDir: saveDir,
           enablePersistence: enablePersistence,
           maxImages: maxImages,
@@ -815,7 +319,6 @@ abstract class _NovelAiRepositoryCore {
     String imageSaveTemplate = '',
   }) async {
     final effectiveSeed = params.seed < 0 ? generateRandomSeed() : params.seed;
-
     final requestParams = params.copyWith(seed: effectiveSeed);
     final imageBytesList = await _service.generateImage(
       apiKey: apiKey,
@@ -836,7 +339,7 @@ abstract class _NovelAiRepositoryCore {
           ? 'nai_${timeStr}_$effectiveSeed'
           : 'nai_${timeStr}_${effectiveSeed}_${i + 1}';
 
-      final files = await _persistImageFiles(
+      final files = await _historyStore.persistImageFiles(
         rawBytes: rawWithMeta,
         saveDir: saveDir,
         baseName: baseName,
@@ -854,7 +357,7 @@ abstract class _NovelAiRepositoryCore {
         watermarkBytes: watermarkBytes,
       );
       results.add(
-        await _recordGenerated(
+        await _historyStore.recordGenerated(
           id: '${now.millisecondsSinceEpoch}_$i',
           createdAt: now,
           bytes: rawWithMeta,
@@ -867,7 +370,7 @@ abstract class _NovelAiRepositoryCore {
       );
     }
 
-    await _finalizeHistoryUpdate(
+    await _historyStore.finalizeHistoryUpdate(
       saveDir: saveDir,
       enablePersistence: enablePersistence,
       maxImages: maxImages,
@@ -875,34 +378,340 @@ abstract class _NovelAiRepositoryCore {
 
     return results;
   }
-}
 
-class NovelAiRepository extends _NovelAiRepositoryCore
-    with _NovelAiRepositoryInpaintMixin, _NovelAiRepositoryUpscaleMixin {
-  static const int maxLruCacheSize = 5;
-  static const int maxLruCacheBytes = 64 * 1024 * 1024;
-  static const String kBoardLayoutFileName =
-      BoardLayoutStore.kBoardLayoutFileName;
-  static const String kBoardRefsDirName = BoardLayoutStore.kBoardRefsDirName;
-  static const String kCacheDirName = 'cache';
+  /// 流式局部重绘 / 焦点特写
+  Stream<NaiStreamProgress> generateInpaintStream({
+    required String apiKey,
+    required Uint8List sourceImageBytes,
+    required InpaintParams inpaintParams,
+    required NaiGenerationParams generationParams,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+  }) => _inpaintFlow.generateInpaintStream(
+    apiKey: apiKey,
+    sourceImageBytes: sourceImageBytes,
+    inpaintParams: inpaintParams,
+    generationParams: generationParams,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    autoSave: autoSave,
+    imageSaveTemplate: imageSaveTemplate,
+  );
 
-  static String cacheDirOf(String saveDir) =>
-      saveDir.isEmpty ? '' : p.join(saveDir, kCacheDirName);
+  /// 非流式局部重绘 / 焦点特写
+  Future<NaiGeneratedImage> generateInpaint({
+    required String apiKey,
+    required Uint8List sourceImageBytes,
+    required InpaintParams inpaintParams,
+    required NaiGenerationParams generationParams,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+  }) => _inpaintFlow.generateInpaint(
+    apiKey: apiKey,
+    sourceImageBytes: sourceImageBytes,
+    inpaintParams: inpaintParams,
+    generationParams: generationParams,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    autoSave: autoSave,
+    imageSaveTemplate: imageSaveTemplate,
+  );
 
-  static bool isCacheFilePath(String saveDir, String filePath) {
-    final cacheDir = cacheDirOf(saveDir);
-    return cacheDir.isNotEmpty &&
-        p.equals(p.dirname(filePath), p.normalize(cacheDir));
-  }
+  /// AI 整图编辑批次 (支持多 PNG 图层拆分入史、SVG 旁路落盘与多轮会话 ID)
+  Future<AiImageEditOutcome> editImageAiBatch({
+    required LlmProviderConfig provider,
+    required String modelId,
+    required String prompt,
+    required Uint8List sourceImageBytes,
+    required NaiGenerationParams generationParams,
+    String aspectRatio = '',
+    String imageResolution = '',
+    AiImageEditTask task = AiImageEditTask.edit,
+    bool transparentBackground = false,
+    String thinkingLevel = '',
+    String? previousInteractionId,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+  }) => _inpaintFlow.editImageAiBatch(
+    provider: provider,
+    modelId: modelId,
+    prompt: prompt,
+    sourceImageBytes: sourceImageBytes,
+    generationParams: generationParams,
+    aspectRatio: aspectRatio,
+    imageResolution: imageResolution,
+    task: task,
+    transparentBackground: transparentBackground,
+    thinkingLevel: thinkingLevel,
+    previousInteractionId: previousInteractionId,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    autoSave: autoSave,
+    imageSaveTemplate: imageSaveTemplate,
+  );
 
-  static String thumbnailDirOf(String saveDir) =>
-      p.join(cacheDirOf(saveDir), 'thumbnails');
+  /// AI 整图编辑单图便捷入口
+  Future<NaiGeneratedImage> editImageAi({
+    required LlmProviderConfig provider,
+    required String modelId,
+    required String prompt,
+    required Uint8List sourceImageBytes,
+    required NaiGenerationParams generationParams,
+    String aspectRatio = '',
+    String imageResolution = '',
+    AiImageEditTask task = AiImageEditTask.edit,
+    bool transparentBackground = false,
+    String thinkingLevel = '',
+    String? previousInteractionId,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+  }) => _inpaintFlow.editImageAi(
+    provider: provider,
+    modelId: modelId,
+    prompt: prompt,
+    sourceImageBytes: sourceImageBytes,
+    generationParams: generationParams,
+    aspectRatio: aspectRatio,
+    imageResolution: imageResolution,
+    task: task,
+    transparentBackground: transparentBackground,
+    thinkingLevel: thinkingLevel,
+    previousInteractionId: previousInteractionId,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    autoSave: autoSave,
+    imageSaveTemplate: imageSaveTemplate,
+  );
 
-  NovelAiRepository({
-    super.service,
-    super.imageEditService,
-    super.rtxUpscaleService,
-  });
+  /// 图像超分放大：默认官方接口；rtxScale 指定 Windows 本地 2×/4×。
+  Future<NaiGeneratedImage> upscale({
+    required String apiKey,
+    required NaiGeneratedImage sourceImage,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    bool autoSave = true,
+    String imageSaveTemplate = '',
+    int? rtxScale,
+  }) => _upscaleFlow.upscale(
+    apiKey: apiKey,
+    sourceImage: sourceImage,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    autoSave: autoSave,
+    imageSaveTemplate: imageSaveTemplate,
+    rtxScale: rtxScale,
+  );
+
+  /// 手动保存未保存 (缓存) 图片到本地存储目录 (自动保存关闭时画板保存按钮专用)。
+  Future<NaiGeneratedImage?> saveUnsavedImageToDisk({
+    required String imageId,
+    required String saveDir,
+    String imageSaveTemplate = '',
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    Uint8List? fallbackBytes,
+  }) => _upscaleFlow.saveUnsavedImageToDisk(
+    imageId: imageId,
+    saveDir: saveDir,
+    imageSaveTemplate: imageSaveTemplate,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+    fallbackBytes: fallbackBytes,
+  );
+
+  /// ComfyUI 成品同样进入原图缓存、命名导出与历史持久化管线。
+  Future<NaiGeneratedImage> recordComfyUiImage({
+    required String id,
+    required Uint8List bytes,
+    required NaiGenerationParams params,
+    required int seed,
+    String saveDir = '',
+    String imageSaveTemplate = '',
+    bool autoSave = false,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool stripMetadata = false,
+    bool enableWatermark = false,
+    bool keepOriginalImage = false,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+  }) => _upscaleFlow.recordComfyUiImage(
+    id: id,
+    bytes: bytes,
+    params: params,
+    seed: seed,
+    saveDir: saveDir,
+    imageSaveTemplate: imageSaveTemplate,
+    autoSave: autoSave,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    stripMetadata: stripMetadata,
+    enableWatermark: enableWatermark,
+    keepOriginalImage: keepOriginalImage,
+    watermarkConfig: watermarkConfig,
+    watermarkBytes: watermarkBytes,
+  );
+
+  /// 将外部导入图片直接放入工作台画板与历史记录
+  Future<NaiGeneratedImage> importImageToCanvas({
+    required Uint8List bytes,
+    required int width,
+    required int height,
+    required String saveDir,
+    String? originalFileName,
+    bool enablePersistence = true,
+    int maxImages = 50,
+  }) => _upscaleFlow.importImageToCanvas(
+    bytes: bytes,
+    width: width,
+    height: height,
+    saveDir: saveDir,
+    originalFileName: originalFileName,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+  );
+
+  /// 导入外部参考图片 (从外部拖入、粘贴或文件选择) 并写入历史记录
+  Future<NaiGeneratedImage> importReferenceImage({
+    required List<int> bytes,
+    required int width,
+    required int height,
+    required String saveDir,
+    String? originalFileName,
+    bool enablePersistence = true,
+    int maxImages = 50,
+  }) => _upscaleFlow.importReferenceImage(
+    bytes: bytes,
+    width: width,
+    height: height,
+    saveDir: saveDir,
+    originalFileName: originalFileName,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+  );
+
+  /// 更新指定历史图片的标注列表并持久化
+  Future<NaiGeneratedImage?> updateImageAnnotations({
+    required String imageId,
+    required List<ImageAnnotation> annotations,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+  }) => _historyStore.updateImageAnnotations(
+    imageId: imageId,
+    annotations: annotations,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+  );
+
+  /// 删除指定历史图片 (可选同时删除本地文件)
+  Future<bool> deleteImage({
+    required String imageId,
+    required String saveDir,
+    bool enablePersistence = true,
+    int maxImages = 50,
+    bool deleteLocalFile = true,
+  }) => _historyStore.deleteImage(
+    imageId: imageId,
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    maxImages: maxImages,
+    deleteLocalFile: deleteLocalFile,
+  );
+
+  /// 清空内存历史与缓存，并可选删除持久化索引文件
+  void clearHistory({String? saveDir}) =>
+      _historyStore.clearHistory(saveDir: saveDir);
+
+  /// 清空全部历史记录、缩略图缓存与未保存缓存
+  Future<void> clearAllHistory({
+    String? saveDir,
+    bool enablePersistence = true,
+    bool autoSave = false,
+  }) => _historyStore.clearAllHistory(
+    saveDir: saveDir,
+    enablePersistence: enablePersistence,
+    autoSave: autoSave,
+  );
 
   Future<void> saveBoardLayout(
     CanvasBoardData data, {
@@ -915,7 +724,10 @@ class NovelAiRepository extends _NovelAiRepositoryCore
   );
 
   Future<CanvasBoardData?> loadBoardLayout({required String saveDir}) =>
-      BoardLayoutStore.loadBoardLayout(saveDir: saveDir, history: _history);
+      BoardLayoutStore.loadBoardLayout(
+        saveDir: saveDir,
+        history: _historyStore.rawHistory,
+      );
 
   Future<String?> writeBoardReferenceImageAsync(
     List<int> bytes, {
@@ -943,12 +755,6 @@ class NovelAiRepository extends _NovelAiRepositoryCore
 
   /// 测试专用：直接向历史中注入图片
   @visibleForTesting
-  void addImageForTesting(NaiGeneratedImage image) {
-    _history.insert(0, _historySnapshot(image));
-    if (image.bytes.isNotEmpty) {
-      _cacheImageBytes(image.id, image.bytes);
-    }
-  }
+  void addImageForTesting(NaiGeneratedImage image) =>
+      _historyStore.addImageForTesting(image);
 }
-
-String _encodeHistoryJson(List<Map<String, dynamic>> list) => jsonEncode(list);

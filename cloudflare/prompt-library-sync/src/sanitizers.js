@@ -224,26 +224,26 @@ export function parseJsonObjectField(raw) {
   }
 }
 
-export function sanitizeOptionalHash(raw) {
+function sanitizeOptionalHash(raw) {
   if (typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase();
   return isValidSha256(clean) ? clean : null;
 }
 
-export function sanitizeOptionalExt(raw, hasHash) {
+function sanitizeOptionalExt(raw, hasHash) {
   if (!hasHash || typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase().replace(/^\./, '');
   return clean ? clean.slice(0, 16) : null;
 }
 
-export function sanitizeBlobHashes(rawList) {
+function sanitizeBlobHashes(rawList) {
   return sanitizeDeduplicatedList(rawList, {
     maxItems: 512,
     normalize: sanitizeOptionalHash,
   });
 }
 
-export function sanitizePreciseReferences(rawList) {
+function sanitizePreciseReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
   const allowedTypes = new Set([
     'character',
@@ -295,7 +295,7 @@ export function sanitizePreciseReferences(rawList) {
   return out;
 }
 
-export function sanitizeVibeReferences(rawList) {
+function sanitizeVibeReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
   const allowedSources = new Set([
     'rawImage',
@@ -364,7 +364,7 @@ export function sanitizeVibeReferences(rawList) {
   return out;
 }
 
-export function sanitizeCharacterPrompts(rawList) {
+function sanitizeCharacterPrompts(rawList) {
   if (!Array.isArray(rawList)) return [];
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 24; i++) {
@@ -383,14 +383,14 @@ export function sanitizeCharacterPrompts(rawList) {
   return out;
 }
 
-export function sanitizeLinkedEntryIds(rawList) {
+function sanitizeLinkedEntryIds(rawList) {
   return sanitizeDeduplicatedList(rawList, {
     maxItems: 64,
     normalize: (raw) => sanitizeOptionalString(raw, 200),
   });
 }
 
-export function validatePushEntry(raw, fallbackIso) {
+function validatePushEntry(raw, fallbackIso) {
   if (!raw || typeof raw !== 'object') {
     return { error: '条目必须是 JSON 对象' };
   }
@@ -489,7 +489,7 @@ export function validatePushEntry(raw, fallbackIso) {
   };
 }
 
-export function isSafeSessionId(value) {
+function isSafeSessionId(value) {
   if (typeof value !== 'string') return false;
   if (!value || value === '.' || value === '..') return false;
   if (value.includes('..') || value.includes('/') || value.includes('\\')) {
@@ -498,7 +498,7 @@ export function isSafeSessionId(value) {
   return SAFE_SESSION_ID_PATTERN.test(value);
 }
 
-export function validatePushDocument(raw, fallbackIso, scope = '') {
+function validatePushDocument(raw, fallbackIso, scope = '') {
   if (!raw || typeof raw !== 'object') {
     return { error: '文档条目必须是 JSON 对象' };
   }

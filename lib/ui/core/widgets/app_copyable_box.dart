@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -94,16 +93,8 @@ class AppCopyableBox extends StatefulWidget {
   State<AppCopyableBox> createState() => _AppCopyableBoxState();
 }
 
-class _AppCopyableBoxState extends State<AppCopyableBox> {
-  bool _isCopied = false;
-  Timer? _copiedTimer;
-
-  @override
-  void dispose() {
-    _copiedTimer?.cancel();
-    super.dispose();
-  }
-
+class _AppCopyableBoxState extends State<AppCopyableBox>
+    with AppCopyFeedbackMixin {
   Future<void> _handleCopy() async {
     if (widget.onCopy != null) {
       widget.onCopy!();
@@ -112,13 +103,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
     }
 
     if (!mounted) return;
-    setState(() => _isCopied = true);
-    _copiedTimer?.cancel();
-    _copiedTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) {
-        setState(() => _isCopied = false);
-      }
-    });
+    triggerCopyFeedback();
   }
 
   @override
@@ -220,7 +205,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                 tier: AppTactileTier.button,
                 onTap: _handleCopy,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                hoverColor: _isCopied
+                hoverColor: isCopied
                     ? colors.success.withValues(alpha: 0.18)
                     : colors.primary.withValues(alpha: 0.16),
                 semanticButton: true,
@@ -235,7 +220,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: _isCopied
+                    color: isCopied
                         ? colors.success.withValues(alpha: 0.12)
                         : colors.primaryTint,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -244,9 +229,9 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AppIconSwap(
-                        swapKey: _isCopied,
+                        swapKey: isCopied,
                         enableBlur: false,
-                        child: _isCopied
+                        child: isCopied
                             ? AppSuccessCheck(
                                 key: const ValueKey('copied'),
                                 size: 12,
@@ -263,7 +248,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                       ),
                       const SizedBox(width: 4),
                       AppTextSwap(
-                        text: _isCopied
+                        text: isCopied
                             ? (context.maybeL10n?.commonCopied ?? '已复制')
                             : (widget.copyLabel ??
                                   context.maybeL10n?.copy ??
@@ -272,7 +257,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _isCopied ? colors.success : colors.primary,
+                          color: isCopied ? colors.success : colors.primary,
                         ),
                       ),
                     ],
