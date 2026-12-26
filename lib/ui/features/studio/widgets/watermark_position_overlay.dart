@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
@@ -63,19 +65,21 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
       _imageAspectRatio = probed;
       return;
     }
-    decodeImageFromList(bytes)
-        .then((img) {
-          try {
-            if (mounted && img.width > 0 && img.height > 0) {
-              setState(() {
-                _imageAspectRatio = img.width / img.height;
-              });
+    unawaited(
+      decodeImageFromList(bytes)
+          .then((img) {
+            try {
+              if (mounted && img.width > 0 && img.height > 0) {
+                setState(() {
+                  _imageAspectRatio = img.width / img.height;
+                });
+              }
+            } finally {
+              img.dispose();
             }
-          } finally {
-            img.dispose();
-          }
-        })
-        .catchError((_) {});
+          })
+          .catchError((_) {}),
+    );
   }
 
   @override
@@ -247,7 +251,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                             },
                             child: MouseRegion(
                               cursor: SystemMouseCursors.move,
-                              child: Container(
+                              child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   border: Border.all(
                                     color: colors.primary,
@@ -290,7 +294,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                                       .round()
                                                       .clamp(128, 1024),
                                             )
-                                          : Container(
+                                          : ColoredBox(
                                               color: colors.cardBackground,
                                               child: Center(
                                                 child: Icon(
@@ -458,7 +462,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
-                            fontFamily: 'monospace',
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

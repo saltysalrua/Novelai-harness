@@ -523,6 +523,7 @@ class InboxOrganizerController extends ChangeNotifier {
         getHistory: () => _repository.history,
         loadImageBytes: _host.ensureImageLoaded,
         savePreviewBytes: _library.savePreviewFromBytes,
+        downscalePreview: downscalePreviewBytes,
         copyPreviewFromPath: _library.savePreviewFromPath,
         getAllowedImageDirs: () => [_host.config.saveDirectory],
         snapshotWorkspacePrecise: _library.snapshotWorkspacePreciseReferences,
@@ -842,7 +843,7 @@ class InboxOrganizerController extends ChangeNotifier {
     _harness?.abort();
     _harness?.dispose();
     _harness = null;
-    _sub?.cancel();
+    unawaited(_sub?.cancel());
     _sub = null;
     _logFlushTimer?.cancel();
     _logFlushTimer = null;

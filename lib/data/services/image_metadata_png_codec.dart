@@ -155,7 +155,14 @@ abstract final class _ImageMetadataPngCodec {
           decoded.iccProfile = null;
           return Uint8List.fromList(img.encodePng(decoded));
         }
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'ImageMetadataPngCodec',
+          operation: 'stripPngMetadata.nonPngReencode',
+          error: e,
+          stackTrace: st,
+        );
+      }
       return bytes;
     }
 

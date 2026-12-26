@@ -19,7 +19,7 @@ void main() {
   group('AgentPreset Data Model & Serialization Tests', () {
     test('Builtin presets contain expected standard configurations', () {
       expect(BuiltinPresets.all.length, greaterThanOrEqualTo(4));
-      final v5 = BuiltinPresets.v5Architect;
+      const v5 = BuiltinPresets.v5Architect;
       expect(v5.id, equals('v5-architect-preset'));
       expect(v5.isBuiltin, isTrue);
       expect(v5.enabledSkillIds, contains('v5-architect'));
@@ -381,7 +381,7 @@ void main() {
     });
 
     test('Blocks modification when parameter is not permitted', () async {
-      var current = const NaiGenerationParams(prompt: 'initial', steps: 28);
+      const current = NaiGenerationParams(prompt: 'initial', steps: 28);
       NaiGenerationParams? updatedParams;
 
       final tool = NovelAiUpdateParamsTool(
@@ -457,7 +457,7 @@ void main() {
     test(
       'NovelAiUpdateParamsTool incrementally updates only provided fields',
       () async {
-        var current = const NaiGenerationParams(
+        const current = NaiGenerationParams(
           prompt: 'original prompt',
           steps: 28,
           scale: 5.0,

@@ -41,6 +41,92 @@ class ChatModelError {
   });
 }
 
+/// 排队发送的对话输入展示快照（隔离 UI 对 `AgentHarness` 内部 `QueuedAgentInput` 的依赖）。
+class QueuedChatInputView {
+  final String id;
+  final String text;
+  final int imageCount;
+  final bool isSteering;
+
+  const QueuedChatInputView({
+    required this.id,
+    required this.text,
+    required this.imageCount,
+    required this.isSteering,
+  });
+}
+
+/// 上下文用量展示快照（隔离 UI 对 `context_memory.dart` 的依赖）。
+class ChatContextUsageSnapshot {
+  final int tokens;
+  final int window;
+  final int noteCount;
+  final bool compacting;
+  final String? error;
+
+  const ChatContextUsageSnapshot({
+    required this.tokens,
+    required this.window,
+    required this.noteCount,
+    required this.compacting,
+    this.error,
+  });
+
+  double get fraction => window <= 0 ? 0.0 : (tokens / window).clamp(0.0, 1.0);
+}
+
+/// 会话级提示词缓存健康度展示快照（隔离 UI 对 `providers/cache_stats.dart` 的依赖）。
+class SessionCacheHealthSnapshot {
+  final int activeTurns;
+  final double? activeHitRate;
+  final int midSessionResets;
+  final int missCount;
+  final int missedTokens;
+  final String? lastMissReason;
+
+  const SessionCacheHealthSnapshot({
+    required this.activeTurns,
+    required this.activeHitRate,
+    required this.midSessionResets,
+    required this.missCount,
+    required this.missedTokens,
+    required this.lastMissReason,
+  });
+}
+
+/// 交互式提问卡片单个选项展示快照。
+class ActiveQuestionOptionView {
+  final String label;
+  final String? description;
+
+  const ActiveQuestionOptionView({required this.label, this.description});
+}
+
+/// 交互式提问卡片单个问题展示快照。
+class ActiveQuestionItemView {
+  final String question;
+  final String? header;
+  final bool multiSelect;
+  final bool allowCustomInput;
+  final List<ActiveQuestionOptionView> options;
+
+  const ActiveQuestionItemView({
+    required this.question,
+    this.header,
+    this.multiSelect = false,
+    this.allowCustomInput = true,
+    required this.options,
+  });
+}
+
+/// 当前挂起的交互式提问展示快照（隔离 UI 对 `tools/ask_user_tool.dart` 的依赖）。
+class ActiveQuestionView {
+  final List<ActiveQuestionItemView> questions;
+  final bool isPayment;
+
+  const ActiveQuestionView({required this.questions, this.isPayment = false});
+}
+
 /// 只翻译应用内置错误；供应商返回的详情与协议原文保持不变。
 String localizeHarnessError(AppLocalizations l10n, ErrorEvent event) =>
     switch (event.code) {

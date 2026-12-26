@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -32,6 +33,12 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
   late final TextEditingController _timeoutController;
   late final SmoothWheelScrollController _scrollController;
   late McpTransportType _transport;
+  String? _nameError;
+  String? _urlError;
+  String? _commandError;
+  int _nameShakeTrigger = 0;
+  int _urlShakeTrigger = 0;
+  int _commandShakeTrigger = 0;
 
   bool get _isDesktop =>
       !kIsWeb &&
@@ -108,15 +115,19 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
     final name = _nameController.text.trim();
     final url = _urlController.text.trim();
     final command = _commandController.text.trim();
-    final validEndpoint = _transport == McpTransportType.http
-        ? url.isNotEmpty
-        : command.isNotEmpty;
-    if (name.isEmpty || !validEndpoint) {
-      showAppToast(
-        context,
-        message: l10n.mcpValidationError,
-        tone: AppToastTone.error,
-      );
+    final missingName = name.isEmpty;
+    final missingUrl = _transport == McpTransportType.http && url.isEmpty;
+    final missingCommand =
+        _transport == McpTransportType.stdio && command.isEmpty;
+    if (missingName || missingUrl || missingCommand) {
+      setState(() {
+        _nameError = missingName ? l10n.mcpValidationError : null;
+        _urlError = missingUrl ? l10n.mcpValidationError : null;
+        _commandError = missingCommand ? l10n.mcpValidationError : null;
+        if (missingName) _nameShakeTrigger++;
+        if (missingUrl) _urlShakeTrigger++;
+        if (missingCommand) _commandShakeTrigger++;
+      });
       return;
     }
     final rawId = _idController.text.trim();
@@ -182,34 +193,52 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 ),
               ],
               selectedValue: _transport,
-              onValueChanged: (v) => setState(() => _transport = v),
+              onValueChanged: (v) => setState(() {
+                _transport = v;
+                _urlError = null;
+                _commandError = null;
+              }),
             ),
-            if (_transport == McpTransportType.stdio && !_isDesktop) ...[
-              const SizedBox(height: 8),
-              SettingsSoftContainer(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                child: Text(
-                  l10n.mcpStdioDesktopOnly,
-                  style: TextStyle(fontSize: 11.5, color: colors.warning),
+            AppPanelReveal(
+              visible: _transport == McpTransportType.stdio && !_isDesktop,
+              enableBlur: false,
+              maintainState: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SettingsSoftContainer(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  child: Text(
+                    l10n.mcpStdioDesktopOnly,
+                    style: TextStyle(fontSize: 11.5, color: colors.warning),
+                  ),
                 ),
               ),
-            ],
+            ),
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, constraints) {
-                final nameField = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SettingsFieldLabel(label: l10n.mcpFieldName),
-                    const SizedBox(height: 6),
-                    SettingsTextField(
-                      controller: _nameController,
-                      hintText: l10n.mcpFieldNameHint,
-                    ),
-                  ],
+                final nameField = AppErrorShake(
+                  trigger: _nameShakeTrigger,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SettingsFieldLabel(label: l10n.mcpFieldName),
+                      const SizedBox(height: 6),
+                      SettingsTextField(
+                        controller: _nameController,
+                        hintText: l10n.mcpFieldNameHint,
+                        errorText: _nameError,
+                        onChanged: (_) {
+                          if (_nameError != null) {
+                            setState(() => _nameError = null);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 );
                 final idField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,6 +259,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   );
                 }
                 return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: nameField),
                     const SizedBox(width: 12),
@@ -239,53 +269,98 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
               },
             ),
             const SizedBox(height: 12),
-            if (_transport == McpTransportType.http) ...[
-              SettingsFieldLabel(label: l10n.mcpFieldUrl),
-              const SizedBox(height: 6),
-              SettingsTextField(
-                controller: _urlController,
-                hintText: l10n.mcpFieldUrlHint,
-                monospace: true,
+            AppPanelReveal(
+              visible: _transport == McpTransportType.http,
+              enableBlur: false,
+              maintainState: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppErrorShake(
+                    trigger: _urlShakeTrigger,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SettingsFieldLabel(label: l10n.mcpFieldUrl),
+                        const SizedBox(height: 6),
+                        SettingsTextField(
+                          controller: _urlController,
+                          hintText: l10n.mcpFieldUrlHint,
+                          errorText: _urlError,
+                          monospace: true,
+                          onChanged: (_) {
+                            if (_urlError != null) {
+                              setState(() => _urlError = null);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SettingsFieldLabel(label: l10n.mcpFieldHeaders),
+                  const SizedBox(height: 6),
+                  SettingsTextField(
+                    controller: _headersController,
+                    minLines: 3,
+                    maxLines: 5,
+                    monospace: true,
+                    hintText: l10n.mcpFieldHeadersHint,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldHeaders),
-              const SizedBox(height: 6),
-              SettingsTextField(
-                controller: _headersController,
-                minLines: 3,
-                maxLines: 5,
-                monospace: true,
-                hintText: l10n.mcpFieldHeadersHint,
+            ),
+            AppPanelReveal(
+              visible: _transport == McpTransportType.stdio,
+              enableBlur: false,
+              maintainState: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppErrorShake(
+                    trigger: _commandShakeTrigger,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SettingsFieldLabel(label: l10n.mcpFieldCommand),
+                        const SizedBox(height: 6),
+                        SettingsTextField(
+                          controller: _commandController,
+                          hintText: l10n.mcpFieldCommandHint,
+                          errorText: _commandError,
+                          monospace: true,
+                          onChanged: (_) {
+                            if (_commandError != null) {
+                              setState(() => _commandError = null);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SettingsFieldLabel(label: l10n.mcpFieldArgs),
+                  const SizedBox(height: 6),
+                  SettingsTextField(
+                    controller: _argsController,
+                    minLines: 3,
+                    maxLines: 6,
+                    monospace: true,
+                    hintText: l10n.mcpFieldArgsHint,
+                  ),
+                  const SizedBox(height: 12),
+                  SettingsFieldLabel(label: l10n.mcpFieldEnv),
+                  const SizedBox(height: 6),
+                  SettingsTextField(
+                    controller: _envController,
+                    minLines: 2,
+                    maxLines: 4,
+                    monospace: true,
+                    hintText: l10n.mcpFieldEnvHint,
+                  ),
+                ],
               ),
-            ] else ...[
-              SettingsFieldLabel(label: l10n.mcpFieldCommand),
-              const SizedBox(height: 6),
-              SettingsTextField(
-                controller: _commandController,
-                hintText: l10n.mcpFieldCommandHint,
-                monospace: true,
-              ),
-              const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldArgs),
-              const SizedBox(height: 6),
-              SettingsTextField(
-                controller: _argsController,
-                minLines: 3,
-                maxLines: 6,
-                monospace: true,
-                hintText: l10n.mcpFieldArgsHint,
-              ),
-              const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldEnv),
-              const SizedBox(height: 6),
-              SettingsTextField(
-                controller: _envController,
-                minLines: 2,
-                maxLines: 4,
-                monospace: true,
-                hintText: l10n.mcpFieldEnvHint,
-              ),
-            ],
+            ),
             const SizedBox(height: 12),
             SizedBox(
               width: 140,
@@ -335,6 +410,8 @@ class McpJsonImportDialog extends StatefulWidget {
 
 class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
   final TextEditingController _controller = TextEditingController();
+  String? _importError;
+  int _shakeTrigger = 0;
 
   @override
   void dispose() {
@@ -347,11 +424,12 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       final parsed = McpServerConfig.parseMcpServersJson(_controller.text);
       Navigator.of(context).pop(parsed);
     } catch (error) {
-      showAppToast(
-        context,
-        message: error is FormatException ? error.message : error.toString(),
-        tone: AppToastTone.error,
-      );
+      setState(() {
+        _importError = error is FormatException
+            ? error.message
+            : error.toString();
+        _shakeTrigger++;
+      });
     }
   }
 
@@ -366,22 +444,49 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       height: 460,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
-        child: TextField(
-          controller: _controller,
-          maxLines: null,
-          expands: true,
-          textAlignVertical: TextAlignVertical.top,
-          style: const TextStyle(
-            fontSize: 12,
-            fontFamily: 'monospace',
-            height: 1.48,
-          ),
-          decoration: settingsSoftInputDecoration(
-            context,
-            hintText:
-                '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
-            contentPadding: const EdgeInsets.all(12),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: AppErrorShake(
+                trigger: _shakeTrigger,
+                child: TextField(
+                  controller: _controller,
+                  maxLines: null,
+                  expands: true,
+                  textAlignVertical: TextAlignVertical.top,
+                  onChanged: (_) {
+                    if (_importError != null) {
+                      setState(() => _importError = null);
+                    }
+                  },
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    height: 1.48,
+                  ),
+                  decoration: settingsSoftInputDecoration(
+                    context,
+                    hintText:
+                        '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
+                    contentPadding: const EdgeInsets.all(12),
+                  ),
+                ),
+              ),
+            ),
+            AppPanelReveal(
+              visible: _importError != null,
+              enableBlur: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SettingsStatusBanner(
+                  isSuccess: false,
+                  message: _importError ?? '',
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       actions: [

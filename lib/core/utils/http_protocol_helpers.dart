@@ -125,7 +125,7 @@ String extractHttpErrorMessage(
 
 /// 发送 JSON POST 请求并按状态码映射异常，返回解码后的 JSON 对象。
 Future<Map<String, dynamic>>
-postJsonObjectWithStatusMapping<TException extends Object>({
+postJsonObjectWithStatusMapping<TException extends Exception>({
   required http.Client client,
   required Uri uri,
   required Map<String, String> headers,

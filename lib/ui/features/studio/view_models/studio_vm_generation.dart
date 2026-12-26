@@ -202,14 +202,12 @@ mixin _StudioGenerationMixin on _StudioCore {
       case NaiSeedMode.random:
         final newSeed = generateRandomSeed();
         workbench.replaceParamsQuietly(_params.copyWith(seed: newSeed));
-        break;
       case NaiSeedMode.increase:
         final current = _params.seed;
         final next = current < 0
             ? generateRandomSeed()
             : (current + 1) % 4294967295;
         workbench.replaceParamsQuietly(_params.copyWith(seed: next));
-        break;
       case NaiSeedMode.fixed:
         break;
     }
@@ -221,14 +219,12 @@ mixin _StudioGenerationMixin on _StudioCore {
       case NaiSeedMode.random:
         final nextSeed = generateRandomSeed();
         workbench.replaceParamsQuietly(_params.copyWith(seed: nextSeed));
-        break;
       case NaiSeedMode.increase:
         final base = generatedSeed >= 0
             ? generatedSeed
             : (_params.seed >= 0 ? _params.seed : 0);
         final nextSeed = (base + 1) % 4294967295;
         workbench.replaceParamsQuietly(_params.copyWith(seed: nextSeed));
-        break;
       case NaiSeedMode.fixed:
         break;
     }

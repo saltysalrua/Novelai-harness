@@ -505,9 +505,9 @@ void main() {
     final source = img.Image(width: 1600, height: 1200, numChannels: 4);
     for (var y = 0; y < source.height; y += 4) {
       for (var x = 0; x < source.width; x += 4) {
-        final r = (x * 255 ~/ source.width);
-        final g = (y * 255 ~/ source.height);
-        final b = ((x + y) * 127 ~/ (source.width + source.height));
+        final r = x * 255 ~/ source.width;
+        final g = y * 255 ~/ source.height;
+        final b = (x + y) * 127 ~/ (source.width + source.height);
         source.setPixelRgba(x, y, r, g, b, 255);
       }
     }

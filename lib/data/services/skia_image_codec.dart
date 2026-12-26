@@ -163,6 +163,26 @@ Future<ui.Image> _imageFromRgba(Uint8List rgba, int width, int height) {
 /// 预览图最大长边 (超过则等比压缩，控制词库画廊的磁盘与内存占用)
 const int kPromptPreviewMaxDimension = 1024;
 
+/// 用 Skia 解码图片字节获取真实宽高（作为纯文件头探测失败时的回退）。
+Future<({int width, int height})?> decodeImageDimensionsWithSkia(
+  Uint8List bytes,
+) async {
+  if (bytes.isEmpty) return null;
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    image = frame.image;
+    return (width: image.width, height: image.height);
+  } catch (_) {
+    return null;
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+  }
+}
+
 /// 将图片字节等比压缩到最长边不超过 [maxDimension] 的 PNG。
 ///
 /// 解码失败或尺寸本就不超限时原样返回原始字节。
@@ -190,14 +210,7 @@ Future<Uint8List> downscalePreviewBytes(
       getTargetSize: (width, height) {
         final longest = math.max(width, height);
         nativeLongSide = longest;
-        if (longest <= maxDimension) {
-          return ui.TargetImageSize(width: width, height: height);
-        }
-        final scale = maxDimension / longest;
-        return ui.TargetImageSize(
-          width: (width * scale).round().clamp(1, maxDimension),
-          height: (height * scale).round().clamp(1, maxDimension),
-        );
+        return _computeTargetImageSize(width, height, maxDimension);
       },
     );
     if (nativeLongSide != null && nativeLongSide! <= maxDimension) {

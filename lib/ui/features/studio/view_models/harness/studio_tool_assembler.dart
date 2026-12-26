@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -182,7 +183,7 @@ class StudioToolAssembler {
       }
       host.notifyHost();
       if (refreshAccount) {
-        host.refreshAccountInfo();
+        unawaited(host.refreshAccountInfo());
       }
     }
 
@@ -324,8 +325,8 @@ class StudioToolAssembler {
         getHistory: () => host.repository.history,
         loadImageBytes: host.ensureImageLoaded,
         savePreviewBytes: host.library.savePreviewFromBytes,
-        copyPreviewFromPath: host.library.savePreviewFromPath,
         downscalePreview: downscalePreviewBytes,
+        copyPreviewFromPath: host.library.savePreviewFromPath,
         getAllowedImageDirs: () => [host.config.saveDirectory],
         snapshotWorkspacePrecise:
             host.library.snapshotWorkspacePreciseReferences,

@@ -181,7 +181,7 @@ void main() {
     });
 
     test('单个 chunk 内完整思考块与前后正文正确分流', () async {
-      final chunk = 'A$kOpenThinkTag${'T'}$kCloseThinkTag${'B'}';
+      const chunk = 'A$kOpenThinkTag${'T'}$kCloseThinkTag${'B'}';
       final provider = _provider(
         MockClient.streaming(
           (req, body) async => _sse([
@@ -219,7 +219,7 @@ void main() {
   });
 
   group('DeepSeek 工具请求思考历史回传', () {
-    final tool = const _ProtocolEchoTool();
+    const tool = _ProtocolEchoTool();
 
     Future<Map<String, dynamic>> captureBody({
       required String baseUrl,
@@ -1136,9 +1136,13 @@ void main() {
       final neverResponds = Completer<http.StreamedResponse>();
       final client = MockClient.streaming((req, body) {
         final trigger = (req as http.Abortable).abortTrigger;
-        trigger?.then((_) {
-          if (!aborted.isCompleted) aborted.complete();
-        });
+        if (trigger != null) {
+          unawaited(
+            trigger.then((_) {
+              if (!aborted.isCompleted) aborted.complete();
+            }),
+          );
+        }
         return neverResponds.future;
       });
 
@@ -1201,9 +1205,13 @@ void main() {
       final neverResponds = Completer<http.StreamedResponse>();
       final client = MockClient.streaming((req, body) {
         final trigger = (req as http.Abortable).abortTrigger;
-        trigger?.then((_) {
-          if (!aborted.isCompleted) aborted.complete();
-        });
+        if (trigger != null) {
+          unawaited(
+            trigger.then((_) {
+              if (!aborted.isCompleted) aborted.complete();
+            }),
+          );
+        }
         return neverResponds.future;
       });
 
