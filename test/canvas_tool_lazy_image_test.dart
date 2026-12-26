@@ -9,13 +9,13 @@ import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/annotation_tools.dart';
-import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
+import 'package:novelai_harness/data/tools/annotation_tools.dart';
+import 'package:novelai_harness/data/tools/canvas_view_tool.dart';
 
 import 'helpers/test_png_fixtures.dart' show makeTestPng;
 

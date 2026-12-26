@@ -152,23 +152,39 @@ class ConfigSecretCoordinator {
     _unconfirmedPreferenceKeys.remove(key);
   }
 
+  /// 按集合键做新旧 ID 差集比对：写入当前条目密钥，并为已删除条目生成空串墓碑。
+  Map<String, String> _collectCollectionSecrets<T>({
+    required SharedPreferences prefs,
+    required String storageKey,
+    required Iterable<T> items,
+    required String Function(T item) idOf,
+    required Map<String, String> Function(T item) entriesOf,
+    required Iterable<String> Function(String removedId) tombstoneKeysOf,
+    bool Function(String removedId)? shouldTombstoneRemovedId,
+  }) {
+    final previousIds = extractIdsFromJsonList(prefs.getString(storageKey));
+    final currentIds = <String>{};
+    final result = <String, String>{};
+    for (final item in items) {
+      currentIds.add(idOf(item));
+      result.addAll(entriesOf(item));
+    }
+    for (final removedId in previousIds.difference(currentIds)) {
+      if (shouldTombstoneRemovedId != null &&
+          !shouldTombstoneRemovedId(removedId)) {
+        continue;
+      }
+      for (final key in tombstoneKeysOf(removedId)) {
+        result[key] = '';
+      }
+    }
+    return result;
+  }
+
   /// 批量持久化配置中的所有密钥并清理已删除的供应商/MCP 密钥与旧明文项。
   /// 返回 `(error, hasAnyNonEmptySecret)`，由调用方在偏好落盘后决定是否抛出异常。
   Future<({SecretStoreException? error, bool hasAnyNonEmptySecret})>
   saveAllConfigSecrets(SharedPreferences prefs, AppConfig config) async {
-    final previousNaiKeyIds = extractIdsFromJsonList(
-      prefs.getString(ConfigStorageKeys.novelAiKeys),
-    );
-    final previousProviderIds = extractIdsFromJsonList(
-      prefs.getString(ConfigStorageKeys.llmProviders),
-    );
-    final previousMcpServerIds = extractIdsFromJsonList(
-      prefs.getString(ConfigStorageKeys.mcpServers),
-    );
-    final currentNaiKeyIds = {for (final k in config.novelAiKeys) k.id};
-    final currentProviderIds = {for (final p in config.llmProviders) p.id};
-    final currentMcpServerIds = {for (final s in config.mcpServers) s.id};
-
     final topLevelSecrets = <String, String>{
       ConfigStorageKeys.anySearchApiKey: config.anySearchApiKey,
       ConfigStorageKeys.promptSyncToken: config.promptSyncToken,
@@ -178,44 +194,74 @@ class ConfigSecretCoordinator {
       ConfigStorageKeys.semanticRerankApiKey:
           config.semanticSearch.rerankApiKey,
     };
-    final novelAiSecrets = <String, String>{
-      if (config.novelAiKeys.isEmpty) ...{
-        ConfigStorageKeys.novelAiKey: config.novelAiKey,
-        for (final removedId in previousNaiKeyIds)
-          if (removedId != NovelAiApiKeyProfile.defaultId)
-            ConfigStorageKeys.novelAiKeySecretKey(removedId): '',
-      } else ...{
-        for (final profile in config.novelAiKeys)
-          ConfigStorageKeys.novelAiKeySecretKey(profile.id): profile.apiKey,
-        for (final removedId in previousNaiKeyIds.difference(currentNaiKeyIds))
-          ConfigStorageKeys.novelAiKeySecretKey(removedId): '',
-        if (!currentNaiKeyIds.contains(NovelAiApiKeyProfile.defaultId))
-          ConfigStorageKeys.novelAiKey: '',
-      },
-    };
+    final novelAiSecrets = config.novelAiKeys.isEmpty
+        ? <String, String>{
+            ConfigStorageKeys.novelAiKey: config.novelAiKey,
+            ..._collectCollectionSecrets<NovelAiApiKeyProfile>(
+              prefs: prefs,
+              storageKey: ConfigStorageKeys.novelAiKeys,
+              items: const [],
+              idOf: (k) => k.id,
+              entriesOf: (_) => const {},
+              tombstoneKeysOf: (removedId) => [
+                ConfigStorageKeys.novelAiKeySecretKey(removedId),
+              ],
+              shouldTombstoneRemovedId: (removedId) =>
+                  removedId != NovelAiApiKeyProfile.defaultId,
+            ),
+          }
+        : <String, String>{
+            ..._collectCollectionSecrets<NovelAiApiKeyProfile>(
+              prefs: prefs,
+              storageKey: ConfigStorageKeys.novelAiKeys,
+              items: config.novelAiKeys,
+              idOf: (k) => k.id,
+              entriesOf: (profile) => {
+                ConfigStorageKeys.novelAiKeySecretKey(profile.id):
+                    profile.apiKey,
+              },
+              tombstoneKeysOf: (removedId) => [
+                ConfigStorageKeys.novelAiKeySecretKey(removedId),
+              ],
+            ),
+            if (!config.novelAiKeys.any(
+              (k) => k.id == NovelAiApiKeyProfile.defaultId,
+            ))
+              ConfigStorageKeys.novelAiKey: '',
+          };
     final secrets = <String, String>{
       ...novelAiSecrets,
       ...topLevelSecrets,
-      for (final provider in config.llmProviders)
-        ConfigStorageKeys.llmProviderApiKeySecretKey(provider.id):
-            provider.apiKey,
-      for (final removedId in previousProviderIds.difference(
-        currentProviderIds,
-      ))
-        ConfigStorageKeys.llmProviderApiKeySecretKey(removedId): '',
-      for (final server in config.mcpServers) ...{
-        ConfigStorageKeys.mcpServerHeadersSecretKey(server.id):
-            server.headers.isEmpty ? '' : jsonEncode(server.headers),
-        ConfigStorageKeys.mcpServerEnvSecretKey(server.id): server.env.isEmpty
-            ? ''
-            : jsonEncode(server.env),
-      },
-      for (final removedId in previousMcpServerIds.difference(
-        currentMcpServerIds,
-      )) ...{
-        ConfigStorageKeys.mcpServerHeadersSecretKey(removedId): '',
-        ConfigStorageKeys.mcpServerEnvSecretKey(removedId): '',
-      },
+      ..._collectCollectionSecrets<LlmProviderConfig>(
+        prefs: prefs,
+        storageKey: ConfigStorageKeys.llmProviders,
+        items: config.llmProviders,
+        idOf: (p) => p.id,
+        entriesOf: (provider) => {
+          ConfigStorageKeys.llmProviderApiKeySecretKey(provider.id):
+              provider.apiKey,
+        },
+        tombstoneKeysOf: (removedId) => [
+          ConfigStorageKeys.llmProviderApiKeySecretKey(removedId),
+        ],
+      ),
+      ..._collectCollectionSecrets<McpServerConfig>(
+        prefs: prefs,
+        storageKey: ConfigStorageKeys.mcpServers,
+        items: config.mcpServers,
+        idOf: (s) => s.id,
+        entriesOf: (server) => {
+          ConfigStorageKeys.mcpServerHeadersSecretKey(server.id):
+              server.headers.isEmpty ? '' : jsonEncode(server.headers),
+          ConfigStorageKeys.mcpServerEnvSecretKey(server.id): server.env.isEmpty
+              ? ''
+              : jsonEncode(server.env),
+        },
+        tombstoneKeysOf: (removedId) => [
+          ConfigStorageKeys.mcpServerHeadersSecretKey(removedId),
+          ConfigStorageKeys.mcpServerEnvSecretKey(removedId),
+        ],
+      ),
     };
 
     SecretStoreException? secretSaveError;

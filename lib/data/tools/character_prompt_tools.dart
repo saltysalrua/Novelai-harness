@@ -1,4 +1,5 @@
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -272,6 +273,34 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
     }
 
     // 传入了任一坐标即视为手动定位；未传则按启用顺序自动布局
+    final created = _buildNewCharacters(
+      specs: specs,
+      prompts: prompts,
+      existingCount: characters.length,
+    );
+
+    updateCharacterPrompts([...characters, ...created]);
+    final usedCustomCoords = created.any((c) => c.useCustomPosition);
+    if (usedCustomCoords) {
+      onCustomPositionUsed?.call();
+    }
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      content: _formatAddResult(
+        created: created,
+        total: characters.length + created.length,
+        batch: batch,
+        usedCustomCoords: usedCustomCoords,
+      ),
+    );
+  }
+
+  List<NaiCharacterPrompt> _buildNewCharacters({
+    required List<Map<String, dynamic>> specs,
+    required List<String> prompts,
+    required int existingCount,
+  }) {
     final created = <NaiCharacterPrompt>[];
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
@@ -282,7 +311,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
       final enabled = parseNullableBoolArg(spec['enabled']) ?? true;
       created.add(
         NaiCharacterPrompt.create(
-          name: rawName.isEmpty ? '角色 ${characters.length + i + 1}' : rawName,
+          name: rawName.isEmpty ? '角色 ${existingCount + i + 1}' : rawName,
           prompt: prompts[i],
           negativePrompt: _extractOptionalNegativePrompt(spec) ?? '',
         ).copyWith(
@@ -293,14 +322,15 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
         ),
       );
     }
+    return created;
+  }
 
-    updateCharacterPrompts([...characters, ...created]);
-    final usedCustomCoords = created.any((c) => c.useCustomPosition);
-    if (usedCustomCoords) {
-      onCustomPositionUsed?.call();
-    }
-
-    final total = characters.length + created.length;
+  String _formatAddResult({
+    required List<NaiCharacterPrompt> created,
+    required int total,
+    required bool batch,
+    required bool usedCustomCoords,
+  }) {
     final details = created
         .map(
           (c) =>
@@ -317,12 +347,8 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
     final tail = batch
         ? '当前共 $total 个角色。后续修改或删除角色请引用上述 ID。$coordNote'
         : '当前共 $total 个角色。后续修改或删除该角色请引用 ID: ${created.first.id}。$coordNote';
-    return ToolResult(
-      toolCallId: toolCallId,
-      content:
-          '${batch ? '已添加 ${created.length} 个角色提示词' : '已添加角色提示词'}并同步到工作台 UI：\n'
-          '$details\n$tail',
-    );
+    return '${batch ? '已添加 ${created.length} 个角色提示词' : '已添加角色提示词'}并同步到工作台 UI：\n'
+        '$details\n$tail';
   }
 }
 
@@ -732,16 +758,12 @@ class CharacterPromptsTool extends AgentTool {
        );
 
   /// 旧拆分角色工具名 -> 统一工具 action 映射（供 Harness / Pipeline 透明兼容）
-  static const Map<String, String> legacyToolActions = {
-    'list_character_prompts': 'list',
-    'add_character_prompt': 'add',
-    'update_character_prompt': 'update',
-    'remove_character_prompt': 'remove',
-  };
+  static const Map<String, String> legacyToolActions =
+      kLegacyCharacterPromptToolActions;
 
   /// 根据旧工具名解析对应 action；非旧工具名返回 null
   static String? legacyActionForToolName(String toolName) =>
-      legacyToolActions[toolName.trim().toLowerCase()];
+      legacyCharacterPromptActionForToolName(toolName);
 
   static bool _hasUpdateFields(Map<String, dynamic> args) {
     const keys = [

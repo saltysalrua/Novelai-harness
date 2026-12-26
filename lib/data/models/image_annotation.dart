@@ -112,6 +112,62 @@ class ImageAnnotation {
     );
   }
 
+  /// 工厂构造：按归一化 LTWH 创建矩形选区批注（避免工具层直接导入 `dart:ui`）。
+  factory ImageAnnotation.rectFromLTWH({
+    String? id,
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+    String note = '',
+    int colorIndex = 0,
+    DateTime? createdAt,
+  }) => ImageAnnotation.rect(
+    id: id,
+    normalizedRect: Rect.fromLTWH(left, top, width, height),
+    note: note,
+    colorIndex: colorIndex,
+    createdAt: createdAt,
+  );
+
+  /// 工厂构造：按归一化坐标创建图钉锚点批注（避免工具层直接导入 `dart:ui`）。
+  factory ImageAnnotation.pointFromXY({
+    String? id,
+    required double x,
+    required double y,
+    String note = '',
+    int colorIndex = 0,
+    DateTime? createdAt,
+  }) => ImageAnnotation.point(
+    id: id,
+    normalizedPoint: Offset(x, y),
+    note: note,
+    colorIndex: colorIndex,
+    createdAt: createdAt,
+  );
+
+  /// 按归一化数值更新矩形或锚点坐标（避免工具层直接导入 `dart:ui`）。
+  ImageAnnotation copyWithGeometry({
+    double? rectLeft,
+    double? rectTop,
+    double? rectWidth,
+    double? rectHeight,
+    double? pointX,
+    double? pointY,
+  }) {
+    final nextRect =
+        rectLeft != null &&
+            rectTop != null &&
+            rectWidth != null &&
+            rectHeight != null
+        ? Rect.fromLTWH(rectLeft, rectTop, rectWidth, rectHeight)
+        : null;
+    final nextPoint = pointX != null && pointY != null
+        ? Offset(pointX, pointY)
+        : null;
+    return copyWith(rect: nextRect, point: nextPoint);
+  }
+
   /// 工厂构造：创建整图全局批注
   factory ImageAnnotation.global({
     String? id,

@@ -1,10 +1,11 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/core/harness/tools/annotation_tools.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
+import 'package:novelai_harness/data/tools/annotation_tools.dart';
 
 Future<Uint8List> createTestPngBytes({
   int width = 100,

@@ -88,98 +88,119 @@ String buildReferenceGuidesReport(NaiGenerationParams params) {
   }
 
   if (precise.isNotEmpty) {
-    final extraAnlas =
-        effectivePrecise.length *
-        AnlasCalculator.preciseReferenceCostPerImage *
-        params.nSamples;
-    buf.writeln(
-      '精准参考 (共 ${precise.length} 张，当前模型生效 ${effectivePrecise.length} 张'
-      '${extraAnlas > 0 ? '，预计额外 +$extraAnlas Anlas' : ''})：',
-    );
-    for (var i = 0; i < precise.length; i++) {
-      final ref = precise[i];
-      final effective = ref.isEffectiveFor(model);
-      final name = (ref.fileName != null && ref.fileName!.trim().isNotEmpty)
-          ? ref.fileName!.trim()
-          : '#${i + 1}';
-      final outfitHint =
-          model.supportsOutfitReferences && ref.type.supportsPreferSameOutfit
-          ? ', prefer_same_outfit: ${ref.preferSameOutfit}'
-          : '';
-      final fidelityHint = model.supportsPreciseReferenceFidelity
-          ? ', fidelity: ${ref.fidelity.toStringAsFixed(2)}'
-          : '';
-      final status = !ref.enabled
-          ? '已禁用'
-          : (effective
-                ? '生效 (${ref.resolveApiDescription(model)})'
-                : '当前模型不生效');
-      buf.writeln(
-        '  - [${ref.id}] $name | type: ${ref.type.id}$outfitHint, '
-        'strength: ${ref.strength.toStringAsFixed(2)}$fidelityHint | $status',
-      );
-    }
+    _appendPreciseReferencesReport(buf, params, precise, effectivePrecise);
   }
 
   if (vibes.isNotEmpty) {
-    final blockedByPrecise =
-        model.supportsVibeTransfer && params.hasEffectivePreciseReferences;
-    final pendingEncode = model.usesEncodedVibeTransfer
-        ? effectiveVibes.where((v) => v.needsServerEncodingFor(model)).length
-        : 0;
-    final extraSlots = effectiveVibes.length > AnlasCalculator.vibeFreeSlotLimit
-        ? effectiveVibes.length - AnlasCalculator.vibeFreeSlotLimit
-        : 0;
-    buf.writeln(
-      'Vibe Transfer (共 ${vibes.length} 条，当前模型生效 ${effectiveVibes.length} 条'
-      '${model.usesEncodedVibeTransfer ? '，强度归一化: ${params.normalizeVibeStrength ? '开' : '关'}' : ''})：',
-    );
-    if (blockedByPrecise) {
-      buf.writeln('  • 提示: V4.5 下启用精准参考时会屏蔽 Vibe Transfer。');
-    }
-    if (pendingEncode > 0) {
-      buf.writeln(
-        '  • 待编码: $pendingEncode 条（首次生成将自动调用 /ai/encode-vibe，每条 +2 Anlas 并缓存复用）。',
-      );
-    }
-    if (extraSlots > 0) {
-      buf.writeln('  • 超额槽位: 超过 4 张的部分共 $extraSlots 条（每多 1 张每张成图 +2 Anlas）。');
-    }
-    for (final v in vibes) {
-      final encStatus = model.usesEncodedVibeTransfer
-          ? (v.hasValidEncodingFor(model)
-                ? '已编码'
-                : (v.hasRawImage ? '待编码(+2 Anlas)' : '无可用编码'))
-          : (v.hasRawImage ? '原图直传' : '缺少原图');
-      final status = !v.enabled
-          ? '已禁用'
-          : (v.isEffectiveFor(model) && !blockedByPrecise
-                ? encStatus
-                : '当前模型不生效');
-      buf.writeln(
-        '  - [${v.id}] ${v.displayName} | strength: ${v.strength.toStringAsFixed(2)}, '
-        'info_extracted: ${v.informationExtracted.toStringAsFixed(2)} | $status',
-      );
-    }
+    _appendVibeReferencesReport(buf, params, vibes, effectiveVibes);
   }
 
   if (img2img != null) {
-    final name =
-        (img2img.fileName != null && img2img.fileName!.trim().isNotEmpty)
-        ? img2img.fileName!.trim()
-        : 'img2img';
-    final dimText = img2img.hasDimensions
-        ? ' (${img2img.width}x${img2img.height})'
-        : '';
-    final status = img2img.isEffective ? '生效 (action: img2img)' : '已禁用';
-    buf.writeln(
-      '图生图 (Img2Img)：\n'
-      '  - $name$dimText | strength: ${img2img.clampedStrength.toStringAsFixed(2)}, '
-      'noise: ${img2img.clampedNoise.toStringAsFixed(2)} | $status',
-    );
+    _appendImg2ImgReport(buf, img2img);
   }
 
   return buf.toString().trimRight();
+}
+
+void _appendPreciseReferencesReport(
+  StringBuffer buf,
+  NaiGenerationParams params,
+  List<NaiPreciseReference> precise,
+  List<NaiPreciseReference> effectivePrecise,
+) {
+  final model = params.model;
+  final extraAnlas =
+      effectivePrecise.length *
+      AnlasCalculator.preciseReferenceCostPerImage *
+      params.nSamples;
+  buf.writeln(
+    '精准参考 (共 ${precise.length} 张，当前模型生效 ${effectivePrecise.length} 张'
+    '${extraAnlas > 0 ? '，预计额外 +$extraAnlas Anlas' : ''})：',
+  );
+  for (var i = 0; i < precise.length; i++) {
+    final ref = precise[i];
+    final effective = ref.isEffectiveFor(model);
+    final name = (ref.fileName != null && ref.fileName!.trim().isNotEmpty)
+        ? ref.fileName!.trim()
+        : '#${i + 1}';
+    final outfitHint =
+        model.supportsOutfitReferences && ref.type.supportsPreferSameOutfit
+        ? ', prefer_same_outfit: ${ref.preferSameOutfit}'
+        : '';
+    final fidelityHint = model.supportsPreciseReferenceFidelity
+        ? ', fidelity: ${ref.fidelity.toStringAsFixed(2)}'
+        : '';
+    final status = !ref.enabled
+        ? '已禁用'
+        : (effective ? '生效 (${ref.resolveApiDescription(model)})' : '当前模型不生效');
+    buf.writeln(
+      '  - [${ref.id}] $name | type: ${ref.type.id}$outfitHint, '
+      'strength: ${ref.strength.toStringAsFixed(2)}$fidelityHint | $status',
+    );
+  }
+}
+
+void _appendVibeReferencesReport(
+  StringBuffer buf,
+  NaiGenerationParams params,
+  List<NaiVibeReference> vibes,
+  List<NaiVibeReference> effectiveVibes,
+) {
+  final model = params.model;
+  final blockedByPrecise =
+      model.supportsVibeTransfer && params.hasEffectivePreciseReferences;
+  final pendingEncode = model.usesEncodedVibeTransfer
+      ? effectiveVibes.where((v) => v.needsServerEncodingFor(model)).length
+      : 0;
+  final extraSlots = effectiveVibes.length > AnlasCalculator.vibeFreeSlotLimit
+      ? effectiveVibes.length - AnlasCalculator.vibeFreeSlotLimit
+      : 0;
+  buf.writeln(
+    'Vibe Transfer (共 ${vibes.length} 条，当前模型生效 ${effectiveVibes.length} 条'
+    '${model.usesEncodedVibeTransfer ? '，强度归一化: ${params.normalizeVibeStrength ? '开' : '关'}' : ''})：',
+  );
+  if (blockedByPrecise) {
+    buf.writeln('  • 提示: V4.5 下启用精准参考时会屏蔽 Vibe Transfer。');
+  }
+  if (pendingEncode > 0) {
+    buf.writeln(
+      '  • 待编码: $pendingEncode 条（首次生成将自动调用 /ai/encode-vibe，每条 +2 Anlas 并缓存复用）。',
+    );
+  }
+  if (extraSlots > 0) {
+    buf.writeln('  • 超额槽位: 超过 4 张的部分共 $extraSlots 条（每多 1 张每张成图 +2 Anlas）。');
+  }
+  for (final v in vibes) {
+    final encStatus = model.usesEncodedVibeTransfer
+        ? (v.hasValidEncodingFor(model)
+              ? '已编码'
+              : (v.hasRawImage ? '待编码(+2 Anlas)' : '无可用编码'))
+        : (v.hasRawImage ? '原图直传' : '缺少原图');
+    final status = !v.enabled
+        ? '已禁用'
+        : (v.isEffectiveFor(model) && !blockedByPrecise
+              ? encStatus
+              : '当前模型不生效');
+    buf.writeln(
+      '  - [${v.id}] ${v.displayName} | strength: ${v.strength.toStringAsFixed(2)}, '
+      'info_extracted: ${v.informationExtracted.toStringAsFixed(2)} | $status',
+    );
+  }
+}
+
+void _appendImg2ImgReport(StringBuffer buf, NaiImg2ImgReference img2img) {
+  final name = (img2img.fileName != null && img2img.fileName!.trim().isNotEmpty)
+      ? img2img.fileName!.trim()
+      : 'img2img';
+  final dimText = img2img.hasDimensions
+      ? ' (${img2img.width}x${img2img.height})'
+      : '';
+  final status = img2img.isEffective ? '生效 (action: img2img)' : '已禁用';
+  buf.writeln(
+    '图生图 (Img2Img)：\n'
+    '  - $name$dimText | strength: ${img2img.clampedStrength.toStringAsFixed(2)}, '
+    'noise: ${img2img.clampedNoise.toStringAsFixed(2)} | $status',
+  );
 }
 
 /// 统一工作台参考引导管理工具（精准参考 Precise Reference + Vibe Transfer）
@@ -358,38 +379,56 @@ class ReferenceGuidesTool extends AgentTool {
     };
   }
 
+  ({NaiGeneratedImage? target, ToolResult? error}) _resolveCanvasTargetImage(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) {
+    final history = getHistory();
+    if (history.isEmpty) {
+      return (
+        target: null,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '画板历史为空，没有可挂载的图片。',
+        ),
+      );
+    }
+
+    final imageId = parseTextArg(args['image_id']);
+    if (imageId.isNotEmpty) {
+      final target = history.where((img) => img.id == imageId).firstOrNull;
+      if (target == null) {
+        return (
+          target: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content: '未在画板历史中找到 ID 为 "$imageId" 的图片。',
+          ),
+        );
+      }
+      return (target: target, error: null);
+    }
+
+    final index = parseIntArg(args['image_index'], 0);
+    if (index < 0 || index >= history.length) {
+      return (
+        target: null,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content: 'image_index=$index 超出范围（当前共 ${history.length} 张历史图）。',
+        ),
+      );
+    }
+    return (target: history[index], error: null);
+  }
+
   Future<ToolResult> _addFromCanvas(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final history = getHistory();
-    if (history.isEmpty) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '画板历史为空，没有可挂载的图片。',
-      );
-    }
-
-    NaiGeneratedImage? target;
-    final imageId = parseTextArg(args['image_id']);
-    if (imageId.isNotEmpty) {
-      target = history.where((img) => img.id == imageId).firstOrNull;
-      if (target == null) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '未在画板历史中找到 ID 为 "$imageId" 的图片。',
-        );
-      }
-    } else {
-      final index = parseIntArg(args['image_index'], 0);
-      if (index < 0 || index >= history.length) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: 'image_index=$index 超出范围（当前共 ${history.length} 张历史图）。',
-        );
-      }
-      target = history[index];
-    }
+    final resolvedTarget = _resolveCanvasTargetImage(toolCallId, args);
+    if (resolvedTarget.error != null) return resolvedTarget.error!;
+    final target = resolvedTarget.target!;
 
     final bytes = target.bytes.isNotEmpty
         ? target.bytes

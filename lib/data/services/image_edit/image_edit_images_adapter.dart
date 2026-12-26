@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
 import 'package:novelai_harness/data/services/image_edit/image_edit_media_helper.dart';
@@ -11,28 +12,8 @@ import 'package:novelai_harness/data/services/image_edit/image_edit_openai_chat_
 /// `/images/generations` 协议适配器 (火山方舟 Seedream 5.0 / OpenAI Images)
 abstract final class ImagesGenerationsImageEditAdapter {
   /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
-  static String endpoint(String baseUrl) {
-    var endpoint = baseUrl.trim();
-    if (endpoint.isEmpty) return '';
-    while (endpoint.endsWith('/')) {
-      endpoint = endpoint.substring(0, endpoint.length - 1);
-    }
-    for (final suffix in const [
-      '/chat/completions',
-      '/responses',
-      '/messages',
-      '/interactions',
-    ]) {
-      if (endpoint.endsWith(suffix)) {
-        endpoint = endpoint.substring(0, endpoint.length - suffix.length);
-        break;
-      }
-    }
-    if (endpoint.endsWith('/images/generations')) {
-      return endpoint;
-    }
-    return '$endpoint/images/generations';
-  }
+  static String endpoint(String baseUrl) =>
+      normalizeImagesGenerationsEndpoint(baseUrl);
 
   /// 构建 `/images/generations` 请求体 (火山方舟 Seedream 5.0 / OpenAI Images)
   static Map<String, dynamic> buildRequestBody({

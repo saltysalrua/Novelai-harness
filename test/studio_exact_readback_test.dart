@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
-import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
+import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

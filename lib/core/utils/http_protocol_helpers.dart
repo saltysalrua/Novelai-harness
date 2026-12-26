@@ -10,6 +10,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+export 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart'
+    show normalizeGoogleInteractionsEndpoint;
+
 /// 从已解码的 JSON 对象中提取错误信息，供不同协议按需配置匹配规则。
 String? extractJsonErrorMessage(
   Map<String, dynamic> json, {
@@ -118,44 +121,6 @@ String extractHttpErrorMessage(
     return '${fallback.substring(0, maxFallbackLength)}$truncationSuffix';
   }
   return fallback;
-}
-
-/// 规范化 Google Interactions API `/interactions` 端点地址。
-///
-/// - [stripChatCompletions]：为 true 时剥离尾部 `/chat/completions`（供 ImageEditService 使用）；
-/// - [emptyReturnsEmpty]：为 true 时空字符串直接返回空字符串。
-String normalizeGoogleInteractionsEndpoint(
-  String rawBaseUrl, {
-  bool stripChatCompletions = false,
-  bool emptyReturnsEmpty = false,
-}) {
-  var endpoint = rawBaseUrl.trim();
-  if (endpoint.isEmpty && emptyReturnsEmpty) return '';
-  while (endpoint.endsWith('/')) {
-    endpoint = endpoint.substring(0, endpoint.length - 1);
-  }
-  if (stripChatCompletions && endpoint.endsWith('/chat/completions')) {
-    endpoint = endpoint.substring(
-      0,
-      endpoint.length - '/chat/completions'.length,
-    );
-  }
-  if (endpoint.endsWith('/openai/interactions')) {
-    endpoint =
-        '${endpoint.substring(0, endpoint.length - '/openai/interactions'.length)}/interactions';
-  } else if (endpoint.endsWith('/openai')) {
-    endpoint = endpoint.substring(0, endpoint.length - '/openai'.length);
-  }
-  if (endpoint.endsWith('/interactions')) {
-    return endpoint;
-  }
-  final uri = Uri.tryParse(endpoint);
-  if (uri != null &&
-      uri.host == 'generativelanguage.googleapis.com' &&
-      (uri.path.isEmpty || uri.path == '/')) {
-    return '$endpoint/v1beta/interactions';
-  }
-  return '$endpoint/interactions';
 }
 
 /// 发送 JSON POST 请求并按状态码映射异常，返回解码后的 JSON 对象。

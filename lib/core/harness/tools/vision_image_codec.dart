@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 
 /// 发送给多模态模型的图片压缩上限：最长边 (像素)
 const int kVisionImageMaxSide = 1024;

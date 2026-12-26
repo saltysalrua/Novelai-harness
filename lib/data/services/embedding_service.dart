@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
@@ -199,13 +200,8 @@ class EmbeddingService {
 
   // ── 协议 1: OpenAI 兼容 (/v1/embeddings) ──────────────────
 
-  static Uri resolveOpenAiEmbeddingsUri(String baseUrl) {
-    final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (clean.endsWith('/embeddings')) {
-      return Uri.parse(clean);
-    }
-    return Uri.parse('$clean/embeddings');
-  }
+  static Uri resolveOpenAiEmbeddingsUri(String baseUrl) =>
+      Uri.parse(appendEndpointSuffix(baseUrl, '/embeddings'));
 
   Future<List<Float32List>> _embedOpenAiBatch(
     List<String> batch,
@@ -256,7 +252,7 @@ class EmbeddingService {
     String model, {
     required bool batch,
   }) {
-    final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final clean = trimTrailingSlashes(baseUrl);
     final modelPath = _normalizeGeminiModelPath(model);
     final action = batch ? 'batchEmbedContents' : 'embedContent';
     return Uri.parse('$clean/$modelPath:$action');
@@ -340,13 +336,8 @@ class EmbeddingService {
 
   // ── 协议 3: Cohere (/v2/embed) ────────────────────────────
 
-  static Uri resolveCohereEmbedUri(String baseUrl) {
-    final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (clean.endsWith('/embed')) {
-      return Uri.parse(clean);
-    }
-    return Uri.parse('$clean/embed');
-  }
+  static Uri resolveCohereEmbedUri(String baseUrl) =>
+      Uri.parse(appendEndpointSuffix(baseUrl, '/embed'));
 
   Future<List<Float32List>> _embedCohereBatch(
     List<String> batch,

@@ -1,4 +1,5 @@
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 
 /// 对齐 reference/pi 的 OpenAI key / Anthropic 三断点 / affinity 策略。
 /// 协议已明确（`/messages`、`/responses`）或可信官方域名在自动模式下自动启用；
@@ -32,10 +33,9 @@ class PromptCachePolicy {
   }
 
   LlmCacheMode get mode {
-    final path = endpoint.path.toLowerCase();
     return resolveEffectiveMode(
-      isMessagesEndpoint: path.endsWith('/messages'),
-      isResponsesEndpoint: path.endsWith('/responses'),
+      isMessagesEndpoint: isMessagesEndpointPath(endpoint.path),
+      isResponsesEndpoint: isResponsesEndpointPath(endpoint.path),
     );
   }
 
@@ -121,7 +121,7 @@ class PromptCachePolicy {
         if (endpoint.host == 'openrouter.ai') {
           return {'x-session-id': sessionId};
         }
-        if (endpoint.path.toLowerCase().endsWith('/responses')) {
+        if (isResponsesEndpointPath(endpoint.path)) {
           return {
             'session_id': sessionId,
             'x-client-request-id': sessionId,

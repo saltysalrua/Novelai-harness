@@ -3,9 +3,9 @@ import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
+import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 
 void main() {
   test('skill directory uses live registry and excludes disabled skills', () {

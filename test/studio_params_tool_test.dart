@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 
 void main() {
   group('buildStudioParamsReport', () {

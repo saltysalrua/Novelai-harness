@@ -5,10 +5,10 @@
 /// 2. 图像编辑/修复工具的目标底图解析（本地路径守卫 + 显式缺失策略 + 历史回退）。
 library;
 
-import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/tools/local_image_path_guard.dart';
 
 /// 历史图片索引解析结果（成功时携带索引与图片，失败时携带错误 [ToolResult]）。
 class HistoryImageSelection {

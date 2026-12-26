@@ -2,6 +2,28 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
+/// 矩形几何类型别名，供工具层在不直接导入 `dart:ui` 的前提下复用 `Rect`。
+typedef NormalizedRect = Rect;
+
+/// 构造 LTWH 矩形（供无 `dart:ui` 导入的工具层使用）。
+Rect rectFromLTWH(double left, double top, double width, double height) =>
+    Rect.fromLTWH(left, top, width, height);
+
+/// 归一化两点矩形：钳制 0~1 并自动纠正坐标乱序 (模型给出的
+/// [ymin, xmin, ymax, xmax] 或 left/top/width/h 都不保证有序合法)
+Rect normalizeRectPoints(double x1, double y1, double x2, double y2) {
+  final left = x1.clamp(0.0, 1.0);
+  final right = x2.clamp(0.0, 1.0);
+  final top = y1.clamp(0.0, 1.0);
+  final bottom = y2.clamp(0.0, 1.0);
+  return Rect.fromLTRB(
+    math.min(left, right),
+    math.min(top, bottom),
+    math.max(left, right),
+    math.max(top, bottom),
+  );
+}
+
 /// 修复画板交互工具。纯结构化枚举，UI 文案由 l10n 接管。
 enum InpaintTool {
   /// 矩形选框 (拖拽新建/移动/四角缩放)

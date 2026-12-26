@@ -5,11 +5,11 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/load_skill_tool.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/tools/novelai_tools.dart';
+import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

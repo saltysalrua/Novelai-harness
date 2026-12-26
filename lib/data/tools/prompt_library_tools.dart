@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -12,10 +11,18 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/tools/local_image_path_guard.dart';
 
-part 'prompt_library/prompt_library_crud_tools.dart';
+part 'prompt_library/prompt_library_add_tool.dart';
+part 'prompt_library/prompt_library_delete_tool.dart';
 part 'prompt_library/prompt_library_preview_tools.dart';
+part 'prompt_library/prompt_library_search_tool.dart';
 part 'prompt_library/prompt_library_unified_tool.dart';
+part 'prompt_library/prompt_library_update_tool.dart';
+
+/// 预览图降采样回调（未注入时原样落盘；由宿主层按需注入 `skia_image_codec.dart` 的 `downscalePreviewBytes`）。
+typedef PromptLibraryPreviewDownscaler =
+    Future<Uint8List> Function(Uint8List bytes, {int maxDimension});
 
 /// 词库条目列表读取器
 typedef PromptLibraryEntriesGetter = List<PromptComboEntry> Function();
@@ -58,10 +65,6 @@ typedef PromptLibraryImageBytesLoader =
 /// 预览图字节落盘器 (写入托管预览目录并返回持久化路径)
 typedef PromptLibraryPreviewBytesSaver =
     Future<String?> Function(Uint8List bytes);
-
-/// 预览图字节降采样回调（可选，由宿主注入 Skia 解码降采样实现）
-typedef PromptLibraryPreviewDownscaler =
-    Future<Uint8List> Function(Uint8List bytes, {int maxDimension});
 
 /// 外部图片路径复制器 (拷入托管预览目录并返回新路径)
 typedef PromptLibraryPreviewPathCopier =

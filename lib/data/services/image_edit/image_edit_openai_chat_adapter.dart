@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
 import 'package:novelai_harness/data/services/image_edit/image_edit_media_helper.dart';
 import 'package:novelai_harness/data/services/image_edit/image_edit_models.dart';
@@ -8,13 +9,8 @@ import 'package:novelai_harness/data/services/image_edit/image_edit_models.dart'
 /// OpenAI 兼容 `/chat/completions` 图像编辑协议适配器 (OpenRouter / new-api)
 abstract final class OpenAiChatImageEditAdapter {
   /// 计算 /chat/completions 完整端点 (复用 LlmProviderConfig 的拼接语义)
-  static String endpoint(String baseUrl) {
-    var base = baseUrl.trim();
-    if (base.isEmpty) return '';
-    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
-    if (base.endsWith('/chat/completions')) return base;
-    return '$base/chat/completions';
-  }
+  static String endpoint(String baseUrl) =>
+      normalizeChatCompletionsEndpoint(baseUrl);
 
   /// 构建 OpenAI 兼容 `/chat/completions` 请求体 (兼容 OpenRouter / new-api)
   static Map<String, dynamic> buildRequestBody({

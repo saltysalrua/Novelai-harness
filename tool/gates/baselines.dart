@@ -56,28 +56,10 @@ const Map<String, int> kEmptyCatchErrorBaseline = {
 };
 
 /// 已审计的 `lib/core/harness/tools/` 依赖 `data/` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDataBaseline = {
-  'lib/core/harness/tools/ai_edit_image_tool.dart': 3,
-  'lib/core/harness/tools/annotation_tools.dart': 4,
-  'lib/core/harness/tools/anysearch_tools.dart': 2,
-  'lib/core/harness/tools/canvas_view_tool.dart': 4,
-  'lib/core/harness/tools/character_prompt_tools.dart': 1,
-  'lib/core/harness/tools/danbooru_search_tools.dart': 3,
-  'lib/core/harness/tools/local_image_path_guard.dart': 4,
-  'lib/core/harness/tools/novelai_inpaint_tool.dart': 5,
-  'lib/core/harness/tools/novelai_tools.dart': 4,
-  'lib/core/harness/tools/prompt_library_tools.dart': 4,
-  'lib/core/harness/tools/reference_guide_tools.dart': 3,
-  'lib/core/harness/tools/studio_params_tool.dart': 2,
-  'lib/core/harness/tools/tool_image_helpers.dart': 1,
-  'lib/core/harness/tools/vision_image_codec.dart': 1,
-};
+const Map<String, int> kHarnessToolsToDataBaseline = {};
 
 /// 已审计的 `lib/core/harness/tools/` 依赖 `dart:ui` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDartUiBaseline = {
-  'lib/core/harness/tools/annotation_tools.dart': 1,
-  'lib/core/harness/tools/novelai_inpaint_tool.dart': 1,
-};
+const Map<String, int> kHarnessToolsToDartUiBaseline = {};
 
 /// 已审计的 `lib/data/` 依赖 Flutter UI / `dart:ui` 存量基线（精确棘轮）。
 const Map<String, int> kDataToFlutterUiBaseline = {

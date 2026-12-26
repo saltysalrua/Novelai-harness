@@ -1,15 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
-import 'package:novelai_harness/core/harness/tools/novelai_tools.dart'
-    show buildPaidGenerationReasons;
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -18,6 +15,8 @@ import 'package:novelai_harness/data/services/notification_history_service.dart'
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/tools/novelai_tools.dart'
+    show buildPaidGenerationReasons;
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
@@ -25,10 +24,10 @@ import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_jo
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
-part 'chat_session_models.dart';
-part 'chat_session_streaming.dart';
-part 'chat_session_prompts.dart';
 part 'chat_session_history.dart';
+part 'chat_session_models.dart';
+part 'chat_session_prompts.dart';
+part 'chat_session_streaming.dart';
 
 /// Agent 对话流、输入框草稿、会话管理与消息树回溯独立领域控制器。
 ///

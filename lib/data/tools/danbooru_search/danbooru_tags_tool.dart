@@ -81,17 +81,12 @@ class DanbooruTagsTool extends AgentTool {
        );
 
   /// 旧拆分 Danbooru 工具名 -> 统一工具 action 映射（供 Harness / Pipeline 透明兼容）
-  static const Map<String, String> legacyToolActions = {
-    'danbooru_search_tags': 'search',
-    'search_danbooru_tags': 'search',
-    'danbooru_related_tags': 'related',
-    'danbooru_recommend_artists': 'artists',
-    'novelai_suggest_tags': 'suggest',
-  };
+  static const Map<String, String> legacyToolActions =
+      kLegacyDanbooruToolActions;
 
   /// 根据旧工具名解析对应 action；非旧工具名返回 null
   static String? legacyActionForToolName(String toolName) =>
-      legacyToolActions[toolName.trim().toLowerCase()];
+      legacyDanbooruActionForToolName(toolName);
 
   static Future<List<TagSuggestion>> _defaultLocalSearch(
     String query, {

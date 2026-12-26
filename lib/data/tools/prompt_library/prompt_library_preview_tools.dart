@@ -17,14 +17,14 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   /// 预览图字节落盘器
   final PromptLibraryPreviewBytesSaver? savePreviewBytes;
 
-  /// 预览图字节降采样器（未注入时原样落盘）
-  final PromptLibraryPreviewDownscaler? downscalePreview;
-
   /// 外部图片路径复制器
   final PromptLibraryPreviewPathCopier? copyPreviewFromPath;
 
   /// 允许通过 image_path 读取图片的根目录列表（未配置时默认拒绝 image_path）
   final FutureOr<List<String>> Function()? getAllowedImageDirs;
+
+  /// 预览图字节降采样器（未注入时原样落盘）
+  final PromptLibraryPreviewDownscaler? downscalePreview;
 
   SetPromptLibraryPreviewTool({
     required this.getEntries,
@@ -33,9 +33,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     this.getHistory,
     this.loadImageBytes,
     this.savePreviewBytes,
-    this.downscalePreview,
     this.copyPreviewFromPath,
     this.getAllowedImageDirs,
+    this.downscalePreview,
   }) : super(
          name: 'set_prompt_library_preview',
          label: '设置词库预览图',

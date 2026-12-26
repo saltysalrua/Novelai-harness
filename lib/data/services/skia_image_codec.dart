@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 
 /// 裸 RGBA 像素图：编解码与像素运算之间的统一数据容器。
 ///
